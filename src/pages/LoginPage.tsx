@@ -1,0 +1,102 @@
+import { useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { LoginForm } from "@/features/auth/components/LoginForm";
+import { useAuth } from "@/context/AuthContext";
+// Real IUH official logos
+import iuhLogoFull from "@/assets/1. Logo chính thức/Logo chính thức.png";
+import iuhLogoMark from "@/assets/2. Logo rút gọn/Logo rút gọn.png";
+
+/**
+ * LoginPage
+ * Full-screen IUH-branded login page using real university logos.
+ * Default export enables React.lazy() code-splitting.
+ */
+function LoginPage() {
+  const { isAuthenticated, isLoadingUser } = useAuth();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isLoadingUser && isAuthenticated) {
+      navigate("/dashboard", { replace: true });
+    }
+  }, [isAuthenticated, isLoadingUser, navigate]);
+
+  return (
+    <div className="relative flex min-h-screen overflow-hidden">
+
+      {/* ── Left decorative panel (desktop only) ───────────────────────── */}
+      <div className="hidden lg:flex lg:w-[45%] flex-col items-center justify-center bg-[#21409A] px-10 py-12 relative overflow-hidden">
+        {/* Background pattern blobs */}
+        <div className="absolute -top-24 -left-24 h-72 w-72 rounded-full bg-white/5" />
+        <div className="absolute bottom-0 right-0 h-64 w-64 rounded-full bg-[#FDB924]/10" />
+        <div className="absolute top-1/2 -left-10 h-40 w-40 rounded-full bg-white/5" />
+
+        {/* Logo mark (yellow-white variant works on dark bg) */}
+        <img
+          src={iuhLogoMark}
+          alt="IUH Logo"
+          className="relative z-10 mb-8 h-28 w-auto object-contain brightness-0 invert"
+        />
+
+        <div className="relative z-10 text-center">
+          <h2 className="text-2xl font-bold text-white leading-snug">
+            Hệ thống Quản lý
+            <br />
+            Sáng kiến IUH
+          </h2>
+          <p className="mt-3 text-sm text-white/60 max-w-xs mx-auto leading-relaxed">
+            Nền tảng tiếp nhận, quản lý và theo dõi các sáng kiến cải tiến
+            trong Đại học Công nghiệp TP. Hồ Chí Minh.
+          </p>
+        </div>
+
+        {/* Bottom university name */}
+        <div className="relative z-10 mt-12 text-center">
+          <p className="text-xs text-white/40 uppercase tracking-widest">
+            Industrial University of Ho Chi Minh City
+          </p>
+        </div>
+      </div>
+
+      {/* ── Right login panel ───────────────────────────────────────────── */}
+      <div className="flex flex-1 flex-col items-center justify-center bg-[#F4F6FB] px-4 py-8 sm:px-8">
+
+        {/* Card */}
+        <div className="w-full max-w-md rounded-2xl bg-white shadow-lg ring-1 ring-gray-200">
+
+          {/* Card header — IUH official logo */}
+          <div className="flex flex-col items-center border-b border-gray-100 px-8 pt-8 pb-6">
+            <img
+              src={iuhLogoFull}
+              alt="Industrial University of Ho Chi Minh City"
+              className="h-16 w-auto object-contain"
+            />
+            <p className="mt-3 text-center text-xs text-gray-400 leading-relaxed">
+              Hệ thống Quản lý Sáng kiến
+            </p>
+          </div>
+
+          {/* Form body */}
+          <div className="px-8 py-7">
+            <div className="mb-6">
+              <h1 className="text-xl font-bold text-gray-900">Đăng nhập</h1>
+              <p className="mt-1 text-sm text-gray-500">
+                Nhập thông tin tài khoản để tiếp tục
+              </p>
+            </div>
+            <LoginForm />
+          </div>
+
+          {/* Card footer */}
+          <div className="border-t border-gray-100 px-8 py-4 text-center">
+            <p className="text-[11px] text-gray-400">
+              © {new Date().getFullYear()} Đại học Công nghiệp TP.HCM
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default LoginPage;

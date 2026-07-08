@@ -1,0 +1,124 @@
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useCallback,
+  type ReactNode,
+} from "react";
+import { useNavigate } from "react-router-dom";
+import { apiClient, getStoredToken, setStoredToken, clearStoredToken } from "@/lib/axios";
+import type { AuthenticationRequest, AuthenticationResponse } from "@/services/auth.types";
+import type { UserResponse } from "@/services/user.types";
+import type { ApiResponse } from "@/services/auth.types";
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+interface AuthContextValue {
+  user: UserResponse | null;
+  token: string | null;
+  isAuthenticated: boolean;
+  isLoadingUser: boolean;
+  login: (credentials: AuthenticationRequest) => Promise<void>;
+  logout: () => Promise<void>;
+  refreshUser: () => Promise<void>;
+}
+
+// ─── Context ──────────────────────────────────────────────────────────────────
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+// ─── Provider ─────────────────────────────────────────────────────────────────
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const navigate = useNavigate();
+  const [token, setToken] = useState<string | null>(getStoredToken);
+  const [user, setUser] = useState<UserResponse | null>(null);
+  const [isLoadingUser, setIsLoadingUser] = useState<boolean>(!!getStoredToken());
+
+  // Fetch current user info
+  const refreshUser = useCallback(async () => {
+    try {
+      setIsLoadingUser(true);
+      const { data } = await apiClient.get<ApiResponse<UserResponse>>("/users/my-info");
+      setUser(data.result);
+    } catch {
+      setUser(null);
+      setToken(null);
+      clearStoredToken();
+    } finally {
+      setIsLoadingUser(false);
+    }
+  }, []);
+
+  // On mount: if a token is stored, validate it by fetching user info
+  useEffect(() => {
+    if (getStoredToken()) {
+      refreshUser();
+    } else {
+      setIsLoadingUser(false);
+    }
+  }, [refreshUser]);
+
+  // Listen for 401 events fired by the Axios interceptor
+  useEffect(() => {
+    const handle = () => {
+      setToken(null);
+      setUser(null);
+      navigate("/login", { replace: true });
+    };
+    window.addEventListener("auth:unauthorized", handle);
+    return () => window.removeEventListener("auth:unauthorized", handle);
+  }, [navigate]);
+
+  const login = useCallback(
+    async (credentials: AuthenticationRequest) => {
+      const { data } = await apiClient.post<ApiResponse<AuthenticationResponse>>(
+        "/auth/token",
+        credentials
+      );
+      const { token: newToken } = data.result;
+      setStoredToken(newToken);
+      setToken(newToken);
+      // Immediately fetch user info after login
+      const { data: meData } = await apiClient.get<ApiResponse<UserResponse>>("/users/my-info");
+      setUser(meData.result);
+    },
+    []
+  );
+
+  const logout = useCallback(async () => {
+    const currentToken = getStoredToken();
+    if (currentToken) {
+      try {
+        await apiClient.post("/auth/logout", { token: currentToken });
+      } catch {
+        // Swallow errors — we always clear local state regardless
+      }
+    }
+    clearStoredToken();
+    setToken(null);
+    setUser(null);
+    navigate("/login", { replace: true });
+  }, [navigate]);
+
+  const value: AuthContextValue = {
+    user,
+    token,
+    isAuthenticated: !!token && !!user,
+    isLoadingUser,
+    login,
+    logout,
+    refreshUser,
+  };
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+// ─── Hook ─────────────────────────────────────────────────────────────────────
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth must be used inside <AuthProvider>");
+  return ctx;
+}
