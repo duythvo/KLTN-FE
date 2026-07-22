@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { AuthProvider } from "@/context/AuthContext";
 import { DashboardLayout } from "@/layouts/DashboardLayout";
+import { Toaster } from "@/components/ui/sonner";
 
 // ─── Lazy-loaded pages ────────────────────────────────────────────────────────
 // Each page is code-split automatically — the bundle only loads what the user visits.
@@ -11,6 +12,18 @@ const LoginPage               = lazy(() => import("@/pages/LoginPage"));
 const DashboardStatisticsPage = lazy(() => import("@/pages/DashboardStatisticsPage"));
 const ProfilePage             = lazy(() => import("@/pages/ProfilePage"));
 const ChangePasswordPage      = lazy(() => import("@/pages/ChangePasswordPage"));
+
+// ─── New feature pages ────────────────────────────────────────────────────────
+
+const MyInnovationsPage       = lazy(() => import("@/pages/MyInnovationsPage"));
+const CreateInnovationPage    = lazy(() => import("@/pages/CreateInnovationPage"));
+const InnovationDetailPage    = lazy(() => import("@/pages/InnovationDetailPage"));
+const CouncilsPage            = lazy(() => import("@/pages/CouncilsPage"));
+const InnovationRoundsPage    = lazy(() => import("@/pages/InnovationRoundsPage"));
+const TemplateManagementPage  = lazy(() => import("@/pages/TemplateManagementPage"));
+const VisualTemplateEditor    = lazy(() => import("@/features/formTemplates/components/VisualTemplateEditor"));
+const UsersPage               = lazy(() => import("@/pages/UsersPage"));
+const DocumentGeneratePage    = lazy(() => import("@/pages/DocumentGeneratePage"));
 
 // ─── Fallback spinner shown while a lazy chunk loads ─────────────────────────
 
@@ -39,29 +52,31 @@ function App() {
 
             {/* ── Protected routes — DashboardLayout guards the outlet ── */}
             <Route element={<DashboardLayout />}>
+              {/* Core */}
               <Route path="/dashboard"       element={<DashboardStatisticsPage />} />
               <Route path="/profile"         element={<ProfilePage />} />
               <Route path="/change-password" element={<ChangePasswordPage />} />
 
-              {/* Placeholder routes — add feature pages here later */}
-              <Route
-                path="/my-initiatives"
-                element={
-                  <PlaceholderPage title="Sáng kiến của tôi" subtitle="Danh sách sáng kiến bạn đã tạo" />
-                }
-              />
-              <Route
-                path="/create"
-                element={
-                  <PlaceholderPage title="Tạo sáng kiến mới" subtitle="Điền thông tin để gửi sáng kiến mới" />
-                }
-              />
-              <Route
-                path="/users"
-                element={
-                  <PlaceholderPage title="Quản lý người dùng" subtitle="Danh sách và phân quyền người dùng" />
-                }
-              />
+              {/* Innovations */}
+              <Route path="/innovations"        element={<MyInnovationsPage />} />
+              <Route path="/innovations/create" element={<CreateInnovationPage />} />
+              <Route path="/innovations/:id"    element={<InnovationDetailPage />} />
+
+              {/* Legacy redirect from old route */}
+              <Route path="/my-initiatives" element={<Navigate to="/innovations" replace />} />
+              <Route path="/create"         element={<Navigate to="/innovations/create" replace />} />
+
+              {/* Councils */}
+              <Route path="/councils" element={<CouncilsPage />} />
+
+              {/* Innovation Rounds & Templates */}
+              <Route path="/innovation-rounds" element={<InnovationRoundsPage />} />
+              <Route path="/templates" element={<TemplateManagementPage />} />
+              <Route path="/templates/:id/visual-editor" element={<VisualTemplateEditor />} />
+              <Route path="/documents/generate" element={<DocumentGeneratePage />} />
+
+              {/* Users (admin) */}
+              <Route path="/users" element={<UsersPage />} />
             </Route>
 
             {/* ── Default redirect ───────────────────────────────────── */}
@@ -69,27 +84,9 @@ function App() {
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
         </Suspense>
+        <Toaster position="top-center" richColors />
       </AuthProvider>
     </BrowserRouter>
-  );
-}
-
-// ─── Temporary placeholder for routes not yet implemented ────────────────────
-
-interface PlaceholderPageProps {
-  title: string;
-  subtitle: string;
-}
-
-function PlaceholderPage({ title, subtitle }: PlaceholderPageProps) {
-  return (
-    <main className="flex flex-1 flex-col gap-2 p-6">
-      <h1 className="text-2xl font-bold text-gray-900">{title}</h1>
-      <p className="text-sm text-gray-500">{subtitle}</p>
-      <div className="mt-6 flex items-center justify-center rounded-xl border-2 border-dashed border-gray-200 py-16 text-sm text-gray-400">
-        Tính năng đang được phát triển…
-      </div>
-    </main>
   );
 }
 

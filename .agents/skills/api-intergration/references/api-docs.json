@@ -138,19 +138,368 @@
                 ]
             }
         },
-        "/users": {
-            "get": {
+        "/users/{userId}/change-password": {
+            "put": {
                 "tags": [
                     "user-controller"
                 ],
-                "operationId": "getUsers",
+                "operationId": "changePassword",
+                "parameters": [],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ChangePasswordRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
                 "responses": {
                     "200": {
                         "description": "OK",
                         "content": {
                             "*/*": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseListUserResponse"
+                                    "$ref": "#/components/schemas/ApiResponseString"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            }
+        },
+        "/api/innovations/{innovationId}": {
+            "get": {
+                "tags": [
+                    "innovation-controller"
+                ],
+                "operationId": "getInnovation",
+                "parameters": [
+                    {
+                        "name": "innovationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseInnovationResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            },
+            "put": {
+                "tags": [
+                    "innovation-controller"
+                ],
+                "operationId": "updateInnovation",
+                "parameters": [
+                    {
+                        "name": "innovationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/InnovationCreateRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseInnovationResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            }
+        },
+        "/api/departments/{departmentId}": {
+            "get": {
+                "tags": [
+                    "department-controller"
+                ],
+                "operationId": "getDepartment",
+                "parameters": [
+                    {
+                        "name": "departmentId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseDepartmentResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            },
+            "put": {
+                "tags": [
+                    "department-controller"
+                ],
+                "operationId": "updateDepartment",
+                "parameters": [
+                    {
+                        "name": "departmentId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DepartmentRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseDepartmentResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "department-controller"
+                ],
+                "operationId": "deleteDepartment",
+                "parameters": [
+                    {
+                        "name": "departmentId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseString"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            }
+        },
+        "/api/councils/{councilId}": {
+            "get": {
+                "tags": [
+                    "council-controller"
+                ],
+                "operationId": "getCouncil",
+                "parameters": [
+                    {
+                        "name": "councilId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseCouncilResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            },
+            "put": {
+                "tags": [
+                    "council-controller"
+                ],
+                "operationId": "updateCouncil",
+                "parameters": [
+                    {
+                        "name": "councilId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CouncilUpdateRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseCouncilResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            }
+        },
+        "/users": {
+            "get": {
+                "tags": [
+                    "user-controller"
+                ],
+                "operationId": "getUsers",
+                "parameters": [
+                    {
+                        "name": "keyword",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "departmentId",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "roleName",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 0
+                        }
+                    },
+                    {
+                        "name": "size",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 10
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponsePageResponseUserResponse"
                                 }
                             }
                         }
@@ -237,13 +586,43 @@
                     "role-controller"
                 ],
                 "operationId": "getAll",
+                "parameters": [
+                    {
+                        "name": "keyword",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 0
+                        }
+                    },
+                    {
+                        "name": "size",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 10
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "content": {
                             "*/*": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseListRoleResponse"
+                                    "$ref": "#/components/schemas/ApiResponsePageResponseRoleResponse"
                                 }
                             }
                         }
@@ -295,13 +674,43 @@
                     "permission-controller"
                 ],
                 "operationId": "getAll_1",
+                "parameters": [
+                    {
+                        "name": "keyword",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 0
+                        }
+                    },
+                    {
+                        "name": "size",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 10
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "content": {
                             "*/*": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseListPermissionResponse"
+                                    "$ref": "#/components/schemas/ApiResponsePageResponsePermissionResponse"
                                 }
                             }
                         }
@@ -489,6 +898,505 @@
                 ]
             }
         },
+        "/api/innovations": {
+            "get": {
+                "tags": [
+                    "innovation-controller"
+                ],
+                "operationId": "getMyInnovations",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 0
+                        }
+                    },
+                    {
+                        "name": "size",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 10
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "keyword",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponsePageResponseInnovationResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "innovation-controller"
+                ],
+                "operationId": "createInnovation",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/InnovationCreateRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseInnovationResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            }
+        },
+        "/api/innovations/{innovationId}/submit": {
+            "post": {
+                "tags": [
+                    "innovation-controller"
+                ],
+                "operationId": "submitInnovation",
+                "parameters": [
+                    {
+                        "name": "innovationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseInnovationResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            }
+        },
+        "/api/innovation-rounds": {
+            "get": {
+                "tags": [
+                    "innovation-round-controller"
+                ],
+                "operationId": "getAll_2",
+                "parameters": [
+                    {
+                        "name": "keyword",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "year",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "active",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 0
+                        }
+                    },
+                    {
+                        "name": "size",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 10
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponsePageResponseInnovationRoundResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "innovation-round-controller"
+                ],
+                "operationId": "createInnovationRound",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/InnovationRoundCreationRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseInnovationRoundCreationResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            }
+        },
+        "/api/departments": {
+            "get": {
+                "tags": [
+                    "department-controller"
+                ],
+                "operationId": "getDepartments",
+                "parameters": [
+                    {
+                        "name": "keyword",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 0
+                        }
+                    },
+                    {
+                        "name": "size",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 10
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponsePageResponseDepartmentResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "department-controller"
+                ],
+                "operationId": "createDepartment",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DepartmentRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseDepartmentResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            }
+        },
+        "/api/councils/{councilId}/members": {
+            "post": {
+                "tags": [
+                    "council-controller"
+                ],
+                "operationId": "addMember",
+                "parameters": [
+                    {
+                        "name": "councilId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CouncilMemberRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseCouncilResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            }
+        },
+        "/api/councils/{councilId}/innovations/{innovationId}/scores": {
+            "post": {
+                "tags": [
+                    "council-controller"
+                ],
+                "operationId": "scoreInnovation",
+                "parameters": [
+                    {
+                        "name": "councilId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "innovationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CouncilScoreRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseCouncilScoreResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            }
+        },
+        "/api/councils/university": {
+            "post": {
+                "tags": [
+                    "council-controller"
+                ],
+                "operationId": "createSchoolCouncil",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CouncilCreateRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseCouncilResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            }
+        },
+        "/api/councils/department": {
+            "post": {
+                "tags": [
+                    "council-controller"
+                ],
+                "operationId": "createDepartmentCouncil",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CouncilCreateRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseCouncilResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            }
+        },
         "/users/my-info": {
             "get": {
                 "tags": [
@@ -502,6 +1410,268 @@
                             "*/*": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiResponseUserResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            }
+        },
+        "/api/innovations/statistics": {
+            "get": {
+                "tags": [
+                    "innovation-controller"
+                ],
+                "operationId": "getStatistics",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseMapStringLong"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            }
+        },
+        "/api/innovations/check-active-round": {
+            "get": {
+                "tags": [
+                    "innovation-controller"
+                ],
+                "operationId": "checkInnovationRound",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseInnovationRoundResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            }
+        },
+        "/api/innovation-rounds/{id}": {
+            "get": {
+                "tags": [
+                    "innovation-round-controller"
+                ],
+                "operationId": "getInnovationRoundById",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseInnovationRoundCreationResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            }
+        },
+        "/api/councils": {
+            "get": {
+                "tags": [
+                    "council-controller"
+                ],
+                "operationId": "getCouncils",
+                "parameters": [
+                    {
+                        "name": "level",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "departmentId",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "keyword",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "active",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 0
+                        }
+                    },
+                    {
+                        "name": "size",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 10
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponsePageResponseCouncilResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            }
+        },
+        "/api/councils/{councilId}/results": {
+            "get": {
+                "tags": [
+                    "council-controller"
+                ],
+                "operationId": "getCouncilResults",
+                "parameters": [
+                    {
+                        "name": "councilId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseListCouncilResultResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            }
+        },
+        "/api/councils/{councilId}/innovations": {
+            "get": {
+                "tags": [
+                    "council-controller"
+                ],
+                "operationId": "getCouncilInnovations",
+                "parameters": [
+                    {
+                        "name": "councilId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 0
+                        }
+                    },
+                    {
+                        "name": "size",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 10
+                        }
+                    },
+                    {
+                        "name": "keyword",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponsePageResponseCouncilInnovationResponse"
                                 }
                             }
                         }
@@ -572,6 +1742,49 @@
                             "*/*": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ApiResponseVoid"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer-key": []
+                    }
+                ]
+            }
+        },
+        "/api/councils/{councilId}/members/{userId}": {
+            "delete": {
+                "tags": [
+                    "council-controller"
+                ],
+                "operationId": "removeMember",
+                "parameters": [
+                    {
+                        "name": "councilId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseCouncilResponse"
                                 }
                             }
                         }
@@ -672,6 +1885,9 @@
                     "noPassword": {
                         "type": "boolean"
                     },
+                    "departmentName": {
+                        "type": "string"
+                    },
                     "isActive": {
                         "type": "boolean"
                     },
@@ -681,6 +1897,334 @@
                             "$ref": "#/components/schemas/RoleResponse"
                         },
                         "uniqueItems": true
+                    }
+                }
+            },
+            "ChangePasswordRequest": {
+                "type": "object",
+                "properties": {
+                    "oldPassword": {
+                        "type": "string",
+                        "minLength": 1
+                    },
+                    "newPassword": {
+                        "type": "string",
+                        "minLength": 1
+                    }
+                },
+                "required": [
+                    "newPassword",
+                    "oldPassword"
+                ]
+            },
+            "ApiResponseString": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "result": {
+                        "type": "string"
+                    }
+                }
+            },
+            "InnovationAttachmentRequest": {
+                "type": "object",
+                "properties": {
+                    "fileName": {
+                        "type": "string"
+                    },
+                    "pathUrl": {
+                        "type": "string"
+                    },
+                    "type": {
+                        "type": "string"
+                    },
+                    "fileSize": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                }
+            },
+            "InnovationCoInnovationRequest": {
+                "type": "object",
+                "properties": {
+                    "coInnovatorFullName": {
+                        "type": "string"
+                    },
+                    "coInnovatorDepartmentName": {
+                        "type": "string"
+                    },
+                    "contactInfo": {
+                        "type": "string"
+                    }
+                }
+            },
+            "InnovationCreateRequest": {
+                "type": "object",
+                "properties": {
+                    "innovationName": {
+                        "type": "string",
+                        "minLength": 1
+                    },
+                    "basicText": {
+                        "type": "string"
+                    },
+                    "action": {
+                        "type": "string"
+                    },
+                    "isScore": {
+                        "type": "boolean"
+                    },
+                    "sourceType": {
+                        "type": "string"
+                    },
+                    "formData": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/InnovationFormDataRequest"
+                        }
+                    },
+                    "attachments": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/InnovationAttachmentRequest"
+                        }
+                    },
+                    "coInnovations": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/InnovationCoInnovationRequest"
+                        }
+                    }
+                },
+                "required": [
+                    "innovationName"
+                ]
+            },
+            "InnovationFormDataRequest": {
+                "type": "object",
+                "properties": {
+                    "fieldKey": {
+                        "type": "string"
+                    },
+                    "value": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ApiResponseInnovationResponse": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "result": {
+                        "$ref": "#/components/schemas/InnovationResponse"
+                    }
+                }
+            },
+            "InnovationResponse": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "innovationName": {
+                        "type": "string"
+                    },
+                    "basicText": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "DRAFT",
+                            "SUBMITTED",
+                            "PENDING_KHOA_REVIEW",
+                            "KHOA_REVIEWED",
+                            "KHOA_APPROVED",
+                            "KHOA_REJECTED",
+                            "PENDING_TRUONG_REVIEW",
+                            "TRUONG_REVIEWED",
+                            "TRUONG_APPROVED",
+                            "TRUONG_REJECTED",
+                            "FINAL_APPROVED"
+                        ]
+                    },
+                    "isScore": {
+                        "type": "boolean"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "createdBy": {
+                        "type": "string"
+                    },
+                    "updateBy": {
+                        "type": "string"
+                    }
+                }
+            },
+            "DepartmentRequest": {
+                "type": "object",
+                "properties": {
+                    "departmentName": {
+                        "type": "string",
+                        "minLength": 1
+                    },
+                    "departmentCode": {
+                        "type": "string",
+                        "minLength": 1
+                    }
+                },
+                "required": [
+                    "departmentCode",
+                    "departmentName"
+                ]
+            },
+            "ApiResponseDepartmentResponse": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "result": {
+                        "$ref": "#/components/schemas/DepartmentResponse"
+                    }
+                }
+            },
+            "DepartmentResponse": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "departmentName": {
+                        "type": "string"
+                    },
+                    "departmentCode": {
+                        "type": "string"
+                    },
+                    "userCount": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "councilCount": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                }
+            },
+            "CouncilUpdateRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1
+                    },
+                    "finishAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "name"
+                ]
+            },
+            "ApiResponseCouncilResponse": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "result": {
+                        "$ref": "#/components/schemas/CouncilResponse"
+                    }
+                }
+            },
+            "CouncilMemberResponse": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "userId": {
+                        "type": "string"
+                    },
+                    "personalId": {
+                        "type": "string"
+                    },
+                    "fullName": {
+                        "type": "string"
+                    },
+                    "roles": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "uniqueItems": true
+                    }
+                }
+            },
+            "CouncilResponse": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "finishAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "reviewCouncilLevel": {
+                        "type": "string",
+                        "enum": [
+                            "KHOA",
+                            "TRUONG"
+                        ]
+                    },
+                    "departmentId": {
+                        "type": "string"
+                    },
+                    "departmentName": {
+                        "type": "string"
+                    },
+                    "createdBy": {
+                        "type": "string"
+                    },
+                    "updatedBy": {
+                        "type": "string"
+                    },
+                    "members": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CouncilMemberResponse"
+                        }
                     }
                 }
             },
@@ -871,7 +2415,148 @@
                     }
                 }
             },
-            "ApiResponseListUserResponse": {
+            "InnovationDecisionRequest": {
+                "type": "object",
+                "properties": {
+                    "decisionNumber": {
+                        "type": "string"
+                    },
+                    "yearDecision": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "issuedDate": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "contentGuide": {
+                        "type": "string"
+                    },
+                    "scoringCriteriaRequests": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ScoringCriteriaRequest"
+                        }
+                    }
+                }
+            },
+            "InnovationPhaseRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "phaseTypeEnum": {
+                        "type": "string",
+                        "enum": [
+                            "SCORING",
+                            "ANNOUNCEMENT",
+                            "SUBMISSION"
+                        ]
+                    },
+                    "startDate": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "endDate": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "reviewCouncilLevel": {
+                        "type": "string",
+                        "enum": [
+                            "KHOA",
+                            "TRUONG"
+                        ]
+                    },
+                    "phaseOrer": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "isDeadline": {
+                        "type": "boolean"
+                    },
+                    "allowLateSubmission": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "InnovationRoundCreationRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "startDate": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "endDate": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "innovationRoundStatus": {
+                        "type": "string",
+                        "enum": [
+                            "ACTIVE",
+                            "INACTIVE",
+                            "DRAFT",
+                            "OPEN",
+                            "COMPLETED",
+                            "CANCELLED"
+                        ]
+                    },
+                    "innovationDecisionRequest": {
+                        "$ref": "#/components/schemas/InnovationDecisionRequest"
+                    },
+                    "innovationPhaseRequests": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/InnovationPhaseRequest"
+                        }
+                    }
+                }
+            },
+            "ScoringCriteriaRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "maxScore": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "subCriteriaRequests": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SubCriteriaReqquest"
+                        }
+                    }
+                }
+            },
+            "SubCriteriaReqquest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "maxScore": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                }
+            },
+            "ApiResponseInnovationRoundCreationResponse": {
                 "type": "object",
                 "properties": {
                     "code": {
@@ -882,14 +2567,1291 @@
                         "type": "string"
                     },
                     "result": {
+                        "$ref": "#/components/schemas/InnovationRoundCreationResponse"
+                    }
+                }
+            },
+            "Attachment": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "fileName": {
+                        "type": "string"
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "PDF",
+                            "DOCX",
+                            "JPG",
+                            "PNG"
+                        ]
+                    },
+                    "pathUrl": {
+                        "type": "string"
+                    },
+                    "fileSize": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "innovation": {},
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "updateBy": {
+                        "type": "string"
+                    },
+                    "created_by": {
+                        "type": "string"
+                    },
+                    "innovationDecision": {
+                        "$ref": "#/components/schemas/InnovationDecision"
+                    }
+                }
+            },
+            "CoInnovation": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "innovation": {},
+                    "user": {
+                        "$ref": "#/components/schemas/User"
+                    },
+                    "coInnovatorFullName": {
+                        "type": "string"
+                    },
+                    "coInnovatorDepartmentName": {
+                        "type": "string"
+                    },
+                    "contactInfo": {
+                        "type": "string"
+                    }
+                }
+            },
+            "Council": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "finishAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "reviewCouncilLevelEnum": {
+                        "type": "string",
+                        "enum": [
+                            "KHOA",
+                            "TRUONG"
+                        ]
+                    },
+                    "department": {
+                        "$ref": "#/components/schemas/Department"
+                    },
+                    "councilMembers": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CouncilMember"
+                        },
+                        "uniqueItems": true
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "createdBy": {
+                        "type": "string"
+                    },
+                    "updatedBy": {
+                        "type": "string"
+                    }
+                }
+            },
+            "CouncilMember": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "council": {
+                        "$ref": "#/components/schemas/Council"
+                    },
+                    "user": {
+                        "$ref": "#/components/schemas/User"
+                    },
+                    "reviewScores": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ReviewScore"
+                        },
+                        "uniqueItems": true
+                    }
+                }
+            },
+            "Department": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "departmentName": {
+                        "type": "string"
+                    },
+                    "departmentCode": {
+                        "type": "string"
+                    },
+                    "users": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/User"
+                        },
+                        "uniqueItems": true
+                    },
+                    "councils": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Council"
+                        },
+                        "uniqueItems": true
+                    }
+                }
+            },
+            "DigitalSignature": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "documentType": {
+                        "type": "string",
+                        "enum": [
+                            "INNOVATION",
+                            "REPORT_MAU_3",
+                            "REPORT_MAU_4",
+                            "REPORT_MAU_5",
+                            "REPORT_MAU_7"
+                        ]
+                    },
+                    "singedAsRole": {
+                        "type": "string",
+                        "enum": [
+                            "GIANG_VIEN",
+                            "QUAN_TRI_VIEN_KHOA",
+                            "TRUONG_KHOA",
+                            "TV_HOI_DONG",
+                            "THU_KY",
+                            "QUAN_TRI_VIEN_QLKH_HTQT",
+                            "TV_HOI_DONG_TRUONG",
+                            "CHU_TICH_HD_TRUONG",
+                            "QUAN_TRI_VIEN_HE_THONG"
+                        ]
+                    },
+                    "signAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "signatureHash": {
+                        "type": "string"
+                    },
+                    "documentHash": {
+                        "type": "string"
+                    },
+                    "signatureStatus": {
+                        "type": "string",
+                        "enum": [
+                            "PENDING",
+                            "SIGNED",
+                            "VERIFIED",
+                            "EXPIRED",
+                            "REVOKED"
+                        ]
+                    },
+                    "user": {
+                        "$ref": "#/components/schemas/User"
+                    },
+                    "innovation": {},
+                    "userSignatureProfile": {
+                        "$ref": "#/components/schemas/UserSignatureProfile"
+                    },
+                    "report": {
+                        "$ref": "#/components/schemas/Report"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "createdBy": {
+                        "type": "string"
+                    },
+                    "updatedBy": {
+                        "type": "string"
+                    }
+                }
+            },
+            "FormData": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "value": {
+                        "type": "string"
+                    },
+                    "innovation": {
+                        "$ref": "#/components/schemas/Innovation"
+                    },
+                    "formField": {
+                        "$ref": "#/components/schemas/FormField"
+                    },
+                    "formTemplate": {
+                        "$ref": "#/components/schemas/FormTemplate"
+                    }
+                }
+            },
+            "FormField": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "fieldType": {
+                        "type": "string",
+                        "enum": [
+                            "TEXT",
+                            "LONG_TEXT",
+                            "NUMBER",
+                            "DATE",
+                            "CHECKBOX",
+                            "RADIO",
+                            "DROPDOWN",
+                            "FILE"
+                        ]
+                    },
+                    "required": {
+                        "type": "boolean"
+                    },
+                    "orderIndex": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "fieldKey": {
+                        "type": "string"
+                    },
+                    "formData": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/FormData"
+                        },
+                        "uniqueItems": true
+                    },
+                    "formTemplate": {
+                        "$ref": "#/components/schemas/FormTemplate"
+                    }
+                }
+            },
+            "FormTemplate": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "templateContent": {
+                        "$ref": "#/components/schemas/JsonNode"
+                    },
+                    "fields": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/FormField"
+                        },
+                        "uniqueItems": true
+                    },
+                    "innovationRound": {
+                        "$ref": "#/components/schemas/InnovationRound"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "createdBy": {
+                        "type": "string"
+                    },
+                    "updatedBy": {
+                        "type": "string"
+                    }
+                }
+            },
+            "Innovation": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "innovationName": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "DRAFT",
+                            "SUBMITTED",
+                            "PENDING_KHOA_REVIEW",
+                            "KHOA_REVIEWED",
+                            "KHOA_APPROVED",
+                            "KHOA_REJECTED",
+                            "PENDING_TRUONG_REVIEW",
+                            "TRUONG_REVIEWED",
+                            "TRUONG_APPROVED",
+                            "TRUONG_REJECTED",
+                            "FINAL_APPROVED"
+                        ]
+                    },
+                    "createdBy": {
+                        "type": "string"
+                    },
+                    "updateBy": {
+                        "type": "string"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "basicText": {
+                        "type": "string"
+                    },
+                    "formData": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/FormData"
+                        },
+                        "uniqueItems": true
+                    },
+                    "attachments": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Attachment"
+                        },
+                        "uniqueItems": true
+                    },
+                    "reportDetails": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportInnovationDetail"
+                        },
+                        "uniqueItems": true
+                    },
+                    "digitalSignatures": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/DigitalSignature"
+                        },
+                        "uniqueItems": true
+                    },
+                    "coInnovation": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CoInnovation"
+                        },
+                        "uniqueItems": true
+                    },
+                    "reviewComments": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ReviewComment"
+                        },
+                        "uniqueItems": true
+                    },
+                    "reviewScores": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ReviewScore"
+                        },
+                        "uniqueItems": true
+                    },
+                    "innovationRound": {
+                        "$ref": "#/components/schemas/InnovationRound"
+                    },
+                    "user": {
+                        "$ref": "#/components/schemas/User"
+                    },
+                    "score": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "InnovationDecision": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "decisionNumber": {
+                        "type": "string"
+                    },
+                    "yearDecision": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "issuedDate": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "contentGuide": {
+                        "type": "string"
+                    },
+                    "innovationRounds": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/InnovationRound"
+                        },
+                        "uniqueItems": true
+                    },
+                    "reviewScores": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ReviewScore"
+                        },
+                        "uniqueItems": true
+                    },
+                    "attachment": {
+                        "$ref": "#/components/schemas/Attachment"
+                    },
+                    "scoringCriteria": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ScoringCriteria"
+                        },
+                        "uniqueItems": true
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "createdBy": {
+                        "type": "string"
+                    },
+                    "updatedBy": {
+                        "type": "string"
+                    }
+                }
+            },
+            "InnovationDecisionResponse": {
+                "type": "object",
+                "properties": {
+                    "innovation_decision_id": {
+                        "type": "string"
+                    },
+                    "decisionNumber": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "issuedDate": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "scoringCriteria": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ScoringCriteria"
+                        }
+                    }
+                }
+            },
+            "InnovationPhase": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "startDate": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "endDate": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "reviewCouncilLevel": {
+                        "type": "string",
+                        "enum": [
+                            "KHOA",
+                            "TRUONG"
+                        ]
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "phaseOrder": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "createdBy": {
+                        "type": "string"
+                    },
+                    "updatedBy": {
+                        "type": "string"
+                    },
+                    "allowLateSubmission": {
+                        "type": "boolean"
+                    },
+                    "innovationRound": {
+                        "$ref": "#/components/schemas/InnovationRound"
+                    },
+                    "deadline": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "InnovationRound": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "startDate": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "endDate": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "acedamicYear": {
+                        "type": "string"
+                    },
+                    "innovationRoundStatus": {
+                        "type": "string",
+                        "enum": [
+                            "ACTIVE",
+                            "INACTIVE",
+                            "DRAFT",
+                            "OPEN",
+                            "COMPLETED",
+                            "CANCELLED"
+                        ]
+                    },
+                    "innovationDecision": {
+                        "$ref": "#/components/schemas/InnovationDecision"
+                    },
+                    "formTemplates": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/FormTemplate"
+                        },
+                        "uniqueItems": true
+                    },
+                    "innovations": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Innovation"
+                        },
+                        "uniqueItems": true
+                    },
+                    "innovationPhases": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/InnovationPhase"
+                        },
+                        "uniqueItems": true
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "createdBy": {
+                        "type": "string"
+                    },
+                    "updatedBy": {
+                        "type": "string"
+                    }
+                }
+            },
+            "InnovationRoundCreationResponse": {
+                "type": "object",
+                "properties": {
+                    "innovationRound": {
+                        "$ref": "#/components/schemas/InnovationRound"
+                    },
+                    "innovationDecisionResponse": {
+                        "$ref": "#/components/schemas/InnovationDecisionResponse"
+                    },
+                    "innovationPhases": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/InnovationPhase"
+                        }
+                    }
+                }
+            },
+            "JsonNode": {
+                "type": "object",
+                "properties": {
+                    "array": {
+                        "type": "boolean"
+                    },
+                    "empty": {
+                        "type": "boolean"
+                    },
+                    "null": {
+                        "type": "boolean"
+                    },
+                    "float": {
+                        "type": "boolean"
+                    },
+                    "number": {
+                        "type": "boolean"
+                    },
+                    "container": {
+                        "type": "boolean"
+                    },
+                    "floatingPointNumber": {
+                        "type": "boolean"
+                    },
+                    "textual": {
+                        "type": "boolean",
+                        "deprecated": true
+                    },
+                    "double": {
+                        "type": "boolean"
+                    },
+                    "short": {
+                        "type": "boolean"
+                    },
+                    "pojo": {
+                        "type": "boolean"
+                    },
+                    "object": {
+                        "type": "boolean"
+                    },
+                    "int": {
+                        "type": "boolean"
+                    },
+                    "boolean": {
+                        "type": "boolean"
+                    },
+                    "long": {
+                        "type": "boolean"
+                    },
+                    "string": {
+                        "type": "boolean"
+                    },
+                    "binary": {
+                        "type": "boolean"
+                    },
+                    "nodeType": {
+                        "type": "string",
+                        "enum": [
+                            "ARRAY",
+                            "BINARY",
+                            "BOOLEAN",
+                            "MISSING",
+                            "NULL",
+                            "NUMBER",
+                            "OBJECT",
+                            "POJO",
+                            "STRING"
+                        ]
+                    },
+                    "integralNumber": {
+                        "type": "boolean"
+                    },
+                    "missingNode": {
+                        "type": "boolean"
+                    },
+                    "valueNode": {
+                        "type": "boolean"
+                    },
+                    "bigDecimal": {
+                        "type": "boolean"
+                    },
+                    "bigInteger": {
+                        "type": "boolean"
+                    },
+                    "embeddedValue": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "Permission": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    }
+                }
+            },
+            "Report": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "applicableYear": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "generatedPdPath": {
+                        "type": "string"
+                    },
+                    "meetingDetails": {
+                        "type": "string"
+                    },
+                    "generatedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "reportType": {
+                        "type": "string",
+                        "enum": [
+                            "INNOVATION",
+                            "REPORT_MAU_3",
+                            "REPORT_MAU_4",
+                            "REPORT_MAU_5",
+                            "REPORT_MAU_7"
+                        ]
+                    },
+                    "innovationDetails": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportInnovationDetail"
+                        },
+                        "uniqueItems": true
+                    },
+                    "digitalSignatures": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/DigitalSignature"
+                        },
+                        "uniqueItems": true
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "createdBy": {
+                        "type": "string"
+                    },
+                    "updatedBy": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ReportInnovationDetail": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "report": {
+                        "$ref": "#/components/schemas/Report"
+                    },
+                    "innovation": {},
+                    "displayOrder": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "dataFields": {
+                        "$ref": "#/components/schemas/JsonNode"
+                    }
+                }
+            },
+            "ReviewComment": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "comment": {
+                        "type": "string"
+                    },
+                    "reviewCouncilLevel": {
+                        "type": "string",
+                        "enum": [
+                            "KHOA",
+                            "TRUONG"
+                        ]
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "createdBy": {
+                        "type": "string"
+                    },
+                    "updatedBy": {
+                        "type": "string"
+                    },
+                    "innovation": {},
+                    "councilMember": {}
+                }
+            },
+            "ReviewScore": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "content": {
+                        "$ref": "#/components/schemas/JsonNode"
+                    },
+                    "scoreLevel": {
+                        "type": "string"
+                    },
+                    "actualScore": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "createdBy": {
+                        "type": "string"
+                    },
+                    "updatedBy": {
+                        "type": "string"
+                    },
+                    "innovation": {},
+                    "innovationDecision": {},
+                    "councilMember": {
+                        "$ref": "#/components/schemas/CouncilMember"
+                    }
+                }
+            },
+            "Role": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "permissions": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Permission"
+                        },
+                        "uniqueItems": true
+                    },
+                    "users": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/User"
+                        },
+                        "uniqueItems": true
+                    }
+                }
+            },
+            "ScoringCriteria": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "maxScore": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "subCriteria": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SubCriteria"
+                        },
+                        "uniqueItems": true
+                    },
+                    "innovationDecision": {
+                        "$ref": "#/components/schemas/InnovationDecision"
+                    }
+                }
+            },
+            "SubCriteria": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "maxScore": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "scoringCriteria": {
+                        "$ref": "#/components/schemas/ScoringCriteria"
+                    }
+                }
+            },
+            "User": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "personalId": {
+                        "type": "string"
+                    },
+                    "fullName": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string"
+                    },
+                    "phoneNumber": {
+                        "type": "string"
+                    },
+                    "password": {
+                        "type": "string"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "roles": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Role"
+                        },
+                        "uniqueItems": true
+                    },
+                    "department": {},
+                    "innovations": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Innovation"
+                        },
+                        "uniqueItems": true
+                    },
+                    "coInnovations": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CoInnovation"
+                        },
+                        "uniqueItems": true
+                    },
+                    "councilMemberships": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CouncilMember"
+                        },
+                        "uniqueItems": true
+                    },
+                    "signatureProfiles": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/UserSignatureProfile"
+                        },
+                        "uniqueItems": true
+                    },
+                    "digitalSignatures": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/DigitalSignature"
+                        },
+                        "uniqueItems": true
+                    }
+                }
+            },
+            "UserSignatureProfile": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "pathUrl": {
+                        "type": "string"
+                    },
+                    "privateKey": {
+                        "type": "string"
+                    },
+                    "publicKey": {
+                        "type": "string"
+                    },
+                    "certificateSerial": {
+                        "type": "string"
+                    },
+                    "certificateIssuer": {
+                        "type": "string"
+                    },
+                    "certificateValidFrom": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "certificateValidTo": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "user": {},
+                    "digitalSignatures": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/DigitalSignature"
+                        },
+                        "uniqueItems": true
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                }
+            },
+            "CouncilMemberRequest": {
+                "type": "object",
+                "properties": {
+                    "userId": {
+                        "type": "string",
+                        "minLength": 1
+                    }
+                },
+                "required": [
+                    "userId"
+                ]
+            },
+            "CouncilScoreRequest": {
+                "type": "object",
+                "properties": {
+                    "actualScore": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "scoreLevel": {
+                        "type": "string"
+                    },
+                    "content": {
+                        "$ref": "#/components/schemas/JsonNode"
+                    }
+                },
+                "required": [
+                    "actualScore"
+                ]
+            },
+            "ApiResponseCouncilScoreResponse": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "result": {
+                        "$ref": "#/components/schemas/CouncilScoreResponse"
+                    }
+                }
+            },
+            "CouncilScoreResponse": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "innovationId": {
+                        "type": "string"
+                    },
+                    "innovationName": {
+                        "type": "string"
+                    },
+                    "councilMemberId": {
+                        "type": "string"
+                    },
+                    "councilMemberName": {
+                        "type": "string"
+                    },
+                    "actualScore": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "scoreLevel": {
+                        "type": "string"
+                    },
+                    "content": {
+                        "$ref": "#/components/schemas/JsonNode"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                }
+            },
+            "CouncilCreateRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1
+                    },
+                    "finishAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "reviewCouncilLevel": {
+                        "type": "string",
+                        "enum": [
+                            "KHOA",
+                            "TRUONG"
+                        ]
+                    },
+                    "departmentId": {
+                        "type": "string"
+                    },
+                    "memberIds": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "chairpersonId": {
+                        "type": "string"
+                    },
+                    "secretaryId": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "name",
+                    "reviewCouncilLevel"
+                ]
+            },
+            "ApiResponsePageResponseUserResponse": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "result": {
+                        "$ref": "#/components/schemas/PageResponseUserResponse"
+                    }
+                }
+            },
+            "PageResponseUserResponse": {
+                "type": "object",
+                "properties": {
+                    "content": {
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/UserResponse"
                         }
+                    },
+                    "pageNumber": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "pageSize": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "totalElements": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "totalPages": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "hasNext": {
+                        "type": "boolean"
+                    },
+                    "hasPrevious": {
+                        "type": "boolean"
                     }
                 }
             },
-            "ApiResponseListRoleResponse": {
+            "ApiResponsePageResponseRoleResponse": {
                 "type": "object",
                 "properties": {
                     "code": {
@@ -900,14 +3862,359 @@
                         "type": "string"
                     },
                     "result": {
+                        "$ref": "#/components/schemas/PageResponseRoleResponse"
+                    }
+                }
+            },
+            "PageResponseRoleResponse": {
+                "type": "object",
+                "properties": {
+                    "content": {
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/RoleResponse"
                         }
+                    },
+                    "pageNumber": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "pageSize": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "totalElements": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "totalPages": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "hasNext": {
+                        "type": "boolean"
+                    },
+                    "hasPrevious": {
+                        "type": "boolean"
                     }
                 }
             },
-            "ApiResponseListPermissionResponse": {
+            "ApiResponsePageResponsePermissionResponse": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "result": {
+                        "$ref": "#/components/schemas/PageResponsePermissionResponse"
+                    }
+                }
+            },
+            "PageResponsePermissionResponse": {
+                "type": "object",
+                "properties": {
+                    "content": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PermissionResponse"
+                        }
+                    },
+                    "pageNumber": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "pageSize": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "totalElements": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "totalPages": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "hasNext": {
+                        "type": "boolean"
+                    },
+                    "hasPrevious": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "ApiResponsePageResponseInnovationResponse": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "result": {
+                        "$ref": "#/components/schemas/PageResponseInnovationResponse"
+                    }
+                }
+            },
+            "PageResponseInnovationResponse": {
+                "type": "object",
+                "properties": {
+                    "content": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/InnovationResponse"
+                        }
+                    },
+                    "pageNumber": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "pageSize": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "totalElements": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "totalPages": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "hasNext": {
+                        "type": "boolean"
+                    },
+                    "hasPrevious": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "ApiResponseMapStringLong": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "result": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    }
+                }
+            },
+            "ApiResponseInnovationRoundResponse": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "result": {
+                        "$ref": "#/components/schemas/InnovationRoundResponse"
+                    }
+                }
+            },
+            "InnovationRoundResponse": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "academicYear": {
+                        "type": "string"
+                    },
+                    "startDate": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "endDate": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "phaseCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "criteriaCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "innovationRoundStatus": {
+                        "type": "string",
+                        "enum": [
+                            "ACTIVE",
+                            "INACTIVE",
+                            "DRAFT",
+                            "OPEN",
+                            "COMPLETED",
+                            "CANCELLED"
+                        ]
+                    }
+                }
+            },
+            "ApiResponsePageResponseInnovationRoundResponse": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "result": {
+                        "$ref": "#/components/schemas/PageResponseInnovationRoundResponse"
+                    }
+                }
+            },
+            "PageResponseInnovationRoundResponse": {
+                "type": "object",
+                "properties": {
+                    "content": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/InnovationRoundResponse"
+                        }
+                    },
+                    "pageNumber": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "pageSize": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "totalElements": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "totalPages": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "hasNext": {
+                        "type": "boolean"
+                    },
+                    "hasPrevious": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "ApiResponsePageResponseDepartmentResponse": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "result": {
+                        "$ref": "#/components/schemas/PageResponseDepartmentResponse"
+                    }
+                }
+            },
+            "PageResponseDepartmentResponse": {
+                "type": "object",
+                "properties": {
+                    "content": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/DepartmentResponse"
+                        }
+                    },
+                    "pageNumber": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "pageSize": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "totalElements": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "totalPages": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "hasNext": {
+                        "type": "boolean"
+                    },
+                    "hasPrevious": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "ApiResponsePageResponseCouncilResponse": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "result": {
+                        "$ref": "#/components/schemas/PageResponseCouncilResponse"
+                    }
+                }
+            },
+            "PageResponseCouncilResponse": {
+                "type": "object",
+                "properties": {
+                    "content": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CouncilResponse"
+                        }
+                    },
+                    "pageNumber": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "pageSize": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "totalElements": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "totalPages": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "hasNext": {
+                        "type": "boolean"
+                    },
+                    "hasPrevious": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "ApiResponseListCouncilResultResponse": {
                 "type": "object",
                 "properties": {
                     "code": {
@@ -920,12 +4227,35 @@
                     "result": {
                         "type": "array",
                         "items": {
-                            "$ref": "#/components/schemas/PermissionResponse"
+                            "$ref": "#/components/schemas/CouncilResultResponse"
                         }
                     }
                 }
             },
-            "ApiResponseString": {
+            "CouncilResultResponse": {
+                "type": "object",
+                "properties": {
+                    "innovationId": {
+                        "type": "string"
+                    },
+                    "innovationName": {
+                        "type": "string"
+                    },
+                    "averageScore": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "scoreCount": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "totalScore": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                }
+            },
+            "ApiResponsePageResponseCouncilInnovationResponse": {
                 "type": "object",
                 "properties": {
                     "code": {
@@ -936,7 +4266,78 @@
                         "type": "string"
                     },
                     "result": {
+                        "$ref": "#/components/schemas/PageResponseCouncilInnovationResponse"
+                    }
+                }
+            },
+            "CouncilInnovationResponse": {
+                "type": "object",
+                "properties": {
+                    "innovationId": {
                         "type": "string"
+                    },
+                    "innovationName": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "DRAFT",
+                            "SUBMITTED",
+                            "PENDING_KHOA_REVIEW",
+                            "KHOA_REVIEWED",
+                            "KHOA_APPROVED",
+                            "KHOA_REJECTED",
+                            "PENDING_TRUONG_REVIEW",
+                            "TRUONG_REVIEWED",
+                            "TRUONG_APPROVED",
+                            "TRUONG_REJECTED",
+                            "FINAL_APPROVED"
+                        ]
+                    },
+                    "isScore": {
+                        "type": "boolean"
+                    },
+                    "averageScore": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "scoreCount": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                }
+            },
+            "PageResponseCouncilInnovationResponse": {
+                "type": "object",
+                "properties": {
+                    "content": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CouncilInnovationResponse"
+                        }
+                    },
+                    "pageNumber": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "pageSize": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "totalElements": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "totalPages": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "hasNext": {
+                        "type": "boolean"
+                    },
+                    "hasPrevious": {
+                        "type": "boolean"
                     }
                 }
             }

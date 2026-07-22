@@ -1,0 +1,55 @@
+import { useQuery } from "@tanstack/react-query";
+import { innovationApi } from "../api";
+
+export const innovationKeys = {
+  all: ["innovations"] as const,
+  lists: () => [...innovationKeys.all, "list"] as const,
+  list: (filters: Record<string, unknown>) =>
+    [...innovationKeys.lists(), filters] as const,
+  detail: (id: string) => [...innovationKeys.all, "detail", id] as const,
+  statistics: () => [...innovationKeys.all, "statistics"] as const,
+};
+
+interface UseMyInnovationsOptions {
+  page?: number;
+  size?: number;
+  status?: string;
+  keyword?: string;
+  enabled?: boolean;
+}
+
+/**
+ * Fetches the current user's innovations with pagination and filters.
+ * Connected to GET /api/innovations
+ */
+export function useMyInnovations({
+  page = 0,
+  size = 10,
+  status,
+  keyword,
+  enabled = true,
+}: UseMyInnovationsOptions = {}) {
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: innovationKeys.list({ page, size, status, keyword }),
+    queryFn: async () => {
+      const res = await innovationApi.getMyInnovations({ page, size, status, keyword });
+      return res.data.result;
+    },
+    enabled,
+    staleTime: 2 * 60 * 1000,
+    placeholderData: (prev) => prev,
+  });
+
+  return {
+    innovations: data?.content ?? [],
+    totalElements: data?.totalElements ?? 0,
+    totalPages: data?.totalPages ?? 0,
+    pageNumber: data?.pageNumber ?? 0,
+    hasNext: data?.hasNext ?? false,
+    hasPrevious: data?.hasPrevious ?? false,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  };
+}

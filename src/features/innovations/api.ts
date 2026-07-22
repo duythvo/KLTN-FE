@@ -1,0 +1,43 @@
+import { apiClient } from "@/lib/axios";
+import type {
+  ApiInnovationResponse,
+  ApiInnovationPageResponse,
+  ApiInnovationStatisticsResponse,
+  InnovationCreateRequest,
+} from "@/services/innovation.types";
+import type { ApiResponse } from "@/services/auth.types";
+
+export const innovationApi = {
+  /** GET /api/innovations — paginated, filtered list (my innovations) */
+  getMyInnovations: (params?: {
+    page?: number;
+    size?: number;
+    status?: string;
+    keyword?: string;
+  }) =>
+    apiClient.get<ApiInnovationPageResponse>("/api/innovations", { params }),
+
+  /** GET /api/innovations/{innovationId} */
+  getById: (id: string) =>
+    apiClient.get<ApiInnovationResponse>(`/api/innovations/${id}`),
+
+  /** POST /api/innovations */
+  create: (body: InnovationCreateRequest) =>
+    apiClient.post<ApiInnovationResponse>("/api/innovations", body),
+
+  /** PUT /api/innovations/{innovationId} */
+  update: (id: string, body: InnovationCreateRequest) =>
+    apiClient.put<ApiInnovationResponse>(`/api/innovations/${id}`, body),
+
+  /** POST /api/innovations/{innovationId}/submit — change status DRAFT → SUBMITTED */
+  submit: (id: string) =>
+    apiClient.post<ApiInnovationResponse>(`/api/innovations/${id}/submit`),
+
+  /** GET /api/innovations/statistics — returns Map<status, count> */
+  getStatistics: () =>
+    apiClient.get<ApiInnovationStatisticsResponse>("/api/innovations/statistics"),
+
+  /** GET /api/innovations/check-active-round */
+  checkActiveRound: () =>
+    apiClient.get<ApiResponse<unknown>>("/api/innovations/check-active-round"),
+};

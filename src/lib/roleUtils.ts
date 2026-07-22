@@ -1,0 +1,139 @@
+import type { UserResponse } from "@/services/user.types";
+
+// ─── Role name constants ───────────────────────────────────────────────────────
+// These match the exact role name strings returned by the backend API
+
+export const ROLES = {
+  /** Giảng viên — standard staff, can create/submit innovations */
+  GIANG_VIEN: "GIANG_VIEN",
+  /** Quản trị viên Khoa — dept admin */
+  QUAN_TRI_VIEN_KHOA: "QUAN_TRI_VIEN_KHOA",
+  /** Trưởng Khoa — dept head */
+  TRUONG_KHOA: "TRUONG_KHOA",
+  /** Thành viên Hội đồng (khoa level) */
+  TV_HOI_DONG: "TV_HOI_DONG",
+  /** Thư ký Hội đồng */
+  THU_KY: "THU_KY",
+  /** Quản trị viên QLKH & HTQT — manages university-level rounds/councils */
+  QUAN_TRI_VIEN_QLKH_HTQT: "QUAN_TRI_VIEN_QLKH_HTQT",
+  /** Thành viên Hội đồng Trường */
+  TV_HOI_DONG_TRUONG: "TV_HOI_DONG_TRUONG",
+  /** Chủ tịch Hội đồng Trường */
+  CHU_TICH_HD_TRUONG: "CHU_TICH_HD_TRUONG",
+  /** Quản trị viên hệ thống — super admin */
+  QUAN_TRI_VIEN_HE_THONG: "QUAN_TRI_VIEN_HE_THONG",
+} as const;
+
+export type RoleName = (typeof ROLES)[keyof typeof ROLES];
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+/** Extract the list of role name strings from a UserResponse */
+export function getUserRoleNames(user: UserResponse | null | undefined): string[] {
+  if (!user?.roles) return [];
+  return user.roles.map((r) => r.name);
+}
+
+/** Check if a user has at least one of the provided roles */
+export function hasRole(
+  user: UserResponse | null | undefined,
+  ...roles: string[]
+): boolean {
+  const userRoles = getUserRoleNames(user);
+  return roles.some((r) => userRoles.includes(r));
+}
+
+/** Check if the user has ALL of the provided roles */
+export function hasAllRoles(
+  user: UserResponse | null | undefined,
+  ...roles: string[]
+): boolean {
+  const userRoles = getUserRoleNames(user);
+  return roles.every((r) => userRoles.includes(r));
+}
+
+// ─── Convenience predicates ────────────────────────────────────────────────────
+
+export const isAdmin = (user: UserResponse | null | undefined) =>
+  hasRole(user, ROLES.QUAN_TRI_VIEN_HE_THONG);
+
+export const isStaff = (user: UserResponse | null | undefined) =>
+  hasRole(user, ROLES.GIANG_VIEN);
+
+export const isDeptAdmin = (user: UserResponse | null | undefined) =>
+  hasRole(user, ROLES.QUAN_TRI_VIEN_KHOA);
+
+export const isDeptHead = (user: UserResponse | null | undefined) =>
+  hasRole(user, ROLES.TRUONG_KHOA);
+
+export const isCouncilMember = (user: UserResponse | null | undefined) =>
+  hasRole(user, ROLES.TV_HOI_DONG, ROLES.TV_HOI_DONG_TRUONG, ROLES.CHU_TICH_HD_TRUONG, ROLES.THU_KY);
+
+export const isUniversityAdmin = (user: UserResponse | null | undefined) =>
+  hasRole(user, ROLES.QUAN_TRI_VIEN_QLKH_HTQT);
+
+/** Can manage innovation rounds (create, edit) */
+export const canManageRounds = (user: UserResponse | null | undefined) =>
+  hasRole(
+    user,
+    ROLES.QUAN_TRI_VIEN_QLKH_HTQT,
+    ROLES.QUAN_TRI_VIEN_HE_THONG
+  );
+
+/** Can manage document templates */
+export const canManageTemplates = (user: UserResponse | null | undefined) =>
+  hasRole(
+    user,
+    ROLES.QUAN_TRI_VIEN_QLKH_HTQT,
+    ROLES.QUAN_TRI_VIEN_HE_THONG
+  );
+
+/** Can manage councils */
+export const canManageCouncils = (user: UserResponse | null | undefined) =>
+  hasRole(
+    user,
+    ROLES.QUAN_TRI_VIEN_KHOA,
+    ROLES.QUAN_TRI_VIEN_QLKH_HTQT,
+    ROLES.QUAN_TRI_VIEN_HE_THONG
+  );
+
+/** Can create/submit innovations */
+export const canCreateInnovation = (user: UserResponse | null | undefined) =>
+  hasRole(
+    user,
+    ROLES.GIANG_VIEN,
+    ROLES.QUAN_TRI_VIEN_KHOA,
+    ROLES.TRUONG_KHOA
+  );
+
+/** Can score innovations in council */
+export const canScore = (user: UserResponse | null | undefined) =>
+  hasRole(
+    user,
+    ROLES.TV_HOI_DONG,
+    ROLES.TV_HOI_DONG_TRUONG,
+    ROLES.CHU_TICH_HD_TRUONG,
+    ROLES.THU_KY
+  );
+
+/** Can manage users */
+export const canManageUsers = (user: UserResponse | null | undefined) =>
+  hasRole(user, ROLES.QUAN_TRI_VIEN_HE_THONG);
+
+// ─── Role display names (tiếng Việt) ─────────────────────────────────────────
+
+export const ROLE_LABELS: Record<string, string> = {
+  [ROLES.GIANG_VIEN]: "Giảng viên",
+  [ROLES.QUAN_TRI_VIEN_KHOA]: "Quản trị viên Khoa",
+  [ROLES.TRUONG_KHOA]: "Trưởng Khoa",
+  [ROLES.TV_HOI_DONG]: "Thành viên Hội đồng",
+  [ROLES.THU_KY]: "Thư ký Hội đồng",
+  [ROLES.QUAN_TRI_VIEN_QLKH_HTQT]: "Quản trị viên QLKH",
+  [ROLES.TV_HOI_DONG_TRUONG]: "TV Hội đồng Trường",
+  [ROLES.CHU_TICH_HD_TRUONG]: "Chủ tịch HĐ Trường",
+  [ROLES.QUAN_TRI_VIEN_HE_THONG]: "Quản trị viên Hệ thống",
+};
+
+export function getRoleLabel(roleName: string): string {
+  return ROLE_LABELS[roleName] ?? roleName;
+}

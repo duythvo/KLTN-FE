@@ -16,7 +16,8 @@ export const clearStoredToken = (): void =>
 // ─── Axios instance ───────────────────────────────────────────────────────────
 
 export const apiClient = axios.create({
-  baseURL: "http://localhost:8080",
+  // Reads from .env file — set VITE_API_BASE_URL for each environment
+  baseURL: import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080",
   headers: { "Content-Type": "application/json" },
   timeout: 15_000,
 });

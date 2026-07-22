@@ -1,0 +1,53 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { innovationApi } from "../api";
+import { innovationKeys } from "./useMyInnovations";
+import type { InnovationCreateRequest } from "@/services/innovation.types";
+
+/**
+ * Mutation hook for creating a new innovation.
+ * On success: invalidates the innovations list cache.
+ * Connected to POST /api/innovations
+ */
+export function useCreateInnovation() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: (body: InnovationCreateRequest) => innovationApi.create(body),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: innovationKeys.lists() });
+    },
+  });
+}
+
+/**
+ * Mutation hook for updating an existing innovation.
+ * Connected to PUT /api/innovations/{id}
+ */
+export function useUpdateInnovation(id: string) {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: (body: InnovationCreateRequest) => innovationApi.update(id, body),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: innovationKeys.lists() });
+      qc.invalidateQueries({ queryKey: innovationKeys.detail(id) });
+    },
+  });
+}
+
+/**
+ * Mutation hook for submitting an innovation (DRAFT → SUBMITTED).
+ * Connected to POST /api/innovations/{id}/submit
+ */
+export function useSubmitInnovation() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => innovationApi.submit(id),
+    onSuccess: (_data, id) => {
+      qc.invalidateQueries({ queryKey: innovationKeys.lists() });
+      qc.invalidateQueries({ queryKey: innovationKeys.detail(id) });
+      qc.invalidateQueries({ queryKey: innovationKeys.statistics() });
+    },
+  });
+}

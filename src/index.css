@@ -86,3 +86,20 @@ body {
   color: hsl(var(--foreground));
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
 }
+
+/* Document Preview Reset (Protect from Tailwind base) */
+.document-preview h1, 
+.document-preview h2, 
+.document-preview h3, 
+.document-preview h4, 
+.document-preview h5, 
+.document-preview h6, 
+.document-preview p, 
+.document-preview table, 
+.document-preview th, 
+.document-preview td, 
+.document-preview ul, 
+.document-preview ol, 
+.document-preview li {
+  all: revert;
+}

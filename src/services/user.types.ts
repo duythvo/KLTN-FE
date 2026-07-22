@@ -43,6 +43,8 @@ export interface UserResponse {
   phoneNumber: string;
   /** true when the user has not yet set a password */
   noPassword: boolean;
+  /** Department the user belongs to */
+  departmentName?: string;
   isActive: boolean;
   /** Set semantics — unique role entries */
   roles: RoleResponse[];

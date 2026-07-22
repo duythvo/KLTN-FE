@@ -1,18 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
+import { innovationApi } from "@/features/innovations/api";
+import type { InnovationStatistics } from "@/services/innovation.types";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 /**
- * Shape of dashboard statistics returned from the API.
- * Extend as the backend endpoint is finalised.
+ * Normalised shape of dashboard statistics used by UI components.
+ * Built from GET /api/innovations/statistics (Map<status, count>)
  */
 export interface DashboardStatistics {
   totalInitiatives: number;
   approved: number;
   pending: number;
   rejected: number;
-  /** Monthly breakdown for the current year, index 0 = January */
-  monthlyTrend: { month: string; count: number }[];
+  /** Raw map from backend for rendering full breakdowns */
+  raw: InnovationStatistics;
 }
 
 // ─── Query key factory ────────────────────────────────────────────────────────
@@ -22,30 +24,41 @@ export const dashboardKeys = {
   statistics: () => [...dashboardKeys.all, "statistics"] as const,
 };
 
-// ─── API call (lives in the hook, NOT in the component) ───────────────────────
+// ─── API call ─────────────────────────────────────────────────────────────────
 
 async function fetchDashboardStatistics(): Promise<DashboardStatistics> {
-  // TODO: replace with actual axios call once the backend endpoint exists
-  // Example: const { data } = await apiClient.get<ApiResponse<DashboardStatistics>>('/dashboard/statistics');
-  // return data.result;
+  const { data } = await innovationApi.getStatistics();
+  const raw: InnovationStatistics = data.result ?? {};
 
-  // Placeholder — remove when wiring real data
-  return {
-    totalInitiatives: 0,
-    approved: 0,
-    pending: 0,
-    rejected: 0,
-    monthlyTrend: [],
-  };
+  // Compute derived totals
+  const approved =
+    (raw["KHOA_APPROVED"] ?? 0) +
+    (raw["TRUONG_APPROVED"] ?? 0) +
+    (raw["FINAL_APPROVED"] ?? 0);
+
+  const pending =
+    (raw["SUBMITTED"] ?? 0) +
+    (raw["PENDING_KHOA_REVIEW"] ?? 0) +
+    (raw["KHOA_REVIEWED"] ?? 0) +
+    (raw["PENDING_TRUONG_REVIEW"] ?? 0) +
+    (raw["TRUONG_REVIEWED"] ?? 0);
+
+  const rejected =
+    (raw["KHOA_REJECTED"] ?? 0) + (raw["TRUONG_REJECTED"] ?? 0);
+
+  const totalInitiatives = Object.values(raw).reduce((s, v) => s + v, 0);
+
+  return { totalInitiatives, approved, pending, rejected, raw };
 }
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
 /**
  * Fetches and caches dashboard statistics via React Query.
+ * Connected to GET /api/innovations/statistics
  *
  * Usage:
- *   const { data, isLoading, error } = useDashboardStatisticsData();
+ *   const { statistics, isLoading } = useDashboardStatisticsData();
  */
 export function useDashboardStatisticsData() {
   const { data, isLoading, isError, error, refetch } = useQuery({
