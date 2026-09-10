@@ -1,0 +1,43 @@
+import type { ApiResponse } from "./auth.types";
+
+export type TemplateFieldDataType = "TEXT" | "NUMBER" | "DATE" | "TABLE";
+
+export interface TemplateFieldSaveRequest {
+  templateId: string;
+  fieldKey: string;
+  label: string;
+  dataType: TemplateFieldDataType;
+  // TEXT/NUMBER/DATE
+  paragraphIndex?: number;
+  runIndex?: number;
+  startOffset?: number;
+  endOffset?: number;
+  // TABLE
+  tableIndex?: number;
+  tableRowIndex?: number;
+  tableColumns?: string; // JSON
+}
+
+export interface TemplateFieldResponse {
+  id: string;
+  fieldKey: string;
+  label: string;
+  dataType: TemplateFieldDataType;
+  paragraphIndex: number;
+  runIndex: number;
+  startOffset: number;
+  endOffset: number;
+  tableIndex?: number;
+  tableRowIndex?: number;
+  tableColumns?: string;
+}
+
+export interface DocumentGenerateResponse {
+  generatedDocumentId: string;
+  docxPresignedUrl: string;
+  pdfPresignedUrl?: string;
+}
+
+export type ApiTemplateFieldListResponse = ApiResponse<TemplateFieldResponse[]>;
+export type ApiTemplateFieldResponse = ApiResponse<TemplateFieldResponse>;
+export type ApiDocumentGenerateResponse = ApiResponse<DocumentGenerateResponse>;

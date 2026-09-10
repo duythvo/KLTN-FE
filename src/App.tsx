@@ -21,7 +21,7 @@ const InnovationDetailPage    = lazy(() => import("@/pages/InnovationDetailPage"
 const CouncilsPage            = lazy(() => import("@/pages/CouncilsPage"));
 const InnovationRoundsPage    = lazy(() => import("@/pages/InnovationRoundsPage"));
 const TemplateManagementPage  = lazy(() => import("@/pages/TemplateManagementPage"));
-const VisualTemplateEditor    = lazy(() => import("@/features/formTemplates/components/VisualTemplateEditor"));
+const TemplateFieldEditor     = lazy(() => import("@/features/formTemplates/components/VisualTemplateEditor"));
 const UsersPage               = lazy(() => import("@/pages/UsersPage"));
 const DocumentGeneratePage    = lazy(() => import("@/pages/DocumentGeneratePage"));
 
@@ -72,7 +72,7 @@ function App() {
               {/* Innovation Rounds & Templates */}
               <Route path="/innovation-rounds" element={<InnovationRoundsPage />} />
               <Route path="/templates" element={<TemplateManagementPage />} />
-              <Route path="/templates/:id/visual-editor" element={<VisualTemplateEditor />} />
+              <Route path="/templates/:id/visual-editor" element={<TemplateFieldEditor />} />
               <Route path="/documents/generate" element={<DocumentGeneratePage />} />
 
               {/* Users (admin) */}

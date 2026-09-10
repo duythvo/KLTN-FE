@@ -1,14 +1,17 @@
 import { create } from "zustand";
-
-// ─── Types ───────────────────────────────────────────────────────────────────
+import type { TemplateFieldResponse } from "@/services/templateField.types";
 
 export type VarType = "TEXT" | "NUMBER" | "DATE" | "IMAGE" | "TABLE";
 
 export interface PendingSelection {
   selectedText: string;
-  paragraphContextBefore: string;
-  paragraphContextAfter: string;
-  occurrenceIndex: number;
+  paragraphIndex: number;
+  runIndex: number;
+  startOffset: number;
+  endOffset: number;
+  // TABLE
+  tableIndex?: number;
+  tableRowIndex?: number;
 }
 
 export interface TableColumn {
@@ -33,14 +36,12 @@ export interface TemplateVariable {
   tableColumns?: TableColumn[];
 }
 
-// ─── Store ───────────────────────────────────────────────────────────────────
-
 interface TemplateEditorState {
   templateId: string | null;
   variables: TemplateVariable[];
   pendingSelection: PendingSelection | null;
+  draftFields: TemplateFieldResponse[];
 
-  // Actions
   setTemplateId: (id: string | null) => void;
   addPendingVariable: (sel: PendingSelection) => void;
   clearPendingSelection: () => void;
@@ -48,6 +49,10 @@ interface TemplateEditorState {
   addVariable: (variable: TemplateVariable) => void;
   removeVariable: (varKey: string) => void;
   reorderVariables: (fromIndex: number, toIndex: number) => void;
+  addDraftField: (field: TemplateFieldResponse) => void;
+  removeDraftField: (fieldId: string) => void;
+  setDraftFields: (fields: TemplateFieldResponse[]) => void;
+  clearDraftFields: () => void;
   reset: () => void;
 }
 
@@ -55,38 +60,37 @@ const initialState = {
   templateId: null,
   variables: [],
   pendingSelection: null,
+  draftFields: [],
 };
 
 export const useTemplateEditorStore = create<TemplateEditorState>((set) => ({
   ...initialState,
 
   setTemplateId: (id) => set({ templateId: id }),
-
   addPendingVariable: (sel) => set({ pendingSelection: sel }),
-
   clearPendingSelection: () => set({ pendingSelection: null }),
-
   setVariables: (vars) => set({ variables: vars }),
-
   addVariable: (variable) =>
-    set((state) => ({
-      variables: [...state.variables, variable],
-    })),
-
+    set((state) => ({ variables: [...state.variables, variable] })),
   removeVariable: (varKey) =>
     set((state) => ({
       variables: state.variables.filter((v) => v.varKey !== varKey),
     })),
-
   reorderVariables: (fromIndex, toIndex) =>
     set((state) => {
       const updated = [...state.variables];
       const [moved] = updated.splice(fromIndex, 1);
       updated.splice(toIndex, 0, moved);
-      return {
-        variables: updated.map((v, i) => ({ ...v, orderIndex: i })),
-      };
+      return { variables: updated.map((v, i) => ({ ...v, orderIndex: i })) };
     }),
-
+  addDraftField: (field) =>
+    set((state) => ({ draftFields: [...state.draftFields, field] })),
+  removeDraftField: (fieldId) =>
+    set((state) => ({
+      draftFields: state.draftFields.filter((f) => f.id !== fieldId),
+    })),
+  setDraftFields: (fields) => set({ draftFields: fields }),
+  clearDraftFields: () => set({ draftFields: [] }),
   reset: () => set(initialState),
 }));
+
