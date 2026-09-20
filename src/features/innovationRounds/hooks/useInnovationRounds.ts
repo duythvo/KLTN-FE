@@ -36,7 +36,7 @@ export function useInnovationRounds({
       return res.data.result;
     },
     enabled,
-    staleTime: 2 * 60 * 1000,
+    staleTime: 30 * 1000, // 30 giây
     placeholderData: (prev) => prev,
   });
 
@@ -57,6 +57,11 @@ export function useCreateInnovationRound() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: InnovationRoundCreationRequest) => innovationRoundApi.create(body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: roundKeys.lists() }),
+    onSuccess: () =>
+      qc.invalidateQueries({
+        queryKey: roundKeys.lists(),
+        refetchType: "active",
+      }),
   });
 }
+
