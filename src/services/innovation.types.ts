@@ -79,6 +79,24 @@ export type ApiInnovationPageResponse = ApiResponse<PageResponse<InnovationRespo
 
 // ─── Statistics ───────────────────────────────────────────────────────────────
 
-/** GET /api/innovations/statistics returns Map<String, Long> */
-export type InnovationStatistics = Record<string, number>;
-export type ApiInnovationStatisticsResponse = ApiResponse<InnovationStatistics>;
+export interface MonthlyCount {
+  month: string;
+  count: number;
+}
+
+export interface StatusCountItem {
+  status: string;
+  count: number;
+  percentage: number;
+}
+
+export interface InnovationStatisticsResult {
+  totalInnovations: number;
+  approved: number;
+  pending: number;
+  rejected: number;
+  newPerMonth: MonthlyCount[];
+  byStatus: StatusCountItem[];
+}
+
+export type ApiInnovationStatisticsResponse = ApiResponse<InnovationStatisticsResult>;

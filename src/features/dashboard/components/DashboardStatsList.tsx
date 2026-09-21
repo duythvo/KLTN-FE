@@ -65,7 +65,7 @@ export function DashboardStatsList() {
   const cards: StatCardProps[] = [
     {
       label: "Tổng sáng kiến",
-      value: statistics?.totalInitiatives ?? 0,
+      value: statistics?.totalInnovations ?? 0,
       colorClass: "bg-blue-50 text-[#21409A]",
       icon: (
         <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
