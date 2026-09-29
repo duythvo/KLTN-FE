@@ -31,10 +31,8 @@ interface ScoreDialogProps {
 }
 
 const SCORE_LEVELS = [
-  { value: "EXCELLENT", label: "Xuất sắc" },
-  { value: "GOOD", label: "Tốt" },
-  { value: "AVERAGE", label: "Đạt" },
-  { value: "BELOW_AVERAGE", label: "Không đạt" },
+  { value: "DAT", label: "Đạt" },
+  { value: "KHONG_DAT", label: "Không đạt" },
 ];
 
 export function ScoreDialog({
@@ -45,7 +43,7 @@ export function ScoreDialog({
   innovationName,
 }: ScoreDialogProps) {
   const { mutate: score, isPending } = useScoreInnovation(councilId, innovationId);
-  const [scoreLevel, setScoreLevel] = useState("");
+  const [scoreLevel, setScoreLevel] = useState("DAT");
   const { register, handleSubmit, formState: { errors }, reset } = useForm<{
     actualScore: number;
     comment?: string;
@@ -54,8 +52,8 @@ export function ScoreDialog({
   const onSubmit = (data: { actualScore: number; comment?: string }) => {
     const body: CouncilScoreRequest = {
       actualScore: Number(data.actualScore),
-      scoreLevel: scoreLevel || undefined,
-      content: data.comment ? { comment: data.comment } : undefined,
+      scoreLevel: scoreLevel || "DAT",
+      content: data.comment || undefined,
     };
 
     score(body, {

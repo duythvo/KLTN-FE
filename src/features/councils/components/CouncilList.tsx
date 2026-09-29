@@ -21,7 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Card, CardContent } from "@/components/ui/card";
-import { useCouncils } from "../hooks/useCouncils";
+import { useCouncils, useMyCouncils } from "../hooks/useCouncils";
 import type { CouncilResponse, ReviewCouncilLevel } from "@/services/council.types";
 
 const LEVEL_OPTIONS = [
@@ -44,23 +44,41 @@ function LevelBadge({ level }: { level: ReviewCouncilLevel }) {
 
 interface CouncilListProps {
   level?: string;
+  isMyCouncils?: boolean;
   onCouncilClick?: (id: string) => void;
   onCreateClick?: () => void;
   createButton?: React.ReactNode;
 }
 
-export function CouncilList({ level: initialLevel, onCouncilClick, onCreateClick, createButton }: CouncilListProps) {
+export function CouncilList({
+  level: initialLevel,
+  isMyCouncils = false,
+  onCouncilClick,
+  onCreateClick,
+  createButton,
+}: CouncilListProps) {
   const [page, setPage] = useState(0);
   const [keyword, setKeyword] = useState("");
   const [inputKeyword, setInputKeyword] = useState("");
   const [level, setLevel] = useState(initialLevel || "");
 
-  const { councils, totalElements, totalPages, isLoading, isError, refetch } = useCouncils({
+  const allQuery = useCouncils({
     page,
     size: 9,
     keyword: keyword || undefined,
     level: level || undefined,
+    enabled: !isMyCouncils,
   });
+
+  const myQuery = useMyCouncils({
+    page,
+    size: 9,
+    enabled: isMyCouncils,
+  });
+
+  const { councils, totalElements, totalPages, isLoading, isError, refetch } = isMyCouncils
+    ? myQuery
+    : allQuery;
 
   const handleSearch = () => {
     setKeyword(inputKeyword);

@@ -5,47 +5,53 @@ import type {
   ApiCouncilInnovationPageResponse,
   ApiCouncilResultListResponse,
   ApiCouncilScoreResponse,
+  ApiCouncilDecisionResponse,
+  ApiCouncilAssignResponse,
   CouncilCreateRequest,
   CouncilUpdateRequest,
-  CouncilMemberRequest,
   CouncilScoreRequest,
+  CouncilDecisionRequest,
 } from "@/services/council.types";
 
 export const councilApi = {
-  /** GET /api/councils — paginated, filtered */
+  /** 1. Create department-level council — POST /api/councils/department */
+  createDepartment: (body: CouncilCreateRequest) =>
+    apiClient.post<ApiCouncilResponse>("/api/councils/department", body),
+
+  /** 1. Create university-level council — POST /api/councils/university */
+  createUniversity: (body: CouncilCreateRequest) =>
+    apiClient.post<ApiCouncilResponse>("/api/councils/university", body),
+
+  /** 2. GET /api/councils — paginated, filtered */
   getAll: (params?: {
     level?: string;
     departmentId?: string;
+    roundId?: string;
+    status?: string;
     keyword?: string;
     active?: boolean;
     page?: number;
     size?: number;
-  }) =>
-    apiClient.get<ApiCouncilPageResponse>("/api/councils", { params }),
+  }) => apiClient.get<ApiCouncilPageResponse>("/api/councils", { params }),
+
+  /** 3. GET /api/councils/my-councils — paginated list for current logged-in user */
+  getMyCouncils: (params?: { page?: number; size?: number }) =>
+    apiClient.get<ApiCouncilPageResponse>("/api/councils/my-councils", { params }),
 
   /** GET /api/councils/{councilId} */
   getById: (id: string) =>
     apiClient.get<ApiCouncilResponse>(`/api/councils/${id}`),
 
-  /** POST /api/councils/department — create department-level council */
-  createDepartment: (body: CouncilCreateRequest) =>
-    apiClient.post<ApiCouncilResponse>("/api/councils/department", body),
-
-  /** POST /api/councils/university — create university-level council */
-  createUniversity: (body: CouncilCreateRequest) =>
-    apiClient.post<ApiCouncilResponse>("/api/councils/university", body),
-
   /** PUT /api/councils/{councilId} */
   update: (id: string, body: CouncilUpdateRequest) =>
     apiClient.put<ApiCouncilResponse>(`/api/councils/${id}`, body),
 
-  /** POST /api/councils/{councilId}/members */
-  addMember: (councilId: string, body: CouncilMemberRequest) =>
-    apiClient.post<ApiCouncilResponse>(`/api/councils/${councilId}/members`, body),
-
-  /** DELETE /api/councils/{councilId}/members/{userId} */
-  removeMember: (councilId: string, userId: string) =>
-    apiClient.delete<ApiCouncilResponse>(`/api/councils/${councilId}/members/${userId}`),
+  /** 4. POST /api/councils/{councilId}/innovations/assign — Assign innovations to council */
+  assignInnovations: (councilId: string, body: { innovationIds: string[] }) =>
+    apiClient.post<ApiCouncilAssignResponse>(
+      `/api/councils/${councilId}/innovations/assign`,
+      body
+    ),
 
   /** GET /api/councils/{councilId}/innovations */
   getInnovations: (
@@ -57,11 +63,7 @@ export const councilApi = {
       { params }
     ),
 
-  /** GET /api/councils/{councilId}/results */
-  getResults: (councilId: string) =>
-    apiClient.get<ApiCouncilResultListResponse>(`/api/councils/${councilId}/results`),
-
-  /** POST /api/councils/{councilId}/innovations/{innovationId}/scores */
+  /** 5. POST /api/councils/{councilId}/innovations/{innovationId}/scores */
   scoreInnovation: (
     councilId: string,
     innovationId: string,
@@ -71,4 +73,23 @@ export const councilApi = {
       `/api/councils/${councilId}/innovations/${innovationId}/scores`,
       body
     ),
+
+  /** 6. POST /api/councils/{councilId}/complete — Complete / Close council */
+  completeCouncil: (councilId: string) =>
+    apiClient.post<ApiCouncilResponse>(`/api/councils/${councilId}/complete`),
+
+  /** 7. POST /api/councils/{councilId}/innovations/{innovationId}/decision — Make approval/rejection decision */
+  makeDecision: (
+    councilId: string,
+    innovationId: string,
+    body: CouncilDecisionRequest
+  ) =>
+    apiClient.post<ApiCouncilDecisionResponse>(
+      `/api/councils/${councilId}/innovations/${innovationId}/decision`,
+      body
+    ),
+
+  /** GET /api/councils/{councilId}/results */
+  getResults: (councilId: string) =>
+    apiClient.get<ApiCouncilResultListResponse>(`/api/councils/${councilId}/results`),
 };

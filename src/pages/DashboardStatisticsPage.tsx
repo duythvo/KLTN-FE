@@ -102,8 +102,8 @@ function DashboardStatisticsPage() {
                     ))}
                   </Pie>
                   <Tooltip
-                    formatter={(value: number, name: string, entry: any) => [
-                      `${value} sáng kiến (${entry.payload.percentage}%)`,
+                    formatter={(value: any, name: any, entry: any) => [
+                      `${value ?? 0} sáng kiến (${entry?.payload?.percentage ?? 0}%)`,
                       name,
                     ]}
                   />
@@ -135,7 +135,7 @@ function DashboardStatisticsPage() {
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
                   <XAxis dataKey="month" tickLine={false} tick={{ fontSize: 12, fill: "#6B7280" }} />
                   <YAxis allowDecimals={false} tickLine={false} tick={{ fontSize: 12, fill: "#6B7280" }} />
-                  <Tooltip formatter={(val: number) => [`${val} sáng kiến`, "Số lượng"]} />
+                  <Tooltip formatter={(val: any) => [`${val ?? 0} sáng kiến`, "Số lượng"]} />
                   <Bar dataKey="count" fill="#21409A" radius={[4, 4, 0, 0]} barSize={28} />
                 </BarChart>
               </ResponsiveContainer>
