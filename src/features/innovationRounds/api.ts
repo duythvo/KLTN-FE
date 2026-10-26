@@ -4,6 +4,7 @@ import type {
   ApiInnovationRoundCreationResponse,
   InnovationRoundCreationRequest,
 } from "@/services/innovationRound.types";
+import type { ApiResponse } from "@/services/auth.types";
 
 export const innovationRoundApi = {
   /** GET /api/innovation-rounds — paginated, filtered */
@@ -24,4 +25,12 @@ export const innovationRoundApi = {
   /** POST /api/innovation-rounds */
   create: (body: InnovationRoundCreationRequest) =>
     apiClient.post<ApiInnovationRoundCreationResponse>("/api/innovation-rounds", body),
+
+  /** PUT /api/innovation-rounds/{id} */
+  update: (id: string, body: InnovationRoundCreationRequest) =>
+    apiClient.put<ApiInnovationRoundCreationResponse>(`/api/innovation-rounds/${id}`, body),
+
+  /** DELETE /api/innovation-rounds/{id} */
+  delete: (id: string) =>
+    apiClient.delete<ApiResponse<void>>(`/api/innovation-rounds/${id}`),
 };

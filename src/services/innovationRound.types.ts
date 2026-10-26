@@ -23,6 +23,9 @@ export interface InnovationRoundResponse {
   endDate?: string;
   description?: string;
   acedamicYear?: string;
+  academicYear?: string;
+  phaseCount?: number;
+  criteriaCount?: number;
   innovationRoundStatus: InnovationRoundStatus;
 }
 
@@ -31,6 +34,7 @@ export interface InnovationDecisionResponse {
   decisionNumber?: string;
   title?: string;
   issuedDate?: string;
+  contentGuide?: string;
   scoringCriteria?: ScoringCriteriaResponse[];
 }
 
@@ -50,6 +54,7 @@ export interface SubCriteriaResponse {
 export interface InnovationPhaseResponse {
   id: string;
   name: string;
+  phaseType?: PhaseType;
   startDate?: string;
   endDate?: string;
   reviewCouncilLevel?: ReviewCouncilLevel;
@@ -57,6 +62,7 @@ export interface InnovationPhaseResponse {
   phaseOrder?: number;
   allowLateSubmission?: boolean;
   deadline?: boolean;
+  isDeadline?: boolean;
 }
 
 export interface InnovationRoundCreationResponse {
@@ -99,6 +105,8 @@ export interface InnovationRoundCreationRequest {
   startDate?: string;
   endDate?: string;
   description?: string;
+  academicYear?: string;
+  acedamicYear?: string;
   innovationRoundStatus?: InnovationRoundStatus;
   innovationDecisionRequest?: InnovationDecisionRequest;
   innovationPhaseRequests?: InnovationPhaseRequest[];

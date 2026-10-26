@@ -1,13 +1,22 @@
 import type { ApiResponse } from "./auth.types";
 
-export type TemplateFieldDataType = "TEXT" | "NUMBER" | "DATE" | "TABLE";
+export type TemplateFieldDataType = "TEXT" | "NUMBER" | "DATE" | "TABLE" | "IMAGE";
+
+export interface TemplateFieldPositionUpdateRequest {
+  paragraphIndex?: number;
+  runIndex?: number;
+  startOffset?: number;
+  endOffset?: number;
+  tableIndex?: number;
+  tableRowIndex?: number;
+}
 
 export interface TemplateFieldSaveRequest {
   templateId: string;
   fieldKey: string;
   label: string;
   dataType: TemplateFieldDataType;
-  // TEXT/NUMBER/DATE
+  // TEXT/NUMBER/DATE/IMAGE
   paragraphIndex?: number;
   runIndex?: number;
   startOffset?: number;

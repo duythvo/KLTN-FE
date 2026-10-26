@@ -1,9 +1,10 @@
-import { useState } from "react";
-import { Navigate, Outlet } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { Sidebar } from "@/layouts/Sidebar";
 import { Header } from "@/layouts/Header";
+import { cn } from "@/lib/utils";
 
 /**
  * DashboardLayout
@@ -14,6 +15,17 @@ import { Header } from "@/layouts/Header";
 export function DashboardLayout() {
   const { isAuthenticated, isLoadingUser } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isDesktopCollapsed, setIsDesktopCollapsed] = useState(false);
+  const location = useLocation();
+
+  const isVisualEditor = location.pathname.includes("/visual-editor");
+
+  // Automatically collapse left desktop sidebar when navigating into visual editor
+  useEffect(() => {
+    if (isVisualEditor) {
+      setIsDesktopCollapsed(true);
+    }
+  }, [isVisualEditor]);
 
   if (isLoadingUser) {
     return (
@@ -34,10 +46,11 @@ export function DashboardLayout() {
     // Outer wrapper fills the full viewport — flex row
     <div className="flex h-screen overflow-hidden bg-[#F4F6FB]">
 
-      {/* ── Fixed-height sidebar (white) ──────────────────────────────── */}
+      {/* ── Fixed-height sidebar (white) with desktop collapse support ──── */}
       <Sidebar
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
+        isDesktopCollapsed={isDesktopCollapsed}
       />
 
       {/* ── Right column: header + scrollable content ─────────────────── */}
@@ -47,11 +60,16 @@ export function DashboardLayout() {
         <Header
           onMenuToggle={() => setSidebarOpen((o) => !o)}
           isSidebarOpen={sidebarOpen}
+          isDesktopCollapsed={isDesktopCollapsed}
+          onToggleDesktop={() => setIsDesktopCollapsed((prev) => !prev)}
         />
 
-        {/* Scrollable page content */}
-        <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
-          <Outlet />
+        {/* Scrollable page content - p-0 on visual editor to maximize screen real estate */}
+        <main className={cn(
+          "flex-1 overflow-y-auto",
+          isVisualEditor ? "p-0" : "p-4 md:p-6 lg:p-8"
+        )}>
+          <Outlet context={{ isDesktopCollapsed, setIsDesktopCollapsed }} />
         </main>
       </div>
     </div>

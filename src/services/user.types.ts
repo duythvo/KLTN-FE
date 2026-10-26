@@ -85,6 +85,15 @@ export interface PasswordCreationRequest {
   password: string;
 }
 
+/**
+ * Request body for PUT /users/change-password
+ * Allows an authenticated user to change their current password.
+ */
+export interface ChangePasswordRequest {
+  oldPassword: string;
+  newPassword: string;
+}
+
 // ─── Typed API Response aliases ───────────────────────────────────────────────
 
 /** Full response shape for GET /users/{userId}, PUT /users/{userId}, POST /users */

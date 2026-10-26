@@ -51,3 +51,19 @@ export function useSubmitInnovation() {
     },
   });
 }
+
+/**
+ * Mutation hook for deleting an innovation.
+ * Connected to DELETE /api/innovations/{id}
+ */
+export function useDeleteInnovation() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => innovationApi.delete(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: innovationKeys.lists() });
+      qc.invalidateQueries({ queryKey: innovationKeys.statistics() });
+    },
+  });
+}

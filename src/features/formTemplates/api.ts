@@ -11,21 +11,58 @@ import type {
 import type { ApiResponse } from "@/services/auth.types";
 import type {
   TemplateFieldSaveRequest,
+  TemplateFieldPositionUpdateRequest,
   ApiTemplateFieldListResponse,
   ApiTemplateFieldResponse,
   ApiDocumentGenerateResponse,
 } from "@/services/templateField.types";
 
 export const formTemplateApi = {
-  upload: (innovationRoundId: string, name: string, file: File) => {
+  upload: (
+    innovationRoundId: string | undefined | null,
+    name: string,
+    file: File,
+    templateType?: string,
+    targetAudience?: string
+  ) => {
     const formData = new FormData();
     formData.append("file", file);
-    formData.append("innovationRoundId", innovationRoundId);
+    if (innovationRoundId && innovationRoundId.trim() !== "") {
+      formData.append("innovationRoundId", innovationRoundId);
+    }
     formData.append("name", name);
+    if (templateType) formData.append("templateType", templateType);
+    if (targetAudience) formData.append("targetAudience", targetAudience);
     return apiClient.post<ApiFormTemplateUploadResponse>(
       "/api/form-templates/upload",
       formData,
       { headers: { "Content-Type": "multipart/form-data" } }
+    );
+  },
+
+  toggleLibrary: (templateId: string, isLibrary: boolean = true) =>
+    apiClient.put<ApiFormTemplateDetailResponse>(
+      `/api/form-templates/${templateId}/toggle-library`,
+      null,
+      { params: { isLibrary } }
+    ),
+
+  getLibraryTemplates: () =>
+    apiClient.get<ApiFormTemplateListResponse>("/api/form-templates/library"),
+
+  cloneToRound: (templateId: string, targetRoundId: string) =>
+    apiClient.post<ApiFormTemplateDetailResponse>(
+      `/api/form-templates/${templateId}/clone-to-round/${targetRoundId}`
+    ),
+
+  clone: (templateId: string, targetRoundId?: string | null) => {
+    if (targetRoundId && targetRoundId.trim() !== "" && targetRoundId !== "library") {
+      return apiClient.post<ApiFormTemplateDetailResponse>(
+        `/api/form-templates/${templateId}/clone-to-round/${targetRoundId}`
+      );
+    }
+    return apiClient.post<ApiFormTemplateDetailResponse>(
+      `/api/form-templates/${templateId}/clone`
     );
   },
 
@@ -81,6 +118,16 @@ export const formTemplateApi = {
       { ...req, templateId }
     ),
 
+  updateRunField: (
+    templateId: string,
+    fieldId: string,
+    req: Omit<TemplateFieldSaveRequest, "templateId">
+  ) =>
+    apiClient.put<ApiTemplateFieldResponse>(
+      `/api/form-templates/${templateId}/fields/run/${fieldId}`,
+      { ...req, templateId }
+    ),
+
   getRunFields: (templateId: string) =>
     apiClient.get<ApiTemplateFieldListResponse>(
       `/api/form-templates/${templateId}/fields/run`
@@ -89,6 +136,27 @@ export const formTemplateApi = {
   deleteRunField: (templateId: string, fieldId: string) =>
     apiClient.delete<ApiResponse<null>>(
       `/api/form-templates/${templateId}/fields/run/${fieldId}`
+    ),
+
+  clearAllRunFields: (templateId: string) =>
+    apiClient.delete<ApiResponse<null>>(
+      `/api/form-templates/${templateId}/fields/run/clear-all`
+    ),
+
+  saveWordContent: (templateId: string, htmlContent: string) =>
+    apiClient.post<ApiResponse<null>>(
+      `/api/form-templates/${templateId}/content`,
+      { htmlContent }
+    ),
+
+  updateFieldPosition: (
+    templateId: string,
+    fieldId: string,
+    pos: TemplateFieldPositionUpdateRequest
+  ) =>
+    apiClient.put<ApiTemplateFieldResponse>(
+      `/api/form-templates/${templateId}/fields/run/${fieldId}/position`,
+      pos
     ),
 
   generateV2: (templateId: string, data: Record<string, unknown>) =>

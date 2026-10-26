@@ -6,11 +6,10 @@ import {
   FileText,
   Plus,
   Search,
-  ChevronLeft,
-  ChevronRight,
   Send,
   Loader2,
   RefreshCw,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,8 +30,9 @@ import {
 } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useMyInnovations } from "../hooks/useMyInnovations";
-import { useSubmitInnovation } from "../hooks/useInnovationMutations";
+import { useSubmitInnovation, useDeleteInnovation } from "../hooks/useInnovationMutations";
 import { InnovationStatusBadge } from "./InnovationStatusBadge";
+import { Pagination } from "@/components/common/Pagination";
 import { toast } from "sonner";
 
 const STATUS_OPTIONS: { value: string; label: string }[] = [
@@ -54,14 +54,16 @@ interface InnovationListProps {
 
 export function InnovationList({ onCreateClick, onRowClick }: InnovationListProps) {
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
   const [keyword, setKeyword] = useState("");
   const [inputKeyword, setInputKeyword] = useState("");
   const [status, setStatus] = useState("");
 
-  const { innovations, totalElements, totalPages, isLoading, isError, error, refetch } =
-    useMyInnovations({ page, size: 10, keyword: keyword || undefined, status: status || undefined });
+  const { innovations, totalElements, totalPages, isLoading, isFetching, isPlaceholderData, isError, error, refetch } =
+    useMyInnovations({ page, size: pageSize, keyword: keyword || undefined, status: status || undefined });
 
   const { mutate: submit, isPending: isSubmitting } = useSubmitInnovation();
+  const { mutate: deleteInnovation, isPending: isDeleting } = useDeleteInnovation();
 
   const handleSearch = () => {
     setKeyword(inputKeyword);
@@ -74,6 +76,17 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
       onSuccess: () => toast.success("Đã nộp sáng kiến thành công"),
       onError: () => toast.error("Nộp sáng kiến thất bại"),
     });
+  };
+
+  const handleDelete = (id: string, name: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (window.confirm(`Bạn có chắc chắn muốn xóa bản nháp sáng kiến "${name}"?`)) {
+      deleteInnovation(id, {
+        onSuccess: () => toast.success(`Đã xóa sáng kiến "${name}" thành công`),
+        onError: (err: any) =>
+          toast.error(err.response?.data?.message || "Xóa sáng kiến thất bại"),
+      });
+    }
   };
 
   return (
@@ -91,9 +104,10 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
             variant="ghost"
             size="icon"
             onClick={() => refetch()}
+            disabled={isFetching}
             className="h-8 w-8 text-gray-400 hover:text-[#21409A]"
           >
-            <RefreshCw className="h-4 w-4" />
+            <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin text-[#21409A]" : ""}`} />
           </Button>
           {onCreateClick && (
             <Button
@@ -142,7 +156,7 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
         </div>
 
         {/* Table */}
-        <div className="overflow-x-auto rounded-lg border border-gray-100">
+        <div className={`overflow-x-auto rounded-lg border border-gray-100 ${isPlaceholderData ? "opacity-60" : ""}`}>
           <Table>
             <TableHeader>
               <TableRow className="bg-gray-50">
@@ -199,23 +213,38 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
                       : "—"}
                   </TableCell>
                   <TableCell className="text-right">
-                    {item.status === "DRAFT" && (
-                      <Button
-                        id={`btn-submit-${item.id}`}
-                        size="sm"
-                        variant="outline"
-                        onClick={(e) => handleSubmit(item.id, e)}
-                        disabled={isSubmitting}
-                        className="border-[#21409A] text-[#21409A] hover:bg-[#21409A] hover:text-white"
-                      >
-                        {isSubmitting ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Send className="h-3.5 w-3.5 mr-1" />
-                        )}
-                        Nộp
-                      </Button>
-                    )}
+                    <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+                      {item.status === "DRAFT" && (
+                        <>
+                          <Button
+                            id={`btn-submit-${item.id}`}
+                            size="sm"
+                            variant="outline"
+                            onClick={(e) => handleSubmit(item.id, e)}
+                            disabled={isSubmitting || isDeleting}
+                            className="border-[#21409A] text-[#21409A] hover:bg-[#21409A] hover:text-white"
+                          >
+                            {isSubmitting ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Send className="h-3.5 w-3.5 mr-1" />
+                            )}
+                            Nộp
+                          </Button>
+                          <Button
+                            id={`btn-delete-${item.id}`}
+                            size="icon"
+                            variant="ghost"
+                            onClick={(e) => handleDelete(item.id, item.innovationName, e)}
+                            disabled={isSubmitting || isDeleting}
+                            className="h-8 w-8 text-gray-400 hover:text-red-600 hover:bg-red-50"
+                            title="Xóa bản nháp sáng kiến"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </>
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -224,33 +253,16 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
         </div>
 
         {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between text-sm text-gray-500">
-            <span>
-              Trang {page + 1} / {totalPages} ({totalElements} mục)
-            </span>
-            <div className="flex gap-1">
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-8 w-8"
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
-                disabled={page === 0}
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-8 w-8"
-                onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-                disabled={page >= totalPages - 1}
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
-        )}
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalElements={totalElements}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          pageSizeOptions={[5, 10, 20, 50]}
+          disabled={isLoading}
+        />
       </CardContent>
     </Card>
   );

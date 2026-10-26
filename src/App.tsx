@@ -21,10 +21,9 @@ const InnovationDetailPage    = lazy(() => import("@/pages/InnovationDetailPage"
 const CouncilsPage            = lazy(() => import("@/pages/CouncilsPage"));
 const CouncilDetailPage       = lazy(() => import("@/pages/CouncilDetailPage"));
 const InnovationRoundsPage    = lazy(() => import("@/pages/InnovationRoundsPage"));
-const TemplateManagementPage  = lazy(() => import("@/pages/TemplateManagementPage"));
 const TemplateFieldEditor     = lazy(() => import("@/features/formTemplates/components/VisualTemplateEditor"));
+const TemplateTestFormPage    = lazy(() => import("@/pages/TemplateTestFormPage"));
 const UsersPage               = lazy(() => import("@/pages/UsersPage"));
-const DocumentGeneratePage    = lazy(() => import("@/pages/DocumentGeneratePage"));
 
 // ─── Fallback spinner shown while a lazy chunk loads ─────────────────────────
 
@@ -73,9 +72,12 @@ function App() {
 
               {/* Innovation Rounds & Templates */}
               <Route path="/innovation-rounds" element={<InnovationRoundsPage />} />
-              <Route path="/templates" element={<TemplateManagementPage />} />
+              <Route path="/innovation-rounds/:subpage" element={<InnovationRoundsPage />} />
+              <Route path="/templates" element={<Navigate to="/innovation-rounds?tab=templates" replace />} />
               <Route path="/templates/:id/visual-editor" element={<TemplateFieldEditor />} />
-              <Route path="/documents/generate" element={<DocumentGeneratePage />} />
+              <Route path="/templates/:id/test-form" element={<TemplateTestFormPage />} />
+              <Route path="/templates/:id/form" element={<TemplateTestFormPage />} />
+              <Route path="/documents/generate" element={<Navigate to="/innovation-rounds?tab=templates" replace />} />
 
               {/* Users (admin) */}
               <Route path="/users" element={<UsersPage />} />

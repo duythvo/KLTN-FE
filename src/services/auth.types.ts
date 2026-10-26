@@ -1,3 +1,5 @@
+import type { UserResponse } from "./user.types";
+
 /**
  * Generic API response wrapper matching the backend's ApiResponse<T> shape.
  * Every endpoint returns { code, message, result }.
@@ -76,6 +78,7 @@ export interface IntrospectRequest {
 export interface AuthenticationResponse {
   token: string;
   authenticated: boolean;
+  user?: UserResponse;
 }
 
 /**

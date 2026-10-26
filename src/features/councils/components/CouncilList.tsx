@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select";
 import { Card, CardContent } from "@/components/ui/card";
 import { useCouncils, useMyCouncils } from "../hooks/useCouncils";
+import { Pagination } from "@/components/common/Pagination";
 import type { CouncilResponse, ReviewCouncilLevel } from "@/services/council.types";
 
 const LEVEL_OPTIONS = [
@@ -58,13 +59,14 @@ export function CouncilList({
   createButton,
 }: CouncilListProps) {
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(9);
   const [keyword, setKeyword] = useState("");
   const [inputKeyword, setInputKeyword] = useState("");
   const [level, setLevel] = useState(initialLevel || "");
 
   const allQuery = useCouncils({
     page,
-    size: 9,
+    size: pageSize,
     keyword: keyword || undefined,
     level: level || undefined,
     enabled: !isMyCouncils,
@@ -72,7 +74,7 @@ export function CouncilList({
 
   const myQuery = useMyCouncils({
     page,
-    size: 9,
+    size: pageSize,
     enabled: isMyCouncils,
   });
 
@@ -195,21 +197,16 @@ export function CouncilList({
       </div>
 
       {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex justify-center gap-2 pt-2">
-          {Array.from({ length: totalPages }).map((_, i) => (
-            <Button
-              key={i}
-              variant={i === page ? "default" : "outline"}
-              size="sm"
-              className={i === page ? "bg-[#21409A] text-white" : ""}
-              onClick={() => setPage(i)}
-            >
-              {i + 1}
-            </Button>
-          ))}
-        </div>
-      )}
+      <Pagination
+        page={page}
+        pageSize={pageSize}
+        totalElements={totalElements}
+        totalPages={totalPages}
+        onPageChange={setPage}
+        onPageSizeChange={setPageSize}
+        pageSizeOptions={[6, 9, 15, 30]}
+        disabled={isLoading}
+      />
     </div>
   );
 }

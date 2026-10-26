@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { innovationApi } from "../api";
 
 export const innovationKeys = {
@@ -29,16 +30,43 @@ export function useMyInnovations({
   keyword,
   enabled = true,
 }: UseMyInnovationsOptions = {}) {
-  const { data, isLoading, isError, error, refetch } = useQuery({
+  const qc = useQueryClient();
+
+  const { data, isLoading, isFetching, isPlaceholderData, isError, error, refetch } = useQuery({
     queryKey: innovationKeys.list({ page, size, status, keyword }),
     queryFn: async () => {
       const res = await innovationApi.getMyInnovations({ page, size, status, keyword });
       return res.data.result;
     },
     enabled,
-    staleTime: 2 * 60 * 1000,
-    placeholderData: (prev) => prev,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+    placeholderData: keepPreviousData,
   });
+
+  // Prefetch next and previous pages for instantaneous loading
+  useEffect(() => {
+    if (data && data.hasNext) {
+      qc.prefetchQuery({
+        queryKey: innovationKeys.list({ page: page + 1, size, status, keyword }),
+        queryFn: async () => {
+          const res = await innovationApi.getMyInnovations({ page: page + 1, size, status, keyword });
+          return res.data.result;
+        },
+        staleTime: 5 * 60 * 1000,
+      });
+    }
+    if (page > 0) {
+      qc.prefetchQuery({
+        queryKey: innovationKeys.list({ page: page - 1, size, status, keyword }),
+        queryFn: async () => {
+          const res = await innovationApi.getMyInnovations({ page: page - 1, size, status, keyword });
+          return res.data.result;
+        },
+        staleTime: 5 * 60 * 1000,
+      });
+    }
+  }, [data, page, size, status, keyword, qc]);
 
   return {
     innovations: data?.content ?? [],
@@ -48,6 +76,8 @@ export function useMyInnovations({
     hasNext: data?.hasNext ?? false,
     hasPrevious: data?.hasPrevious ?? false,
     isLoading,
+    isFetching,
+    isPlaceholderData,
     isError,
     error,
     refetch,

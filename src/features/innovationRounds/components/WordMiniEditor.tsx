@@ -1,0 +1,190 @@
+import { useRef, useEffect } from "react";
+import {
+  Bold,
+  Italic,
+  Underline,
+  List,
+  ListOrdered,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  Heading1,
+  Heading2,
+  RemoveFormatting,
+  Sparkles,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+
+interface WordMiniEditorProps {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  onSuggest?: () => void;
+  suggestLabel?: string;
+}
+
+export function WordMiniEditor({
+  value,
+  onChange,
+  placeholder = "Nhập nội dung văn bản hướng dẫn...",
+  onSuggest,
+  suggestLabel = "Gợi ý từ quyết định trước",
+}: WordMiniEditorProps) {
+  const editorRef = useRef<HTMLDivElement>(null);
+
+  // Sync value into contentEditable when value changes externally
+  useEffect(() => {
+    if (editorRef.current && editorRef.current.innerHTML !== value) {
+      if (document.activeElement !== editorRef.current) {
+        editorRef.current.innerHTML = value || "";
+      }
+    }
+  }, [value]);
+
+  const execCommand = (command: string, arg: string | undefined = undefined) => {
+    document.execCommand(command, false, arg);
+    if (editorRef.current) {
+      onChange(editorRef.current.innerHTML);
+    }
+  };
+
+  const handleInput = () => {
+    if (editorRef.current) {
+      onChange(editorRef.current.innerHTML);
+    }
+  };
+
+  return (
+    <div className="rounded-lg border border-gray-200 bg-white shadow-xs focus-within:border-[#21409A] focus-within:ring-1 focus-within:ring-[#21409A] transition-all">
+      {/* ── Toolbar ── */}
+      <div className="flex flex-wrap items-center justify-between gap-1 border-b border-gray-100 bg-gray-50/70 p-2">
+        <div className="flex flex-wrap items-center gap-1">
+          <button
+            type="button"
+            onClick={() => execCommand("bold")}
+            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-200/80 hover:text-gray-900 active:bg-gray-300 transition-colors"
+            title="In đậm (Ctrl+B)"
+          >
+            <Bold className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => execCommand("italic")}
+            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-200/80 hover:text-gray-900 active:bg-gray-300 transition-colors"
+            title="In nghiêng (Ctrl+I)"
+          >
+            <Italic className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => execCommand("underline")}
+            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-200/80 hover:text-gray-900 active:bg-gray-300 transition-colors"
+            title="Gạch chân (Ctrl+U)"
+          >
+            <Underline className="h-4 w-4" />
+          </button>
+
+          <div className="mx-1 h-4 w-[1px] bg-gray-200" />
+
+          <button
+            type="button"
+            onClick={() => execCommand("formatBlock", "<h1>")}
+            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-200/80 hover:text-gray-900 transition-colors"
+            title="Tiêu đề 1"
+          >
+            <Heading1 className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => execCommand("formatBlock", "<h2>")}
+            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-200/80 hover:text-gray-900 transition-colors"
+            title="Tiêu đề 2"
+          >
+            <Heading2 className="h-4 w-4" />
+          </button>
+
+          <div className="mx-1 h-4 w-[1px] bg-gray-200" />
+
+          <button
+            type="button"
+            onClick={() => execCommand("insertUnorderedList")}
+            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-200/80 hover:text-gray-900 transition-colors"
+            title="Danh sách dấu chấm"
+          >
+            <List className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => execCommand("insertOrderedList")}
+            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-200/80 hover:text-gray-900 transition-colors"
+            title="Danh sách số thứ tự"
+          >
+            <ListOrdered className="h-4 w-4" />
+          </button>
+
+          <div className="mx-1 h-4 w-[1px] bg-gray-200" />
+
+          <button
+            type="button"
+            onClick={() => execCommand("justifyLeft")}
+            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-200/80 hover:text-gray-900 transition-colors"
+            title="Căn trái"
+          >
+            <AlignLeft className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => execCommand("justifyCenter")}
+            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-200/80 hover:text-gray-900 transition-colors"
+            title="Căn giữa"
+          >
+            <AlignCenter className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => execCommand("justifyRight")}
+            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-200/80 hover:text-gray-900 transition-colors"
+            title="Căn phải"
+          >
+            <AlignRight className="h-4 w-4" />
+          </button>
+
+          <div className="mx-1 h-4 w-[1px] bg-gray-200" />
+
+          <button
+            type="button"
+            onClick={() => execCommand("removeFormat")}
+            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-200/80 hover:text-gray-900 transition-colors"
+            title="Xóa định dạng"
+          >
+            <RemoveFormatting className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Suggestion action */}
+        {onSuggest && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onSuggest}
+            className="h-8 gap-1.5 border-blue-200 bg-blue-50/70 text-xs font-medium text-[#21409A] hover:bg-blue-100 hover:text-blue-900 transition-all"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+            {suggestLabel}
+          </Button>
+        )}
+      </div>
+
+      {/* ── ContentEditable Area ── */}
+      <div
+        ref={editorRef}
+        contentEditable
+        onInput={handleInput}
+        onBlur={handleInput}
+        data-placeholder={placeholder}
+        className="min-h-[140px] max-h-[300px] overflow-y-auto p-3 text-sm leading-relaxed text-gray-800 outline-none focus:outline-none prose prose-sm max-w-none empty:before:text-gray-400 empty:before:content-[attr(data-placeholder)]"
+      />
+    </div>
+  );
+}

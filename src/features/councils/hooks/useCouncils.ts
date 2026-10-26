@@ -1,4 +1,10 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+  keepPreviousData,
+} from "@tanstack/react-query";
 import { councilApi } from "../api";
 import type {
   CouncilCreateRequest,
@@ -47,23 +53,52 @@ export function useCouncils({
   size = 10,
   enabled = true,
 }: UseCouncilsOptions = {}) {
-  const { data, isLoading, isError, error, refetch } = useQuery({
+  const qc = useQueryClient();
+
+  const { data, isLoading, isFetching, isPlaceholderData, isError, error, refetch } = useQuery({
     queryKey: councilKeys.list({ level, departmentId, roundId, status, keyword, active, page, size }),
     queryFn: async () => {
       const res = await councilApi.getAll({ level, departmentId, roundId, status, keyword, active, page, size });
       return res.data.result;
     },
     enabled,
-    staleTime: 2 * 60 * 1000,
-    placeholderData: (prev) => prev,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+    placeholderData: keepPreviousData,
   });
+
+  useEffect(() => {
+    if (data && data.hasNext) {
+      qc.prefetchQuery({
+        queryKey: councilKeys.list({ level, departmentId, roundId, status, keyword, active, page: page + 1, size }),
+        queryFn: async () => {
+          const res = await councilApi.getAll({ level, departmentId, roundId, status, keyword, active, page: page + 1, size });
+          return res.data.result;
+        },
+        staleTime: 5 * 60 * 1000,
+      });
+    }
+    if (page > 0) {
+      qc.prefetchQuery({
+        queryKey: councilKeys.list({ level, departmentId, roundId, status, keyword, active, page: page - 1, size }),
+        queryFn: async () => {
+          const res = await councilApi.getAll({ level, departmentId, roundId, status, keyword, active, page: page - 1, size });
+          return res.data.result;
+        },
+        staleTime: 5 * 60 * 1000,
+      });
+    }
+  }, [data, page, size, level, departmentId, roundId, status, keyword, active, qc]);
 
   return {
     councils: data?.content ?? [],
     totalElements: data?.totalElements ?? 0,
     totalPages: data?.totalPages ?? 0,
     hasNext: data?.hasNext ?? false,
+    hasPrevious: data?.hasPrevious ?? false,
     isLoading,
+    isFetching,
+    isPlaceholderData,
     isError,
     error,
     refetch,
@@ -76,23 +111,52 @@ export function useMyCouncils({
   size = 10,
   enabled = true,
 }: { page?: number; size?: number; enabled?: boolean } = {}) {
-  const { data, isLoading, isError, error, refetch } = useQuery({
+  const qc = useQueryClient();
+
+  const { data, isLoading, isFetching, isPlaceholderData, isError, error, refetch } = useQuery({
     queryKey: councilKeys.myCouncils({ page, size }),
     queryFn: async () => {
       const res = await councilApi.getMyCouncils({ page, size });
       return res.data.result;
     },
     enabled,
-    staleTime: 2 * 60 * 1000,
-    placeholderData: (prev) => prev,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+    placeholderData: keepPreviousData,
   });
+
+  useEffect(() => {
+    if (data && data.hasNext) {
+      qc.prefetchQuery({
+        queryKey: councilKeys.myCouncils({ page: page + 1, size }),
+        queryFn: async () => {
+          const res = await councilApi.getMyCouncils({ page: page + 1, size });
+          return res.data.result;
+        },
+        staleTime: 5 * 60 * 1000,
+      });
+    }
+    if (page > 0) {
+      qc.prefetchQuery({
+        queryKey: councilKeys.myCouncils({ page: page - 1, size }),
+        queryFn: async () => {
+          const res = await councilApi.getMyCouncils({ page: page - 1, size });
+          return res.data.result;
+        },
+        staleTime: 5 * 60 * 1000,
+      });
+    }
+  }, [data, page, size, qc]);
 
   return {
     councils: data?.content ?? [],
     totalElements: data?.totalElements ?? 0,
     totalPages: data?.totalPages ?? 0,
     hasNext: data?.hasNext ?? false,
+    hasPrevious: data?.hasPrevious ?? false,
     isLoading,
+    isFetching,
+    isPlaceholderData,
     isError,
     error,
     refetch,

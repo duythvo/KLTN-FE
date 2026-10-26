@@ -40,4 +40,8 @@ export const innovationApi = {
   /** GET /api/innovations/check-active-round */
   checkActiveRound: () =>
     apiClient.get<ApiResponse<unknown>>("/api/innovations/check-active-round"),
+
+  /** DELETE /api/innovations/{innovationId} */
+  delete: (id: string) =>
+    apiClient.delete<ApiResponse<void>>(`/api/innovations/${id}`),
 };

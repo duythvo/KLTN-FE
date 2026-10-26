@@ -77,12 +77,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         "/auth/token",
         credentials
       );
-      const { token: newToken } = data.result;
+      const { token: newToken, user: userInfo } = data.result;
       setStoredToken(newToken);
       setToken(newToken);
-      // Immediately fetch user info after login
-      const { data: meData } = await apiClient.get<ApiResponse<UserResponse>>("/users/my-info");
-      setUser(meData.result);
+
+      // Fast-path: If user info was returned directly by /auth/token, avoid redundant round-trip
+      if (userInfo) {
+        setUser(userInfo);
+      } else {
+        const { data: meData } = await apiClient.get<ApiResponse<UserResponse>>("/users/my-info");
+        setUser(meData.result);
+      }
     },
     []
   );

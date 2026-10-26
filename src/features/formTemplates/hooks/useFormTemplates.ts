@@ -42,13 +42,71 @@ export function useUploadTemplate() {
       innovationRoundId,
       name,
       file,
+      templateType,
+      targetAudience,
     }: {
-      innovationRoundId: string;
+      innovationRoundId?: string | null;
       name: string;
       file: File;
-    }) => formTemplateApi.upload(innovationRoundId, name, file),
+      templateType?: string;
+      targetAudience?: string;
+    }) => formTemplateApi.upload(innovationRoundId, name, file, templateType, targetAudience),
     onSuccess: (_, variables) => {
-      qc.invalidateQueries({ queryKey: templateKeys.list(variables.innovationRoundId) });
+      if (variables.innovationRoundId) {
+        qc.invalidateQueries({ queryKey: templateKeys.list(variables.innovationRoundId) });
+      }
+      qc.invalidateQueries({ queryKey: [...templateKeys.all, "library"] });
+    },
+  });
+}
+
+/** GET /api/form-templates/library */
+export function useLibraryTemplates() {
+  return useQuery({
+    queryKey: [...templateKeys.all, "library"] as const,
+    queryFn: async () => {
+      const res = await formTemplateApi.getLibraryTemplates();
+      return res.data.result;
+    },
+  });
+}
+
+/** PUT /api/form-templates/{id}/toggle-library */
+export function useToggleLibraryTemplate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ templateId, isLibrary }: { templateId: string; isLibrary: boolean }) =>
+      formTemplateApi.toggleLibrary(templateId, isLibrary),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: templateKeys.all });
+    },
+  });
+}
+
+/** POST /api/form-templates/{id}/clone-to-round/{targetRoundId} */
+export function useCloneTemplateToRound() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ templateId, targetRoundId }: { templateId: string; targetRoundId: string }) =>
+      formTemplateApi.cloneToRound(templateId, targetRoundId),
+    onSuccess: (_, variables) => {
+      qc.invalidateQueries({ queryKey: templateKeys.list(variables.targetRoundId) });
+      qc.invalidateQueries({ queryKey: [...templateKeys.all, "library"] });
+    },
+  });
+}
+
+/** POST /api/form-templates/{id}/clone (either to round or duplicate in library) */
+export function useCloneTemplate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ templateId, targetRoundId }: { templateId: string; targetRoundId?: string | null }) =>
+      formTemplateApi.clone(templateId, targetRoundId),
+    onSuccess: (_, variables) => {
+      if (variables.targetRoundId) {
+        qc.invalidateQueries({ queryKey: templateKeys.list(variables.targetRoundId) });
+      }
+      qc.invalidateQueries({ queryKey: [...templateKeys.all, "library"] });
     },
   });
 }

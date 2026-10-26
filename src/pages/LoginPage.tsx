@@ -16,6 +16,11 @@ function LoginPage() {
   const navigate = useNavigate();
 
   useEffect(() => {
+    // Preload dashboard page chunk in background so navigation after login is instant
+    import("@/pages/DashboardStatisticsPage");
+  }, []);
+
+  useEffect(() => {
     if (!isLoadingUser && isAuthenticated) {
       navigate("/dashboard", { replace: true });
     }

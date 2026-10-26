@@ -1,4 +1,10 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+  keepPreviousData,
+} from "@tanstack/react-query";
 import { innovationRoundApi } from "../api";
 import type { InnovationRoundCreationRequest } from "@/services/innovationRound.types";
 
@@ -29,23 +35,43 @@ export function useInnovationRounds({
   size = 10,
   enabled = true,
 }: UseInnovationRoundsOptions = {}) {
-  const { data, isLoading, isError, error, refetch } = useQuery({
+  const qc = useQueryClient();
+
+  const { data, isLoading, isFetching, isPlaceholderData, isError, error, refetch } = useQuery({
     queryKey: roundKeys.list({ keyword, status, year, active, page, size }),
     queryFn: async () => {
       const res = await innovationRoundApi.getAll({ keyword, status, year, active, page, size });
       return res.data.result;
     },
     enabled,
-    staleTime: 30 * 1000, // 30 giây
-    placeholderData: (prev) => prev,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+    placeholderData: keepPreviousData,
   });
+
+  // Client-side prefetching for instant page switching (prefetch next page only when idle)
+  useEffect(() => {
+    if (!isFetching && data && data.hasNext) {
+      qc.prefetchQuery({
+        queryKey: roundKeys.list({ keyword, status, year, active, page: page + 1, size }),
+        queryFn: async () => {
+          const res = await innovationRoundApi.getAll({ keyword, status, year, active, page: page + 1, size });
+          return res.data.result;
+        },
+        staleTime: 5 * 60 * 1000,
+      });
+    }
+  }, [data, isFetching, page, size, keyword, status, year, active, qc]);
 
   return {
     rounds: data?.content ?? [],
     totalElements: data?.totalElements ?? 0,
     totalPages: data?.totalPages ?? 0,
     hasNext: data?.hasNext ?? false,
+    hasPrevious: data?.hasPrevious ?? false,
     isLoading,
+    isFetching,
+    isPlaceholderData,
     isError,
     error,
     refetch,
@@ -57,6 +83,42 @@ export function useCreateInnovationRound() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: InnovationRoundCreationRequest) => innovationRoundApi.create(body),
+    onSuccess: (res) => {
+      qc.invalidateQueries({
+        queryKey: roundKeys.lists(),
+        refetchType: "active",
+      });
+      const newRound = res.data.result;
+      const newId = newRound?.innovationRound?.id;
+      if (newId && newRound) {
+        qc.setQueryData(roundKeys.detail(newId), newRound);
+      }
+    },
+  });
+}
+
+/** Update innovation round */
+export function useUpdateInnovationRound() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: InnovationRoundCreationRequest }) =>
+      innovationRoundApi.update(id, body),
+    onSuccess: (res, { id }) => {
+      qc.invalidateQueries({ queryKey: roundKeys.lists() });
+      qc.invalidateQueries({ queryKey: roundKeys.detail(id) });
+      const updatedRound = res.data.result;
+      if (updatedRound) {
+        qc.setQueryData(roundKeys.detail(id), updatedRound);
+      }
+    },
+  });
+}
+
+/** Delete innovation round */
+export function useDeleteInnovationRound() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => innovationRoundApi.delete(id),
     onSuccess: () =>
       qc.invalidateQueries({
         queryKey: roundKeys.lists(),
@@ -65,3 +127,16 @@ export function useCreateInnovationRound() {
   });
 }
 
+/** Fetch detail of a single innovation round */
+export function useInnovationRoundDetail(id?: string) {
+  return useQuery({
+    queryKey: roundKeys.detail(id ?? ""),
+    queryFn: async () => {
+      if (!id) return null;
+      const res = await innovationRoundApi.getById(id);
+      return res.data.result;
+    },
+    enabled: !!id,
+    staleTime: 30 * 1000,
+  });
+}

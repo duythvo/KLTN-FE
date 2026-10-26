@@ -1,178 +1,266 @@
-import { useState } from "react";
-import { Plus, CalendarRange } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useState, useEffect } from "react";
+import { useSearchParams, useParams, useNavigate } from "react-router-dom";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { useForm } from "react-hook-form";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Loader2 } from "lucide-react";
-import { RoundList } from "@/features/innovationRounds/components/RoundList";
-import { useCreateInnovationRound } from "@/features/innovationRounds/hooks/useInnovationRounds";
-import type { InnovationRoundCreationRequest } from "@/services/innovationRound.types";
-import { useAuth } from "@/context/AuthContext";
-import { canManageRounds } from "@/lib/roleUtils";
-import { toast } from "sonner";
+  CalendarRange,
+  BarChart3,
+  ListOrdered,
+  FileSpreadsheet,
+  ChevronRight,
+} from "lucide-react";
+import { RoundOverviewTab } from "@/features/innovationRounds/components/RoundOverviewTab";
+import { RoundListTab } from "@/features/innovationRounds/components/RoundListTab";
+import { RoundCreateWizard } from "@/features/innovationRounds/components/RoundCreateWizard";
+import { RoundTemplatesTab } from "@/features/innovationRounds/components/RoundTemplatesTab";
+import { RoundDetailModal } from "@/features/innovationRounds/components/RoundDetailModal";
+import type { InnovationRoundResponse } from "@/services/innovationRound.types";
+import { Badge } from "@/components/ui/badge";
 
-function CreateRoundForm({
-  onSuccess,
-  onCancel,
-}: {
-  onSuccess: () => void;
-  onCancel: () => void;
-}) {
-  const { mutate: create, isPending } = useCreateInnovationRound();
-  const { register, handleSubmit, formState: { errors } } = useForm<{
-    name: string;
-    startDate?: string;
-    endDate?: string;
-    description?: string;
-    decisionNumber?: string;
-    title?: string;
-  }>();
+export type RoundTabId = "overview" | "list" | "create" | "templates";
 
-  type FormData = {
-    name: string;
-    startDate?: string;
-    endDate?: string;
-    description?: string;
-    decisionNumber?: string;
-    title?: string;
-  };
-
-  const onSubmit = (data: FormData) => {
-    const body: InnovationRoundCreationRequest = {
-      name: data.name,
-      startDate: data.startDate || undefined,
-      endDate: data.endDate || undefined,
-      description: data.description || undefined,
-      innovationRoundStatus: "INACTIVE",
-      innovationPhaseRequests: [],
-      innovationDecisionRequest:
-        data.decisionNumber
-          ? { 
-              decisionNumber: data.decisionNumber, 
-              title: data.title,
-              scoringCriteriaRequests: []
-            }
-          : undefined,
-    };
-
-    create(body, {
-      onSuccess: () => {
-        toast.success("Tạo đợt sáng kiến thành công");
-        onSuccess();
-      },
-      onError: () => toast.error("Tạo đợt sáng kiến thất bại"),
-    });
-  };
-
-  return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-2 max-h-[70vh] overflow-y-auto pr-1">
-      <div className="space-y-1.5">
-        <Label htmlFor="round-name" className="text-sm font-medium">
-          Tên đợt <span className="text-red-500">*</span>
-        </Label>
-        <Input
-          id="round-name"
-          placeholder="VD: Đợt sáng kiến 2024-2025"
-          {...register("name", { required: "Tên đợt là bắt buộc" })}
-          className={errors.name ? "border-red-400" : ""}
-        />
-        {errors.name && <p className="text-xs text-red-500">{errors.name.message}</p>}
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="startDate" className="text-sm font-medium">Ngày bắt đầu</Label>
-          <Input id="startDate" type="date" {...register("startDate")} />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="endDate" className="text-sm font-medium">Ngày kết thúc</Label>
-          <Input id="endDate" type="date" {...register("endDate")} />
-        </div>
-      </div>
-
-      <div className="space-y-1.5">
-        <Label htmlFor="round-desc" className="text-sm font-medium">Mô tả</Label>
-        <Textarea id="round-desc" rows={3} {...register("description")} />
-      </div>
-
-      <div className="rounded-lg border border-gray-100 p-4 space-y-3">
-        <p className="text-sm font-medium text-gray-700">Quyết định (tùy chọn)</p>
-        <div className="space-y-1.5">
-          <Label className="text-xs text-gray-500">Số quyết định</Label>
-          <Input placeholder="VD: 123/QĐ-IUH" {...register("decisionNumber")} />
-        </div>
-        <div className="space-y-1.5">
-          <Label className="text-xs text-gray-500">Tiêu đề quyết định</Label>
-          <Input placeholder="Tiêu đề quyết định ban hành" {...register("title")} />
-        </div>
-      </div>
-
-      <div className="flex justify-end gap-3 pt-2">
-        <Button type="button" variant="outline" onClick={onCancel}>Hủy</Button>
-        <Button
-          type="submit"
-          disabled={isPending}
-          className="bg-[#21409A] hover:bg-[#21409A]/90 text-white"
-        >
-          {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Tạo đợt
-        </Button>
-      </div>
-    </form>
-  );
-}
+const TAB_CONFIG: Record<
+  RoundTabId,
+  {
+    title: string;
+    subtitle: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }
+> = {
+  overview: {
+    title: "Tổng quan Đợt sáng kiến",
+    subtitle: "Bảng điều khiển thông tin đợt, dòng thời gian các giai đoạn và thống kê số liệu",
+    icon: BarChart3,
+  },
+  list: {
+    title: "Danh sách Đợt sáng kiến",
+    subtitle: "Quản lý tất cả các đợt sáng kiến theo năm học, theo dõi trạng thái và tiến độ thẩm định",
+    icon: ListOrdered,
+  },
+  create: {
+    title: "Tạo Đợt sáng kiến mới",
+    subtitle: "Thiết lập thông tin đợt, quyết định ban hành, tiêu chí 100 điểm và phân chia các giai đoạn",
+    icon: CalendarRange,
+  },
+  templates: {
+    title: "Cấu hình Biểu mẫu Đợt sáng kiến",
+    subtitle: "Thiết lập các mẫu biểu động, trường thông minh và tài liệu áp dụng cho đợt",
+    icon: FileSpreadsheet,
+  },
+};
 
 export default function InnovationRoundsPage() {
-  const { user } = useAuth();
-  const [showCreate, setShowCreate] = useState(false);
-  const canCreate = canManageRounds(user);
+  const { subpage } = useParams<{ subpage?: string }>();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+
+  // Read initial tab and roundId from URL (support :subpage and ?tab=)
+  const tabCandidate = (subpage || searchParams.get("tab") || "overview") as RoundTabId;
+  const validTab: RoundTabId = ["overview", "list", "create", "templates"].includes(tabCandidate)
+    ? tabCandidate
+    : "overview";
+
+  const [activeTab, setActiveTab] = useState<RoundTabId>(validTab);
+  const [selectedRoundId, setSelectedRoundId] = useState<string>(
+    searchParams.get("roundId") || ""
+  );
+
+  // Editing round state: when editing, navigate to "create" tab with editingRoundId
+  const [editingRoundId, setEditingRoundId] = useState<string | null>(
+    searchParams.get("editRoundId") || null
+  );
+
+  // Sync state when URL params change (e.g. from Sidebar dropdown)
+  useEffect(() => {
+    setActiveTab(validTab);
+  }, [validTab]);
+
+  useEffect(() => {
+    const roundIdParam = searchParams.get("roundId");
+    if (roundIdParam) {
+      setSelectedRoundId(roundIdParam);
+    }
+    const editRoundIdParam = searchParams.get("editRoundId");
+    if (editRoundIdParam) {
+      setEditingRoundId(editRoundIdParam);
+    } else if (validTab !== "create") {
+      setEditingRoundId(null);
+    }
+  }, [searchParams, validTab]);
+
+  // Helper navigation between tabs
+  const handleTabChange = (newTab: RoundTabId, roundId?: string) => {
+    setActiveTab(newTab);
+    if (newTab !== "create") {
+      setEditingRoundId(null);
+    }
+    const rId = roundId || selectedRoundId;
+    const q = new URLSearchParams();
+    q.set("tab", newTab);
+    if (rId) q.set("roundId", rId);
+    navigate(`/innovation-rounds?${q.toString()}`);
+  };
+
+  const handleStartEditRound = (round: InnovationRoundResponse | string) => {
+    const id = typeof round === "string" ? round : round.id;
+    setEditingRoundId(id);
+    setSelectedRoundId(id);
+    setActiveTab("create");
+    const q = new URLSearchParams();
+    q.set("tab", "create");
+    q.set("roundId", id);
+    q.set("editRoundId", id);
+    navigate(`/innovation-rounds?${q.toString()}`);
+  };
+
+  const handleCancelEdit = () => {
+    setEditingRoundId(null);
+    const q = new URLSearchParams();
+    q.set("tab", "overview");
+    if (selectedRoundId) q.set("roundId", selectedRoundId);
+    navigate(`/innovation-rounds?${q.toString()}`);
+    setActiveTab("overview");
+  };
+
+  const handleSelectRoundId = (roundId: string) => {
+    setSelectedRoundId(roundId);
+    const q = new URLSearchParams(searchParams);
+    q.set("roundId", roundId);
+    q.set("tab", activeTab);
+    if (editingRoundId) q.set("editRoundId", editingRoundId);
+    navigate(`/innovation-rounds?${q.toString()}`);
+  };
+
+  // Viewing detail modal state (opens modal instead of routing away from list)
+  const [viewingDetailRoundId, setViewingDetailRoundId] = useState<string | null>(null);
+
+  const handleViewDetail = (roundId: string) => {
+    setViewingDetailRoundId(roundId);
+  };
+
+  const handleConfigureTemplates = (roundId: string) => {
+    handleTabChange("templates", roundId);
+  };
+
+  const baseMeta = TAB_CONFIG[activeTab] || TAB_CONFIG.overview;
+  const currentMeta = {
+    ...baseMeta,
+    title:
+      activeTab === "create" && editingRoundId
+        ? "Chỉnh sửa Đợt sáng kiến"
+        : baseMeta.title,
+    subtitle:
+      activeTab === "create" && editingRoundId
+        ? "Cập nhật thông tin đợt, quyết định pháp lý, thang điểm đánh giá và các giai đoạn"
+        : baseMeta.subtitle,
+  };
+  const ActiveIcon = currentMeta.icon;
+
+  const isFixedViewportTab = activeTab === "list";
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8">
-      {/* ── Page Header ── */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div
+      className={`mx-auto max-w-7xl flex flex-col ${
+        isFixedViewportTab
+          ? "h-[calc(100vh-130px)] min-h-[550px] overflow-hidden"
+          : "min-h-full overflow-visible pb-10"
+      }`}
+    >
+      {/* ── Page Header Banner with Breadcrumb (Compact 50%) ── */}
+      <div className="shrink-0 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between border-b border-gray-200/80 pb-2 mb-2.5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 md:text-3xl">Đợt Sáng kiến</h1>
-          <p className="mt-2 text-sm text-gray-500">
-            Quản lý các đợt thu thập và xét duyệt sáng kiến
-          </p>
+          {/* Breadcrumb */}
+          <div className="flex items-center gap-1.5 text-[11px] text-gray-500 mb-0.5">
+            <span>Quản lý Đợt sáng kiến</span>
+            <ChevronRight className="h-3 w-3 text-gray-400" />
+            <span className="font-semibold text-[#21409A]">{currentMeta.title}</span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#21409A]/10 text-[#21409A]">
+              <ActiveIcon className="h-3.5 w-3.5" />
+            </div>
+            <div className="flex items-baseline gap-2">
+              <h1 className="text-base sm:text-lg font-bold tracking-tight text-gray-900">
+                {currentMeta.title}
+              </h1>
+              <p className="hidden sm:inline-block text-[11px] text-gray-500">
+                — {currentMeta.subtitle}
+              </p>
+            </div>
+          </div>
         </div>
-        {canCreate && (
-          <Button
-            id="btn-create-round"
-            onClick={() => setShowCreate(true)}
-            className="bg-[#21409A] hover:bg-[#21409A]/90 text-white shadow-sm"
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            Tạo đợt mới
-          </Button>
+
+        <div className="flex items-center gap-2">
+          <Badge variant="outline" className="border-blue-200 bg-blue-50 text-[#21409A] font-medium text-[11px] py-0.5">
+            Đại học Công nghiệp TP.HCM (IUH)
+          </Badge>
+        </div>
+      </div>
+
+      {/* ── Main Tab Contents ── */}
+      <div className={`flex-1 flex flex-col ${isFixedViewportTab ? "min-h-0 overflow-hidden" : "overflow-visible"}`}>
+        {activeTab === "overview" && (
+          <RoundOverviewTab
+            selectedRoundId={selectedRoundId}
+            onSelectRoundId={handleSelectRoundId}
+            onNavigateToTemplates={handleConfigureTemplates}
+            onNavigateToCreate={() => {
+              setEditingRoundId(null);
+              handleTabChange("create");
+            }}
+            onEditRound={handleStartEditRound}
+          />
+        )}
+
+        {activeTab === "list" && (
+          <RoundListTab
+            onViewDetail={handleViewDetail}
+            onEditRound={handleStartEditRound}
+            onConfigureTemplates={handleConfigureTemplates}
+            onCreateNew={() => {
+              setEditingRoundId(null);
+              handleTabChange("create");
+            }}
+          />
+        )}
+
+        {activeTab === "create" && (
+          <RoundCreateWizard
+            editingRoundId={editingRoundId || undefined}
+            onSuccess={(savedId) => {
+              setEditingRoundId(null);
+              const targetId = savedId || editingRoundId || selectedRoundId;
+              if (targetId) {
+                handleSelectRoundId(targetId);
+              }
+              handleTabChange("overview", targetId);
+            }}
+            onCancel={handleCancelEdit}
+          />
+        )}
+
+        {activeTab === "templates" && (
+          <RoundTemplatesTab
+            selectedRoundId={selectedRoundId}
+            onSelectRoundId={handleSelectRoundId}
+            onNavigateToWizard={() => handleTabChange("create")}
+          />
         )}
       </div>
 
-      <RoundList />
-
-      <Dialog open={showCreate} onOpenChange={setShowCreate}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="text-[#21409A]">
-              <CalendarRange className="mr-2 inline h-5 w-5" />
-              Tạo đợt sáng kiến mới
-            </DialogTitle>
-          </DialogHeader>
-          <CreateRoundForm
-            onSuccess={() => setShowCreate(false)}
-            onCancel={() => setShowCreate(false)}
-          />
-        </DialogContent>
-      </Dialog>
+      {/* ── Round Detail Modal (Dialog containing full round info) ── */}
+      <RoundDetailModal
+        roundId={viewingDetailRoundId}
+        isOpen={!!viewingDetailRoundId}
+        onClose={() => setViewingDetailRoundId(null)}
+        onEdit={(round) => {
+          setViewingDetailRoundId(null);
+          handleStartEditRound(round);
+        }}
+        onConfigureTemplates={(roundId) => {
+          setViewingDetailRoundId(null);
+          handleConfigureTemplates(roundId);
+        }}
+      />
     </div>
   );
 }

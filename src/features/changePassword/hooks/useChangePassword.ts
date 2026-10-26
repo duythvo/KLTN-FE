@@ -1,23 +1,22 @@
 import { useMutation } from "@tanstack/react-query";
 import { apiClient } from "@/lib/axios";
 import type { ApiResponse } from "@/services/auth.types";
-import type { PasswordCreationRequest } from "@/services/user.types";
+import type { ChangePasswordRequest } from "@/services/user.types";
 
-async function createPassword(payload: PasswordCreationRequest): Promise<void> {
-  await apiClient.post<ApiResponse<null>>("/users/create-password", payload);
+async function changePasswordApi(payload: ChangePasswordRequest): Promise<void> {
+  await apiClient.put<ApiResponse<string>>("/users/change-password", payload);
 }
 
 /**
- * Mutation hook for POST /users/create-password.
- * Used when the user wants to set or change their password.
- * Password must be at least 6 characters (enforced by the API).
+ * Mutation hook for PUT /users/change-password.
+ * Allows an authenticated user to change their password by verifying their old password first.
  *
  * Usage:
  *   const { mutate: changePassword, isPending, isSuccess } = useChangePassword();
- *   changePassword({ password: "newSecret" });
+ *   changePassword({ oldPassword: "old", newPassword: "new" });
  */
 export function useChangePassword() {
   return useMutation({
-    mutationFn: createPassword,
+    mutationFn: changePasswordApi,
   });
 }

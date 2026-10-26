@@ -17,9 +17,11 @@ import iuhLogoWhite from "@/assets/2. Logo rút gọn/Logo rút gọn_bản vàn
 interface HeaderProps {
   onMenuToggle: () => void;
   isSidebarOpen: boolean;
+  isDesktopCollapsed?: boolean;
+  onToggleDesktop?: () => void;
 }
 
-export function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
+export function Header({ onMenuToggle, isSidebarOpen, isDesktopCollapsed = false, onToggleDesktop }: HeaderProps) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { mutate: logout, isPending: isLoggingOut } = useLogout();
@@ -37,15 +39,22 @@ export function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
       id="main-header"
       className="sticky top-0 z-20 flex h-16 items-center gap-3 bg-[#21409A] px-4 shadow-md md:px-6"
     >
-      {/* ── Hamburger (mobile) ───────────────────────────────────────── */}
+      {/* ── Hamburger toggle (Mobile & Desktop) ────────────────────── */}
       <Button
         id="sidebar-toggle"
         type="button"
         variant="ghost"
         size="icon"
-        aria-label="Toggle navigation"
-        onClick={onMenuToggle}
-        className={cn("md:hidden text-white/70 hover:bg-white/10 hover:text-white", isSidebarOpen && "text-white")}
+        aria-label="Thu gọn hoặc mở rộng menu bên trái"
+        title={isDesktopCollapsed ? "Mở menu bên trái" : "Thu gọn menu bên trái"}
+        onClick={() => {
+          if (window.innerWidth >= 768 && onToggleDesktop) {
+            onToggleDesktop();
+          } else {
+            onMenuToggle();
+          }
+        }}
+        className={cn("text-white/80 hover:bg-white/10 hover:text-white transition-colors", isSidebarOpen && "text-white")}
       >
         <Menu className="h-5 w-5" />
       </Button>

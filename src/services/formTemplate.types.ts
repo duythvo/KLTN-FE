@@ -92,6 +92,9 @@ export interface FormTemplateDetailResponse {
   description?: string;
   originalFileName: string;
   status: TemplateStatus;
+  templateType?: string;
+  targetAudience?: string;
+  isLibraryTemplate?: boolean;
   innovationRoundId?: string;
   innovationRoundName?: string;
   createdAt: string;
@@ -106,6 +109,9 @@ export interface FormTemplateListResponse {
   description?: string;
   originalFileName: string;
   status: TemplateStatus;
+  templateType?: string;
+  targetAudience?: string;
+  isLibraryTemplate?: boolean;
   fieldCount: number;
   createdAt: string;
   createdBy?: string;

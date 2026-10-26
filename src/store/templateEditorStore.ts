@@ -50,6 +50,7 @@ interface TemplateEditorState {
   removeVariable: (varKey: string) => void;
   reorderVariables: (fromIndex: number, toIndex: number) => void;
   addDraftField: (field: TemplateFieldResponse) => void;
+  updateDraftField: (field: TemplateFieldResponse) => void;
   removeDraftField: (fieldId: string) => void;
   setDraftFields: (fields: TemplateFieldResponse[]) => void;
   clearDraftFields: () => void;
@@ -85,6 +86,10 @@ export const useTemplateEditorStore = create<TemplateEditorState>((set) => ({
     }),
   addDraftField: (field) =>
     set((state) => ({ draftFields: [...state.draftFields, field] })),
+  updateDraftField: (field) =>
+    set((state) => ({
+      draftFields: state.draftFields.map((f) => (f.id === field.id ? field : f)),
+    })),
   removeDraftField: (fieldId) =>
     set((state) => ({
       draftFields: state.draftFields.filter((f) => f.id !== fieldId),

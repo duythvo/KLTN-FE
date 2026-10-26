@@ -1,5 +1,18 @@
-import { useState } from "react";
-import { Search, Plus, Users2, Loader2, ChevronLeft, ChevronRight } from "lucide-react";
+import { useState, useTransition } from "react";
+import {
+  Search,
+  Plus,
+  Users2,
+  Loader2,
+  Edit2,
+  Trash2,
+  RefreshCw,
+  Mail,
+  Phone,
+  Shield,
+  Building2,
+  FilterX,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,20 +32,64 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { useForm } from "react-hook-form";
-import { useUsers, useCreateUser, useDeleteUser } from "@/features/users/hooks/useUsers";
+import {
+  useUsers,
+  useCreateUser,
+  useUpdateUser,
+  useDeleteUser,
+} from "@/features/users/hooks/useUsers";
 import { getRoleLabel } from "@/lib/roleUtils";
-import type { UserCreationRequest } from "@/services/user.types";
+import { Pagination } from "@/components/common/Pagination";
+import type {
+  UserCreationRequest,
+  UserResponse,
+} from "@/services/user.types";
 import { toast } from "sonner";
 
-function CreateUserForm({ onSuccess, onCancel }: { onSuccess: () => void; onCancel: () => void }) {
+const AVAILABLE_ROLES = [
+  { value: "GIANG_VIEN", label: "Giảng viên" },
+  { value: "QUAN_TRI_VIEN_KHOA", label: "Quản trị viên Khoa" },
+  { value: "TRUONG_KHOA", label: "Trưởng Khoa" },
+  { value: "TV_HOI_DONG", label: "Thành viên Hội đồng Khoa" },
+  { value: "THU_KY", label: "Thư ký Hội đồng" },
+  { value: "QUAN_TRI_VIEN_QLKH_HTQT", label: "Quản trị viên QLKH & HTQT" },
+  { value: "TV_HOI_DONG_TRUONG", label: "TV Hội đồng Trường" },
+  { value: "CHU_TICH_HD_TRUONG", label: "Chủ tịch HĐ Trường" },
+  { value: "QUAN_TRI_VIEN_HE_THONG", label: "Quản trị viên Hệ thống" },
+  { value: "USER", label: "Người dùng (USER)" },
+];
+
+// ─── Create User Form ─────────────────────────────────────────────────────────
+
+function CreateUserForm({
+  onSuccess,
+  onCancel,
+}: {
+  onSuccess: () => void;
+  onCancel: () => void;
+}) {
   const { mutate: create, isPending } = useCreateUser();
-  const { register, handleSubmit, formState: { errors } } = useForm<UserCreationRequest>();
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<UserCreationRequest>();
 
   const onSubmit = (data: UserCreationRequest) => {
     create(data, {
-      onSuccess: () => { toast.success("Tạo người dùng thành công"); onSuccess(); },
+      onSuccess: () => {
+        toast.success("Tạo người dùng thành công");
+        onSuccess();
+      },
       onError: () => toast.error("Tạo người dùng thất bại"),
     });
   };
@@ -46,30 +103,63 @@ function CreateUserForm({ onSuccess, onCancel }: { onSuccess: () => void; onCanc
           </Label>
           <Input
             id="personalId"
+            placeholder="VD: NV0123"
             {...register("personalId", { required: true })}
             className={errors.personalId ? "border-red-400" : ""}
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="fullName" className="text-sm font-medium">Họ tên</Label>
-          <Input id="fullName" {...register("fullName")} />
+          <Label htmlFor="fullName" className="text-sm font-medium">
+            Họ và tên
+          </Label>
+          <Input
+            id="fullName"
+            placeholder="VD: Nguyễn Văn A"
+            {...register("fullName")}
+          />
         </div>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="email" className="text-sm font-medium">Email</Label>
-        <Input id="email" type="email" {...register("email")} />
+        <Label htmlFor="email" className="text-sm font-medium">
+          Email
+        </Label>
+        <Input
+          id="email"
+          type="email"
+          placeholder="example@iuh.edu.vn"
+          {...register("email")}
+        />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="phoneNumber" className="text-sm font-medium">Số điện thoại</Label>
-        <Input id="phoneNumber" {...register("phoneNumber")} />
+        <Label htmlFor="phoneNumber" className="text-sm font-medium">
+          Số điện thoại
+        </Label>
+        <Input
+          id="phoneNumber"
+          placeholder="VD: 0912345678"
+          {...register("phoneNumber")}
+        />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="password" className="text-sm font-medium">Mật khẩu tạm</Label>
-        <Input id="password" type="password" {...register("password")} />
+        <Label htmlFor="password" className="text-sm font-medium">
+          Mật khẩu khởi tạo
+        </Label>
+        <Input
+          id="password"
+          type="password"
+          placeholder="Tối thiểu 6 ký tự"
+          {...register("password")}
+        />
       </div>
-      <div className="flex justify-end gap-3 pt-2">
-        <Button type="button" variant="outline" onClick={onCancel}>Hủy</Button>
-        <Button type="submit" disabled={isPending} className="bg-[#21409A] hover:bg-[#21409A]/90 text-white">
+      <div className="flex justify-end gap-3 pt-3 border-t border-gray-100">
+        <Button type="button" variant="outline" onClick={onCancel}>
+          Hủy
+        </Button>
+        <Button
+          type="submit"
+          disabled={isPending}
+          className="bg-[#21409A] hover:bg-[#21409A]/90 text-white"
+        >
           {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Tạo tài khoản
         </Button>
@@ -78,122 +168,431 @@ function CreateUserForm({ onSuccess, onCancel }: { onSuccess: () => void; onCanc
   );
 }
 
+// ─── Edit User Form ───────────────────────────────────────────────────────────
+
+function EditUserForm({
+  user,
+  onSuccess,
+  onCancel,
+}: {
+  user: UserResponse;
+  onSuccess: () => void;
+  onCancel: () => void;
+}) {
+  const { mutate: update, isPending } = useUpdateUser();
+  const [selectedRoles, setSelectedRoles] = useState<string[]>(
+    user.roles?.map((r) => r.name) ?? []
+  );
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<{
+    fullName: string;
+    email: string;
+    phoneNumber: string;
+  }>({
+    defaultValues: {
+      fullName: user.fullName || "",
+      email: user.email || "",
+      phoneNumber: user.phoneNumber || "",
+    },
+  });
+
+  const toggleRole = (roleName: string) => {
+    setSelectedRoles((prev) =>
+      prev.includes(roleName)
+        ? prev.filter((r) => r !== roleName)
+        : [...prev, roleName]
+    );
+  };
+
+  const onSubmit = (data: {
+    fullName: string;
+    email: string;
+    phoneNumber: string;
+  }) => {
+    update(
+      {
+        userId: user.id,
+        body: {
+          fullName: data.fullName,
+          email: data.email,
+          phoneNumber: data.phoneNumber,
+          roles: selectedRoles,
+        },
+      },
+      {
+        onSuccess: () => {
+          toast.success("Cập nhật thông tin thành công");
+          onSuccess();
+        },
+        onError: () => toast.error("Cập nhật thông tin thất bại"),
+      }
+    );
+  };
+
+  return (
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-2">
+      <div className="rounded-lg bg-gray-50 p-3 border border-gray-100 flex items-center justify-between text-xs text-gray-600">
+        <span>
+          Mã nhân viên:{" "}
+          <strong className="font-mono text-gray-900">{user.personalId}</strong>
+        </span>
+        <span>
+          Khoa:{" "}
+          <strong className="text-gray-900">{user.departmentName || "—"}</strong>
+        </span>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="edit-fullName" className="text-sm font-medium">
+          Họ và tên
+        </Label>
+        <Input
+          id="edit-fullName"
+          {...register("fullName", { required: "Họ tên là bắt buộc" })}
+          className={errors.fullName ? "border-red-400" : ""}
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label htmlFor="edit-email" className="text-sm font-medium">
+            Email
+          </Label>
+          <Input id="edit-email" type="email" {...register("email")} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="edit-phoneNumber" className="text-sm font-medium">
+            Số điện thoại
+          </Label>
+          <Input id="edit-phoneNumber" {...register("phoneNumber")} />
+        </div>
+      </div>
+
+      {/* Role Selection */}
+      <div className="space-y-2">
+        <Label className="text-sm font-medium flex items-center gap-1.5">
+          <Shield className="h-4 w-4 text-[#21409A]" />
+          Vai trò phân quyền
+        </Label>
+        <div className="grid grid-cols-2 gap-2 max-h-44 overflow-y-auto rounded-lg border border-gray-100 p-2.5 bg-gray-50/50">
+          {AVAILABLE_ROLES.map((role) => {
+            const isChecked = selectedRoles.includes(role.value);
+            return (
+              <label
+                key={role.value}
+                className={`flex items-center gap-2 rounded-md p-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                  isChecked
+                    ? "bg-[#21409A]/10 text-[#21409A]"
+                    : "text-gray-600 hover:bg-gray-100"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={isChecked}
+                  onChange={() => toggleRole(role.value)}
+                  className="rounded border-gray-300 text-[#21409A] focus:ring-[#21409A]"
+                />
+                <span className="truncate">{role.label}</span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex justify-end gap-3 pt-3 border-t border-gray-100">
+        <Button type="button" variant="outline" onClick={onCancel}>
+          Hủy
+        </Button>
+        <Button
+          type="submit"
+          disabled={isPending}
+          className="bg-[#21409A] hover:bg-[#21409A]/90 text-white"
+        >
+          {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          Lưu thay đổi
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+// ─── Main Users Page ──────────────────────────────────────────────────────────
+
 export default function UsersPage() {
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(15);
   const [inputKeyword, setInputKeyword] = useState("");
   const [keyword, setKeyword] = useState("");
-  const [showCreate, setShowCreate] = useState(false);
+  const [selectedRole, setSelectedRole] = useState<string>("ALL");
 
-  const { users, totalElements, totalPages, isLoading, isError, refetch } = useUsers({
+  const [showCreate, setShowCreate] = useState(false);
+  const [editingUser, setEditingUser] = useState<UserResponse | null>(null);
+
+  const [, startTransition] = useTransition();
+
+  const roleParam = selectedRole === "ALL" ? undefined : selectedRole;
+
+  const {
+    users,
+    totalElements,
+    totalPages,
+    isLoading,
+    isFetching,
+    isPlaceholderData,
+    isError,
+    refetch,
+  } = useUsers({
     keyword: keyword || undefined,
+    roleName: roleParam,
     page,
-    size: 15,
+    size: pageSize,
   });
 
   const { mutate: deleteUser } = useDeleteUser();
 
-  const handleSearch = () => { setKeyword(inputKeyword); setPage(0); };
+  const handleSearch = () => {
+    startTransition(() => {
+      setKeyword(inputKeyword);
+      setPage(0);
+    });
+  };
+
+  const handleResetFilters = () => {
+    setInputKeyword("");
+    setKeyword("");
+    setSelectedRole("ALL");
+    setPage(0);
+  };
 
   const handleDelete = (userId: string, name: string) => {
-    if (!window.confirm(`Xóa người dùng "${name}"?`)) return;
+    if (!window.confirm(`Bạn có chắc chắn muốn xóa người dùng "${name}"?`)) return;
     deleteUser(userId, {
-      onSuccess: () => { toast.success("Đã xóa người dùng"); refetch(); },
-      onError: () => toast.error("Xóa thất bại"),
+      onSuccess: () => {
+        toast.success("Đã xóa người dùng thành công");
+      },
+      onError: () => toast.error("Xóa người dùng thất bại"),
     });
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8">
+    <div className="mx-auto w-full max-w-7xl h-[calc(100vh-6.2rem)] md:h-[calc(100vh-7.2rem)] lg:h-[calc(100vh-8.2rem)] flex flex-col min-h-0">
       {/* ── Page Header ── */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex-shrink-0 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between pb-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 md:text-3xl">Quản lý Người dùng</h1>
-          <p className="mt-2 text-sm text-gray-500">
-            Danh sách tài khoản trong hệ thống
+          <h1 className="text-xl font-bold tracking-tight text-gray-900 md:text-2xl">
+            Quản lý Người dùng
+          </h1>
+          <p className="mt-0.5 text-xs text-gray-500">
+            Danh sách tài khoản và phân quyền người dùng trong hệ thống
           </p>
         </div>
-        <Button
-          id="btn-create-user"
-          onClick={() => setShowCreate(true)}
-          className="bg-[#21409A] hover:bg-[#21409A]/90 text-white shadow-sm"
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          Thêm người dùng mới
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="text-gray-600 hover:text-gray-900 h-8 text-xs"
+            title="Làm mới dữ liệu"
+          >
+            <RefreshCw
+              className={`mr-1.5 h-3.5 w-3.5 ${
+                isFetching ? "animate-spin text-[#21409A]" : ""
+              }`}
+            />
+            Làm mới
+          </Button>
+          <Button
+            id="btn-create-user"
+            onClick={() => setShowCreate(true)}
+            className="bg-[#21409A] hover:bg-[#21409A]/90 text-white shadow-sm h-8 text-xs"
+            size="sm"
+          >
+            <Plus className="mr-1.5 h-3.5 w-3.5" />
+            Thêm người dùng mới
+          </Button>
+        </div>
       </div>
 
-      <Card className="border-gray-200 shadow-sm">
-        <CardHeader className="flex flex-row items-center justify-between pb-4">
-          <CardTitle className="flex items-center gap-2 text-base font-semibold text-gray-900">
-            <Users2 className="h-5 w-5 text-[#21409A]" />
-            Danh sách
-            <span className="rounded-full bg-[#21409A]/10 px-2 py-0.5 text-xs font-medium text-[#21409A]">
-              {totalElements}
+      {/* ── Main Data Card (Full Height & Internal Scroll) ── */}
+      <Card className="flex flex-1 flex-col min-h-0 border-gray-200 shadow-sm overflow-hidden bg-white">
+        <CardHeader className="flex-shrink-0 flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-gray-100 bg-white">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold text-gray-900">
+            <Users2 className="h-4 w-4 text-[#21409A]" />
+            Danh sách tài khoản
+            <span className="rounded-full bg-[#21409A]/10 px-2 py-0.5 text-[11px] font-semibold text-[#21409A]">
+              {totalElements} người dùng
             </span>
+            {isFetching && !isLoading && (
+              <span className="flex items-center gap-1 text-[11px] text-gray-400 font-normal ml-2">
+                <Loader2 className="h-3 w-3 animate-spin text-[#21409A]" />
+                Đang đồng bộ...
+              </span>
+            )}
           </CardTitle>
-          <div className="flex items-center gap-2">
+
+          {/* ── Filter Toolbar ── */}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Search Input */}
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
               <Input
                 id="user-search"
-                placeholder="Tìm kiếm..."
+                placeholder="Tìm mã NV, tên, email..."
                 value={inputKeyword}
                 onChange={(e) => setInputKeyword(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-                className="pl-9 w-56"
+                className="pl-8 w-52 h-8 text-xs"
               />
             </div>
-            <Button variant="outline" size="sm" onClick={handleSearch}>Tìm</Button>
+
+            {/* Role Filter */}
+            <Select
+              value={selectedRole}
+              onValueChange={(val) => {
+                setSelectedRole(val);
+                setPage(0);
+              }}
+            >
+              <SelectTrigger className="h-8 w-44 text-xs">
+                <SelectValue placeholder="Lọc theo vai trò" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL" className="text-xs">
+                  Tất cả vai trò
+                </SelectItem>
+                {AVAILABLE_ROLES.map((r) => (
+                  <SelectItem key={r.value} value={r.value} className="text-xs">
+                    {r.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleSearch}
+              className="h-8 px-2.5 text-xs"
+            >
+              Tìm
+            </Button>
+
+            {(keyword || selectedRole !== "ALL") && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleResetFilters}
+                className="h-8 px-2 text-xs text-gray-500 hover:text-red-600"
+                title="Xóa bộ lọc"
+              >
+                <FilterX className="h-3.5 w-3.5 mr-1" />
+                Xóa lọc
+              </Button>
+            )}
           </div>
         </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto rounded-lg border border-gray-100">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-gray-50">
-                  <TableHead>Mã NV</TableHead>
-                  <TableHead>Họ tên</TableHead>
-                  <TableHead className="hidden md:table-cell">Email</TableHead>
-                  <TableHead className="hidden sm:table-cell">Khoa/Bộ môn</TableHead>
-                  <TableHead>Vai trò</TableHead>
-                  <TableHead className="text-right">Hành động</TableHead>
+
+        <CardContent className="flex flex-1 flex-col min-h-0 p-0 overflow-hidden">
+          {/* Scrollable Table Area */}
+          <div className="flex-1 min-h-0 overflow-y-auto overflow-x-auto">
+            <Table containerClassName="min-h-full">
+              <TableHeader className="sticky top-0 z-10 bg-gray-50/95 backdrop-blur-xs shadow-xs [&_th]:bg-gray-50/95 [&_th]:backdrop-blur-xs">
+                <TableRow className="bg-transparent hover:bg-transparent">
+                  <TableHead className="font-semibold text-gray-700 w-28">Mã NV</TableHead>
+                  <TableHead className="font-semibold text-gray-700">Họ và tên</TableHead>
+                  <TableHead className="hidden md:table-cell font-semibold text-gray-700">Liên hệ</TableHead>
+                  <TableHead className="hidden sm:table-cell font-semibold text-gray-700">Khoa / Bộ môn</TableHead>
+                  <TableHead className="font-semibold text-gray-700">Vai trò</TableHead>
+                  <TableHead className="text-right font-semibold text-gray-700 w-28">Hành động</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
+                {/* Skeleton Loading State */}
                 {isLoading &&
-                  Array.from({ length: 8 }).map((_, i) => (
+                  Array.from({ length: 6 }).map((_, i) => (
                     <TableRow key={i}>
-                      <TableCell colSpan={6}>
-                        <div className="h-4 w-full animate-pulse rounded bg-gray-100" />
+                      <TableCell colSpan={6} className="py-3">
+                        <div className="h-5 w-full animate-pulse rounded bg-gray-100" />
                       </TableCell>
                     </TableRow>
                   ))}
+
+                {/* Error State */}
                 {isError && (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8 text-sm text-red-500">
-                      Lỗi tải dữ liệu
+                    <TableCell
+                      colSpan={6}
+                      className="text-center py-10 text-sm text-red-500"
+                    >
+                      Không thể tải danh sách người dùng. Vui lòng kiểm tra lại kết nối.
                     </TableCell>
                   </TableRow>
                 )}
+
+                {/* Empty State */}
                 {!isLoading && users.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-12">
+                    <TableCell colSpan={6} className="text-center py-14">
                       <div className="flex flex-col items-center gap-2">
-                        <Users2 className="h-10 w-10 text-gray-200" />
-                        <p className="text-sm text-gray-400">Không có người dùng</p>
+                        <Users2 className="h-10 w-10 text-gray-300" />
+                        <p className="text-sm font-medium text-gray-500">
+                          Không tìm thấy người dùng phù hợp
+                        </p>
+                        <p className="text-xs text-gray-400">
+                          Thử thay đổi từ khóa tìm kiếm hoặc bỏ bộ lọc vai trò
+                        </p>
                       </div>
                     </TableCell>
                   </TableRow>
                 )}
+
+                {/* Data Rows */}
                 {users.map((u) => (
-                  <TableRow key={u.id} className="hover:bg-gray-50">
-                    <TableCell className="font-mono text-sm">{u.personalId}</TableCell>
-                    <TableCell className="font-medium text-gray-900">{u.fullName || "—"}</TableCell>
-                    <TableCell className="hidden text-sm text-gray-500 md:table-cell">
-                      {u.email || "—"}
+                  <TableRow
+                    key={u.id}
+                    className={`hover:bg-gray-50/80 transition-colors ${
+                      isPlaceholderData ? "opacity-60" : ""
+                    }`}
+                  >
+                    <TableCell className="font-mono text-xs font-semibold text-[#21409A]">
+                      {u.personalId}
                     </TableCell>
-                    <TableCell className="hidden text-sm text-gray-500 sm:table-cell">
-                      {u.departmentName || "—"}
+                    <TableCell>
+                      <span className="font-medium text-gray-900 text-sm">
+                        {u.fullName || "—"}
+                      </span>
+                    </TableCell>
+                    <TableCell className="hidden text-xs text-gray-600 md:table-cell">
+                      <div className="space-y-0.5">
+                        {u.email && (
+                          <div className="flex items-center gap-1.5 text-gray-600">
+                            <Mail className="h-3 w-3 text-gray-400 shrink-0" />
+                            <span className="truncate max-w-[200px]">{u.email}</span>
+                          </div>
+                        )}
+                        {u.phoneNumber && (
+                          <div className="flex items-center gap-1.5 text-gray-500">
+                            <Phone className="h-3 w-3 text-gray-400 shrink-0" />
+                            <span>{u.phoneNumber}</span>
+                          </div>
+                        )}
+                        {!u.email && !u.phoneNumber && <span>—</span>}
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden text-xs text-gray-600 sm:table-cell">
+                      {u.departmentName ? (
+                        <div className="flex items-center gap-1.5">
+                          <Building2 className="h-3.5 w-3.5 text-gray-400 shrink-0" />
+                          <span>{u.departmentName}</span>
+                        </div>
+                      ) : (
+                        "—"
+                      )}
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1">
@@ -201,27 +600,41 @@ export default function UsersPage() {
                           <Badge
                             key={r.name}
                             variant="secondary"
-                            className="text-xs bg-[#21409A]/8 text-[#21409A] border-0"
+                            className="text-[11px] bg-[#21409A]/8 text-[#21409A] hover:bg-[#21409A]/12 border-0 font-medium"
                           >
                             {getRoleLabel(r.name)}
                           </Badge>
                         ))}
                         {(u.roles?.length ?? 0) > 2 && (
-                          <Badge variant="outline" className="text-xs">
+                          <Badge variant="outline" className="text-[10px] text-gray-500">
                             +{(u.roles?.length ?? 0) - 2}
                           </Badge>
                         )}
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-red-500 hover:bg-red-50 hover:text-red-600 h-7"
-                        onClick={() => handleDelete(u.id, u.fullName ?? u.personalId)}
-                      >
-                        Xóa
-                      </Button>
+                      <div className="flex items-center justify-end gap-1">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7 text-gray-500 hover:text-[#21409A] hover:bg-[#21409A]/10"
+                          title="Chỉnh sửa thông tin"
+                          onClick={() => setEditingUser(u)}
+                        >
+                          <Edit2 className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7 text-red-500 hover:bg-red-50 hover:text-red-600"
+                          title="Xóa người dùng"
+                          onClick={() =>
+                            handleDelete(u.id, u.fullName ?? u.personalId)
+                          }
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -229,34 +642,31 @@ export default function UsersPage() {
             </Table>
           </div>
 
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between pt-4 text-sm text-gray-500">
-              <span>Trang {page + 1} / {totalPages}</span>
-              <div className="flex gap-1">
-                <Button
-                  variant="outline" size="icon" className="h-8 w-8"
-                  onClick={() => setPage((p) => Math.max(0, p - 1))}
-                  disabled={page === 0}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="outline" size="icon" className="h-8 w-8"
-                  onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-                  disabled={page >= totalPages - 1}
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          )}
+          {/* ── Fixed Pagination Bar at Bottom ── */}
+          <div className="flex-shrink-0 px-4 bg-white border-t border-gray-100">
+            <Pagination
+              page={page}
+              pageSize={pageSize}
+              totalElements={totalElements}
+              totalPages={totalPages}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              pageSizeOptions={[10, 15, 25, 50]}
+              disabled={isLoading}
+              className="py-2.5 border-t-0"
+            />
+          </div>
         </CardContent>
       </Card>
 
+      {/* ── Dialog Create User ── */}
       <Dialog open={showCreate} onOpenChange={setShowCreate}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-[#21409A]">Tạo tài khoản mới</DialogTitle>
+            <DialogTitle className="text-[#21409A] flex items-center gap-2">
+              <Users2 className="h-5 w-5" />
+              Tạo tài khoản người dùng mới
+            </DialogTitle>
           </DialogHeader>
           <CreateUserForm
             onSuccess={() => setShowCreate(false)}
@@ -264,6 +674,28 @@ export default function UsersPage() {
           />
         </DialogContent>
       </Dialog>
+
+      {/* ── Dialog Edit User ── */}
+      {editingUser && (
+        <Dialog
+          open={!!editingUser}
+          onOpenChange={(open) => !open && setEditingUser(null)}
+        >
+          <DialogContent className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="text-[#21409A] flex items-center gap-2">
+                <Edit2 className="h-5 w-5" />
+                Cập nhật thông tin người dùng
+              </DialogTitle>
+            </DialogHeader>
+            <EditUserForm
+              user={editingUser}
+              onSuccess={() => setEditingUser(null)}
+              onCancel={() => setEditingUser(null)}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }
