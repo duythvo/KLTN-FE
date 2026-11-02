@@ -1,4 +1,5 @@
-import { useState, useTransition } from "react";
+import { useState, useTransition, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Search,
   Plus,
@@ -47,6 +48,7 @@ import {
   useUpdateUser,
   useDeleteUser,
 } from "@/features/users/hooks/useUsers";
+import { useAllDepartments } from "@/features/departments/hooks/useDepartments";
 import { getRoleLabel } from "@/lib/roleUtils";
 import { Pagination } from "@/components/common/Pagination";
 import type {
@@ -323,18 +325,33 @@ function EditUserForm({
 // ─── Main Users Page ──────────────────────────────────────────────────────────
 
 export default function UsersPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialDeptId = searchParams.get("departmentId") || "ALL";
+
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(15);
   const [inputKeyword, setInputKeyword] = useState("");
   const [keyword, setKeyword] = useState("");
   const [selectedRole, setSelectedRole] = useState<string>("ALL");
+  const [selectedDept, setSelectedDept] = useState<string>(initialDeptId);
 
   const [showCreate, setShowCreate] = useState(false);
   const [editingUser, setEditingUser] = useState<UserResponse | null>(null);
 
+  const { departments = [] } = useAllDepartments();
   const [, startTransition] = useTransition();
 
+  // Sync if URL query param changes
+  useEffect(() => {
+    const deptInUrl = searchParams.get("departmentId");
+    if (deptInUrl && deptInUrl !== selectedDept) {
+      setSelectedDept(deptInUrl);
+      setPage(0);
+    }
+  }, [searchParams]);
+
   const roleParam = selectedRole === "ALL" ? undefined : selectedRole;
+  const deptParam = selectedDept === "ALL" ? undefined : selectedDept;
 
   const {
     users,
@@ -348,6 +365,7 @@ export default function UsersPage() {
   } = useUsers({
     keyword: keyword || undefined,
     roleName: roleParam,
+    departmentId: deptParam,
     page,
     size: pageSize,
   });
@@ -365,6 +383,8 @@ export default function UsersPage() {
     setInputKeyword("");
     setKeyword("");
     setSelectedRole("ALL");
+    setSelectedDept("ALL");
+    setSearchParams({});
     setPage(0);
   };
 
@@ -409,7 +429,7 @@ export default function UsersPage() {
           <Button
             id="btn-create-user"
             onClick={() => setShowCreate(true)}
-            className="bg-[#21409A] hover:bg-[#21409A]/90 text-white shadow-sm h-8 text-xs"
+            className="bg-[#21409A] hover:bg-[#1b347d] text-white shadow-2xs h-8 text-xs font-medium whitespace-nowrap shrink-0"
             size="sm"
           >
             <Plus className="mr-1.5 h-3.5 w-3.5" />
@@ -450,6 +470,35 @@ export default function UsersPage() {
               />
             </div>
 
+            {/* Department Filter */}
+            <Select
+              value={selectedDept}
+              onValueChange={(val) => {
+                setSelectedDept(val);
+                setPage(0);
+                if (val === "ALL") {
+                  searchParams.delete("departmentId");
+                  setSearchParams(searchParams);
+                } else {
+                  setSearchParams({ ...Object.fromEntries(searchParams.entries()), departmentId: val });
+                }
+              }}
+            >
+              <SelectTrigger className="h-8 w-44 text-xs">
+                <SelectValue placeholder="Lọc theo đơn vị" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL" className="text-xs">
+                  Tất cả đơn vị (Khoa)
+                </SelectItem>
+                {departments.map((d) => (
+                  <SelectItem key={d.id} value={d.id} className="text-xs">
+                    {d.departmentName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
             {/* Role Filter */}
             <Select
               value={selectedRole}
@@ -458,7 +507,7 @@ export default function UsersPage() {
                 setPage(0);
               }}
             >
-              <SelectTrigger className="h-8 w-44 text-xs">
+              <SelectTrigger className="h-8 w-40 text-xs">
                 <SelectValue placeholder="Lọc theo vai trò" />
               </SelectTrigger>
               <SelectContent>
@@ -482,7 +531,7 @@ export default function UsersPage() {
               Tìm
             </Button>
 
-            {(keyword || selectedRole !== "ALL") && (
+            {(keyword || selectedRole !== "ALL" || selectedDept !== "ALL") && (
               <Button
                 variant="ghost"
                 size="sm"

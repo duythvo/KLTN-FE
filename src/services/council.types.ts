@@ -34,13 +34,22 @@ export interface CouncilResponse {
   createdBy?: string;
   createdAt?: string;
   updatedBy?: string;
+  updatedAt?: string;
   members: CouncilMemberResponse[];
 }
 
 export interface CouncilInnovationResponse {
   id: string;
+  innovationId?: string;
   innovationName: string;
   status: string;
+  authorName?: string;
+  departmentName?: string;
+  assignedAt?: string;
+  assignedBy?: string;
+  averageScore?: number;
+  avgScore?: number;
+  scoreCount?: number;
   createdBy?: string;
   createdAt?: string;
 }

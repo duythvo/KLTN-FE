@@ -14,53 +14,31 @@ export interface StatKpiCardProps {
     isPositive?: boolean;
   };
   icon: React.ComponentType<{ className?: string }>;
-  colorTheme?: "blue" | "purple" | "emerald" | "amber" | "rose" | "cyan";
+  colorTheme?: "blue" | "purple" | "emerald" | "amber" | "rose" | "cyan" | "slate";
   className?: string;
   compact?: boolean;
 }
 
-const THEME_STYLES = {
+const THEME_ACCENTS: Record<string, { iconBg: string; iconColor: string }> = {
   blue: {
-    bgGrad: "from-white to-blue-50/40",
-    border: "border-blue-100 hover:border-blue-300",
-    iconBg: "bg-blue-100 text-[#21409A]",
-    valueColor: "text-gray-900",
-    badgeBg: "bg-blue-50 text-blue-700 border-blue-200",
-  },
-  purple: {
-    bgGrad: "from-white to-purple-50/40",
-    border: "border-purple-100 hover:border-purple-300",
-    iconBg: "bg-purple-100 text-purple-700",
-    valueColor: "text-gray-900",
-    badgeBg: "bg-purple-50 text-purple-700 border-purple-200",
+    iconBg: "bg-blue-50 border border-blue-100/80",
+    iconColor: "text-[#21409A]",
   },
   emerald: {
-    bgGrad: "from-white to-emerald-50/40",
-    border: "border-emerald-100 hover:border-emerald-300",
-    iconBg: "bg-emerald-100 text-emerald-700",
-    valueColor: "text-gray-900",
-    badgeBg: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    iconBg: "bg-emerald-50 border border-emerald-100/80",
+    iconColor: "text-emerald-700",
   },
   amber: {
-    bgGrad: "from-white to-amber-50/40",
-    border: "border-amber-100 hover:border-amber-300",
-    iconBg: "bg-amber-100 text-amber-700",
-    valueColor: "text-gray-900",
-    badgeBg: "bg-amber-50 text-amber-700 border-amber-200",
+    iconBg: "bg-amber-50 border border-amber-100/80",
+    iconColor: "text-amber-700",
   },
-  rose: {
-    bgGrad: "from-white to-rose-50/40",
-    border: "border-rose-100 hover:border-rose-300",
-    iconBg: "bg-rose-100 text-rose-700",
-    valueColor: "text-gray-900",
-    badgeBg: "bg-rose-50 text-rose-700 border-rose-200",
+  purple: {
+    iconBg: "bg-slate-100 border border-slate-200/80",
+    iconColor: "text-[#21409A]",
   },
-  cyan: {
-    bgGrad: "from-white to-cyan-50/40",
-    border: "border-cyan-100 hover:border-cyan-300",
-    iconBg: "bg-cyan-100 text-cyan-700",
-    valueColor: "text-gray-900",
-    badgeBg: "bg-cyan-50 text-cyan-700 border-cyan-200",
+  slate: {
+    iconBg: "bg-slate-100 border border-slate-200/80",
+    iconColor: "text-slate-700",
   },
 };
 
@@ -75,57 +53,56 @@ export function StatKpiCard({
   className,
   compact = false,
 }: StatKpiCardProps) {
-  const style = THEME_STYLES[colorTheme] || THEME_STYLES.blue;
+  const accent = THEME_ACCENTS[colorTheme] || THEME_ACCENTS.blue;
 
   return (
     <Card
       className={cn(
-        "group relative overflow-hidden rounded-xl border bg-gradient-to-br shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md",
-        style.bgGrad,
-        style.border,
+        "rounded-xl border border-slate-200/90 bg-white shadow-2xs transition-all duration-200 hover:border-slate-300 hover:shadow-xs",
         className
       )}
     >
-      <CardContent className={compact ? "p-3 sm:p-3.5" : "p-4 sm:p-5"}>
+      <CardContent className={compact ? "p-4" : "p-5"}>
         <div className="flex items-center justify-between gap-2">
-          <p className={cn("font-semibold uppercase tracking-wider text-gray-500 whitespace-nowrap", compact ? "text-[11px]" : "text-xs")}>
+          <p className="text-sm font-medium text-slate-600">
             {title}
           </p>
           <div
             className={cn(
-              "flex shrink-0 items-center justify-center rounded-lg shadow-2xs transition-transform duration-300 group-hover:scale-110",
-              compact ? "h-7.5 w-7.5" : "h-9 w-9",
-              style.iconBg
+              "flex shrink-0 items-center justify-center rounded-lg",
+              compact ? "h-8 w-8" : "h-9 w-9",
+              accent.iconBg,
+              accent.iconColor
             )}
           >
             <Icon className={compact ? "h-4 w-4" : "h-4.5 w-4.5"} />
           </div>
         </div>
 
-        <div className={cn("flex items-baseline gap-1.5", compact ? "mt-1.5" : "mt-3")}>
-          <span className={cn("font-bold tracking-tight", compact ? "text-xl sm:text-2xl" : "text-2xl sm:text-3xl", style.valueColor)}>
+        <div className="mt-2.5 flex items-baseline gap-1.5">
+          <span className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
             {value}
           </span>
-          {unit && <span className="text-[11px] text-gray-500 whitespace-nowrap">{unit}</span>}
+          {unit && <span className="text-xs text-slate-500 font-normal">{unit}</span>}
         </div>
 
-        <div className={cn("flex items-center justify-between gap-2 text-xs", compact ? "mt-1.5" : "mt-2.5")}>
+        <div className="mt-2 flex items-center justify-between gap-2 text-xs">
           {subtitle && (
-            <span className="text-gray-500 truncate text-[11px]">{subtitle}</span>
+            <span className="text-slate-500 truncate text-[13px]">{subtitle}</span>
           )}
           {trend && (
             <span
               className={cn(
-                "inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold border whitespace-nowrap shrink-0",
+                "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium border shrink-0",
                 trend.isPositive !== false
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                  ? "bg-emerald-50 text-emerald-800 border-emerald-200"
                   : "bg-rose-50 text-rose-700 border-rose-200"
               )}
             >
               {trend.isPositive !== false ? (
-                <TrendingUp className="h-2.5 w-2.5" />
+                <TrendingUp className="h-3 w-3" />
               ) : (
-                <TrendingDown className="h-2.5 w-2.5" />
+                <TrendingDown className="h-3 w-3" />
               )}
               {trend.value > 0 ? `+${trend.value}%` : `${trend.value}%`}
             </span>

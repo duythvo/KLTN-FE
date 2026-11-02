@@ -44,13 +44,14 @@ export function DashboardLayout() {
 
   return (
     // Outer wrapper fills the full viewport — flex row
-    <div className="flex h-screen overflow-hidden bg-[#F4F6FB]">
+    <div className="flex h-screen overflow-hidden bg-slate-50">
 
       {/* ── Fixed-height sidebar (white) with desktop collapse support ──── */}
       <Sidebar
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         isDesktopCollapsed={isDesktopCollapsed}
+        onToggleDesktop={() => setIsDesktopCollapsed((prev) => !prev)}
       />
 
       {/* ── Right column: header + scrollable content ─────────────────── */}
@@ -64,10 +65,10 @@ export function DashboardLayout() {
           onToggleDesktop={() => setIsDesktopCollapsed((prev) => !prev)}
         />
 
-        {/* Scrollable page content - p-0 on visual editor to maximize screen real estate */}
+        {/* Scrollable page content - smooth scroll without native scrollbar jitter */}
         <main className={cn(
-          "flex-1 overflow-y-auto",
-          isVisualEditor ? "p-0" : "p-4 md:p-6 lg:p-8"
+          "flex-1 min-h-0",
+          isVisualEditor ? "p-0 overflow-hidden flex flex-col" : "p-4 md:p-6 lg:p-8 overflow-y-auto no-scrollbar scroll-smooth"
         )}>
           <Outlet context={{ isDesktopCollapsed, setIsDesktopCollapsed }} />
         </main>

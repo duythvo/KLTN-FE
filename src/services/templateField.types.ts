@@ -2,6 +2,25 @@ import type { ApiResponse } from "./auth.types";
 
 export type TemplateFieldDataType = "TEXT" | "NUMBER" | "DATE" | "TABLE" | "IMAGE";
 
+export type WordWrapMode =
+  | "inline"
+  | "square"
+  | "tight"
+  | "through"
+  | "top-bottom"
+  | "behind"
+  | "front";
+
+
+export interface ImageFieldConfig {
+  width: number;
+  height: number;
+  wrapMode?: WordWrapMode;
+  left?: number;
+  top?: number;
+  align?: "left" | "center" | "right";
+}
+
 export interface TemplateFieldPositionUpdateRequest {
   paragraphIndex?: number;
   runIndex?: number;
@@ -9,6 +28,7 @@ export interface TemplateFieldPositionUpdateRequest {
   endOffset?: number;
   tableIndex?: number;
   tableRowIndex?: number;
+  tableColumns?: string;
 }
 
 export interface TemplateFieldSaveRequest {

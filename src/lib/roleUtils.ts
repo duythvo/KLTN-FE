@@ -55,38 +55,40 @@ export function hasAllRoles(
 // ─── Convenience predicates ────────────────────────────────────────────────────
 
 export const isAdmin = (user: UserResponse | null | undefined) =>
-  hasRole(user, ROLES.QUAN_TRI_VIEN_HE_THONG);
+  hasRole(user, ROLES.QUAN_TRI_VIEN_HE_THONG, "ADMIN");
 
 export const isStaff = (user: UserResponse | null | undefined) =>
-  hasRole(user, ROLES.GIANG_VIEN);
+  hasRole(user, ROLES.GIANG_VIEN) || isAdmin(user);
 
 export const isDeptAdmin = (user: UserResponse | null | undefined) =>
-  hasRole(user, ROLES.QUAN_TRI_VIEN_KHOA);
+  hasRole(user, ROLES.QUAN_TRI_VIEN_KHOA) || isAdmin(user);
 
 export const isDeptHead = (user: UserResponse | null | undefined) =>
-  hasRole(user, ROLES.TRUONG_KHOA);
+  hasRole(user, ROLES.TRUONG_KHOA) || isAdmin(user);
 
 export const isCouncilMember = (user: UserResponse | null | undefined) =>
-  hasRole(user, ROLES.TV_HOI_DONG, ROLES.TV_HOI_DONG_TRUONG, ROLES.CHU_TICH_HD_TRUONG, ROLES.THU_KY);
+  hasRole(user, ROLES.TV_HOI_DONG, ROLES.TV_HOI_DONG_TRUONG, ROLES.CHU_TICH_HD_TRUONG, ROLES.THU_KY) || isAdmin(user);
 
 export const isUniversityAdmin = (user: UserResponse | null | undefined) =>
-  hasRole(user, ROLES.QUAN_TRI_VIEN_QLKH_HTQT);
+  hasRole(user, ROLES.QUAN_TRI_VIEN_QLKH_HTQT) || isAdmin(user);
 
 /** Can manage innovation rounds (create, edit) */
 export const canManageRounds = (user: UserResponse | null | undefined) =>
   hasRole(
     user,
     ROLES.QUAN_TRI_VIEN_QLKH_HTQT,
-    ROLES.QUAN_TRI_VIEN_HE_THONG
-  );
+    ROLES.QUAN_TRI_VIEN_HE_THONG,
+    "ADMIN"
+  ) || isAdmin(user);
 
 /** Can manage document templates */
 export const canManageTemplates = (user: UserResponse | null | undefined) =>
   hasRole(
     user,
     ROLES.QUAN_TRI_VIEN_QLKH_HTQT,
-    ROLES.QUAN_TRI_VIEN_HE_THONG
-  );
+    ROLES.QUAN_TRI_VIEN_HE_THONG,
+    "ADMIN"
+  ) || isAdmin(user);
 
 /** Can manage councils */
 export const canManageCouncils = (user: UserResponse | null | undefined) =>
@@ -94,8 +96,9 @@ export const canManageCouncils = (user: UserResponse | null | undefined) =>
     user,
     ROLES.QUAN_TRI_VIEN_KHOA,
     ROLES.QUAN_TRI_VIEN_QLKH_HTQT,
-    ROLES.QUAN_TRI_VIEN_HE_THONG
-  );
+    ROLES.QUAN_TRI_VIEN_HE_THONG,
+    "ADMIN"
+  ) || isAdmin(user);
 
 /** Can create/submit innovations */
 export const canCreateInnovation = (user: UserResponse | null | undefined) =>
@@ -103,8 +106,10 @@ export const canCreateInnovation = (user: UserResponse | null | undefined) =>
     user,
     ROLES.GIANG_VIEN,
     ROLES.QUAN_TRI_VIEN_KHOA,
-    ROLES.TRUONG_KHOA
-  );
+    ROLES.TRUONG_KHOA,
+    ROLES.QUAN_TRI_VIEN_HE_THONG,
+    "ADMIN"
+  ) || isAdmin(user);
 
 /** Can score innovations in council */
 export const canScore = (user: UserResponse | null | undefined) =>
@@ -113,12 +118,14 @@ export const canScore = (user: UserResponse | null | undefined) =>
     ROLES.TV_HOI_DONG,
     ROLES.TV_HOI_DONG_TRUONG,
     ROLES.CHU_TICH_HD_TRUONG,
-    ROLES.THU_KY
-  );
+    ROLES.THU_KY,
+    ROLES.QUAN_TRI_VIEN_HE_THONG,
+    "ADMIN"
+  ) || isAdmin(user);
 
 /** Can manage users */
 export const canManageUsers = (user: UserResponse | null | undefined) =>
-  hasRole(user, ROLES.QUAN_TRI_VIEN_HE_THONG);
+  hasRole(user, ROLES.QUAN_TRI_VIEN_HE_THONG, "ADMIN") || isAdmin(user);
 
 // ─── Role display names (tiếng Việt) ─────────────────────────────────────────
 

@@ -17,7 +17,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  CardDescription,
 } from "@/components/ui/card";
 
 // ─── Mock data ────────────────────────────────────────────────────────────────
@@ -103,14 +102,14 @@ function Pagination({ page, pageSize, total, onPageChange, onPageSizeChange }: P
     }, []);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 px-5 py-3.5">
-      <div className="flex items-center gap-3 text-sm text-gray-500">
-        <span>Hiển thị <strong className="text-gray-700">{from}–{to}</strong> / {total} bản ghi</span>
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3">
+      <div className="flex items-center gap-3 text-xs text-slate-500">
+        <span>Hiển thị <strong className="text-slate-700">{from}–{to}</strong> / {total} bản ghi</span>
         <select
           id="page-size-select"
           value={pageSize}
           onChange={(e) => { onPageSizeChange(Number(e.target.value)); onPageChange(1); }}
-          className="rounded-md border border-gray-200 bg-white px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-[#21409A]/30"
+          className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 focus:outline-none focus:border-[#21409A]"
         >
           {[5, 10, 20].map((s) => <option key={s} value={s}>{s} / trang</option>)}
         </select>
@@ -177,35 +176,35 @@ export function InitiativesTable() {
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize);
 
   return (
-    <Card className="border-gray-200 shadow-sm">
+    <Card className="rounded-xl border border-slate-200/90 bg-white shadow-2xs">
       {/* Toolbar */}
-      <CardHeader className="border-b border-gray-100 pb-4">
+      <CardHeader className="p-4 border-b border-slate-100">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <CardTitle className="text-base text-gray-900">Danh sách sáng kiến</CardTitle>
-            <CardDescription>{filtered.length} kết quả</CardDescription>
+            <CardTitle className="text-base font-semibold text-slate-900">Danh sách sáng kiến gần đây</CardTitle>
+            <p className="text-xs text-slate-500 mt-0.5">{filtered.length} kết quả phù hợp</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {/* Search */}
             <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+              <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <Input
                 id="initiative-search"
                 type="search"
                 placeholder="Tìm kiếm sáng kiến…"
                 value={search}
                 onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-                className="h-8 w-52 pl-8 text-xs focus-visible:ring-[#21409A]/30"
+                className="h-8 w-56 pl-8 text-xs border-slate-200 bg-white focus-visible:border-[#21409A]"
               />
             </div>
             {/* Status filter */}
-            <div className="flex items-center gap-1">
-              <Filter className="h-3.5 w-3.5 text-gray-400" />
+            <div className="flex items-center gap-1.5">
+              <Filter className="h-3.5 w-3.5 text-slate-400" />
               <select
                 id="status-filter"
                 value={statusFilter}
                 onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-                className="h-8 rounded-md border border-gray-200 bg-gray-50 pl-2 pr-6 text-xs focus:outline-none focus:ring-2 focus:ring-[#21409A]/30"
+                className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 focus:outline-none focus:border-[#21409A]"
               >
                 {STATUS_OPTIONS.map((s) => <option key={s}>{s}</option>)}
               </select>
@@ -218,13 +217,13 @@ export function InitiativesTable() {
       <CardContent className="p-0">
         <Table>
           <TableHeader>
-            <TableRow className="bg-[#F4F6FB] hover:bg-[#F4F6FB]">
-              <TableHead className="whitespace-nowrap text-xs font-semibold uppercase tracking-wider text-gray-500">Mã SK</TableHead>
-              <TableHead className="text-xs font-semibold uppercase tracking-wider text-gray-500">Tiêu đề</TableHead>
-              <TableHead className="whitespace-nowrap text-xs font-semibold uppercase tracking-wider text-gray-500">Tác giả</TableHead>
-              <TableHead className="whitespace-nowrap text-xs font-semibold uppercase tracking-wider text-gray-500">Khoa / Phòng</TableHead>
-              <TableHead className="whitespace-nowrap text-xs font-semibold uppercase tracking-wider text-gray-500">Ngày nộp</TableHead>
-              <TableHead className="whitespace-nowrap text-xs font-semibold uppercase tracking-wider text-gray-500">Trạng thái</TableHead>
+            <TableRow className="bg-slate-50/80 hover:bg-slate-50/80">
+              <TableHead className="whitespace-nowrap text-xs font-semibold text-slate-700">Mã SK</TableHead>
+              <TableHead className="text-xs font-semibold text-slate-700">Tiêu đề</TableHead>
+              <TableHead className="whitespace-nowrap text-xs font-semibold text-slate-700">Tác giả</TableHead>
+              <TableHead className="whitespace-nowrap text-xs font-semibold text-slate-700">Khoa / Phòng</TableHead>
+              <TableHead className="whitespace-nowrap text-xs font-semibold text-slate-700">Ngày nộp</TableHead>
+              <TableHead className="whitespace-nowrap text-xs font-semibold text-slate-700">Trạng thái</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

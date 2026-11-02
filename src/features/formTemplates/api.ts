@@ -169,4 +169,16 @@ export const formTemplateApi = {
     apiClient.get<ApiResponse<string>>(`/api/documents/${docId}/presigned-url`, {
       params: { format },
     }),
+
+  uploadImage: (file: File | Blob) => {
+    const formData = new FormData();
+    formData.append("file", file, file instanceof File ? file.name : "signature.png");
+    return apiClient.post<ApiResponse<{ fileKey: string; url: string }>>(
+      "/api/form-templates/upload-image",
+      formData,
+      {
+        headers: { "Content-Type": "multipart/form-data" },
+      }
+    );
+  },
 };

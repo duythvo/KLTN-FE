@@ -6,7 +6,7 @@ import {
   BookOpen,
   FileText,
   Upload,
-  Sparkles,
+  CheckCircle2,
   Info,
   Eye,
   Trash2,
@@ -22,7 +22,14 @@ import {
   Search,
   Layers,
   ArrowRight,
+  Filter,
+  Building2,
+  User,
+  Calendar,
+  ClipboardCheck,
+  ListChecks,
 } from "lucide-react";
+import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -61,7 +68,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { FormTemplateListResponse } from "@/services/formTemplate.types";
 
-// ── 7 Predefined Standard Template Types & Themes ────────────────────────────
+// ── 5 Predefined Standard Template Types & Themes ────────────────────────────
 
 export interface StandardTemplateDef {
   code: string;
@@ -71,12 +78,26 @@ export interface StandardTemplateDef {
   suggestedPlaceholders: string[];
 }
 
+export const normalizeAudience = (str?: string) =>
+  str ? str.replace(/\s*\/\s*/g, "/").trim().toLowerCase() : "";
+
+export const formatTemplateDate = (dateString?: string, fallback: string = "Chưa cấu hình") => {
+  if (!dateString) return fallback;
+  try {
+    const d = new Date(dateString);
+    if (isNaN(d.getTime())) return fallback;
+    return format(d, "dd/MM/yyyy");
+  } catch {
+    return fallback;
+  }
+};
+
 export const STANDARD_TEMPLATE_TYPES: StandardTemplateDef[] = [
   {
     code: "MAU_1",
-    name: "Mẫu 1 – Đề nghị xét công nhận sáng kiến",
-    description: "Đơn của cá nhân / nhóm tác giả gửi Hội đồng sáng kiến cấp cơ sở đề nghị thẩm định công nhận.",
-    defaultTargetAudience: "Viên chức / Người lao động",
+    name: "Mẫu 1 - Đề nghị xét công nhận sáng kiến",
+    description: "Đơn của cá nhân hoặc nhóm tác giả gửi Hội đồng sáng kiến đơn vị đề nghị xét công nhận.",
+    defaultTargetAudience: "Viên chức/Người lao động",
     suggestedPlaceholders: [
       "[kinh_gui]",
       "[ho_va_ten_tac_gia]",
@@ -84,98 +105,80 @@ export const STANDARD_TEMPLATE_TYPES: StandardTemplateDef[] = [
       "[chuc_danh]",
       "[ten_sang_kien]",
       "[linh_vuc_ap_dung]",
+      "[tinh_moi_tom_tat]",
+      "[hieu_qua_ap_dung]",
+      "[cam_ket_tac_gia]",
       "[ngay_nop_don]",
       "[chu_ky_so]",
     ],
   },
   {
     code: "MAU_2",
-    name: "Mẫu 2 – Báo cáo mô tả sáng kiến",
-    description: "Thuyết minh chi tiết tình trạng giải pháp đã biết, nội dung giải pháp mới, tính khả thi và hiệu quả áp dụng.",
-    defaultTargetAudience: "Viên chức / Người lao động",
+    name: "Mẫu 2 - Báo cáo mô tả sáng kiến",
+    description: "Thuyết minh chi tiết tình trạng giải pháp cũ, bản chất giải pháp mới, tính sáng tạo và khả năng áp dụng.",
+    defaultTargetAudience: "Viên chức/Người lao động",
     suggestedPlaceholders: [
       "[ten_sang_kien]",
-      "[mo_ta_giai_phap_cu]",
-      "[noi_dung_sang_kien]",
-      "[tinh_moi]",
-      "[tinh_kha_thi]",
-      "[hieu_qua_kinh_te_xa_hoi]",
-      "[danh_sach_dong_tac_gia]",
+      "[linh_vuc]",
+      "[tac_gia_chinh]",
+      "[dong_tac_gia]",
+      "[tinh_trang_giai_phap_cu]",
+      "[muc_dich_giai_phap]",
+      "[ban_chat_giai_phap]",
+      "[tinh_moi_sang_tao]",
+      "[kha_nang_ap_dung]",
+      "[hieu_qua_kinh_te]",
+      "[hieu_qua_xa_hoi]",
+      "[tai_lieu_dinh_kem]",
+      "[ngay_bao_cao]",
       "[chu_ky_so]",
     ],
   },
   {
     code: "MAU_3",
-    name: "Mẫu 3 – Báo cáo quá trình áp dụng thử",
-    description: "Báo cáo thử nghiệm giải pháp tại đơn vị hoặc các đơn vị phối hợp, kèm số liệu đánh giá kết quả ban đầu.",
-    defaultTargetAudience: "Viên chức / Người lao động",
+    name: "Mẫu 3 - Biên bản họp đơn vị đánh giá sáng kiến",
+    description: "Biên bản họp Hội đồng/Ban đánh giá sáng kiến cấp đơn vị/Khoa/Viện thẩm định sáng kiến.",
+    defaultTargetAudience: "Đơn vị/Khoa/Viện",
     suggestedPlaceholders: [
-      "[ten_sang_kien]",
-      "[don_vi_thu_nghiem]",
-      "[thoi_gian_thu_nghiem]",
-      "[ket_qua_thu_nghiem]",
-      "[xac_nhan_don_vi]",
-      "[chu_ky_so]",
+      "[ten_don_vi]",
+      "[thoi_gian_hop]",
+      "[dia_diem_hop]",
+      "[chu_tri_hop]",
+      "[thu_ky_hop]",
+      "[thanh_vien_tham_du]",
+      "[tong_so_sang_kien]",
+      "[ket_qua_danh_gia_bang]",
+      "[y_kien_thao_luan]",
+      "[ket_luan_cuoc_hop]",
+      "[chu_ky_thu_ky]",
+      "[chu_ky_truong_don_vi]",
+      "[ngay_lap_bien_ban]",
     ],
   },
   {
     code: "MAU_4",
-    name: "Mẫu 4 – Giấy chứng nhận sáng kiến",
-    description: "Văn bằng công nhận sáng kiến cấp cơ sở do Hiệu trưởng cấp cho các tác giả đạt yêu cầu.",
-    defaultTargetAudience: "Viên chức / Người lao động",
+    name: "Mẫu 4 - Tổng hợp đề nghị công nhận sáng kiến",
+    description: "Bảng tổng hợp danh sách các sáng kiến đủ điều kiện đề nghị Hội đồng sáng kiến cấp Trường công nhận.",
+    defaultTargetAudience: "Đơn vị/Khoa/Viện",
     suggestedPlaceholders: [
-      "[so_quyet_dinh]",
-      "[ngay_ky_quyet_dinh]",
-      "[ten_tac_gia]",
-      "[ten_sang_kien]",
-      "[hieu_truong_ky]",
-      "[chu_ky_so_hieu_truong]",
+      "[kinh_gui]",
+      "[ten_don_vi]",
+      "[nam_hoc]",
+      "[danh_sach_de_nghi_bang]",
+      "[chu_ky_truong_don_vi]",
     ],
   },
   {
     code: "MAU_5",
-    name: "Mẫu 5 – Quyết định công nhận sáng kiến",
-    description: "Quyết định hành chính của Nhà trường ban hành danh sách các sáng kiến được công nhận trong đợt.",
-    defaultTargetAudience: "Phòng QLKH & HTQT",
+    name: "Mẫu 5 - Tổng hợp có chấm điểm",
+    description: "Bảng tổng hợp kết quả đánh giá, chấm điểm sáng kiến của Hội đồng đơn vị/Khoa/Viện.",
+    defaultTargetAudience: "Đơn vị/Khoa/Viện",
     suggestedPlaceholders: [
-      "[so_quyet_dinh]",
-      "[can_cu_phap_ly]",
+      "[kinh_gui]",
+      "[ten_don_vi]",
       "[nam_hoc]",
-      "[danh_sach_sang_kien_bang]",
-      "[nguoi_ky_quyet_dinh]",
-    ],
-  },
-  {
-    code: "MAU_6",
-    name: "Mẫu 6 – Biên bản họp Hội đồng sáng kiến",
-    description: "Ghi nhận diễn biến phiên họp, ý kiến nhận xét của các ủy viên và kết luận của Chủ tịch Hội đồng.",
-    defaultTargetAudience: "Phòng QLKH & HTQT",
-    suggestedPlaceholders: [
-      "[ten_hoi_dong]",
-      "[thoi_gian_hop]",
-      "[dia_diem_hop]",
-      "[thanh_phan_tham_du]",
-      "[y_kien_thao_luan]",
-      "[ket_luan_chu_tich]",
-      "[chu_ky_thu_ky]",
-      "[chu_ky_chu_tich]",
-    ],
-  },
-  {
-    code: "MAU_7",
-    name: "Mẫu 7 – Phiếu chấm điểm sáng kiến của Hội đồng",
-    description: "Phiếu đánh giá chi tiết theo các tiêu chuẩn: Tính mới (30đ), Tính khả thi (30đ), Tính hiệu quả (40đ).",
-    defaultTargetAudience: "Đơn vị / Khoa / Viện",
-    suggestedPlaceholders: [
-      "[ten_thanh_vien_hoi_dong]",
-      "[vai_tro_hoi_dong]",
-      "[ten_sang_kien]",
-      "[diem_tinh_moi]",
-      "[diem_tinh_kha_thi]",
-      "[diem_tinh_hieu_qua]",
-      "[tong_diem]",
-      "[nhan_xet_danh_gia]",
-      "[chu_ky_thanh_vien]",
+      "[danh_sach_cham_diem_bang]",
+      "[chu_ky_truong_don_vi]",
     ],
   },
 ];
@@ -189,6 +192,9 @@ export const STANDARD_TEMPLATE_CONFIG: Record<
     badgeText: string;
     accentText: string;
     btnClass: string;
+    iconBg: string;
+    iconColor: string;
+    icon: any;
   }
 > = {
   MAU_1: {
@@ -197,31 +203,43 @@ export const STANDARD_TEMPLATE_CONFIG: Record<
     badgeBg: "bg-blue-100",
     badgeText: "text-blue-800",
     accentText: "text-blue-700",
-    btnClass: "bg-blue-600 hover:bg-blue-700",
+    btnClass: "bg-[#2563eb] hover:bg-[#1d4ed8] text-white",
+    iconBg: "bg-blue-100",
+    iconColor: "text-blue-600",
+    icon: FileText,
   },
   MAU_2: {
-    border: "border-indigo-200 hover:border-indigo-400",
-    bg: "bg-indigo-50/40",
-    badgeBg: "bg-indigo-100",
-    badgeText: "text-indigo-800",
-    accentText: "text-indigo-700",
-    btnClass: "bg-indigo-600 hover:bg-indigo-700",
-  },
-  MAU_3: {
     border: "border-emerald-200 hover:border-emerald-400",
     bg: "bg-emerald-50/40",
     badgeBg: "bg-emerald-100",
     badgeText: "text-emerald-800",
     accentText: "text-emerald-700",
-    btnClass: "bg-emerald-600 hover:bg-emerald-700",
+    btnClass: "bg-[#16a34a] hover:bg-[#15803d] text-white",
+    iconBg: "bg-emerald-100",
+    iconColor: "text-emerald-600",
+    icon: FileText,
   },
-  MAU_4: {
+  MAU_3: {
     border: "border-amber-200 hover:border-amber-400",
     bg: "bg-amber-50/40",
     badgeBg: "bg-amber-100",
     badgeText: "text-amber-800",
     accentText: "text-amber-700",
-    btnClass: "bg-amber-600 hover:bg-amber-700",
+    btnClass: "bg-[#eab308] hover:bg-[#ca8a04] text-white",
+    iconBg: "bg-amber-100",
+    iconColor: "text-amber-600",
+    icon: ListChecks,
+  },
+  MAU_4: {
+    border: "border-rose-200 hover:border-rose-400",
+    bg: "bg-rose-50/40",
+    badgeBg: "bg-rose-100",
+    badgeText: "text-rose-800",
+    accentText: "text-rose-700",
+    btnClass: "bg-[#dc2626] hover:bg-[#b91c1c] text-white",
+    iconBg: "bg-rose-100",
+    iconColor: "text-rose-600",
+    icon: FileSpreadsheet,
   },
   MAU_5: {
     border: "border-purple-200 hover:border-purple-400",
@@ -229,30 +247,19 @@ export const STANDARD_TEMPLATE_CONFIG: Record<
     badgeBg: "bg-purple-100",
     badgeText: "text-purple-800",
     accentText: "text-purple-700",
-    btnClass: "bg-purple-600 hover:bg-purple-700",
-  },
-  MAU_6: {
-    border: "border-rose-200 hover:border-rose-400",
-    bg: "bg-rose-50/40",
-    badgeBg: "bg-rose-100",
-    badgeText: "text-rose-800",
-    accentText: "text-rose-700",
-    btnClass: "bg-rose-600 hover:bg-rose-700",
-  },
-  MAU_7: {
-    border: "border-cyan-200 hover:border-cyan-400",
-    bg: "bg-cyan-50/40",
-    badgeBg: "bg-cyan-100",
-    badgeText: "text-cyan-800",
-    accentText: "text-cyan-700",
-    btnClass: "bg-cyan-600 hover:bg-cyan-700",
+    btnClass: "bg-[#7c3aed] hover:bg-[#6d28d9] text-white",
+    iconBg: "bg-purple-100",
+    iconColor: "text-purple-600",
+    icon: ClipboardCheck,
   },
 };
 
 export const TARGET_AUDIENCE_OPTIONS = [
-  "Đơn vị / Khoa / Viện",
-  "Viên chức / Người lao động",
+  "Viên chức/Người lao động",
+  "Đơn vị/Khoa/Viện",
   "Phòng QLKH & HTQT",
+  "Giảng viên",
+  "Sinh viên",
 ];
 
 interface RoundTemplatesTabProps {
@@ -380,8 +387,9 @@ export function RoundTemplatesTab({
     STANDARD_TEMPLATE_TYPES[0].code
   );
   const [selectedAudience, setSelectedAudience] = useState<string>(
-    TARGET_AUDIENCE_OPTIONS[1]
+    TARGET_AUDIENCE_OPTIONS[0]
   );
+  const [customAudienceInput, setCustomAudienceInput] = useState<string>("");
   const [customTemplateName, setCustomTemplateName] = useState<string>("");
   const [uploadFile, setUploadFile] = useState<File | null>(null);
 
@@ -395,6 +403,7 @@ export function RoundTemplatesTab({
     const def = STANDARD_TEMPLATE_TYPES.find((t) => t.code === templateType) || STANDARD_TEMPLATE_TYPES[0];
     setSelectedTemplateType(def.code);
     setSelectedAudience(def.defaultTargetAudience);
+    setCustomAudienceInput("");
     setCustomTemplateName(def.name);
     setUploadFile(null);
     setShowUploadModal(true);
@@ -417,6 +426,10 @@ export function RoundTemplatesTab({
 
     const templateDef = STANDARD_TEMPLATE_TYPES.find((t) => t.code === selectedTemplateType);
     const finalName = customTemplateName.trim() || templateDef?.name || "Biểu mẫu mới";
+    const finalAudience =
+      selectedAudience === "CUSTOM"
+        ? (customAudienceInput.trim() || "Chung")
+        : selectedAudience;
 
     if (!uploadFile) {
       toast.error("Vui lòng chọn file Word (.docx) biểu mẫu");
@@ -426,10 +439,10 @@ export function RoundTemplatesTab({
     uploadTemplate(
       {
         innovationRoundId: isTargetRound ? selectedRoundId : undefined,
-        name: `${finalName} [${selectedAudience}]`,
+        name: finalName,
         file: uploadFile,
         templateType: selectedTemplateType,
-        targetAudience: selectedAudience,
+        targetAudience: finalAudience,
       },
       {
         onSuccess: (res) => {
@@ -477,6 +490,37 @@ export function RoundTemplatesTab({
         },
       }
     );
+  };
+
+  // Handle use template from Library modal
+  const handleUseTemplate = (std: StandardTemplateDef, matchingLibTpl?: FormTemplateListResponse) => {
+    if (selectedRoundId) {
+      if (!isDraftRound) {
+        toast.warning("Chỉ đợt ở trạng thái Bản nháp (DRAFT) mới có thể thêm biểu mẫu.");
+        return;
+      }
+      if (matchingLibTpl) {
+        handleCloneTemplateToActiveRound(matchingLibTpl.id, matchingLibTpl.name);
+        setShowLibraryModal(false);
+      } else {
+        setShowLibraryModal(false);
+        handleOpenUploadModal("ROUND", std.code);
+      }
+    } else {
+      if (matchingLibTpl) {
+        if (draftRounds.length > 0) {
+          setApplyModalTemplate(matchingLibTpl);
+          setTargetRoundIdForApply(draftRounds[0]?.id || "");
+          setShowLibraryModal(false);
+        } else {
+          setShowLibraryModal(false);
+          navigate(`/templates/${matchingLibTpl.id}/visual-editor`);
+        }
+      } else {
+        setShowLibraryModal(false);
+        handleOpenUploadModal("LIBRARY", std.code);
+      }
+    }
   };
 
   // Handle apply library template to a selected round from Library view
@@ -556,7 +600,9 @@ export function RoundTemplatesTab({
   const filteredLibraryTemplates = useMemo(() => {
     return libraryTemplates.filter((t) => {
       const matchAudience =
-        libraryAudienceFilter === "ALL" || t.targetAudience === libraryAudienceFilter;
+        libraryAudienceFilter === "ALL" ||
+        normalizeAudience(t.targetAudience).includes(normalizeAudience(libraryAudienceFilter)) ||
+        normalizeAudience(libraryAudienceFilter).includes(normalizeAudience(t.targetAudience));
       const matchKeyword =
         !librarySearchKeyword.trim() ||
         t.name.toLowerCase().includes(librarySearchKeyword.toLowerCase()) ||
@@ -568,33 +614,30 @@ export function RoundTemplatesTab({
   return (
     <div className="space-y-4">
       {/* ── Mode Switcher & Navigation Header ── */}
-      <div className="rounded-2xl border border-gray-200/90 bg-white p-4 shadow-2xs space-y-3">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-gray-100 pb-3">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-3">
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
               <FileSpreadsheet className="h-5 w-5 text-[#21409A]" />
               Quản lý & Cấu hình Biểu mẫu Sáng kiến
             </h2>
-            <p className="text-xs text-gray-500 mt-0.5">
-              Tùy biến các mẫu văn bản .docx, quét và thêm các biến động, dùng chung qua Thư viện mẫu hoặc gắn riêng theo từng đợt
-            </p>
           </div>
 
-          {/* Segmented Control Buttons */}
-          <div className="inline-flex rounded-xl bg-gray-100 p-1 border border-gray-200">
+          {/* Segmented Control Buttons - shrink-0, nowrap to prevent word break */}
+          <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 shrink-0 flex-nowrap">
             <button
               type="button"
               onClick={() => setViewMode("library")}
               className={cn(
-                "flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer",
+                "flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0",
                 viewMode === "library"
                   ? "bg-white text-[#21409A] shadow-xs"
-                  : "text-gray-600 hover:text-gray-900"
+                  : "text-slate-600 hover:text-slate-900"
               )}
             >
-              <BookOpen className="h-3.5 w-3.5" />
-              <span>Thư viện mẫu hệ thống</span>
-              <Badge variant="secondary" className="text-[10px] py-0 px-1.5 bg-blue-50 text-[#21409A]">
+              <BookOpen className="h-3.5 w-3.5 shrink-0" />
+              <span className="whitespace-nowrap">Thư viện mẫu hệ thống</span>
+              <Badge variant="secondary" className="text-[10px] py-0 px-1.5 bg-blue-50 text-[#21409A] font-medium shrink-0">
                 {libraryTemplates.length}
               </Badge>
             </button>
@@ -603,16 +646,16 @@ export function RoundTemplatesTab({
               type="button"
               onClick={() => setViewMode("round")}
               className={cn(
-                "flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer",
+                "flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0",
                 viewMode === "round"
                   ? "bg-white text-[#21409A] shadow-xs"
-                  : "text-gray-600 hover:text-gray-900"
+                  : "text-slate-600 hover:text-slate-900"
               )}
             >
-              <Layers className="h-3.5 w-3.5" />
-              <span>Biểu mẫu theo Đợt sáng kiến</span>
+              <Layers className="h-3.5 w-3.5 shrink-0" />
+              <span className="whitespace-nowrap">Biểu mẫu theo Đợt sáng kiến</span>
               {selectedRoundId && (
-                <Badge variant="secondary" className="text-[10px] py-0 px-1.5 bg-indigo-50 text-indigo-700">
+                <Badge variant="secondary" className="text-[10px] py-0 px-1.5 bg-blue-50 text-[#21409A] font-medium shrink-0">
                   {templates.length}
                 </Badge>
               )}
@@ -711,7 +754,7 @@ export function RoundTemplatesTab({
                 <div>
                   {isDraftRound ? (
                     <Badge className="bg-emerald-50 text-emerald-800 border-emerald-300 text-[11px] gap-1 whitespace-nowrap shrink-0">
-                      <Sparkles className="h-3 w-3 shrink-0" />
+                      <CheckCircle2 className="h-3 w-3 shrink-0" />
                       Cho phép cấu hình & tùy biến (Bản nháp)
                     </Badge>
                   ) : (
@@ -795,90 +838,93 @@ export function RoundTemplatesTab({
       {/* ─────────────────────────────────────────────────────────────────────────── */}
       {viewMode === "library" && (
         <div className="space-y-4">
-          {/* Section: 7 Mẫu biểu chuẩn quy định IUH */}
+          {/* Section: 5 Mẫu biểu chuẩn quy định IUH */}
           <div className="rounded-2xl border border-gray-200/90 bg-white p-4 sm:p-5 shadow-2xs space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-2.5">
               <div>
                 <h3 className="text-sm sm:text-base font-bold text-gray-900 flex items-center gap-2">
                   <BookOpen className="h-4 w-4 text-[#21409A]" />
-                  Danh mục 7 Biểu mẫu chuẩn theo quy định IUH
+                  Danh mục 5 Biểu mẫu chuẩn theo quy định IUH
                 </h3>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Các mẫu chuẩn ban hành theo Quy định hoạt động sáng kiến. Quản trị viên có thể cấu hình biến hoặc tải lên bản cập nhật.
+                  Các mẫu chuẩn ban hành theo Quy định hoạt động sáng kiến IUH (Mẫu 1 đến Mẫu 5). Quản trị viên có thể cấu hình biến hoặc tải lên bản cập nhật.
                 </p>
               </div>
             </div>
 
-            <div className="space-y-2.5">
+            <div className="space-y-3">
               {STANDARD_TEMPLATE_TYPES.map((std) => {
                 const theme = STANDARD_TEMPLATE_CONFIG[std.code] || STANDARD_TEMPLATE_CONFIG.MAU_1;
                 const matchedInLib = libraryTemplates.find(
                   (lt) => lt.templateType === std.code || lt.name.includes(std.code)
                 );
+                const IconComp = theme.icon || FileText;
+                // 3 thông tin Ngày, Số trường, và Dành cho đối tượng nào lấy hoàn toàn từ biểu mẫu do người dùng tạo ra
+                const targetAudience = matchedInLib?.targetAudience || std.defaultTargetAudience;
+                const isIndividual =
+                  targetAudience.toLowerCase().includes("viên chức") ||
+                  targetAudience.toLowerCase().includes("người lao động") ||
+                  targetAudience.toLowerCase().includes("cá nhân") ||
+                  targetAudience.toLowerCase().includes("sinh viên");
+
+                const dateStr = matchedInLib?.createdAt
+                  ? formatTemplateDate(matchedInLib.createdAt)
+                  : "Chưa cấu hình";
+
+                const fieldCountText = matchedInLib
+                  ? `${matchedInLib.fieldCount ?? 0} trường`
+                  : "0 trường";
 
                 return (
                   <div
                     key={std.code}
-                    className={cn(
-                      "flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-xl border bg-white hover:bg-gray-50/70 transition-all gap-3 shadow-2xs",
-                      theme.border
-                    )}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-4.5 rounded-xl border border-gray-100 bg-white hover:border-gray-200 hover:shadow-xs transition-all gap-4"
                   >
-                    <div className="flex flex-1 flex-col sm:flex-row sm:items-start sm:items-center gap-2.5 min-w-0">
-                      <div className="flex items-center gap-2 shrink-0">
-                        <Badge
-                          variant="outline"
-                          className={cn("font-bold font-mono text-[11px] px-2 py-0.5", theme.badgeBg, theme.badgeText)}
-                        >
-                          {std.code}
-                        </Badge>
-                        <span className="text-[10px] text-gray-600 font-medium bg-gray-100 border border-gray-200/60 px-1.5 py-0.5 rounded shrink-0">
-                          {std.defaultTargetAudience}
-                        </span>
+                    {/* Left: Round Pastel Icon + Title + Metadata Row (Exactly like Image 2) */}
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className={cn("w-12 h-12 rounded-full flex items-center justify-center shrink-0", theme.iconBg)}>
+                        <IconComp className={cn("h-6 w-6", theme.iconColor)} />
                       </div>
 
-                      <div className="flex-1 min-w-0">
-                        <h4 className="text-xs sm:text-sm font-bold text-gray-900 leading-snug">
+                      <div className="min-w-0 space-y-1">
+                        <h4 className="text-sm sm:text-base font-bold text-gray-900 leading-snug">
                           {matchedInLib?.name || std.name}
                         </h4>
-                        <p className="text-[11px] text-gray-500 line-clamp-1 mt-0.5">
-                          {std.description}
-                        </p>
-                      </div>
 
-                      {matchedInLib && (
-                        <div className="shrink-0 flex items-center gap-2 text-xs">
-                          <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-mono font-bold text-[11px] border border-emerald-200">
-                            {matchedInLib.fieldCount ?? 0} trường biến
+                        <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs text-gray-500">
+                          <span className="flex items-center gap-1.5 font-medium text-gray-600">
+                            {isIndividual ? (
+                              <User className="h-3.5 w-3.5 text-gray-500 shrink-0" />
+                            ) : (
+                              <Building2 className="h-3.5 w-3.5 text-gray-500 shrink-0" />
+                            )}
+                            {targetAudience}
+                          </span>
+                          <span className="flex items-center gap-1.5 text-gray-500">
+                            <Calendar className="h-3.5 w-3.5 text-gray-500 shrink-0" />
+                            {dateStr}
+                          </span>
+                          <span className="flex items-center gap-1.5 text-gray-500 font-medium">
+                            <Layers className="h-3.5 w-3.5 text-gray-500 shrink-0" />
+                            {fieldCountText}
                           </span>
                         </div>
-                      )}
+                      </div>
                     </div>
 
-                    {/* Action buttons */}
-                    <div className="flex items-center gap-1.5 shrink-0 sm:ml-4">
+                    {/* Right: Action buttons */}
+                    <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
                       {matchedInLib ? (
                         <>
                           <Button
                             size="sm"
                             variant="outline"
                             onClick={() => navigate(`/templates/${matchedInLib.id}/visual-editor`)}
-                            className="h-7.5 px-2.5 text-xs text-[#21409A] border-blue-200 hover:bg-blue-50 font-medium gap-1 whitespace-nowrap shrink-0"
+                            className="h-8.5 px-3 text-xs text-[#21409A] border-blue-200 hover:bg-blue-50 font-medium gap-1.5 whitespace-nowrap shrink-0 shadow-2xs cursor-pointer"
                             title="Mở trình soạn thảo trực quan để thêm/sửa biến"
                           >
-                            <Edit className="h-3 w-3 shrink-0" />
+                            <Edit className="h-3.5 w-3.5 shrink-0" />
                             Cấu hình biến
-                          </Button>
-
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setClearFieldsConfirmTemplate(matchedInLib)}
-                            className="h-7.5 px-2 text-xs text-rose-700 border-rose-200 hover:bg-rose-50 hover:border-rose-300 font-medium gap-1 whitespace-nowrap shrink-0"
-                            title="Xóa tất cả các cấu hình biến đã gán trên mẫu này"
-                          >
-                            <Trash2 className="h-3 w-3 text-rose-600 shrink-0" />
-                            Xóa cấu hình
                           </Button>
 
                           <Button
@@ -887,19 +933,33 @@ export function RoundTemplatesTab({
                               setApplyModalTemplate(matchedInLib);
                               setTargetRoundIdForApply(draftRounds[0]?.id || "");
                             }}
-                            className={cn("text-white font-medium text-xs gap-1 h-7.5 px-3 whitespace-nowrap shrink-0", theme.btnClass)}
-                            title="Sao chép mẫu này vào một đợt sáng kiến cụ thể"
+                            className={cn(
+                              "text-white font-medium text-xs gap-1.5 h-8.5 px-3.5 whitespace-nowrap shrink-0 shadow-2xs cursor-pointer",
+                              theme.btnClass
+                            )}
+                            title="Sao chép mẫu này vào một đợt sáng kiến"
                           >
-                            <ArrowRight className="h-3 w-3 shrink-0" />
+                            <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                             Áp dụng vào đợt
                           </Button>
 
                           <Button
                             size="sm"
-                            variant="ghost"
+                            variant="outline"
+                            onClick={() => navigate(`/templates/${matchedInLib.id}/test-form`)}
+                            className="h-8.5 px-2.5 text-xs text-slate-700 border-slate-200 bg-white hover:bg-slate-50 font-medium gap-1.5 whitespace-nowrap shrink-0 shadow-2xs cursor-pointer"
+                            title="Mở form thử nghiệm điền dữ liệu"
+                          >
+                            <FileText className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                            Thử form
+                          </Button>
+
+                          <Button
+                            size="sm"
+                            variant="outline"
                             onClick={() => handleDuplicateInLibrary(matchedInLib)}
                             disabled={isDuplicating}
-                            className="h-7.5 w-7.5 p-0 text-gray-500 hover:text-gray-800 shrink-0"
+                            className="h-8.5 w-8.5 p-0 text-slate-600 hover:text-slate-900 border-slate-200 hover:bg-slate-50 shrink-0 shadow-2xs cursor-pointer"
                             title="Tạo bản sao mẫu này trong thư viện"
                           >
                             <Copy className="h-3.5 w-3.5 shrink-0" />
@@ -907,10 +967,10 @@ export function RoundTemplatesTab({
 
                           <Button
                             size="sm"
-                            variant="ghost"
+                            variant="outline"
                             onClick={() => setPreviewTemplateId(matchedInLib.id)}
-                            className="h-7.5 w-7.5 p-0 text-gray-500 hover:text-gray-800 shrink-0"
-                            title="Xem trước mẫu"
+                            className="h-8.5 w-8.5 p-0 text-slate-600 hover:text-slate-900 border-slate-200 hover:bg-slate-50 shrink-0 shadow-2xs cursor-pointer"
+                            title="Xem trước mẫu Word"
                           >
                             <Eye className="h-3.5 w-3.5 shrink-0" />
                           </Button>
@@ -918,12 +978,11 @@ export function RoundTemplatesTab({
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => navigate(`/templates/${matchedInLib.id}/test-form`)}
-                            className="h-7.5 px-2 text-xs text-amber-800 border-amber-300 bg-amber-50/80 hover:bg-amber-100 font-semibold gap-1 whitespace-nowrap shrink-0 shadow-2xs cursor-pointer"
-                            title="Mở trang toàn màn hình để test điền dữ liệu và xuất file"
+                            onClick={() => setClearFieldsConfirmTemplate(matchedInLib)}
+                            className="h-8.5 w-8.5 p-0 text-rose-600 border-rose-200 hover:bg-rose-50 hover:border-rose-300 shrink-0 shadow-2xs cursor-pointer"
+                            title="Xóa tất cả các cấu hình biến đã gán trên mẫu này"
                           >
-                            <Sparkles className="h-3 w-3 text-amber-600 shrink-0" />
-                            Thử tạo form
+                            <Trash2 className="h-3.5 w-3.5 shrink-0" />
                           </Button>
                         </>
                       ) : (
@@ -931,10 +990,10 @@ export function RoundTemplatesTab({
                           size="sm"
                           variant="outline"
                           onClick={() => handleOpenUploadModal("LIBRARY", std.code)}
-                          className="h-7.5 px-3 text-xs font-semibold gap-1.5 text-[#21409A] border-[#21409A]/30 hover:bg-blue-50 whitespace-nowrap shrink-0"
+                          className="h-9 px-4 text-xs font-semibold gap-2 text-[#21409A] border-[#21409A]/30 hover:bg-blue-50 hover:border-[#21409A] whitespace-nowrap shrink-0 shadow-2xs cursor-pointer rounded-lg"
                         >
-                          <Upload className="h-3 w-3 shrink-0" />
-                          Tải lên file Word cho {std.code}
+                          <Upload className="h-4 w-4 shrink-0 text-[#21409A]" />
+                          <span>Tải lên file Word</span>
                         </Button>
                       )}
                     </div>
@@ -1034,55 +1093,22 @@ export function RoundTemplatesTab({
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => setClearFieldsConfirmTemplate(tpl)}
-                          className="h-7.5 px-2 text-xs text-rose-700 border-rose-200 hover:bg-rose-50 hover:border-rose-300 font-medium gap-1 whitespace-nowrap shrink-0"
-                          title="Xóa tất cả các cấu hình biến đã gán trên mẫu này"
+                          onClick={() => navigate(`/templates/${tpl.id}/test-form`)}
+                          className="h-7.5 px-2 text-xs text-slate-700 border-slate-200 bg-white hover:bg-slate-50 font-medium gap-1 whitespace-nowrap shrink-0 shadow-2xs cursor-pointer"
+                          title="Mở form thử nghiệm điền dữ liệu"
                         >
-                          <Trash2 className="h-3 w-3 text-rose-600 shrink-0" />
-                          Xóa cấu hình
-                        </Button>
-
-                        <Button
-                          size="sm"
-                          onClick={() => {
-                            setApplyModalTemplate(tpl);
-                            setTargetRoundIdForApply(draftRounds[0]?.id || "");
-                          }}
-                          className="h-7.5 px-2.5 text-xs bg-[#21409A] hover:bg-[#21409A]/90 text-white font-medium gap-1 whitespace-nowrap shrink-0"
-                        >
-                          <ArrowRight className="h-3 w-3 shrink-0" />
-                          Áp dụng vào đợt
-                        </Button>
-
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleDuplicateInLibrary(tpl)}
-                          className="h-7.5 w-7.5 text-gray-500 hover:text-gray-900"
-                          title="Nhân bản mẫu trong thư viện"
-                        >
-                          <Copy className="h-3 w-3" />
-                        </Button>
-
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => setPreviewTemplateId(tpl.id)}
-                          className="h-7.5 w-7.5 text-gray-500 hover:text-gray-900"
-                          title="Xem trước"
-                        >
-                          <Eye className="h-3 w-3" />
+                          <FileText className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                          Thử form
                         </Button>
 
                         <Button
                           variant="outline"
-                          size="sm"
-                          onClick={() => navigate(`/templates/${tpl.id}/test-form`)}
-                          className="h-7.5 px-2 text-xs text-amber-800 border-amber-300 bg-amber-50/80 hover:bg-amber-100 font-semibold gap-1 whitespace-nowrap shrink-0 shadow-2xs cursor-pointer"
-                          title="Mở trang toàn màn hình để test điền dữ liệu và xuất file"
+                          size="icon"
+                          onClick={() => setClearFieldsConfirmTemplate(tpl)}
+                          className="h-7.5 w-7.5 p-0 text-rose-600 border-rose-200 hover:bg-rose-50 hover:border-rose-300 shrink-0 shadow-2xs cursor-pointer"
+                          title="Xóa tất cả các cấu hình biến đã gán trên mẫu này"
                         >
-                          <Sparkles className="h-3 w-3 text-amber-600 shrink-0" />
-                          Thử tạo form
+                          <Trash2 className="h-3.5 w-3.5 shrink-0" />
                         </Button>
 
                         <Button
@@ -1331,41 +1357,39 @@ export function RoundTemplatesTab({
                             {isDraftRound ? "Tùy biến biến" : "Xem biến"}
                           </Button>
 
-                          {isDraftRound && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setClearFieldsConfirmTemplate(tpl)}
-                              className="h-7.5 px-2 text-xs text-rose-700 border-rose-200 hover:bg-rose-50 hover:border-rose-300 font-medium gap-1 whitespace-nowrap shrink-0"
-                              title="Xóa tất cả các cấu hình biến đã gán trên mẫu này"
-                            >
-                              <Trash2 className="h-3 w-3 text-rose-600 shrink-0" />
-                              Xóa cấu hình
-                            </Button>
-                          )}
-
-                          {/* Preview */}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setPreviewTemplateId(tpl.id)}
-                            className="h-7.5 gap-1 text-xs text-gray-600 hover:text-gray-900 whitespace-nowrap shrink-0"
-                          >
-                            <Eye className="h-3 w-3 shrink-0" />
-                            Xem
-                          </Button>
-
-                          {/* Test form generation */}
                           <Button
                             variant="outline"
                             size="sm"
                             onClick={() => navigate(`/templates/${tpl.id}/test-form`)}
-                            className="h-7.5 px-2 text-xs text-amber-800 border-amber-300 bg-amber-50/80 hover:bg-amber-100 font-semibold gap-1 whitespace-nowrap shrink-0 shadow-2xs cursor-pointer"
-                            title="Mở trang toàn màn hình để test điền dữ liệu và xuất file"
+                            className="h-7.5 px-2 text-xs text-slate-700 border-slate-200 bg-white hover:bg-slate-50 font-medium gap-1 whitespace-nowrap shrink-0 shadow-2xs cursor-pointer"
+                            title="Mở form thử nghiệm điền dữ liệu"
                           >
-                            <Sparkles className="h-3 w-3 text-amber-600 shrink-0" />
-                            Thử tạo form
+                            <FileText className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                            Thử form
                           </Button>
+
+                          {/* Preview */}
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            onClick={() => setPreviewTemplateId(tpl.id)}
+                            className="h-7.5 w-7.5 p-0 text-slate-600 hover:text-slate-900 border-slate-200 hover:bg-slate-50 shrink-0"
+                            title="Xem trước"
+                          >
+                            <Eye className="h-3.5 w-3.5 shrink-0" />
+                          </Button>
+
+                          {isDraftRound && (
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              onClick={() => setClearFieldsConfirmTemplate(tpl)}
+                              className="h-7.5 w-7.5 p-0 text-rose-600 border-rose-200 hover:bg-rose-50 hover:border-rose-300 shrink-0"
+                              title="Xóa tất cả các cấu hình biến đã gán trên mẫu này"
+                            >
+                              <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                            </Button>
+                          )}
 
                           {/* Delete (Draft only) */}
                           {isDraftRound && (
@@ -1485,118 +1509,292 @@ export function RoundTemplatesTab({
       </Dialog>
 
       {/* ─────────────────────────────────────────────────────────────────────────── */}
-      {/* ── MODAL: CHỌN MẪU TỪ THƯ VIỆN ĐỂ THÊM VÀO ĐỢT ĐANG XEM ──────────────────── */}
+      {/* ── MODAL: THƯ VIỆN MẪU CÓ SẴN (GIAO DIỆN THEO CHUẨN THIẾT KẾ) ────────────── */}
       {/* ─────────────────────────────────────────────────────────────────────────── */}
       <Dialog open={showLibraryModal} onOpenChange={setShowLibraryModal}>
-        <DialogContent className="sm:max-w-4xl max-h-[85vh] flex flex-col p-0 overflow-hidden shadow-2xl">
-          <DialogHeader className="p-5 pb-3 border-b shrink-0 bg-white">
-            <DialogTitle className="text-base sm:text-lg font-bold text-[#21409A] flex items-center gap-2">
-              <BookOpen className="h-5 w-5 shrink-0" />
-              Thư viện Biểu mẫu – Chọn mẫu đưa vào đợt &quot;{activeRound?.name}&quot;
-            </DialogTitle>
-            <DialogDescription className="text-xs text-gray-500">
-              Chọn một hoặc nhiều biểu mẫu từ thư viện để thêm vào đợt này. Mỗi mẫu có thể tùy biến biến độc lập.
-            </DialogDescription>
+        <DialogContent className="sm:max-w-4xl max-h-[90vh] flex flex-col p-0 overflow-hidden shadow-2xl rounded-2xl border-0">
+          {/* Header */}
+          <DialogHeader className="px-6 py-4 border-b shrink-0 bg-white flex flex-row items-center justify-between space-y-0">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200/60 flex items-center justify-center text-[#21409A] shrink-0">
+                <BookOpen className="h-5 w-5" />
+              </div>
+              <div>
+                <DialogTitle className="text-lg font-bold text-gray-900 leading-snug">
+                  Thư viện mẫu có sẵn
+                </DialogTitle>
+                <DialogDescription className="sr-only">
+                  Danh sách biểu mẫu quy chuẩn có sẵn trong thư viện hệ thống
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
 
           {/* Filter Bar */}
-          <div className="px-5 py-2.5 border-b shrink-0 bg-gray-50/60 flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-medium text-gray-500 mr-2 whitespace-nowrap">Đối tượng áp dụng:</span>
-            {["ALL", ...TARGET_AUDIENCE_OPTIONS].map((opt) => (
-              <button
-                key={opt}
-                type="button"
-                onClick={() => setLibraryAudienceFilter(opt)}
-                className={cn(
-                  "px-2.5 py-1 text-xs rounded-full border transition-colors cursor-pointer whitespace-nowrap shrink-0",
-                  libraryAudienceFilter === opt
-                    ? "bg-[#21409A] text-white border-[#21409A] font-semibold"
-                    : "bg-white text-gray-600 border-gray-200 hover:bg-gray-100"
-                )}
+          <div className="px-6 py-4 border-b shrink-0 bg-white flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            {/* Filter by Target Audience */}
+            <div className="space-y-1.5 flex-1 max-w-sm">
+              <label className="text-xs sm:text-sm font-semibold text-gray-700 flex items-center gap-1.5">
+                <Filter className="h-3.5 w-3.5 text-gray-600 fill-gray-600" />
+                Lọc theo đối tượng sử dụng
+              </label>
+              <Select
+                value={libraryAudienceFilter}
+                onValueChange={(val) => setLibraryAudienceFilter(val)}
               >
-                {opt === "ALL" ? "Tất cả đối tượng" : opt}
-              </button>
-            ))}
+                <SelectTrigger className="w-full bg-white border-gray-300 rounded-lg text-xs sm:text-sm h-10 font-normal focus:ring-1 focus:ring-[#21409A]">
+                  <SelectValue placeholder="Tất cả đối tượng" />
+                </SelectTrigger>
+                <SelectContent className="rounded-lg">
+                  <SelectItem value="ALL">Tất cả đối tượng</SelectItem>
+                  {TARGET_AUDIENCE_OPTIONS.map((aud) => (
+                    <SelectItem key={aud} value={aud}>
+                      {aud}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Right side: Count Badge and Add template to library button */}
+            <div className="flex items-center gap-2.5 self-start sm:self-end">
+              <div className="flex items-center gap-1.5 bg-sky-50 text-slate-700 border border-sky-200/60 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-medium">
+                <Info className="h-4 w-4 text-sky-500 fill-sky-100 shrink-0" />
+                <span>
+                  {
+                    STANDARD_TEMPLATE_TYPES.filter((std) => {
+                      if (libraryAudienceFilter === "ALL") return true;
+                      const matchedInLib = libraryTemplates.find(
+                        (t) => t.templateType === std.code || t.name.includes(std.code)
+                      );
+                      const aud = matchedInLib?.targetAudience || std.defaultTargetAudience;
+                      return (
+                        normalizeAudience(aud).includes(normalizeAudience(libraryAudienceFilter)) ||
+                        normalizeAudience(libraryAudienceFilter).includes(normalizeAudience(aud))
+                      );
+                    }).length +
+                    libraryTemplates.filter((t) => {
+                      const isStd = STANDARD_TEMPLATE_TYPES.some((std) => std.code === t.templateType || t.name.includes(std.code));
+                      if (isStd) return false;
+                      if (libraryAudienceFilter === "ALL") return true;
+                      return (
+                        normalizeAudience(t.targetAudience).includes(normalizeAudience(libraryAudienceFilter)) ||
+                        normalizeAudience(libraryAudienceFilter).includes(normalizeAudience(t.targetAudience))
+                      );
+                    }).length
+                  }{" "}
+                  mẫu được tìm thấy
+                </span>
+              </div>
+
+              <Button
+                size="sm"
+                onClick={() => {
+                  setShowLibraryModal(false);
+                  handleOpenUploadModal("LIBRARY");
+                }}
+                className="bg-[#21409A] hover:bg-[#1a337a] text-white text-xs font-semibold gap-1.5 h-9 px-3 rounded-lg shadow-xs cursor-pointer shrink-0"
+                title="Tải biểu mẫu .docx mới lên Thư viện dùng chung"
+              >
+                <Plus className="h-4 w-4 shrink-0" />
+                <span className="hidden sm:inline">Thêm mẫu vào thư viện</span>
+                <span className="sm:hidden">Thêm mẫu</span>
+              </Button>
+            </div>
           </div>
 
-          {/* 7 Horizontal Bars */}
-          <div className="space-y-2.5 p-5 overflow-y-auto flex-1 min-h-0">
-            {STANDARD_TEMPLATE_TYPES.filter(
-              (std) =>
-                libraryAudienceFilter === "ALL" ||
-                std.defaultTargetAudience === libraryAudienceFilter
-            ).map((std) => {
+          {/* 5 Template Cards List matching user screenshot */}
+          <div className="space-y-3.5 p-6 overflow-y-auto flex-1 min-h-0 bg-[#f9fafb]/50">
+            {STANDARD_TEMPLATE_TYPES.filter((std) => {
+              if (libraryAudienceFilter === "ALL") return true;
+              const matchingLibTpl = libraryTemplates.find(
+                (lt) => lt.templateType === std.code || lt.name.includes(std.code)
+              );
+              const aud = matchingLibTpl?.targetAudience || std.defaultTargetAudience;
+              return (
+                normalizeAudience(aud).includes(normalizeAudience(libraryAudienceFilter)) ||
+                normalizeAudience(libraryAudienceFilter).includes(normalizeAudience(aud))
+              );
+            }).map((std) => {
               const theme = STANDARD_TEMPLATE_CONFIG[std.code] || STANDARD_TEMPLATE_CONFIG.MAU_1;
               const matchingLibTpl = libraryTemplates.find(
                 (lt) => lt.templateType === std.code || lt.name.includes(std.code)
               );
-              const alreadyInActiveRound = templates.some(
-                (t) => t.templateType === std.code || t.name.includes(std.code)
-              );
+              const IconComp = theme.icon || FileText;
+
+              // 3 thông tin Ngày, Số trường, và Dành cho đối tượng nào lấy hoàn toàn từ biểu mẫu do người dùng tạo ra
+              const targetAudience = matchingLibTpl?.targetAudience || std.defaultTargetAudience;
+              const isIndividual =
+                targetAudience.toLowerCase().includes("viên chức") ||
+                targetAudience.toLowerCase().includes("người lao động") ||
+                targetAudience.toLowerCase().includes("cá nhân") ||
+                targetAudience.toLowerCase().includes("sinh viên");
+
+              const dateStr = matchingLibTpl?.createdAt
+                ? formatTemplateDate(matchingLibTpl.createdAt)
+                : "Chưa cấu hình";
+
+              const fieldCountText = matchingLibTpl
+                ? `${matchingLibTpl.fieldCount ?? 0} trường`
+                : "0 trường";
 
               return (
                 <div
                   key={std.code}
-                  className={cn(
-                    "flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-xl border bg-white hover:bg-gray-50/60 shadow-2xs transition-all gap-3",
-                    theme.border
-                  )}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-4.5 rounded-xl border border-gray-100 bg-white hover:border-gray-200 hover:shadow-sm transition-all gap-4"
                 >
-                  <div className="flex flex-1 flex-col sm:flex-row sm:items-center gap-2.5 min-w-0">
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Badge
-                        variant="outline"
-                        className={cn("font-bold font-mono text-[11px] px-1.5 py-0.5 whitespace-nowrap shrink-0", theme.badgeBg, theme.badgeText)}
-                      >
-                        {std.code}
-                      </Badge>
-                      <span className="text-[10px] text-gray-500 font-medium bg-gray-100 border border-gray-200/60 px-1.5 py-0.5 rounded shrink-0 whitespace-nowrap">
-                        {std.defaultTargetAudience}
-                      </span>
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className={cn("w-12 h-12 rounded-full flex items-center justify-center shrink-0", theme.iconBg)}>
+                      <IconComp className={cn("h-6 w-6", theme.iconColor)} />
                     </div>
 
-                    <div className="flex-1 min-w-0">
-                      <h4 className="text-xs sm:text-sm font-semibold text-gray-900 leading-snug">
+                    <div className="min-w-0 space-y-1">
+                      <h4 className="text-sm sm:text-base font-bold text-gray-900 leading-snug">
                         {matchingLibTpl?.name || std.name}
                       </h4>
+
+                      <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs text-gray-500">
+                        <span className="flex items-center gap-1.5 font-medium text-gray-600">
+                          {isIndividual ? (
+                            <User className="h-3.5 w-3.5 text-gray-500 shrink-0" />
+                          ) : (
+                            <Building2 className="h-3.5 w-3.5 text-gray-500 shrink-0" />
+                          )}
+                          {targetAudience}
+                        </span>
+                        <span className="flex items-center gap-1.5 text-gray-500">
+                          <Calendar className="h-3.5 w-3.5 text-gray-500 shrink-0" />
+                          {dateStr}
+                        </span>
+                        <span className="flex items-center gap-1.5 text-gray-500 font-medium">
+                          <Layers className="h-3.5 w-3.5 text-gray-500 shrink-0" />
+                          {fieldCountText}
+                        </span>
+                      </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0 sm:ml-4">
-                    {matchingLibTpl ? (
-                      <Button
-                        size="sm"
-                        disabled={isCloning}
-                        onClick={() => {
-                          handleCloneTemplateToActiveRound(matchingLibTpl.id, matchingLibTpl.name);
-                        }}
-                        className={cn("text-white font-medium text-xs gap-1.5 h-8 px-3.5 whitespace-nowrap shrink-0", theme.btnClass)}
-                      >
-                        <Copy className="h-3.5 w-3.5 shrink-0" />
-                        {alreadyInActiveRound ? "Thêm bản sao" : "Thêm vào đợt này"}
-                      </Button>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setShowLibraryModal(false);
-                          handleOpenUploadModal("ROUND", std.code);
-                        }}
-                        className="text-xs font-medium gap-1.5 h-8 px-3.5 text-gray-700 hover:text-[#21409A] hover:bg-blue-50 border-gray-300 whitespace-nowrap shrink-0"
-                      >
-                        <Upload className="h-3.5 w-3.5 shrink-0" />
-                        Tải file & gán vào đợt
-                      </Button>
-                    )}
+                  <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                    <Button
+                      size="sm"
+                      disabled={isCloning}
+                      onClick={() => handleUseTemplate(std, matchingLibTpl)}
+                      className={cn(
+                        "text-white font-semibold text-xs sm:text-sm h-9 px-4 sm:px-5 gap-1.5 rounded-lg shadow-xs transition-all cursor-pointer whitespace-nowrap shrink-0",
+                        theme.btnClass
+                      )}
+                    >
+                      {isCloning ? (
+                        <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+                      ) : (
+                        <Check className="h-4 w-4 shrink-0" />
+                      )}
+                      <span>Sử dụng</span>
+                    </Button>
                   </div>
                 </div>
               );
             })}
+
+            {/* Custom Library Templates (if any custom templates were uploaded to library) */}
+            {libraryTemplates
+              .filter((t) => {
+                const isStd = STANDARD_TEMPLATE_TYPES.some(
+                  (std) => std.code === t.templateType || t.name.includes(std.code)
+                );
+                if (isStd) return false;
+                if (libraryAudienceFilter === "ALL") return true;
+                return (
+                  normalizeAudience(t.targetAudience).includes(normalizeAudience(libraryAudienceFilter)) ||
+                  normalizeAudience(libraryAudienceFilter).includes(normalizeAudience(t.targetAudience))
+                );
+              })
+              .map((tpl) => {
+                const isIndividual =
+                  tpl.targetAudience?.includes("Viên chức") ||
+                  tpl.targetAudience?.includes("Người lao động");
+                const dateStr = formatTemplateDate(tpl.createdAt, "Hôm nay");
+
+                return (
+                  <div
+                    key={tpl.id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-4.5 rounded-xl border border-indigo-100 bg-white hover:border-indigo-200 hover:shadow-sm transition-all gap-4"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="w-12 h-12 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                        <FileText className="h-6 w-6" />
+                      </div>
+
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2">
+                          <h4 className="text-sm sm:text-base font-bold text-gray-900 leading-snug">
+                            {tpl.name}
+                          </h4>
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] bg-indigo-50 text-indigo-700 border-indigo-200"
+                          >
+                            Mẫu thêm
+                          </Badge>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs text-gray-500">
+                          <span className="flex items-center gap-1.5 font-medium text-gray-600">
+                            {isIndividual ? (
+                              <User className="h-3.5 w-3.5 text-gray-500 shrink-0" />
+                            ) : (
+                              <Building2 className="h-3.5 w-3.5 text-gray-500 shrink-0" />
+                            )}
+                            {tpl.targetAudience || "Chung"}
+                          </span>
+                          <span className="flex items-center gap-1.5 text-gray-500">
+                            <Calendar className="h-3.5 w-3.5 text-gray-500 shrink-0" />
+                            {dateStr}
+                          </span>
+                          <span className="flex items-center gap-1.5 text-gray-500 font-medium">
+                            <Layers className="h-3.5 w-3.5 text-gray-500 shrink-0" />
+                            {tpl.fieldCount ?? 0} trường
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                      <Button
+                        size="sm"
+                        disabled={isCloning}
+                        onClick={() => {
+                          if (selectedRoundId) {
+                            handleCloneTemplateToActiveRound(tpl.id, tpl.name);
+                            setShowLibraryModal(false);
+                          } else {
+                            setApplyModalTemplate(tpl);
+                            setTargetRoundIdForApply(draftRounds[0]?.id || "");
+                            setShowLibraryModal(false);
+                          }
+                        }}
+                        className="bg-[#21409A] hover:bg-[#1a337a] text-white font-semibold text-xs sm:text-sm h-9 px-4 sm:px-5 gap-1.5 rounded-lg shadow-xs transition-all cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        {isCloning ? (
+                          <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+                        ) : (
+                          <Check className="h-4 w-4 shrink-0" />
+                        )}
+                        <span>Sử dụng</span>
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
           </div>
 
           <DialogFooter className="p-4 border-t bg-gray-50/80 shrink-0 flex items-center justify-end">
-            <Button variant="outline" size="sm" onClick={() => setShowLibraryModal(false)} className="text-xs whitespace-nowrap shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowLibraryModal(false)}
+              className="text-xs whitespace-nowrap shrink-0"
+            >
               Đóng
             </Button>
           </DialogFooter>
@@ -1781,7 +1979,7 @@ export function RoundTemplatesTab({
               </div>
             </div>
 
-            {/* Loại mẫu biểu (7 mẫu chuẩn) */}
+            {/* Loại mẫu biểu (5 mẫu chuẩn hoặc mẫu tự do) */}
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-gray-800">
                 1. Loại mẫu biểu chuẩn <span className="text-red-500">*</span>
@@ -1794,6 +1992,8 @@ export function RoundTemplatesTab({
                   if (found) {
                     setCustomTemplateName(found.name);
                     setSelectedAudience(found.defaultTargetAudience);
+                  } else {
+                    setCustomTemplateName("Biểu mẫu tùy biến mới");
                   }
                 }}
               >
@@ -1806,6 +2006,7 @@ export function RoundTemplatesTab({
                       {std.name}
                     </SelectItem>
                   ))}
+                  <SelectItem value="CUSTOM">Mẫu tự do / Mẫu tùy biến khác</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -1817,7 +2018,12 @@ export function RoundTemplatesTab({
               </Label>
               <Select
                 value={selectedAudience}
-                onValueChange={setSelectedAudience}
+                onValueChange={(val) => {
+                  setSelectedAudience(val);
+                  if (val !== "CUSTOM") {
+                    setCustomAudienceInput("");
+                  }
+                }}
               >
                 <SelectTrigger className="bg-white">
                   <SelectValue placeholder="Chọn đối tượng" />
@@ -1828,8 +2034,17 @@ export function RoundTemplatesTab({
                       {aud}
                     </SelectItem>
                   ))}
+                  <SelectItem value="CUSTOM">Khác (Tự nhập đối tượng)...</SelectItem>
                 </SelectContent>
               </Select>
+              {selectedAudience === "CUSTOM" && (
+                <Input
+                  value={customAudienceInput}
+                  onChange={(e) => setCustomAudienceInput(e.target.value)}
+                  placeholder="Nhập đối tượng áp dụng (VD: Ban Giám hiệu, Hội đồng, Sinh viên...)"
+                  className="bg-white mt-1.5 text-xs"
+                />
+              )}
             </div>
 
             {/* Tên biểu mẫu tùy chỉnh */}
@@ -1882,7 +2097,7 @@ export function RoundTemplatesTab({
             {/* Interactive feature tips */}
             <div className="rounded-lg bg-blue-50/60 p-3 text-[11px] text-blue-900 space-y-1 border border-blue-200/60">
               <p className="font-bold flex items-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-[#21409A]" />
+                <Info className="h-3.5 w-3.5 text-[#21409A]" />
                 Tính năng cấu hình tương tác trực quan ngay sau khi tải lên:
               </p>
               <ul className="list-disc pl-4 space-y-0.5 text-blue-800">

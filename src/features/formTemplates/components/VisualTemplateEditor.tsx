@@ -1,9 +1,20 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { useParams, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { formTemplateApi } from "@/features/formTemplates/api";
+import { generateSampleSignatureBlob } from "../utils/signatureUtils";
 import { useTemplateEditorStore } from "@/store/templateEditorStore";
-import type { TemplateFieldResponse, TemplateFieldDataType } from "@/services/templateField.types";
+import type {
+  TemplateFieldResponse,
+  TemplateFieldDataType,
+  WordWrapMode,
+} from "@/services/templateField.types";
+import {
+  WordWrapOptionsMenu,
+  WordWrapModeIcon,
+  WordLayoutOptionsButtonIcon,
+  WORD_WRAP_OPTIONS,
+} from "./WordWrapOptionsMenu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,8 +46,9 @@ import {
   CheckCircle,
   MousePointer2,
   FileText,
-  Zap,
-  Sparkles,
+  FilePlus,
+  FileMinus,
+  Columns,
   FileDown,
   PenTool,
   Check,
@@ -70,14 +82,11 @@ import {
   ChevronDown,
   PanelRightClose,
   PanelRightOpen,
-  PanelLeft,
-  RefreshCw,
   Tag,
   ArrowUpDown,
   Save,
   Lock,
   Unlock,
-  PlayCircle,
   Search,
   Upload,
   Download,
@@ -85,8 +94,16 @@ import {
   Scissors,
   ArrowUp,
   ArrowDown,
+  ArrowRight,
   Image as ImageIcon,
   Move,
+  FileSignature,
+  Square,
+  BookmarkPlus,
+  Split,
+  Combine,
+  Eraser,
+  Grid,
 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
@@ -171,7 +188,7 @@ const DATA_TYPE_CONFIG: Record<
   NUMBER: { icon: Hash,      label: "Số",        color: "text-amber-600", bg: "bg-amber-50 border-amber-200" },
   DATE:   { icon: Calendar,  label: "Ngày",      color: "text-green-600", bg: "bg-green-50 border-green-200" },
   TABLE:  { icon: TableIcon, label: "Bảng",      color: "text-purple-600",bg: "bg-purple-50 border-purple-200" },
-  IMAGE:  { icon: PenTool,   label: "Chữ ký số (3×4 cm)", color: "text-rose-600", bg: "bg-rose-50 border-rose-200" },
+  IMAGE:  { icon: ImageIcon, label: "Chữ ký", color: "text-emerald-700", bg: "bg-emerald-50 border-emerald-300" },
 };
 
 const SMART_PRESETS = [
@@ -182,7 +199,7 @@ const SMART_PRESETS = [
   { key: "user_qualification", label: "Trình độ chuyên môn", dataType: "TEXT" as DataType },
   { key: "user_email", label: "Email liên hệ", dataType: "TEXT" as DataType },
   { key: "nam_hoc", label: "Năm học hiện tại", dataType: "TEXT" as DataType },
-  { key: "chu_ky_so", label: "Chữ ký số cá nhân (3×4 cm)", dataType: "IMAGE" as DataType },
+  { key: "chu_ky_so", label: "Chữ ký số cá nhân", dataType: "IMAGE" as DataType },
 ];
 
 // ── Inline Variable Positioning Helpers (Character-Level Insertion & DND) ──────
@@ -478,28 +495,30 @@ function TestFormTableEditor({ field, tableGroup, value, onChange }: TestFormTab
   };
 
   return (
-    <div className="rounded-xl border border-purple-200 bg-purple-50/40 p-3 space-y-2.5 shadow-2xs">
+    <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2.5 shadow-2xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-bold text-purple-900">
-          <TableIcon className="h-4 w-4 text-purple-600" />
-          <span>{tableGroup ? tableGroup.tableName : "Bảng dữ liệu"} ({rows.length} dòng × {columns.length} cột)</span>
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+          <span>{tableGroup ? tableGroup.tableName : "Bảng dữ liệu"}</span>
+          <span className="text-[11px] font-normal text-slate-500">
+            ({rows.length} dòng × {columns.length} cột)
+          </span>
         </div>
 
-        <div className="flex items-center gap-1.5 flex-wrap">
+        <div className="flex items-center gap-1.5 shrink-0 flex-nowrap">
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={handleExportExcelTemplate}
-            className="h-7 px-2 text-[11px] bg-white border-emerald-300 text-emerald-800 hover:bg-emerald-50 font-semibold gap-1 cursor-pointer"
-            title="Tải file mẫu Excel (.xlsx) đúng các cột để điền số liệu"
+            className="h-7 px-2 text-xs bg-white border-slate-200 text-slate-700 hover:bg-slate-50 font-medium gap-1 cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
+            title="Tải file mẫu Excel (.xlsx)"
           >
-            <Download className="h-3 w-3 text-emerald-600" />
-            Tải mẫu Excel (.xlsx)
+            <Download className="h-3 w-3 text-slate-500" />
+            Tải mẫu Excel
           </Button>
 
-          <label className="h-7 px-2 text-[11px] bg-white border border-blue-300 text-blue-800 hover:bg-blue-50 font-semibold rounded-md flex items-center gap-1 cursor-pointer transition-colors shadow-2xs">
-            <Upload className="h-3 w-3 text-blue-600" />
+          <label className="h-7 px-2 text-xs bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium rounded-md flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 shadow-2xs">
+            <Upload className="h-3 w-3 text-emerald-600" />
             <span>Nhập Excel</span>
             <input
               type="file"
@@ -514,41 +533,41 @@ function TestFormTableEditor({ field, tableGroup, value, onChange }: TestFormTab
             variant="outline"
             size="sm"
             onClick={handleAddRow}
-            className="h-7 px-2 text-[11px] bg-purple-600 hover:bg-purple-700 text-white font-semibold gap-1 cursor-pointer"
+            className="h-7 px-2 text-xs bg-blue-50/60 border-blue-200 hover:bg-blue-100/70 text-[#21409A] font-medium gap-1 cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Plus className="h-3 w-3" />
+            <Plus className="h-3 w-3 text-[#21409A]" />
             Thêm dòng
           </Button>
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-purple-200 bg-white max-h-56 overflow-y-auto custom-scrollbar">
+      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white max-h-56 overflow-y-auto custom-scrollbar">
         <table className="w-full text-xs text-left border-collapse">
           <thead>
-            <tr className="bg-purple-100/70 border-b border-purple-200 text-purple-950 font-semibold sticky top-0 z-10">
-              <th className="py-2 px-2.5 w-10 text-center">STT</th>
+            <tr className="bg-slate-50 border-b border-slate-200 text-slate-700 font-semibold sticky top-0 z-10">
+              <th className="py-2 px-2.5 w-10 text-center border-r border-slate-200 text-slate-600">STT</th>
               {columns.map((col, idx) => (
-                <th key={col.key || idx} className="py-2 px-2.5 min-w-[120px]">
-                  <div>{col.label || `Cột ${idx + 1}`}</div>
-                  <div className="font-mono text-[9px] text-purple-700 font-normal">[{col.key}]</div>
+                <th key={col.key || idx} className="py-2 px-2.5 min-w-[120px] border-r border-slate-200 last:border-r-0">
+                  <div className="text-slate-800">{col.label || `Cột ${idx + 1}`}</div>
+                  <div className="font-mono text-[10px] text-slate-400 font-normal">[{col.key}]</div>
                 </th>
               ))}
-              <th className="py-2 px-2 w-10 text-center">Xóa</th>
+              <th className="py-2 px-2 w-10 text-center text-slate-600">Xóa</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100">
+          <tbody className="divide-y divide-slate-100">
             {rows.map((row, rIdx) => (
-              <tr key={rIdx} className="hover:bg-purple-50/30 transition-colors">
-                <td className="py-1.5 px-2.5 text-center font-mono text-[11px] text-gray-500 font-semibold">
+              <tr key={rIdx} className="hover:bg-slate-50/60 transition-colors">
+                <td className="py-1.5 px-2.5 text-center font-mono text-[11px] text-slate-500 font-medium border-r border-slate-200 bg-slate-50/40">
                   {rIdx + 1}
                 </td>
                 {columns.map((col) => (
-                  <td key={col.key} className="py-1 px-1.5">
+                  <td key={col.key} className="py-1 px-1.5 border-r border-slate-100 last:border-r-0">
                     <Input
                       value={row[col.key] || ""}
                       onChange={(e) => handleCellChange(rIdx, col.key, e.target.value)}
                       placeholder={`Nhập ${col.label}...`}
-                      className="h-7 text-xs bg-slate-50 border-gray-200 focus-visible:ring-purple-400 px-2"
+                      className="h-7 text-xs bg-white border-slate-200 focus-visible:ring-1 focus-visible:ring-[#21409A] px-2"
                     />
                   </td>
                 ))}
@@ -556,7 +575,7 @@ function TestFormTableEditor({ field, tableGroup, value, onChange }: TestFormTab
                   <button
                     type="button"
                     onClick={() => handleRemoveRow(rIdx)}
-                    className="p-1 rounded text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                    className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                     title="Xóa dòng này"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -571,6 +590,201 @@ function TestFormTableEditor({ field, tableGroup, value, onChange }: TestFormTab
   );
 }
 
+// ── Helper: Clean Document HTML from UI clutter & orphaned badge fragments ──
+
+export const cleanDocumentHtml = (rawHtml: string): string => {
+  if (!rawHtml || !rawHtml.trim()) return "";
+  try {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(rawHtml, "text/html");
+
+    // 1. Remove all UI buttons, action toolbars, resize handles, drag indicators, UI toolbars
+    doc.querySelectorAll(
+      "button, .badge-actions, .btn-wrap-options, .badge-resize-handle, .badge-move-handle, .badge-live-drag-coord, #inline-drag-indicator, .word-drag-indicator, .table-caption-bar, .table-toolbar, [data-ui-only]"
+    ).forEach((el) => el.remove());
+
+    // 2. Remove lingering helper messages
+    doc.querySelectorAll("*").forEach((el) => {
+      if (el.textContent && el.textContent.includes("Bấm vào đây để lọc danh sách biến")) {
+        if (!el.querySelector("table")) el.remove();
+      }
+    });
+
+    // 3. Collect valid variable badges
+    const validBadges = new Set(
+      Array.from(doc.querySelectorAll(".template-variable-badge, [data-field-id]"))
+    );
+
+    // 4. For any valid variable badge, simplify inner HTML to [fieldKey] so it can be hydrated fresh
+    validBadges.forEach((badge) => {
+      const fieldKey = badge.getAttribute("data-field-key") || "";
+      if (fieldKey) {
+        badge.innerHTML = `[${fieldKey}]`;
+      }
+    });
+
+    // 5. Remove any orphaned border-emerald-200 or badge fragment outside .template-variable-badge
+    doc.querySelectorAll(".border-emerald-200, [class*='border-emerald'], .badge-dimension-indicator").forEach((el) => {
+      let isInsideValid = false;
+      let curr: HTMLElement | null = el as HTMLElement;
+      while (curr && curr !== doc.body) {
+        if (validBadges.has(curr)) {
+          isInsideValid = true;
+          break;
+        }
+        curr = curr.parentElement;
+      }
+      if (!isInsideValid) {
+        el.remove();
+      }
+    });
+
+    // 6. Remove any orphaned remnant divs/spans (like SVG + [chu_ky] or action text without a valid badge)
+    doc.querySelectorAll("p, div, span").forEach((el) => {
+      if (!el.getAttribute("data-field-id") && !el.closest(".template-variable-badge, [data-field-id]")) {
+        const text = el.textContent?.trim() || "";
+        const hasSvg = !!el.querySelector("svg");
+        const hasTable = !!el.querySelector("table");
+        if (hasSvg && !hasTable && (text.includes("chữ ký") || text.includes("chu_ky") || text === "▲▼✕" || text === "◀▲▼▶✕")) {
+          el.remove();
+        }
+      }
+    });
+
+    // 7. Clean up empty orphan paragraphs that were created from broken badge divs
+    doc.querySelectorAll("p").forEach((p) => {
+      const text = p.textContent?.replace(/\u00a0/g, " ").trim();
+      if (!text && p.children.length === 0 && !p.getAttribute("data-r") && !p.querySelector("img, svg, table")) {
+        const pIdx = p.getAttribute("data-p");
+        if (pIdx && parseInt(pIdx, 10) >= 36) {
+          p.remove();
+        }
+      }
+    });
+
+    // 8. Clean any old page break dividers in rawHtml and remove old artificial auto-breaks
+    doc.querySelectorAll("[data-auto-break='true']").forEach((el) => el.remove());
+    doc.querySelectorAll(".docx-page-break, [data-page-break='true']").forEach((pb) => {
+      pb.innerHTML = `<span style="display:none;">[PAGE_BREAK]</span>`;
+      pb.classList.add("docx-page-break");
+      pb.setAttribute("data-page-break", "true");
+    });
+
+    // 9. If the entire body is wrapped in a single .docx-runs-preview, flatten it so previewRef directly hosts blocks
+    const runsWrapper = doc.body.querySelector(".docx-runs-preview");
+    if (runsWrapper && runsWrapper.parentElement === doc.body && doc.body.children.length === 1) {
+      doc.body.innerHTML = runsWrapper.innerHTML;
+    }
+
+    // 10a. Trim leading empty paragraphs and leading breaks to prevent white space gap at header
+    while (doc.body.firstElementChild) {
+      const first = doc.body.firstElementChild as HTMLElement;
+      if (first.tagName.toLowerCase() === "p") {
+        const text = first.textContent?.replace(/\u00a0/g, " ").trim();
+        const hasSpecial = first.querySelector("table, img, svg, [data-field-id], .template-variable-badge");
+        if (!text && !hasSpecial) {
+          first.remove();
+          continue;
+        }
+      } else if (first.classList.contains("docx-page-break") || first.getAttribute("data-page-break") === "true") {
+        first.remove();
+        continue;
+      }
+      break;
+    }
+
+    // 10b. Trim trailing empty paragraphs and trailing empty page breaks to prevent phantom pages
+    while (doc.body.lastElementChild) {
+      const last = doc.body.lastElementChild as HTMLElement;
+      if (last.tagName.toLowerCase() === "p") {
+        const text = last.textContent?.replace(/\u00a0/g, " ").trim();
+        const hasSpecial = last.querySelector("table, img, svg, [data-field-id]");
+        if (!text && !hasSpecial) {
+          last.remove();
+          continue;
+        }
+      } else if (last.classList.contains("docx-page-break") || last.getAttribute("data-page-break") === "true") {
+        last.remove();
+        continue;
+      }
+      break;
+    }
+
+    return doc.body.innerHTML;
+  } catch (err) {
+    console.warn("cleanDocumentHtml error:", err);
+    return rawHtml;
+  }
+};
+
+export const hydrateRawPlaceholdersInDom = (root: HTMLElement, fields: TemplateFieldResponse[]) => {
+  if (!root || !fields || !fields.length) return;
+  const fieldMap = new Map<string, TemplateFieldResponse>();
+  fields.forEach((f) => {
+    if (f.fieldKey) fieldMap.set(f.fieldKey.toLowerCase(), f);
+  });
+
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) => {
+      if (node.parentElement?.closest(".template-variable-badge, #inline-drag-indicator, button")) {
+        return NodeFilter.FILTER_REJECT;
+      }
+      if (node.nodeValue && /\[[a-zA-Z0-9_]+\]/.test(node.nodeValue)) {
+        return NodeFilter.FILTER_ACCEPT;
+      }
+      return NodeFilter.FILTER_SKIP;
+    },
+  });
+
+  const textNodes: Text[] = [];
+  let n = walker.nextNode() as Text | null;
+  while (n) {
+    textNodes.push(n);
+    n = walker.nextNode() as Text | null;
+  }
+
+  textNodes.forEach((node) => {
+    const parent = node.parentNode;
+    if (!parent) return;
+    const text = node.nodeValue || "";
+    const regex = /\[([a-zA-Z0-9_]+)\]/g;
+    let match: RegExpExecArray | null;
+    let lastIndex = 0;
+    const fragments: (Node | HTMLElement)[] = [];
+
+    while ((match = regex.exec(text)) !== null) {
+      const key = match[1];
+      const matchedField = fieldMap.get(key.toLowerCase());
+      if (!matchedField) continue;
+
+      if (match.index > lastIndex) {
+        fragments.push(document.createTextNode(text.substring(lastIndex, match.index)));
+      }
+
+      const badge = document.createElement("span");
+      badge.className = "template-variable-badge inline-flex items-center gap-1 font-mono text-[10.5px] px-1.5 py-0.5 rounded border border-blue-400 bg-blue-50 text-blue-800 shadow-2xs select-none cursor-pointer align-baseline my-0.5 transition-all";
+      badge.setAttribute("data-field-id", matchedField.id);
+      badge.setAttribute("data-field-key", matchedField.fieldKey);
+      badge.setAttribute("data-data-type", matchedField.dataType || "TEXT");
+      badge.contentEditable = "false";
+      badge.title = `[${matchedField.fieldKey}] (${matchedField.label || matchedField.fieldKey}) - Nhấp để cấu hình`;
+      badge.innerHTML = `<span class="badge-text font-bold pointer-events-none whitespace-nowrap tracking-tight">[${matchedField.fieldKey}]</span>`;
+      fragments.push(badge);
+
+      lastIndex = regex.lastIndex;
+    }
+
+    if (fragments.length > 0) {
+      if (lastIndex < text.length) {
+        fragments.push(document.createTextNode(text.substring(lastIndex)));
+      }
+      fragments.forEach((frag) => parent.insertBefore(frag, node));
+      parent.removeChild(node);
+    }
+  });
+};
+
+
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export default function TemplateFieldEditor() {
@@ -579,25 +793,32 @@ export default function TemplateFieldEditor() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const previewRef = useRef<HTMLDivElement>(null);
+  const canvasScrollContainerRef = useRef<HTMLDivElement>(null);
   const lastHtmlRef = useRef<string | null>(null);
   const draggedSidebarFieldRef = useRef<string | null>(null);
   const isCreatingFieldFromSelectionRef = useRef(false);
   const lastSavedRangeRef = useRef<Range | null>(null);
+  const lastActiveCellRef = useRef<HTMLTableCellElement | null>(null);
+  const justFinishedDragRef = useRef(false);
+  const syncDomParagraphsAndFieldPositionsRef = useRef<((persistToServer?: boolean) => Promise<void>) | null>(null);
 
-  // Outlet context from DashboardLayout for collapsing the left system menu
-  const outletContext = useOutletContext<{
-    isDesktopCollapsed?: boolean;
-    setIsDesktopCollapsed?: React.Dispatch<React.SetStateAction<boolean>>;
-  }>() || {};
 
   // Separate modes: "VARIABLE" (mapping variables) vs "WORD" (rich text editing)
   const [editorMode, setEditorMode] = useState<"VARIABLE" | "WORD">("VARIABLE");
+  const editorModeRef = useRef<"VARIABLE" | "WORD">(editorMode);
+  editorModeRef.current = editorMode;
 
   const { draftFields, setDraftFields, addDraftField, updateDraftField, removeDraftField } =
     useTemplateEditorStore();
 
   // Active field being configured in the right sidebar
   const [activeFieldId, setActiveFieldId] = useState<string | null>(null);
+  const activeFieldIdRef = useRef<string | null>(activeFieldId);
+  useEffect(() => {
+    activeFieldIdRef.current = activeFieldId;
+  }, [activeFieldId]);
+  const handleMoveFieldRef = useRef<any>(null);
+  const deleteMutationRef = useRef<any>(null);
 
   // Sidebar toggle state for wide screens
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -609,6 +830,8 @@ export default function TemplateFieldEditor() {
   const [currentHighlightColor, setCurrentHighlightColor] = useState("transparent");
   const [showTextColorPopover, setShowTextColorPopover] = useState(false);
   const [showHighlightPopover, setShowHighlightPopover] = useState(false);
+  const [showBulletPopover, setShowBulletPopover] = useState(false);
+  const [showNumberingPopover, setShowNumberingPopover] = useState(false);
 
   // Table Grid Picker state (Word 10x8 grid of squares)
   const [showTableGridPicker, setShowTableGridPicker] = useState(false);
@@ -638,6 +861,8 @@ export default function TemplateFieldEditor() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [docWordCount, setDocWordCount] = useState(0);
   const [docCharCount, setDocCharCount] = useState(0);
+  const [pageCount, setPageCount] = useState<number>(1);
+  const [currentPage, setCurrentPage] = useState<number>(1);
 
   // Configuration fields for currently active field
   const [editCategory, setEditCategory] = useState<"NORMAL" | "SMART" | "TABLE">("NORMAL");
@@ -649,14 +874,48 @@ export default function TemplateFieldEditor() {
     { key: "cot_1", label: "Cột 1" },
     { key: "cot_2", label: "Cột 2" },
   ]);
+  const [editImageWidth, setEditImageWidth] = useState(194);
+  const [editImageHeight, setEditImageHeight] = useState(124);
+  const [editImageWrapMode, setEditImageWrapMode] = useState<WordWrapMode>("inline");
+  const [editImageLeft, setEditImageLeft] = useState<number | null>(null);
+  const [editImageTop, setEditImageTop] = useState<number | null>(null);
+  const [editImageAlign, setEditImageAlign] = useState<"left" | "center" | "right">("left");
+  const [editImageUrl, setEditImageUrl] = useState<string | null>(null);
+  const [editImageKey, setEditImageKey] = useState<string | null>(null);
+
+  // Word Layout Options Menu state (Wrap Text popup)
+  const [wrapOptionsMenuState, setWrapOptionsMenuState] = useState<{
+    isOpen: boolean;
+    x: number;
+    y: number;
+    targetType: "IMAGE_BADGE" | "IMG_ELEMENT";
+    fieldId?: string;
+    imgEl?: HTMLImageElement | null;
+    currentMode: WordWrapMode;
+  } | null>(null);
+
+  const draggedTableIndexRef = useRef<number | null>(null);
+  const [dragCoordTooltip, setDragCoordTooltip] = useState<{ x: number; y: number; text: string } | null>(null);
+
+  const [hoveredTableState, setHoveredTableState] = useState<{
+    tableEl: HTMLTableElement;
+    userTableNum: number;
+    top: number;
+    left: number;
+    width: number;
+  } | null>(null);
+  const [, setDomRevision] = useState(0);
 
   // Protection & Debounce locks
   const isMovingLineRef = useRef(false);
-  const [isWordVariablesLocked, setIsWordVariablesLocked] = useState(true);
+
+
 
   // Test form modal state
   const [testFormOpen, setTestFormOpen] = useState(false);
   const [testFormData, setTestFormData] = useState<Record<string, string>>({});
+  const [testImagePreviews, setTestImagePreviews] = useState<Record<string, string>>({});
+  const [testUploadingFieldKey, setTestUploadingFieldKey] = useState<string | null>(null);
   const [isGeneratingTest, setIsGeneratingTest] = useState(false);
   const [generatedDocxUrl, setGeneratedDocxUrl] = useState<string | null>(null);
   const [generatedPdfUrl, setGeneratedPdfUrl] = useState<string | null>(null);
@@ -665,8 +924,122 @@ export default function TemplateFieldEditor() {
   const [showDeleteTemplateModal, setShowDeleteTemplateModal] = useState(false);
   const [isDeletingTemplate, setIsDeletingTemplate] = useState(false);
   // Auto-save and explicit save states
-  const [isSavingContent, setIsSavingContent] = useState(false);
+  const [isSavingAll, setIsSavingAll] = useState(false);
+  const [isSaveCompleted, setIsSaveCompleted] = useState(false);
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tableToolbarLeaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const ensureParagraphBetweenAdjacentTables = (root: HTMLElement) => {
+  const tableElements = Array.from(root.querySelectorAll(".docx-table-container, table.docx-table, table"));
+  tableElements.forEach((el) => {
+    const wrapper = (el.closest(".docx-table-container") || el) as HTMLElement;
+    let next = wrapper.nextElementSibling as HTMLElement | null;
+    while (next && next.getAttribute("data-ui-only") === "true") {
+      next = next.nextElementSibling as HTMLElement | null;
+    }
+    if (next && (next.classList.contains("docx-table-container") || next.tagName.toLowerCase() === "table" || next.querySelector("table"))) {
+      const p = document.createElement("p");
+      p.className = "docx-para";
+      p.style.margin = "6pt 0";
+      p.style.fontSize = "13pt";
+      p.style.lineHeight = "1.25";
+      p.innerHTML = "&nbsp;";
+      wrapper.parentNode?.insertBefore(p, next);
+    }
+  });
+};
+
+  const getCleanWordHtml = useCallback((): string => {
+    if (!previewRef.current) return "";
+    const clone = previewRef.current.cloneNode(true) as HTMLElement;
+
+    // 1. Remove all UI buttons, action toolbars, resize handles, drag indicators, UI toolbars
+    clone.querySelectorAll(
+      "button, .badge-actions, .btn-wrap-options, .badge-resize-handle, .badge-move-handle, .badge-live-drag-coord, #inline-drag-indicator, .word-drag-indicator, .table-caption-bar, .table-toolbar, [data-ui-only]"
+    ).forEach((el) => el.remove());
+
+    // 2. Remove lingering helper messages
+    clone.querySelectorAll("*").forEach((el) => {
+      if (el.textContent && el.textContent.includes("Bấm vào đây để lọc danh sách biến")) {
+        if (!el.querySelector("table")) el.remove();
+      }
+    });
+
+    // 3. For any valid variable badge, preserve <img> element for IMAGE variables with MinIO images, or strip to [fieldKey]
+    const currentDrafts = useTemplateEditorStore.getState().draftFields;
+    clone.querySelectorAll(".template-variable-badge, [data-field-id]").forEach((badge) => {
+      const fieldId = badge.getAttribute("data-field-id") || "";
+      const fieldKey = badge.getAttribute("data-field-key") || "";
+      const field = currentDrafts.find((f) => f.id === fieldId || f.fieldKey === fieldKey);
+
+      const isImage = field?.dataType === "IMAGE" || badge.getAttribute("data-data-type") === "IMAGE";
+      if (isImage) {
+        let imageKey: string | null = null;
+        let imageUrl: string | null = null;
+        let width = 194;
+        let height = 124;
+        if (field?.tableColumns) {
+          try {
+            const cfg = JSON.parse(field.tableColumns);
+            if (cfg.imageKey) imageKey = cfg.imageKey;
+            if (cfg.imageUrl) imageUrl = cfg.imageUrl;
+            if (cfg.width) width = parseInt(cfg.width, 10);
+            if (cfg.height) height = parseInt(cfg.height, 10);
+          } catch {}
+        }
+        const innerImg = badge.querySelector("img");
+        if (!imageUrl && innerImg?.src) {
+          imageUrl = innerImg.src;
+        }
+        if (!imageKey && innerImg?.getAttribute("data-image-key")) {
+          imageKey = innerImg.getAttribute("data-image-key");
+        }
+
+        const effectiveSrc = imageKey || imageUrl;
+        if (effectiveSrc) {
+          badge.setAttribute("data-data-type", "IMAGE");
+          badge.setAttribute("data-field-key", fieldKey);
+          badge.innerHTML = `<img src="${effectiveSrc}" data-image-key="${imageKey || ""}" data-field-key="${fieldKey}" alt="${fieldKey}" style="width: ${width}px; height: ${height}px; object-fit: contain;" />`;
+          return;
+        }
+      }
+
+      badge.innerHTML = `[${fieldKey}]`;
+    });
+
+    // 4. Remove any orphaned border-emerald-200 or badge fragment outside .template-variable-badge
+    clone.querySelectorAll(".border-emerald-200, [class*='border-emerald'], .badge-dimension-indicator").forEach((el) => {
+      if (!el.closest(".template-variable-badge, [data-field-id]")) {
+        el.remove();
+      }
+    });
+
+    // 5. Remove any orphaned remnant divs/spans
+    clone.querySelectorAll("p, div, span").forEach((el) => {
+      if (!el.getAttribute("data-field-id") && !el.closest(".template-variable-badge, [data-field-id]")) {
+        const text = el.textContent?.trim() || "";
+        const hasSvg = !!el.querySelector("svg");
+        const hasTable = !!el.querySelector("table");
+        if (hasSvg && !hasTable && (text.includes("chữ ký") || text.includes("chu_ky") || text === "▲▼✕" || text === "◀▲▼▶✕")) {
+          el.remove();
+        }
+      }
+    });
+
+    // 6. Ensure no two tables directly touch without a separating paragraph
+    ensureParagraphBetweenAdjacentTables(clone);
+
+    // 7. Standardize and clean Word page break elements: strip UI chrome, keep [PAGE_BREAK]
+    clone.querySelectorAll(".docx-page-break, [data-page-break='true']").forEach((pb) => {
+      pb.removeAttribute("contenteditable");
+      pb.classList.add("docx-page-break");
+      pb.setAttribute("data-page-break", "true");
+      pb.setAttribute("style", "page-break-before: always; margin: 30px 0;");
+      pb.innerHTML = `<span style="display:none;">[PAGE_BREAK]</span>`;
+    });
+
+    return clone.innerHTML;
+  }, []);
 
   const triggerDebouncedAutoSave = useCallback(() => {
     if (!templateId || !previewRef.current) return;
@@ -676,31 +1049,70 @@ export default function TemplateFieldEditor() {
     autoSaveTimerRef.current = setTimeout(async () => {
       if (previewRef.current && templateId) {
         try {
-          await formTemplateApi.saveWordContent(templateId, previewRef.current.innerHTML);
+          const cleanHtml = getCleanWordHtml();
+          await formTemplateApi.saveWordContent(templateId, cleanHtml);
           console.log("Auto-saved Word edits to server");
         } catch (err) {
           console.warn("Auto-save failed:", err);
         }
       }
     }, 2000);
-  }, [templateId]);
+  }, [templateId, getCleanWordHtml]);
 
   const persistFullDocumentAndVariables = async (): Promise<boolean> => {
     if (!templateId || !previewRef.current) return false;
     try {
       // 1. If user is currently editing a variable in the right sidebar, auto-save its settings first
       if (activeFieldId) {
-        const activeField = draftFields.find((f) => f.id === activeFieldId);
+        const currentDrafts = useTemplateEditorStore.getState().draftFields;
+        const activeField = currentDrafts.find((f) => f.id === activeFieldId);
         if (activeField && editFieldKey.trim()) {
           try {
+            const badge = previewRef.current.querySelector(`[data-field-id="${activeFieldId}"]`) as HTMLElement | null;
+            let finalLeft = editImageLeft;
+            let finalTop = editImageTop;
+            let finalWrap = editImageWrapMode;
+            let finalWidth = editImageWidth;
+            let finalHeight = editImageHeight;
+            let finalAlign = editImageAlign;
+
+            if (badge && editDataType === "IMAGE") {
+              const domL = badge.getAttribute("data-left") || (badge.style.left ? parseInt(badge.style.left, 10) : null);
+              const domT = badge.getAttribute("data-top") || (badge.style.top ? parseInt(badge.style.top, 10) : null);
+              const domWrap = (badge.getAttribute("data-wrap-mode") as WordWrapMode) || null;
+              const domW = badge.getAttribute("data-img-width") || (badge.style.width ? parseInt(badge.style.width, 10) : null);
+              const domH = badge.getAttribute("data-img-height") || (badge.style.height ? parseInt(badge.style.height, 10) : null);
+              const domAlign = badge.getAttribute("data-align") as any;
+
+              if (domL != null && !isNaN(Number(domL))) finalLeft = Number(domL);
+              if (domT != null && !isNaN(Number(domT))) finalTop = Number(domT);
+              if (domWrap != null) finalWrap = domWrap;
+              if (domW != null && !isNaN(Number(domW))) finalWidth = Number(domW);
+              if (domH != null && !isNaN(Number(domH))) finalHeight = Number(domH);
+              if (domAlign != null) finalAlign = domAlign;
+            }
+
+            const updatedCfg =
+              editCategory === "TABLE" || editDataType === "TABLE"
+                ? JSON.stringify(editTableColumns)
+                : editDataType === "IMAGE"
+                ? JSON.stringify({
+                    width: finalWidth,
+                    height: finalHeight,
+                    wrapMode: finalWrap,
+                    left: finalLeft,
+                    top: finalTop,
+                    align: finalAlign,
+                    imageUrl: editImageUrl || undefined,
+                    imageKey: editImageKey || undefined,
+                  })
+                : undefined;
+
             await formTemplateApi.updateRunField(templateId, activeFieldId, {
-              fieldKey: editFieldKey.trim(),
+              fieldKey: editFieldKey.trim().replace(/\s+/g, "_"),
               label: editLabel.trim(),
               dataType: editDataType,
-              tableColumns:
-                editCategory === "TABLE" || editDataType === "TABLE"
-                  ? JSON.stringify(editTableColumns)
-                  : undefined,
+              tableColumns: updatedCfg,
               paragraphIndex: activeField.paragraphIndex,
               runIndex: activeField.runIndex,
               startOffset: activeField.startOffset,
@@ -714,23 +1126,25 @@ export default function TemplateFieldEditor() {
         }
       }
 
-      // 2. Synchronize all variable positions in DOM
+      // 2. Synchronize all tables and column variables
+      try {
+        await syncAndReindexAllTablesAndColumns(true);
+      } catch (e) {
+        console.warn("Reindexing tables before persist:", e);
+      }
+
+      // 3. Synchronize all variable positions in DOM and strictly await server responses
       await syncDomParagraphsAndFieldPositions(true);
 
-      // 3. Save full Word HTML with all formatting, text modifications, and variable placeholders
-      const clone = previewRef.current.cloneNode(true) as HTMLElement;
-      clone.querySelectorAll(".table-caption-bar, .table-toolbar, [data-ui-only]").forEach((el) => el.remove());
-      clone.querySelectorAll("*").forEach((el) => {
-        if (el.textContent && el.textContent.includes("Bấm vào đây để lọc danh sách biến")) {
-          if (!el.querySelector("table")) el.remove();
-        }
-      });
-      const cleanHtml = clone.innerHTML;
+      // 4. Save full clean Word HTML with all formatting, text modifications, and variable placeholders
+      const cleanHtml = getCleanWordHtml();
       await formTemplateApi.saveWordContent(templateId, cleanHtml);
 
-      queryClient.invalidateQueries({ queryKey: ["template", templateId] });
-      queryClient.invalidateQueries({ queryKey: ["run-fields", templateId] });
-      queryClient.invalidateQueries({ queryKey: ["preview-runs", templateId] });
+      await queryClient.invalidateQueries({ queryKey: ["template", templateId] });
+      await queryClient.invalidateQueries({ queryKey: ["run-fields", templateId] });
+      await queryClient.invalidateQueries({ queryKey: ["preview-runs", templateId] });
+      await queryClient.invalidateQueries({ queryKey: ["form-templates-library"] });
+      await queryClient.invalidateQueries({ queryKey: ["form-templates"] });
       return true;
     } catch (err: any) {
       console.error("Error in persistFullDocumentAndVariables:", err);
@@ -738,52 +1152,72 @@ export default function TemplateFieldEditor() {
     }
   };
 
-  const handleExplicitSaveWordContent = async () => {
+  const handleSaveTemplate = async () => {
     if (!templateId || !previewRef.current) return;
-    setIsSavingContent(true);
+    setIsSavingAll(true);
     try {
       const ok = await persistFullDocumentAndVariables();
-      if (ok) {
-        toast.success("Đã lưu toàn bộ định dạng Word và các biến vào tài liệu thành công!");
+      if (!ok) {
+        toast.error("Không thể lưu cấu hình biểu mẫu. Vui lòng thử lại!");
+        return;
+      }
+      if (isRoundTemplate) {
+        activateMutation.mutate();
       } else {
-        toast.error("Không thể lưu tài liệu");
+        if (!templateData?.isLibraryTemplate) {
+          await formTemplateApi.toggleLibrary(templateId, true);
+        }
+        await queryClient.invalidateQueries({ queryKey: ["template", templateId] });
+        await queryClient.invalidateQueries({ queryKey: ["run-fields", templateId] });
+        await queryClient.invalidateQueries({ queryKey: ["preview-runs", templateId] });
+        await queryClient.invalidateQueries({ queryKey: ["form-templates-library"] });
+        await queryClient.invalidateQueries({ queryKey: ["form-templates"] });
+        toast.success("Đã lưu biểu mẫu thành công!");
+        setIsSaveCompleted(true);
       }
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || "Lỗi khi lưu nội dung");
+      toast.error("Lỗi khi lưu biểu mẫu: " + (err?.response?.data?.message || err?.message || ""));
     } finally {
-      setIsSavingContent(false);
+      setIsSavingAll(false);
     }
   };
 
-  const handleDownloadCurrentDocx = async () => {
+  const [isTogglingLibrary, setIsTogglingLibrary] = useState(false);
+  const handleSaveToLibrary = async () => {
     if (!templateId) return;
-    const toastId = toast.loading("Đang chuẩn bị file Word...");
+    setIsTogglingLibrary(true);
     try {
-      await persistFullDocumentAndVariables();
-      const res = await formTemplateApi.download(templateId);
-      const blob = new Blob([res.data], {
-        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = templateData?.originalFileName || "template.docx";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
-      toast.dismiss(toastId);
-      toast.success("Đã tải file Word mẫu đã cập nhật thành công!");
+      await formTemplateApi.toggleLibrary(templateId, true);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["template", templateId] }),
+        queryClient.invalidateQueries({ queryKey: ["form-templates-library"] }),
+        queryClient.invalidateQueries({ queryKey: ["form-templates"] }),
+      ]);
+      toast.success(`Đã lưu biểu mẫu "${templateData?.name || ""}" vào Thư viện mẫu hệ thống!`);
     } catch (err: any) {
-      toast.dismiss(toastId);
-      toast.error("Không thể tải file Word: " + (err?.response?.data?.message || err?.message || ""));
+      toast.error(err?.response?.data?.message || "Không thể lưu vào thư viện mẫu");
+    } finally {
+      setIsTogglingLibrary(false);
     }
   };
 
-  const handleOpenTestForm = async () => {
-    await persistFullDocumentAndVariables();
-    navigate(`/templates/${templateId}/test-form`);
-  };
+  // Return to previous page upon successful save using useEffect
+  useEffect(() => {
+    if (isSaveCompleted) {
+      const timer = setTimeout(() => {
+        if (window.history.length > 1) {
+          navigate(-1);
+        } else {
+          navigate("/innovation-rounds?tab=templates");
+        }
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [isSaveCompleted, navigate]);
+
+  const handleExplicitSaveWordContent = handleSaveTemplate;
+
+
 
   const handleDeleteTemplateAndFile = async () => {
     setIsDeletingTemplate(true);
@@ -876,17 +1310,126 @@ export default function TemplateFieldEditor() {
     setShowHighlightPopover(false);
   };
 
-  // Keyboard shortcut Ctrl+S / Cmd+S for explicit save
+  const handleInsertTab = () => {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const inLi = (sel.anchorNode instanceof HTMLElement ? sel.anchorNode : sel.anchorNode?.parentElement)?.closest("li");
+    if (inLi) {
+      execCommand("indent");
+    } else {
+      execCommand("insertText", "\u00A0\u00A0\u00A0\u00A0");
+    }
+    triggerDebouncedAutoSave();
+  };
+
+  const handleApplyBulletStyle = (marker: string) => {
+    setShowBulletPopover(false);
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const anchorNode = sel.anchorNode;
+    const parentUl = (anchorNode instanceof HTMLElement ? anchorNode : anchorNode?.parentElement)?.closest("ul");
+    if (parentUl) {
+      if (marker === "-") {
+        parentUl.style.listStyleType = "'- '";
+        parentUl.classList.add("list-dash");
+      } else if (marker === "•") {
+        parentUl.style.listStyleType = "disc";
+        parentUl.classList.remove("list-dash");
+      } else if (marker === "▪") {
+        parentUl.style.listStyleType = "square";
+        parentUl.classList.remove("list-dash");
+      } else {
+        parentUl.style.listStyleType = `'${marker} '`;
+        parentUl.classList.remove("list-dash");
+      }
+    } else {
+      execCommand("insertUnorderedList");
+      setTimeout(() => {
+        const newSel = window.getSelection();
+        const newUl = (newSel?.anchorNode instanceof HTMLElement ? newSel.anchorNode : newSel?.anchorNode?.parentElement)?.closest("ul");
+        if (newUl) {
+          if (marker === "-") {
+            newUl.style.listStyleType = "'- '";
+            newUl.classList.add("list-dash");
+          } else if (marker === "•") {
+            newUl.style.listStyleType = "disc";
+          } else if (marker === "▪") {
+            newUl.style.listStyleType = "square";
+          } else {
+            newUl.style.listStyleType = `'${marker} '`;
+          }
+        }
+        triggerDebouncedAutoSave();
+      }, 30);
+    }
+    triggerDebouncedAutoSave();
+  };
+
+  const handleApplyNumberingStyle = (fmt: string) => {
+    setShowNumberingPopover(false);
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const parentOl = (sel.anchorNode instanceof HTMLElement ? sel.anchorNode : sel.anchorNode?.parentElement)?.closest("ol");
+    if (parentOl) {
+      parentOl.style.listStyleType = fmt;
+    } else {
+      execCommand("insertOrderedList");
+      setTimeout(() => {
+        const newSel = window.getSelection();
+        const newOl = (newSel?.anchorNode instanceof HTMLElement ? newSel.anchorNode : newSel?.anchorNode?.parentElement)?.closest("ol");
+        if (newOl) {
+          newOl.style.listStyleType = fmt;
+        }
+        triggerDebouncedAutoSave();
+      }, 30);
+    }
+    triggerDebouncedAutoSave();
+  };
+
+  // Keyboard shortcuts: Ctrl+S for explicit save, and Arrow keys to move active variable
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // 1. Ctrl+S or Cmd+S for explicit save
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
         handleExplicitSaveWordContent();
+        return;
+      }
+
+      // 2. Arrow keys navigation to move active variable in VARIABLE mode
+      const currentActiveId = activeFieldIdRef.current;
+      if (currentActiveId && editorModeRef.current === "VARIABLE") {
+        const target = e.target as HTMLElement;
+        const isEditingInput =
+          target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          (target.isContentEditable && target !== previewRef.current && !previewRef.current?.contains(target));
+
+        if (!isEditingInput) {
+          if (e.key === "ArrowUp") {
+            e.preventDefault();
+            handleMoveFieldRef.current?.(currentActiveId, "UP", e.shiftKey ? 40 : 20);
+          } else if (e.key === "ArrowDown") {
+            e.preventDefault();
+            handleMoveFieldRef.current?.(currentActiveId, "DOWN", e.shiftKey ? 40 : 20);
+          } else if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            handleMoveFieldRef.current?.(currentActiveId, "LEFT", e.shiftKey ? 40 : 20);
+          } else if (e.key === "ArrowRight") {
+            e.preventDefault();
+            handleMoveFieldRef.current?.(currentActiveId, "RIGHT", e.shiftKey ? 40 : 20);
+          } else if (e.key === "Delete" && !target.closest("#active-field-config-panel")) {
+            e.preventDefault();
+            deleteMutationRef.current?.mutate(currentActiveId);
+            setActiveFieldId(null);
+          }
+        }
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [templateId, activeFieldId, editFieldKey, editLabel, editDataType]);
+  }, [handleExplicitSaveWordContent]);
 
   // Global listener to close context menu and popovers on outside click or escape
   useEffect(() => {
@@ -921,6 +1464,548 @@ export default function TemplateFieldEditor() {
 
   // ── Microsoft Word Table & Context Menu Handlers ──────────────────────────
 
+  const isSignatureLayoutTable = (tbl: HTMLTableElement | null | undefined): boolean => {
+    if (!tbl) return false;
+    if (tbl.classList.contains("custom-user-table")) return false;
+    if (tbl.rows.length > 5) return false;
+    const text = (tbl.textContent || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d");
+    const sigKeywords = [
+      "truong don vi", "nguoi bao cao", "thu truong", "hieu truong", "giam doc",
+      "chu tich", "xac nhan", "chu ky", "ky ten", "ky va dong dau", "ky, dong dau",
+      "ky, ghi ro", "ghi ro ho ten", "tac gia", "nguoi lap", "nguoi de nghi", "dong dau"
+    ];
+    const hasKeyword = sigKeywords.some((k) => text.includes(k));
+    const hasImageBadge = !!tbl.querySelector(".template-variable-badge-image");
+    return hasKeyword || hasImageBadge;
+  };
+
+  const isDataTable = (tbl: HTMLTableElement | null | undefined): boolean => {
+    if (!tbl) return false;
+    if (isSignatureLayoutTable(tbl)) {
+      return false;
+    }
+    if (tbl.classList.contains("custom-user-table") || tbl.classList.contains("docx-table-bordered")) {
+      return true;
+    }
+    const colCount = tbl.rows[0]?.cells.length ?? 0;
+    // Multi-column tables (3+ columns) are always real data tables in administrative templates
+    if (colCount >= 3) {
+      return true;
+    }
+    if (
+      tbl.classList.contains("docx-table-borderless") ||
+      tbl.getAttribute("data-borderless") === "true" ||
+      tbl.style.border.includes("none")
+    ) {
+      return false;
+    }
+    const is2ColLayout =
+      tbl.rows.length <= 1 &&
+      colCount === 2 &&
+      !tbl.classList.contains("custom-user-table");
+    return !is2ColLayout;
+  };
+
+  const applyImageWrapStyles = useCallback(
+    (
+      el: HTMLElement,
+      wrapMode: WordWrapMode = "inline",
+      left?: number | null,
+      top?: number | null,
+      width?: number,
+      height?: number,
+      align?: "left" | "center" | "right"
+    ) => {
+      if (width) el.style.width = `${width}px`;
+      if (height) el.style.height = `${height}px`;
+      if (align) el.setAttribute("data-align", align);
+
+      el.classList.remove(
+        "wrap-inline",
+        "wrap-square",
+        "wrap-tight",
+        "wrap-through",
+        "wrap-top-bottom",
+        "wrap-behind",
+        "wrap-front"
+      );
+      el.classList.add(`wrap-${wrapMode}`);
+      el.setAttribute("data-wrap-mode", wrapMode);
+
+      if (wrapMode === "front") {
+        el.style.position = "absolute";
+        el.style.zIndex = "25";
+        el.style.float = "none";
+        el.style.clear = "none";
+        el.style.display = "inline-flex";
+        el.style.opacity = "1";
+        if (left != null && top != null) {
+          el.style.left = `${left}px`;
+          el.style.top = `${top}px`;
+          el.setAttribute("data-left", String(left));
+          el.setAttribute("data-top", String(top));
+        }
+      } else if (wrapMode === "behind") {
+        el.style.position = "absolute";
+        el.style.zIndex = "1";
+        el.style.float = "none";
+        el.style.clear = "none";
+        el.style.display = "inline-flex";
+        el.style.opacity = "0.92";
+        if (left != null && top != null) {
+          el.style.left = `${left}px`;
+          el.style.top = `${top}px`;
+          el.setAttribute("data-left", String(left));
+          el.setAttribute("data-top", String(top));
+        }
+      } else if (wrapMode === "square") {
+        el.style.position = "relative";
+        el.style.zIndex = "auto";
+        el.style.float = align === "right" ? "right" : "left";
+        el.style.margin = align === "right" ? "4px 0 4px 14px" : "4px 14px 4px 0";
+        el.style.clear = "none";
+        el.style.display = "inline-flex";
+        el.style.opacity = "1";
+        el.style.left = "";
+        el.style.top = "";
+        el.removeAttribute("data-left");
+        el.removeAttribute("data-top");
+      } else if (wrapMode === "tight" || wrapMode === "through") {
+        el.style.position = "relative";
+        el.style.zIndex = "auto";
+        el.style.float = align === "right" ? "right" : "left";
+        el.style.margin = align === "right" ? "2px 0 2px 8px" : "2px 8px 2px 0";
+        el.style.clear = "none";
+        el.style.display = "inline-flex";
+        el.style.opacity = "1";
+        el.style.left = "";
+        el.style.top = "";
+        el.removeAttribute("data-left");
+        el.removeAttribute("data-top");
+      } else if (wrapMode === "top-bottom") {
+        el.style.position = "relative";
+        el.style.zIndex = "auto";
+        el.style.float = "none";
+        el.style.clear = "both";
+        el.style.display = "flex";
+        if (align === "left") el.style.margin = "10px auto 10px 0";
+        else if (align === "right") el.style.margin = "10px 0 10px auto";
+        else el.style.margin = "10px auto";
+        el.style.opacity = "1";
+        el.style.left = "";
+        el.style.top = "";
+        el.removeAttribute("data-left");
+        el.removeAttribute("data-top");
+      } else {
+        // inline
+        el.style.position = "relative";
+        el.style.zIndex = "auto";
+        el.style.float = "none";
+        el.style.clear = "none";
+        el.style.display = "inline-flex";
+        if (align === "center") el.style.margin = "2px auto";
+        else if (align === "right") el.style.margin = "2px 0 2px auto";
+        else el.style.margin = "2px 4px";
+        el.style.verticalAlign = "middle";
+        el.style.opacity = "1";
+        el.style.left = "";
+        el.style.top = "";
+        el.removeAttribute("data-left");
+        el.removeAttribute("data-top");
+      }
+    },
+    []
+  );
+
+  const formatKeyWithWordBreakSpans = (key: string): string => {
+    if (!key) return "[]";
+    const regex = /([^_ \-]+[_ \-]?)/g;
+    const matches = key.match(regex);
+    if (!matches || matches.length <= 1) {
+      return `<span class="inline-block whitespace-nowrap">[${key}]</span>`;
+    }
+    return matches
+      .map((chunk, idx) => {
+        const isFirst = idx === 0;
+        const isLast = idx === matches.length - 1;
+        const prefix = isFirst ? "[" : "";
+        const suffix = isLast ? "]" : "";
+        return `<span class="inline-block whitespace-nowrap">${prefix}${chunk}${suffix}</span>`;
+      })
+      .join("");
+  };
+
+  const buildBadgeInnerHtml = (field: TemplateFieldResponse) => {
+    if (field.dataType === "IMAGE") {
+      let width = 194;
+      let height = 124;
+      let wrapMode: WordWrapMode = "inline";
+      let align: "left" | "center" | "right" = "left";
+      let imageUrl: string | null = null;
+      let imageKey: string | null = null;
+      if (field.tableColumns) {
+        try {
+          const cfg = JSON.parse(field.tableColumns);
+          if (cfg.width) width = parseInt(cfg.width, 10);
+          if (cfg.height) height = parseInt(cfg.height, 10);
+          if (cfg.wrapMode) wrapMode = cfg.wrapMode;
+          if (cfg.align) align = cfg.align;
+          if (cfg.imageUrl) imageUrl = cfg.imageUrl;
+          if (cfg.imageKey) imageKey = cfg.imageKey;
+        } catch {}
+      }
+
+      let wrapTag = "";
+      if (wrapMode === "front") wrapTag = `<span class="text-[9px] font-medium text-sky-800 bg-sky-100 px-1.5 py-0.2 rounded border border-sky-200" title="Chế độ In Front of Text: Kéo thả tự do mọi vị trí trên trang">Nổi</span>`;
+      else if (wrapMode === "behind") wrapTag = `<span class="text-[9px] font-medium text-slate-700 bg-slate-200 px-1.5 py-0.2 rounded border border-slate-300" title="Chế độ Behind Text: Kéo thả tự do chìm dưới chữ">Chìm</span>`;
+      else if (wrapMode === "square") wrapTag = `<span class="text-[9px] font-medium text-amber-800 bg-amber-100 px-1.5 py-0.2 rounded border border-amber-200" title="Square: Bao quanh hình vuông">Vuông</span>`;
+      else if (wrapMode === "top-bottom") wrapTag = `<span class="text-[9px] font-medium text-purple-800 bg-purple-100 px-1.5 py-0.2 rounded border border-purple-200" title="Top and Bottom: Ngắt chữ trên & dưới">Ngắt chữ</span>`;
+
+      let alignTag = "";
+      if (align === "center") {
+        alignTag = `<span class="text-[9px] font-medium text-teal-800 bg-teal-100 px-1.5 py-0.2 rounded border border-teal-200" title="Căn giữa">Giữa</span>`;
+      } else if (align === "right") {
+        alignTag = `<span class="text-[9px] font-medium text-teal-800 bg-teal-100 px-1.5 py-0.2 rounded border border-teal-200" title="Căn phải (khu vực ký)">Phải</span>`;
+      }
+
+      const bodyHtml = imageUrl
+        ? `<span class="flex-1 w-full h-full relative overflow-hidden flex flex-col items-center justify-center p-1 bg-white/95 rounded border border-slate-200 shadow-2xs my-0.5">
+            <img src="${imageUrl}" data-image-key="${imageKey || ''}" alt="${field.label || 'Chữ ký'}" class="w-full h-full object-contain pointer-events-none select-none max-h-full" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\\'text-[9px] text-red-500 font-medium p-1 text-center\\'>Không tải được ảnh</span>';" />
+            <span class="absolute bottom-1 left-1 text-[8px] font-mono text-slate-600 bg-white/95 px-1 py-0.2 rounded shadow-2xs border border-slate-200">[${field.fieldKey}]</span>
+          </span>`
+        : `<span class="flex-1 flex flex-col items-center justify-center text-center py-1.5 px-2 min-h-0">
+            <span class="w-7 h-7 rounded-full bg-white border border-emerald-200 flex items-center justify-center mb-1 text-emerald-600 shadow-2xs shrink-0">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10" />
+              </svg>
+            </span>
+            <span class="text-xs font-semibold text-slate-800 truncate max-w-full leading-tight font-sans">${field.label || "Chữ ký"}</span>
+            <span class="text-[10px] font-mono text-emerald-700/80 truncate max-w-full mt-0.5 font-normal">[${field.fieldKey}]</span>
+          </span>`;
+
+      return `<span class="relative flex flex-col w-full h-full p-2 select-none pointer-events-auto box-border overflow-hidden rounded-[inherit]">
+        <span class="flex items-center justify-between w-full border-b border-emerald-200/80 pb-1 shrink-0">
+          <span class="flex items-center gap-1 min-w-0">
+            <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-800 bg-emerald-100/90 px-1.5 py-0.5 rounded shadow-2xs shrink-0">
+              <svg class="w-3 h-3 text-emerald-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>Chữ ký
+            </span>
+            ${wrapTag}
+            ${alignTag}
+          </span>
+          <div class="flex items-center gap-1 shrink-0">
+            <span class="badge-dimension-indicator text-[9px] font-mono text-slate-500 font-medium whitespace-nowrap">${width}×${height}px</span>
+            <button type="button" draggable="false" onmousedown="event.stopPropagation()" class="btn-wrap-options flex items-center justify-center w-5 h-5 rounded hover:bg-slate-100 bg-white border border-slate-200 text-slate-600 hover:text-slate-900 text-[9px] cursor-pointer shadow-2xs shrink-0" title="Tùy chọn ngắt dòng (Wrap Text)">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M3 5h18M3 19h18M3 12h5M16 12h5" stroke-linecap="round"/>
+                <path d="M10 10a2 2 0 0 1 4 0v4" stroke-linecap="round"/>
+              </svg>
+            </button>
+          </div>
+        </span>
+        ${bodyHtml}
+        ${editorModeRef.current === "WORD" ? "" : `<span class="badge-resize-handle" data-resize-for="${field.id}" title="Kéo để điều chỉnh kích thước">`}
+          <svg width="8" height="8" viewBox="0 0 8 8" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M7 1v6H1M7 7L2 2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+      </span>`;
+    }
+
+    const isWordMode = editorModeRef.current === "WORD";
+    const isInTable = (typeof field.tableIndex === "number" && field.tableIndex >= 0) || field.dataType === "TABLE";
+
+    const actionsHtml = isWordMode
+      ? ""
+      : `<span class="badge-actions inline-flex items-center ml-0.5 gap-0.5"><button type="button" draggable="false" onmousedown="event.stopPropagation()" class="btn-delete-field px-1 py-0 hover:bg-rose-100 text-rose-600 hover:text-rose-800 text-[9px] font-bold rounded cursor-pointer transition-colors" title="Xóa biến này">✕</button></span>`;
+
+    const tableSvg = `<svg class="w-2.5 h-2.5 inline-block shrink-0 pointer-events-none text-purple-700 mr-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>`;
+
+    if (field.dataType === "TABLE") {
+      return `<span class="badge-icon inline-flex items-center select-none pointer-events-none">${tableSvg}</span><span class="badge-text font-bold pointer-events-none whitespace-nowrap tracking-tight">[BẢNG: ${field.fieldKey}]</span>${actionsHtml}`;
+    }
+
+    const keyHtml = isInTable
+      ? formatKeyWithWordBreakSpans(field.fieldKey)
+      : `[${field.fieldKey}]`;
+
+    return `<span class="badge-text font-bold pointer-events-none ${isInTable ? "whitespace-normal" : "whitespace-nowrap"} tracking-tight">${keyHtml}</span>${actionsHtml}`;
+  };
+
+  const isGenericHeader = (text?: string | null): boolean => {
+    if (!text || !text.trim()) return true;
+    const t = text.trim();
+    return (
+      /^tiêu đề( \d+)?$/i.test(t) ||
+      /^cột( \d+(\.\d+)?)?$/i.test(t) ||
+      /^column( \d+)?$/i.test(t) ||
+      /^header( \d+)?$/i.test(t)
+    );
+  };
+
+  const slugifyHeaderToKey = (text: string, fallbackKey: string): string => {
+    if (!text || !text.trim()) return fallbackKey;
+    const clean = text
+      .replace(/[\r\n]+/g, " ")
+      .replace(/\(.*?\)/g, " ")
+      .replace(/\[.*?\]/g, " ")
+      .replace(/[\{\}\(\)]/g, " ")
+      .replace(/[;,\.:\?\/\\–—\-]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    const lower = clean.toLowerCase();
+    if (/^(số\s*t\s*t|stt|số\s*thứ\s*tự)$/i.test(lower)) return "so_tt";
+    if (/^(họ\s*(và\s*)?tên|tác\s*giả)$/i.test(lower)) return "ho_va_ten";
+    if (/^(ngày\s*(tháng\s*năm\s*)?sinh|năm\s*sinh)$/i.test(lower)) return "ngay_sinh";
+    if (/^nơi\s*công\s*tác/i.test(lower)) return "noi_cong_tac";
+    if (/^chức\s*danh/i.test(lower)) return "chuc_danh";
+    if (/^chức\s*vụ/i.test(lower)) return "chuc_vu";
+    if (/^trình\s*độ/i.test(lower)) return "trinh_do_cm";
+    if (/^tỷ\s*lệ/i.test(lower)) return "ty_le_dong_gop";
+    if (/^đơn\s*vị\s*tính/i.test(lower) || /^đvt$/i.test(lower)) return "don_vi_tinh";
+    if (/^số\s*lượng/i.test(lower)) return "so_luong";
+    if (/^đơn\s*giá/i.test(lower)) return "don_gia";
+    if (/^thành\s*tiền/i.test(lower)) return "thanh_tien";
+    if (/^ghi\s*chú/i.test(lower)) return "ghi_chu";
+
+    const words = clean
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/[^a-z0-9\s]/g, " ")
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 3);
+
+    const slug = words.join("_").slice(0, 18).replace(/^_+|_+$/g, "");
+    return slug || fallbackKey;
+  };
+
+  const syncAndReindexAllTablesAndColumns = useCallback(
+    async (persistToServer: boolean = false) => {
+      if (!previewRef.current) return;
+      ensureParagraphBetweenAdjacentTables(previewRef.current);
+
+      const allDocTables = Array.from(previewRef.current.querySelectorAll("table"));
+      const dataTables = allDocTables.filter(isDataTable);
+
+      const currentDrafts = [...useTemplateEditorStore.getState().draftFields];
+      let hasChanges = false;
+      const fieldsToSave: {
+        id: string;
+        key: string;
+        label: string;
+        dataType: TemplateFieldDataType;
+        tableIndex: number;
+        runIndex: number;
+      }[] = [];
+
+      // 1. Tag and renumber every data table sequentially: 1, 2, 3... from top to bottom
+      dataTables.forEach((tbl, dtIdx) => {
+        const userTableNum = dtIdx + 1; // 1, 2, 3...
+        const physicalTIdx = allDocTables.indexOf(tbl);
+
+        tbl.setAttribute("data-user-table", String(userTableNum));
+        tbl.setAttribute("data-table-number", String(userTableNum));
+        tbl.setAttribute("data-t", String(physicalTIdx));
+
+        const container = tbl.closest(".docx-table-container");
+        if (container) {
+          container.setAttribute("data-user-table", String(userTableNum));
+        }
+
+        const headerRow = tbl.rows[0];
+
+        // 2. Scan prototype rows for column badges
+        const targetRow = tbl.rows.length > 1 ? tbl.rows[1] : tbl.rows[0];
+        if (targetRow) {
+          const cells = Array.from(targetRow.cells);
+
+          // Cleanup: distribute any stacked multi-badges across empty cells in this row
+          const allBadgesInRow: HTMLElement[] = [];
+          cells.forEach((cell) => {
+            const bList = Array.from(cell.querySelectorAll(".template-variable-badge")) as HTMLElement[];
+            allBadgesInRow.push(...bList);
+          });
+
+          // Ensure each cell has at most 1 badge
+          if (allBadgesInRow.length > 0) {
+            cells.forEach((cell) => {
+              const currentBadges = Array.from(cell.querySelectorAll(".template-variable-badge")) as HTMLElement[];
+              if (currentBadges.length > 1) {
+                // Keep only the first badge in this cell
+                for (let b = 1; b < currentBadges.length; b++) {
+                  const extraBadge = currentBadges[b];
+                  // Look for an empty cell in the same row
+                  const emptyCell = cells.find((c) => !c.querySelector(".template-variable-badge"));
+                  if (emptyCell) {
+                    emptyCell.appendChild(extraBadge);
+                  } else {
+                    // Orphaned/zombie badge exceeding table column count -> remove
+                    extraBadge.remove();
+                  }
+                }
+              }
+            });
+          }
+
+          // Now process each column cell cleanly
+          cells.forEach((cell, cIdx) => {
+            const colNum = cIdx + 1;
+            const headerCell = headerRow?.cells[cIdx];
+            const headerText = (headerCell?.innerText || headerCell?.textContent || "")
+              .replace(/\r?\n/g, " ")
+              .replace(/\s+/g, " ")
+              .trim();
+
+            const generic = isGenericHeader(headerText);
+            const fallbackKey = `cot_${userTableNum}_${colNum}`;
+            const fallbackLabel = `Cột ${userTableNum}.${colNum}`;
+
+            let idealKey = fallbackKey;
+            let idealLabel = fallbackLabel;
+
+            if (!generic) {
+              idealLabel = headerText;
+              idealKey = slugifyHeaderToKey(headerText, fallbackKey);
+            }
+
+            const badge = cell.querySelector(".template-variable-badge") as HTMLElement | null;
+            if (badge) {
+              const fieldId = badge.getAttribute("data-field-id");
+              const oldKey = badge.getAttribute("data-field-key");
+
+              const matched = (fieldId && currentDrafts.find((f) => f.id === fieldId)) ||
+                currentDrafts.find((f) => f.tableIndex === physicalTIdx && f.runIndex === cIdx) ||
+                currentDrafts.find((f) => f.tableIndex === physicalTIdx && f.fieldKey === oldKey);
+
+              if (matched) {
+                // Biến chữ ký / ảnh là trường độc lập, không bao giờ được đổi tên thành cột bảng
+                if (matched.dataType === "IMAGE") {
+                  return;
+                }
+
+                let targetKey = idealKey;
+                let targetLabel = idealLabel;
+
+                const isOldGenericKey = /^cot_?\d+(_\d+)*$/i.test(matched.fieldKey);
+                if (!generic) {
+                  // Existing table with non-generic header: prefer header name, ensuring key uniqueness across other fields
+                  let candidateKey = idealKey;
+                  let counter = 2;
+                  while (currentDrafts.some((f) => f.id !== matched.id && f.fieldKey === candidateKey)) {
+                    candidateKey = `${idealKey}_${counter++}`;
+                  }
+                  targetKey = candidateKey;
+                  targetLabel = idealLabel;
+                } else if (!isOldGenericKey && matched.fieldKey && !matched.fieldKey.startsWith("cot_")) {
+                  // User customized the key with custom non-generic name: keep it
+                  targetKey = matched.fieldKey;
+                  targetLabel = matched.label || idealLabel;
+                } else {
+                  // Generic table column: always strictly sync with userTableNum (e.g. cot_1_1, cot_2_1, cot_3_1)
+                  targetKey = `cot_${userTableNum}_${colNum}`;
+                  targetLabel = `Cột ${userTableNum}.${colNum}`;
+                }
+
+                if (
+                  matched.fieldKey !== targetKey ||
+                  matched.label !== targetLabel ||
+                  matched.tableIndex !== physicalTIdx ||
+                  matched.runIndex !== cIdx
+                ) {
+                  hasChanges = true;
+                  matched.fieldKey = targetKey;
+                  matched.label = targetLabel;
+                  matched.tableIndex = physicalTIdx;
+                  matched.tableRowIndex = 1;
+                  matched.runIndex = cIdx;
+                  fieldsToSave.push({
+                    id: matched.id,
+                    key: targetKey,
+                    label: targetLabel,
+                    dataType: matched.dataType,
+                    tableIndex: physicalTIdx,
+                    runIndex: cIdx,
+                  });
+                }
+                badge.setAttribute("data-field-key", targetKey);
+                badge.removeAttribute("data-line-break");
+                badge.classList.remove("badge-multiline");
+                badge.setAttribute("title", `[${targetKey}] (${targetLabel}) - Nhấp để cấu hình`);
+                badge.innerHTML = buildBadgeInnerHtml(matched);
+              }
+            }
+          });
+        }
+      });
+
+      // Clean up non-user-repeating tables without forcing bordered tables to become borderless
+      allDocTables
+        .filter((t) => !isDataTable(t))
+        .forEach((tbl) => {
+          tbl.removeAttribute("data-user-table");
+          tbl.removeAttribute("data-table-number");
+          if (
+            tbl.classList.contains("docx-table-borderless") ||
+            isSignatureLayoutTable(tbl) ||
+            tbl.style.border.includes("none")
+          ) {
+            tbl.setAttribute("data-borderless", "true");
+          }
+        });
+
+      if (hasChanges) {
+        setDraftFields([...currentDrafts]);
+        if (templateId) {
+          queryClient.setQueryData(["run-fields", templateId], currentDrafts);
+        }
+
+        if (persistToServer && templateId && fieldsToSave.length > 0) {
+          // Pass 1: Temporarily assign unique temporary keys to avoid TEMPLATE_FIELD_OVERLAP in backend
+          for (const item of fieldsToSave) {
+            try {
+              const tempKey = `_tmp_${item.id.replace(/-/g, "").slice(0, 8)}_${Date.now()}`;
+              await formTemplateApi.updateRunField(templateId, item.id, {
+                fieldKey: tempKey,
+                label: item.label,
+                dataType: item.dataType,
+                tableIndex: item.tableIndex,
+                tableRowIndex: 1,
+                runIndex: item.runIndex,
+              });
+            } catch (err) {
+              console.warn("Lỗi cập nhật key tạm thời khi re-index:", err);
+            }
+          }
+
+          // Pass 2: Set final canonical keys
+          for (const item of fieldsToSave) {
+            try {
+              await formTemplateApi.updateRunField(templateId, item.id, {
+                fieldKey: item.key,
+                label: item.label,
+                dataType: item.dataType,
+                tableIndex: item.tableIndex,
+                tableRowIndex: 1,
+                runIndex: item.runIndex,
+              });
+            } catch (err) {
+              console.warn("Lỗi cập nhật key chính thức khi re-index:", err);
+            }
+          }
+          queryClient.invalidateQueries({ queryKey: ["run-fields", templateId] });
+        }
+      }
+    },
+    [templateId, queryClient, setDraftFields]
+  );
+
   const handleInsertCustomTable = async (numRows = 2, numCols = 3) => {
     setShowTableGridPicker(false);
     if (!templateId || !previewRef.current) return;
@@ -934,40 +2019,20 @@ export default function TemplateFieldEditor() {
       targetRange = lastSavedRangeRef.current;
     }
 
-    // 1. Determine user-facing table number (starts at 1 for first custom table, then 2, 3...)
-    const existingCustomContainers = Array.from(
-      previewRef.current.querySelectorAll(".docx-table-container, table.custom-user-table, table[data-user-table]")
-    ).filter((el) => el.classList.contains("docx-table-container") || !el.closest(".docx-table-container"));
-
-    const userTableNumber = existingCustomContainers.length + 1; // Always 1 for first inserted table!
-
-    const existingKeys = new Set(useTemplateEditorStore.getState().draftFields.map((f) => f.fieldKey));
-
-    // 2. Prepare column keys and labels:
-    // - Table headers show standard titles: "Tiêu đề 1", "Tiêu đề 2", "Tiêu đề 3"...
-    // - Data row badges contain variables: "cot_1_1", "cot_1_2"... with labels "Cột 1.1", "Cột 1.2"...
-    const colDefs: { key: string; label: string; headerText: string; tempId: string }[] = [];
+    // Prepare temp IDs for columns
+    const colTempDefs: { tempId: string; headerText: string }[] = [];
     for (let c = 0; c < numCols; c++) {
       const colNum = c + 1;
-      const headerText = `Tiêu đề ${colNum}`;
-      const colLabel = `Cột ${userTableNumber}.${colNum}`;
-      let colKey = `cot_${userTableNumber}_${colNum}`;
-      if (existingKeys.has(colKey)) {
-        colKey = `bang_${userTableNumber}_cot_${colNum}`;
-      }
-      existingKeys.add(colKey);
-      colDefs.push({
-        key: colKey,
-        label: colLabel,
-        headerText,
+      colTempDefs.push({
         tempId: `col_temp_${Date.now()}_${c}`,
+        headerText: `Cột ${colNum}`,
       });
     }
 
-    // 3. Build HTML table with auto-fitted column widths and FULL borders (Times New Roman 13pt)
+    // Build HTML table with auto-fitted column widths and FULL borders (Times New Roman 13pt)
     const colWidthPct = (100 / numCols).toFixed(2);
     let thCells = "";
-    colDefs.forEach((col, idx) => {
+    colTempDefs.forEach((col, idx) => {
       thCells += `<th class="border border-black font-bold bg-gray-100 text-center" style="width: ${colWidthPct}%; min-width: 36px; max-width: ${colWidthPct}%; padding: 6px 4px; font-family: 'Times New Roman', serif; font-size: 13pt; font-weight: bold; text-align: center; border: 1px solid #000000; word-break: break-word; overflow-wrap: break-word;" contenteditable="true" data-col-idx="${idx}">${col.headerText}</th>`;
     });
 
@@ -975,32 +2040,19 @@ export default function TemplateFieldEditor() {
     let bodyRows = "";
     for (let r = 0; r < dataRowCount; r++) {
       let tdCells = "";
-      colDefs.forEach((col, cIdx) => {
+      colTempDefs.forEach((col, cIdx) => {
         if (r === 0) {
-          const fakeField: TemplateFieldResponse = {
-            id: col.tempId,
-            fieldKey: col.key,
-            label: col.label,
-            dataType: "TEXT",
-            paragraphIndex: -1,
-            runIndex: 0,
-            startOffset: 0,
-            endOffset: 0,
-            tableIndex: 0,
-            tableRowIndex: 1,
-          };
-          tdCells += `<td class="border border-black bg-white text-center align-middle" style="width: ${colWidthPct}%; min-width: 36px; max-width: ${colWidthPct}%; padding: 6px 4px; font-family: 'Times New Roman', serif; font-size: 13pt; border: 1px solid #000000; word-break: break-word; overflow-wrap: break-word;" contenteditable="true" data-col-idx="${cIdx}"><span class="${getBadgeClassName(fakeField, false)}" data-field-id="${col.tempId}" data-field-key="${col.key}" contenteditable="false" title="[${col.key}] (${col.label}) - Nhấp để cấu hình kiểu dữ liệu">${buildBadgeInnerHtml(fakeField)}</span></td>`;
+          tdCells += `<td class="border border-black bg-white text-center align-middle" style="width: ${colWidthPct}%; min-width: 36px; max-width: ${colWidthPct}%; padding: 6px 4px; font-family: 'Times New Roman', serif; font-size: 13pt; border: 1px solid #000000; word-break: break-word; overflow-wrap: break-word;" contenteditable="true" data-col-idx="${cIdx}"><span class="template-variable-badge inline-flex items-center gap-1 bg-blue-50 text-blue-900 border border-blue-200 font-semibold rounded px-1.5 py-0.5 text-xs select-none" data-field-id="${col.tempId}" contenteditable="false">Khởi tạo biến...</span></td>`;
         } else {
           tdCells += `<td class="border border-black bg-white text-center align-middle" style="width: ${colWidthPct}%; min-width: 36px; max-width: ${colWidthPct}%; padding: 6px 4px; font-family: 'Times New Roman', serif; font-size: 13pt; border: 1px solid #000000;" contenteditable="true" data-col-idx="${cIdx}">&nbsp;</td>`;
         }
       });
-      bodyRows += `<tr data-row="${r + 1}" class="prototype-row">${tdCells}</tr>`;
+      bodyRows += `<tr data-row="${r + 1}" class="${r === 0 ? "prototype-row" : ""}">${tdCells}</tr>`;
     }
 
     const tableEl = document.createElement("table");
     tableEl.className = "docx-table w-full border-collapse border border-black table-fixed custom-user-table my-3";
-    tableEl.setAttribute("data-user-table", String(userTableNumber));
-    tableEl.setAttribute("data-table-number", String(userTableNumber));
+    tableEl.setAttribute("data-is-inserted", "true");
     tableEl.style.cssText = "width: 100%; table-layout: fixed; border-collapse: collapse; border: 1px solid #000000; font-family: 'Times New Roman', serif; font-size: 13pt; word-wrap: break-word; overflow-wrap: break-word; margin: 12px auto;";
     tableEl.innerHTML = `
       <thead><tr data-row="0" class="bg-gray-100 font-semibold" style="font-family: 'Times New Roman', serif; font-size: 13pt;">${thCells}</tr></thead>
@@ -1011,7 +2063,7 @@ export default function TemplateFieldEditor() {
     spacerP.className = "docx-para";
     spacerP.innerHTML = "&nbsp;";
 
-    // 4. Insert table into DOM at target cursor position
+    // Insert table into DOM at target cursor position
     if (targetRange && previewRef.current.contains(targetRange.commonAncestorContainer)) {
       const containerNode = targetRange.startContainer;
       const containingBlock = containerNode instanceof Element
@@ -1040,64 +2092,102 @@ export default function TemplateFieldEditor() {
     // Scroll to the inserted table immediately
     tableEl.scrollIntoView({ behavior: "smooth", block: "center" });
 
-    // 5. Calculate physical table index in document for backend storage
+    // Step 1: Pre-calculate table positions and user table numbers in DOM order
+    await syncAndReindexAllTablesAndColumns(false);
+
+    // Read real user-facing table number determined by its physical DOM position!
+    const userTableNumber = parseInt(tableEl.getAttribute("data-user-table") || "1", 10);
     const allTables = Array.from(previewRef.current.querySelectorAll("table")) as HTMLTableElement[];
     const tIdx = allTables.indexOf(tableEl);
     const rowIdx = 1;
 
-    // 6. Save variables to server and map real IDs to the badges in the table
+    // Step 2: Automatically initialize variables for all columns in this new table
+    const currentDrafts = [...useTemplateEditorStore.getState().draftFields];
+    const usedKeys = new Set(currentDrafts.map((f) => f.fieldKey));
     const createdFields: TemplateFieldResponse[] = [];
-    for (let c = 0; c < colDefs.length; c++) {
-      const col = colDefs[c];
+    const toastId = toast.loading(`Đang chèn Bảng ${userTableNumber} và tự động khởi tạo sẵn các biến cột...`);
+
+    for (let c = 0; c < colTempDefs.length; c++) {
+      const col = colTempDefs[c];
+      const colNum = c + 1;
+      const baseKey = `cot_${userTableNumber}_${colNum}`;
+      let colKey = baseKey;
+      let counter = 2;
+      while (usedKeys.has(colKey) || currentDrafts.some((f) => f.fieldKey === colKey)) {
+        colKey = `${baseKey}_${counter++}`;
+      }
+      usedKeys.add(colKey);
+      const colLabel = `Cột ${userTableNumber}.${colNum}`;
+
       try {
         const res = await formTemplateApi.saveRunField(templateId, {
-          fieldKey: col.key,
-          label: col.label,
+          fieldKey: colKey,
+          label: colLabel,
           dataType: "TEXT",
           tableIndex: tIdx >= 0 ? tIdx : 0,
           tableRowIndex: rowIdx,
+          runIndex: c,
         });
         const saved = res.data.result;
         createdFields.push(saved);
+        currentDrafts.push(saved);
         addDraftField(saved);
 
-        // Update badge attributes in DOM with real saved ID
         const badge = (
           tableEl.querySelector(`[data-field-id="${col.tempId}"]`) ||
-          tableEl.querySelector(`[data-field-key="${col.key}"]`) ||
-          previewRef.current.querySelector(`[data-field-id="${col.tempId}"]`) ||
-          previewRef.current.querySelector(`[data-field-key="${col.key}"]`)
+          previewRef.current.querySelector(`[data-field-id="${col.tempId}"]`)
         ) as HTMLElement | null;
 
         if (badge) {
           badge.setAttribute("data-field-id", saved.id);
           badge.setAttribute("data-field-key", saved.fieldKey);
           badge.className = getBadgeClassName(saved, false);
+          badge.setAttribute("title", `[${saved.fieldKey}] (${saved.label}) - Nhấp để cấu hình`);
           badge.innerHTML = buildBadgeInnerHtml(saved);
+        } else {
+          const cell = tableEl.rows[1]?.cells[c];
+          if (cell) {
+            cell.innerHTML = `<span class="${getBadgeClassName(saved, false)}" data-field-id="${saved.id}" data-field-key="${saved.fieldKey}" contenteditable="false" title="[${saved.fieldKey}] (${saved.label}) - Nhấp để cấu hình">${buildBadgeInnerHtml(saved)}</span>`;
+          }
         }
       } catch (err) {
-        console.warn("Error creating column variable:", err);
+        console.warn("Lỗi khởi tạo biến cột cho bảng:", err);
       }
+    }
+
+    toast.dismiss(toastId);
+
+    // Sync state to zustand store and React Query cache immediately
+    setDraftFields([...currentDrafts]);
+    queryClient.setQueryData<TemplateFieldResponse[]>(
+      ["run-fields", templateId],
+      currentDrafts
+    );
+
+    // Step 3: Run comprehensive re-indexing to ensure all existing tables below are re-synchronized
+    await syncAndReindexAllTablesAndColumns(true);
+    queryClient.invalidateQueries({ queryKey: ["run-fields", templateId] });
+
+    // Step 4: Persist Word HTML immediately so newly created table and variable badges are saved
+    try {
+      const cleanHtml = getCleanWordHtml();
+      await formTemplateApi.saveWordContent(templateId, cleanHtml);
+    } catch (saveErr) {
+      console.warn("Lưu nội dung Word sau khi chèn bảng:", saveErr);
     }
 
     if (createdFields.length > 0) {
       setActiveFieldId(createdFields[0].id);
       setIsSidebarCollapsed(false);
       setSelectedTableFilter(userTableNumber);
-      queryClient.setQueryData<TemplateFieldResponse[]>(
-        ["run-fields", templateId],
-        (old) => (old ? [...old.filter((f) => !createdFields.some((c) => c.id === f.id)), ...createdFields] : createdFields)
-      );
-      queryClient.invalidateQueries({ queryKey: ["run-fields", templateId] });
       toast.success(
-        `Đã chèn Bảng ${userTableNumber} (${numCols} cột x ${numRows} dòng) với các biến [${createdFields.map((f) => f.fieldKey).join(", ")}]!`
+        `Đã chèn Bảng ${userTableNumber} (${numCols} cột x ${numRows} dòng) và tạo sẵn ${createdFields.length} biến cột!`
       );
     } else {
       toast.success(`Đã chèn Bảng ${userTableNumber} (${numCols} cột x ${numRows} dòng)!`);
     }
 
     updateDocStats();
-    triggerDebouncedAutoSave();
   };
 
   const handleContextMenu = (e: React.MouseEvent) => {
@@ -1111,14 +2201,17 @@ export default function TemplateFieldEditor() {
     const sel = window.getSelection();
     const selText = sel?.toString().trim() || "";
 
-    const menuWidth = 280;
-    const menuHeight = 360;
+    const menuWidth = 320;
+    const menuHeight = 520;
     const x = Math.min(e.clientX, window.innerWidth - menuWidth - 20);
     const y = Math.min(e.clientY, window.innerHeight - menuHeight - 20);
 
     if (badge) {
       const fieldId = badge.getAttribute("data-field-id");
       const fieldKey = badge.getAttribute("data-field-key");
+      const parentCell = badge.closest("td, th") as HTMLTableCellElement | null;
+      const parentRow = parentCell?.closest("tr") as HTMLTableRowElement | null;
+      const parentTable = parentCell?.closest("table") as HTMLTableElement | null;
       setContextMenu({
         isOpen: true,
         x,
@@ -1127,6 +2220,9 @@ export default function TemplateFieldEditor() {
         targetElement: badge,
         fieldId,
         fieldKey,
+        cellEl: parentCell,
+        rowEl: parentRow,
+        tableEl: parentTable,
       });
       return;
     }
@@ -1169,24 +2265,45 @@ export default function TemplateFieldEditor() {
     });
   };
 
-  const handleInsertTableRowContext = (cell?: HTMLTableCellElement | null, position: "ABOVE" | "BELOW" = "BELOW") => {
+  const deleteFieldCleanly = useCallback(
+    async (fid: string) => {
+      if (!templateId || !fid) return;
+      removeDraftField(fid);
+      if (activeFieldIdRef.current === fid) {
+        setActiveFieldId(null);
+      }
+      previewRef.current?.querySelector(`[data-field-id="${fid}"]`)?.remove();
+      queryClient.setQueryData<TemplateFieldResponse[]>(
+        ["run-fields", templateId],
+        (old) => (old ? old.filter((f) => f.id !== fid) : [])
+      );
+      try {
+        await formTemplateApi.deleteRunField(templateId, fid);
+      } catch (err) {
+        console.warn("Lỗi khi xóa field từ server:", fid, err);
+      }
+      queryClient.invalidateQueries({ queryKey: ["run-fields", templateId] });
+      queryClient.invalidateQueries({ queryKey: ["preview-runs", templateId] });
+    },
+    [templateId, removeDraftField, setActiveFieldId, queryClient]
+  );
+
+  const handleInsertTableRowContext = async (cell?: HTMLTableCellElement | null, position: "ABOVE" | "BELOW" = "BELOW") => {
     const targetCell = cell || contextMenu?.cellEl;
     const tr = targetCell?.closest("tr");
-    if (!tr || !tr.parentElement) {
+    const table = tr?.closest("table");
+    if (!tr || !table || !tr.parentElement) {
       toast.info("Vui lòng nhấp vào một ô trong bảng");
       return;
     }
     const newTr = tr.cloneNode(true) as HTMLTableRowElement;
-    Array.from(newTr.querySelectorAll("td, th")).forEach((c, idx) => {
-      const span = c.querySelector(".template-variable-badge");
-      if (span) {
-        const rand = Math.floor(100 + Math.random() * 900);
-        const newKey = `bien_dong_${rand}_c${idx + 1}`;
-        span.setAttribute("data-field-key", newKey);
-        span.textContent = `[${newKey}]`;
-      } else {
-        c.textContent = "Dòng mới";
-      }
+    Array.from(newTr.querySelectorAll("td, th")).forEach((c) => {
+      const badges = c.querySelectorAll(".template-variable-badge, [data-field-id]");
+      badges.forEach((b) => b.remove());
+      c.innerHTML = "&nbsp;";
+      (c as HTMLElement).contentEditable = "true";
+      c.removeAttribute("data-field-id");
+      c.removeAttribute("data-field-key");
     });
 
     if (position === "ABOVE") {
@@ -1196,6 +2313,18 @@ export default function TemplateFieldEditor() {
       tr.parentElement.insertBefore(newTr, tr.nextSibling);
       toast.success("Đã thêm 1 dòng xuống dưới");
     }
+
+    Array.from(table.rows).forEach((row, rIdx) => {
+      row.setAttribute("data-row", String(rIdx));
+      Array.from(row.cells).forEach((c, cIdx) => {
+        c.setAttribute("data-row", String(rIdx));
+        c.setAttribute("data-cell", String(cIdx));
+      });
+    });
+
+    await syncAndReindexAllTablesAndColumns(true);
+    await syncDomParagraphsAndFieldPositions(true);
+
     updateDocStats();
     triggerDebouncedAutoSave();
   };
@@ -1261,9 +2390,11 @@ export default function TemplateFieldEditor() {
       }
     });
 
-    // Re-adjust all cell widths in table to fit Word page
-    Array.from(table.rows).forEach((row) => {
-      Array.from(row.cells).forEach((c) => {
+    Array.from(table.rows).forEach((row, rIdx) => {
+      row.setAttribute("data-row", String(rIdx));
+      Array.from(row.cells).forEach((c, cIdx) => {
+        c.setAttribute("data-row", String(rIdx));
+        c.setAttribute("data-cell", String(cIdx));
         c.style.width = `${newColWidthPct}%`;
         c.style.maxWidth = `${newColWidthPct}%`;
       });
@@ -1273,66 +2404,580 @@ export default function TemplateFieldEditor() {
       setActiveFieldId(savedField.id);
       setIsSidebarCollapsed(false);
     }
+
+    await syncAndReindexAllTablesAndColumns(true);
+    await syncDomParagraphsAndFieldPositions(true);
+
     toast.success(`Đã thêm cột mới bên ${position === "LEFT" ? "trái" : "phải"} kèm biến [${newKey}]!`);
     updateDocStats();
     triggerDebouncedAutoSave();
   };
 
-  const handleDeleteTableRowContext = (cell?: HTMLTableCellElement | null) => {
+  const handleDeleteTableRowContext = async (cell?: HTMLTableCellElement | null) => {
     const targetCell = cell || contextMenu?.cellEl;
     const tr = targetCell?.closest("tr");
-    if (tr && tr.parentElement && tr.parentElement.children.length > 1) {
-      tr.remove();
-      toast.success("Đã xóa dòng khỏi bảng");
-      updateDocStats();
-      triggerDebouncedAutoSave();
-    } else if (tr) {
-      toast.warning("Bảng cần có ít nhất 1 dòng");
+    const table = tr?.closest("table");
+    if (!tr || !table || !tr.parentElement) {
+      toast.info("Vui lòng nhấp vào một ô trong dòng cần xóa");
+      return;
     }
+
+    if (table.rows.length <= 1) {
+      toast.warning("Bảng cần có ít nhất 1 dòng, không thể xóa dòng cuối cùng");
+      return;
+    }
+
+    const badgesInRow = Array.from(tr.querySelectorAll(".template-variable-badge, [data-field-id]")) as HTMLElement[];
+    const fieldIdsToDelete: string[] = [];
+    badgesInRow.forEach((b) => {
+      const fid = b.getAttribute("data-field-id");
+      if (fid && !fieldIdsToDelete.includes(fid)) {
+        fieldIdsToDelete.push(fid);
+      }
+    });
+
+    for (const fid of fieldIdsToDelete) {
+      await deleteFieldCleanly(fid);
+    }
+
+    tr.remove();
+
+    Array.from(table.rows).forEach((row, rIdx) => {
+      row.setAttribute("data-row", String(rIdx));
+      Array.from(row.cells).forEach((c, cIdx) => {
+        c.setAttribute("data-row", String(rIdx));
+        c.setAttribute("data-cell", String(cIdx));
+      });
+    });
+
+    await syncAndReindexAllTablesAndColumns(true);
+    await syncDomParagraphsAndFieldPositions(true);
+
+    updateDocStats();
+    triggerDebouncedAutoSave();
+
+    const countMsg = fieldIdsToDelete.length > 0 ? ` (đã hủy ${fieldIdsToDelete.length} biến liên kết)` : "";
+    toast.success(`Đã xóa 1 dòng khỏi bảng${countMsg}`);
   };
 
-  const handleDeleteTableColContext = (cell?: HTMLTableCellElement | null) => {
+  const handleDeleteTableColContext = async (cell?: HTMLTableCellElement | null) => {
     const targetCell = cell || contextMenu?.cellEl;
     const table = targetCell?.closest("table");
-    if (table && targetCell && table.rows[0]?.cells.length > 1) {
-      const colIdx = targetCell.cellIndex;
-      // Also delete the variable registered for this column if present
-      const badgeInCol = table.rows[1]?.cells[colIdx]?.querySelector(".template-variable-badge");
-      const fid = badgeInCol?.getAttribute("data-field-id");
-      if (fid) {
-        deleteMutation.mutate(fid);
+    if (!table || !targetCell) {
+      toast.info("Vui lòng nhấp vào một ô trong cột cần xóa");
+      return;
+    }
+
+    const currentTotalCols = table.rows[0]?.cells.length || 0;
+    if (currentTotalCols <= 1) {
+      toast.warning("Bảng cần có ít nhất 1 cột, không thể xóa cột cuối cùng");
+      return;
+    }
+
+    const colIdx = targetCell.cellIndex;
+    const allDocTables = previewRef.current ? Array.from(previewRef.current.querySelectorAll("table")) : [];
+    const physicalTIdx = allDocTables.indexOf(table);
+
+    const fieldIdsToDelete: string[] = [];
+    Array.from(table.rows).forEach((row) => {
+      const cellInCol = row.cells[colIdx];
+      if (cellInCol) {
+        const badges = Array.from(cellInCol.querySelectorAll(".template-variable-badge, [data-field-id]")) as HTMLElement[];
+        badges.forEach((b) => {
+          const fid = b.getAttribute("data-field-id");
+          if (fid && !fieldIdsToDelete.includes(fid)) {
+            fieldIdsToDelete.push(fid);
+          }
+        });
       }
-      Array.from(table.rows).forEach((row) => {
-        if (row.cells[colIdx]) {
-          row.deleteCell(colIdx);
+    });
+
+    const currentDrafts = useTemplateEditorStore.getState().draftFields;
+    const tableField = currentDrafts.find((f) => f.tableIndex === physicalTIdx && f.dataType === "TABLE");
+    if (tableField && tableField.tableColumns) {
+      try {
+        const parsed = JSON.parse(tableField.tableColumns);
+        if (Array.isArray(parsed)) {
+          const updatedCols = parsed.filter((_, idx) => idx !== colIdx);
+          const newColsJson = JSON.stringify(updatedCols);
+          const updatedField = { ...tableField, tableColumns: newColsJson };
+          updateDraftField(updatedField);
+          if (activeFieldId === tableField.id) {
+            setEditTableColumns(updatedCols);
+          }
+          if (templateId) {
+            await formTemplateApi.updateRunField(templateId, tableField.id, {
+              fieldKey: tableField.fieldKey,
+              label: tableField.label,
+              dataType: "TABLE",
+              tableColumns: newColsJson,
+              tableIndex: tableField.tableIndex,
+              tableRowIndex: tableField.tableRowIndex,
+              runIndex: tableField.runIndex,
+              paragraphIndex: tableField.paragraphIndex,
+            }).catch(console.warn);
+          }
         }
-      });
-      toast.success("Đã xóa cột và biến tương ứng khỏi bảng");
-      updateDocStats();
-      triggerDebouncedAutoSave();
-    } else if (table) {
-      toast.warning("Bảng cần có ít nhất 1 cột");
+      } catch (err) {
+        console.warn("Lỗi đồng bộ cấu hình cột bảng động:", err);
+      }
     }
+
+    for (const fid of fieldIdsToDelete) {
+      await deleteFieldCleanly(fid);
+    }
+
+    Array.from(table.rows).forEach((row) => {
+      if (row.cells[colIdx]) {
+        row.deleteCell(colIdx);
+      }
+    });
+
+    const remainingCols = table.rows[0]?.cells.length || 0;
+    if (remainingCols > 0) {
+      const newColWidthPct = (100 / remainingCols).toFixed(2);
+      Array.from(table.rows).forEach((row, rIdx) => {
+        row.setAttribute("data-row", String(rIdx));
+        Array.from(row.cells).forEach((c, cIdx) => {
+          c.setAttribute("data-row", String(rIdx));
+          c.setAttribute("data-cell", String(cIdx));
+          c.style.width = `${newColWidthPct}%`;
+          c.style.maxWidth = `${newColWidthPct}%`;
+        });
+      });
+    }
+
+    await syncAndReindexAllTablesAndColumns(true);
+    await syncDomParagraphsAndFieldPositions(true);
+
+    updateDocStats();
+    triggerDebouncedAutoSave();
+
+    const countMsg = fieldIdsToDelete.length > 0 ? ` (đã hủy ${fieldIdsToDelete.length} biến trong cột)` : "";
+    toast.success(`Đã xóa cột ${colIdx + 1} khỏi bảng${countMsg}`);
   };
 
-  const handleDeleteWholeTableContext = (table?: HTMLTableElement | null) => {
+  const handleDeleteWholeTableContext = async (table?: HTMLTableElement | null) => {
     const tbl = table || contextMenu?.tableEl;
-    if (tbl) {
-      const badges = tbl.querySelectorAll(".template-variable-badge");
-      badges.forEach((b) => {
-        const fid = b.getAttribute("data-field-id");
-        if (fid) {
-          deleteMutation.mutate(fid);
+    if (!tbl) {
+      toast.info("Không tìm thấy bảng cần xóa");
+      return;
+    }
+
+    const allDocTables = previewRef.current ? Array.from(previewRef.current.querySelectorAll("table")) : [];
+    const physicalTIdx = allDocTables.indexOf(tbl);
+
+    const badges = Array.from(tbl.querySelectorAll(".template-variable-badge, [data-field-id]")) as HTMLElement[];
+    const fieldIdsToDelete: string[] = [];
+    badges.forEach((b) => {
+      const fid = b.getAttribute("data-field-id");
+      if (fid && !fieldIdsToDelete.includes(fid)) {
+        fieldIdsToDelete.push(fid);
+      }
+    });
+
+    if (physicalTIdx >= 0) {
+      const currentDrafts = useTemplateEditorStore.getState().draftFields;
+      currentDrafts.forEach((f) => {
+        if (f.tableIndex === physicalTIdx && !fieldIdsToDelete.includes(f.id)) {
+          fieldIdsToDelete.push(f.id);
         }
       });
+    }
+
+    for (const fid of fieldIdsToDelete) {
+      await deleteFieldCleanly(fid);
+    }
+
+    const container = tbl.closest(".docx-table-container");
+    if (container) {
+      container.remove();
+    } else {
       tbl.remove();
-      toast.success("Đã xóa toàn bộ bảng và các biến trong bảng");
+    }
+
+    await syncAndReindexAllTablesAndColumns(true);
+    await syncDomParagraphsAndFieldPositions(true);
+
+    updateDocStats();
+    triggerDebouncedAutoSave();
+
+    const countMsg = fieldIdsToDelete.length > 0 ? ` (đã hủy ${fieldIdsToDelete.length} biến liên kết)` : "";
+    toast.success(`Đã xóa toàn bộ bảng${countMsg}`);
+  };
+
+  const handleClearCellContentContext = async (cell?: HTMLTableCellElement | null) => {
+    const targetCell = cell || contextMenu?.cellEl;
+    if (!targetCell) {
+      toast.info("Vui lòng nhấp vào ô cần xóa nội dung");
+      return;
+    }
+
+    const badges = Array.from(targetCell.querySelectorAll(".template-variable-badge, [data-field-id]")) as HTMLElement[];
+    for (const b of badges) {
+      const fid = b.getAttribute("data-field-id");
+      if (fid) {
+        await deleteFieldCleanly(fid);
+      }
+    }
+
+    targetCell.innerHTML = "&nbsp;";
+    await syncDomParagraphsAndFieldPositions(true);
+    updateDocStats();
+    triggerDebouncedAutoSave();
+    toast.success("Đã xóa trắng nội dung ô và hủy liên kết biến");
+  };
+
+  const handleMergeCellRightContext = async (cell?: HTMLTableCellElement | null) => {
+    const targetCell = cell || contextMenu?.cellEl;
+    if (!targetCell) {
+      toast.info("Vui lòng nhấp vào một ô trong bảng");
+      return;
+    }
+    const nextCell = targetCell.nextElementSibling as HTMLTableCellElement | null;
+    if (!nextCell) {
+      toast.warning("Không có ô nào ở bên phải để gộp");
+      return;
+    }
+
+    const targetHtml = targetCell.innerHTML.trim();
+    const nextHtml = nextCell.innerHTML.trim();
+    if (nextHtml && nextHtml !== "&nbsp;" && nextHtml !== "<br>") {
+      if (targetHtml && targetHtml !== "&nbsp;" && targetHtml !== "<br>") {
+        targetCell.innerHTML = `${targetHtml} ${nextHtml}`;
+      } else {
+        targetCell.innerHTML = nextHtml;
+      }
+    }
+
+    const targetSpan = targetCell.colSpan || 1;
+    const nextSpan = nextCell.colSpan || 1;
+    targetCell.colSpan = targetSpan + nextSpan;
+
+    const targetW = parseFloat(targetCell.style.width || "0");
+    const nextW = parseFloat(nextCell.style.width || "0");
+    if (targetW > 0 && nextW > 0) {
+      const combinedW = (targetW + nextW).toFixed(2);
+      targetCell.style.width = `${combinedW}%`;
+      targetCell.style.maxWidth = `${combinedW}%`;
+    }
+
+    nextCell.remove();
+
+    await syncDomParagraphsAndFieldPositions(true);
+    updateDocStats();
+    triggerDebouncedAutoSave();
+    toast.success(`Đã gộp ô sang phải (Độ rộng: ${targetCell.colSpan} cột)`);
+  };
+
+  const handleMergeCellDownContext = async (cell?: HTMLTableCellElement | null) => {
+    const targetCell = cell || contextMenu?.cellEl;
+    const tr = targetCell?.closest("tr");
+    const table = tr?.closest("table");
+    if (!targetCell || !tr || !table) {
+      toast.info("Vui lòng nhấp vào một ô trong bảng");
+      return;
+    }
+
+    const nextTr = tr.nextElementSibling as HTMLTableRowElement | null;
+    if (!nextTr) {
+      toast.warning("Không có hàng nào bên dưới để gộp");
+      return;
+    }
+
+    const colIdx = targetCell.cellIndex;
+    const cellBelow = nextTr.cells[colIdx];
+    if (!cellBelow) {
+      toast.warning("Không tìm thấy ô tương ứng ở hàng bên dưới");
+      return;
+    }
+
+    const targetHtml = targetCell.innerHTML.trim();
+    const belowHtml = cellBelow.innerHTML.trim();
+    if (belowHtml && belowHtml !== "&nbsp;" && belowHtml !== "<br>") {
+      if (targetHtml && targetHtml !== "&nbsp;" && targetHtml !== "<br>") {
+        targetCell.innerHTML = `${targetHtml}<br/>${belowHtml}`;
+      } else {
+        targetCell.innerHTML = belowHtml;
+      }
+    }
+
+    const targetRowSpan = targetCell.rowSpan || 1;
+    const belowRowSpan = cellBelow.rowSpan || 1;
+    targetCell.rowSpan = targetRowSpan + belowRowSpan;
+
+    cellBelow.remove();
+
+    await syncDomParagraphsAndFieldPositions(true);
+    updateDocStats();
+    triggerDebouncedAutoSave();
+    toast.success(`Đã gộp ô xuống dưới (Độ cao: ${targetCell.rowSpan} dòng)`);
+  };
+
+  const handleSplitCellContext = async (cell?: HTMLTableCellElement | null) => {
+    const targetCell = cell || contextMenu?.cellEl;
+    if (!targetCell) {
+      toast.info("Vui lòng nhấp vào một ô trong bảng");
+      return;
+    }
+
+    const colSpan = targetCell.colSpan || 1;
+    const rowSpan = targetCell.rowSpan || 1;
+
+    if (colSpan <= 1 && rowSpan <= 1) {
+      toast.info("Ô này chưa bị gộp, không cần tách");
+      return;
+    }
+
+    const table = targetCell.closest("table");
+
+    if (colSpan > 1) {
+      for (let i = 1; i < colSpan; i++) {
+        const newCell = document.createElement("td");
+        newCell.className = targetCell.className;
+        newCell.style.cssText = targetCell.style.cssText;
+        newCell.style.width = "";
+        newCell.style.maxWidth = "";
+        newCell.contentEditable = "true";
+        newCell.innerHTML = "&nbsp;";
+        targetCell.parentElement?.insertBefore(newCell, targetCell.nextSibling);
+      }
+      targetCell.colSpan = 1;
+    }
+
+    if (rowSpan > 1) {
+      targetCell.rowSpan = 1;
+      const tr = targetCell.closest("tr");
+      let currTr = tr?.nextElementSibling as HTMLTableRowElement | null;
+      for (let r = 1; r < rowSpan && currTr; r++) {
+        const newCell = currTr.insertCell(Math.min(targetCell.cellIndex, currTr.cells.length));
+        newCell.className = targetCell.className;
+        newCell.style.cssText = targetCell.style.cssText;
+        newCell.style.width = "";
+        newCell.style.maxWidth = "";
+        newCell.contentEditable = "true";
+        newCell.innerHTML = "&nbsp;";
+        currTr = currTr.nextElementSibling as HTMLTableRowElement | null;
+      }
+    }
+
+    if (table) {
+      handleDistributeTableColsEvenly(table);
+    }
+
+    await syncDomParagraphsAndFieldPositions(true);
+    updateDocStats();
+    triggerDebouncedAutoSave();
+    toast.success("Đã tách ô về kích thước chuẩn");
+  };
+
+  const handleSetCellTextAlign = (align: "left" | "center" | "right" | "justify", cell?: HTMLTableCellElement | null) => {
+    const targetCell = cell || contextMenu?.cellEl;
+    if (!targetCell) return;
+    targetCell.style.textAlign = align;
+    Array.from(targetCell.querySelectorAll("p, .docx-para")).forEach((p) => {
+      (p as HTMLElement).style.textAlign = align;
+    });
+    triggerDebouncedAutoSave();
+    toast.success(`Đã căn ${align === "left" ? "trái" : align === "center" ? "giữa" : align === "right" ? "phải" : "đều"} cho ô`);
+  };
+
+  const handleSetCellVerticalAlign = (vAlign: "top" | "middle" | "bottom", cell?: HTMLTableCellElement | null) => {
+    const targetCell = cell || contextMenu?.cellEl;
+    if (!targetCell) return;
+    targetCell.style.verticalAlign = vAlign;
+    triggerDebouncedAutoSave();
+    toast.success(`Đã căn dọc ${vAlign === "top" ? "đỉnh" : vAlign === "middle" ? "giữa" : "đáy"} cho ô`);
+  };
+
+  const handleSetCellBgColor = (color: string, cell?: HTMLTableCellElement | null) => {
+    const targetCell = cell || contextMenu?.cellEl;
+    if (!targetCell) return;
+    targetCell.style.backgroundColor = color;
+    triggerDebouncedAutoSave();
+    toast.success("Đã đổi màu nền ô");
+  };
+
+  const handleDistributeTableColsEvenly = (table?: HTMLTableElement | null) => {
+    const tbl = table || contextMenu?.tableEl;
+    if (!tbl) return;
+    const numCols = tbl.rows[0]?.cells.length || 0;
+    if (numCols > 0) {
+      const pct = (100 / numCols).toFixed(2) + "%";
+      Array.from(tbl.rows).forEach((row) => {
+        Array.from(row.cells).forEach((c) => {
+          c.style.width = pct;
+          c.style.maxWidth = pct;
+        });
+      });
+      triggerDebouncedAutoSave();
+      toast.success(`Đã chia đều độ rộng cho ${numCols} cột`);
+    }
+  };
+
+  const handleToggleCellBottomBorder = (cell?: HTMLTableCellElement | null) => {
+    const targetCell = cell || lastActiveCellRef.current || (contextMenu?.cellEl ?? null);
+    if (!targetCell) {
+      toast.info("Vui lòng nhấp vào một ô trong bảng để chỉnh viền");
+      return;
+    }
+    const currentBottom = targetCell.style.borderBottom || "";
+    const hasBottom = currentBottom && !currentBottom.includes("none") && !currentBottom.includes("0px");
+    if (hasBottom) {
+      targetCell.style.borderBottom = "none";
+      toast.success("Đã xóa gạch viền dưới của ô");
+    } else {
+      targetCell.style.borderBottom = "1.5pt solid #000000";
+      toast.success("Đã thêm gạch viền dưới ô (Bottom border)");
+    }
+    triggerDebouncedAutoSave();
+  };
+
+  const handleToggleCellAllBorders = (cell?: HTMLTableCellElement | null) => {
+    const targetCell = cell || lastActiveCellRef.current || (contextMenu?.cellEl ?? null);
+    if (!targetCell) {
+      toast.info("Vui lòng nhấp vào một ô trong bảng để chỉnh viền");
+      return;
+    }
+    const currentBorder = targetCell.style.border || "";
+    const hasBorder = currentBorder && !currentBorder.includes("none") && !currentBorder.includes("0px");
+    if (hasBorder) {
+      targetCell.style.border = "none";
+      toast.success("Đã xóa toàn bộ viền ô");
+    } else {
+      targetCell.style.border = "1px solid #000000";
+      toast.success("Đã đóng khung viền cho ô này");
+    }
+    triggerDebouncedAutoSave();
+  };
+
+  const handleClearCellBorder = (cell?: HTMLTableCellElement | null) => {
+    const targetCell = cell || lastActiveCellRef.current || (contextMenu?.cellEl ?? null);
+    if (!targetCell) return;
+    targetCell.style.border = "none";
+    triggerDebouncedAutoSave();
+    toast.success("Đã xóa viền cho ô này");
+  };
+
+  const handleToggleTableFullBorder = (table?: HTMLTableElement | null, enable: boolean = true) => {
+    const tbl = table || contextMenu?.tableEl;
+    if (!tbl) return;
+    if (enable) {
+      tbl.classList.remove("docx-table-borderless");
+      tbl.classList.add("docx-table-bordered");
+      tbl.removeAttribute("data-borderless");
+      tbl.style.borderCollapse = "collapse";
+      tbl.style.border = "1px solid #000000";
+      Array.from(tbl.rows).forEach((r) =>
+        Array.from(r.cells).forEach((c) => {
+          c.style.border = "1px solid #000000";
+        })
+      );
+      toast.success("Đã bật toàn bộ khung viền bảng");
+    } else {
+      tbl.classList.remove("docx-table-bordered");
+      tbl.classList.add("docx-table-borderless");
+      tbl.setAttribute("data-borderless", "true");
+      tbl.style.border = "none";
+      Array.from(tbl.rows).forEach((r) =>
+        Array.from(r.cells).forEach((c) => {
+          c.style.border = "none";
+        })
+      );
+      toast.success("Đã ẩn toàn bộ viền bảng");
+    }
+    triggerDebouncedAutoSave();
+  };
+
+  const handleSelectWrapMode = async (
+    wrapMode: WordWrapMode,
+    targetType: "IMAGE_BADGE" | "IMG_ELEMENT",
+    fieldId?: string,
+    imgEl?: HTMLImageElement | null
+  ) => {
+    if (targetType === "IMAGE_BADGE" && fieldId && previewRef.current) {
+      const badge = previewRef.current.querySelector(`[data-field-id="${fieldId}"]`) as HTMLElement | null;
+      const currentDrafts = useTemplateEditorStore.getState().draftFields;
+      const existing = currentDrafts.find((f) => f.id === fieldId);
+      if (!existing) return;
+
+      let w = 194;
+      let h = 124;
+      let left: number | null = null;
+      let top: number | null = null;
+
+      let oldCfg: Record<string, any> = {};
+      if (existing.tableColumns) {
+        try {
+          const cfg = JSON.parse(existing.tableColumns);
+          oldCfg = cfg;
+          if (cfg.width) w = cfg.width;
+          if (cfg.height) h = cfg.height;
+          if (cfg.left !== undefined) left = cfg.left;
+          if (cfg.top !== undefined) top = cfg.top;
+        } catch {}
+      }
+
+      // If switching to floating (front or behind) and no coordinates set yet, compute from current position
+      if ((wrapMode === "front" || wrapMode === "behind") && (left == null || top == null) && badge) {
+        const bRect = badge.getBoundingClientRect();
+        const pRect = previewRef.current.getBoundingClientRect();
+        const scale = zoomLevel / 100;
+        left = Math.round((bRect.left - pRect.left) / scale);
+        top = Math.round((bRect.top - pRect.top) / scale);
+      }
+
+      const updatedConfigStr = JSON.stringify({ ...oldCfg, width: w, height: h, wrapMode, left, top });
+
+      if (badge) {
+        applyImageWrapStyles(badge, wrapMode, left, top, w, h);
+        badge.innerHTML = buildBadgeInnerHtml({
+          ...existing,
+          tableColumns: updatedConfigStr,
+        });
+      }
+      const updatedField = { ...existing, tableColumns: updatedConfigStr };
+      updateDraftField(updatedField);
+      setEditImageWrapMode(wrapMode);
+      if (left != null) setEditImageLeft(left);
+      if (top != null) setEditImageTop(top);
+
+      try {
+        await formTemplateApi.updateRunField(templateId!, fieldId, {
+          fieldKey: existing.fieldKey,
+          label: existing.label,
+          dataType: existing.dataType,
+          paragraphIndex: existing.paragraphIndex,
+          runIndex: existing.runIndex,
+          startOffset: existing.startOffset,
+          endOffset: existing.endOffset,
+          tableIndex: existing.tableIndex,
+          tableRowIndex: existing.tableRowIndex,
+          tableColumns: updatedConfigStr,
+        });
+        toast.success(`Đã đổi chế độ bố trí: ${wrapMode.toUpperCase()} (Giống Microsoft Word)`);
+        triggerDebouncedAutoSave();
+      } catch {
+        toast.error("Không thể lưu cấu hình bố trí");
+      }
+    } else if (targetType === "IMG_ELEMENT" && imgEl && previewRef.current) {
+      const scale = zoomLevel / 100;
+      let left: number | null = null;
+      let top: number | null = null;
+      if (wrapMode === "front" || wrapMode === "behind") {
+        const iRect = imgEl.getBoundingClientRect();
+        const pRect = previewRef.current.getBoundingClientRect();
+        left = Math.round((iRect.left - pRect.left) / scale);
+        top = Math.round((iRect.top - pRect.top) / scale);
+      }
+      applyImageWrapStyles(imgEl, wrapMode, left, top);
+      toast.success(`Đã đổi chế độ bố trí cho hình ảnh: ${wrapMode.toUpperCase()}`);
       updateDocStats();
       triggerDebouncedAutoSave();
     }
   };
 
-  const handleMoveTable = (targetTable: HTMLTableElement | number | null | undefined, direction: "UP" | "DOWN") => {
+  const handleMoveTable = async (targetTable: HTMLTableElement | number | null | undefined, direction: "UP" | "DOWN") => {
     if (!previewRef.current) return;
     const allTables = Array.from(previewRef.current.querySelectorAll("table"));
     let currTable: HTMLTableElement | null = null;
@@ -1354,89 +2999,267 @@ export default function TemplateFieldEditor() {
       return;
     }
 
-    const isDataTable = (tbl: HTMLTableElement) => {
-      return !(
-        tbl.classList.contains("docx-table-borderless") ||
-        tbl.getAttribute("data-borderless") === "true" ||
-        tbl.style.border.includes("none") ||
-        (tbl.rows.length <= 1 && tbl.rows[0]?.cells.length === 2 && !tbl.classList.contains("custom-user-table"))
-      );
-    };
-
-    const dataTables = allTables.filter(isDataTable);
-    const currDtIdx = dataTables.indexOf(currTable);
-
-    let targetSiblingTable: HTMLTableElement | null = null;
-
-    if (currDtIdx !== -1) {
-      const targetDtIdx = direction === "UP" ? currDtIdx - 1 : currDtIdx + 1;
-      if (targetDtIdx < 0) {
-        toast.info("Bảng đã ở vị trí trên cùng trong các bảng dữ liệu");
-        return;
-      }
-      if (targetDtIdx >= dataTables.length) {
-        toast.info("Bảng đã ở vị trí dưới cùng trong các bảng dữ liệu");
-        return;
-      }
-      targetSiblingTable = dataTables[targetDtIdx];
-    } else {
-      if (direction === "UP") {
-        if (currIdx <= 0) {
-          toast.info("Bảng đã ở vị trí trên cùng");
-          return;
-        }
-        targetSiblingTable = allTables[currIdx - 1];
-      } else {
-        if (currIdx >= allTables.length - 1) {
-          toast.info("Bảng đã ở vị trí dưới cùng");
-          return;
-        }
-        targetSiblingTable = allTables[currIdx + 1];
-      }
-    }
-
-    if (!targetSiblingTable || !targetSiblingTable.parentNode || !currTable.parentNode) {
-      toast.warning("Không thể di chuyển vị trí bảng");
+    // Bảo vệ bảng cố định: Table 0 (Quốc hiệu tiêu ngữ) hoặc Table chữ ký không di chuyển
+    if (currIdx === 0 || isSignatureLayoutTable(currTable) || !isDataTable(currTable)) {
+      toast.info("Bảng định dạng cố định này không thể di chuyển");
       return;
     }
 
-    // Tag all tables with original indices
-    allTables.forEach((t, i) => t.setAttribute("data-orig-ti", String(i)));
+    const currWrapper = (currTable.closest(".docx-table-container") || currTable) as HTMLElement;
+    const rootContainer = (currWrapper.parentElement || previewRef.current.querySelector(".docx-runs-preview") || previewRef.current) as HTMLElement;
+    const topBlocks = Array.from(rootContainer.children) as HTMLElement[];
+    const currBlockIdx = topBlocks.indexOf(currWrapper);
 
-    // Perform DOM move
-    if (direction === "UP") {
-      targetSiblingTable.parentNode.insertBefore(currTable, targetSiblingTable);
-    } else {
-      targetSiblingTable.parentNode.insertBefore(currTable, targetSiblingTable.nextSibling);
+    if (currBlockIdx === -1) {
+      toast.warning("Không tìm thấy vị trí bảng trong văn bản");
+      return;
     }
 
-    // Re-index updated tables
-    const updatedTables = Array.from(previewRef.current.querySelectorAll("table"));
-    const indexMap = new Map<number, number>();
-    updatedTables.forEach((t, newIdx) => {
-      const oldIdx = Number(t.getAttribute("data-orig-ti"));
-      if (!isNaN(oldIdx)) {
-        indexMap.set(oldIdx, newIdx);
-      }
-      t.removeAttribute("data-orig-ti");
-      t.setAttribute("data-t", String(newIdx));
-      t.querySelectorAll("[data-t]").forEach((child) => child.setAttribute("data-t", String(newIdx)));
+    // Ranh giới an toàn: không chèn trước Table 0 (Quốc hiệu tiêu ngữ) hoặc sau Table chữ ký
+    const headerBoundaryIdx = topBlocks.findIndex((b) => {
+      const tbl = b.tagName.toLowerCase() === "table" ? b : b.querySelector("table");
+      return tbl && !isDataTable(tbl as HTMLTableElement);
     });
+    const safeMinIdx = Math.max(1, headerBoundaryIdx >= 0 ? headerBoundaryIdx + 1 : 1);
 
-    // Update draftFields tableIndex
-    const updatedFields = draftFields.map((f) => {
-      if (typeof f.tableIndex === "number" && indexMap.has(f.tableIndex)) {
-        return { ...f, tableIndex: indexMap.get(f.tableIndex)! };
+    const sigTable = allTables.find(isSignatureLayoutTable);
+    const sigBlock = sigTable ? (sigTable.closest(".docx-table-container") || sigTable) : null;
+    const sigBlockIdx = sigBlock ? topBlocks.indexOf(sigBlock as HTMLElement) : -1;
+    const safeMaxIdx = sigBlockIdx >= 0 ? sigBlockIdx - 1 : topBlocks.length - 1;
+
+    let targetBlock: HTMLElement | null = null;
+
+    if (direction === "UP") {
+      // Tìm khối nội dung hoặc Data Table có ý nghĩa phía trên
+      for (let i = currBlockIdx - 1; i >= safeMinIdx; i--) {
+        const blk = topBlocks[i];
+        if (blk.getAttribute("data-ui-only") === "true") continue;
+        const text = blk.textContent?.trim() || "";
+        const hasTbl = blk.tagName.toLowerCase() === "table" || !!blk.querySelector("table");
+        if (hasTbl || (text !== "" && text !== "\u00a0")) {
+          targetBlock = blk;
+          break;
+        }
       }
-      return f;
-    });
 
-    setDraftFields(updatedFields);
+      if (!targetBlock) {
+        toast.info("Bảng đã ở vị trí trên cùng cho phép của tài liệu");
+        return;
+      }
+
+      rootContainer.insertBefore(currWrapper, targetBlock);
+    } else {
+      // DOWN: Tìm khối nội dung hoặc Data Table có ý nghĩa phía dưới
+      for (let i = currBlockIdx + 1; i <= safeMaxIdx; i++) {
+        const blk = topBlocks[i];
+        if (blk.getAttribute("data-ui-only") === "true") continue;
+        const text = blk.textContent?.trim() || "";
+        const hasTbl = blk.tagName.toLowerCase() === "table" || !!blk.querySelector("table");
+        if (hasTbl || (text !== "" && text !== "\u00a0")) {
+          targetBlock = blk;
+          break;
+        }
+      }
+
+      if (!targetBlock) {
+        toast.info("Bảng đã ở vị trí dưới cùng cho phép của tài liệu");
+        return;
+      }
+
+      rootContainer.insertBefore(currWrapper, targetBlock.nextSibling);
+    }
+
+    ensureParagraphBetweenAdjacentTables(rootContainer);
+
+    // Re-index all tables and column variables immediately to reflect new DOM order!
+    await syncAndReindexAllTablesAndColumns(true);
+
     setDomRevision((r) => r + 1);
-    toast.success(`Đã di chuyển bảng ${direction === "UP" ? "lên trên" : "xuống dưới"} thành công!`);
+    toast.success(`Đã dời bảng ${direction === "UP" ? "lên trên" : "xuống dưới"} và tự động đồng bộ lại thứ tự các bảng!`);
     updateDocStats();
-    persistFullDocumentAndVariables(updatedFields);
+    persistFullDocumentAndVariables();
+
+    // Tự động định vị lại floating toolbar và cuộn mượt đến bảng sau khi di chuyển
+    setTimeout(() => {
+      if (previewRef.current && currTable.isConnected) {
+        const scale = zoomLevel / 100;
+        const tableRect = currTable.getBoundingClientRect();
+        const previewRect = previewRef.current.getBoundingClientRect();
+        const top = (tableRect.top - previewRect.top) / scale;
+        const left = (tableRect.left - previewRect.left) / scale;
+        const newUserTableNum = parseInt(currTable.getAttribute("data-user-table") || "1", 10);
+        setHoveredTableState({
+          tableEl: currTable,
+          userTableNum: newUserTableNum,
+          top,
+          left,
+          width: tableRect.width / scale,
+        });
+        currTable.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    }, 50);
   };
+
+  const handleAutoResizeTableColumns = useCallback(
+    (tableEl?: HTMLTableElement | null) => {
+      const tbl = tableEl || (hoveredTableState?.tableEl as HTMLTableElement | null);
+      if (!tbl || !previewRef.current) return;
+      if (
+        isSignatureLayoutTable(tbl) ||
+        tbl.classList.contains("docx-table-borderless") ||
+        tbl.getAttribute("data-borderless") === "true"
+      ) {
+        return;
+      }
+
+      const headerRow = tbl.rows[0];
+      if (!headerRow || headerRow.cells.length === 0) return;
+      const colCount = headerRow.cells.length;
+
+      // 1. Switch table to auto layout so browser can calculate natural space
+      tbl.style.tableLayout = "auto";
+      tbl.style.width = "100%";
+      tbl.classList.remove("table-fixed");
+
+      // 2. Proportional column weights based on header text and content
+      const weights: number[] = [];
+      for (let ci = 0; ci < colCount; ci++) {
+        const hCell = headerRow.cells[ci];
+        const text = (hCell.innerText || hCell.textContent || "").trim().toLowerCase();
+
+        if (/^(số\s*t\s*t|stt|số\s*thứ\s*tự)$/i.test(text)) {
+          weights.push(6);
+        } else if (/^(đơn vị tính|đvt|năm sinh|nam sinh)$/i.test(text)) {
+          weights.push(9);
+        } else if (/^(số lượng|sl|hệ số|tỷ lệ|ty le)$/i.test(text) && text.length < 15) {
+          weights.push(11);
+        } else if (/^(chức danh|chức vụ|học vị|đơn giá|thành tiền)$/i.test(text)) {
+          weights.push(15);
+        } else if (/^(họ và tên|họ tên|ngày tháng|trình độ|chuyên môn)$/i.test(text)) {
+          weights.push(16);
+        } else if (/^(nơi công tác|địa chỉ|nội dung|mô tả|nhiệm vụ|ghi chú)$/i.test(text)) {
+          weights.push(16);
+        } else if (text.length > 30 || text.includes("tạo ra sáng kiến") || text.includes("đồng tác giả")) {
+          weights.push(18);
+        } else {
+          weights.push(Math.max(12, Math.min(18, Math.round(text.length * 0.8))));
+        }
+      }
+
+      const totalWeight = weights.reduce((sum, w) => sum + w, 0);
+
+      // 3. Set balanced percentage widths and min-width on header & data cells
+      for (let ci = 0; ci < colCount; ci++) {
+        const pct = Math.round((weights[ci] / totalWeight) * 100);
+        const minW = weights[ci] <= 6 ? "40px" : "85px";
+        const hCell = headerRow.cells[ci];
+        if (hCell) {
+          hCell.style.width = `${pct}%`;
+          hCell.style.minWidth = minW;
+          hCell.style.maxWidth = "none";
+          hCell.removeAttribute("width");
+        }
+
+        for (let ri = 1; ri < tbl.rows.length; ri++) {
+          const dCell = tbl.rows[ri]?.cells[ci];
+          if (dCell) {
+            dCell.style.width = `${pct}%`;
+            dCell.style.minWidth = minW;
+            dCell.style.maxWidth = "none";
+            dCell.removeAttribute("width");
+          }
+        }
+      }
+    },
+    [hoveredTableState]
+  );
+
+  const handleAutoFitTableVariables = useCallback(
+    (tableEl?: HTMLTableElement | null, isManual: boolean = false) => {
+      const targetTable = tableEl || (hoveredTableState?.tableEl as HTMLTableElement | null);
+      if (!targetTable || !previewRef.current) return;
+
+      // 1. Auto-resize and rebalance table columns only when explicitly requested by user
+      if (isManual) {
+        handleAutoResizeTableColumns(targetTable);
+      }
+
+      const cells = Array.from(targetTable.querySelectorAll("td, th")) as HTMLElement[];
+      let updatedCount = 0;
+
+      cells.forEach((cell) => {
+        const badges = Array.from(cell.querySelectorAll(".template-variable-badge")) as HTMLElement[];
+        if (badges.length === 0) return;
+
+        // Clean up any extra duplicate badges in this cell
+        if (badges.length > 1) {
+          for (let b = 1; b < badges.length; b++) {
+            badges[b].remove();
+          }
+        }
+
+        const badge = badges[0];
+        badge.removeAttribute("data-line-break");
+        badge.classList.remove("badge-multiline");
+
+        // Allow neat auto-wrap between whole word segments only
+        badge.style.maxWidth = "100%";
+        badge.style.width = "auto";
+        badge.style.overflow = "visible";
+        badge.style.whiteSpace = "normal";
+        badge.style.wordBreak = "normal";
+        badge.style.overflowWrap = "normal";
+        badge.style.height = "auto";
+        badge.style.minHeight = "18px";
+        badge.style.maxHeight = "none";
+        badge.style.boxSizing = "border-box";
+        badge.style.margin = "1px auto";
+        badge.style.display = "inline-flex";
+        badge.style.flexWrap = "wrap";
+        badge.style.alignItems = "center";
+        badge.style.justifyContent = "center";
+        badge.style.textAlign = "center";
+        badge.style.lineHeight = "1.2";
+
+        const textSpan = badge.querySelector(".badge-text") as HTMLElement | null;
+        if (textSpan) {
+          textSpan.style.overflow = "visible";
+          textSpan.style.textOverflow = "clip";
+          textSpan.style.whiteSpace = "normal";
+          textSpan.style.wordBreak = "normal";
+          textSpan.style.overflowWrap = "normal";
+          textSpan.style.display = "inline";
+          textSpan.style.textAlign = "center";
+          textSpan.style.maxWidth = "100%";
+          textSpan.style.lineHeight = "1.2";
+
+          const fieldKey = badge.getAttribute("data-field-key");
+          if (fieldKey) {
+            textSpan.innerHTML = formatKeyWithWordBreakSpans(fieldKey);
+          }
+        }
+
+        const cellWidth = cell.getBoundingClientRect().width;
+        if (cellWidth > 0 && cellWidth < 55) {
+          badge.style.fontSize = "9.5px";
+          badge.style.padding = "1px 3px";
+        } else if (cellWidth > 0 && cellWidth < 90) {
+          badge.style.fontSize = "10px";
+          badge.style.padding = "1.5px 3.5px";
+        } else {
+          badge.style.fontSize = "10.5px";
+          badge.style.padding = "1.5px 4.5px";
+        }
+
+        updatedCount++;
+      });
+
+      if (isManual) {
+        toast.success(`Đã căn chỉnh ${updatedCount} biến vừa gọn vào từng ô!`);
+      }
+    },
+    [hoveredTableState, handleAutoResizeTableColumns]
+  );
 
   const handleAddVariableToCell = async (cell?: HTMLTableCellElement | null) => {
     const targetCell = cell || contextMenu?.cellEl;
@@ -1445,14 +3268,45 @@ export default function TemplateFieldEditor() {
     const table = targetCell.closest("table");
     const container = targetCell.closest(".docx-table-container");
     const userTableNum = container?.getAttribute("data-user-table") || table?.getAttribute("data-user-table") || "1";
-    const key = `cot_${userTableNum}_${colIdx + 1}_${Date.now().toString().slice(-3)}`;
-    const label = `Cột ${userTableNum}.${colIdx + 1}`;
+
+    const headerCell = table?.rows[0]?.cells[colIdx];
+    const rawHeaderText = (headerCell?.innerText || headerCell?.textContent || "").trim();
+    const headerText = rawHeaderText.replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim();
+    const generic = isGenericHeader(headerText);
+
+    let baseKey: string;
+    let label: string;
+
+    if (!generic) {
+      label = headerText;
+      baseKey = slugifyHeaderToKey(headerText, `cot_${userTableNum}_${colIdx + 1}`);
+    } else {
+      label = `Cột ${userTableNum}.${colIdx + 1}`;
+      baseKey = `cot_${userTableNum}_${colIdx + 1}`;
+    }
+
+    const currentDrafts = useTemplateEditorStore.getState().draftFields;
+    let key = baseKey;
+    let counter = 2;
+    while (currentDrafts.some((f) => f.fieldKey === key)) {
+      key = `${baseKey}_${counter++}`;
+    }
+
+    const allTables = previewRef.current
+      ? (Array.from(previewRef.current.querySelectorAll("table")) as HTMLTableElement[])
+      : [];
+    const tIdx = table ? allTables.indexOf(table) : 0;
+    const row = targetCell.closest("tr");
+    const rowIdx = row ? row.rowIndex : 1;
 
     try {
       const res = await formTemplateApi.saveRunField(templateId!, {
         fieldKey: key,
         label,
         dataType: "TEXT",
+        tableIndex: tIdx >= 0 ? tIdx : 0,
+        tableRowIndex: rowIdx,
+        runIndex: colIdx,
       });
       const saved = res.data.result;
       addDraftField(saved);
@@ -1460,11 +3314,212 @@ export default function TemplateFieldEditor() {
       targetCell.innerHTML = `<span class="${getBadgeClassName(saved, false)}" data-field-id="${saved.id}" data-field-key="${saved.fieldKey}" contenteditable="false" title="[${saved.fieldKey}] (${saved.label}) - Nhấp để cấu hình kiểu dữ liệu">${buildBadgeInnerHtml(saved)}</span>`;
       setActiveFieldId(saved.id);
       setIsSidebarCollapsed(false);
-      toast.success(`Đã gán biến [${key}] cho ô này!`);
+      toast.success(`Đã gán biến [${key}] (${label}) cho ô này!`);
+      if (table) {
+        handleAutoFitTableVariables(table);
+      }
       updateDocStats();
       triggerDebouncedAutoSave();
     } catch (err: any) {
       toast.error(err?.message || "Không thể gán biến cho ô");
+    }
+  };
+
+  const handleScanTableVariablesFromHeaders = async (table?: HTMLTableElement | null) => {
+    const tbl = table || contextMenu?.tableEl || (hoveredTableState?.tableEl as HTMLTableElement | null);
+    if (!tbl || !templateId || !previewRef.current) {
+      toast.warning("Không tìm thấy bảng để quét");
+      return;
+    }
+
+    const allDocTables = Array.from(previewRef.current.querySelectorAll("table")) as HTMLTableElement[];
+    const tIdx = allDocTables.indexOf(tbl);
+    if (tIdx < 0) return;
+
+    const userTableNum = tbl.getAttribute("data-user-table") || String(tIdx + 1);
+    const headerRow = tbl.rows[0];
+    if (!headerRow || headerRow.cells.length === 0) {
+      toast.warning("Bảng không có hàng tiêu đề");
+      return;
+    }
+
+    // Auto-resize and rebalance columns so narrow columns don't crush variables
+    handleAutoResizeTableColumns(tbl);
+
+    // Ensure table has at least 2 rows (row 0 is header, row 1 is prototype row for variables)
+    if (tbl.rows.length <= 1) {
+      const dataRow = tbl.insertRow(1);
+      dataRow.setAttribute("data-row", "1");
+      dataRow.className = "prototype-row";
+      for (let ci = 0; ci < headerRow.cells.length; ci++) {
+        const c = dataRow.insertCell(ci);
+        c.className = "border border-black bg-white text-center align-middle";
+        c.style.cssText = "padding: 6px 4px; font-family: 'Times New Roman', serif; font-size: 13pt; border: 1px solid #000000;";
+        c.contentEditable = "true";
+        c.setAttribute("data-t", String(tIdx));
+        c.setAttribute("data-row", "1");
+        c.setAttribute("data-cell", String(ci));
+        c.innerHTML = "&nbsp;";
+      }
+    }
+
+    const row1 = tbl.rows[1];
+    const currentDrafts = [...useTemplateEditorStore.getState().draftFields];
+
+    // Ensure row1 has the exact same number of cells as headerRow
+    while (row1.cells.length < headerRow.cells.length) {
+      const newCi = row1.cells.length;
+      const c = row1.insertCell(newCi);
+      c.className = "border border-black bg-white text-center align-middle";
+      c.style.cssText = "padding: 6px 4px; font-family: 'Times New Roman', serif; font-size: 13pt; border: 1px solid #000000; text-align: center;";
+      c.setAttribute("data-t", String(tIdx));
+      c.setAttribute("data-row", "1");
+      c.setAttribute("data-cell", String(newCi));
+      c.innerHTML = "&nbsp;";
+    }
+
+    let createdCount = 0;
+    const toastId = toast.loading("Đang quét tiêu đề và tạo biến cho các cột...");
+
+    for (let ci = 0; ci < headerRow.cells.length; ci++) {
+      const headerCell = headerRow.cells[ci];
+      const dataCell = row1.cells[ci];
+
+      const rawHeaderText = (headerCell.innerText || headerCell.textContent || "").trim();
+      const headerText = rawHeaderText.replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim();
+
+      const generic = isGenericHeader(headerText);
+      const fallbackKey = `cot_${userTableNum}_${ci + 1}`;
+      const fallbackLabel = `Cột ${userTableNum}.${ci + 1}`;
+
+      // Clean up duplicate badges if multiple badges were placed in this single cell
+      const cellBadges = Array.from(dataCell.querySelectorAll(".template-variable-badge")) as HTMLElement[];
+      if (cellBadges.length > 1) {
+        for (let b = 1; b < cellBadges.length; b++) {
+          cellBadges[b].remove();
+        }
+      }
+
+      // Check if dataCell already has a variable badge: update it if header changed
+      const existingBadge = cellBadges[0] || null;
+      if (existingBadge) {
+        const fieldId = existingBadge.getAttribute("data-field-id");
+        const oldKey = existingBadge.getAttribute("data-field-key");
+        const existingField = currentDrafts.find((f) => (fieldId && f.id === fieldId) || (oldKey && f.fieldKey === oldKey));
+        if (existingField && existingField.dataType !== "IMAGE") {
+          let colKey: string;
+          let colLabel: string;
+          if (!generic) {
+            colLabel = headerText;
+            const baseKey = slugifyHeaderToKey(headerText, fallbackKey);
+            colKey = baseKey;
+            let counter = 2;
+            while (currentDrafts.some((f) => f.id !== existingField.id && f.fieldKey === colKey)) {
+              colKey = `${baseKey}_${counter++}`;
+            }
+          } else {
+            colKey = fallbackKey;
+            colLabel = fallbackLabel;
+            let counter = 2;
+            while (currentDrafts.some((f) => f.id !== existingField.id && f.fieldKey === colKey)) {
+              colKey = `${fallbackKey}_${counter++}`;
+            }
+          }
+
+          try {
+            const res = await formTemplateApi.updateRunField(templateId, existingField.id, {
+              fieldKey: colKey,
+              label: colLabel,
+              dataType: existingField.dataType,
+              paragraphIndex: existingField.paragraphIndex,
+              runIndex: ci,
+              startOffset: existingField.startOffset,
+              endOffset: existingField.endOffset,
+              tableIndex: tIdx,
+              tableRowIndex: 1,
+              tableColumns: undefined,
+            });
+            const saved = res.data.result;
+            Object.assign(existingField, saved);
+            existingBadge.setAttribute("data-field-key", colKey);
+            existingBadge.removeAttribute("data-line-break");
+            existingBadge.classList.remove("badge-multiline");
+            existingBadge.setAttribute("title", `[${colKey}] (${colLabel}) - Nhấp để cấu hình`);
+            existingBadge.innerHTML = buildBadgeInnerHtml(existingField);
+            createdCount++;
+          } catch (err) {
+            console.warn("Failed to update field for column:", ci, err);
+          }
+        }
+        continue;
+      }
+
+      let colKey: string;
+      let colLabel: string;
+
+      if (!generic) {
+        colLabel = headerText;
+        const baseKey = slugifyHeaderToKey(headerText, fallbackKey);
+        colKey = baseKey;
+        let counter = 2;
+        while (currentDrafts.some((f) => f.fieldKey === colKey)) {
+          colKey = `${baseKey}_${counter++}`;
+        }
+      } else {
+        colKey = fallbackKey;
+        colLabel = fallbackLabel;
+        let counter = 2;
+        while (currentDrafts.some((f) => f.fieldKey === colKey)) {
+          colKey = `${fallbackKey}_${counter++}`;
+        }
+      }
+
+      try {
+        const res = await formTemplateApi.saveRunField(templateId, {
+          fieldKey: colKey,
+          label: colLabel,
+          dataType: "TEXT",
+          tableIndex: tIdx,
+          tableRowIndex: 1,
+          runIndex: ci,
+        });
+        const saved = res.data.result;
+        addDraftField(saved);
+        currentDrafts.push(saved);
+
+        dataCell.innerHTML = `<span class="${getBadgeClassName(saved, false)}" data-field-id="${saved.id}" data-field-key="${saved.fieldKey}" contenteditable="false" title="[${saved.fieldKey}] (${saved.label}) - Nhấp để cấu hình">${buildBadgeInnerHtml(saved)}</span>`;
+        createdCount++;
+      } catch (err) {
+        console.warn("Failed to create field for column:", ci, err);
+      }
+    }
+
+    // Sync state to zustand store and React Query cache immediately
+    setDraftFields([...currentDrafts]);
+    queryClient.setQueryData<TemplateFieldResponse[]>(
+      ["run-fields", templateId],
+      currentDrafts
+    );
+
+    await syncAndReindexAllTablesAndColumns(true);
+    handleAutoFitTableVariables(tbl);
+    queryClient.invalidateQueries({ queryKey: ["run-fields", templateId] });
+
+    // Persist Word HTML immediately
+    try {
+      const cleanHtml = getCleanWordHtml();
+      await formTemplateApi.saveWordContent(templateId, cleanHtml);
+    } catch (saveErr) {
+      console.warn("Lưu nội dung Word sau khi quét tiêu đề bảng:", saveErr);
+    }
+
+    toast.dismiss(toastId);
+    if (createdCount > 0) {
+      toast.success(`Đã quét và tạo thành công ${createdCount} biến từ tiêu đề cột của Bảng ${userTableNum}!`);
+      setIsSidebarCollapsed(false);
+      setSelectedTableFilter(parseInt(userTableNum, 10));
+    } else {
+      toast.success(`Đã đồng bộ lại tên biến từ tiêu đề cột của Bảng ${userTableNum}!`);
     }
   };
 
@@ -1552,7 +3607,28 @@ export default function TemplateFieldEditor() {
     if (!fieldId) return;
     const field = draftFields.find((f) => f.id === fieldId);
     if (!field) return;
+    const isImage = newType === "IMAGE";
     try {
+      let defaultImageConfig = field.tableColumns;
+      if (isImage) {
+        try {
+          const parsed = field.tableColumns ? JSON.parse(field.tableColumns) : {};
+          defaultImageConfig = JSON.stringify({
+            ...parsed,
+            width: parsed.width || 194,
+            height: parsed.height || 124,
+            wrapMode: parsed.wrapMode || "front",
+            left: parsed.left,
+            top: parsed.top,
+            align: parsed.align || "left",
+            imageUrl: parsed.imageUrl,
+            imageKey: parsed.imageKey,
+          });
+        } catch {
+          defaultImageConfig = JSON.stringify({ width: 194, height: 124, wrapMode: "front", align: "left" });
+        }
+      }
+
       const res = await formTemplateApi.updateRunField(templateId!, field.id, {
         fieldKey: field.fieldKey,
         label: field.label,
@@ -1563,9 +3639,11 @@ export default function TemplateFieldEditor() {
         endOffset: field.endOffset,
         tableIndex: field.tableIndex,
         tableRowIndex: field.tableRowIndex,
-        tableColumns: field.tableColumns,
+        tableColumns: isImage ? defaultImageConfig : field.tableColumns,
       });
-      const updated = res.data.result;
+      const updated = {
+        ...res.data.result,
+      };
       updateDraftField(updated);
       setActiveFieldId(updated.id);
       queryClient.setQueryData<TemplateFieldResponse[]>(
@@ -1592,16 +3670,82 @@ export default function TemplateFieldEditor() {
     triggerDebouncedAutoSave();
   };
 
-  const handleConvertImageToSignatureVar = (img?: HTMLImageElement | null) => {
+  const handleConvertImageToSignatureVar = async (img?: HTMLImageElement | null) => {
     if (!img) return;
-    const sigKey = `chu_ky_${Date.now().toString().slice(-4)}`;
-    img.setAttribute("data-field-key", sigKey);
+    const currentDrafts = useTemplateEditorStore.getState().draftFields;
+    const baseKey = "chu_ky";
+    let sigKey = baseKey;
+    let count = 2;
+    while (currentDrafts.some((f) => f.fieldKey === sigKey)) {
+      sigKey = `${baseKey}_${count++}`;
+    }
+
+    let url = img.src;
+    let fileKey = img.getAttribute("data-file-key") || undefined;
+    const w = img.offsetWidth || img.naturalWidth || 194;
+    const h = img.offsetHeight || img.naturalHeight || 124;
+
+    // If src is base64 data URL (e.g. from imported docx), upload to MinIO to persist permanently
+    if (url && url.startsWith("data:")) {
+      try {
+        const toastId = toast.loading("Đang lưu trữ ảnh vào Object Storage...");
+        const res = await fetch(url);
+        const blob = await res.blob();
+        const file = new File([blob], `${sigKey}.png`, { type: blob.type || "image/png" });
+        const upRes = await formTemplateApi.uploadImage(file);
+        fileKey = upRes.data?.result?.fileKey;
+        url = upRes.data?.result?.url || url;
+        toast.dismiss(toastId);
+      } catch (e) {
+        console.warn("Could not upload base64 image:", e);
+      }
+    }
+
+    const configStr = JSON.stringify({
+      width: w,
+      height: h,
+      wrapMode: "inline",
+      imageUrl: url,
+      imageKey: fileKey,
+    });
+
+    let pIdx = -1;
+    let rIdx = 0;
+    let tIdx: number | undefined = undefined;
+    let rowIdx: number | undefined = undefined;
+    if (previewRef.current) {
+      const cell = img.closest("[data-cell], td, th");
+      const p = img.closest("p, .docx-para");
+      if (cell) {
+        const allDocTables = Array.from(previewRef.current.querySelectorAll("table"));
+        const tbl = cell.closest("table");
+        if (tbl) tIdx = allDocTables.indexOf(tbl as HTMLTableElement);
+        const row = cell.closest("tr");
+        if (row) rowIdx = row.rowIndex;
+        const td = cell.closest("td, th");
+        if (td && "cellIndex" in td) rIdx = (td as HTMLTableCellElement).cellIndex;
+      } else if (p) {
+        const allPs = getTopLevelParagraphs(previewRef.current);
+        const found = allPs.indexOf(p as HTMLElement);
+        if (found >= 0) pIdx = found;
+      }
+    }
+
+    img.remove();
+
     saveMutation.mutate({
       fieldKey: sigKey,
       label: "Chữ ký số / Ảnh",
       dataType: "IMAGE",
+      paragraphIndex: pIdx >= 0 ? pIdx : 0,
+      runIndex: rIdx,
+      tableIndex: tIdx,
+      tableRowIndex: rowIdx,
+      startOffset: 0,
+      endOffset: 0,
+      tableColumns: configStr,
     });
-    toast.success(`Đã gán biến Chữ ký số [${sigKey}] cho ảnh này!`);
+    toast.success(`Đã chuyển đổi ảnh thành biến Chữ ký [${sigKey}] thành công!`);
   };
 
   const handleCreateVariableFromContext = (text: string) => {
@@ -1640,6 +3784,40 @@ export default function TemplateFieldEditor() {
     lineLabel: string;
   } | null>(null);
 
+  const updatePageInfo = useCallback(() => {
+    if (!previewRef.current) return;
+    const pageBreaks = Array.from(
+      previewRef.current.querySelectorAll(".docx-page-break, [data-page-break='true']")
+    ) as HTMLElement[];
+    const naturalHeightPages = Math.ceil((previewRef.current.scrollHeight - 60) / 1123);
+    const total = Math.max(pageBreaks.length + 1, naturalHeightPages, 1);
+    setPageCount(total);
+
+    const sel = window.getSelection();
+    let curr = 1;
+    if (sel && sel.rangeCount > 0 && previewRef.current.contains(sel.anchorNode)) {
+      const anchorNode = sel.anchorNode;
+      const anchorEl = (anchorNode instanceof HTMLElement ? anchorNode : anchorNode?.parentElement) as HTMLElement | null;
+      if (anchorEl) {
+        for (let i = 0; i < pageBreaks.length; i++) {
+          const pb = pageBreaks[i];
+          if (pb.compareDocumentPosition(anchorEl) & Node.DOCUMENT_POSITION_FOLLOWING) {
+            curr = i + 2;
+          }
+        }
+      }
+    } else if (canvasScrollContainerRef.current) {
+      const containerTop = canvasScrollContainerRef.current.scrollTop + 140;
+      for (let i = 0; i < pageBreaks.length; i++) {
+        const pb = pageBreaks[i];
+        if (pb.offsetTop <= containerTop) {
+          curr = i + 2;
+        }
+      }
+    }
+    setCurrentPage(curr);
+  }, []);
+
   const updateCaretLocation = useCallback(() => {
     const sel = window.getSelection();
     if (!sel || sel.rangeCount === 0 || !previewRef.current?.contains(sel.anchorNode)) {
@@ -1654,6 +3832,7 @@ export default function TemplateFieldEditor() {
     const cell = parentEl?.closest("[data-cell], td, th");
 
     if (cell) {
+      lastActiveCellRef.current = cell as HTMLTableCellElement;
       const tIdx = parseInt(cell.getAttribute("data-t") || "0");
       const rowIdx = parseInt(cell.getAttribute("data-row") || "0");
       const range = sel.getRangeAt(0);
@@ -1693,9 +3872,427 @@ export default function TemplateFieldEditor() {
         lineLabel: `Dòng ${pIdx + 1} • ${posDesc}`,
       });
     }
+
+    updatePageInfo();
+  }, [updatePageInfo]);
+
+  const updatePageSpacers = useCallback(() => {
+    if (!previewRef.current) return;
+    const breaks = Array.from(
+      previewRef.current.querySelectorAll(".docx-page-break, [data-page-break='true']")
+    ) as HTMLElement[];
+
+    const naturalHeightPages = Math.ceil((previewRef.current.scrollHeight - 60) / 1123);
+    const count = Math.max(breaks.length + 1, naturalHeightPages, 1);
+    setPageCount(count);
+
+    const PAGE_HEIGHT = 1123;
+    const PAGE_GAP = 32;
+    const PAGE_STRIDE = PAGE_HEIGHT + PAGE_GAP; // 1155px
+    const CONTENT_MAX = 1048; // 1123px - bottom margin 75px
+
+    breaks.forEach((pb, idx) => {
+      const spacer = pb.querySelector(".page-break-spacer") as HTMLElement | null;
+      if (!spacer) return;
+
+      // Đặt spacer về 0px để đo chính xác chiều cao nội dung thực tế trước ngắt trang
+      spacer.style.height = "0px";
+
+      // Điểm kết thúc vùng in của tờ giấy A4 hiện tại
+      const targetContentEnd = idx * PAGE_STRIDE + CONTENT_MAX;
+
+      // Chiều cao nội dung từ đỉnh trang đến vị trí ngắt trang
+      const neededSpacer = Math.max(0, targetContentEnd - pb.offsetTop);
+      spacer.style.height = `${neededSpacer}px`;
+    });
+
+    // Đảm bảo tổng chiều cao tối thiểu của previewRef đủ cho tất cả các trang khổ A4 (1123px mỗi trang) cùng khoảng cách giữa các trang
+    let totalMinHeight = count * PAGE_HEIGHT + (count - 1) * PAGE_GAP;
+    if (breaks.length > 0) {
+      const lastPb = breaks[breaks.length - 1];
+      const lastSpacer = lastPb.querySelector(".page-break-spacer") as HTMLElement | null;
+      const lastSpacerH = lastSpacer ? lastSpacer.offsetHeight : 0;
+      const lastPageTop = lastPb.offsetTop + lastSpacerH + 75 + PAGE_GAP;
+      totalMinHeight = Math.max(totalMinHeight, lastPageTop + PAGE_HEIGHT);
+    }
+
+    previewRef.current.style.setProperty("--docx-doc-min-height", `${totalMinHeight}px`);
+    previewRef.current.style.minHeight = `${totalMinHeight}px`;
   }, []);
 
+  const createPageBreakElement = useCallback((pageNum: number): HTMLDivElement => {
+    const pb = document.createElement("div");
+    pb.className = "docx-page-break group/page-break relative print:break-before-page";
+    pb.setAttribute("data-page-break", "true");
+    pb.setAttribute("data-page-num", String(pageNum));
+    pb.setAttribute("contenteditable", "false");
+    pb.style.pageBreakBefore = "always";
+    pb.style.margin = "0 -57px 0 -95px";
+    pb.style.width = "calc(100% + 152px)";
+    pb.style.userSelect = "none";
+    pb.innerHTML = `
+      <span style="display:none;">[PAGE_BREAK]</span>
+      <div class="page-break-spacer" style="height: 0px; background: #ffffff; pointer-events: none;"></div>
+      <div class="page-bottom-edge" style="height: 75px; background: #ffffff; border-bottom: 1px solid #cbd5e1; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.07); pointer-events: none;"></div>
+      <div class="page-gap relative flex items-center justify-center" style="height: 32px; background: #e2e8f0; user-select: none;">
+        <button
+          type="button"
+          class="btn-delete-page opacity-0 group-hover/page-break:opacity-100 hover:opacity-100 transition-opacity duration-150 inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-medium text-rose-700 hover:text-rose-800 bg-white hover:bg-rose-50 border border-rose-300 rounded-full shadow-sm cursor-pointer"
+          title="Xóa ngắt trang này"
+        >
+          <svg class="w-3 h-3 text-rose-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+          <span>Xóa ngắt trang</span>
+        </button>
+      </div>
+      <div class="page-top-edge" style="height: 75px; background: #ffffff; border-top: 1px solid #cbd5e1; box-shadow: 0 -2px 4px -1px rgba(0, 0, 0, 0.05); pointer-events: none;"></div>
+    `;
+    return pb;
+  }, []);
+
+  const hydratePageBreaks = useCallback(() => {
+    if (!previewRef.current) return;
+    const breaks = Array.from(
+      previewRef.current.querySelectorAll(".docx-page-break, [data-page-break='true']")
+    ) as HTMLElement[];
+
+    breaks.forEach((pb, idx) => {
+      const pageNum = idx + 2;
+      pb.classList.add("docx-page-break", "group/page-break", "relative", "print:break-before-page");
+      pb.setAttribute("data-page-break", "true");
+      pb.setAttribute("data-page-num", String(pageNum));
+      pb.setAttribute("contenteditable", "false");
+      pb.style.pageBreakBefore = "always";
+      pb.style.margin = "0 -57px 0 -95px";
+      pb.style.width = "calc(100% + 152px)";
+      pb.style.userSelect = "none";
+
+      const gap = pb.querySelector(".page-gap");
+      if (!gap) {
+        pb.innerHTML = `
+          <span style="display:none;">[PAGE_BREAK]</span>
+          <div class="page-break-spacer" style="height: 0px; background: #ffffff; pointer-events: none;"></div>
+          <div class="page-bottom-edge" style="height: 75px; background: #ffffff; border-bottom: 1px solid #cbd5e1; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.07); pointer-events: none;"></div>
+          <div class="page-gap relative flex items-center justify-center" style="height: 32px; background: #e2e8f0; user-select: none;">
+            <button
+              type="button"
+              class="btn-delete-page opacity-0 group-hover/page-break:opacity-100 hover:opacity-100 transition-opacity duration-150 inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-medium text-rose-700 hover:text-rose-800 bg-white hover:bg-rose-50 border border-rose-300 rounded-full shadow-sm cursor-pointer"
+              title="Xóa ngắt trang này"
+            >
+              <svg class="w-3 h-3 text-rose-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+              <span>Xóa ngắt trang</span>
+            </button>
+          </div>
+          <div class="page-top-edge" style="height: 75px; background: #ffffff; border-top: 1px solid #cbd5e1; box-shadow: 0 -2px 4px -1px rgba(0, 0, 0, 0.05); pointer-events: none;"></div>
+        `;
+      }
+    });
+
+    updatePageSpacers();
+  }, [updatePageSpacers]);
+
+  // Đồng bộ và hiển thị chính xác các trang theo khổ A4 và ngắt trang của file Word
+  const checkAndAutoPaginateContent = useCallback(() => {
+    if (!previewRef.current) return;
+
+    // 1. First hydrate existing page breaks
+    hydratePageBreaks();
+
+    const existingBreaks = Array.from(
+      previewRef.current.querySelectorAll(".docx-page-break, [data-page-break='true']")
+    ) as HTMLElement[];
+
+    // If explicit page breaks exist (not created by auto-break), hydrate them and don't overwrite
+    const explicitBreaks = existingBreaks.filter((b) => b.getAttribute("data-auto-break") !== "true");
+    if (explicitBreaks.length > 0) {
+      // Remove any auto breaks
+      previewRef.current.querySelectorAll("[data-auto-break='true']").forEach((el) => {
+        el.remove();
+      });
+      hydratePageBreaks();
+      updatePageSpacers();
+      updatePageInfo();
+      return;
+    }
+
+    // 2. Check if total document content exceeds 1 A4 page
+    const PAGE_HEIGHT = 1123;
+    const CONTENT_MAX = 1048; // 1123px - bottom margin 75px
+
+    if (previewRef.current.scrollHeight <= PAGE_HEIGHT + 15) {
+      // Single page document, clear any auto breaks
+      previewRef.current.querySelectorAll("[data-auto-break='true']").forEach((el) => {
+        el.remove();
+      });
+      hydratePageBreaks();
+      updatePageSpacers();
+      updatePageInfo();
+      return;
+    }
+
+    // 3. Document has content exceeding 1 page.
+    // Clean old auto breaks to measure fresh positions
+    previewRef.current.querySelectorAll("[data-auto-break='true']").forEach((el) => {
+      el.remove();
+    });
+
+    const children = Array.from(previewRef.current.children) as HTMLElement[];
+    let currentLimit = CONTENT_MAX;
+    let nextNum = 2;
+
+    for (let i = 0; i < children.length; i++) {
+      const child = children[i];
+      if (child.classList.contains("docx-page-break")) continue;
+
+      const childBottom = child.offsetTop + child.offsetHeight;
+      if (childBottom > currentLimit && i > 0) {
+        // Break before this child element
+        const autoPb = createPageBreakElement(nextNum++);
+        autoPb.setAttribute("data-auto-break", "true");
+        previewRef.current.insertBefore(autoPb, child);
+
+        // Next page limit
+        currentLimit = autoPb.offsetTop + 1155;
+      }
+    }
+
+    hydratePageBreaks();
+    updatePageSpacers();
+    updatePageInfo();
+  }, [hydratePageBreaks, updatePageSpacers, updatePageInfo, createPageBreakElement]);
+
+  const autoPaginateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const triggerDebouncedAutoPaginate = useCallback(() => {
+    if (autoPaginateTimerRef.current) {
+      clearTimeout(autoPaginateTimerRef.current);
+    }
+    autoPaginateTimerRef.current = setTimeout(() => {
+    checkAndAutoPaginateContent();
+    updatePageSpacers();
+    updatePageInfo();
+  }, 120);
+}, [checkAndAutoPaginateContent, updatePageSpacers, updatePageInfo]);
+
+
+
+  const handleAddNewPage = useCallback(
+    (atEnd: boolean = false) => {
+      if (!previewRef.current) return;
+
+      const breaks = Array.from(
+        previewRef.current.querySelectorAll(".docx-page-break, [data-page-break='true']")
+      ) as HTMLElement[];
+      const nextNum = breaks.length + 2;
+      const pageBreak = createPageBreakElement(nextNum);
+
+      const newPara = document.createElement("p");
+      newPara.className = "docx-para";
+      newPara.style.marginTop = "0pt";
+      newPara.style.marginBottom = "2px";
+      newPara.style.lineHeight = "1.25";
+      newPara.style.minHeight = "1.2em";
+      newPara.style.fontFamily = "'Times New Roman', Times, serif";
+      newPara.style.fontSize = "13pt";
+      newPara.innerHTML = "<br>";
+
+      const sel = window.getSelection();
+      let inserted = false;
+
+      if (!atEnd && sel && sel.rangeCount > 0 && previewRef.current.contains(sel.anchorNode)) {
+        const anchorNode = sel.anchorNode;
+        const parentBlock = (
+          anchorNode instanceof HTMLElement ? anchorNode : anchorNode?.parentElement
+        )?.closest("p, .docx-para, table") as HTMLElement | null;
+
+        if (parentBlock && parentBlock.parentElement === previewRef.current) {
+          if (parentBlock.nextSibling) {
+            previewRef.current.insertBefore(pageBreak, parentBlock.nextSibling);
+            previewRef.current.insertBefore(newPara, pageBreak.nextSibling);
+          } else {
+            previewRef.current.appendChild(pageBreak);
+            previewRef.current.appendChild(newPara);
+          }
+          inserted = true;
+        }
+      }
+
+      if (!inserted) {
+        previewRef.current.appendChild(pageBreak);
+        previewRef.current.appendChild(newPara);
+      }
+
+      hydratePageBreaks();
+      syncDomParagraphsAndFieldPositionsRef.current?.(true);
+      updatePageInfo();
+
+      try {
+        const range = document.createRange();
+        range.selectNodeContents(newPara);
+        range.collapse(true);
+        const s = window.getSelection();
+        s?.removeAllRanges();
+        s?.addRange(range);
+        newPara.focus();
+        newPara.scrollIntoView({ behavior: "smooth", block: "center" });
+      } catch {}
+
+      triggerDebouncedAutoSave();
+      toast.success(`Đã thêm Trang ${nextNum} mới! Bạn có thể nhập nội dung ngay.`, { duration: 3000 });
+    },
+    [createPageBreakElement, hydratePageBreaks, updatePageInfo, triggerDebouncedAutoSave]
+  );
+
+  const handleDeletePageBreak = useCallback(
+    async (pageBreakEl: HTMLElement, deleteContent: boolean) => {
+      if (!previewRef.current || !previewRef.current.contains(pageBreakEl)) return;
+
+      const pageNumStr = pageBreakEl.getAttribute("data-page-num") || "này";
+
+      if (deleteContent) {
+        const elementsToDelete: HTMLElement[] = [];
+        let sibling = pageBreakEl.nextElementSibling as HTMLElement | null;
+        while (sibling && !sibling.classList.contains("docx-page-break")) {
+          elementsToDelete.push(sibling);
+          sibling = sibling.nextElementSibling as HTMLElement | null;
+        }
+
+        const hasContent = elementsToDelete.some((el) => {
+          const text = el.textContent?.trim() || "";
+          const hasTable = el.tagName === "TABLE" || !!el.querySelector("table");
+          const hasBadge = !!el.querySelector(".template-variable-badge, [data-field-id]");
+          return (text.length > 0 && text !== "\u00a0") || hasTable || hasBadge;
+        });
+
+        if (hasContent) {
+          const ok = window.confirm(
+            `Bạn có chắc chắn muốn xóa Trang ${pageNumStr} cùng toàn bộ nội dung (${elementsToDelete.length} khối/đoạn/bảng) của trang này không?`
+          );
+          if (!ok) return;
+        }
+
+        elementsToDelete.forEach((el) => el.remove());
+        pageBreakEl.remove();
+      } else {
+        pageBreakEl.remove();
+      }
+
+      if (!previewRef.current.querySelector("p, .docx-para, table")) {
+        const p = document.createElement("p");
+        p.className = "docx-para";
+        p.style.lineHeight = "1.25";
+        p.style.minHeight = "1.2em";
+        p.innerHTML = "<br>";
+        previewRef.current.appendChild(p);
+      }
+
+      hydratePageBreaks();
+      await syncDomParagraphsAndFieldPositionsRef.current?.(true);
+      updatePageInfo();
+      triggerDebouncedAutoSave();
+      toast.success(deleteContent ? `Đã xóa Trang ${pageNumStr}!` : `Đã gộp Trang ${pageNumStr} vào trang trước!`);
+    },
+    [hydratePageBreaks, updatePageInfo, triggerDebouncedAutoSave]
+  );
+
+  const handleDeleteCurrentPage = useCallback(async () => {
+    if (!previewRef.current) return;
+    const pageBreaks = Array.from(
+      previewRef.current.querySelectorAll(".docx-page-break, [data-page-break='true']")
+    ) as HTMLElement[];
+    if (pageBreaks.length === 0) {
+      toast.info("Tài liệu hiện tại chỉ có 1 trang, không thể xóa thêm trang.");
+      return;
+    }
+
+    if (currentPage <= 1) {
+      const firstPb = pageBreaks[0];
+      const elementsToDelete: HTMLElement[] = [];
+      let sibling = previewRef.current.firstElementChild as HTMLElement | null;
+      while (sibling && sibling !== firstPb) {
+        elementsToDelete.push(sibling);
+        sibling = sibling.nextElementSibling as HTMLElement | null;
+      }
+
+      const hasContent = elementsToDelete.some((el) => {
+        const text = el.textContent?.trim() || "";
+        return text.length > 0 || el.tagName === "TABLE" || !!el.querySelector("table, .template-variable-badge");
+      });
+
+      if (hasContent) {
+        const ok = window.confirm("Bạn có chắc muốn xóa toàn bộ nội dung của Trang 1?");
+        if (!ok) return;
+      }
+
+      elementsToDelete.forEach((el) => el.remove());
+      firstPb.remove();
+      hydratePageBreaks();
+      await syncDomParagraphsAndFieldPositionsRef.current?.(true);
+      updatePageInfo();
+      triggerDebouncedAutoSave();
+      toast.success("Đã xóa Trang 1!");
+      return;
+    } else {
+      const targetPb = pageBreaks[currentPage - 2] || pageBreaks[pageBreaks.length - 1];
+      if (targetPb) {
+        handleDeletePageBreak(targetPb, true);
+      }
+    }
+  }, [currentPage, handleDeletePageBreak, hydratePageBreaks, updatePageInfo, triggerDebouncedAutoSave]);
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    // Phím Tab: Thụt dòng hoặc chèn 4 khoảng trắng non-breaking space
+    if (e.key === "Tab") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.shiftKey) {
+        execCommand("outdent");
+      } else {
+        handleInsertTab();
+      }
+      return;
+    }
+
+    // Phím tắt Ctrl + Enter: Tạo trang Word mới
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      e.preventDefault();
+      e.stopPropagation();
+      handleAddNewPage(false);
+      return;
+    }
+
+    // Xóa ngắt trang khi nhấn Backspace ở đầu trang mới (vị trí ký tự 0)
+    if (e.key === "Backspace") {
+      const sel = window.getSelection();
+      if (sel && sel.isCollapsed && sel.rangeCount > 0 && previewRef.current?.contains(sel.anchorNode)) {
+        const anchorNode = sel.anchorNode;
+        const parentP = (anchorNode instanceof HTMLElement ? anchorNode : anchorNode?.parentElement)?.closest("p, .docx-para");
+        if (parentP && sel.anchorOffset === 0) {
+          const prevSibling = parentP.previousElementSibling as HTMLElement | null;
+          if (prevSibling && prevSibling.classList.contains("docx-page-break")) {
+            e.preventDefault();
+            e.stopPropagation();
+            handleDeletePageBreak(prevSibling, false);
+            return;
+          }
+        }
+      }
+    }
+    // Phím tắt di chuyển bảng: Alt + Mũi tên Lên / Xuống hoặc Ctrl + Shift + Mũi tên Lên / Xuống
+    if ((e.altKey || (e.ctrlKey && e.shiftKey)) && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      const sel = window.getSelection();
+      const anchorEl = (sel?.anchorNode instanceof HTMLElement ? sel.anchorNode : sel?.anchorNode?.parentElement) as HTMLElement | null;
+      const targetTable = (anchorEl?.closest("table") || hoveredTableState?.tableEl) as HTMLTableElement | null;
+      if (targetTable && isDataTable(targetTable)) {
+        e.preventDefault();
+        e.stopPropagation();
+        handleMoveTable(targetTable, e.key === "ArrowUp" ? "UP" : "DOWN");
+        return;
+      }
+    }
+
     // Both modes allow full typing & text editing. Update caret location on navigation
     if (
       e.key.startsWith("Arrow") ||
@@ -1781,84 +4378,262 @@ export default function TemplateFieldEditor() {
     });
   };
 
-  const handleMoveFieldLine = useCallback(
-    async (fieldId: string, direction: "UP" | "DOWN") => {
+  const handleMoveField = useCallback(
+    async (
+      fieldId: string,
+      direction: "UP" | "DOWN" | "LEFT" | "RIGHT",
+      stepPx: number = 20
+    ) => {
       if (!previewRef.current) return;
       if (isMovingLineRef.current) return;
       isMovingLineRef.current = true;
       setTimeout(() => {
         isMovingLineRef.current = false;
-      }, 350);
+      }, 75);
 
       const badge = previewRef.current.querySelector(`[data-field-id="${fieldId}"]`) as HTMLElement | null;
       if (!badge) return;
 
-      // Re-index all top-level paragraphs to guarantee 100% accurate sequential ordering
-      const allPs = getTopLevelParagraphs(previewRef.current);
-      allPs.forEach((p, i) => p.setAttribute("data-p", String(i)));
-
       const currentDrafts = useTemplateEditorStore.getState().draftFields;
       const existing = currentDrafts.find((f) => f.id === fieldId);
+      if (!existing) return;
 
-      const currentP = badge.closest("p, .docx-para");
-      const currentDomIdx = currentP ? allPs.indexOf(currentP as HTMLElement) : -1;
-      const currentPIdx =
-        existing?.paragraphIndex != null && existing.paragraphIndex >= 0
-          ? existing.paragraphIndex
-          : (currentDomIdx >= 0 ? currentDomIdx : 0);
+      let wrapMode: WordWrapMode = "inline";
+      let curLeft: number | null = null;
+      let curTop: number | null = null;
+      let curW = 194;
+      let curH = 124;
+      let curAlign: "left" | "center" | "right" = "left";
 
-      const targetIndex = direction === "UP" ? currentPIdx - 1 : currentPIdx + 1;
+      let parsedCfg: Record<string, any> = {};
+      if (existing.tableColumns) {
+        try {
+          const cfg = JSON.parse(existing.tableColumns);
+          parsedCfg = cfg;
+          if (cfg.wrapMode) wrapMode = cfg.wrapMode;
+          if (cfg.left !== undefined) curLeft = cfg.left;
+          if (cfg.top !== undefined) curTop = cfg.top;
+          if (cfg.width) curW = cfg.width;
+          if (cfg.height) curH = cfg.height;
+          if (cfg.align) curAlign = cfg.align;
+        } catch {}
+      }
 
-      if (targetIndex >= 0 && targetIndex < allPs.length) {
-        const targetP = allPs[targetIndex];
-        const pIdx = targetIndex;
-        const rIdx = 0;
+      // ── CASE 1: FLOATING / FREE POSITION (front or behind) ──
+      if (wrapMode === "front" || wrapMode === "behind") {
+        const bRect = badge.getBoundingClientRect();
+        const pRect = previewRef.current.getBoundingClientRect();
+        const scale = zoomLevel / 100;
 
-        // 1. Instant DOM relocation
-        targetP.appendChild(badge);
+        let l = curLeft ?? Math.round((bRect.left - pRect.left) / scale);
+        let t = curTop ?? Math.round((bRect.top - pRect.top) / scale);
 
-        // 2. Smoothly scroll target into view
-        badge.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        if (direction === "UP") t = Math.max(0, t - stepPx);
+        else if (direction === "DOWN") t = t + stepPx;
+        else if (direction === "LEFT") l = Math.max(0, l - stepPx);
+        else if (direction === "RIGHT") l = Math.min(794 - badge.offsetWidth, l + stepPx);
 
-        // 3. Smooth highlight flash animation (radiant amber)
-        badge.classList.add("ring-4", "ring-amber-400", "scale-105");
-        setTimeout(() => {
-          badge.classList.remove("ring-4", "ring-amber-400", "scale-105");
-        }, 350);
+        badge.style.left = `${l}px`;
+        badge.style.top = `${t}px`;
+        badge.setAttribute("data-left", String(l));
+        badge.setAttribute("data-top", String(t));
 
-        // 4. Optimistic store & cache update
-        const currentDrafts = useTemplateEditorStore.getState().draftFields;
-        const existing = currentDrafts.find((f) => f.id === fieldId);
-        if (existing) {
-          const updated = { ...existing, paragraphIndex: pIdx, runIndex: rIdx };
-          updateDraftField(updated);
-          if (templateId) {
-            queryClient.setQueryData<TemplateFieldResponse[]>(
-              ["run-fields", templateId],
-              (old) => (old ? old.map((f) => (f.id === fieldId ? updated : f)) : [updated])
-            );
+        setEditImageLeft(l);
+        setEditImageTop(t);
+
+        const updatedCfg = JSON.stringify({
+          ...parsedCfg,
+          width: curW,
+          height: curH,
+          wrapMode,
+          left: l,
+          top: t,
+          align: curAlign,
+        });
+
+        const updated = { ...existing, tableColumns: updatedCfg };
+        updateDraftField(updated);
+
+        badge.classList.add("ring-2", "ring-emerald-500");
+        setTimeout(() => badge.classList.remove("ring-2", "ring-emerald-500"), 300);
+
+        try {
+          await formTemplateApi.updateRunField(templateId!, fieldId, {
+            fieldKey: existing.fieldKey,
+            label: existing.label,
+            dataType: existing.dataType,
+            paragraphIndex: existing.paragraphIndex,
+            runIndex: existing.runIndex,
+            startOffset: existing.startOffset,
+            endOffset: existing.endOffset,
+            tableIndex: existing.tableIndex,
+            tableRowIndex: existing.tableRowIndex,
+            tableColumns: updatedCfg,
+          });
+          toast.success(`Đã dời chữ ký tới (X: ${l}px, Y: ${t}px)`);
+          triggerDebouncedAutoSave();
+        } catch {}
+        return;
+      }
+
+      // ── CASE 2: FIELD IS INSIDE A TABLE CELL ──
+      const cell = badge.closest("td, th") as HTMLTableCellElement | null;
+      if (cell) {
+        const row = cell.closest("tr") as HTMLTableRowElement | null;
+        const table = row?.closest("table") as HTMLTableElement | null;
+        if (!row || !table) return;
+
+        if (direction === "LEFT") {
+          const prevCell = cell.previousElementSibling as HTMLTableCellElement | null;
+          if (prevCell) {
+            prevCell.appendChild(badge);
+            toast.success(`Đã chuyển sang ô bên trái (Cột ${prevCell.cellIndex + 1})`);
+          } else {
+            toast.info("Đã ở ô đầu tiên bên trái của bảng");
+            return;
+          }
+        } else if (direction === "RIGHT") {
+          const nextCell = cell.nextElementSibling as HTMLTableCellElement | null;
+          if (nextCell) {
+            nextCell.appendChild(badge);
+            toast.success(`Đã chuyển sang ô bên phải (Cột ${nextCell.cellIndex + 1})`);
+          } else {
+            toast.info("Đã ở ô cuối cùng bên phải của bảng");
+            return;
+          }
+        } else if (direction === "UP") {
+          const prevRow = row.previousElementSibling as HTMLTableRowElement | null;
+          if (prevRow) {
+            const targetCell = prevRow.cells[cell.cellIndex] || prevRow.cells[prevRow.cells.length - 1];
+            if (targetCell) {
+              targetCell.appendChild(badge);
+              toast.success("Đã chuyển lên hàng trên của bảng");
+            }
+          } else {
+            const prevElem = table.previousElementSibling as HTMLElement | null;
+            if (prevElem) {
+              prevElem.appendChild(badge);
+              toast.success("Đã dời biến ra trước bảng");
+            } else {
+              toast.info("Đã ở hàng trên cùng của bảng");
+              return;
+            }
+          }
+        } else if (direction === "DOWN") {
+          const nextRow = row.nextElementSibling as HTMLTableRowElement | null;
+          if (nextRow) {
+            const targetCell = nextRow.cells[cell.cellIndex] || nextRow.cells[0];
+            if (targetCell) {
+              targetCell.appendChild(badge);
+              toast.success("Đã chuyển xuống hàng dưới của bảng");
+            }
+          } else {
+            const nextElem = table.nextElementSibling as HTMLElement | null;
+            if (nextElem) {
+              nextElem.appendChild(badge);
+              toast.success("Đã dời biến ra sau bảng");
+            } else {
+              toast.info("Đã ở hàng dưới cùng của bảng");
+              return;
+            }
           }
         }
 
-        // 5. Background API sync
+        badge.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        badge.classList.add("ring-4", "ring-emerald-400", "scale-105");
+        setTimeout(() => badge.classList.remove("ring-4", "ring-emerald-400", "scale-105"), 350);
+
+        const newCell = badge.closest("td, th") as HTMLTableCellElement | null;
+        const newRow = badge.closest("tr") as HTMLTableRowElement | null;
+        const newTable = badge.closest("table") as HTMLTableElement | null;
+        const allTables = Array.from(previewRef.current.querySelectorAll("table"));
+        const tIdx = newTable ? allTables.indexOf(newTable) : undefined;
+        const rIdx = newTable && newRow ? Array.from(newTable.rows).indexOf(newRow) : undefined;
+        const colIdx = newCell ? newCell.cellIndex : 0;
+
+        const updated = {
+          ...existing,
+          tableIndex: tIdx,
+          tableRowIndex: rIdx,
+          runIndex: colIdx,
+        };
+        updateDraftField(updated);
+
         try {
           await formTemplateApi.updateFieldPosition(templateId!, fieldId, {
-            paragraphIndex: pIdx,
-            runIndex: rIdx,
-            startOffset: 0,
-            endOffset: (targetP.textContent || "").length,
+            tableIndex: tIdx,
+            tableRowIndex: rIdx,
+            runIndex: colIdx,
+            paragraphIndex: existing.paragraphIndex,
           });
-        } catch {
-          toast.error("Không thể lưu vị trí biến");
+          triggerDebouncedAutoSave();
+        } catch {}
+        return;
+      }
+
+      // ── CASE 3: FIELD IS IN A NORMAL TOP-LEVEL PARAGRAPH ──
+      const allPs = getTopLevelParagraphs(previewRef.current);
+      allPs.forEach((p, i) => p.setAttribute("data-p", String(i)));
+
+      const currentP = badge.closest("p, .docx-para") as HTMLElement | null;
+      const currentDomIdx = currentP ? allPs.indexOf(currentP) : -1;
+      const currentPIdx =
+        existing.paragraphIndex != null && existing.paragraphIndex >= 0
+          ? existing.paragraphIndex
+          : currentDomIdx >= 0
+          ? currentDomIdx
+          : 0;
+
+      if (direction === "LEFT") {
+        if (currentP) {
+          currentP.prepend(badge);
+          toast.success("Đã dời biến về đầu đoạn văn");
+        }
+      } else if (direction === "RIGHT") {
+        if (currentP) {
+          currentP.appendChild(badge);
+          toast.success("Đã dời biến về cuối đoạn văn");
         }
       } else {
-        toast.info(direction === "UP" ? "Đã ở dòng đầu tiên" : "Đã ở dòng cuối cùng");
+        const targetIndex = direction === "UP" ? currentPIdx - 1 : currentPIdx + 1;
+        if (targetIndex >= 0 && targetIndex < allPs.length) {
+          const targetP = allPs[targetIndex];
+          targetP.appendChild(badge);
+          badge.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          badge.classList.add("ring-4", "ring-emerald-400", "scale-105");
+          setTimeout(() => badge.classList.remove("ring-4", "ring-emerald-400", "scale-105"), 350);
+
+          const updated = { ...existing, paragraphIndex: targetIndex, runIndex: 0 };
+          updateDraftField(updated);
+
+          try {
+            await formTemplateApi.updateFieldPosition(templateId!, fieldId, {
+              paragraphIndex: targetIndex,
+              runIndex: 0,
+              startOffset: 0,
+              endOffset: (targetP.textContent || "").length,
+            });
+            toast.success(direction === "UP" ? "Đã chuyển biến lên 1 dòng" : "Đã chuyển biến xuống 1 dòng");
+            triggerDebouncedAutoSave();
+          } catch {
+            toast.error("Không thể lưu vị trí biến");
+          }
+        } else {
+          toast.info(direction === "UP" ? "Đã ở dòng đầu tiên" : "Đã ở dòng cuối cùng");
+        }
       }
     },
-    [templateId, updateDraftField, queryClient]
+    [templateId, zoomLevel, updateDraftField, triggerDebouncedAutoSave]
+  );
+  handleMoveFieldRef.current = handleMoveField;
+
+  const handleMoveFieldLine = useCallback(
+    async (fieldId: string, direction: "UP" | "DOWN") => {
+      await handleMoveField(fieldId, direction);
+    },
+    [handleMoveField]
   );
 
-  // ── Queries ───────────────────────────────────────────────────────────────
 
   const { data: templateData } = useQuery({
     queryKey: ["template", templateId],
@@ -1909,6 +4684,40 @@ export default function TemplateFieldEditor() {
         }
       }
     } else {
+      if (field.dataType === "IMAGE") {
+        let w = 194;
+        let h = 124;
+        let wrap: WordWrapMode = "inline";
+        let left: number | null = null;
+        let top: number | null = null;
+        let align: "left" | "center" | "right" = "left";
+        let imgUrl: string | null = null;
+        let imgKey: string | null = null;
+        if (field.tableColumns) {
+          try {
+            const parsed = JSON.parse(field.tableColumns);
+            if (parsed.width) w = parseInt(parsed.width, 10);
+            if (parsed.height) h = parseInt(parsed.height, 10);
+            if (parsed.wrapMode) wrap = parsed.wrapMode;
+            if (parsed.left !== undefined) left = parsed.left;
+            if (parsed.top !== undefined) top = parsed.top;
+            if (parsed.align) align = parsed.align;
+            if (parsed.imageUrl) imgUrl = parsed.imageUrl;
+            if (parsed.imageKey) imgKey = parsed.imageKey;
+          } catch {}
+        }
+        setEditImageWidth(w);
+        setEditImageHeight(h);
+        setEditImageWrapMode(wrap);
+        setEditImageLeft(left);
+        setEditImageTop(top);
+        setEditImageAlign(align);
+        setEditImageUrl(imgUrl);
+        setEditImageKey(imgKey);
+      } else {
+        setEditImageUrl(null);
+        setEditImageKey(null);
+      }
       const matchSmart = SMART_PRESETS.find((p) => p.key === field.fieldKey);
       if (matchSmart) {
         setEditCategory("SMART");
@@ -1921,58 +4730,47 @@ export default function TemplateFieldEditor() {
 
   // ── Highlight saved fields in preview with distinctive color badges ───
 
-  const buildBadgeInnerHtml = (field: TemplateFieldResponse) => {
-    if (field.dataType === "IMAGE") {
-      return `<div class="flex flex-col items-center justify-between w-full h-full p-2 select-none"><div class="flex items-center justify-between w-full border-b border-rose-200/80 pb-1"><span class="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 uppercase tracking-wider bg-rose-100/90 px-1.5 py-0.5 rounded"><svg class="w-3 h-3 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>3×4 cm</span><span class="text-[9px] font-semibold text-rose-600">Chữ ký số / Ảnh</span></div><div class="my-auto flex flex-col items-center justify-center text-center py-1"><div class="w-9 h-9 rounded-full border border-rose-300 bg-white/90 flex items-center justify-center mb-1 shadow-2xs"><svg class="w-4 h-4 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg></div><span class="font-mono font-bold text-xs text-rose-950 px-1 break-all">[${field.fieldKey}]</span><span class="text-[10px] text-gray-500 truncate max-w-[100px]">${field.label || ""}</span></div><div class="w-full flex items-center justify-between pt-1 border-t border-rose-200"><span class="text-[9px] text-rose-500 select-none font-medium">Kéo dời</span><span class="badge-actions inline-flex items-center bg-white rounded border border-rose-300 divide-x divide-rose-200 shadow-2xs"><button type="button" draggable="false" onmousedown="event.stopPropagation()" class="btn-nudge-up px-1 hover:bg-rose-100 text-rose-800 text-[9px] font-bold cursor-pointer" title="Di chuyển lên 1 dòng">▲</button><button type="button" draggable="false" onmousedown="event.stopPropagation()" class="btn-nudge-down px-1 hover:bg-rose-100 text-rose-800 text-[9px] font-bold cursor-pointer" title="Di chuyển xuống 1 dòng">▼</button><button type="button" draggable="false" onmousedown="event.stopPropagation()" class="btn-delete-field px-1 hover:bg-red-200 text-red-700 text-[10px] font-bold cursor-pointer" title="Xóa">✕</button></span></div></div>`;
-    }
-
-    const actionsHtml = `<span class="badge-actions inline-flex items-center ml-0.5 bg-white rounded border border-slate-300 divide-x divide-slate-200 shadow-2xs"><button type="button" draggable="false" onmousedown="event.stopPropagation()" class="btn-nudge-up px-1 hover:bg-indigo-100 text-indigo-800 text-[9px] font-bold cursor-pointer" title="Di chuyển lên 1 dòng">▲</button><button type="button" draggable="false" onmousedown="event.stopPropagation()" class="btn-nudge-down px-1 hover:bg-indigo-100 text-indigo-800 text-[9px] font-bold cursor-pointer" title="Di chuyển xuống 1 dòng">▼</button><button type="button" draggable="false" onmousedown="event.stopPropagation()" class="btn-delete-field px-1 hover:bg-red-100 text-red-600 text-[10px] font-bold cursor-pointer" title="Xóa biến này">✕</button></span>`;
-
-    const gripSvg = `<svg class="w-2.5 h-2.5 inline-block shrink-0 pointer-events-none text-current opacity-70" viewBox="0 0 24 24" fill="currentColor"><circle cx="8" cy="6" r="2.5"/><circle cx="16" cy="6" r="2.5"/><circle cx="8" cy="12" r="2.5"/><circle cx="16" cy="12" r="2.5"/><circle cx="8" cy="18" r="2.5"/><circle cx="16" cy="18" r="2.5"/></svg>`;
-    const tableSvg = `<svg class="w-2.5 h-2.5 inline-block shrink-0 pointer-events-none text-purple-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>`;
-
-    if (field.dataType === "TABLE") {
-      return `<span class="badge-icon inline-flex items-center select-none pointer-events-none">${tableSvg}</span><span class="badge-text font-bold pointer-events-none whitespace-nowrap tracking-tight">[BẢNG: ${field.fieldKey}]</span>${actionsHtml}`;
-    }
-
-    return `<span class="badge-icon inline-flex items-center select-none pointer-events-none text-current opacity-75">${gripSvg}</span><span class="badge-text font-bold pointer-events-none whitespace-nowrap tracking-tight">[${field.fieldKey}]</span>${actionsHtml}`;
-  };
-
   const getBadgeClassName = (field: TemplateFieldResponse, isActive: boolean) => {
     // If in WORD mode with lock enabled, render variables in protected non-intrusive mode
-    const isWordLocked = editorMode === "WORD" && isWordVariablesLocked;
+    const isWordLocked = editorModeRef.current === "WORD";
+    const isInTable = typeof field.tableIndex === "number" && field.tableIndex >= 0;
 
     // ACTIVE SELECTED BADGE: Radiant Amber Gold so it stands out prominently!
     if (isActive) {
       if (field.dataType === "IMAGE") {
-        return "template-variable-badge template-variable-badge-image badge-active inline-flex flex-col items-center justify-between bg-amber-50 text-amber-950 border-2 border-amber-500 ring-2 ring-amber-300 shadow-md font-bold rounded-md text-xs font-mono my-1 mx-1 cursor-grab active:cursor-grabbing select-none transition-all w-[114px] h-[152px] align-middle shrink-0";
+        return "template-variable-badge template-variable-badge-image badge-active relative inline-flex flex-col items-center justify-between bg-emerald-50/95 text-slate-800 border-2 border-emerald-600 ring-2 ring-emerald-400/50 shadow-md rounded-lg text-xs font-sans my-1 mx-1 cursor-grab active:cursor-grabbing select-none transition-all align-middle shrink-0";
       }
-      return "template-variable-badge badge-active inline-flex items-center gap-0.5 bg-amber-100 text-amber-950 border-2 border-amber-500 ring-1 ring-amber-300 shadow-2xs font-bold rounded px-1 py-0 text-[11px] font-sans mx-0.5 cursor-grab active:cursor-grabbing select-none transition-all w-max max-w-fit shrink-0";
+      return cn(
+        "template-variable-badge badge-active inline-flex items-center gap-0.5 bg-amber-100 text-amber-950 border-2 border-amber-500 ring-1 ring-amber-300 shadow-2xs font-bold rounded px-1.5 py-0 text-[11px] font-sans mx-0.5 cursor-grab active:cursor-grabbing select-none transition-all",
+        isInTable ? "truncate max-w-full text-center" : "w-max max-w-fit shrink-0"
+      );
     }
 
     // INACTIVE BADGES BY DATA TYPE
     if (field.dataType === "IMAGE") {
       return cn(
-        "template-variable-badge template-variable-badge-image inline-flex flex-col items-center justify-between bg-rose-50/95 text-rose-950 border-2 border-dashed border-rose-400 hover:border-rose-600 shadow-sm rounded-md text-xs font-mono my-1 mx-1 cursor-grab active:cursor-grabbing select-none transition-all w-[114px] h-[152px] align-middle shrink-0",
-        isWordLocked && "opacity-85 pointer-events-none"
+        "template-variable-badge template-variable-badge-image relative inline-flex flex-col items-center justify-between bg-emerald-50/50 hover:bg-emerald-50/80 text-slate-800 border border-emerald-300 hover:border-emerald-500 shadow-2xs rounded-lg text-xs font-sans my-1 mx-1 cursor-grab active:cursor-grabbing select-none transition-all align-middle shrink-0",
+        isWordLocked && "opacity-85"
       );
     }
     if (field.dataType === "TABLE") {
       return cn(
-        "template-variable-badge inline-flex items-center gap-0.5 bg-purple-50 text-purple-900 border border-purple-300 hover:bg-purple-100 shadow-2xs font-semibold rounded px-1 py-0 text-[11px] font-sans mx-0.5 cursor-grab active:cursor-grabbing select-none transition-all w-max max-w-fit shrink-0",
-        isWordLocked && "opacity-85 pointer-events-none"
+        "template-variable-badge inline-flex items-center gap-0.5 bg-purple-50 text-purple-900 border border-purple-300 hover:bg-purple-100 shadow-2xs font-semibold rounded px-1.5 py-0 text-[11px] font-sans mx-0.5 cursor-grab active:cursor-grabbing select-none transition-all w-max max-w-fit shrink-0",
+        isWordLocked && "opacity-85"
       );
     }
     const isSmart = SMART_PRESETS.some((p) => p.key === field.fieldKey);
     if (isSmart) {
       return cn(
-        "template-variable-badge inline-flex items-center gap-0.5 bg-teal-50 text-teal-900 border border-teal-300 hover:bg-teal-100 shadow-2xs font-semibold rounded px-1 py-0 text-[11px] font-sans mx-0.5 cursor-grab active:cursor-grabbing select-none transition-all w-max max-w-fit shrink-0",
-        isWordLocked && "opacity-85 pointer-events-none"
+        "template-variable-badge inline-flex items-center gap-0.5 bg-teal-50 text-teal-900 border border-teal-300 hover:bg-teal-100 shadow-2xs font-semibold rounded px-1.5 py-0 text-[11px] font-sans mx-0.5 cursor-grab active:cursor-grabbing select-none transition-all",
+        isInTable ? "truncate max-w-full text-center" : "w-max max-w-fit shrink-0",
+        isWordLocked && "opacity-85"
       );
     }
     return cn(
-      "template-variable-badge inline-flex items-center gap-0.5 bg-indigo-50 text-indigo-900 border border-indigo-300 hover:bg-indigo-100 hover:border-indigo-400 shadow-2xs font-semibold rounded px-1 py-0 text-[11px] font-sans mx-0.5 cursor-grab active:cursor-grabbing select-none transition-all w-max max-w-fit shrink-0",
-      isWordLocked && "opacity-85 pointer-events-none"
+      "template-variable-badge inline-flex items-center gap-0.5 bg-indigo-50 text-indigo-900 border border-indigo-300 hover:bg-indigo-100 hover:border-indigo-400 shadow-2xs font-semibold rounded px-1.5 py-0 text-[11px] font-sans mx-0.5 cursor-grab active:cursor-grabbing select-none transition-all",
+      isInTable ? "truncate max-w-full text-center" : "w-max max-w-fit shrink-0",
+      isWordLocked && "opacity-85"
     );
   };
 
@@ -1981,18 +4779,65 @@ export default function TemplateFieldEditor() {
       if (!previewRef.current) return;
       const isActive = field.id === activeFieldId;
 
-      // 1. Check if badge already exists anywhere in preview: update styling & attributes in-place, DO NOT RELOCATE!
-      const existingBadge = (previewRef.current.querySelector(
-        `[data-field-id="${field.id}"]`
-      ) || previewRef.current.querySelector(
-        `[data-field-key="${field.fieldKey}"]`
-      )) as HTMLElement | null;
+      // 1. Find all existing badges for this field: match by exact field.id, OR within the field's specific table/paragraph
+      let existingBadges = Array.from(
+        previewRef.current.querySelectorAll(`[data-field-id="${field.id}"]`)
+      ) as HTMLElement[];
 
-      if (existingBadge) {
-        existingBadge.setAttribute("data-field-id", field.id);
-        existingBadge.setAttribute("data-field-key", field.fieldKey);
-        existingBadge.className = getBadgeClassName(field, isActive);
-        existingBadge.innerHTML = buildBadgeInnerHtml(field);
+      if (existingBadges.length === 0) {
+        // If not found by ID, look inside the specific table or paragraph for matching key
+        if (typeof field.tableIndex === "number" && field.tableIndex >= 0) {
+          const allDocTables = Array.from(previewRef.current.querySelectorAll("table"));
+          const targetTbl = allDocTables[field.tableIndex] || (previewRef.current.querySelector(`[data-t="${field.tableIndex}"]`) as HTMLTableElement | null);
+          if (targetTbl) {
+            const matches = Array.from(targetTbl.querySelectorAll(`[data-field-key="${field.fieldKey}"]`)) as HTMLElement[];
+            if (matches.length > 0) existingBadges = matches;
+          }
+        } else if (typeof field.paragraphIndex === "number" && field.paragraphIndex >= 0) {
+          const allPs = getTopLevelParagraphs(previewRef.current);
+          const targetP = allPs[field.paragraphIndex] || previewRef.current.querySelector(`[data-p="${field.paragraphIndex}"]`);
+          if (targetP) {
+            const matches = Array.from(targetP.querySelectorAll(`[data-field-key="${field.fieldKey}"]`)) as HTMLElement[];
+            if (matches.length > 0) existingBadges = matches;
+          }
+        }
+      }
+
+      if (existingBadges.length > 0) {
+        existingBadges.forEach((existingBadge) => {
+          existingBadge.setAttribute("data-field-id", field.id);
+          existingBadge.setAttribute("data-field-key", field.fieldKey);
+          existingBadge.setAttribute("data-data-type", field.dataType);
+          existingBadge.setAttribute("draggable", editorModeRef.current === "WORD" || field.dataType === "IMAGE" ? "false" : "true");
+          existingBadge.removeAttribute("data-line-break");
+          existingBadge.classList.remove("badge-multiline");
+          existingBadge.className = getBadgeClassName(field, isActive);
+          if (editorModeRef.current === "VARIABLE") {
+            existingBadge.classList.remove("pointer-events-none");
+          }
+          if (field.dataType === "IMAGE") {
+            existingBadge.title = `[${field.fieldKey}] (${field.label}) - Nhấn giữ và kéo thả tự do tới bất kỳ vị trí nào trên trang • Bấm để cấu hình`;
+            let w = 194;
+            let h = 124;
+            let wrap: WordWrapMode = "inline";
+            let left: number | null = null;
+            let top: number | null = null;
+            if (field.tableColumns) {
+              try {
+                const cfg = JSON.parse(field.tableColumns);
+                if (cfg.width) w = parseInt(cfg.width, 10);
+                if (cfg.height) h = parseInt(cfg.height, 10);
+                if (cfg.wrapMode) wrap = cfg.wrapMode;
+                if (cfg.left !== undefined) left = cfg.left;
+                if (cfg.top !== undefined) top = cfg.top;
+              } catch {}
+            }
+            applyImageWrapStyles(existingBadge, wrap, left, top, w, h);
+            existingBadge.setAttribute("data-img-width", String(w));
+            existingBadge.setAttribute("data-img-height", String(h));
+          }
+          existingBadge.innerHTML = buildBadgeInnerHtml(field);
+        });
         return;
       }
 
@@ -2028,15 +4873,54 @@ export default function TemplateFieldEditor() {
       // If variable belongs to a table cell
       if (!targetEl && typeof field.tableIndex === "number" && field.tableIndex >= 0) {
         const tIdx = field.tableIndex;
-        const rowIdx = field.tableRowIndex ?? 1;
+        const rowIdx = field.tableRowIndex ?? (field.dataType === "IMAGE" ? 0 : 1);
         const allTables = Array.from(previewRef.current.querySelectorAll("table")) as HTMLTableElement[];
         const table = allTables[tIdx] || (previewRef.current.querySelector(`[data-t="${tIdx}"]`) as HTMLTableElement | null);
         if (table) {
           const row = table.rows[rowIdx] || (table.querySelector(`[data-row="${rowIdx}"]`) as HTMLTableRowElement | null);
           if (row) {
-            const colIdx = typeof field.runIndex === "number" && field.runIndex >= 0 ? field.runIndex : 0;
+            let colIdx = typeof field.runIndex === "number" && field.runIndex >= 0 ? field.runIndex : 0;
+            if (field.tableColumns) {
+              try {
+                const cfg = JSON.parse(field.tableColumns);
+                if (typeof cfg.cellIndex === "number" && cfg.cellIndex >= 0) colIdx = cfg.cellIndex;
+              } catch {}
+            }
             const cell = row.cells[colIdx] || row.cells[0];
             targetEl = (cell || row) as HTMLElement;
+          }
+        }
+      }
+
+      // If variable is an IMAGE and has no tableIndex, check if any signature table cell matches its label or fieldKey
+      if (!targetEl && field.dataType === "IMAGE") {
+        const normKey = field.fieldKey.toLowerCase().replace(/_/g, " ");
+        const normLabel = (field.label || "").toLowerCase().trim();
+        const allDocTables = Array.from(previewRef.current.querySelectorAll("table")) as HTMLTableElement[];
+
+        outerTableLoop: for (let ti = allDocTables.length - 1; ti >= 0; ti--) {
+          const tbl = allDocTables[ti];
+          for (let ri = 0; ri < tbl.rows.length; ri++) {
+            const row = tbl.rows[ri];
+            for (let ci = 0; ci < row.cells.length; ci++) {
+              const cellText = row.cells[ci].innerText.toLowerCase();
+              if (
+                (normLabel && cellText.includes(normLabel)) ||
+                (normKey && cellText.includes(normKey)) ||
+                (normKey.includes("truong don vi") && cellText.includes("trưởng đơn vị")) ||
+                (normKey.includes("nguoi bao cao") && cellText.includes("người báo cáo"))
+              ) {
+                targetEl = row.cells[ci];
+                field.tableIndex = ti;
+                field.tableRowIndex = ri;
+                try {
+                  const cfg = field.tableColumns ? JSON.parse(field.tableColumns) : {};
+                  cfg.cellIndex = ci;
+                  field.tableColumns = JSON.stringify(cfg);
+                } catch {}
+                break outerTableLoop;
+              }
+            }
           }
         }
       }
@@ -2047,7 +4931,10 @@ export default function TemplateFieldEditor() {
         field.paragraphIndex >= 0;
 
       if (!targetEl && hasParagraph) {
-        const pIdx = Math.min(field.paragraphIndex!, Math.max(0, allPs.length - 1));
+        let pIdx = Math.min(field.paragraphIndex!, Math.max(0, allPs.length - 1));
+        if (field.dataType === "IMAGE" && pIdx <= 0 && allPs.length > 0) {
+          pIdx = allPs.length - 1;
+        }
         const rIdx = field.runIndex ?? 0;
         const targetPara = allPs[pIdx] as HTMLElement | null;
         if (targetPara) {
@@ -2057,27 +4944,66 @@ export default function TemplateFieldEditor() {
         }
       }
 
-      // Fallback: first paragraph or document body so no badge is EVER omitted
+      // Fallback: bottom paragraph for IMAGE fields if not placed, or first paragraph
       if (!targetEl) {
-        targetEl = (allPs[0] ||
+        targetEl = (field.dataType === "IMAGE" && allPs.length > 0 ? allPs[allPs.length - 1] : allPs[0] ||
           previewRef.current.firstElementChild ||
           previewRef.current) as HTMLElement;
       }
 
       // 3. Create badge and insert into container at exact startOffset
       const badgeEl = document.createElement("span");
-      badgeEl.setAttribute("draggable", "true");
+      badgeEl.setAttribute("draggable", editorModeRef.current === "WORD" || field.dataType === "IMAGE" ? "false" : "true");
       badgeEl.setAttribute("data-field-id", field.id);
       badgeEl.setAttribute("data-field-key", field.fieldKey);
+      badgeEl.setAttribute("data-data-type", field.dataType);
       badgeEl.contentEditable = "false";
       badgeEl.className = getBadgeClassName(field, isActive);
-      badgeEl.title = `[${field.fieldKey}] (${field.label}) - Kéo thả tới bất kỳ chữ nào hoặc bấm ▲/▼ để đổi vị trí`;
+      badgeEl.title =
+        field.dataType === "IMAGE"
+          ? `[${field.fieldKey}] (${field.label}) - Nhấn giữ và kéo thả tự do tới bất kỳ vị trí nào trên trang • Bấm để cấu hình`
+          : `[${field.fieldKey}] (${field.label}) - Bấm để chọn • Dùng phím mũi tên ▲/▼/◀/▶ trên bàn phím để di chuyển • Kéo thả chuột`;
+      if (field.dataType === "IMAGE") {
+        let w = 194;
+        let h = 124;
+        let wrap: WordWrapMode = "inline";
+        let left: number | null = null;
+        let top: number | null = null;
+        if (field.tableColumns) {
+          try {
+            const cfg = JSON.parse(field.tableColumns);
+            if (cfg.width) w = parseInt(cfg.width, 10);
+            if (cfg.height) h = parseInt(cfg.height, 10);
+            if (cfg.wrapMode) wrap = cfg.wrapMode;
+            if (cfg.left !== undefined) left = cfg.left;
+            if (cfg.top !== undefined) top = cfg.top;
+          } catch {}
+        }
+        applyImageWrapStyles(badgeEl, wrap, left, top, w, h);
+        badgeEl.setAttribute("data-img-width", String(w));
+        badgeEl.setAttribute("data-img-height", String(h));
+      }
       badgeEl.innerHTML = buildBadgeInnerHtml(field);
 
       const container = (targetEl.closest("p, .docx-para, td, th") || targetEl) as HTMLElement;
+      const isTableCell = container.tagName.toLowerCase() === "td" || container.tagName.toLowerCase() === "th";
+      if (isTableCell) {
+        const existingInCell = container.querySelector(".template-variable-badge") as HTMLElement | null;
+        if (existingInCell) {
+          const fId = existingInCell.getAttribute("data-field-id");
+          const fKey = existingInCell.getAttribute("data-field-key");
+          if (fId === field.id || fKey === field.fieldKey) {
+            existingInCell.setAttribute("data-field-id", field.id);
+            existingInCell.setAttribute("data-field-key", field.fieldKey);
+            existingInCell.className = getBadgeClassName(field, isActive);
+            existingInCell.innerHTML = buildBadgeInnerHtml(field);
+          }
+          return;
+        }
+      }
       insertBadgeAtCharOffset(container, badgeEl, field.startOffset ?? 0);
     },
-    [activeFieldId]
+    [activeFieldId, applyImageWrapStyles, editorMode]
   );
 
   const syncAllBadges = useCallback(() => {
@@ -2092,37 +5018,36 @@ export default function TemplateFieldEditor() {
       }
     });
 
-    // 1. Re-index data tables in DOM sequentially: Bảng 1, Bảng 2... (excluding borderless layout tables)
-    const allTables = Array.from(previewRef.current.querySelectorAll("table"));
-    let userSeq = 1;
-    allTables.forEach((tbl) => {
-      const isBorderless =
-        tbl.classList.contains("docx-table-borderless") ||
-        tbl.getAttribute("data-borderless") === "true" ||
-        tbl.style.border.includes("none") ||
-        (tbl.rows.length <= 1 && tbl.rows[0]?.cells.length === 2 && !tbl.classList.contains("custom-user-table"));
+    // 1. Hydrate raw text placeholders in DOM into variable badges so all occurrences are visible
+    if (currentDrafts.length > 0) {
+      hydrateRawPlaceholdersInDom(previewRef.current, currentDrafts);
+    }
 
-      if (!isBorderless) {
-        const userNum = userSeq++;
-        tbl.setAttribute("data-user-table", String(userNum));
-        tbl.setAttribute("data-table-number", String(userNum));
-        tbl.removeAttribute("data-borderless");
-      } else {
-        tbl.removeAttribute("data-user-table");
-        tbl.removeAttribute("data-table-number");
-        tbl.setAttribute("data-borderless", "true");
+    // 2. Re-index data tables and their column variables
+    syncAndReindexAllTablesAndColumns(false);
+
+    // 3. Remove badges from DOM that no longer exist in draftFields (e.g. deleted fields or ghost fields)
+    const validFieldIds = new Set(currentDrafts.map((f) => f.id));
+    previewRef.current.querySelectorAll(".template-variable-badge, [data-field-id]").forEach((el) => {
+      const fid = el.getAttribute("data-field-id");
+      if (fid && !validFieldIds.has(fid)) {
+        el.remove();
       }
     });
 
-    // 2. Highlight all variable badges
+    // 4. Highlight all variable badges
     if (!currentDrafts.length) return;
     currentDrafts.forEach((field) => highlightSavedSpan(field));
-  }, [highlightSavedSpan]);
+  }, [highlightSavedSpan, syncAndReindexAllTablesAndColumns]);
 
   // Synchronizes DOM paragraph indexing and updates draftFields/React Query/backend for any relocated badges
   const syncDomParagraphsAndFieldPositions = useCallback(
     async (persistToServer: boolean = false) => {
       if (!previewRef.current) return;
+
+      // Hydrate page break banners & update page count
+      hydratePageBreaks();
+      updatePageInfo();
 
       // 1. Re-index all top-level paragraphs sequentially
       const allPs = getTopLevelParagraphs(previewRef.current);
@@ -2138,6 +5063,7 @@ export default function TemplateFieldEditor() {
       const currentDrafts = useTemplateEditorStore.getState().draftFields;
       let hasChanges = false;
       const updatedFields: TemplateFieldResponse[] = [];
+      const savePromises: Promise<any>[] = [];
 
       for (const badge of badges) {
         const fid = badge.getAttribute("data-field-id");
@@ -2154,57 +5080,200 @@ export default function TemplateFieldEditor() {
           const allTables = Array.from(previewRef.current.querySelectorAll("table")) as HTMLTableElement[];
           const tIdx = allTables.indexOf(table);
           const row = cell.closest("tr") as HTMLTableRowElement | null;
-          const rowIdx = row ? row.rowIndex : 1;
+          const rowIdx = row ? row.rowIndex : 0;
+          const cellParas = Array.from(cell.querySelectorAll("p, .docx-para"));
+          const cellP = badge.closest("p, .docx-para");
+          const cellPIdx = cellP ? cellParas.indexOf(cellP as HTMLElement) : 0;
 
-          if (field.tableIndex !== tIdx || field.tableRowIndex !== rowIdx) {
+          if (field.dataType === "IMAGE") {
+            const wrapMode = (badge.getAttribute("data-wrap-mode") as WordWrapMode) || "front";
+            const leftStr = badge.getAttribute("data-left");
+            const topStr = badge.getAttribute("data-top");
+            const left = leftStr != null ? parseInt(leftStr, 10) : (badge.style.left ? parseInt(badge.style.left, 10) : undefined);
+            const top = topStr != null ? parseInt(topStr, 10) : (badge.style.top ? parseInt(badge.style.top, 10) : undefined);
+            const widthStr = badge.getAttribute("data-img-width");
+            const width = widthStr ? parseInt(widthStr, 10) : (badge.style.width ? parseInt(badge.style.width, 10) : 194);
+            const heightStr = badge.getAttribute("data-img-height");
+            const height = heightStr ? parseInt(heightStr, 10) : (badge.style.height ? parseInt(badge.style.height, 10) : 124);
+            const align = (badge.getAttribute("data-align") as any) || "left";
+            const cellIdx = cell.cellIndex;
+
+            let oldCfg: any = {};
+            if (field.tableColumns) {
+              try { oldCfg = JSON.parse(field.tableColumns); } catch {}
+            }
+            const tableColumnsChanged =
+              oldCfg.wrapMode !== wrapMode ||
+              oldCfg.left !== left ||
+              oldCfg.top !== top ||
+              oldCfg.width !== width ||
+              oldCfg.height !== height ||
+              oldCfg.align !== align ||
+              oldCfg.cellIndex !== cellIdx;
+            const newTableColumnsStr = JSON.stringify({ ...oldCfg, width, height, wrapMode, left, top, align, cellIndex: cellIdx });
+
+            if (field.tableIndex !== tIdx || field.tableRowIndex !== rowIdx || field.runIndex !== cellIdx || tableColumnsChanged) {
+              hasChanges = true;
+              const updated = {
+                ...field,
+                tableIndex: tIdx >= 0 ? tIdx : 0,
+                tableRowIndex: rowIdx,
+                runIndex: cellIdx,
+                paragraphIndex: cellPIdx >= 0 ? cellPIdx : 0,
+                tableColumns: newTableColumnsStr,
+              };
+              updatedFields.push(updated);
+              updateDraftField(updated);
+
+              if (persistToServer && templateId) {
+                savePromises.push(
+                  formTemplateApi.updateFieldPosition(templateId, fid, {
+                    tableIndex: tIdx >= 0 ? tIdx : 0,
+                    tableRowIndex: rowIdx,
+                    runIndex: cellIdx,
+                    paragraphIndex: cellPIdx >= 0 ? cellPIdx : 0,
+                    tableColumns: newTableColumnsStr,
+                  })
+                );
+              }
+            }
+            continue;
+          }
+
+          if (field.tableIndex !== tIdx || field.tableRowIndex !== rowIdx || field.runIndex !== cell.cellIndex) {
             hasChanges = true;
+            let oldCfg: any = {};
+            if (field.tableColumns) {
+              try { oldCfg = JSON.parse(field.tableColumns); } catch {}
+            }
+            const isLayout = !isDataTable(table);
+            const newCfgStr = JSON.stringify({ ...oldCfg, cellIndex: cell.cellIndex, isLayoutTable: isLayout });
             const updated = {
               ...field,
               tableIndex: tIdx >= 0 ? tIdx : 0,
               tableRowIndex: rowIdx,
-              paragraphIndex: -1,
+              runIndex: cell.cellIndex,
+              paragraphIndex: cellPIdx >= 0 ? cellPIdx : 0,
+              tableColumns: newCfgStr,
             };
             updatedFields.push(updated);
             updateDraftField(updated);
 
             if (persistToServer && templateId) {
-              formTemplateApi
-                .updateFieldPosition(templateId, fid, {
+              savePromises.push(
+                formTemplateApi.updateFieldPosition(templateId, fid, {
                   tableIndex: tIdx >= 0 ? tIdx : 0,
                   tableRowIndex: rowIdx,
-                  paragraphIndex: -1,
+                  runIndex: cell.cellIndex,
+                  paragraphIndex: cellPIdx >= 0 ? cellPIdx : 0,
+                  tableColumns: newCfgStr,
                 })
-                .catch(() => {});
+              );
             }
           }
           continue;
         }
 
         const containingP = badge.closest("p, .docx-para");
-        if (!containingP) continue;
+        let currentPIdx = containingP ? allPs.indexOf(containingP as HTMLElement) : -1;
 
-        const currentPIdx = allPs.indexOf(containingP as HTMLElement);
-        const charOffset = getCharOffsetInContainer(containingP as HTMLElement, badge, 0);
+        if (currentPIdx < 0 && previewRef.current) {
+          // Badge is floating / absolute positioned: find the nearest paragraph vertically
+          const badgeRect = badge.getBoundingClientRect();
+          let closestP: HTMLElement | null = null;
+          let minDiff = Infinity;
+          allPs.forEach((p) => {
+            const pRect = p.getBoundingClientRect();
+            const diff = Math.abs(pRect.top - badgeRect.top);
+            if (diff < minDiff) {
+              minDiff = diff;
+              closestP = p;
+            }
+          });
+          if (closestP) {
+            currentPIdx = allPs.indexOf(closestP);
+          } else {
+            currentPIdx = field.paragraphIndex ?? (allPs.length > 0 ? allPs.length - 1 : 0);
+          }
+        }
+        const charOffset = containingP ? getCharOffsetInContainer(containingP as HTMLElement, badge, 0) : (field.startOffset ?? 0);
 
         const prevSpan = badge.previousElementSibling?.closest("[data-r]") || badge.closest("[data-r]");
-        const currentRIdx = prevSpan ? parseInt(prevSpan.getAttribute("data-r") || "0") : 0;
+        const currentRIdx = prevSpan ? parseInt(prevSpan.getAttribute("data-r") || "0", 10) : (field.runIndex ?? 0);
 
-        if (currentPIdx >= 0 && (currentPIdx !== field.paragraphIndex || charOffset !== field.startOffset || currentRIdx !== field.runIndex)) {
+        let tableColumnsChanged = false;
+        let newTableColumnsStr = field.tableColumns;
+        if (field.dataType === "IMAGE") {
+          const wrapMode = (badge.getAttribute("data-wrap-mode") as WordWrapMode) || "inline";
+          const leftStr = badge.getAttribute("data-left");
+          const topStr = badge.getAttribute("data-top");
+          const left = leftStr != null ? parseInt(leftStr, 10) : (badge.style.left ? parseInt(badge.style.left, 10) : undefined);
+          const top = topStr != null ? parseInt(topStr, 10) : (badge.style.top ? parseInt(badge.style.top, 10) : undefined);
+          const widthStr = badge.getAttribute("data-img-width");
+          const width = widthStr ? parseInt(widthStr, 10) : (badge.style.width ? parseInt(badge.style.width, 10) : 194);
+          const heightStr = badge.getAttribute("data-img-height");
+          const height = heightStr ? parseInt(heightStr, 10) : (badge.style.height ? parseInt(badge.style.height, 10) : 124);
+          const align = (badge.getAttribute("data-align") as any) || "left";
+
+          let oldCfg: any = {};
+          if (field.tableColumns) {
+            try { oldCfg = JSON.parse(field.tableColumns); } catch {}
+          }
+          if (
+            oldCfg.wrapMode !== wrapMode ||
+            oldCfg.left !== left ||
+            oldCfg.top !== top ||
+            oldCfg.width !== width ||
+            oldCfg.height !== height ||
+            oldCfg.align !== align
+          ) {
+            tableColumnsChanged = true;
+            newTableColumnsStr = JSON.stringify({ ...oldCfg, width, height, wrapMode, left, top, align });
+          }
+        }
+
+        const posChanged =
+          currentPIdx >= 0 &&
+          (currentPIdx !== field.paragraphIndex ||
+            charOffset !== field.startOffset ||
+            currentRIdx !== field.runIndex);
+
+        if (posChanged || tableColumnsChanged) {
           hasChanges = true;
-          const updated = { ...field, paragraphIndex: currentPIdx, runIndex: currentRIdx, startOffset: charOffset, endOffset: charOffset };
+          const updated = {
+            ...field,
+            paragraphIndex: currentPIdx >= 0 ? currentPIdx : field.paragraphIndex,
+            runIndex: currentRIdx,
+            startOffset: charOffset,
+            endOffset: charOffset,
+            tableIndex: undefined,
+            tableRowIndex: undefined,
+            tableColumns: newTableColumnsStr,
+          };
           updatedFields.push(updated);
           updateDraftField(updated);
 
           if (persistToServer && templateId) {
-            formTemplateApi
-              .updateFieldPosition(templateId, fid, {
-                paragraphIndex: currentPIdx,
+            savePromises.push(
+              formTemplateApi.updateFieldPosition(templateId, fid, {
+                paragraphIndex: currentPIdx >= 0 ? currentPIdx : field.paragraphIndex,
                 runIndex: currentRIdx,
                 startOffset: charOffset,
                 endOffset: charOffset,
+                tableIndex: undefined,
+                tableRowIndex: undefined,
+                tableColumns: newTableColumnsStr,
               })
-              .catch(() => {});
+            );
           }
+        }
+      }
+
+      if (persistToServer && savePromises.length > 0) {
+        try {
+          await Promise.all(savePromises);
+        } catch (e) {
+          console.warn("Failed persisting some field positions:", e);
         }
       }
 
@@ -2221,31 +5290,59 @@ export default function TemplateFieldEditor() {
         );
       }
     },
-    [templateId, updateDraftField, queryClient]
+    [templateId, updateDraftField, queryClient, hydratePageBreaks, updatePageInfo]
   );
+  syncDomParagraphsAndFieldPositionsRef.current = syncDomParagraphsAndFieldPositions;
 
-  // Seamless mode switching with guaranteed position preservation & auto-save
-  const handleSwitchMode = async (newMode: "VARIABLE" | "WORD") => {
-    if (newMode === editorMode) return;
+  // Instantaneous mode switching with zero lag, instant DOM updates & background auto-save
+  const handleSwitchMode = (newMode: "VARIABLE" | "WORD") => {
+    if (newMode === editorModeRef.current) return;
 
-    // 1. Pre-switch full persist: saves any active variable, syncs DOM positions, and saves Word HTML
-    await persistFullDocumentAndVariables();
-
-    // 2. Switch mode
+    editorModeRef.current = newMode;
     setEditorMode(newMode);
 
-    // 3. Staggered post-switch sync
+    // 1. Instantaneous DOM class updates for immediate visual and interactive response
+    if (previewRef.current) {
+      if (newMode === "WORD") {
+        previewRef.current.classList.add("docx-editor-word-mode");
+        previewRef.current.classList.remove("docx-editor-variable-mode");
+      } else {
+        previewRef.current.classList.remove("docx-editor-word-mode");
+        previewRef.current.classList.add("docx-editor-variable-mode");
+      }
+
+      // Synchronously update draggable and remove pointer-events-none from all badges
+      const badges = previewRef.current.querySelectorAll(".template-variable-badge");
+      badges.forEach((b) => {
+        const isImage = b.classList.contains("template-variable-badge-image");
+        if (newMode === "WORD") {
+          b.setAttribute("draggable", "false");
+        } else {
+          b.setAttribute("draggable", isImage ? "false" : "true");
+          b.classList.remove("pointer-events-none");
+        }
+      });
+    }
+
+    // 2. Non-blocking background auto-save to persist word changes without freezing UI
+    triggerDebouncedAutoSave();
+
+    // 3. Fast staggered sync
     setTimeout(() => {
       syncAllBadges();
       updateCaretLocation();
       updateDocStats();
-    }, 50);
+    }, 15);
+
+    setTimeout(() => {
+      syncAllBadges();
+    }, 120);
 
     toast.info(
       newMode === "WORD"
         ? "Đã chuyển sang chế độ Soạn thảo Word"
         : "Đã chuyển sang chế độ Gán & Cấu hình biến",
-      { id: "mode-switch-toast", duration: 1500 }
+      { id: "mode-switch-toast", duration: 1200 }
     );
   };
 
@@ -2253,14 +5350,30 @@ export default function TemplateFieldEditor() {
   useEffect(() => {
     if (!previewRef.current || !previewHtml) return;
     if (lastHtmlRef.current !== previewHtml) {
-      previewRef.current.innerHTML = previewHtml;
+      previewRef.current.innerHTML = cleanDocumentHtml(previewHtml);
       lastHtmlRef.current = previewHtml;
-      // Staggered initial badge sync passes
-      setTimeout(syncAllBadges, 50);
-      setTimeout(syncAllBadges, 200);
-      setTimeout(syncAllBadges, 500);
+      const rawBreaks = previewRef.current.querySelectorAll(".docx-page-break, [data-page-break='true']");
+      const initialPages = rawBreaks.length + 1;
+      setPageCount(initialPages);
+      hydratePageBreaks();
+      updatePageInfo();
+      updatePageSpacers();
+      setTimeout(() => {
+        checkAndAutoPaginateContent();
+        updatePageSpacers();
+        updatePageInfo();
+      }, 60);
+      // Staggered initial badge sync passes followed by final auto-paginate pass
+      setTimeout(syncAllBadges, 80);
+      setTimeout(syncAllBadges, 250);
+      setTimeout(() => {
+        syncAllBadges();
+        checkAndAutoPaginateContent();
+        updatePageSpacers();
+        updatePageInfo();
+      }, 500);
     }
-  }, [previewHtml, syncAllBadges]);
+  }, [previewHtml, syncAllBadges, hydratePageBreaks, updatePageInfo, checkAndAutoPaginateContent, updatePageSpacers]);
 
   // Re-apply highlights when saved fields change or mode toggles
   useEffect(() => {
@@ -2310,16 +5423,25 @@ export default function TemplateFieldEditor() {
         { duration: 4000 }
       );
       highlightSavedSpan(saved);
+      if (typeof saved.tableIndex === "number" && saved.tableIndex >= 0 && previewRef.current) {
+        const allDocTables = Array.from(previewRef.current.querySelectorAll("table"));
+        const tbl = allDocTables[saved.tableIndex];
+        if (tbl) handleAutoFitTableVariables(tbl);
+      }
       if (previewRef.current && templateId) {
         setTimeout(() => {
           if (previewRef.current && templateId) {
-            formTemplateApi.saveWordContent(templateId, previewRef.current.innerHTML).catch(console.warn);
+            formTemplateApi.saveWordContent(templateId, getCleanWordHtml()).catch(console.warn);
           }
         }, 100);
       }
     },
-    onError: (err: any) =>
-      toast.error(err?.response?.data?.message || err?.message || "Không thể lưu trường"),
+    onError: (err: any) => {
+      if (previewRef.current) {
+        previewRef.current.querySelectorAll(`[data-field-id^="pending_"]`).forEach((el) => el.remove());
+      }
+      toast.error(err?.response?.data?.message || err?.message || "Không thể lưu trường");
+    },
   });
 
   const updateMutation = useMutation({
@@ -2339,7 +5461,7 @@ export default function TemplateFieldEditor() {
       if (previewRef.current && templateId) {
         setTimeout(() => {
           if (previewRef.current && templateId) {
-            formTemplateApi.saveWordContent(templateId, previewRef.current.innerHTML).catch(console.warn);
+            formTemplateApi.saveWordContent(templateId, getCleanWordHtml()).catch(console.warn);
           }
         }, 100);
       }
@@ -2370,20 +5492,21 @@ export default function TemplateFieldEditor() {
       if (previewRef.current && templateId) {
         setTimeout(() => {
           if (previewRef.current && templateId) {
-            formTemplateApi.saveWordContent(templateId, previewRef.current.innerHTML).catch(console.warn);
+            formTemplateApi.saveWordContent(templateId, getCleanWordHtml()).catch(console.warn);
           }
         }, 100);
       }
     },
     onError: () => toast.error("Xóa biến thất bại"),
   });
+  deleteMutationRef.current = deleteMutation;
 
   const activateMutation = useMutation({
     mutationFn: () => formTemplateApi.activate(templateId!),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["template", templateId] });
       toast.success("Biểu mẫu đã được kích hoạt thành công!");
-      navigate("/innovation-rounds?tab=templates");
+      setIsSaveCompleted(true);
     },
     onError: () => toast.error("Kích hoạt thất bại"),
   });
@@ -2421,7 +5544,7 @@ export default function TemplateFieldEditor() {
 
       // Don't trigger if user clicked an interactive badge button without text selection
       const target = e?.target as HTMLElement | undefined;
-      if (target?.closest("button, input, select, .btn-nudge-up, .btn-nudge-down, .btn-delete-field, #active-field-config-panel")) {
+      if (target?.closest("button, input, select, .btn-nudge-left, .btn-nudge-up, .btn-nudge-down, .btn-nudge-right, .btn-delete-field, #active-field-config-panel")) {
         return;
       }
 
@@ -2474,6 +5597,7 @@ export default function TemplateFieldEditor() {
 
       let pIdx = 0;
       let rIdx = 0;
+      let isLayout = false;
 
       if (anchorCell) {
         const containingTable = anchorCell.closest("table") as HTMLTableElement | null;
@@ -2482,18 +5606,19 @@ export default function TemplateFieldEditor() {
           const domTIdx = allDocTables.indexOf(containingTable);
           tIdx = domTIdx >= 0 ? domTIdx : parseInt(containingTable.getAttribute("data-t") || anchorCell.getAttribute("data-t") || "0", 10);
 
-          const isBorderless =
+          isLayout =
             containingTable.classList.contains("docx-table-borderless") ||
             containingTable.getAttribute("data-borderless") === "true" ||
             containingTable.style.border.includes("none") ||
+            isSignatureLayoutTable(containingTable) ||
             (containingTable.rows.length <= 1 && containingTable.rows[0]?.cells.length === 2 && !containingTable.classList.contains("custom-user-table"));
 
           const containingRow = anchorCell.closest("tr") as HTMLTableRowElement | null;
           const rIndex = containingRow ? containingRow.rowIndex : parseInt(anchorCell.getAttribute("data-row") || "0", 10);
           const cIndex = (anchorCell as HTMLTableCellElement).cellIndex ?? 0;
 
-          // If this is a data table (NOT borderless layout) AND user swept the header (rowIndex 0 or TH)
-          if (!isBorderless && (rIndex === 0 || anchorCell.tagName.toLowerCase() === "th" || containingRow?.parentElement?.tagName.toLowerCase() === "thead")) {
+          // If this is a data table (NOT layout / signature) AND user swept the header (rowIndex 0 or TH)
+          if (!isLayout && (rIndex === 0 || anchorCell.tagName.toLowerCase() === "th" || containingRow?.parentElement?.tagName.toLowerCase() === "thead")) {
             isHeaderSweep = true;
             rowIdx = 1;
             rIdx = cIndex;
@@ -2515,6 +5640,7 @@ export default function TemplateFieldEditor() {
               }
             }
           } else {
+            // For layout/borderless tables or normal cell selections: ALWAYS PRESERVE TABLE & CELL LOCATION!
             rowIdx = rIndex;
             rIdx = cIndex;
           }
@@ -2563,6 +5689,31 @@ export default function TemplateFieldEditor() {
         }
       }
 
+      // Insert badge right next to the swept text immediately so it never jumps!
+      let pendingBadge: HTMLElement | null = null;
+      if (!isHeaderSweep) {
+        try {
+          const insertRange = range.cloneRange();
+          // Collapse to the end of the selection so the badge is placed right adjacent to the swept text
+          insertRange.collapse(false);
+          pendingBadge = document.createElement("span");
+          pendingBadge.className = getBadgeClassName({ dataType: "TEXT", fieldKey: uniqueKey, label: selectedText.trim() } as any, false);
+          pendingBadge.setAttribute("data-field-key", uniqueKey);
+          pendingBadge.setAttribute("data-field-id", `pending_${uniqueKey}`);
+          pendingBadge.setAttribute("data-data-type", "TEXT");
+          pendingBadge.setAttribute("draggable", "true");
+          pendingBadge.contentEditable = "false";
+          pendingBadge.innerHTML = buildBadgeInnerHtml({ dataType: "TEXT", fieldKey: uniqueKey, label: selectedText.trim() } as any);
+          insertRange.insertNode(pendingBadge);
+        } catch (err) {
+          console.warn("Could not insert pending badge inline:", err);
+        }
+      }
+
+      const tableColumnsConfig = isLayout
+        ? JSON.stringify({ isLayoutTable: true, cellIndex: rIdx })
+        : undefined;
+
       // Automatically save field immediately with default TEXT type and focus right sidebar
       if (!isSidebarLocked) {
         setIsSidebarCollapsed(false);
@@ -2575,8 +5726,9 @@ export default function TemplateFieldEditor() {
         runIndex: rIdx,
         tableIndex: tIdx,
         tableRowIndex: rowIdx,
-        startOffset,
-        endOffset,
+        startOffset: endOffset,
+        endOffset: endOffset,
+        tableColumns: tableColumnsConfig,
       });
 
       selection.removeAllRanges();
@@ -2612,8 +5764,32 @@ export default function TemplateFieldEditor() {
     };
 
     const handleDragStart = (e: DragEvent) => {
+      // 1. Table move handle
+      const tableMoveHandle = (e.target as HTMLElement)?.closest(".table-move-handle-ui, [data-table-move-handle]") as HTMLElement | null;
+      if (tableMoveHandle) {
+        const tableIdxStr = tableMoveHandle.getAttribute("data-table-index");
+        if (tableIdxStr) {
+          const tIdx = parseInt(tableIdxStr, 10);
+          draggedTableIndexRef.current = tIdx;
+          e.dataTransfer?.setData("table-move-index", String(tIdx));
+          if (e.dataTransfer) {
+            e.dataTransfer.effectAllowed = "move";
+          }
+          return;
+        }
+      }
+
+      // 2. Variable badge
       const badge = (e.target as HTMLElement)?.closest(".template-variable-badge") as HTMLElement | null;
       if (badge) {
+        if (editorModeRef.current === "WORD") {
+          e.preventDefault();
+          return;
+        }
+        if (badge.classList.contains("template-variable-badge-image")) {
+          e.preventDefault();
+          return;
+        }
         draggedFieldId = badge.getAttribute("data-field-id");
         draggedFieldKey = badge.getAttribute("data-field-key");
         e.dataTransfer?.setData("text/plain", draggedFieldKey || "");
@@ -2628,17 +5804,104 @@ export default function TemplateFieldEditor() {
         badge.classList.remove("opacity-40", "scale-95");
       }
       cleanupIndicator();
+      document.getElementById("table-drop-indicator")?.remove();
+      draggedTableIndexRef.current = null;
       draggedFieldId = null;
       draggedFieldKey = null;
       draggedSidebarFieldRef.current = null;
     };
 
     const handleDragOver = (e: DragEvent) => {
+      const hasTableMove = draggedTableIndexRef.current != null || e.dataTransfer?.types?.includes("table-move-index");
       const activeId = draggedFieldId || draggedSidebarFieldRef.current;
-      if (!activeId) return;
+      if (!activeId && !hasTableMove) return;
       e.preventDefault();
       if (e.dataTransfer) {
         e.dataTransfer.dropEffect = "move";
+      }
+
+      // Auto-scroll when dragging near viewport/container edges
+      const scrollContainer =
+        canvasScrollContainerRef.current || (container.closest(".overflow-y-auto") as HTMLDivElement | null);
+      if (scrollContainer) {
+        const cRect = scrollContainer.getBoundingClientRect();
+        const EDGE_THRESHOLD = 80;
+        if (e.clientY > cRect.bottom - EDGE_THRESHOLD) {
+          const dist = e.clientY - (cRect.bottom - EDGE_THRESHOLD);
+          const speed = Math.round(5 + (dist / EDGE_THRESHOLD) * 18);
+          scrollContainer.scrollTop += speed;
+        } else if (e.clientY < cRect.top + EDGE_THRESHOLD) {
+          const dist = cRect.top + EDGE_THRESHOLD - e.clientY;
+          const speed = Math.round(5 + (dist / EDGE_THRESHOLD) * 18);
+          scrollContainer.scrollTop -= speed;
+        }
+      }
+
+      // Handle visual table drop indicator
+      if (hasTableMove) {
+        cleanupIndicator();
+        const rootContainer = (container.querySelector(".docx-runs-preview") || container) as HTMLElement;
+        const allDocTables = Array.from(rootContainer.querySelectorAll("table"));
+        const tableMoveIdxStr = e.dataTransfer?.getData("table-move-index");
+        const tIdx = draggedTableIndexRef.current ?? (tableMoveIdxStr ? parseInt(tableMoveIdxStr, 10) : 0);
+        const draggedTable = allDocTables[tIdx];
+        if (!draggedTable) return;
+        const draggedWrapper = (draggedTable.closest(".docx-table-container") || draggedTable) as HTMLElement;
+
+        const topBlocks = (Array.from(rootContainer.children) as HTMLElement[]).filter(
+          (el) =>
+            el !== draggedWrapper &&
+            el.id !== "table-drop-indicator" &&
+            el.getAttribute("data-ui-only") !== "true"
+        );
+
+        const headerBoundaryIdx = topBlocks.findIndex((b) => {
+          const tbl = b.tagName.toLowerCase() === "table" ? b : b.querySelector("table");
+          return tbl && !isDataTable(tbl as HTMLTableElement);
+        });
+        const safeMinIdx = Math.max(1, headerBoundaryIdx >= 0 ? headerBoundaryIdx + 1 : 1);
+        const sigTable = allDocTables.find(isSignatureLayoutTable);
+        const sigBlock = sigTable ? (sigTable.closest(".docx-table-container") || sigTable) : null;
+        const sigBlockIdx = sigBlock ? topBlocks.indexOf(sigBlock as HTMLElement) : -1;
+        const safeMaxIdx = sigBlockIdx >= 0 ? sigBlockIdx - 1 : topBlocks.length - 1;
+
+        let targetBlock: HTMLElement | null = null;
+        let minDiff = Infinity;
+        for (let i = safeMinIdx; i <= safeMaxIdx; i++) {
+          const blk = topBlocks[i];
+          if (!blk) continue;
+          const rect = blk.getBoundingClientRect();
+          const midY = rect.top + rect.height / 2;
+          const diff = Math.abs(e.clientY - midY);
+          if (diff < minDiff) {
+            minDiff = diff;
+            targetBlock = blk;
+          }
+        }
+
+        let tableIndicator = document.getElementById("table-drop-indicator");
+        if (targetBlock) {
+          const rect = targetBlock.getBoundingClientRect();
+          const pRect = container.getBoundingClientRect();
+          const scale = zoomLevel / 100;
+          const isAfter = (e.clientY - rect.top) > (rect.height / 2);
+          const topPos = isAfter
+            ? (rect.bottom - pRect.top) / scale
+            : (rect.top - pRect.top) / scale;
+
+          if (!tableIndicator) {
+            tableIndicator = document.createElement("div");
+            tableIndicator.id = "table-drop-indicator";
+            tableIndicator.className = "table-drop-indicator-bar";
+            tableIndicator.innerHTML = `<span class="bg-blue-600 text-white font-bold text-[10px] px-2.5 py-0.5 rounded-full shadow-md flex items-center gap-1 select-none pointer-events-none">⬇ Thả Bảng vào đây</span>`;
+            container.appendChild(tableIndicator);
+          }
+          tableIndicator.style.top = `${topPos}px`;
+          tableIndicator.style.display = "flex";
+        } else if (tableIndicator) {
+          tableIndicator.style.display = "none";
+        }
+        return;
       }
 
       const range = getCaretRangeFromPoint(e.clientX, e.clientY);
@@ -2690,10 +5953,102 @@ export default function TemplateFieldEditor() {
     const handleDragLeave = (e: DragEvent) => {
       if (e.relatedTarget && !container.contains(e.relatedTarget as Node)) {
         cleanupIndicator();
+        document.getElementById("table-drop-indicator")?.remove();
       }
     };
 
     const handleDrop = async (e: DragEvent) => {
+      // 1. Check if dropping a moved table
+      const hasTableMove = draggedTableIndexRef.current != null || e.dataTransfer?.types?.includes("table-move-index");
+      if (hasTableMove && container) {
+        e.preventDefault();
+        cleanupIndicator();
+        document.getElementById("table-drop-indicator")?.remove();
+
+        const rootContainer = (container.querySelector(".docx-runs-preview") || container) as HTMLElement;
+        const tableMoveIdxStr = e.dataTransfer?.getData("table-move-index");
+        const tIdx = draggedTableIndexRef.current ?? (tableMoveIdxStr ? parseInt(tableMoveIdxStr, 10) : null);
+        draggedTableIndexRef.current = null;
+
+        if (tIdx != null) {
+          const allDocTables = Array.from(rootContainer.querySelectorAll("table"));
+          const draggedTable = allDocTables[tIdx];
+          if (draggedTable) {
+            const draggedWrapper = (draggedTable.closest(".docx-table-container") || draggedTable) as HTMLElement;
+
+            const topBlocks = (Array.from(rootContainer.children) as HTMLElement[]).filter(
+              (el) =>
+                el !== draggedWrapper &&
+                el.id !== "table-drop-indicator" &&
+                el.getAttribute("data-ui-only") !== "true"
+            );
+
+            const headerBoundaryIdx = topBlocks.findIndex((b) => {
+              const tbl = b.tagName.toLowerCase() === "table" ? b : b.querySelector("table");
+              return tbl && !isDataTable(tbl as HTMLTableElement);
+            });
+            const safeMinIdx = Math.max(1, headerBoundaryIdx >= 0 ? headerBoundaryIdx + 1 : 1);
+            const sigTable = allDocTables.find(isSignatureLayoutTable);
+            const sigBlock = sigTable ? (sigTable.closest(".docx-table-container") || sigTable) : null;
+            const sigBlockIdx = sigBlock ? topBlocks.indexOf(sigBlock as HTMLElement) : -1;
+            const safeMaxIdx = sigBlockIdx >= 0 ? sigBlockIdx - 1 : topBlocks.length - 1;
+
+            let targetBlock: HTMLElement | null = null;
+            let minDiff = Infinity;
+            for (let i = safeMinIdx; i <= safeMaxIdx; i++) {
+              const blk = topBlocks[i];
+              if (!blk) continue;
+              const rect = blk.getBoundingClientRect();
+              const midY = rect.top + rect.height / 2;
+              const diff = Math.abs(e.clientY - midY);
+              if (diff < minDiff) {
+                minDiff = diff;
+                targetBlock = blk;
+              }
+            }
+
+            if (targetBlock && targetBlock.parentNode) {
+              const rect = targetBlock.getBoundingClientRect();
+              const isAfter = (e.clientY - rect.top) > (rect.height / 2);
+
+              if (isAfter) {
+                targetBlock.parentNode.insertBefore(draggedWrapper, targetBlock.nextSibling);
+              } else {
+                targetBlock.parentNode.insertBefore(draggedWrapper, targetBlock);
+              }
+
+              ensureParagraphBetweenAdjacentTables(rootContainer);
+              await syncAndReindexAllTablesAndColumns(true);
+              setDomRevision((r) => r + 1);
+              persistFullDocumentAndVariables();
+              toast.success("Đã dời vị trí bảng thành công và tự động đồng bộ lại thứ tự các bảng!");
+
+              // Cập nhật lại vị trí floating toolbar sau khi kéo thả thành công
+              setTimeout(() => {
+                if (previewRef.current && draggedTable.isConnected) {
+                  const scale = zoomLevel / 100;
+                  const tableRect = draggedTable.getBoundingClientRect();
+                  const previewRect = previewRef.current.getBoundingClientRect();
+                  const top = (tableRect.top - previewRect.top) / scale;
+                  const left = (tableRect.left - previewRect.left) / scale;
+                  const newUserTableNum = parseInt(draggedTable.getAttribute("data-user-table") || "1", 10);
+                  setHoveredTableState({
+                    tableEl: draggedTable,
+                    userTableNum: newUserTableNum,
+                    top,
+                    left,
+                    width: tableRect.width / scale,
+                  });
+                  draggedTable.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                }
+              }, 50);
+              return;
+            }
+          }
+        }
+      }
+
+      // 2. Normal variable dropping
       const activeId = draggedFieldId || draggedSidebarFieldRef.current || e.dataTransfer?.getData("field-id");
       if (!activeId || !container) {
         cleanupIndicator();
@@ -2759,6 +6114,11 @@ export default function TemplateFieldEditor() {
         setTimeout(() => {
           badge?.classList.remove("ring-4", "ring-amber-400", "scale-105");
         }, 400);
+
+        if (cell) {
+          const tbl = cell.closest("table");
+          if (tbl) handleAutoFitTableVariables(tbl);
+        }
       }
 
       if (targetField) {
@@ -2821,20 +6181,555 @@ export default function TemplateFieldEditor() {
       container.removeEventListener("drop", handleDrop);
       cleanupIndicator();
     };
-  }, [templateId, queryClient, updateDraftField, highlightSavedSpan]);
+  }, [templateId, queryClient, updateDraftField, highlightSavedSpan, editorMode]);
+
+  // ── Handle preview mousedown: Resize & Free Drag on IMAGE badges ───────────
+  const handlePreviewMouseDown = (e: React.MouseEvent) => {
+    const target = e.target as HTMLElement;
+
+    // 1. Wrap text options button: do not drag, let click handler open the layout menu
+    if (target.closest(".btn-wrap-options")) {
+      return;
+    }
+
+    // 2. Check resize handle on IMAGE badges
+    const resizeHandle = target.closest(".badge-resize-handle") as HTMLElement | null;
+    if (resizeHandle) {
+      if (editorModeRef.current === "WORD") {
+        e.stopPropagation();
+        e.preventDefault();
+        return;
+      }
+      e.stopPropagation();
+      e.preventDefault();
+      const badge = resizeHandle.closest(".template-variable-badge") as HTMLElement | null;
+      const fieldId =
+        resizeHandle.getAttribute("data-resize-for") ||
+        resizeHandle.getAttribute("data-field-id") ||
+        badge?.getAttribute("data-field-id");
+      if (!badge || !fieldId) return;
+
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const startWidth = badge.offsetWidth;
+      const startHeight = badge.offsetHeight;
+
+      let currentW = startWidth;
+      let currentH = startHeight;
+
+      const onMouseMove = (moveEvt: MouseEvent) => {
+        moveEvt.preventDefault();
+        const deltaX = moveEvt.clientX - startX;
+        const deltaY = moveEvt.clientY - startY;
+        currentW = Math.max(60, Math.min(600, Math.round(startWidth + deltaX)));
+        currentH = Math.max(40, Math.min(500, Math.round(startHeight + deltaY)));
+        badge.style.width = `${currentW}px`;
+        badge.style.height = `${currentH}px`;
+        badge.setAttribute("data-img-width", String(currentW));
+        badge.setAttribute("data-img-height", String(currentH));
+        const dimInd = badge.querySelector(".badge-dimension-indicator");
+        if (dimInd) dimInd.textContent = `${currentW}×${currentH}px`;
+      };
+
+      const onMouseUp = async () => {
+        document.removeEventListener("mousemove", onMouseMove);
+        document.removeEventListener("mouseup", onMouseUp);
+
+        // Update local and server state
+        const currentDrafts = useTemplateEditorStore.getState().draftFields;
+        const existing = currentDrafts.find((f) => f.id === fieldId);
+        let oldCfg: Record<string, any> = {};
+        if (existing?.tableColumns) {
+          try { oldCfg = JSON.parse(existing.tableColumns); } catch {}
+        }
+        const configStr = JSON.stringify({ ...oldCfg, width: currentW, height: currentH });
+        setEditImageWidth(currentW);
+        setEditImageHeight(currentH);
+
+        if (existing) {
+          const updated = { ...existing, tableColumns: configStr };
+          updateDraftField(updated);
+          try {
+            await formTemplateApi.updateRunField(templateId!, fieldId, {
+              fieldKey: existing.fieldKey,
+              label: existing.label,
+              dataType: existing.dataType,
+              paragraphIndex: existing.paragraphIndex,
+              runIndex: existing.runIndex,
+              startOffset: existing.startOffset,
+              endOffset: existing.endOffset,
+              tableIndex: existing.tableIndex,
+              tableRowIndex: existing.tableRowIndex,
+              tableColumns: configStr,
+            });
+            toast.success(`Đã cập nhật kích thước chữ ký: ${currentW} × ${currentH} px`);
+            triggerDebouncedAutoSave();
+          } catch (err) {
+            console.warn("Failed to save image dimensions:", err);
+          }
+        }
+      };
+
+      document.addEventListener("mousemove", onMouseMove);
+      document.addEventListener("mouseup", onMouseUp);
+      return;
+    }
+
+    // 3. Direct free-dragging on IMAGE badge or floating image (no ✥ button needed!)
+    const imageBadge = target.closest(".template-variable-badge-image") as HTMLElement | null;
+    const floatingImg = target.closest("img.wrap-front, img.wrap-behind, img") as HTMLImageElement | null;
+    const dragTarget = imageBadge || floatingImg;
+
+    if (dragTarget && previewRef.current) {
+      if (editorModeRef.current === "WORD") {
+        return;
+      }
+      const badge = dragTarget;
+      const fieldId = badge.getAttribute("data-field-id");
+      const isImg = badge.tagName.toLowerCase() === "img";
+      const scale = zoomLevel / 100;
+      const pRect = previewRef.current.getBoundingClientRect();
+      const bRect = badge.getBoundingClientRect();
+
+      const scrollContainer =
+        canvasScrollContainerRef.current ||
+        (previewRef.current.closest(".overflow-y-auto") as HTMLDivElement | null);
+      const startScrollTop = scrollContainer ? scrollContainer.scrollTop : 0;
+
+      let currentWrapMode = (badge.getAttribute("data-wrap-mode") as WordWrapMode) || "inline";
+      let initialLeft = badge.style.left ? parseFloat(badge.style.left) : (bRect.left - pRect.left) / scale;
+      let initialTop = badge.style.top ? parseFloat(badge.style.top) : (bRect.top - pRect.top) / scale;
+      const startX = e.clientX;
+      const startY = e.clientY;
+
+      let latestClientX = e.clientX;
+      let latestClientY = e.clientY;
+
+      let newL = Math.round(initialLeft);
+      let newT = Math.round(initialTop);
+      let isDragging = false;
+      let autoScrollRafId: number | null = null;
+
+      const updatePosition = (clientX: number, clientY: number) => {
+        if (!previewRef.current) return;
+        const currentScrollTop = scrollContainer ? scrollContainer.scrollTop : 0;
+        const scrollDeltaY = currentScrollTop - startScrollTop;
+
+        const deltaX = (clientX - startX) / scale;
+        const deltaY = (clientY - startY + scrollDeltaY) / scale;
+
+        const maxW = 794 - badge.offsetWidth;
+        const maxH = Math.max(previewRef.current.scrollHeight, previewRef.current.offsetHeight, 1123);
+        newL = Math.round(Math.max(0, Math.min(maxW, initialLeft + deltaX)));
+        newT = Math.round(Math.max(0, Math.min(maxH, initialTop + deltaY)));
+
+        badge.style.left = `${newL}px`;
+        badge.style.top = `${newT}px`;
+        badge.setAttribute("data-left", String(newL));
+        badge.setAttribute("data-top", String(newT));
+
+        setDragCoordTooltip({
+          x: clientX + 16,
+          y: clientY + 16,
+          text: `Vị trí: X: ${newL}px • Y: ${newT}px`,
+        });
+      };
+
+      const startAutoScrollIfNeeded = () => {
+        if (autoScrollRafId !== null) return;
+
+        const loop = () => {
+          if (!isDragging || !scrollContainer) {
+            autoScrollRafId = null;
+            return;
+          }
+
+          const cRect = scrollContainer.getBoundingClientRect();
+          const EDGE_THRESHOLD = 90;
+          let scrolled = false;
+
+          // Check bottom edge: auto-scroll down smoothly
+          if (latestClientY > cRect.bottom - EDGE_THRESHOLD) {
+            const dist = latestClientY - (cRect.bottom - EDGE_THRESHOLD);
+            const ratio = Math.min(2.0, Math.max(0.1, dist / EDGE_THRESHOLD));
+            const speed = Math.round(5 + ratio * 20);
+            const maxScroll = scrollContainer.scrollHeight - scrollContainer.clientHeight;
+            if (scrollContainer.scrollTop < maxScroll) {
+              scrollContainer.scrollTop = Math.min(maxScroll, scrollContainer.scrollTop + speed);
+              scrolled = true;
+            }
+          }
+          // Check top edge: auto-scroll up smoothly
+          else if (latestClientY < cRect.top + EDGE_THRESHOLD) {
+            const dist = cRect.top + EDGE_THRESHOLD - latestClientY;
+            const ratio = Math.min(2.0, Math.max(0.1, dist / EDGE_THRESHOLD));
+            const speed = Math.round(5 + ratio * 20);
+            if (scrollContainer.scrollTop > 0) {
+              scrollContainer.scrollTop = Math.max(0, scrollContainer.scrollTop - speed);
+              scrolled = true;
+            }
+          }
+
+          if (scrolled) {
+            updatePosition(latestClientX, latestClientY);
+          }
+
+          autoScrollRafId = requestAnimationFrame(loop);
+        };
+
+        autoScrollRafId = requestAnimationFrame(loop);
+      };
+
+      const stopAutoScroll = () => {
+        if (autoScrollRafId !== null) {
+          cancelAnimationFrame(autoScrollRafId);
+          autoScrollRafId = null;
+        }
+      };
+
+      const onMouseMove = (moveEvt: MouseEvent) => {
+        latestClientX = moveEvt.clientX;
+        latestClientY = moveEvt.clientY;
+
+        const dist = Math.hypot(moveEvt.clientX - startX, moveEvt.clientY - startY);
+        if (!isDragging && dist < 4) {
+          return;
+        }
+
+        if (!isDragging) {
+          isDragging = true;
+          window.getSelection()?.removeAllRanges();
+
+          // Auto-promote inline badge to 'front' so it moves freely anywhere on the A4 page
+          if (currentWrapMode !== "front" && currentWrapMode !== "behind") {
+            currentWrapMode = "front";
+            const initL = Math.round((bRect.left - pRect.left) / scale);
+            const initT = Math.round((bRect.top - pRect.top) / scale);
+            applyImageWrapStyles(badge, "front", initL, initT, badge.offsetWidth, badge.offsetHeight);
+            badge.setAttribute("data-wrap-mode", "front");
+            badge.setAttribute("data-left", String(initL));
+            badge.setAttribute("data-top", String(initT));
+            initialLeft = initL;
+            initialTop = initT;
+          }
+          badge.classList.add("ring-2", "ring-emerald-500", "shadow-xl", "opacity-95");
+        }
+
+        moveEvt.preventDefault();
+        updatePosition(latestClientX, latestClientY);
+        startAutoScrollIfNeeded();
+      };
+
+      const onMouseUp = async () => {
+        stopAutoScroll();
+        document.removeEventListener("mousemove", onMouseMove);
+        document.removeEventListener("mouseup", onMouseUp);
+
+        if (!isDragging) {
+          // User just clicked without moving: normal click will select the field
+          return;
+        }
+
+        justFinishedDragRef.current = true;
+        setTimeout(() => {
+          justFinishedDragRef.current = false;
+        }, 150);
+
+        setDragCoordTooltip(null);
+        badge.classList.remove("ring-2", "ring-emerald-500", "shadow-xl", "opacity-95");
+
+        if (fieldId) {
+          const currentDrafts = useTemplateEditorStore.getState().draftFields;
+          const existing = currentDrafts.find((f) => f.id === fieldId);
+          if (existing) {
+            let w = 194;
+            let h = 124;
+            let alignVal: "left" | "center" | "right" = "left";
+            let oldCfg: Record<string, any> = {};
+            if (existing.tableColumns) {
+              try {
+                const cfg = JSON.parse(existing.tableColumns);
+                oldCfg = cfg;
+                if (cfg.width) w = cfg.width;
+                if (cfg.height) h = cfg.height;
+                if (cfg.align) alignVal = cfg.align;
+              } catch {}
+            }
+            const updatedCfg = JSON.stringify({
+              ...oldCfg,
+              width: w,
+              height: h,
+              wrapMode: currentWrapMode,
+              left: newL,
+              top: newT,
+              align: alignVal,
+            });
+            badge.setAttribute("data-left", String(newL));
+            badge.setAttribute("data-top", String(newT));
+            badge.setAttribute("data-wrap-mode", currentWrapMode);
+
+            const updatedField = { ...existing, tableColumns: updatedCfg };
+            updateDraftField(updatedField);
+            if (templateId) {
+              queryClient.setQueryData<TemplateFieldResponse[]>(
+                ["run-fields", templateId],
+                (old) => (old ? old.map((f) => (f.id === fieldId ? updatedField : f)) : [updatedField])
+              );
+            }
+            setEditImageLeft(newL);
+            setEditImageTop(newT);
+            setEditImageWrapMode(currentWrapMode);
+
+            try {
+              await formTemplateApi.updateRunField(templateId!, fieldId, {
+                fieldKey: existing.fieldKey,
+                label: existing.label,
+                dataType: existing.dataType,
+                paragraphIndex: existing.paragraphIndex,
+                runIndex: existing.runIndex,
+                startOffset: existing.startOffset,
+                endOffset: existing.endOffset,
+                tableIndex: existing.tableIndex,
+                tableRowIndex: existing.tableRowIndex,
+                tableColumns: updatedCfg,
+              });
+              toast.success(`Đã dời chữ ký tới vị trí (X: ${newL}px, Y: ${newT}px)`);
+              triggerDebouncedAutoSave();
+            } catch (err) {
+              console.warn("Could not save position:", err);
+            }
+          }
+        } else if (isImg) {
+          toast.success(`Đã dời ảnh tới vị trí (X: ${newL}px, Y: ${newT}px)`);
+          updateDocStats();
+          triggerDebouncedAutoSave();
+        }
+      };
+
+      document.addEventListener("mousemove", onMouseMove);
+      document.addEventListener("mouseup", onMouseUp);
+      return;
+    }
+  };
+
+
+
+
+  const uploadAndInsertSignatureImage = async (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      toast.error("Vui lòng chọn file hình ảnh hợp lệ (PNG, JPG, ...)");
+      return;
+    }
+    const toastId = toast.loading("Đang tải ảnh lên Object Storage (MinIO)...");
+    try {
+      const res = await formTemplateApi.uploadImage(file);
+      const url = res.data?.result?.url;
+      const fileKey = res.data?.result?.fileKey;
+      if (!url || !fileKey) {
+        toast.error("Không nhận được đường dẫn ảnh từ máy chủ", { id: toastId });
+        return;
+      }
+
+      // Measure dimensions of uploaded image
+      const imgObj = new Image();
+      imgObj.src = url;
+      await new Promise((resolve) => {
+        imgObj.onload = resolve;
+        imgObj.onerror = resolve;
+      });
+      let finalW = 194;
+      let finalH = 124;
+      if (imgObj.naturalWidth && imgObj.naturalHeight) {
+        const ratio = imgObj.naturalWidth / imgObj.naturalHeight;
+        if (ratio >= 1) {
+          finalW = Math.min(240, Math.max(120, imgObj.naturalWidth));
+          finalH = Math.round(finalW / ratio);
+        } else {
+          finalH = Math.min(160, Math.max(80, imgObj.naturalHeight));
+          finalW = Math.round(finalH * ratio);
+        }
+      }
+
+      const currentDrafts = useTemplateEditorStore.getState().draftFields;
+      const baseKey = "chu_ky";
+      let uniqueKey = baseKey;
+      let count = 2;
+      while (currentDrafts.some((f) => f.fieldKey === uniqueKey)) {
+        uniqueKey = `${baseKey}_${count++}`;
+      }
+
+      let pIdx = activeCaretPos?.pIdx ?? -1;
+      let rIdx = activeCaretPos?.rIdx ?? 0;
+      let tIdx = activeCaretPos?.tIdx;
+      let rowIdx = activeCaretPos?.rowIdx;
+      let charOffset = activeCaretPos?.charOffset ?? 0;
+
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && previewRef.current?.contains(sel.anchorNode)) {
+        const parentEl = sel.anchorNode instanceof Element ? sel.anchorNode : sel.anchorNode?.parentElement;
+        const cell = parentEl?.closest("[data-cell], td, th");
+        const p = parentEl?.closest("p, .docx-para");
+        if (cell) {
+          const allDocTables = Array.from(previewRef.current.querySelectorAll("table"));
+          const tbl = cell.closest("table");
+          if (tbl) tIdx = allDocTables.indexOf(tbl as HTMLTableElement);
+          const row = cell.closest("tr");
+          if (row) rowIdx = row.rowIndex;
+          const td = cell.closest("td, th");
+          if (td && "cellIndex" in td) rIdx = (td as HTMLTableCellElement).cellIndex;
+        } else if (p) {
+          const allPs = getTopLevelParagraphs(previewRef.current);
+          const found = allPs.indexOf(p as HTMLElement);
+          if (found >= 0) pIdx = found;
+        }
+      }
+      if (tIdx === undefined && pIdx < 0) {
+        const allPs = previewRef.current ? getTopLevelParagraphs(previewRef.current) : [];
+        pIdx = allPs.length > 0 ? allPs.length - 1 : 0;
+      }
+
+      const configStr = JSON.stringify({
+        width: finalW,
+        height: finalH,
+        wrapMode: "inline",
+        imageUrl: url,
+        imageKey: fileKey,
+      });
+
+      if (!isSidebarLocked) {
+        setIsSidebarCollapsed(false);
+      }
+
+      saveMutation.mutate({
+        fieldKey: uniqueKey,
+        label: "Chữ ký số / Ảnh",
+        dataType: "IMAGE",
+        paragraphIndex: pIdx >= 0 ? pIdx : 0,
+        runIndex: rIdx,
+        tableIndex: tIdx,
+        tableRowIndex: rowIdx,
+        startOffset: charOffset,
+        endOffset: charOffset,
+        tableColumns: configStr,
+      });
+
+      toast.success(`Đã lưu ảnh và chèn biến Chữ ký [${uniqueKey}] thành công!`, { id: toastId });
+    } catch (err: any) {
+      toast.error("Lỗi khi tải ảnh: " + (err?.response?.data?.message || err?.message), { id: toastId });
+    }
+  };
+
+  const handleInsertImageFileAtCaret = () => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    input.onchange = async (e: any) => {
+      const file = e.target.files?.[0];
+      if (file) {
+        await uploadAndInsertSignatureImage(file);
+      }
+    };
+    input.click();
+  };
+
+  const handleDocumentPaste = async (e: React.ClipboardEvent) => {
+    const items = e.clipboardData?.items;
+    if (items) {
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type.startsWith("image/")) {
+          const file = items[i].getAsFile();
+          if (file) {
+            e.preventDefault();
+            await uploadAndInsertSignatureImage(file);
+            triggerDebouncedAutoPaginate();
+            return;
+          }
+        }
+      }
+    }
+    triggerDebouncedAutoPaginate();
+  };
+
+  const handleDocumentDrop = async (e: React.DragEvent) => {
+    const files = e.dataTransfer?.files;
+    if (files && files.length > 0) {
+      const file = files[0];
+      if (file.type.startsWith("image/")) {
+        e.preventDefault();
+        await uploadAndInsertSignatureImage(file);
+      }
+    }
+  };
 
   // ── Handle preview click: Select badge in document editor ───────────────────
   const handlePreviewClick = (e: React.MouseEvent) => {
+    if (justFinishedDragRef.current) {
+      justFinishedDragRef.current = false;
+      return;
+    }
     const target = e.target as HTMLElement;
 
-    // Check line nudge buttons
+    // Check page break action buttons: delete page or merge page
+    const deletePageBtn = target.closest(".btn-delete-page");
+    if (deletePageBtn) {
+      e.stopPropagation();
+      e.preventDefault();
+      const pb = deletePageBtn.closest(".docx-page-break") as HTMLElement | null;
+      if (pb) {
+        handleDeletePageBreak(pb, true);
+      }
+      return;
+    }
+
+    const mergePageBtn = target.closest(".btn-merge-page");
+    if (mergePageBtn) {
+      e.stopPropagation();
+      e.preventDefault();
+      const pb = mergePageBtn.closest(".docx-page-break") as HTMLElement | null;
+      if (pb) {
+        handleDeletePageBreak(pb, false);
+      }
+      return;
+    }
+
+    // Check wrap text options button on badge or image
+    const wrapBtn = target.closest(".btn-wrap-options");
+    if (wrapBtn) {
+      e.stopPropagation();
+      e.preventDefault();
+      const badge = wrapBtn.closest(".template-variable-badge");
+      const fid = badge?.getAttribute("data-field-id");
+      const currentMode = (badge?.getAttribute("data-wrap-mode") as WordWrapMode) || "inline";
+      const rect = wrapBtn.getBoundingClientRect();
+      setWrapOptionsMenuState({
+        isOpen: true,
+        x: rect.right + 4,
+        y: rect.top,
+        targetType: "IMAGE_BADGE",
+        fieldId: fid || undefined,
+        currentMode,
+      });
+      return;
+    }
+
+    // Check 4-way nudge buttons (Left, Up, Down, Right)
+    const nudgeLeft = target.closest(".btn-nudge-left");
+    if (nudgeLeft) {
+      e.stopPropagation();
+      e.preventDefault();
+      const badge = nudgeLeft.closest(".template-variable-badge");
+      const fid = badge?.getAttribute("data-field-id");
+      if (fid) handleMoveField(fid, "LEFT");
+      return;
+    }
+
     const nudgeUp = target.closest(".btn-nudge-up");
     if (nudgeUp) {
       e.stopPropagation();
       e.preventDefault();
       const badge = nudgeUp.closest(".template-variable-badge");
       const fid = badge?.getAttribute("data-field-id");
-      if (fid) handleMoveFieldLine(fid, "UP");
+      if (fid) handleMoveField(fid, "UP");
       return;
     }
 
@@ -2844,9 +6739,20 @@ export default function TemplateFieldEditor() {
       e.preventDefault();
       const badge = nudgeDown.closest(".template-variable-badge");
       const fid = badge?.getAttribute("data-field-id");
-      if (fid) handleMoveFieldLine(fid, "DOWN");
+      if (fid) handleMoveField(fid, "DOWN");
       return;
     }
+
+    const nudgeRight = target.closest(".btn-nudge-right");
+    if (nudgeRight) {
+      e.stopPropagation();
+      e.preventDefault();
+      const badge = nudgeRight.closest(".template-variable-badge");
+      const fid = badge?.getAttribute("data-field-id");
+      if (fid) handleMoveField(fid, "RIGHT");
+      return;
+    }
+
 
     // Check quick delete button on badge
     const delBtn = target.closest(".btn-delete-field");
@@ -2913,7 +6819,7 @@ export default function TemplateFieldEditor() {
       }
       // User clicked outside any variable badge:
       // If clicking in document text/whitespace (not inside an interactive button/input/sidebar), deselect!
-      if (!target.closest("button, input, select, textarea, #active-field-config-panel, .btn-nudge-up, .btn-nudge-down, .btn-delete-field")) {
+      if (!target.closest("button, input, select, textarea, #active-field-config-panel, .btn-nudge-left, .btn-nudge-up, .btn-nudge-down, .btn-nudge-right, .btn-delete-field")) {
         setActiveFieldId(null);
       }
     }
@@ -3016,7 +6922,10 @@ export default function TemplateFieldEditor() {
       const currentDrafts = useTemplateEditorStore.getState().draftFields;
       const target = currentDrafts.find((f) => f.id === activeFieldId);
       if (target) {
-        const updated = { ...target, dataType: newType };
+        const updated = {
+          ...target,
+          dataType: newType,
+        };
         updateDraftField(updated);
         highlightSavedSpan(updated);
       }
@@ -3069,7 +6978,7 @@ export default function TemplateFieldEditor() {
 
     // 2. Persist Word content & edits immediately so any typed or deleted text is saved!
     if (previewRef.current && templateId) {
-      const cleanHtml = previewRef.current.innerHTML;
+      const cleanHtml = getCleanWordHtml();
       try {
         await formTemplateApi.saveWordContent(templateId, cleanHtml);
       } catch (err) {
@@ -3078,6 +6987,7 @@ export default function TemplateFieldEditor() {
     }
 
     const activeField = draftFields.find((f) => f.id === activeFieldId);
+    const isImage = editDataType === "IMAGE";
 
     const payload: Parameters<typeof formTemplateApi.updateRunField>[2] = {
       fieldKey: cleanKey,
@@ -3086,17 +6996,20 @@ export default function TemplateFieldEditor() {
       tableColumns:
         editCategory === "TABLE" || editDataType === "TABLE"
           ? JSON.stringify(editTableColumns)
+          : isImage
+          ? JSON.stringify({
+              width: editImageWidth,
+              height: editImageHeight,
+              wrapMode: editImageWrapMode,
+              left: editImageLeft,
+              top: editImageTop,
+              align: editImageAlign,
+              imageUrl: editImageUrl || undefined,
+              imageKey: editImageKey || undefined,
+            })
           : undefined,
-      paragraphIndex:
-        activeField?.tableIndex != null
-          ? undefined
-          : typeof activeField?.paragraphIndex === "number" && activeField.paragraphIndex >= 0
-          ? activeField.paragraphIndex
-          : undefined,
-      runIndex:
-        typeof activeField?.runIndex === "number" && activeField.runIndex >= 0
-          ? activeField.runIndex
-          : undefined,
+      paragraphIndex: activeField?.paragraphIndex,
+      runIndex: activeField?.runIndex,
       startOffset: activeField?.startOffset,
       endOffset: activeField?.endOffset,
       tableIndex: activeField?.tableIndex,
@@ -3105,6 +7018,45 @@ export default function TemplateFieldEditor() {
 
     updateMutation.mutate(payload, {
       onSuccess: () => {
+        if (previewRef.current) {
+          if (editDataType === "IMAGE") {
+            const badge = previewRef.current.querySelector(`[data-field-id="${activeFieldId}"]`) as HTMLElement | null;
+            if (badge) {
+              applyImageWrapStyles(badge, editImageWrapMode, editImageLeft, editImageTop, editImageWidth, editImageHeight, editImageAlign);
+              badge.setAttribute("data-img-width", String(editImageWidth));
+              badge.setAttribute("data-img-height", String(editImageHeight));
+              badge.setAttribute("data-align", editImageAlign);
+              badge.innerHTML = buildBadgeInnerHtml({
+                id: activeFieldId,
+                fieldKey: cleanKey,
+                label: cleanLabel,
+                dataType: "IMAGE",
+                paragraphIndex: 0,
+                runIndex: 0,
+                startOffset: 0,
+                endOffset: 0,
+                tableColumns: payload.tableColumns,
+              });
+            }
+          } else {
+            const badge = (previewRef.current.querySelector(`[data-field-id="${activeFieldId}"]`) ||
+              previewRef.current.querySelector(`[data-field-key="${cleanKey}"]`)) as HTMLElement | null;
+            if (badge) {
+              badge.setAttribute("data-field-key", cleanKey);
+              badge.removeAttribute("data-line-break");
+              badge.classList.remove("badge-multiline");
+              badge.setAttribute("title", `[${cleanKey}] (${cleanLabel}) - Nhấp để cấu hình`);
+              badge.innerHTML = buildBadgeInnerHtml({
+                ...(activeField || {}),
+                id: activeFieldId,
+                fieldKey: cleanKey,
+                label: cleanLabel,
+                dataType: editDataType,
+                tableColumns: payload.tableColumns,
+              } as TemplateFieldResponse);
+            }
+          }
+        }
         // Deselect active variable after saving configuration
         setActiveFieldId(null);
         toast.success(`Đã lưu cấu hình biến [${cleanKey}] và cập nhật nội dung văn bản thành công!`);
@@ -3146,15 +7098,11 @@ export default function TemplateFieldEditor() {
     let userSeq = 1;
 
     allDocTables.forEach((tbl, physIdx) => {
-      const isBorderless =
-        tbl.classList.contains("docx-table-borderless") ||
-        tbl.getAttribute("data-borderless") === "true" ||
-        tbl.style.border.includes("none") ||
-        (tbl.rows.length <= 1 && tbl.rows[0]?.cells.length === 2 && !tbl.classList.contains("custom-user-table"));
+      const isBorderless = !isDataTable(tbl);
 
       if (!isBorderless) {
         const userNum = userSeq++;
-        const fieldsForThisTable = draftFields.filter((f) => f.tableIndex === physIdx);
+        const fieldsForThisTable = draftFields.filter((f) => f.dataType !== "IMAGE" && f.tableIndex === physIdx);
         dataTableEntries.push({
           userNumber: userNum,
           tableIndex: physIdx,
@@ -3163,21 +7111,18 @@ export default function TemplateFieldEditor() {
       }
     });
 
-    // Also include any table that has fields with tableIndex >= 0 (unless explicitly borderless)
+    // Also include any table that has fields with tableIndex >= 0 (unless explicitly borderless or signature layout)
     draftFields.forEach((f) => {
+      if (f.dataType === "IMAGE") return;
       if (typeof f.tableIndex === "number" && f.tableIndex >= 0) {
         const already = dataTableEntries.some((ut) => ut.tableIndex === f.tableIndex);
         if (!already && f.tableIndex < allDocTables.length) {
           const tbl = allDocTables[f.tableIndex];
-          const isBorderless =
-            tbl?.classList.contains("docx-table-borderless") ||
-            tbl?.getAttribute("data-borderless") === "true" ||
-            tbl?.style.border.includes("none");
-          if (!isBorderless) {
+          if (isDataTable(tbl)) {
             dataTableEntries.push({
               userNumber: userSeq++,
               tableIndex: f.tableIndex,
-              fields: draftFields.filter((df) => df.tableIndex === f.tableIndex),
+              fields: draftFields.filter((df) => df.dataType !== "IMAGE" && df.tableIndex === f.tableIndex),
             });
           }
         }
@@ -3192,6 +7137,7 @@ export default function TemplateFieldEditor() {
   }, [draftFields, previewHtml]);
 
   const getUserTableNumber = useCallback((field: TemplateFieldResponse): number | null => {
+    if (field.dataType === "IMAGE") return null;
     if (typeof field.tableIndex === "number" && field.tableIndex >= 0) {
       const found = userTableList.find((ut) => ut.tableIndex === field.tableIndex);
       if (found) return found.userNumber;
@@ -3229,757 +7175,672 @@ export default function TemplateFieldEditor() {
   }, [draftFields, selectedTableFilter, getUserTableNumber, variableSearchTerm]);
 
   return (
-    <div className="h-screen max-h-screen bg-slate-100 flex flex-col overflow-hidden">
-      {/* Top Header: Row 1 - Breadcrumb, System Menu Toggle & Template Name */}
-      <div className="bg-white border-b border-gray-200 shadow-2xs shrink-0 z-20">
-        <div className="max-w-[1800px] mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+    <div className="h-full w-full flex-1 min-h-0 bg-slate-100 flex flex-col overflow-hidden">
+      {/* Top Header: Single unified clean row */}
+      <header className="bg-white border-b border-gray-200 shadow-2xs shrink-0 z-20">
+        <div className="max-w-[1920px] mx-auto px-3 sm:px-5 py-2 flex items-center justify-between gap-3">
+          {/* Left: Back button & Template info */}
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               onClick={() => navigate("/innovation-rounds?tab=templates")}
               className="flex items-center gap-1.5 text-gray-600 hover:text-gray-900 transition-colors py-1 px-2.5 rounded-lg hover:bg-gray-100 font-medium text-xs sm:text-sm shrink-0 cursor-pointer"
               title="Quay lại danh sách biểu mẫu"
             >
               <ArrowLeft className="h-4 w-4" />
-              <span>Quay lại</span>
+              <span className="hidden sm:inline">Quay lại</span>
             </button>
 
             <div className="h-4 w-px bg-gray-200 shrink-0" />
 
-            {/* Toggle Left System Menu */}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => outletContext.setIsDesktopCollapsed?.((prev) => !prev)}
-              className="flex items-center gap-1.5 text-gray-700 hover:text-gray-900 hover:bg-gray-100 py-1 px-2.5 rounded-lg text-xs font-semibold shrink-0 cursor-pointer"
-              title={outletContext.isDesktopCollapsed ? "Mở menu hệ thống bên trái" : "Thu gọn menu hệ thống bên trái"}
-            >
-              <PanelLeft className="h-4 w-4 text-[#21409A]" />
-              <span className="hidden md:inline">{outletContext.isDesktopCollapsed ? "Mở menu trái" : "Thu gọn menu trái"}</span>
-            </Button>
-
-            <div className="h-4 w-px bg-gray-200 shrink-0" />
-
-            {/* Template Name */}
+            {/* Template Name & Status */}
             <div className="flex items-center gap-2 min-w-0">
-              <FileText className="h-4.5 w-4.5 text-[#21409A] shrink-0" />
-              <h1 className="font-bold text-gray-900 text-xs sm:text-sm md:text-base truncate max-w-md lg:max-w-xl">
+              <FileText className="h-4 w-4 text-[#21409A] shrink-0" />
+              <h1 className="font-bold text-gray-900 text-xs sm:text-sm truncate max-w-[200px] sm:max-w-xs md:max-w-md lg:max-w-lg" title={templateData?.name}>
                 {templateData?.name || "Đang tải biểu mẫu..."}
               </h1>
               {isActive && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-2 py-0.5 shrink-0">
+                <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-2 py-0.5 shrink-0">
                   <CheckCircle className="h-3 w-3" /> Đã kích hoạt
                 </span>
               )}
               {isRoundTemplate && templateData?.innovationRoundName && (
-                <span className="hidden xl:inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-full px-2 py-0.5 shrink-0 truncate max-w-[200px]">
+                <span className="hidden xl:inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-full px-2 py-0.5 shrink-0 truncate max-w-[180px]">
                   Đợt: {templateData.innovationRoundName}
                 </span>
               )}
             </div>
           </div>
-        </div>
 
-        {/* Sub-Header: Row 2 - Mode Switches (Left) & Context-Dependent Action Button (Right) */}
-        <div className="border-t border-gray-100 bg-slate-50/90 px-4 sm:px-6 py-2">
-          <div className="max-w-[1800px] mx-auto flex items-center justify-between gap-3 flex-wrap">
-            {/* Left: Mode Switcher */}
-            <div className="flex items-center bg-slate-200/80 p-0.5 rounded-xl border border-slate-300 shadow-2xs">
+          {/* Right: Symmetrical Mode Switcher & Template Actions */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            {/* Segmented Mode Switcher with Distinct Colors & Balanced Symmetry */}
+            <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 shadow-2xs gap-0.5">
+              {/* Variable Configuration Mode Button */}
               <button
                 type="button"
                 onClick={() => handleSwitchMode("VARIABLE")}
                 className={cn(
-                  "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
+                  "flex items-center justify-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-all cursor-pointer whitespace-nowrap",
                   editorMode === "VARIABLE"
-                    ? "bg-indigo-700 text-white shadow-sm ring-1 ring-black/10"
-                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
+                    ? "bg-indigo-600 text-white shadow-xs font-bold"
+                    : "text-slate-600 hover:text-indigo-700 hover:bg-white/70"
                 )}
                 title="Chế độ Gán & Cấu hình biến"
               >
-                <Tag className={cn("h-3.5 w-3.5", editorMode === "VARIABLE" ? "text-white" : "text-indigo-600")} />
+                <Tag className={cn("h-3.5 w-3.5 shrink-0", editorMode === "VARIABLE" ? "text-white" : "text-indigo-600")} />
                 <span>Gán & Cấu hình biến</span>
                 <span className={cn(
-                  "font-mono text-[10px] px-1.5 py-0.2 rounded-full font-bold",
-                  editorMode === "VARIABLE" ? "bg-indigo-800 text-indigo-100" : "bg-indigo-100 text-indigo-700"
+                  "font-mono text-[10px] px-1.5 py-0.2 rounded-full font-bold shrink-0",
+                  editorMode === "VARIABLE" ? "bg-white/20 text-white" : "bg-slate-200 text-slate-700"
                 )}>
                   {draftFields.length}
                 </span>
               </button>
+
+              {/* Word Drafting Mode Button */}
               <button
                 type="button"
                 onClick={() => handleSwitchMode("WORD")}
                 className={cn(
-                  "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
+                  "flex items-center justify-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-all cursor-pointer whitespace-nowrap",
                   editorMode === "WORD"
-                    ? "bg-[#21409A] text-white shadow-sm ring-1 ring-black/10"
-                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
+                    ? "bg-[#21409A] text-white shadow-xs font-bold"
+                    : "text-slate-600 hover:text-[#21409A] hover:bg-white/70"
                 )}
-                title="Chế độ Soạn thảo nội dung Word"
+                title="Chế độ Soạn thảo nội dung Word (Biến được khóa bảo vệ)"
               >
-                <PenTool className={cn("h-3.5 w-3.5", editorMode === "WORD" ? "text-white" : "text-blue-600")} />
+                <PenTool className={cn("h-3.5 w-3.5 shrink-0", editorMode === "WORD" ? "text-white" : "text-[#21409A]")} />
                 <span>Soạn thảo Word</span>
               </button>
             </div>
 
-            {/* Right: Actions (Save / Test / Download / Delete / Library / Round) */}
-            <div className="flex items-center gap-1.5 flex-wrap justify-end">
-              {/* Save Word Content & Variables */}
+            <div className="h-5 w-px bg-gray-200 shrink-0" />
+
+            {/* Save to Library Button / Status */}
+            {templateData?.isLibraryTemplate ? (
+              <span className="hidden md:inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-2 py-1 shrink-0">
+                <Check className="h-3 w-3" /> Trong Thư viện
+              </span>
+            ) : (
               <Button
                 size="sm"
                 variant="outline"
-                onClick={handleExplicitSaveWordContent}
-                disabled={isSavingContent}
-                className="h-8 px-2.5 text-xs text-blue-700 border-blue-300 hover:bg-blue-50 font-semibold gap-1 whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
-                title="Lưu lại toàn bộ nội dung chỉnh sửa và cấu hình biến vào file Word"
+                disabled={isTogglingLibrary}
+                onClick={handleSaveToLibrary}
+                className="h-8 px-2.5 text-xs text-[#21409A] border-blue-200 bg-blue-50/50 hover:bg-blue-100 font-semibold gap-1.5 whitespace-nowrap shrink-0 shadow-2xs cursor-pointer"
+                title="Lưu biểu mẫu này vào Thư viện mẫu dùng chung của toàn hệ thống"
               >
-                {isSavingContent ? <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" /> : <Save className="h-3.5 w-3.5 text-blue-600" />}
-                Lưu thay đổi
+                {isTogglingLibrary ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                ) : (
+                  <BookmarkPlus className="h-3.5 w-3.5 text-[#21409A] shrink-0" />
+                )}
+                <span>Lưu vào Thư viện</span>
               </Button>
+            )}
 
-              {/* Test Form & Generate Document */}
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={handleOpenTestForm}
-                disabled={draftFields.length === 0}
-                className="h-8 px-2.5 text-xs text-indigo-700 border-indigo-300 hover:bg-indigo-50 font-semibold gap-1 whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
-                title="Thử nghiệm điền dữ liệu form và xuất tài liệu kiểm tra"
-              >
-                <PlayCircle className="h-3.5 w-3.5 text-indigo-600" />
-                Thử nghiệm Form
-              </Button>
+            {/* Delete Template Button */}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setShowDeleteTemplateModal(true)}
+              className="h-8 px-2.5 text-xs text-rose-700 border-rose-200 bg-white hover:bg-rose-50 hover:border-rose-300 font-semibold gap-1 whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
+              title="Xóa cấu hình và file của biểu mẫu này"
+            >
+              <Trash2 className="h-3.5 w-3.5 text-rose-600 shrink-0" />
+            </Button>
 
-              {/* Download Word Document Template */}
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={handleDownloadCurrentDocx}
-                className="h-8 px-2.5 text-xs text-emerald-700 border-emerald-300 hover:bg-emerald-50 font-semibold gap-1 whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
-                title="Tải file Word mẫu (.docx) đã cập nhật mọi chỉnh sửa về máy"
-              >
-                <FileDown className="h-3.5 w-3.5 text-emerald-600" />
-                Tải file Word
-              </Button>
-
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setShowDeleteTemplateModal(true)}
-                className="h-8 px-2 text-xs text-rose-700 border-rose-300 hover:bg-rose-50 hover:border-rose-400 font-semibold gap-1 whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
-                title="Xóa cấu hình và file của biểu mẫu này"
-              >
-                <Trash2 className="h-3.5 w-3.5 text-rose-600" />
-                Xóa
-              </Button>
-
-              {isRoundTemplate ? (
-                /* Round Mode: Dedicated button to save / activate for round */
-                <Button
-                  size="sm"
-                  className="bg-[#21409A] hover:bg-[#21409A]/90 text-white gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 shadow-sm cursor-pointer"
-                  onClick={async () => {
-                    await persistFullDocumentAndVariables();
-                    activateMutation.mutate();
-                  }}
-                  disabled={activateMutation.isPending || draftFields.length === 0}
-                  title="Lưu cấu hình và kích hoạt mẫu cho đợt sáng kiến này"
-                >
-                  {activateMutation.isPending ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
-                  ) : (
-                    <Zap className="h-3.5 w-3.5 shrink-0" />
-                  )}
-                  Lưu mẫu cho đợt sáng kiến
-                </Button>
+            {/* Single Blue Save Button: "Lưu mẫu" */}
+            <Button
+              size="sm"
+              disabled={isSavingAll || isSaveCompleted}
+              onClick={handleSaveTemplate}
+              className="bg-[#21409A] hover:bg-[#1a337a] text-white gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 shadow-sm transition-all cursor-pointer h-8 px-3.5"
+              title="Lưu nội dung và toàn bộ cấu hình biểu mẫu (Phím tắt: Ctrl+S)"
+            >
+              {isSaveCompleted ? (
+                <CheckCircle className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
+              ) : isSavingAll ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
               ) : (
-                /* Library Mode: Save to shared template library */
-                <Button
-                  size="sm"
-                  onClick={async () => {
-                    await persistFullDocumentAndVariables();
-                    if (!templateData?.isLibraryTemplate) {
-                      await formTemplateApi.toggleLibrary(templateId!, true);
-                    }
-                    queryClient.invalidateQueries({ queryKey: ["template", templateId] });
-                    queryClient.invalidateQueries({ queryKey: ["preview-runs", templateId] });
-                    toast.success("Đã lưu nội dung và cấu hình biểu mẫu vào Thư viện thành công!");
-                    navigate("/innovation-rounds?tab=templates");
-                  }}
-                  className="bg-[#21409A] hover:bg-[#21409A]/90 text-white gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 shadow-sm transition-all cursor-pointer"
-                  title="Lưu cấu hình mẫu này vào Thư viện và quay lại danh sách biểu mẫu"
-                >
-                  <Save className="h-3.5 w-3.5 shrink-0" />
-                  Lưu mẫu vào thư viện
-                </Button>
+                <Save className="h-3.5 w-3.5 shrink-0" />
               )}
-            </div>
+              <span>{isSaveCompleted ? "Đã lưu!" : isSavingAll ? "Đang lưu..." : "Lưu mẫu"}</span>
+            </Button>
           </div>
         </div>
-      </div>
+      </header>
 
-      {/* Main Workspace Layout: strictly fit into remaining viewport height */}
+      {/* Main Workspace Layout */}
       <div className={cn(
         "flex-1 min-h-0 w-full max-w-[1920px] mx-auto px-3 sm:px-5 py-2 flex gap-4 overflow-hidden transition-all duration-300",
         isFullscreen ? "p-0 max-w-none" : ""
       )}>
-        {/* Document Editor Preview with Rich Word Toolbar */}
+        {/* Document Editor Preview with Streamlined 2-Row Ribbon */}
         <div className="flex-1 min-w-0 h-full flex flex-col bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-          {/* Header & Comprehensive Word Ribbon */}
-          <div className="bg-gray-50 border-b border-gray-200">
-            {/* Top Toolbar Bar: Document info & View controls */}
-            <div className="px-4 py-2 flex flex-wrap items-center justify-between gap-2 border-b border-gray-200/80 bg-white">
-              <div className="flex items-center gap-2">
-                <FileText className="h-4.5 w-4.5 text-[#21409A] shrink-0" />
-                <span className="text-xs sm:text-sm font-bold text-gray-800 whitespace-nowrap">
-                  Soạn thảo Văn bản & Cấu hình Biến
-                </span>
-                <span className="text-[11px] text-gray-500 hidden md:inline font-mono truncate max-w-[220px]">
-                  ({templateData?.originalFileName || "template.docx"})
-                </span>
-              </div>
+          {/* Streamlined Word Ribbon */}
+          <div className="bg-gray-50 border-b border-gray-200 shrink-0">
+            {/* Ribbon Row 1: Typography & Text Formatting */}
+            <div className="px-3 py-1.5 flex flex-wrap items-center gap-1 border-b border-gray-200/70 bg-white text-xs">
+              {/* Undo / Redo */}
+              <button
+                type="button"
+                onClick={() => execCommand("undo")}
+                className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 shrink-0 transition-colors cursor-pointer"
+                title="Hoàn tác (Ctrl+Z)"
+              >
+                <Undo2 className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => execCommand("redo")}
+                className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 shrink-0 transition-colors cursor-pointer"
+                title="Làm lại (Ctrl+Y)"
+              >
+                <Redo2 className="h-3.5 w-3.5" />
+              </button>
 
-              {/* View & Zoom controls */}
-              <div className="flex items-center gap-2 shrink-0">
-                <div className="flex items-center bg-gray-100 rounded-lg p-0.5 border border-gray-200">
-                  <button
-                    type="button"
-                    onClick={() => setZoomLevel((z) => Math.max(50, z - 10))}
-                    className="h-6 w-6 flex items-center justify-center rounded text-gray-600 hover:bg-white transition-colors"
-                    title="Thu nhỏ"
-                  >
-                    <Minus className="h-3 w-3" />
-                  </button>
-                  <span className="text-[11px] font-mono font-medium px-1.5 text-gray-700 min-w-[42px] text-center">
-                    {zoomLevel}%
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setZoomLevel((z) => Math.min(150, z + 10))}
-                    className="h-6 w-6 flex items-center justify-center rounded text-gray-600 hover:bg-white transition-colors"
-                    title="Phóng to"
-                  >
-                    <Plus className="h-3 w-3" />
-                  </button>
-                </div>
+              <div className="h-4 w-px bg-gray-200 mx-1 shrink-0" />
 
-                {/* Sync & Refresh Badges button */}
+              {/* Font Family selector */}
+              <select
+                onChange={(e) => handleSetFontFamily(e.target.value)}
+                className="h-7 text-xs rounded border border-gray-300 bg-white px-2 text-gray-700 font-medium shrink-0 max-w-[140px]"
+                defaultValue="Times New Roman"
+                title="Phông chữ (Font)"
+              >
+                {WORD_FONTS.map((f) => (
+                  <option key={f.value} value={f.value}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+
+              {/* Font Size selector */}
+              <select
+                onChange={(e) => handleSetFontSize(e.target.value)}
+                className="h-7 text-xs rounded border border-gray-300 bg-white px-1.5 text-gray-700 font-medium shrink-0"
+                defaultValue="13pt"
+                title="Cỡ chữ (Size)"
+              >
+                {WORD_FONT_SIZES.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+
+              {/* Heading / Format Block */}
+              <select
+                onChange={(e) => execCommand("formatBlock", e.target.value)}
+                className="h-7 text-xs rounded border border-gray-300 bg-white px-2 text-gray-700 font-medium shrink-0 max-w-[140px]"
+                defaultValue="<p>"
+                title="Kiểu đoạn văn / Tiêu đề"
+              >
+                <option value="<p>">Thường (Normal)</option>
+                <option value="<h1>">Tiêu đề 1 (H1)</option>
+                <option value="<h2>">Tiêu đề 2 (H2)</option>
+                <option value="<h3>">Tiêu đề 3 (H3)</option>
+              </select>
+
+              <div className="h-4 w-px bg-gray-200 mx-1 shrink-0" />
+
+              {/* Bold, Italic, Underline, Strike, Sub, Super */}
+              <button
+                type="button"
+                onClick={() => execCommand("bold")}
+                className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 font-bold shrink-0 transition-colors cursor-pointer"
+                title="In đậm (Ctrl+B)"
+              >
+                <Bold className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => execCommand("italic")}
+                className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 italic shrink-0 transition-colors cursor-pointer"
+                title="In nghiêng (Ctrl+I)"
+              >
+                <Italic className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => execCommand("underline")}
+                className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 underline shrink-0 transition-colors cursor-pointer"
+                title="Gạch chân (Ctrl+U)"
+              >
+                <Underline className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => execCommand("strikeThrough")}
+                className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 line-through shrink-0 transition-colors cursor-pointer"
+                title="Gạch ngang chữ"
+              >
+                <Strikethrough className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => execCommand("subscript")}
+                className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 shrink-0 transition-colors cursor-pointer"
+                title="Chỉ số dưới (X₂)"
+              >
+                <Subscript className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => execCommand("superscript")}
+                className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 shrink-0 transition-colors cursor-pointer"
+                title="Chỉ số trên (X²)"
+              >
+                <Superscript className="h-3.5 w-3.5" />
+              </button>
+
+              <div className="h-4 w-px bg-gray-200 mx-1 shrink-0" />
+
+              {/* Text Color Picker Popover */}
+              <div className="relative shrink-0">
                 <button
                   type="button"
                   onClick={() => {
-                    syncAllBadges();
-                    toast.success(`Đã đồng bộ hiển thị ${draftFields.length} thẻ biến`);
-                  }}
-                  className="h-7 px-2 flex items-center gap-1 rounded border border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100 text-xs font-medium transition-colors whitespace-nowrap shrink-0"
-                  title="Hiển thị và làm mới lại tất cả thẻ biến trên văn bản"
-                >
-                  <RefreshCw className="h-3.5 w-3.5 text-sky-600" />
-                  <span className="hidden sm:inline">Hiện biến ({draftFields.length})</span>
-                </button>
-
-                {/* Toggle Sidebar Lock */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = !isSidebarLocked;
-                    setIsSidebarLocked(next);
-                    if (next) {
-                      toast.info("Đã khóa thanh bên. Thanh bên sẽ cố định và không tự bung ra khi thao tác Word.");
-                    } else {
-                      toast.info("Đã mở khóa thanh bên.");
-                    }
+                    setShowTextColorPopover(!showTextColorPopover);
+                    setShowHighlightPopover(false);
                   }}
                   className={cn(
-                    "h-7 px-2.5 flex items-center gap-1.5 rounded border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 shadow-2xs cursor-pointer",
-                    isSidebarLocked
-                      ? "bg-amber-100 text-amber-900 border-amber-300 hover:bg-amber-200"
-                      : "bg-white text-gray-700 border-gray-300 hover:bg-gray-100"
+                    "h-7 px-2 flex items-center gap-1 rounded hover:bg-gray-100 transition-colors border cursor-pointer",
+                    showTextColorPopover ? "bg-blue-50 border-blue-300 text-blue-700" : "bg-white border-gray-300 text-gray-700"
                   )}
-                  title={
-                    isSidebarLocked
-                      ? "Thanh bên đang bị khóa (bấm để mở khóa)"
-                      : "Khóa thanh bên (giữ thanh bên ẩn hoặc cố định để thoải mái soạn thảo Word)"
-                  }
+                  title="Màu chữ (Bôi đen văn bản để đổi màu)"
                 >
-                  {isSidebarLocked ? (
-                    <>
-                      <Lock className="h-3.5 w-3.5 text-amber-700" />
-                      <span>Đã khóa thanh</span>
-                    </>
-                  ) : (
-                    <>
-                      <Unlock className="h-3.5 w-3.5 text-gray-400" />
-                      <span className="hidden sm:inline">Khóa thanh bên</span>
-                    </>
-                  )}
+                  <div className="flex flex-col items-center justify-center leading-none">
+                    <span className="font-serif font-black text-xs leading-none">A</span>
+                    <div
+                      className="h-1 w-3.5 mt-0.5 rounded-full border border-black/10"
+                      style={{ backgroundColor: currentTextColor }}
+                    />
+                  </div>
+                  <ChevronDown className="h-2.5 w-2.5 text-gray-400" />
                 </button>
 
-                {/* Toggle Sidebar Collapse / Expand */}
+                {showTextColorPopover && (
+                  <div className="absolute left-0 top-full mt-1.5 z-50 w-56 bg-white rounded-lg shadow-xl border border-gray-200 p-2.5 space-y-2">
+                    <div className="flex items-center justify-between pb-1 border-b border-gray-100">
+                      <span className="text-[11px] font-bold text-gray-700">Màu chữ văn bản</span>
+                      <button
+                        type="button"
+                        onClick={() => handleTextColor("#000000")}
+                        className="text-[10px] text-blue-600 hover:underline font-semibold cursor-pointer"
+                      >
+                        Mặc định (Đen)
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-6 gap-1.5">
+                      {WORD_TEXT_COLORS.map((c) => (
+                        <button
+                          key={c.color}
+                          type="button"
+                          onClick={() => handleTextColor(c.color)}
+                          className={cn(
+                            "h-6 w-6 rounded border transition-all hover:scale-110 shadow-2xs flex items-center justify-center cursor-pointer",
+                            currentTextColor === c.color ? "ring-2 ring-blue-500 ring-offset-1 border-white" : "border-gray-200"
+                          )}
+                          style={{ backgroundColor: c.color }}
+                          title={c.label}
+                        >
+                          {currentTextColor === c.color && (
+                            <Check className={cn("h-3 w-3", c.color === "#ffffff" ? "text-black" : "text-white")} />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="pt-1.5 border-t border-gray-100 flex items-center justify-between">
+                      <span className="text-[11px] text-gray-600 font-medium">Tùy chọn:</span>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="color"
+                          value={currentTextColor}
+                          onChange={(e) => handleTextColor(e.target.value)}
+                          className="h-6 w-8 p-0 border border-gray-300 rounded cursor-pointer"
+                          title="Bấm để chọn mã màu bất kỳ"
+                        />
+                        <span className="font-mono text-[10px] text-gray-500 uppercase">{currentTextColor}</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Highlight Marker Color Popover */}
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowHighlightPopover(!showHighlightPopover);
+                    setShowTextColorPopover(false);
+                  }}
+                  className={cn(
+                    "h-7 px-2 flex items-center gap-1 rounded hover:bg-gray-100 transition-colors border cursor-pointer",
+                    showHighlightPopover ? "bg-amber-50 border-amber-300 text-amber-700" : "bg-white border-gray-300 text-gray-700"
+                  )}
+                  title="Màu dạ quang (Highlight)"
+                >
+                  <div className="flex flex-col items-center justify-center leading-none">
+                    <Highlighter className="h-3.5 w-3.5 text-amber-600" />
+                    <div
+                      className="h-1 w-3.5 mt-0.5 rounded-full border border-black/10"
+                      style={{ backgroundColor: currentHighlightColor === "transparent" ? "#fef08a" : currentHighlightColor }}
+                    />
+                  </div>
+                  <ChevronDown className="h-2.5 w-2.5 text-gray-400" />
+                </button>
+
+                {showHighlightPopover && (
+                  <div className="absolute left-0 top-full mt-1.5 z-50 w-56 bg-white rounded-lg shadow-xl border border-gray-200 p-2.5 space-y-2">
+                    <div className="flex items-center justify-between pb-1 border-b border-gray-100">
+                      <span className="text-[11px] font-bold text-gray-700">Màu dạ quang</span>
+                      <button
+                        type="button"
+                        onClick={() => handleHighlight("transparent")}
+                        className="text-[10px] text-red-600 hover:underline font-semibold cursor-pointer"
+                      >
+                        Xóa dạ quang
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {WORD_HIGHLIGHT_COLORS.filter(hc => hc.color !== "transparent").map((hc) => (
+                        <button
+                          key={hc.color}
+                          type="button"
+                          onClick={() => handleHighlight(hc.color)}
+                          className={cn(
+                            "h-7 rounded border transition-all hover:scale-105 shadow-2xs flex items-center justify-center cursor-pointer",
+                            currentHighlightColor === hc.color ? "ring-2 ring-blue-500 ring-offset-1 border-white" : "border-gray-300"
+                          )}
+                          style={{ backgroundColor: hc.color }}
+                          title={hc.label}
+                        >
+                          {currentHighlightColor === hc.color && (
+                            <Check className="h-3 w-3 text-gray-800" />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleHighlight("transparent")}
+                      className="w-full text-center py-1 text-[11px] font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded transition-colors cursor-pointer"
+                    >
+                      Không màu (Xóa nền)
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Clear format */}
+              <button
+                type="button"
+                onClick={() => execCommand("removeFormat")}
+                className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-600 shrink-0 transition-colors cursor-pointer"
+                title="Xóa định dạng"
+              >
+                <RemoveFormatting className="h-3.5 w-3.5" />
+              </button>
+
+              <div className="h-4 w-px bg-gray-200 mx-1 shrink-0" />
+
+              {/* Alignments */}
+              <button
+                type="button"
+                onClick={() => execCommand("justifyLeft")}
+                className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 shrink-0 transition-colors cursor-pointer"
+                title="Căn trái (Ctrl+L)"
+              >
+                <AlignLeft className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => execCommand("justifyCenter")}
+                className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 shrink-0 transition-colors cursor-pointer"
+                title="Căn giữa (Ctrl+E)"
+              >
+                <AlignCenter className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => execCommand("justifyRight")}
+                className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 shrink-0 transition-colors cursor-pointer"
+                title="Căn phải (Ctrl+R)"
+              >
+                <AlignRight className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => execCommand("justifyFull")}
+                className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 shrink-0 transition-colors cursor-pointer"
+                title="Căn đều hai bên (Ctrl+J)"
+              >
+                <AlignJustify className="h-3.5 w-3.5" />
+              </button>
+
+              <div className="h-4 w-px bg-gray-200 mx-1 shrink-0" />
+
+              {/* Line Spacing */}
+              <select
+                onChange={(e) => handleSetLineHeight(e.target.value)}
+                className="h-7 text-xs rounded border border-gray-300 bg-white px-1.5 text-gray-700 font-medium shrink-0"
+                defaultValue="1.5"
+                title="Khoảng cách dòng (Line Spacing)"
+              >
+                {WORD_LINE_SPACINGS.map((lh) => (
+                  <option key={lh.value} value={lh.value}>
+                    {lh.label}
+                  </option>
+                ))}
+              </select>
+
+              <div className="h-4 w-px bg-gray-200 mx-1 shrink-0" />
+
+              {/* Tab & Indentation */}
+              <button
+                type="button"
+                onClick={handleInsertTab}
+                className="h-7 px-1.5 flex items-center justify-center gap-0.5 rounded hover:bg-gray-100 text-gray-700 shrink-0 transition-colors cursor-pointer border border-transparent hover:border-gray-200"
+                title="Chèn khoảng cách Tab (4 khoảng trắng) [Phím Tab]"
+              >
+                <span className="text-[11px] font-mono font-bold leading-none">Tab</span>
+                <span className="text-[10px] text-gray-400">⇥</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => execCommand("outdent")}
+                className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 shrink-0 transition-colors cursor-pointer"
+                title="Giảm lề thụt đầu dòng (Outdent) [Shift+Tab]"
+              >
+                <Outdent className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => execCommand("indent")}
+                className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 shrink-0 transition-colors cursor-pointer"
+                title="Tăng lề thụt đầu dòng (Indent)"
+              >
+                <Indent className="h-3.5 w-3.5" />
+              </button>
+
+              <div className="h-4 w-px bg-gray-200 mx-1 shrink-0" />
+
+              {/* Quick Dash List (-) */}
+              <button
+                type="button"
+                onClick={() => handleApplyBulletStyle("-")}
+                className="h-7 px-1.5 flex items-center justify-center gap-1 rounded hover:bg-gray-100 text-gray-700 shrink-0 transition-colors cursor-pointer border border-transparent hover:border-gray-200"
+                title="Danh sách gạch đầu dòng (-)"
+              >
+                <Minus className="h-3.5 w-3.5 text-blue-700" />
+                <span className="text-[11px] font-semibold">Gạch</span>
+              </button>
+
+              {/* Bullets Popover */}
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowBulletPopover(!showBulletPopover);
+                    setShowNumberingPopover(false);
+                    setShowTextColorPopover(false);
+                    setShowHighlightPopover(false);
+                  }}
+                  className={cn(
+                    "h-7 px-1.5 flex items-center gap-0.5 rounded hover:bg-gray-100 transition-colors border cursor-pointer",
+                    showBulletPopover ? "bg-blue-50 border-blue-300 text-blue-700" : "border-transparent hover:border-gray-200 text-gray-700"
+                  )}
+                  title="Ký hiệu dấu đầu dòng (Bullets & Gạch đầu dòng)"
+                >
+                  <List className="h-3.5 w-3.5" />
+                  <ChevronDown className="h-2.5 w-2.5 text-gray-400" />
+                </button>
+
+                {showBulletPopover && (
+                  <div className="absolute left-0 top-full mt-1.5 z-50 w-52 bg-white rounded-lg shadow-xl border border-gray-200 p-2 space-y-1">
+                    <div className="text-[11px] font-bold text-gray-700 px-1 pb-1 border-b border-gray-100">
+                      Chọn ký hiệu đầu dòng
+                    </div>
+                    {[
+                      { marker: "-", label: "Gạch đầu dòng (-)", icon: "—" },
+                      { marker: "•", label: "Dấu chấm tròn (•)", icon: "•" },
+                      { marker: "▪", label: "Dấu ô vuông (▪)", icon: "▪" },
+                      { marker: "➢", label: "Dấu mũi tên (➢)", icon: "➢" },
+                      { marker: "✓", label: "Dấu tích (✓)", icon: "✓" },
+                    ].map((b) => (
+                      <button
+                        key={b.marker}
+                        type="button"
+                        onClick={() => handleApplyBulletStyle(b.marker)}
+                        className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded hover:bg-blue-50 text-left text-xs text-gray-700 hover:text-blue-700 transition-colors cursor-pointer"
+                      >
+                        <span className="w-5 text-center font-bold text-sm text-blue-600 shrink-0">{b.icon}</span>
+                        <span>{b.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Numbering Popover */}
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowNumberingPopover(!showNumberingPopover);
+                    setShowBulletPopover(false);
+                    setShowTextColorPopover(false);
+                    setShowHighlightPopover(false);
+                  }}
+                  className={cn(
+                    "h-7 px-1.5 flex items-center gap-0.5 rounded hover:bg-gray-100 transition-colors border cursor-pointer",
+                    showNumberingPopover ? "bg-blue-50 border-blue-300 text-blue-700" : "border-transparent hover:border-gray-200 text-gray-700"
+                  )}
+                  title="Danh sách số thứ tự (1, 2, 3 / a, b, c / I, II, III)"
+                >
+                  <ListOrdered className="h-3.5 w-3.5" />
+                  <ChevronDown className="h-2.5 w-2.5 text-gray-400" />
+                </button>
+
+                {showNumberingPopover && (
+                  <div className="absolute left-0 top-full mt-1.5 z-50 w-56 bg-white rounded-lg shadow-xl border border-gray-200 p-2 space-y-1">
+                    <div className="text-[11px] font-bold text-gray-700 px-1 pb-1 border-b border-gray-100">
+                      Chọn kiểu số thứ tự
+                    </div>
+                    {[
+                      { fmt: "decimal", label: "Số Ả Rập", example: "1. 2. 3." },
+                      { fmt: "lower-alpha", label: "Chữ cái thường", example: "a. b. c." },
+                      { fmt: "upper-roman", label: "Số La Mã hoa", example: "I. II. III." },
+                      { fmt: "lower-roman", label: "Số La Mã thường", example: "i. ii. iii." },
+                    ].map((n) => (
+                      <button
+                        key={n.fmt}
+                        type="button"
+                        onClick={() => handleApplyNumberingStyle(n.fmt)}
+                        className="w-full flex items-center justify-between px-2 py-1.5 rounded hover:bg-blue-50 text-left text-xs text-gray-700 hover:text-blue-700 transition-colors cursor-pointer"
+                      >
+                        <span className="font-medium">{n.label}</span>
+                        <span className="font-mono text-[11px] text-gray-400 font-semibold">{n.example}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Ribbon Row 2: Insert Tools, Layout, Page & View Controls */}
+            <div className="px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 bg-slate-50 text-xs">
+              {/* Left group: Sidebar Toggle, Caret, Insert Variable, Image, Table & Pages */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {/* Toggle Variable Sidebar Button (moved to LEFT) */}
                 <button
                   type="button"
                   onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-                  className="h-7 px-2.5 flex items-center gap-1.5 rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 shadow-2xs cursor-pointer"
-                  title={isSidebarCollapsed ? "Mở thanh cấu hình biến bên phải" : "Thu gọn thanh bên để mở rộng không gian Word"}
+                  className={cn(
+                    "h-7 px-2.5 flex items-center gap-1.5 rounded border text-xs font-semibold transition-all cursor-pointer shadow-2xs shrink-0",
+                    !isSidebarCollapsed
+                      ? "bg-blue-50 text-[#21409A] border-blue-200 hover:bg-blue-100"
+                      : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+                  )}
+                  title={isSidebarCollapsed ? "Mở danh sách biến bên phải" : "Thu gọn danh sách biến"}
                 >
                   {isSidebarCollapsed ? (
                     <>
                       <PanelRightOpen className="h-3.5 w-3.5 text-[#21409A]" />
-                      <span>Mở thanh bên ({draftFields.length})</span>
+                      <span>Hiện biến ({draftFields.length})</span>
                     </>
                   ) : (
                     <>
                       <PanelRightClose className="h-3.5 w-3.5 text-gray-500" />
-                      <span className="hidden sm:inline">Thu gọn thanh bên</span>
+                      <span>Thu gọn biến</span>
                     </>
                   )}
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => setIsFullscreen(!isFullscreen)}
-                  className="h-7 px-2 flex items-center gap-1 rounded border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 text-xs font-medium transition-colors whitespace-nowrap"
-                  title={isFullscreen ? "Thu nhỏ lại bình thường" : "Mở rộng toàn màn hình"}
-                >
-                  {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-                  <span className="hidden sm:inline">{isFullscreen ? "Thu nhỏ" : "Toàn màn hình"}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Mode Notification Banner when in Variable Mode */}
-            {editorMode === "VARIABLE" && (
-              <div className="px-4 py-1.5 bg-indigo-50/80 border-b border-indigo-200/80 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-2.5">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-indigo-100 text-indigo-900 font-bold text-xs border border-indigo-200">
-                    <Tag className="h-3.5 w-3.5 text-indigo-600" />
-                    Chế độ Gán & Cấu hình Biến
-                  </span>
-                  <span className="text-gray-600 text-xs hidden md:inline">
-                    Quét chọn bất kỳ đoạn chữ nào để gán biến tự động, hoặc gõ văn bản và dùng đầy đủ thanh công cụ định dạng Word bên dưới.
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-white border border-indigo-200 rounded text-xs text-indigo-900 font-medium shadow-2xs">
-                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 animate-pulse shrink-0" />
-                    <span>Con trỏ: <strong className="text-[#21409A] font-semibold">{activeCaretPos?.lineLabel || "Dòng 1"}</strong></span>
-                  </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={handleInsertVariableAtCaret}
-                    className="h-7 px-2.5 text-xs text-[#21409A] border-indigo-300 bg-white hover:bg-indigo-50 font-bold gap-1.5 shadow-2xs cursor-pointer"
-                    title="Chèn biến mới kiểu văn bản tại vị trí con trỏ chuột hoặc từ văn bản đang chọn"
-                  >
-                    <Plus className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
-                    Chèn biến tại con trỏ
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {/* Word Formatting Ribbon - Always available in all modes */}
-            <div className="px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 border-b border-gray-200/60 bg-gray-50/90 text-xs">
-              <div className="flex flex-wrap items-center gap-1">
-                {/* Undo / Redo */}
-                <button
-                  type="button"
-                  onClick={() => execCommand("undo")}
-                  className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-200 text-gray-700 shrink-0 transition-colors"
-                  title="Hoàn tác (Ctrl+Z)"
-                >
-                  <Undo2 className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => execCommand("redo")}
-                  className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-200 text-gray-700 shrink-0 transition-colors"
-                  title="Làm lại (Ctrl+Y)"
-                >
-                  <Redo2 className="h-3.5 w-3.5" />
-                </button>
-
-                <div className="h-4 w-px bg-gray-300 mx-1 shrink-0" />
-
-                {/* Font Family selector */}
-                <select
-                  onChange={(e) => handleSetFontFamily(e.target.value)}
-                  className="h-7 text-xs rounded border border-gray-300 bg-white px-2 text-gray-700 font-medium shrink-0 max-w-[150px]"
-                  defaultValue="Times New Roman"
-                  title="Phông chữ (Font)"
-                >
-                  {WORD_FONTS.map((f) => (
-                    <option key={f.value} value={f.value}>
-                      {f.label}
-                    </option>
-                  ))}
-                </select>
-
-                {/* Font Size selector */}
-                <select
-                  onChange={(e) => handleSetFontSize(e.target.value)}
-                  className="h-7 text-xs rounded border border-gray-300 bg-white px-1.5 text-gray-700 font-medium shrink-0"
-                  defaultValue="13pt"
-                  title="Cỡ chữ (Size)"
-                >
-                  {WORD_FONT_SIZES.map((s) => (
-                    <option key={s.value} value={s.value}>
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
-
-                {/* Heading / Format Block */}
-                <select
-                  onChange={(e) => execCommand("formatBlock", e.target.value)}
-                  className="h-7 text-xs rounded border border-gray-300 bg-white px-2 text-gray-700 font-medium shrink-0"
-                  defaultValue="<p>"
-                  title="Kiểu đoạn văn / Tiêu đề"
-                >
-                  <option value="<p>">Văn bản thường (Normal)</option>
-                  <option value="<h1>">Tiêu đề 1 (Heading 1)</option>
-                  <option value="<h2>">Tiêu đề 2 (Heading 2)</option>
-                  <option value="<h3>">Tiêu đề 3 (Heading 3)</option>
-                </select>
-
-                <div className="h-4 w-px bg-gray-300 mx-1 shrink-0" />
-
-                {/* Bold, Italic, Underline, Strike, Sub, Super */}
-                <button
-                  type="button"
-                  onClick={() => execCommand("bold")}
-                  className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-200 text-gray-700 font-bold shrink-0 transition-colors"
-                  title="In đậm (Ctrl+B)"
-                >
-                  <Bold className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => execCommand("italic")}
-                  className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-200 text-gray-700 italic shrink-0 transition-colors"
-                  title="In nghiêng (Ctrl+I)"
-                >
-                  <Italic className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => execCommand("underline")}
-                  className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-200 text-gray-700 underline shrink-0 transition-colors"
-                  title="Gạch chân (Ctrl+U)"
-                >
-                  <Underline className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => execCommand("strikeThrough")}
-                  className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-200 text-gray-700 line-through shrink-0 transition-colors"
-                  title="Gạch ngang chữ"
-                >
-                  <Strikethrough className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => execCommand("subscript")}
-                  className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-200 text-gray-700 shrink-0 transition-colors"
-                  title="Chỉ số dưới (X₂)"
-                >
-                  <Subscript className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => execCommand("superscript")}
-                  className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-200 text-gray-700 shrink-0 transition-colors"
-                  title="Chỉ số trên (X²)"
-                >
-                  <Superscript className="h-3.5 w-3.5" />
-                </button>
-
-                <div className="h-4 w-px bg-gray-300 mx-1 shrink-0" />
-
-                {/* Text Color Picker Popover */}
-                <div className="relative shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowTextColorPopover(!showTextColorPopover);
-                      setShowHighlightPopover(false);
-                    }}
-                    className={cn(
-                      "h-7 px-2 flex items-center gap-1 rounded hover:bg-gray-200 transition-colors border cursor-pointer",
-                      showTextColorPopover ? "bg-blue-50 border-blue-300 text-blue-700" : "bg-white border-gray-300 text-gray-700"
-                    )}
-                    title="Màu chữ (Bôi đen văn bản để đổi màu)"
-                  >
-                    <div className="flex flex-col items-center justify-center leading-none">
-                      <span className="font-serif font-black text-xs leading-none">A</span>
-                      <div
-                        className="h-1 w-3.5 mt-0.5 rounded-full border border-black/10"
-                        style={{ backgroundColor: currentTextColor }}
-                      />
-                    </div>
-                    <ChevronDown className="h-2.5 w-2.5 text-gray-400" />
-                  </button>
-
-                  {showTextColorPopover && (
-                    <div className="absolute left-0 top-full mt-1.5 z-50 w-56 bg-white rounded-lg shadow-xl border border-gray-200 p-2.5 space-y-2">
-                      <div className="flex items-center justify-between pb-1 border-b border-gray-100">
-                        <span className="text-[11px] font-bold text-gray-700">Màu chữ văn bản</span>
-                        <button
-                          type="button"
-                          onClick={() => handleTextColor("#000000")}
-                          className="text-[10px] text-blue-600 hover:underline font-semibold cursor-pointer"
-                        >
-                          Mặc định (Đen)
-                        </button>
-                      </div>
-
-                      {/* Palette Grid */}
-                      <div className="grid grid-cols-6 gap-1.5">
-                        {WORD_TEXT_COLORS.map((c) => (
-                          <button
-                            key={c.color}
-                            type="button"
-                            onClick={() => handleTextColor(c.color)}
-                            className={cn(
-                              "h-6 w-6 rounded border transition-all hover:scale-110 shadow-2xs flex items-center justify-center cursor-pointer",
-                              currentTextColor === c.color ? "ring-2 ring-blue-500 ring-offset-1 border-white" : "border-gray-200"
-                            )}
-                            style={{ backgroundColor: c.color }}
-                            title={c.label}
-                          >
-                            {currentTextColor === c.color && (
-                              <Check className={cn("h-3 w-3", c.color === "#ffffff" ? "text-black" : "text-white")} />
-                            )}
-                          </button>
-                        ))}
-                      </div>
-
-                      {/* Custom color input */}
-                      <div className="pt-1.5 border-t border-gray-100 flex items-center justify-between">
-                        <span className="text-[11px] text-gray-600 font-medium">Tùy chọn:</span>
-                        <div className="flex items-center gap-1.5">
-                          <input
-                            type="color"
-                            value={currentTextColor}
-                            onChange={(e) => handleTextColor(e.target.value)}
-                            className="h-6 w-8 p-0 border border-gray-300 rounded cursor-pointer"
-                            title="Bấm để chọn mã màu bất kỳ"
-                          />
-                          <span className="font-mono text-[10px] text-gray-500 uppercase">{currentTextColor}</span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
                 <div className="h-4 w-px bg-gray-300 mx-0.5 shrink-0" />
 
-                {/* Highlight Marker Color Popover */}
-                <div className="relative shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowHighlightPopover(!showHighlightPopover);
-                      setShowTextColorPopover(false);
-                    }}
-                    className={cn(
-                      "h-7 px-2 flex items-center gap-1 rounded hover:bg-gray-200 transition-colors border cursor-pointer",
-                      showHighlightPopover ? "bg-amber-50 border-amber-300 text-amber-700" : "bg-white border-gray-300 text-gray-700"
-                    )}
-                    title="Màu dạ quang (Highlight)"
-                  >
-                    <div className="flex flex-col items-center justify-center leading-none">
-                      <Highlighter className="h-3.5 w-3.5 text-amber-600" />
-                      <div
-                        className="h-1 w-3.5 mt-0.5 rounded-full border border-black/10"
-                        style={{ backgroundColor: currentHighlightColor === "transparent" ? "#fef08a" : currentHighlightColor }}
-                      />
-                    </div>
-                    <ChevronDown className="h-2.5 w-2.5 text-gray-400" />
-                  </button>
-
-                  {showHighlightPopover && (
-                    <div className="absolute left-0 top-full mt-1.5 z-50 w-56 bg-white rounded-lg shadow-xl border border-gray-200 p-2.5 space-y-2">
-                      <div className="flex items-center justify-between pb-1 border-b border-gray-100">
-                        <span className="text-[11px] font-bold text-gray-700">Màu dạ quang</span>
-                        <button
-                          type="button"
-                          onClick={() => handleHighlight("transparent")}
-                          className="text-[10px] text-red-600 hover:underline font-semibold cursor-pointer"
-                        >
-                          Xóa dạ quang
-                        </button>
-                      </div>
-
-                      {/* Highlight Palette Grid */}
-                      <div className="grid grid-cols-4 gap-1.5">
-                        {WORD_HIGHLIGHT_COLORS.filter(hc => hc.color !== "transparent").map((hc) => (
-                          <button
-                            key={hc.color}
-                            type="button"
-                            onClick={() => handleHighlight(hc.color)}
-                            className={cn(
-                              "h-7 rounded border transition-all hover:scale-105 shadow-2xs flex items-center justify-center cursor-pointer",
-                              currentHighlightColor === hc.color ? "ring-2 ring-blue-500 ring-offset-1 border-white" : "border-gray-300"
-                            )}
-                            style={{ backgroundColor: hc.color }}
-                            title={hc.label}
-                          >
-                            {currentHighlightColor === hc.color && (
-                              <Check className="h-3 w-3 text-gray-800" />
-                            )}
-                          </button>
-                        ))}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => handleHighlight("transparent")}
-                        className="w-full text-center py-1 text-[11px] font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded transition-colors cursor-pointer"
-                      >
-                        Không màu (Xóa nền)
-                      </button>
-                    </div>
-                  )}
+                {/* Active Caret Position Indicator */}
+                <div className="inline-flex items-center gap-1 px-2 py-1 bg-white border border-slate-200 rounded text-xs text-slate-700 font-medium shadow-2xs">
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0" />
+                  <span>Con trỏ: <strong className="text-[#21409A] font-semibold">{activeCaretPos?.lineLabel || "Dòng 1"}</strong></span>
                 </div>
 
-                <div className="h-4 w-px bg-gray-300 mx-1 shrink-0" />
-
-                {/* Clear format */}
-                <button
-                  type="button"
-                  onClick={() => execCommand("removeFormat")}
-                  className="h-7 px-1.5 flex items-center gap-1 rounded hover:bg-gray-200 text-gray-600 shrink-0 text-[11px] transition-colors cursor-pointer"
-                  title="Xóa định dạng"
-                >
-                  <RemoveFormatting className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Xóa định dạng</span>
-                </button>
-
-                <div className="h-4 w-px bg-gray-300 mx-1 shrink-0" />
-
-                {/* Explicit Save Word Button with Ctrl+S indicator */}
+                {/* Insert Variable at Caret */}
                 <Button
                   type="button"
                   size="sm"
-                  onClick={handleExplicitSaveWordContent}
-                  disabled={isSavingContent}
-                  className="h-7 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1.5 shadow-sm cursor-pointer shrink-0 transition-all ml-auto"
-                  title="Lưu toàn bộ nội dung Word, định dạng font chữ, màu sắc và các biến (Phím tắt: Ctrl+S)"
+                  variant="outline"
+                  onClick={handleInsertVariableAtCaret}
+                  className="h-7 px-2.5 text-xs text-[#21409A] border-blue-200 bg-blue-50/80 hover:bg-blue-100 font-semibold gap-1 whitespace-nowrap shrink-0 shadow-2xs cursor-pointer"
+                  title="Chèn biến mới tại vị trí con trỏ chuột hoặc từ văn bản đang chọn"
                 >
-                  {isSavingContent ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Save className="h-3.5 w-3.5" />
-                  )}
-                  <span>{isSavingContent ? "Đang lưu..." : "Lưu Word (Ctrl+S)"}</span>
+                  <Plus className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                  <span>Chèn biến</span>
                 </Button>
-              </div>
-            </div>
 
-            {/* Word Formatting Ribbon - Row 2: Paragraph layout, Table & Variable tools */}
-            <div className="px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 bg-gray-100/70 text-xs">
-              <div className="flex flex-wrap items-center gap-1">
-                {/* Alignments */}
-                <button
+                {/* Insert Image */}
+                <Button
                   type="button"
-                  onClick={() => execCommand("justifyLeft")}
-                  className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-200 text-gray-700 shrink-0 transition-colors"
-                  title="Căn trái (Ctrl+L)"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleInsertImageFileAtCaret}
+                  className="h-7 px-2 text-xs text-teal-800 border-teal-300 bg-teal-50/80 hover:bg-teal-100 font-semibold gap-1 whitespace-nowrap shrink-0 shadow-2xs cursor-pointer"
+                  title="Tải ảnh từ máy tính chèn vào tài liệu tại vị trí con trỏ"
                 >
-                  <AlignLeft className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => execCommand("justifyCenter")}
-                  className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-200 text-gray-700 shrink-0 transition-colors"
-                  title="Căn giữa (Ctrl+E)"
-                >
-                  <AlignCenter className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => execCommand("justifyRight")}
-                  className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-200 text-gray-700 shrink-0 transition-colors"
-                  title="Căn phải (Ctrl+R)"
-                >
-                  <AlignRight className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => execCommand("justifyFull")}
-                  className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-200 text-gray-700 shrink-0 transition-colors"
-                  title="Căn đều hai bên (Ctrl+J)"
-                >
-                  <AlignJustify className="h-3.5 w-3.5" />
-                </button>
+                  <Upload className="h-3.5 w-3.5 text-teal-600 shrink-0" />
+                  <span>Chèn ảnh</span>
+                </Button>
 
-                <div className="h-4 w-px bg-gray-300 mx-1 shrink-0" />
+                <div className="h-4 w-px bg-gray-300 mx-0.5 shrink-0" />
 
-                {/* Line Spacing */}
-                <select
-                  onChange={(e) => handleSetLineHeight(e.target.value)}
-                  className="h-7 text-xs rounded border border-gray-300 bg-white px-1.5 text-gray-700 font-medium shrink-0"
-                  defaultValue="1.5"
-                  title="Khoảng cách dòng (Line Spacing)"
-                >
-                  {WORD_LINE_SPACINGS.map((lh) => (
-                    <option key={lh.value} value={lh.value}>
-                      {lh.label}
-                    </option>
-                  ))}
-                </select>
-
-                {/* Indent & Outdent */}
-                <button
-                  type="button"
-                  onClick={() => execCommand("outdent")}
-                  className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-200 text-gray-700 shrink-0 transition-colors"
-                  title="Giảm lề thụt đầu dòng (Outdent)"
-                >
-                  <Outdent className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => execCommand("indent")}
-                  className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-200 text-gray-700 shrink-0 transition-colors"
-                  title="Tăng lề thụt đầu dòng (Indent)"
-                >
-                  <Indent className="h-3.5 w-3.5" />
-                </button>
-
-                <div className="h-4 w-px bg-gray-300 mx-1 shrink-0" />
-
-                {/* Lists */}
-                <button
-                  type="button"
-                  onClick={() => execCommand("insertUnorderedList")}
-                  className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-200 text-gray-700 shrink-0 transition-colors"
-                  title="Danh sách dấu chấm"
-                >
-                  <List className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => execCommand("insertOrderedList")}
-                  className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-200 text-gray-700 shrink-0 transition-colors"
-                  title="Danh sách số thứ tự"
-                >
-                  <ListOrdered className="h-3.5 w-3.5" />
-                </button>
-
-                {/* Divider Rule */}
-                <button
-                  type="button"
-                  onClick={() => execCommand("insertHorizontalRule")}
-                  className="h-7 px-1.5 flex items-center gap-1 rounded hover:bg-gray-200 text-gray-700 shrink-0 text-xs transition-colors"
-                  title="Chèn đường kẻ ngang trang"
-                >
-                  <Minus className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Kẻ ngang</span>
-                </button>
-
-                <div className="h-4 w-px bg-gray-300 mx-1 shrink-0" />
-
-                {/* Interactive Microsoft Word Table Grid Picker */}
+                {/* Interactive Word Table Grid Picker */}
                 <div id="table-grid-wrapper" className="relative shrink-0">
                   <Button
                     id="btn-table-grid-toggle"
@@ -4025,7 +7886,6 @@ export default function TemplateFieldEditor() {
                         Di chuột qua các ô vuông bên dưới để chọn số cột và số hàng:
                       </p>
 
-                      {/* 10 x 8 Squares Interactive Grid */}
                       <div className="p-1 bg-slate-50 rounded-lg border border-gray-200 inline-block w-full">
                         <div className="grid grid-cols-10 gap-1 w-full justify-items-center">
                           {Array.from({ length: 8 }).map((_, rIdx) =>
@@ -4058,7 +7918,6 @@ export default function TemplateFieldEditor() {
                         Bảng <strong>{gridHover.c + 1} cột</strong> × <strong>{gridHover.r + 1} dòng</strong> (tự sinh biến dữ liệu)
                       </div>
 
-                      {/* Manual inputs fallback */}
                       <div className="pt-1.5 border-t border-gray-100 flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 text-xs text-gray-600">
                           <span>Cột:</span>
@@ -4097,88 +7956,81 @@ export default function TemplateFieldEditor() {
                     </div>
                   )}
                 </div>
+
+                <div className="h-4 w-px bg-gray-300 mx-0.5 shrink-0" />
+
+                {/* Page Management */}
+                <div className="flex items-center gap-1 shrink-0 bg-white px-2 py-0.5 rounded border border-gray-200 shadow-2xs">
+                  <span className="font-semibold text-xs text-[#21409A] pr-1">
+                    Trang {currentPage}/{pageCount}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleAddNewPage(false)}
+                    className="p-1 rounded text-slate-600 hover:text-blue-700 hover:bg-blue-50 transition-colors cursor-pointer"
+                    title="Thêm trang mới (Phím tắt: Ctrl+Enter)"
+                  >
+                    <FilePlus className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDeleteCurrentPage}
+                    disabled={pageCount <= 1}
+                    className="p-1 rounded text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                    title={pageCount > 1 ? `Xóa trang ${currentPage}` : "Tài liệu chỉ có 1 trang"}
+                  >
+                    <FileMinus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
 
-              {/* Special Word Action Buttons: Variable Protection Lock & Insert Variable at Cursor */}
-              <div className="flex items-center gap-2 shrink-0">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={isWordVariablesLocked ? "default" : "outline"}
-                  onClick={() => {
-                    setIsWordVariablesLocked(!isWordVariablesLocked);
-                    toast.info(
-                      !isWordVariablesLocked
-                        ? "Đã bật khóa bảo vệ biến: Các biến sẽ được cố định an toàn khi soạn thảo text."
-                        : "Đã mở khóa biến: Có thể chỉnh sửa vị trí biến."
-                    );
-                  }}
-                  className={cn(
-                    "h-7 px-2.5 text-xs font-semibold gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer",
-                    isWordVariablesLocked
-                      ? "bg-emerald-700 hover:bg-emerald-800 text-white shadow-2xs"
-                      : "border-amber-400 text-amber-800 bg-amber-50 hover:bg-amber-100"
-                  )}
-                  title={
-                    isWordVariablesLocked
-                      ? "Đang khóa biến (Được bảo vệ không bị nhảy khi gõ văn bản). Bấm để mở khóa."
-                      : "Đang mở khóa biến. Bấm để khóa bảo vệ."
-                  }
-                >
-                  {isWordVariablesLocked ? (
-                    <>
-                      <Lock className="h-3.5 w-3.5" />
-                      <span>Khóa biến (Bảo vệ)</span>
-                    </>
-                  ) : (
-                    <>
-                      <Unlock className="h-3.5 w-3.5" />
-                      <span>Mở khóa biến</span>
-                    </>
-                  )}
-                </Button>
-
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white border border-blue-200 rounded text-xs text-blue-900 font-medium shadow-2xs">
-                  <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse shrink-0" />
-                  <span>Con trỏ: <strong className="text-[#21409A] font-semibold">{activeCaretPos?.lineLabel || "Dòng 1"}</strong></span>
+              {/* Right group: Zoom & Fullscreen */}
+              <div className="flex items-center gap-1.5 shrink-0">
+                {/* Zoom controls */}
+                <div className="flex items-center bg-white rounded border border-gray-200 p-0.5 shadow-2xs">
+                  <button
+                    type="button"
+                    onClick={() => setZoomLevel((z) => Math.max(50, z - 10))}
+                    className="h-6 w-6 flex items-center justify-center rounded text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
+                    title="Thu nhỏ"
+                  >
+                    <Minus className="h-3 w-3" />
+                  </button>
+                  <span className="text-[11px] font-mono font-medium px-1.5 text-gray-700 min-w-[38px] text-center">
+                    {zoomLevel}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setZoomLevel((z) => Math.min(150, z + 10))}
+                    className="h-6 w-6 flex items-center justify-center rounded text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
+                    title="Phóng to"
+                  >
+                    <Plus className="h-3 w-3" />
+                  </button>
                 </div>
-                <Button
+
+                {/* Fullscreen toggle */}
+                <button
                   type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={handleInsertVariableAtCaret}
-                  className="h-7 px-2.5 text-xs text-[#21409A] border-blue-200 bg-blue-50/80 hover:bg-blue-100 font-semibold gap-1 whitespace-nowrap shrink-0"
-                  title="Chèn thẻ biến mới ngay tại vị trí con trỏ chuột"
+                  onClick={() => setIsFullscreen(!isFullscreen)}
+                  className="h-7 px-2 flex items-center gap-1 rounded border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 text-xs font-medium transition-colors whitespace-nowrap shadow-2xs cursor-pointer"
+                  title={isFullscreen ? "Thu nhỏ lại bình thường" : "Mở rộng toàn màn hình"}
                 >
-                  <Plus className="h-3.5 w-3.5 shrink-0" />
-                  Chèn biến tại con trỏ
-                </Button>
+                  {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+                  <span className="hidden md:inline">{isFullscreen ? "Thu nhỏ" : "Toàn màn hình"}</span>
+                </button>
               </div>
             </div>
           </div>
 
-          {/* Word Margin Ruler - Only visible in Word mode */}
-          {editorMode === "WORD" && (
-            <div className="bg-slate-200/90 border-b border-gray-300 py-1 px-4 flex justify-center overflow-hidden select-none shrink-0">
-              <div className="w-full max-w-[850px] flex items-center justify-between text-[9px] text-gray-500 font-mono tracking-widest px-8">
-                <span>| 0</span>
-                <span>| 2</span>
-                <span>| 4</span>
-                <span>| 6</span>
-                <span>| 8</span>
-                <span>| 10</span>
-                <span>| 12</span>
-                <span>| 14</span>
-                <span>| 16</span>
-                <span>| 18 (cm)</span>
-              </div>
-            </div>
-          )}
+
 
           {/* Document Sheet Canvas: flex-1 min-h-0 overflow-y-auto */}
           <div
+            ref={canvasScrollContainerRef}
             onContextMenu={handleContextMenu}
-            className="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0 bg-slate-100/90 flex flex-col items-center custom-scrollbar relative"
+            onScroll={updatePageInfo}
+            className="p-4 sm:p-8 overflow-y-auto flex-1 min-h-0 bg-[#e2e8f0] flex flex-col items-center custom-scrollbar relative select-text scroll-smooth"
           >
             {previewLoading ? (
               <div className="flex flex-col items-center justify-center py-24 text-gray-400">
@@ -4187,81 +8039,266 @@ export default function TemplateFieldEditor() {
               </div>
             ) : previewHtml ? (
               <div
-                ref={previewRef}
-                onContextMenu={handleContextMenu}
-                contentEditable={true}
-                suppressContentEditableWarning={true}
-                className={cn(
-                  "docx-preview h-auto min-h-[1123px] w-full max-w-[794px] bg-white shadow-2xl border border-slate-300 my-4 text-gray-900 leading-normal select-text shrink-0 cursor-text outline-none focus:ring-2 focus:ring-blue-400",
-                  editorMode === "WORD" ? "docx-editor-word-mode" : "docx-editor-variable-mode"
-                )}
+                className="relative my-6 shrink-0 transition-transform origin-top"
                 style={{
                   width: "794px",
-                  minHeight: "1123px",
-                  height: "auto",
-                  padding: "75px 57px 75px 95px",
-                  boxSizing: "border-box",
-                  fontFamily: "'Times New Roman', Times, serif",
-                  fontSize: "13pt",
-                  lineHeight: "1.25",
-                  backgroundColor: "#ffffff",
                   transform: `scale(${zoomLevel / 100})`,
                   transformOrigin: "top center",
                 }}
-                onMouseUp={(e) => {
-                  handleMouseUp(e);
-                  updateCaretLocation();
-                }}
-                onClick={(e) => {
-                  handlePreviewClick(e);
-                  updateCaretLocation();
-                }}
-                onKeyUp={(e) => {
-                  updateCaretLocation();
-                  if (e.key === "Enter" || e.key === "Backspace" || e.key === "Delete") {
-                    syncDomParagraphsAndFieldPositions(false);
+                onMouseLeave={() => {
+                  if (!tableToolbarLeaveTimerRef.current) {
+                    tableToolbarLeaveTimerRef.current = setTimeout(() => {
+                      setHoveredTableState(null);
+                      tableToolbarLeaveTimerRef.current = null;
+                    }, 500);
                   }
                 }}
-                onKeyDown={handleKeyDown}
-                onBlur={(e) => {
-                  const target = e.target as HTMLElement;
-                  const th = target.closest("th");
-                  if (th) {
-                    const colIdxStr = th.getAttribute("data-col-idx");
-                    const table = th.closest("table");
-                    if (table && colIdxStr !== null) {
-                      const cIdx = parseInt(colIdxStr, 10);
-                      const row1 = table.rows[1];
-                      const cell = row1?.cells[cIdx];
-                      const badge = cell?.querySelector(".template-variable-badge");
-                      const fid = badge?.getAttribute("data-field-id");
-                      if (fid) {
-                        const field = draftFields.find((f) => f.id === fid);
-                        const newText = th.innerText.trim();
-                        if (field && newText && field.label !== newText) {
-                          updateMutation.mutate({
-                            fieldKey: field.fieldKey,
-                            label: newText,
-                            dataType: field.dataType,
-                            paragraphIndex: field.paragraphIndex,
-                            runIndex: field.runIndex,
-                            startOffset: field.startOffset,
-                            endOffset: field.endOffset,
-                            tableIndex: field.tableIndex,
-                            tableRowIndex: field.tableRowIndex,
-                            tableColumns: field.tableColumns,
-                          });
-                        }
+              >
+                <div
+                  ref={previewRef}
+                  onContextMenu={handleContextMenu}
+                  onPaste={handleDocumentPaste}
+                  onDragOver={(e) => {
+                    if (e.dataTransfer?.types?.includes("Files")) {
+                      e.preventDefault();
+                    }
+                  }}
+                  onDrop={handleDocumentDrop}
+                  contentEditable={true}
+                  suppressContentEditableWarning={true}
+                  className={cn(
+                    "docx-preview relative h-auto w-[794px] max-w-[794px] bg-white text-gray-900 leading-normal select-text shrink-0 cursor-text outline-none focus:ring-2 focus:ring-blue-400",
+                    editorMode === "WORD" ? "docx-editor-word-mode" : "docx-editor-variable-mode"
+                  )}
+                  style={{
+                    width: "794px",
+                    minHeight: `${Math.max(1, pageCount) * 1123 + Math.max(0, pageCount - 1) * 32}px`,
+                    height: "auto",
+                    padding: "75px 57px 75px 95px",
+                    boxSizing: "border-box",
+                    fontFamily: "'Times New Roman', Times, serif",
+                    fontSize: "13pt",
+                    lineHeight: "1.25",
+                    backgroundColor: "#ffffff",
+                    boxShadow: "0 4px 20px -2px rgba(0, 0, 0, 0.15), 0 2px 6px -1px rgba(0, 0, 0, 0.1)",
+                    border: "1px solid #cbd5e1",
+                    ["--docx-doc-min-height" as any]: `${Math.max(1, pageCount) * 1123 + Math.max(0, pageCount - 1) * 32}px`,
+                  }}
+                  onMouseDown={(e) => {
+                    handlePreviewMouseDown(e);
+                  }}
+                  onMouseMove={(e) => {
+                    const target = e.target as HTMLElement;
+                    const table = target.closest("table") as HTMLTableElement | null;
+                    if (table && previewRef.current && isDataTable(table)) {
+                      if (tableToolbarLeaveTimerRef.current) {
+                        clearTimeout(tableToolbarLeaveTimerRef.current);
+                        tableToolbarLeaveTimerRef.current = null;
+                      }
+                      const scale = zoomLevel / 100;
+                      const tableRect = table.getBoundingClientRect();
+                      const previewRect = previewRef.current.getBoundingClientRect();
+                      const top = (tableRect.top - previewRect.top) / scale;
+                      const left = (tableRect.left - previewRect.left) / scale;
+                      const userTableNum = parseInt(table.getAttribute("data-user-table") || "1", 10);
+                      if (hoveredTableState?.tableEl !== table || Math.abs(hoveredTableState.top - top) > 10) {
+                        setHoveredTableState({
+                          tableEl: table,
+                          userTableNum,
+                          top,
+                          left,
+                          width: tableRect.width / scale,
+                        });
+                      }
+                    } else {
+                      // Chuột ra khỏi bảng: giữ toolbar 500ms để người dùng di chuyển chuột lên bấm nút thoải mái
+                      if (!tableToolbarLeaveTimerRef.current && hoveredTableState) {
+                        tableToolbarLeaveTimerRef.current = setTimeout(() => {
+                          setHoveredTableState(null);
+                          tableToolbarLeaveTimerRef.current = null;
+                        }, 500);
                       }
                     }
-                  }
-                }}
-                onInput={() => {
-                  updateDocStats();
-                  syncDomParagraphsAndFieldPositions(false);
-                  triggerDebouncedAutoSave();
-                }}
-              />
+                  }}
+                  onMouseUp={(e) => {
+                    handleMouseUp(e);
+                    updateCaretLocation();
+                  }}
+                  onClick={(e) => {
+                    handlePreviewClick(e);
+                    updateCaretLocation();
+                  }}
+                  onKeyUp={(e) => {
+                    updateCaretLocation();
+                    if (e.key === "Enter" || e.key === "Backspace" || e.key === "Delete") {
+                      syncDomParagraphsAndFieldPositions(false);
+                      triggerDebouncedAutoPaginate();
+                    }
+                  }}
+                  onKeyDown={handleKeyDown}
+                  onBlur={(e) => {
+                    const target = e.target as HTMLElement;
+                    const cell = target.closest("th, td") as HTMLTableCellElement | null;
+                    const table = cell?.closest("table");
+                    const row = cell?.closest("tr");
+                    if (table && row && row.rowIndex === 0) {
+                      // User edited a header row cell! Automatically sync/re-index column keys and labels
+                      syncAndReindexAllTablesAndColumns(true);
+                    }
+                  }}
+                  onInput={() => {
+                    updateDocStats();
+                    triggerDebouncedAutoPaginate();
+                    syncDomParagraphsAndFieldPositions(false);
+                    triggerDebouncedAutoSave();
+                  }}
+                />
+
+                {/* Word-style Floating 4-way Table Move Handle */}
+                {hoveredTableState && (
+                  <div
+                    className="table-move-handle-ui absolute z-30 flex items-center transition-opacity duration-150 select-none print:hidden shadow-md rounded-md bg-white border border-blue-400/80 p-0.5 gap-1"
+                    style={{
+                      top: `${Math.max(4, hoveredTableState.top - 28)}px`,
+                      left: `${Math.max(4, hoveredTableState.left - 4)}px`,
+                    }}
+                    onMouseEnter={() => {
+                      if (tableToolbarLeaveTimerRef.current) {
+                        clearTimeout(tableToolbarLeaveTimerRef.current);
+                        tableToolbarLeaveTimerRef.current = null;
+                      }
+                    }}
+                    onMouseLeave={() => {
+                      if (!tableToolbarLeaveTimerRef.current) {
+                        tableToolbarLeaveTimerRef.current = setTimeout(() => {
+                          setHoveredTableState(null);
+                          tableToolbarLeaveTimerRef.current = null;
+                        }, 400);
+                      }
+                    }}
+                  >
+                    {/* Cầu nối vô hình nối từ toolbar xuống mép trên của bảng để chống flicker */}
+                    <div className="absolute top-full left-0 right-0 h-6 pointer-events-auto bg-transparent" />
+
+                    {/* Draggable 4-way move crosshair */}
+                    <div
+                      draggable={true}
+                      data-table-move-handle="true"
+                      data-table-index={String(
+                        previewRef.current
+                          ? Array.from(previewRef.current.querySelectorAll("table")).indexOf(hoveredTableState.tableEl)
+                          : 0
+                      )}
+                      onDragStart={(e) => {
+                        if (!hoveredTableState?.tableEl || !previewRef.current) return;
+                        const allDocTables = Array.from(previewRef.current.querySelectorAll("table"));
+                        const tIdx = allDocTables.indexOf(hoveredTableState.tableEl);
+                        draggedTableIndexRef.current = tIdx;
+                        e.dataTransfer.setData("table-move-index", String(tIdx));
+                        e.dataTransfer.setData("text/plain", "table-move");
+                        e.dataTransfer.effectAllowed = "move";
+                      }}
+                      className="flex items-center justify-center w-6 h-6 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 cursor-grab active:cursor-grabbing transition-colors"
+                      title="Nút di chuyển bảng 4 hướng: Nhấn giữ và kéo thả để dời bảng tới bất kỳ vị trí nào trên trang"
+                    >
+                      <Move className="w-3.5 h-3.5 text-blue-700" />
+                    </div>
+
+                    {/* Table Name Badge */}
+                    <span className="px-1.5 py-0.5 text-[11px] font-bold text-blue-900 bg-blue-50 rounded border border-blue-200 whitespace-nowrap">
+                      Bảng {hoveredTableState.userTableNum}
+                    </span>
+
+                    {/* Quick Move UP */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleMoveTable(hoveredTableState.tableEl, "UP");
+                      }}
+                      className="w-5 h-5 flex items-center justify-center rounded hover:bg-blue-100 text-blue-800 cursor-pointer text-xs font-bold transition-colors"
+                      title="Dời Bảng lên trên 1 đoạn văn (kéo thả hoặc nhấn nút)"
+                    >
+                      ▲
+                    </button>
+
+                    {/* Quick Move DOWN */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleMoveTable(hoveredTableState.tableEl, "DOWN");
+                      }}
+                      className="w-5 h-5 flex items-center justify-center rounded hover:bg-blue-100 text-blue-800 cursor-pointer text-xs font-bold transition-colors"
+                      title="Dời Bảng xuống dưới 1 đoạn văn (kéo thả hoặc nhấn nút)"
+                    >
+                      ▼
+                    </button>
+
+                    {/* Quick Scan from Headers */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleScanTableVariablesFromHeaders(hoveredTableState.tableEl);
+                      }}
+                      className="px-1.5 py-0.5 rounded bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 cursor-pointer text-[10px] font-bold transition-colors flex items-center gap-0.5"
+                      title="Quét tiêu đề các cột của bảng này để tự động tạo biến theo đúng tên header"
+                    >
+                      <Columns className="w-2.5 h-2.5 text-amber-600" />
+                      <span>Quét biến</span>
+                    </button>
+
+                    {/* Quick Auto-Fit Table Badges */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleAutoFitTableVariables(hoveredTableState.tableEl, true);
+                      }}
+                      className="px-1.5 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 cursor-pointer text-[10px] font-bold transition-colors flex items-center gap-0.5"
+                      title="Tối ưu kích thước các biến nằm gọn gàng bên trong ô bảng, tự động co giãn vừa vặn kích thước từng cột"
+                    >
+                      <Minimize2 className="w-2.5 h-2.5 text-emerald-600" />
+                      <span>Gọn ô</span>
+                    </button>
+
+                    {/* Delete Table */}
+                    <button
+                      type="button"
+                      onClick={async (e) => {
+                        e.stopPropagation();
+                        if (
+                          window.confirm(
+                            `Bạn có chắc muốn xóa Bảng ${hoveredTableState.userTableNum} cùng toàn bộ các biến trong bảng này?`
+                          )
+                        ) {
+                          handleDeleteWholeTableContext(hoveredTableState.tableEl);
+                          setHoveredTableState(null);
+                          await syncAndReindexAllTablesAndColumns(true);
+                        }
+                      }}
+                      className="w-5 h-5 flex items-center justify-center rounded hover:bg-red-100 text-gray-400 hover:text-red-600 cursor-pointer text-xs transition-colors"
+                      title="Xóa toàn bộ bảng này"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
+
+                {/* Button to add a new Word page at the bottom of the document */}
+                <div className="mt-8 mb-4 flex justify-center w-full print:hidden">
+                  <button
+                    type="button"
+                    onClick={() => handleAddNewPage(true)}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border-2 border-dashed border-indigo-300 hover:border-indigo-500 bg-white hover:bg-indigo-50/80 text-indigo-900 font-semibold text-xs shadow-xs hover:shadow-md transition-all cursor-pointer group"
+                    title="Tạo thêm 1 trang giấy A4 mới vào cuối tài liệu Word"
+                  >
+                    <FilePlus className="h-4 w-4 text-indigo-600 group-hover:scale-110 transition-transform" />
+                    <span>+ Thêm trang Word mới vào cuối tài liệu</span>
+                  </button>
+                </div>
+              </div>
             ) : (
               <div className="flex flex-col items-center justify-center py-20 text-gray-400">
                 <FileText className="h-10 w-10 mb-2 text-gray-300" />
@@ -4274,7 +8311,7 @@ export default function TemplateFieldEditor() {
           <div className="px-4 py-1.5 bg-gray-100 border-t border-gray-200 flex flex-wrap items-center justify-between text-xs text-gray-600 shrink-0">
             <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
               <span className="font-medium text-[#21409A] flex items-center gap-1">
-                <FileText className="h-3.5 w-3.5" /> Trang 1 / 1
+                <FileText className="h-3.5 w-3.5" /> Trang {currentPage} / {pageCount}
               </span>
               <span>Số từ: <strong>{docWordCount}</strong></span>
               <span>Số ký tự: <strong>{docCharCount}</strong></span>
@@ -4290,14 +8327,24 @@ export default function TemplateFieldEditor() {
           </div>
         </div>
 
-        {/* Right Configuration Sidebar - Width reduced by 10% (340px - 368px) */}
-        {!isSidebarCollapsed && !isFullscreen && (
-          <div className="w-full md:w-[340px] lg:w-[368px] shrink-0 h-full min-h-0 flex flex-col space-y-2 overflow-hidden">
+        {/* Right Configuration Sidebar with Smooth Transition */}
+        {!isFullscreen && (
+          <div
+            className={cn(
+              "shrink-0 h-full min-h-0 flex flex-col space-y-2 overflow-hidden transition-all duration-300 ease-in-out",
+              isSidebarCollapsed
+                ? "w-0 opacity-0 -mr-4 pointer-events-none"
+                : "w-full md:w-[340px] lg:w-[368px] opacity-100 mr-0"
+            )}
+          >
             {/* Sidebar Top Header with Lock & Minimize Controls */}
             <div className="bg-white rounded-xl border border-gray-200 px-3 py-2 shadow-2xs flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-1.5 min-w-0">
                 <Settings2 className="h-4 w-4 text-[#21409A] shrink-0" />
                 <span className="text-xs font-bold text-gray-800 truncate">Cấu hình biến & Bảng</span>
+                <span className="font-mono text-[10px] bg-sky-100 text-[#21409A] font-bold px-1.5 py-0.2 rounded-full shrink-0">
+                  {draftFields.length}
+                </span>
               </div>
               <div className="flex items-center gap-1 shrink-0">
                 <button
@@ -4330,20 +8377,6 @@ export default function TemplateFieldEditor() {
                 </button>
               </div>
             </div>
-
-            {/* Mini Quick Guide Card - Only shown when no variable is being configured */}
-            {!activeField && (
-              <div className="bg-slate-50 border border-slate-200/90 rounded-lg p-2 text-xs text-slate-800 space-y-0.5 shadow-2xs shrink-0">
-                <div className="flex items-center gap-1 font-bold text-slate-900 text-[11px]">
-                  <Sparkles className="h-3 w-3 text-amber-500 shrink-0" />
-                  <span>Hướng dẫn thao tác nhanh</span>
-                </div>
-                <ul className="text-[10px] text-slate-600 list-disc list-inside space-y-0.5">
-                  <li><strong className="text-slate-800">Quét chữ</strong>: Bôi đen để tự động tạo biến.</li>
-                  <li><strong className="text-slate-800">Bảng</strong>: Nhấp vào bảng để lọc danh sách biến theo từng bảng.</li>
-                </ul>
-              </div>
-            )}
 
             {/* Active Field Configuration Panel - Compact layout */}
             {activeField ? (
@@ -4457,8 +8490,8 @@ export default function TemplateFieldEditor() {
                             </SelectItem>
                             <SelectItem value="IMAGE">
                               <span className="flex items-center gap-1">
-                                <PenTool className="h-3 w-3 text-rose-600" />
-                                Ảnh/Ký
+                                <ImageIcon className="h-3 w-3 text-emerald-600" />
+                                Chữ ký
                               </span>
                             </SelectItem>
                           </SelectContent>
@@ -4467,10 +8500,463 @@ export default function TemplateFieldEditor() {
                     )}
                   </div>
 
+                  {editCategory === "NORMAL" && editDataType === "IMAGE" && (
+                    <div className="space-y-2 bg-emerald-50/70 p-2.5 rounded-lg border border-emerald-200">
+                      <div className="flex items-center justify-between text-[11px] font-bold text-emerald-950">
+                        <span className="flex items-center gap-1.5">
+                          <ImageIcon className="h-3.5 w-3.5 text-emerald-700" />
+                          Kích thước Chữ ký / Ảnh
+                        </span>
+                        <span className="text-[10px] text-emerald-700 font-mono font-normal">
+                          {editImageWidth} × {editImageHeight} px
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="space-y-1">
+                          <Label className="text-[10px] font-semibold text-gray-700">Chiều rộng (px)</Label>
+                          <Input
+                            type="number"
+                            min={40}
+                            max={600}
+                            value={editImageWidth}
+                            onChange={(e) => {
+                              const w = parseInt(e.target.value, 10) || 194;
+                              setEditImageWidth(w);
+                              if (activeFieldId && previewRef.current) {
+                                const b = previewRef.current.querySelector(`[data-field-id="${activeFieldId}"]`) as HTMLElement | null;
+                                if (b) {
+                                  b.style.width = `${w}px`;
+                                  b.setAttribute("data-img-width", String(w));
+                                  const dim = b.querySelector(".badge-dimension-indicator");
+                                  if (dim) dim.textContent = `${w}×${editImageHeight}px`;
+                                }
+                              }
+                            }}
+                            className="h-7 text-xs bg-white font-mono"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[10px] font-semibold text-gray-700">Chiều cao (px)</Label>
+                          <Input
+                            type="number"
+                            min={30}
+                            max={500}
+                            value={editImageHeight}
+                            onChange={(e) => {
+                              const h = parseInt(e.target.value, 10) || 124;
+                              setEditImageHeight(h);
+                              if (activeFieldId && previewRef.current) {
+                                const b = previewRef.current.querySelector(`[data-field-id="${activeFieldId}"]`) as HTMLElement | null;
+                                if (b) {
+                                  b.style.height = `${h}px`;
+                                  b.setAttribute("data-img-height", String(h));
+                                  const dim = b.querySelector(".badge-dimension-indicator");
+                                  if (dim) dim.textContent = `${editImageWidth}×${h}px`;
+                                }
+                              }
+                            }}
+                            className="h-7 text-xs bg-white font-mono"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1 pt-1 border-t border-emerald-200/60">
+                        <span className="text-[10px] text-gray-500 font-medium">Kích thước mẫu:</span>
+                        <div className="flex flex-wrap gap-1">
+                          {[
+                            { label: "Chữ ký chuẩn", w: 194, h: 124 },
+                            { label: "3×4 cm", w: 114, h: 152 },
+                            { label: "4×6 cm", w: 152, h: 228 },
+                            { label: "Vuông", w: 100, h: 100 },
+                            { label: "Chữ ký nhỏ", w: 140, h: 80 },
+                          ].map((preset) => (
+                            <button
+                              key={preset.label}
+                              type="button"
+                              onClick={() => {
+                                setEditImageWidth(preset.w);
+                                setEditImageHeight(preset.h);
+                                if (activeFieldId && previewRef.current) {
+                                  const b = previewRef.current.querySelector(`[data-field-id="${activeFieldId}"]`) as HTMLElement | null;
+                                  if (b) {
+                                    b.style.width = `${preset.w}px`;
+                                    b.style.height = `${preset.h}px`;
+                                    b.setAttribute("data-img-width", String(preset.w));
+                                    b.setAttribute("data-img-height", String(preset.h));
+                                    const dim = b.querySelector(".badge-dimension-indicator");
+                                    if (dim) dim.textContent = `${preset.w}×${preset.h}px`;
+                                  }
+                                }
+                              }}
+                              className="text-[10px] px-1.5 py-0.5 rounded bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-medium cursor-pointer"
+                            >
+                              {preset.label} ({preset.w}×{preset.h})
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+
+
+                      {/* Word-Style Wrap Text Modes in Sidebar */}
+                      <div className="space-y-1.5 pt-2 border-t border-emerald-200/60">
+                        <div className="flex items-center justify-between text-[11px] font-bold text-emerald-950">
+                          <span className="flex items-center gap-1.5">
+                            <WordLayoutOptionsButtonIcon className="h-3.5 w-3.5 text-sky-700" />
+                            Bố trí văn bản (Wrap Text)
+                          </span>
+                          <span className="text-[10px] text-sky-800 font-semibold uppercase bg-sky-100 px-1 rounded">
+                            {editImageWrapMode}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5 pt-1">
+                          {WORD_WRAP_OPTIONS.map((opt) => (
+                            <button
+                              key={opt.key}
+                              type="button"
+                              onClick={() => {
+                                setEditImageWrapMode(opt.key);
+                                if (activeFieldId && previewRef.current) {
+                                  const b = previewRef.current.querySelector(`[data-field-id="${activeFieldId}"]`) as HTMLElement | null;
+                                  if (b) {
+                                    let l = editImageLeft;
+                                    let t = editImageTop;
+                                    if ((opt.key === "front" || opt.key === "behind") && (l == null || t == null)) {
+                                      const bRect = b.getBoundingClientRect();
+                                      const pRect = previewRef.current.getBoundingClientRect();
+                                      const scale = zoomLevel / 100;
+                                      l = Math.round((bRect.left - pRect.left) / scale);
+                                      t = Math.round((bRect.top - pRect.top) / scale);
+                                      setEditImageLeft(l);
+                                      setEditImageTop(t);
+                                    }
+                                    applyImageWrapStyles(b, opt.key, l, t, editImageWidth, editImageHeight, editImageAlign);
+                                    b.innerHTML = buildBadgeInnerHtml({
+                                      id: activeFieldId,
+                                      fieldKey: editFieldKey,
+                                      label: editLabel,
+                                      dataType: "IMAGE",
+                                      paragraphIndex: 0,
+                                      runIndex: 0,
+                                      startOffset: 0,
+                                      endOffset: 0,
+                                      tableColumns: JSON.stringify({
+                                        width: editImageWidth,
+                                        height: editImageHeight,
+                                        wrapMode: opt.key,
+                                        left: l,
+                                        top: t,
+                                        align: editImageAlign,
+                                        imageUrl: editImageUrl || undefined,
+                                        imageKey: editImageKey || undefined,
+                                      }),
+                                    });
+                                  }
+                                }
+                              }}
+                              className={`flex items-center gap-1.5 p-1.5 rounded border text-left text-xs transition-colors cursor-pointer ${
+                                editImageWrapMode === opt.key
+                                  ? "bg-sky-100 border-sky-400 font-bold text-sky-950 shadow-2xs"
+                                  : "bg-white hover:bg-slate-50 border-gray-200 text-gray-700"
+                              }`}
+                            >
+                              <div className="w-5 h-5 flex items-center justify-center shrink-0">
+                                <WordWrapModeIcon mode={opt.key} className="w-4 h-4" />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="text-[11px] truncate leading-tight font-medium">{opt.label}</div>
+                                <div className="text-[9px] text-gray-500 truncate leading-tight">{opt.viLabel}</div>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+
+                        {(editImageWrapMode === "front" || editImageWrapMode === "behind") && (
+                          <div className="p-2 bg-sky-50 rounded border border-sky-200 mt-2 space-y-2">
+                            <div className="text-[10px] text-sky-900 font-semibold flex items-center justify-between">
+                              <span>Tọa độ tự do trên trang:</span>
+                              <span className="font-mono text-sky-700 font-bold">X: {editImageLeft ?? 0}px • Y: {editImageTop ?? 0}px</span>
+                            </div>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <div className="space-y-0.5">
+                                <Label className="text-[9px] text-gray-600 font-medium">Tọa độ X (px)</Label>
+                                <Input
+                                  type="number"
+                                  value={editImageLeft ?? 0}
+                                  onChange={(e) => {
+                                    const l = parseInt(e.target.value, 10) || 0;
+                                    setEditImageLeft(l);
+                                    if (activeFieldId && previewRef.current) {
+                                      const b = previewRef.current.querySelector(`[data-field-id="${activeFieldId}"]`) as HTMLElement | null;
+                                      if (b) {
+                                        b.style.left = `${l}px`;
+                                        b.setAttribute("data-left", String(l));
+                                      }
+                                    }
+                                  }}
+                                  className="h-6.5 text-xs bg-white font-mono"
+                                />
+                              </div>
+                              <div className="space-y-0.5">
+                                <Label className="text-[9px] text-gray-600 font-medium">Tọa độ Y (px)</Label>
+                                <Input
+                                  type="number"
+                                  value={editImageTop ?? 0}
+                                  onChange={(e) => {
+                                    const t = parseInt(e.target.value, 10) || 0;
+                                    setEditImageTop(t);
+                                    if (activeFieldId && previewRef.current) {
+                                      const b = previewRef.current.querySelector(`[data-field-id="${activeFieldId}"]`) as HTMLElement | null;
+                                      if (b) {
+                                        b.style.top = `${t}px`;
+                                        b.setAttribute("data-top", String(t));
+                                      }
+                                    }
+                                  }}
+                                  className="h-6.5 text-xs bg-white font-mono"
+                                />
+                              </div>
+                            </div>
+                            <p className="text-[9px] text-sky-700 leading-tight">
+                              💡 Bạn có thể nhấn giữ và kéo thả trực tiếp nút di chuyển ✥ trên chữ ký tới bất kỳ vị trí nào trên trang!
+                            </p>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Original Signature Image Preview & Upload Controls */}
+                      <div className="space-y-2 pt-2 border-t border-emerald-200/80">
+                        <div className="flex items-center justify-between text-[11px] font-bold text-emerald-950">
+                          <span className="flex items-center gap-1.5">
+                            <ImageIcon className="h-3.5 w-3.5 text-emerald-700" />
+                            Ảnh chữ ký gốc
+                          </span>
+                          {editImageUrl ? (
+                            <span className="text-[10px] text-emerald-700 font-semibold bg-emerald-100 px-1.5 py-0.2 rounded flex items-center gap-1">
+                              <CheckCircle className="h-2.5 w-2.5" /> Có ảnh
+                            </span>
+                          ) : (
+                            <span className="text-[10px] text-amber-700 font-normal">Chưa có ảnh</span>
+                          )}
+                        </div>
+
+                        {editImageUrl ? (
+                          <div className="flex flex-col items-center justify-center p-2 bg-white rounded-lg border border-emerald-200 shadow-2xs gap-1.5">
+                            <div className="w-full h-24 bg-slate-50 border border-dashed border-emerald-300 rounded flex items-center justify-center p-1 overflow-hidden">
+                              <img
+                                src={editImageUrl}
+                                alt="Chữ ký gốc"
+                                className="max-h-full max-w-full object-contain pointer-events-none select-none"
+                              />
+                            </div>
+                            <div className="flex items-center justify-between w-full text-[10px] text-slate-500 font-mono px-0.5">
+                              <span className="truncate max-w-[170px]" title={editImageKey || editImageUrl}>
+                                {editImageKey || "Đã lưu trữ"}
+                              </span>
+                              <span className="font-semibold text-emerald-700">
+                                {editImageWidth}×{editImageHeight}px
+                              </span>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="p-2.5 text-center bg-white/70 rounded-lg border border-dashed border-emerald-200 text-xs text-slate-500 space-y-1">
+                            <p className="text-[11px] text-slate-600 font-medium">Chưa chọn ảnh chữ ký gốc</p>
+                            <p className="text-[10px] text-slate-400">Tải ảnh từ máy tính hoặc dùng chữ ký mẫu để nhúng vào biểu mẫu</p>
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="text-xs h-7.5 bg-white border-emerald-300 hover:bg-emerald-50 text-emerald-800 font-medium cursor-pointer shadow-2xs whitespace-nowrap"
+                            onClick={() => {
+                              const input = document.createElement("input");
+                              input.type = "file";
+                              input.accept = "image/*";
+                              input.onchange = async (e) => {
+                                const file = (e.target as HTMLInputElement).files?.[0];
+                                if (!file || !templateId || !activeFieldId) return;
+                                const toastId = toast.loading("Đang tải ảnh chữ ký lên Object Storage...");
+                                try {
+                                  const res = await formTemplateApi.uploadImage(file);
+                                  const fileKey = res.data?.result?.fileKey;
+                                  const url = res.data?.result?.url || URL.createObjectURL(file);
+                                  if (fileKey) {
+                                    setEditImageUrl(url);
+                                    setEditImageKey(fileKey);
+                                    const activeField = draftFields.find((f) => f.id === activeFieldId);
+                                    const configStr = JSON.stringify({
+                                      width: editImageWidth,
+                                      height: editImageHeight,
+                                      wrapMode: editImageWrapMode,
+                                      left: editImageLeft,
+                                      top: editImageTop,
+                                      align: editImageAlign,
+                                      imageUrl: url,
+                                      imageKey: fileKey,
+                                    });
+                                    if (activeField) {
+                                      await formTemplateApi.updateRunField(templateId, activeFieldId, {
+                                        fieldKey: activeField.fieldKey,
+                                        label: activeField.label,
+                                        dataType: "IMAGE",
+                                        tableColumns: configStr,
+                                        paragraphIndex: activeField.paragraphIndex,
+                                        runIndex: activeField.runIndex,
+                                        startOffset: activeField.startOffset,
+                                        endOffset: activeField.endOffset,
+                                        tableIndex: activeField.tableIndex,
+                                        tableRowIndex: activeField.tableRowIndex,
+                                      });
+                                    }
+                                    if (previewRef.current) {
+                                      const b = previewRef.current.querySelector(`[data-field-id="${activeFieldId}"]`) as HTMLElement | null;
+                                      if (b && activeField) {
+                                        b.innerHTML = buildBadgeInnerHtml({
+                                          ...activeField,
+                                          tableColumns: configStr,
+                                        });
+                                      }
+                                    }
+                                    toast.success("Đã tải và lưu ảnh chữ ký thành công!", { id: toastId });
+                                    triggerDebouncedAutoSave();
+                                  }
+                                } catch (err: any) {
+                                  toast.error("Lỗi khi tải ảnh: " + (err?.response?.data?.message || err?.message), { id: toastId });
+                                }
+                              };
+                              input.click();
+                            }}
+                          >
+                            <Upload className="h-3 w-3 mr-1 text-emerald-600" />
+                            Tải file ảnh
+                          </Button>
+
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="text-xs h-7.5 bg-white border-teal-300 hover:bg-teal-50 text-teal-800 font-medium cursor-pointer shadow-2xs whitespace-nowrap"
+                            onClick={async () => {
+                              if (!templateId || !activeFieldId) return;
+                              const toastId = toast.loading("Đang tạo chữ ký mẫu...");
+                              try {
+                                const activeField = draftFields.find((f) => f.id === activeFieldId);
+                                const sigText = editLabel || activeField?.label || "TS. Nguyễn Văn A";
+                                const blob = await generateSampleSignatureBlob(sigText);
+                                const file = new File([blob], "chu_ky_mau.png", { type: "image/png" });
+                                const res = await formTemplateApi.uploadImage(file);
+                                const fileKey = res.data?.result?.fileKey;
+                                const url = res.data?.result?.url || URL.createObjectURL(blob);
+                                if (fileKey) {
+                                  setEditImageUrl(url);
+                                  setEditImageKey(fileKey);
+                                  const configStr = JSON.stringify({
+                                    width: editImageWidth,
+                                    height: editImageHeight,
+                                    wrapMode: editImageWrapMode,
+                                    left: editImageLeft,
+                                    top: editImageTop,
+                                    align: editImageAlign,
+                                    imageUrl: url,
+                                    imageKey: fileKey,
+                                  });
+                                  if (activeField) {
+                                    await formTemplateApi.updateRunField(templateId, activeFieldId, {
+                                      fieldKey: activeField.fieldKey,
+                                      label: activeField.label,
+                                      dataType: "IMAGE",
+                                      tableColumns: configStr,
+                                      paragraphIndex: activeField.paragraphIndex,
+                                      runIndex: activeField.runIndex,
+                                      startOffset: activeField.startOffset,
+                                      endOffset: activeField.endOffset,
+                                      tableIndex: activeField.tableIndex,
+                                      tableRowIndex: activeField.tableRowIndex,
+                                    });
+                                  }
+                                  if (previewRef.current) {
+                                    const b = previewRef.current.querySelector(`[data-field-id="${activeFieldId}"]`) as HTMLElement | null;
+                                    if (b && activeField) {
+                                      b.innerHTML = buildBadgeInnerHtml({
+                                        ...activeField,
+                                        tableColumns: configStr,
+                                      });
+                                    }
+                                  }
+                                  toast.success("Đã áp dụng chữ ký mẫu thành công!", { id: toastId });
+                                  triggerDebouncedAutoSave();
+                                }
+                              } catch (err: any) {
+                                toast.error("Lỗi khi tạo chữ ký: " + (err?.message || ""), { id: toastId });
+                              }
+                            }}
+                          >
+                            <FileSignature className="h-3 w-3 mr-1 text-teal-600" />
+                            Ký mẫu nhanh
+                          </Button>
+                        </div>
+
+                        {editImageUrl && (
+                          <div className="flex justify-end pt-1">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!templateId || !activeFieldId) return;
+                                setEditImageUrl(null);
+                                setEditImageKey(null);
+                                const activeField = draftFields.find((f) => f.id === activeFieldId);
+                                const configStr = JSON.stringify({
+                                  width: editImageWidth,
+                                  height: editImageHeight,
+                                  wrapMode: editImageWrapMode,
+                                  left: editImageLeft,
+                                  top: editImageTop,
+                                  align: editImageAlign,
+                                });
+                                if (activeField) {
+                                  await formTemplateApi.updateRunField(templateId, activeFieldId, {
+                                    fieldKey: activeField.fieldKey,
+                                    label: activeField.label,
+                                    dataType: "IMAGE",
+                                    tableColumns: configStr,
+                                    paragraphIndex: activeField.paragraphIndex,
+                                    runIndex: activeField.runIndex,
+                                    startOffset: activeField.startOffset,
+                                    endOffset: activeField.endOffset,
+                                    tableIndex: activeField.tableIndex,
+                                    tableRowIndex: activeField.tableRowIndex,
+                                  });
+                                }
+                                if (previewRef.current) {
+                                  const b = previewRef.current.querySelector(`[data-field-id="${activeFieldId}"]`) as HTMLElement | null;
+                                  if (b && activeField) {
+                                    b.innerHTML = buildBadgeInnerHtml({
+                                      ...activeField,
+                                      tableColumns: configStr,
+                                    });
+                                  }
+                                }
+                                toast.info("Đã xóa ảnh chữ ký");
+                                triggerDebouncedAutoSave();
+                              }}
+                              className="text-[11px] text-rose-600 hover:text-rose-700 hover:underline flex items-center gap-1 cursor-pointer font-medium"
+                            >
+                              <Trash2 className="h-2.5 w-2.5" /> Xóa ảnh chữ ký
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
                   {editCategory === "SMART" && (
                     <div className="space-y-1.5 bg-teal-50/70 p-2 rounded-lg border border-teal-200">
                       <div className="flex items-center gap-1 text-[11px] font-bold text-teal-900">
-                        <Sparkles className="h-3 w-3 text-teal-600" />
+                        <Tag className="h-3 w-3 text-teal-600" />
                         <span>Trường thông minh</span>
                       </div>
                       <Select
@@ -4585,6 +9071,17 @@ export default function TemplateFieldEditor() {
                     />
                   </div>
 
+                  {/* Căn chỉnh biến trong ô bảng */}
+                  {activeField?.tableIndex !== undefined && (activeField.tableIndex as number) >= 0 && (
+                    <div className="p-2 rounded-lg bg-blue-50/70 border border-blue-200 text-xs text-blue-900 flex items-start gap-1.5">
+                      <Columns className="h-3.5 w-3.5 text-blue-700 shrink-0 mt-0.5" />
+                      <div className="leading-snug">
+                        <span className="font-semibold block text-[11px] text-blue-950">Biến thuộc cột bảng</span>
+                        <span className="text-[10px] text-blue-700">Tự động co gọn nguyên khối, nằm gọn gàng trong ô và không bị tràn hay đứt gãy chữ.</span>
+                      </div>
+                    </div>
+                  )}
+
                   {/* 5. Action Buttons */}
                   <div className="pt-1.5 flex items-center gap-1.5 border-t border-gray-100">
                     <Button
@@ -4616,8 +9113,8 @@ export default function TemplateFieldEditor() {
               </div>
             ) : (
               <div className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 flex items-center gap-2 text-slate-600 shrink-0">
-                <MousePointer2 className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                <span className="text-[11px]">Bấm vào một biến trên tài liệu để chỉnh sửa</span>
+                <MousePointer2 className="h-3.5 w-3.5 text-[#21409A] shrink-0" />
+                <span className="text-[11px]">Bôi đen chữ trong tài liệu để tạo biến, hoặc bấm vào biến bên dưới</span>
               </div>
             )}
 
@@ -4868,31 +9365,12 @@ export default function TemplateFieldEditor() {
         )}
       </div>
 
-      {/* Docked vertical strip on right edge when collapsed */}
-      {isSidebarCollapsed && !isFullscreen && (
-        <aside
-          onClick={() => setIsSidebarCollapsed(false)}
-          className="fixed right-0 top-1/2 -translate-y-1/2 z-40 bg-white border-y border-l border-gray-300 rounded-l-xl shadow-lg flex flex-col items-center py-3 px-1.5 gap-2 transition-all hover:bg-slate-50 cursor-pointer group"
-          title="Mở thanh cấu hình biến"
-        >
-          <PanelRightOpen className="h-4 w-4 text-[#21409A] group-hover:scale-110 transition-transform" />
-          <div className="text-[10px] font-bold text-gray-700 [writing-mode:vertical-lr] tracking-wider py-1 select-none">
-            CẤU HÌNH BIẾN ({draftFields.length})
-          </div>
-          {isSidebarLocked ? (
-            <Lock className="h-3.5 w-3.5 text-amber-600" />
-          ) : (
-            <Unlock className="h-3.5 w-3.5 text-gray-400" />
-          )}
-        </aside>
-      )}
-
       {/* Floating button to restore right sidebar when collapsed */}
       {isSidebarCollapsed && !isFullscreen && (
         <button
           type="button"
           onClick={() => setIsSidebarCollapsed(false)}
-          className="fixed right-5 bottom-8 z-40 bg-[#21409A] hover:bg-blue-800 text-white font-medium text-xs px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2 border-2 border-white hover:scale-105 transition-all cursor-pointer"
+          className="fixed right-5 bottom-8 z-40 bg-[#21409A] hover:bg-[#1a337a] text-white font-medium text-xs px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2 border-2 border-white hover:scale-105 transition-all cursor-pointer animate-in fade-in slide-in-from-bottom-2 duration-200"
           title="Mở thanh cấu hình biến"
         >
           <Settings2 className="h-4 w-4" />
@@ -4914,7 +9392,7 @@ export default function TemplateFieldEditor() {
             top: `${contextMenu.y}px`,
             zIndex: 9999,
           }}
-          className="bg-white rounded-xl shadow-2xl border border-gray-200/90 text-xs text-gray-800 py-1.5 select-none w-72 max-w-[90vw] animate-in fade-in zoom-in-95 duration-100 divide-y divide-gray-100"
+          className="bg-white rounded-xl shadow-2xl border border-gray-200/90 text-xs text-gray-800 py-1.5 select-none w-80 max-w-[95vw] max-h-[88vh] overflow-y-auto custom-scrollbar animate-in fade-in zoom-in-95 duration-100 divide-y divide-gray-100"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Mini Formatting Ribbon at top (Word right-click mini bar) */}
@@ -4990,65 +9468,380 @@ export default function TemplateFieldEditor() {
 
           {/* Context Target Specific Actions */}
           {contextMenu.targetType === "TABLE" && (
-            <div className="p-1.5 space-y-1">
-              <div className="px-2 py-1 text-[11px] font-bold text-purple-900 bg-purple-50 rounded flex items-center justify-between">
+            <div className="p-1.5 space-y-1.5">
+              <div className="px-2 py-1 text-[11px] font-bold text-purple-900 bg-purple-50 rounded flex items-center justify-between border border-purple-100">
                 <span className="flex items-center gap-1.5">
                   <TableIcon className="h-3.5 w-3.5 text-purple-600" />
                   Thao tác Bảng Word
                 </span>
                 <span className="text-[10px] text-purple-600 font-mono font-normal">
-                  Ô hàng {(contextMenu.rowEl?.rowIndex ?? 0) + 1} • cột {(contextMenu.cellEl?.cellIndex ?? 0) + 1}
+                  Hàng {(contextMenu.rowEl?.rowIndex ?? 0) + 1} • Cột {(contextMenu.cellEl?.cellIndex ?? 0) + 1}
                 </span>
               </div>
 
-              <div className="space-y-0.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleInsertTableRowContext(contextMenu.cellEl, "ABOVE");
-                    setContextMenu(null);
-                  }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-purple-50 hover:text-purple-900 flex items-center gap-2 text-xs transition-colors cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5 text-purple-600" />
-                  <span>Thêm dòng lên trên</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleInsertTableRowContext(contextMenu.cellEl, "BELOW");
-                    setContextMenu(null);
-                  }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-purple-50 hover:text-purple-900 flex items-center gap-2 text-xs transition-colors cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5 text-purple-600" />
-                  <span>Thêm dòng xuống dưới</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleInsertTableColContext(contextMenu.cellEl, "LEFT");
-                    setContextMenu(null);
-                  }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-purple-50 hover:text-purple-900 flex items-center gap-2 text-xs transition-colors cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5 text-purple-600" />
-                  <span>Thêm cột bên trái</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleInsertTableColContext(contextMenu.cellEl, "RIGHT");
-                    setContextMenu(null);
-                  }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-purple-50 hover:text-purple-900 flex items-center gap-2 text-xs transition-colors cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5 text-purple-600" />
-                  <span>Thêm cột bên phải</span>
-                </button>
+              {/* 1. Thao tác Hàng & Cột */}
+              <div className="space-y-0.5">
+                <div className="px-2 py-0.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider">
+                  Dòng & Cột
+                </div>
+                <div className="grid grid-cols-2 gap-1 px-1">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await handleInsertTableRowContext(contextMenu.cellEl, "ABOVE");
+                      setContextMenu(null);
+                    }}
+                    className="text-left px-2 py-1.5 rounded hover:bg-purple-50 hover:text-purple-900 flex items-center gap-1.5 text-xs text-gray-700 transition-colors cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5 text-purple-600" />
+                    <span>Dòng lên trên</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await handleInsertTableRowContext(contextMenu.cellEl, "BELOW");
+                      setContextMenu(null);
+                    }}
+                    className="text-left px-2 py-1.5 rounded hover:bg-purple-50 hover:text-purple-900 flex items-center gap-1.5 text-xs text-gray-700 transition-colors cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5 text-purple-600" />
+                    <span>Dòng xuống dưới</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await handleInsertTableColContext(contextMenu.cellEl, "LEFT");
+                      setContextMenu(null);
+                    }}
+                    className="text-left px-2 py-1.5 rounded hover:bg-purple-50 hover:text-purple-900 flex items-center gap-1.5 text-xs text-gray-700 transition-colors cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5 text-purple-600" />
+                    <span>Cột bên trái</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await handleInsertTableColContext(contextMenu.cellEl, "RIGHT");
+                      setContextMenu(null);
+                    }}
+                    className="text-left px-2 py-1.5 rounded hover:bg-purple-50 hover:text-purple-900 flex items-center gap-1.5 text-xs text-gray-700 transition-colors cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5 text-purple-600" />
+                    <span>Cột bên phải</span>
+                  </button>
+                </div>
 
-                <div className="h-px bg-gray-100 my-1" />
+                <div className="grid grid-cols-2 gap-1 px-1 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await handleDeleteTableRowContext(contextMenu.cellEl);
+                      setContextMenu(null);
+                    }}
+                    className="text-left px-2 py-1.5 rounded hover:bg-red-50 text-red-600 flex items-center gap-1.5 text-xs transition-colors cursor-pointer font-medium"
+                    title="Xóa dòng hiện tại và hủy toàn bộ các biến trên dòng này"
+                  >
+                    <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                    <span>Xóa dòng này</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await handleDeleteTableColContext(contextMenu.cellEl);
+                      setContextMenu(null);
+                    }}
+                    className="text-left px-2 py-1.5 rounded hover:bg-red-50 text-red-600 flex items-center gap-1.5 text-xs transition-colors cursor-pointer font-medium"
+                    title="Xóa cột hiện tại và hủy toàn bộ các biến trong cột này"
+                  >
+                    <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                    <span>Xóa cột này</span>
+                  </button>
+                </div>
+              </div>
 
+              <div className="h-px bg-gray-100 my-1" />
+
+              {/* 2. Căn chỉnh & Gộp ô */}
+              <div className="space-y-1">
+                <div className="px-2 py-0.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider">
+                  Căn lề & Gộp ô
+                </div>
+
+                {/* Horizontal Alignment */}
+                <div className="flex items-center gap-1 px-1">
+                  <span className="text-[10px] text-gray-500 w-14 shrink-0">Căn ngang:</span>
+                  <div className="flex items-center gap-1 bg-gray-50 p-0.5 rounded border border-gray-200">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleSetCellTextAlign("left", contextMenu.cellEl);
+                        setContextMenu(null);
+                      }}
+                      className="p-1 rounded hover:bg-white hover:shadow-xs text-gray-700"
+                      title="Căn trái"
+                    >
+                      <AlignLeft className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleSetCellTextAlign("center", contextMenu.cellEl);
+                        setContextMenu(null);
+                      }}
+                      className="p-1 rounded hover:bg-white hover:shadow-xs text-gray-700"
+                      title="Căn giữa"
+                    >
+                      <AlignCenter className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleSetCellTextAlign("right", contextMenu.cellEl);
+                        setContextMenu(null);
+                      }}
+                      className="p-1 rounded hover:bg-white hover:shadow-xs text-gray-700"
+                      title="Căn phải"
+                    >
+                      <AlignRight className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleSetCellTextAlign("justify", contextMenu.cellEl);
+                        setContextMenu(null);
+                      }}
+                      className="p-1 rounded hover:bg-white hover:shadow-xs text-gray-700"
+                      title="Căn đều hai bên"
+                    >
+                      <AlignJustify className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Vertical Alignment */}
+                <div className="flex items-center gap-1 px-1">
+                  <span className="text-[10px] text-gray-500 w-14 shrink-0">Căn dọc:</span>
+                  <div className="flex items-center gap-1 bg-gray-50 p-0.5 rounded border border-gray-200">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleSetCellVerticalAlign("top", contextMenu.cellEl);
+                        setContextMenu(null);
+                      }}
+                      className="px-1.5 py-0.5 text-[10px] rounded hover:bg-white hover:shadow-xs text-gray-700 font-medium"
+                      title="Căn đỉnh ô"
+                    >
+                      Đỉnh
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleSetCellVerticalAlign("middle", contextMenu.cellEl);
+                        setContextMenu(null);
+                      }}
+                      className="px-1.5 py-0.5 text-[10px] rounded hover:bg-white hover:shadow-xs text-gray-700 font-medium"
+                      title="Căn giữa ô"
+                    >
+                      Giữa
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleSetCellVerticalAlign("bottom", contextMenu.cellEl);
+                        setContextMenu(null);
+                      }}
+                      className="px-1.5 py-0.5 text-[10px] rounded hover:bg-white hover:shadow-xs text-gray-700 font-medium"
+                      title="Căn đáy ô"
+                    >
+                      Đáy
+                    </button>
+                  </div>
+                </div>
+
+                {/* Merge and Split buttons */}
+                <div className="space-y-0.5 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await handleMergeCellRightContext(contextMenu.cellEl);
+                      setContextMenu(null);
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-purple-50 text-gray-700 hover:text-purple-900 flex items-center gap-2 text-xs transition-colors cursor-pointer"
+                  >
+                    <Combine className="h-3.5 w-3.5 text-purple-600" />
+                    <span>Gộp với ô bên phải</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await handleMergeCellDownContext(contextMenu.cellEl);
+                      setContextMenu(null);
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-purple-50 text-gray-700 hover:text-purple-900 flex items-center gap-2 text-xs transition-colors cursor-pointer"
+                  >
+                    <Combine className="h-3.5 w-3.5 text-purple-600" />
+                    <span>Gộp với ô bên dưới</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await handleSplitCellContext(contextMenu.cellEl);
+                      setContextMenu(null);
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-purple-50 text-gray-700 hover:text-purple-900 flex items-center gap-2 text-xs transition-colors cursor-pointer"
+                  >
+                    <Split className="h-3.5 w-3.5 text-purple-600" />
+                    <span>Tách ô đã gộp</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleDistributeTableColsEvenly(contextMenu.tableEl);
+                      setContextMenu(null);
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-purple-50 text-gray-700 hover:text-purple-900 flex items-center gap-2 text-xs transition-colors cursor-pointer"
+                  >
+                    <Columns className="h-3.5 w-3.5 text-purple-600" />
+                    <span>Chia đều độ rộng các cột</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await handleClearCellContentContext(contextMenu.cellEl);
+                      setContextMenu(null);
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-orange-50 text-orange-700 flex items-center gap-2 text-xs transition-colors cursor-pointer"
+                  >
+                    <Eraser className="h-3.5 w-3.5 text-orange-600" />
+                    <span>Xóa trắng ô & hủy biến trong ô</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="h-px bg-gray-100 my-1" />
+
+              {/* 3. Định dạng Viền & Màu nền */}
+              <div className="space-y-1">
+                <div className="px-2 py-0.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider">
+                  Viền & Màu nền
+                </div>
+                <div className="space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleToggleCellBottomBorder(contextMenu.cellEl);
+                      setContextMenu(null);
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-blue-50 hover:text-blue-900 flex items-center gap-2 text-xs font-medium text-gray-700 transition-colors cursor-pointer"
+                    title="Tạo gạch viền dưới (thường dùng cho TÊN ĐƠN VỊ hoặc Độc lập – Tự do – Hạnh phúc trong bảng Quốc hiệu)"
+                  >
+                    <Underline className="h-3.5 w-3.5 text-blue-600" />
+                    <span>Gạch viền dưới ô (Bottom Border)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleToggleCellAllBorders(contextMenu.cellEl);
+                      setContextMenu(null);
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-blue-50 hover:text-blue-900 flex items-center gap-2 text-xs font-medium text-gray-700 transition-colors cursor-pointer"
+                  >
+                    <Square className="h-3.5 w-3.5 text-blue-600" />
+                    <span>Bật/Tắt viền ô này (Cell Border)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleClearCellBorder(contextMenu.cellEl);
+                      setContextMenu(null);
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-blue-50 hover:text-blue-900 flex items-center gap-2 text-xs font-medium text-gray-700 transition-colors cursor-pointer"
+                  >
+                    <Square className="h-3.5 w-3.5 text-gray-400 stroke-dashed" />
+                    <span>Bỏ viền ô này (No Border)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleToggleTableFullBorder(contextMenu.tableEl, true);
+                      setContextMenu(null);
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-blue-50 hover:text-blue-900 flex items-center gap-2 text-xs font-medium text-gray-700 transition-colors cursor-pointer"
+                  >
+                    <Grid className="h-3.5 w-3.5 text-blue-600" />
+                    <span>Bật khung toàn bộ bảng (All Borders)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleToggleTableFullBorder(contextMenu.tableEl, false);
+                      setContextMenu(null);
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-blue-50 hover:text-blue-900 flex items-center gap-2 text-xs font-medium text-gray-700 transition-colors cursor-pointer"
+                  >
+                    <Grid className="h-3.5 w-3.5 text-gray-400" />
+                    <span>Ẩn toàn bộ viền bảng (Borderless)</span>
+                  </button>
+                </div>
+
+                {/* Color swatches */}
+                <div className="flex items-center gap-1.5 px-2 pt-1">
+                  <span className="text-[10px] text-gray-500 shrink-0">Nền ô:</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSetCellBgColor("transparent", contextMenu.cellEl);
+                      setContextMenu(null);
+                    }}
+                    className="w-5 h-5 rounded-full border border-gray-300 bg-white hover:scale-110 transition-transform"
+                    title="Không màu"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSetCellBgColor("#f3f4f6", contextMenu.cellEl);
+                      setContextMenu(null);
+                    }}
+                    className="w-5 h-5 rounded-full border border-gray-300 bg-[#f3f4f6] hover:scale-110 transition-transform"
+                    title="Xám nhạt"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSetCellBgColor("#eff6ff", contextMenu.cellEl);
+                      setContextMenu(null);
+                    }}
+                    className="w-5 h-5 rounded-full border border-blue-200 bg-[#eff6ff] hover:scale-110 transition-transform"
+                    title="Xanh nhạt"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSetCellBgColor("#fefce8", contextMenu.cellEl);
+                      setContextMenu(null);
+                    }}
+                    className="w-5 h-5 rounded-full border border-amber-200 bg-[#fefce8] hover:scale-110 transition-transform"
+                    title="Vàng nhạt"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSetCellBgColor("#ecfdf5", contextMenu.cellEl);
+                      setContextMenu(null);
+                    }}
+                    className="w-5 h-5 rounded-full border border-emerald-200 bg-[#ecfdf5] hover:scale-110 transition-transform"
+                    title="Xanh ngọc nhạt"
+                  />
+                </div>
+              </div>
+
+              <div className="h-px bg-gray-100 my-1" />
+
+              {/* 4. Biến & Dữ liệu */}
+              <div className="space-y-0.5">
+                <div className="px-2 py-0.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider">
+                  Biến & Dữ liệu
+                </div>
                 <button
                   type="button"
                   onClick={() => {
@@ -5059,6 +9852,19 @@ export default function TemplateFieldEditor() {
                 >
                   <Tag className="h-3.5 w-3.5 text-indigo-600" />
                   <span>Gán biến cho ô này</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleScanTableVariablesFromHeaders(contextMenu.tableEl);
+                    setContextMenu(null);
+                  }}
+                  className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-amber-50 hover:text-amber-900 flex items-center gap-2 text-xs font-semibold text-amber-800 transition-colors cursor-pointer"
+                  title="Tự động quét các cột trong hàng tiêu đề của bảng và tạo biến theo đúng tên header"
+                >
+                  <Columns className="h-3.5 w-3.5 text-amber-600" />
+                  <span>Quét & tạo biến từ tiêu đề bảng này</span>
                 </button>
 
                 <button
@@ -5085,8 +9891,6 @@ export default function TemplateFieldEditor() {
                   <span>Nhập dữ liệu từ file Excel</span>
                 </button>
 
-                <div className="h-px bg-gray-100 my-1" />
-
                 <button
                   type="button"
                   onClick={() => {
@@ -5109,43 +9913,22 @@ export default function TemplateFieldEditor() {
                   <ArrowDown className="h-3.5 w-3.5 text-sky-600" />
                   <span>Di chuyển bảng xuống dưới</span>
                 </button>
-
-                <div className="h-px bg-gray-100 my-1" />
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleDeleteTableRowContext(contextMenu.cellEl);
-                    setContextMenu(null);
-                  }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-red-50 text-red-600 flex items-center gap-2 text-xs transition-colors cursor-pointer"
-                >
-                  <Trash2 className="h-3.5 w-3.5 text-red-500" />
-                  <span>Xóa dòng này</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleDeleteTableColContext(contextMenu.cellEl);
-                    setContextMenu(null);
-                  }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-red-50 text-red-600 flex items-center gap-2 text-xs transition-colors cursor-pointer"
-                >
-                  <Trash2 className="h-3.5 w-3.5 text-red-500" />
-                  <span>Xóa cột này</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleDeleteWholeTableContext(contextMenu.tableEl);
-                    setContextMenu(null);
-                  }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-red-50 text-red-700 font-semibold flex items-center gap-2 text-xs transition-colors cursor-pointer"
-                >
-                  <Trash2 className="h-3.5 w-3.5 text-red-600" />
-                  <span>Xóa toàn bộ bảng</span>
-                </button>
               </div>
+
+              <div className="h-px bg-gray-100 my-1" />
+
+              {/* 5. Vùng nguy hiểm */}
+              <button
+                type="button"
+                onClick={async () => {
+                  await handleDeleteWholeTableContext(contextMenu.tableEl);
+                  setContextMenu(null);
+                }}
+                className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-red-50 text-red-700 font-semibold flex items-center gap-2 text-xs transition-colors cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5 text-red-600" />
+                <span>Xóa toàn bộ bảng & tất cả biến trong bảng</span>
+              </button>
             </div>
           )}
 
@@ -5174,6 +9957,7 @@ export default function TemplateFieldEditor() {
                   <Settings2 className="h-3.5 w-3.5 text-amber-600" />
                   <span>Cấu hình chi tiết ở thanh bên</span>
                 </button>
+
 
                 <div className="px-2.5 pt-1.5 pb-0.5 text-[10px] font-bold text-gray-400 uppercase tracking-wider">
                   Đổi nhanh kiểu dữ liệu:
@@ -5214,14 +9998,13 @@ export default function TemplateFieldEditor() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      handleQuickChangeDataType(contextMenu.fieldId, "IMAGE");
-                      setContextMenu(null);
+                    onClick={async () => {
+                      await handleQuickChangeDataType(contextMenu.fieldId, "IMAGE");
                     }}
-                    className="text-left px-2 py-1 rounded hover:bg-slate-100 text-xs flex items-center gap-1 text-gray-700 cursor-pointer"
+                    className="text-left px-2 py-1 rounded hover:bg-emerald-50 text-xs flex items-center gap-1 text-emerald-800 font-semibold cursor-pointer border border-emerald-200 bg-emerald-50/50"
                   >
-                    <PenTool className="h-3 w-3 text-rose-600" />
-                    <span>Chữ ký / Ảnh</span>
+                    <ImageIcon className="h-3 w-3 text-emerald-600" />
+                    <span>Chữ ký</span>
                   </button>
                   <button
                     type="button"
@@ -5236,47 +10019,156 @@ export default function TemplateFieldEditor() {
                   </button>
                 </div>
 
-                <div className="h-px bg-gray-100 my-1" />
+                {/* ── NON-IMAGE VARIABLE: 4-Way Move Controls ── */}
+                {(() => {
+                  const targetField = draftFields.find(
+                    (f) => f.id === contextMenu.fieldId || f.fieldKey === contextMenu.fieldKey
+                  );
+                  if (targetField?.dataType !== "IMAGE" && contextMenu.fieldId) {
+                    return (
+                      <div className="space-y-1 pt-1 border-t border-gray-100">
+                        <div className="px-2.5 pt-0.5 text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+                          Di chuyển vị trí biến:
+                        </div>
+                        <div className="grid grid-cols-2 gap-1 px-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              handleMoveField(contextMenu.fieldId!, "UP");
+                              setContextMenu(null);
+                            }}
+                            className="text-left px-2 py-1.5 rounded-md hover:bg-slate-100 flex items-center gap-1.5 text-xs text-gray-700 transition-colors cursor-pointer"
+                          >
+                            <ArrowUp className="h-3.5 w-3.5 text-gray-500" />
+                            <span>Lên 1 dòng/ô</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              handleMoveField(contextMenu.fieldId!, "DOWN");
+                              setContextMenu(null);
+                            }}
+                            className="text-left px-2 py-1.5 rounded-md hover:bg-slate-100 flex items-center gap-1.5 text-xs text-gray-700 transition-colors cursor-pointer"
+                          >
+                            <ArrowDown className="h-3.5 w-3.5 text-gray-500" />
+                            <span>Xuống 1 dòng/ô</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              handleMoveField(contextMenu.fieldId!, "LEFT");
+                              setContextMenu(null);
+                            }}
+                            className="text-left px-2 py-1.5 rounded-md hover:bg-slate-100 flex items-center gap-1.5 text-xs text-gray-700 transition-colors cursor-pointer"
+                          >
+                            <ArrowLeft className="h-3.5 w-3.5 text-gray-500" />
+                            <span>Sang ô trái</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              handleMoveField(contextMenu.fieldId!, "RIGHT");
+                              setContextMenu(null);
+                            }}
+                            className="text-left px-2 py-1.5 rounded-md hover:bg-slate-100 flex items-center gap-1.5 text-xs text-gray-700 transition-colors cursor-pointer"
+                          >
+                            <ArrowRight className="h-3.5 w-3.5 text-gray-500" />
+                            <span>Sang ô phải</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  }
+                  return null;
+                })()}
 
-                {contextMenu.fieldId && (
-                  <>
+                {/* ── Table Variable Quick Fit Action ── */}
+                {(() => {
+                  const targetField = draftFields.find(
+                    (f) => f.id === contextMenu.fieldId || f.fieldKey === contextMenu.fieldKey
+                  );
+                  const inTable = targetField && typeof targetField.tableIndex === "number" && targetField.tableIndex >= 0;
+                  if (inTable && targetField.dataType !== "IMAGE" && targetField.dataType !== "TABLE") {
+                    return (
+                      <div className="space-y-0.5 border-t border-gray-100 pt-1 pb-0.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const badge = previewRef.current?.querySelector(`[data-field-id="${targetField.id}"]`) as HTMLElement | null;
+                            const table = badge?.closest("table");
+                            if (table) handleAutoFitTableVariables(table, true);
+                            setContextMenu(null);
+                          }}
+                          className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-emerald-50 hover:text-emerald-900 flex items-center gap-2 text-xs font-semibold text-emerald-800 transition-colors cursor-pointer"
+                        >
+                          <Minimize2 className="h-3.5 w-3.5 text-emerald-600" />
+                          <span>Tối ưu biến vừa gọn ô bảng</span>
+                        </button>
+                      </div>
+                    );
+                  }
+                  return null;
+                })()}
+
+                {/* ── Table Cell Quick Actions if Variable is in a Table ── */}
+                {contextMenu.cellEl && (
+                  <div className="space-y-0.5 border-t border-gray-100 pt-1.5 pb-0.5">
+                    <div className="px-2 py-0.5 text-[10px] font-bold text-purple-700 uppercase tracking-wider flex items-center justify-between">
+                      <span>Thao tác bảng tại ô này</span>
+                      <span className="font-mono text-[9px] text-gray-500">
+                        Hàng {(contextMenu.rowEl?.rowIndex ?? 0) + 1} • Cột {(contextMenu.cellEl?.cellIndex ?? 0) + 1}
+                      </span>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => {
-                        handleMoveFieldLine(contextMenu.fieldId!, "UP");
-                        setContextMenu(null);
-                      }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-slate-100 flex items-center gap-2 text-xs text-gray-700 transition-colors cursor-pointer"
-                    >
-                      <ArrowUpDown className="h-3.5 w-3.5 text-gray-500" />
-                      <span>Di chuyển biến lên 1 dòng</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleMoveFieldLine(contextMenu.fieldId!, "DOWN");
-                        setContextMenu(null);
-                      }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-slate-100 flex items-center gap-2 text-xs text-gray-700 transition-colors cursor-pointer"
-                    >
-                      <ArrowUpDown className="h-3.5 w-3.5 text-gray-500" />
-                      <span>Di chuyển biến xuống 1 dòng</span>
-                    </button>
-
-                    <div className="h-px bg-gray-100 my-1" />
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        deleteMutation.mutate(contextMenu.fieldId!);
+                      onClick={async () => {
+                        await handleDeleteTableRowContext(contextMenu.cellEl);
                         setContextMenu(null);
                       }}
                       className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-red-50 text-red-600 flex items-center gap-2 text-xs transition-colors cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5 text-red-500" />
-                      <span>Xóa biến này</span>
+                      <span>Xóa dòng chứa biến này</span>
                     </button>
-                  </>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await handleDeleteTableColContext(contextMenu.cellEl);
+                        setContextMenu(null);
+                      }}
+                      className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-red-50 text-red-600 flex items-center gap-2 text-xs transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                      <span>Xóa cột chứa biến này</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await handleClearCellContentContext(contextMenu.cellEl);
+                        setContextMenu(null);
+                      }}
+                      className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-orange-50 text-orange-700 flex items-center gap-2 text-xs transition-colors cursor-pointer"
+                    >
+                      <Eraser className="h-3.5 w-3.5 text-orange-600" />
+                      <span>Hủy biến & xóa trắng ô này</span>
+                    </button>
+                  </div>
+                )}
+
+                <div className="h-px bg-gray-100 my-1" />
+
+                {contextMenu.fieldId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      deleteMutation.mutate(contextMenu.fieldId!);
+                      setContextMenu(null);
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-red-50 text-red-600 flex items-center gap-2 text-xs transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                    <span>Xóa biến này</span>
+                  </button>
                 )}
               </div>
             </div>
@@ -5322,6 +10214,27 @@ export default function TemplateFieldEditor() {
                   className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-sky-50 hover:text-sky-900 flex items-center gap-2 text-xs transition-colors cursor-pointer"
                 >
                   <span>📐 Đặt kích thước Tự động (Auto)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const curMode =
+                      (contextMenu.imageEl?.getAttribute("data-wrap-mode") as WordWrapMode) || "inline";
+                    setWrapOptionsMenuState({
+                      isOpen: true,
+                      x: contextMenu.x + 10,
+                      y: contextMenu.y + 10,
+                      targetType: "IMG_ELEMENT",
+                      imgEl: contextMenu.imageEl,
+                      currentMode: curMode,
+                    });
+                    setContextMenu(null);
+                  }}
+                  className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-sky-50 hover:text-sky-900 flex items-center gap-2 text-xs font-semibold text-sky-800 transition-colors cursor-pointer border border-sky-200 bg-sky-50/50"
+                >
+                  <WordLayoutOptionsButtonIcon className="w-4 h-4 text-sky-700" />
+                  <span>Bố trí chữ & Di chuyển (Wrap Text)</span>
                 </button>
 
                 <div className="h-px bg-gray-100 my-1" />
@@ -5486,6 +10399,38 @@ export default function TemplateFieldEditor() {
         </div>
       )}
 
+      {/* ── Word Layout Options Menu (Wrap Text) ── */}
+      {wrapOptionsMenuState?.isOpen && (
+        <WordWrapOptionsMenu
+          currentMode={wrapOptionsMenuState.currentMode}
+          x={wrapOptionsMenuState.x}
+          y={wrapOptionsMenuState.y}
+          onClose={() => setWrapOptionsMenuState(null)}
+          onSelectMode={(mode) => {
+            handleSelectWrapMode(
+              mode,
+              wrapOptionsMenuState.targetType,
+              wrapOptionsMenuState.fieldId,
+              wrapOptionsMenuState.imgEl
+            );
+            setWrapOptionsMenuState(null);
+          }}
+        />
+      )}
+
+      {/* ── Drag Coordinate Tooltip during Free Dragging ── */}
+      {dragCoordTooltip && (
+        <div
+          className="badge-live-drag-coord"
+          style={{
+            left: `${dragCoordTooltip.x}px`,
+            top: `${dragCoordTooltip.y}px`,
+          }}
+        >
+          {dragCoordTooltip.text}
+        </div>
+      )}
+
       {/* ── Test Document Generation Modal ── */}
       <Dialog open={testFormOpen} onOpenChange={setTestFormOpen}>
         <DialogContent className="sm:max-w-3xl max-h-[85vh] flex flex-col p-0 overflow-hidden shadow-2xl">
@@ -5505,6 +10450,21 @@ export default function TemplateFieldEditor() {
               const testTableMap = new Map<number, TemplateFieldResponse[]>();
 
               draftFields.forEach((field) => {
+                if (field.dataType === "IMAGE") {
+                  testNormalFields.push(field);
+                  return;
+                }
+                let isLayoutField = false;
+                if (field.tableColumns) {
+                  try {
+                    const cfg = JSON.parse(field.tableColumns);
+                    if (cfg.isLayoutTable === true || cfg.isScalar === true) isLayoutField = true;
+                  } catch {}
+                }
+                if (isLayoutField) {
+                  testNormalFields.push(field);
+                  return;
+                }
                 if (typeof field.tableIndex === "number" && field.tableIndex >= 0) {
                   if (!testTableMap.has(field.tableIndex)) {
                     testTableMap.set(field.tableIndex, []);
@@ -5560,7 +10520,7 @@ export default function TemplateFieldEditor() {
                       type="button"
                       variant="ghost"
                       size="sm"
-                      onClick={() => {
+                      onClick={async () => {
                         const sample: Record<string, string> = {
                           ho_ten: "Nguyễn Văn A",
                           don_vi: "Khoa Công nghệ Thông tin",
@@ -5569,14 +10529,45 @@ export default function TemplateFieldEditor() {
                           mo_ta: "Áp dụng công nghệ số hóa quy trình thẩm định sáng kiến toàn trường.",
                           ngay_nop: format(new Date(), "yyyy-MM-dd"),
                         };
+                        const newPreviews: Record<string, string> = { ...testImagePreviews };
+
+                        let uploadedSigKey: string | null = null;
+                        let uploadedSigUrl: string | null = null;
+                        const hasImg = testNormalFields.some((f) => f.dataType === "IMAGE");
+                        if (hasImg) {
+                          try {
+                            const blob = await generateSampleSignatureBlob("Nguyễn Văn A (Đã ký điện tử)");
+                            const file = new File([blob], "chu_ky_mau.png", { type: "image/png" });
+                            const res = await formTemplateApi.uploadImage(file);
+                            uploadedSigKey = res.data?.result?.fileKey || null;
+                            uploadedSigUrl = res.data?.result?.url || URL.createObjectURL(blob);
+                          } catch (e) {
+                            console.warn("Failed to upload test signature to MinIO", e);
+                          }
+                        }
+
                         testNormalFields.forEach((f) => {
                           if (f.dataType === "DATE") {
                             sample[f.fieldKey] = format(new Date(), "yyyy-MM-dd");
                           } else if (f.dataType === "NUMBER") {
                             sample[f.fieldKey] = "50000000";
                           } else if (f.dataType === "IMAGE") {
-                            sample[f.fieldKey] =
-                              "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='120' viewBox='0 0 240 120'><path d='M20,80 Q50,20 90,60 T160,50 T220,70' fill='none' stroke='%2321409A' stroke-width='4'/><text x='30' y='105' font-family='serif' font-size='14' font-style='italic' fill='%231e3a8a'>Nguyễn Văn A (Đã ký điện tử)</text></svg>";
+                            let existingKey: string | null = null;
+                            let existingUrl: string | null = null;
+                            if (f.tableColumns) {
+                              try {
+                                const c = JSON.parse(f.tableColumns);
+                                if (c.imageKey) existingKey = c.imageKey;
+                                if (c.imageUrl) existingUrl = c.imageUrl;
+                              } catch {}
+                            }
+                            if (existingKey || existingUrl) {
+                              sample[f.fieldKey] = existingKey || existingUrl!;
+                              if (existingUrl) newPreviews[f.fieldKey] = existingUrl;
+                            } else if (uploadedSigKey) {
+                              sample[f.fieldKey] = uploadedSigKey;
+                              if (uploadedSigUrl) newPreviews[f.fieldKey] = uploadedSigUrl;
+                            }
                           } else if (!sample[f.fieldKey]) {
                             sample[f.fieldKey] = `Dữ liệu mẫu cho ${f.label}`;
                           }
@@ -5595,13 +10586,14 @@ export default function TemplateFieldEditor() {
                           sample[`table_${tg.userTableNumber}`] = json;
                         });
 
+                        setTestImagePreviews(newPreviews);
                         setTestFormData((prev) => ({ ...prev, ...sample }));
                         toast.info("Đã nạp dữ liệu mẫu thử nghiệm (kèm bảng dữ liệu)");
                       }}
                       className="h-7 text-xs text-[#21409A] hover:bg-blue-50 cursor-pointer"
                     >
-                      <Sparkles className="h-3 w-3 mr-1 text-amber-500" />
-                      Nạp dữ liệu mẫu nhanh
+                      <FileText className="h-3 w-3 mr-1 text-[#21409A]" />
+                      Nạp dữ liệu mẫu
                     </Button>
                   </div>
 
@@ -5613,13 +10605,33 @@ export default function TemplateFieldEditor() {
                     <div className="space-y-4">
                       {/* Normal scalar fields */}
                       {testNormalFields.map((field) => (
-                        <div key={field.id} className="space-y-1">
-                          <Label className="text-xs font-semibold text-gray-700 flex items-center justify-between">
-                            <span>{field.label}</span>
-                            <span className="font-mono text-[10px] text-sky-600 bg-sky-50 px-1 rounded">
+                        <div key={field.id} className="space-y-1.5 p-3 rounded-lg border border-slate-200 bg-white hover:border-slate-300 transition-all">
+                          <Label className="text-xs font-semibold text-slate-800 flex items-center justify-between gap-1.5">
+                            <span className="flex items-center gap-1.5 truncate">
+                              {field.dataType === "NUMBER" && <Hash className="h-3.5 w-3.5 text-amber-600 shrink-0" />}
+                              {field.dataType === "DATE" && <Calendar className="h-3.5 w-3.5 text-emerald-600 shrink-0" />}
+                              {field.dataType === "TEXT" && <Type className="h-3.5 w-3.5 text-blue-600 shrink-0" />}
+                              {field.dataType === "IMAGE" && <ImageIcon className="h-3.5 w-3.5 text-blue-700 shrink-0" />}
+                              <span className="truncate">{field.label}</span>
+                              {field.dataType === "IMAGE" && field.tableColumns && (() => {
+                                try {
+                                  const dims = JSON.parse(field.tableColumns);
+                                  if (dims.width && dims.height) {
+                                    return (
+                                      <span className="text-[10px] font-mono text-slate-400 font-normal shrink-0 ml-1">
+                                        ({dims.width}×{dims.height}px)
+                                      </span>
+                                    );
+                                  }
+                                } catch {}
+                                return null;
+                              })()}
+                            </span>
+                            <span className="font-mono text-[10px] text-slate-500 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded font-medium shrink-0">
                               [{field.fieldKey}]
                             </span>
                           </Label>
+
                           {field.dataType === "DATE" ? (
                             <Input
                               type="date"
@@ -5627,7 +10639,7 @@ export default function TemplateFieldEditor() {
                               onChange={(e) =>
                                 setTestFormData({ ...testFormData, [field.fieldKey]: e.target.value })
                               }
-                              className="bg-white text-xs h-9"
+                              className="bg-white text-xs h-8.5"
                             />
                           ) : field.dataType === "NUMBER" ? (
                             <Input
@@ -5637,76 +10649,195 @@ export default function TemplateFieldEditor() {
                               onChange={(e) =>
                                 setTestFormData({ ...testFormData, [field.fieldKey]: e.target.value })
                               }
-                              className="bg-white text-xs h-9 font-mono"
+                              className="bg-white text-xs h-8.5 font-mono"
                             />
                           ) : field.dataType === "IMAGE" ? (
-                            <div className="rounded-lg border border-sky-200 bg-sky-50/50 p-2.5 space-y-2">
-                              <div className="flex items-center justify-between text-xs">
-                                <span className="text-gray-600 font-medium">Chữ ký số (chuẩn 3×4 cm)</span>
-                                {testFormData[field.fieldKey] ? (
-                                  <span className="text-emerald-600 font-semibold text-[11px] flex items-center gap-1">
-                                    <CheckCircle className="h-3 w-3" /> Đã nạp chữ ký
+                            <div className="space-y-1.5">
+                              {testFormData[field.fieldKey] ? (
+                                <div className="h-9 px-2 rounded-md border border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    {(() => {
+                                      const previewUrl =
+                                        testImagePreviews[field.fieldKey] ||
+                                        (testFormData[field.fieldKey]?.startsWith("http") || testFormData[field.fieldKey]?.startsWith("data:")
+                                          ? testFormData[field.fieldKey]
+                                          : undefined);
+                                      return previewUrl ? (
+                                        <img
+                                          src={previewUrl}
+                                          alt={field.label}
+                                          className="h-7 w-12 object-contain rounded border border-slate-200 bg-white shrink-0 p-0.5"
+                                        />
+                                      ) : (
+                                        <ImageIcon className="h-4 w-4 text-emerald-600 shrink-0" />
+                                      );
+                                    })()}
+                                    <div className="min-w-0">
+                                      <span className="text-[11px] font-semibold text-emerald-700 flex items-center gap-1">
+                                        <Check className="h-3 w-3 shrink-0" /> Đã chọn ảnh
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      disabled={testUploadingFieldKey === field.fieldKey}
+                                      className="h-6.5 px-2 text-[11px] font-medium text-slate-700 bg-white border-slate-200 hover:bg-slate-50 cursor-pointer shadow-2xs"
+                                      onClick={() => {
+                                        const input = document.createElement("input");
+                                        input.type = "file";
+                                        input.accept = "image/*";
+                                        input.onchange = async (e) => {
+                                          const file = (e.target as HTMLInputElement).files?.[0];
+                                          if (file) {
+                                            setTestUploadingFieldKey(field.fieldKey);
+                                            const toastId = toast.loading("Đang tải ảnh lên Object Storage (MinIO)...");
+                                            try {
+                                              const res = await formTemplateApi.uploadImage(file);
+                                              const fileKey = res.data?.result?.fileKey;
+                                              const url = res.data?.result?.url;
+                                              if (fileKey) {
+                                                setTestFormData((prev) => ({
+                                                  ...prev,
+                                                  [field.fieldKey]: fileKey,
+                                                }));
+                                                setTestImagePreviews((prev) => ({
+                                                  ...prev,
+                                                  [field.fieldKey]: url || URL.createObjectURL(file),
+                                                }));
+                                                toast.success("Đã tải ảnh lên Object Storage thành công!", { id: toastId });
+                                              }
+                                            } catch (err: any) {
+                                              toast.error("Lỗi khi tải ảnh: " + (err?.response?.data?.message || err?.message), { id: toastId });
+                                            } finally {
+                                              setTestUploadingFieldKey(null);
+                                            }
+                                          }
+                                        };
+                                        input.click();
+                                      }}
+                                    >
+                                      Đổi
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-6.5 px-1.5 text-[11px] text-red-500 hover:text-red-700 hover:bg-red-50 cursor-pointer"
+                                      onClick={() => {
+                                        setTestFormData((prev) => {
+                                          const next = { ...prev };
+                                          delete next[field.fieldKey];
+                                          return next;
+                                        });
+                                        setTestImagePreviews((prev) => {
+                                          const next = { ...prev };
+                                          delete next[field.fieldKey];
+                                          return next;
+                                        });
+                                        toast.info("Đã xóa ảnh chữ ký");
+                                      }}
+                                      title="Xóa ảnh"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="h-9 px-2 rounded-md border border-dashed border-slate-300 bg-slate-50/70 flex items-center justify-between gap-2">
+                                  <span className="text-xs text-slate-400 truncate flex items-center gap-1.5">
+                                    <ImageIcon className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                                    <span>Chưa chọn ảnh</span>
                                   </span>
-                                ) : (
-                                  <span className="text-amber-600 text-[11px]">Chưa có ảnh chữ ký</span>
-                                )}
-                              </div>
-                              {testFormData[field.fieldKey] && (
-                                <div className="flex items-center justify-center p-2 bg-white rounded-md border border-gray-200">
-                                  <img
-                                    src={testFormData[field.fieldKey]}
-                                    alt="Signature"
-                                    className="max-h-16 object-contain border border-dashed border-sky-300 p-1 rounded bg-gray-50"
-                                  />
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      disabled={testUploadingFieldKey === field.fieldKey}
+                                      className="h-6.5 px-2 text-[11px] font-medium text-slate-700 bg-white border-slate-200 hover:bg-slate-50 hover:border-slate-300 cursor-pointer shadow-2xs gap-1"
+                                      onClick={() => {
+                                        const input = document.createElement("input");
+                                        input.type = "file";
+                                        input.accept = "image/*";
+                                        input.onchange = async (e) => {
+                                          const file = (e.target as HTMLInputElement).files?.[0];
+                                          if (file) {
+                                            setTestUploadingFieldKey(field.fieldKey);
+                                            const toastId = toast.loading("Đang tải ảnh lên Object Storage (MinIO)...");
+                                            try {
+                                              const res = await formTemplateApi.uploadImage(file);
+                                              const fileKey = res.data?.result?.fileKey;
+                                              const url = res.data?.result?.url;
+                                              if (fileKey) {
+                                                setTestFormData((prev) => ({
+                                                  ...prev,
+                                                  [field.fieldKey]: fileKey,
+                                                }));
+                                                setTestImagePreviews((prev) => ({
+                                                  ...prev,
+                                                  [field.fieldKey]: url || URL.createObjectURL(file),
+                                                }));
+                                                toast.success("Đã tải ảnh lên Object Storage thành công!", { id: toastId });
+                                              }
+                                            } catch (err: any) {
+                                              toast.error("Lỗi khi tải ảnh: " + (err?.response?.data?.message || err?.message), { id: toastId });
+                                            } finally {
+                                              setTestUploadingFieldKey(null);
+                                            }
+                                          }
+                                        };
+                                        input.click();
+                                      }}
+                                    >
+                                      {testUploadingFieldKey === field.fieldKey ? (
+                                        <Loader2 className="h-3 w-3 animate-spin text-blue-600" />
+                                      ) : (
+                                        <Upload className="h-3 w-3 text-slate-500" />
+                                      )}
+                                      Tải ảnh
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      disabled={testUploadingFieldKey === field.fieldKey}
+                                      className="h-6.5 px-2 text-[11px] font-medium text-slate-600 hover:text-blue-900 hover:bg-blue-50 cursor-pointer"
+                                      onClick={async () => {
+                                        setTestUploadingFieldKey(field.fieldKey);
+                                        const toastId = toast.loading("Đang tạo và lưu chữ ký mẫu lên Object Storage...");
+                                        try {
+                                          const blob = await generateSampleSignatureBlob("Nguyễn Văn A (Đã ký điện tử)");
+                                          const file = new File([blob], "chu_ky_mau.png", { type: "image/png" });
+                                          const res = await formTemplateApi.uploadImage(file);
+                                          const fileKey = res.data?.result?.fileKey;
+                                          const url = res.data?.result?.url;
+                                          if (fileKey) {
+                                            setTestFormData((prev) => ({
+                                              ...prev,
+                                              [field.fieldKey]: fileKey,
+                                            }));
+                                            setTestImagePreviews((prev) => ({
+                                              ...prev,
+                                              [field.fieldKey]: url || URL.createObjectURL(blob),
+                                            }));
+                                            toast.success("Đã nạp chữ ký mẫu lên Object Storage!", { id: toastId });
+                                          }
+                                        } catch (err: any) {
+                                          toast.error("Lỗi tạo chữ ký: " + (err?.message || "Không thể tạo chữ ký"), { id: toastId });
+                                        } finally {
+                                          setTestUploadingFieldKey(null);
+                                        }
+                                      }}
+                                      title="Tự sinh chữ ký điện tử mẫu"
+                                    >
+                                      Ký mẫu
+                                    </Button>
+                                  </div>
                                 </div>
                               )}
-                              <div className="flex items-center gap-2">
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  className="text-xs h-7.5 bg-white border-sky-300 hover:bg-sky-50 text-[#21409A]"
-                                  onClick={() => {
-                                    const input = document.createElement("input");
-                                    input.type = "file";
-                                    input.accept = "image/*";
-                                    input.onchange = (e) => {
-                                      const file = (e.target as HTMLInputElement).files?.[0];
-                                      if (file) {
-                                        const reader = new FileReader();
-                                        reader.onload = () => {
-                                          setTestFormData((prev) => ({
-                                            ...prev,
-                                            [field.fieldKey]: reader.result as string,
-                                          }));
-                                          toast.success("Đã tải chữ ký thành công");
-                                        };
-                                        reader.readAsDataURL(file);
-                                      }
-                                    };
-                                    input.click();
-                                  }}
-                                >
-                                  <PenTool className="h-3 w-3 mr-1" />
-                                  Tải file ảnh chữ ký
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  className="text-xs h-7.5 text-gray-500 hover:text-gray-700"
-                                  onClick={() => {
-                                    setTestFormData((prev) => ({
-                                      ...prev,
-                                      [field.fieldKey]:
-                                        "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='120' viewBox='0 0 240 120'><path d='M20,80 Q50,20 90,60 T160,50 T220,70' fill='none' stroke='%2321409A' stroke-width='4'/><text x='30' y='105' font-family='serif' font-size='14' font-style='italic' fill='%231e3a8a'>Nguyễn Văn A (Đã ký điện tử)</text></svg>",
-                                    }));
-                                    toast.info("Đã dùng chữ ký mẫu");
-                                  }}
-                                >
-                                  Dùng mẫu
-                                </Button>
-                              </div>
                             </div>
                           ) : (
                             <Input
@@ -5715,7 +10846,7 @@ export default function TemplateFieldEditor() {
                                 setTestFormData({ ...testFormData, [field.fieldKey]: e.target.value })
                               }
                               placeholder={`Nhập ${field.label.toLowerCase()}...`}
-                              className="bg-white text-xs h-9"
+                              className="bg-white text-xs h-8.5"
                             />
                           )}
                         </div>
@@ -5794,7 +10925,7 @@ export default function TemplateFieldEditor() {
                   if (previewRef.current && templateId) {
                     try {
                       await syncDomParagraphsAndFieldPositions(true);
-                      await formTemplateApi.saveWordContent(templateId, previewRef.current.innerHTML);
+                      await formTemplateApi.saveWordContent(templateId, getCleanWordHtml());
                     } catch (e) {
                       console.warn("Auto-save Word content before test form generation:", e);
                     }
@@ -5804,6 +10935,7 @@ export default function TemplateFieldEditor() {
                   const payload: Record<string, any> = { ...testFormData };
                   const testTableMap = new Map<number, TemplateFieldResponse[]>();
                   draftFields.forEach((f) => {
+                    if (f.dataType === "IMAGE") return;
                     if (typeof f.tableIndex === "number" && f.tableIndex >= 0) {
                       if (!testTableMap.has(f.tableIndex)) testTableMap.set(f.tableIndex, []);
                       testTableMap.get(f.tableIndex)!.push(f);
@@ -5901,13 +11033,13 @@ export default function TemplateFieldEditor() {
       <style>{`
         .docx-preview {
           caret-color: #21409A !important;
-          min-height: 1056px !important;
+          min-height: var(--docx-doc-min-height, 1123px) !important;
           height: auto !important;
           background-color: #ffffff !important;
           background: #ffffff !important;
           font-family: 'Times New Roman', Times, serif !important;
           font-size: 13pt !important;
-          line-height: 1.5 !important;
+          line-height: 1.25 !important;
           color: #111827 !important;
         }
         .docx-preview:focus {
@@ -5920,61 +11052,145 @@ export default function TemplateFieldEditor() {
           background: #ffffff !important;
           font-family: 'Times New Roman', Times, serif !important;
           font-size: 13pt !important;
-          line-height: 1.5 !important;
+          line-height: 1.25 !important;
           color: #111827 !important;
         }
+        .docx-preview > *:first-child,
+        .docx-preview > .docx-runs-preview > *:first-child,
+        .docx-preview table:first-child,
+        .docx-preview .docx-runs-preview table:first-child {
+          margin-top: 0 !important;
+        }
         .docx-preview p.docx-para {
-          margin-bottom: 0.4em;
-          line-height: 1.5;
+          margin-top: 0;
+          margin-bottom: 2.5px;
+          line-height: 1.25;
           font-family: 'Times New Roman', Times, serif;
           font-size: 13pt;
         }
-        .docx-preview .docx-heading-1 { font-size: 1.45rem !important; font-weight: 700 !important; color: #1e3a8a !important; margin-top: 1.2rem !important; margin-bottom: 0.5rem !important; font-family: 'Times New Roman', Times, serif; }
-        .docx-preview .docx-heading-2 { font-size: 1.25rem !important; font-weight: 700 !important; color: #1e40af !important; margin-top: 1rem !important; margin-bottom: 0.35rem !important; font-family: 'Times New Roman', Times, serif; }
-        .docx-preview .docx-heading-3 { font-size: 1.1rem !important; font-weight: 600 !important; color: #1e3a8a !important; margin-top: 0.75rem !important; margin-bottom: 0.25rem !important; font-family: 'Times New Roman', Times, serif; }
+        .docx-preview ul {
+          list-style-type: disc;
+          padding-left: 28pt;
+          margin-top: 2px;
+          margin-bottom: 4px;
+        }
+        .docx-preview ul.list-dash,
+        .docx-preview ul[style*="'-'"],
+        .docx-preview ul[style*="\"-\""] {
+          list-style-type: '- ';
+        }
+        .docx-preview ol {
+          list-style-type: decimal;
+          padding-left: 28pt;
+          margin-top: 2px;
+          margin-bottom: 4px;
+        }
+        .docx-preview li {
+          line-height: 1.25;
+          margin-bottom: 2px;
+          font-family: 'Times New Roman', Times, serif;
+          font-size: 13pt;
+        }
+        .docx-preview .docx-list-item {
+          display: block;
+        }
+        .docx-preview .docx-list-marker {
+          font-weight: inherit;
+          color: inherit;
+          margin-right: 4px;
+          user-select: text;
+        }
+        .docx-preview .docx-heading-1 { font-size: 1.25rem !important; font-weight: 700 !important; color: #1e3a8a !important; margin-top: 0.6rem !important; margin-bottom: 0.3rem !important; font-family: 'Times New Roman', Times, serif; }
+        .docx-preview .docx-heading-2 { font-size: 1.15rem !important; font-weight: 700 !important; color: #1e40af !important; margin-top: 0.5rem !important; margin-bottom: 0.25rem !important; font-family: 'Times New Roman', Times, serif; }
+        .docx-preview .docx-heading-3 { font-size: 1.05rem !important; font-weight: 600 !important; color: #1e3a8a !important; margin-top: 0.4rem !important; margin-bottom: 0.2rem !important; font-family: 'Times New Roman', Times, serif; }
         .docx-preview span[data-r] { cursor: text; border-radius: 2px; }
         .docx-preview span[data-r]:hover { background: rgba(14,165,233,0.08); }
         /* Borderless tables (Header Quốc hiệu, Chữ ký...) */
         .docx-preview table.docx-table-borderless,
-        .docx-preview table[data-borderless="true"],
+        .docx-preview table[data-borderless="true"] {
+          border: none;
+          background-color: transparent;
+          margin: 4px 0;
+          table-layout: fixed !important;
+          width: 100% !important;
+        }
         .docx-preview table.docx-table-borderless td,
         .docx-preview table[data-borderless="true"] td,
         .docx-preview table.docx-table-borderless th,
         .docx-preview table[data-borderless="true"] th {
           border: none !important;
           background-color: transparent !important;
+          padding: 3px 6px;
+          line-height: 1.2;
+          vertical-align: top !important;
+        }
+        /* Preserve any custom cell borders inside borderless tables (decorative underlines under đơn vị, độc lập tự do, etc.) */
+        .docx-preview table.docx-table-borderless td[style*="border"],
+        .docx-preview table[data-borderless="true"] td[style*="border"],
+        .docx-preview table.docx-table-borderless th[style*="border"],
+        .docx-preview table[data-borderless="true"] th[style*="border"] {
+          /* Inline styles take precedence */
+        }
+
+        .docx-preview .kltn-decorative-line {
+          display: inline-block !important;
+          border-bottom: 1.5px solid #000000 !important;
+          vertical-align: middle !important;
+          margin: 2px auto 0 auto !important;
+          height: 0 !important;
+          line-height: 0 !important;
         }
 
         /* Bordered Data tables */
         .docx-preview table.docx-table-bordered,
         .docx-preview table.custom-user-table,
+        .docx-preview table:has(tr:first-child > td:nth-child(3)),
+        .docx-preview table:has(tr:first-child > th:nth-child(3)),
         .docx-preview table:not(.docx-table-borderless):not([data-borderless="true"]) {
-          border-collapse: collapse !important;
-          width: 100% !important;
-          margin: 1.2em 0 !important;
-          border: 1px solid #000000 !important;
-          font-family: 'Times New Roman', Times, serif !important;
-          font-size: 13pt !important;
+          border-collapse: collapse;
+          width: 100%;
+          margin: 6px 0;
+          border: 1px solid #000000;
+          font-family: 'Times New Roman', Times, serif;
+          font-size: 13pt;
+          line-height: 1.2;
         }
         .docx-preview table.docx-table-bordered th,
         .docx-preview table.custom-user-table th,
+        .docx-preview table:has(tr:first-child > td:nth-child(3)) th,
+        .docx-preview table:has(tr:first-child > th:nth-child(3)) th,
         .docx-preview table:not(.docx-table-borderless):not([data-borderless="true"]) th {
-          border: 1px solid #000000 !important;
+          border: 1px solid #000000;
           background-color: #f1f5f9;
           color: #000000;
           font-weight: 700;
-          padding: 8px 10px;
-          font-size: 13pt !important;
-          font-family: 'Times New Roman', Times, serif !important;
+          padding: 4px 6px;
+          font-size: 13pt;
+          font-family: 'Times New Roman', Times, serif;
           text-align: center;
+          line-height: 1.2;
+        }
+        .docx-preview table:not(.docx-table-borderless):not([data-borderless="true"]) {
+          table-layout: auto !important;
+          width: 100% !important;
+          border-collapse: collapse !important;
         }
         .docx-preview table.docx-table-bordered td,
         .docx-preview table.custom-user-table td,
-        .docx-preview table:not(.docx-table-borderless):not([data-borderless="true"]) td {
-          border: 1px solid #000000 !important;
-          padding: 7px 10px;
-          font-size: 13pt !important;
-          font-family: 'Times New Roman', Times, serif !important;
+        .docx-preview table:has(tr:first-child > td:nth-child(3)) td,
+        .docx-preview table:has(tr:first-child > th:nth-child(3)) td,
+        .docx-preview table:not(.docx-table-borderless):not([data-borderless="true"]) td,
+        .docx-preview table:not(.docx-table-borderless):not([data-borderless="true"]) th {
+          border: 1px solid #000000;
+          padding: 4px 6px;
+          font-size: 13pt;
+          font-family: 'Times New Roman', Times, serif;
+          line-height: 1.2;
+          vertical-align: top;
+          min-width: 38px !important;
+          box-sizing: border-box !important;
+          word-break: break-word !important;
+          overflow-wrap: break-word !important;
         }
         .docx-preview table:not(.docx-table-borderless):not([data-borderless="true"]) tr:hover td {
           background-color: rgba(241, 245, 249, 0.45);
@@ -5983,7 +11199,7 @@ export default function TemplateFieldEditor() {
         .docx-preview span[data-cell]:hover { background: rgba(14,165,233,0.12); }
         .docx-preview .template-variable-badge:not(.template-variable-badge-image),
         .template-variable-badge:not(.template-variable-badge-image),
-        span[data-field-id]:not(.template-variable-badge-image) {
+        span[data-field-id]:not(.template-variable-badge-image):not(.badge-resize-handle) {
           display: inline-flex !important;
           flex-direction: row !important;
           align-items: center !important;
@@ -6013,6 +11229,102 @@ export default function TemplateFieldEditor() {
           cursor: grab !important;
           gap: 2.5px !important;
           transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease !important;
+        }
+
+        /* Auto-wrap badges inside table cells, strictly preserving whole words */
+        td .template-variable-badge:not(.template-variable-badge-image),
+        th .template-variable-badge:not(.template-variable-badge-image),
+        td span[data-field-id]:not(.template-variable-badge-image),
+        th span[data-field-id]:not(.template-variable-badge-image),
+        .docx-preview td .template-variable-badge:not(.template-variable-badge-image),
+        .docx-preview th .template-variable-badge:not(.template-variable-badge-image),
+        .docx-preview td span[data-field-id]:not(.template-variable-badge-image),
+        .docx-preview th span[data-field-id]:not(.template-variable-badge-image) {
+          display: inline-flex !important;
+          flex-direction: row !important;
+          flex-wrap: wrap !important;
+          align-items: center !important;
+          justify-content: center !important;
+          width: auto !important;
+          max-width: 100% !important;
+          min-width: 0 !important;
+          height: auto !important;
+          min-height: 18px !important;
+          max-height: none !important;
+          box-sizing: border-box !important;
+          white-space: normal !important;
+          overflow: visible !important;
+          word-break: normal !important;
+          overflow-wrap: normal !important;
+          text-align: center !important;
+          margin: 1px auto !important;
+          padding: 1.5px 3.5px !important;
+          font-size: 10px !important;
+          line-height: 1.2 !important;
+          border-radius: 4px !important;
+          vertical-align: middle !important;
+        }
+
+        td .template-variable-badge:not(.template-variable-badge-image) .badge-text,
+        th .template-variable-badge:not(.template-variable-badge-image) .badge-text,
+        td span[data-field-id]:not(.template-variable-badge-image) .badge-text,
+        th span[data-field-id]:not(.template-variable-badge-image) .badge-text,
+        .docx-preview td .template-variable-badge:not(.template-variable-badge-image) .badge-text,
+        .docx-preview th .template-variable-badge:not(.template-variable-badge-image) .badge-text {
+          display: inline !important;
+          max-width: 100% !important;
+          width: auto !important;
+          white-space: normal !important;
+          word-break: normal !important;
+          overflow-wrap: normal !important;
+          text-align: center !important;
+          line-height: 1.2 !important;
+          letter-spacing: -0.01em !important;
+        }
+
+        td .template-variable-badge:not(.template-variable-badge-image) > span,
+        th .template-variable-badge:not(.template-variable-badge-image) > span,
+        td span[data-field-id]:not(.template-variable-badge-image) > span,
+        th span[data-field-id]:not(.template-variable-badge-image) > span {
+          max-width: 100% !important;
+          word-break: normal !important;
+          overflow-wrap: normal !important;
+        }
+        .template-variable-badge-image {
+          box-sizing: border-box !important;
+          user-select: none !important;
+          position: relative;
+        }
+        .badge-resize-handle {
+          position: absolute !important;
+          right: 0 !important;
+          bottom: 0 !important;
+          left: auto !important;
+          top: auto !important;
+          width: 14px !important;
+          height: 14px !important;
+          cursor: se-resize !important;
+          z-index: 30 !important;
+          display: flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          background-color: #059669 !important;
+          color: #ffffff !important;
+          border-top-left-radius: 4px !important;
+          border-bottom-right-radius: 6px !important;
+          border-bottom-left-radius: 0 !important;
+          border-top-right-radius: 0 !important;
+          padding: 0 !important;
+          margin: 0 !important;
+          line-height: 1 !important;
+          font-size: 8px !important;
+          pointer-events: auto !important;
+          user-select: none !important;
+          box-sizing: border-box !important;
+          transition: background-color 0.15s ease !important;
+        }
+        .badge-resize-handle:hover {
+          background-color: #047857 !important;
         }
         .docx-preview .template-variable-badge:not(.template-variable-badge-image) > span,
         .template-variable-badge:not(.template-variable-badge-image) > span,

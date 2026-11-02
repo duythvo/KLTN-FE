@@ -4,7 +4,7 @@ import {
   CalendarRange,
   CheckCircle2,
   Clock,
-  Sparkles,
+  Plus,
   FileText,
   Award,
   Layers,
@@ -297,9 +297,9 @@ export function RoundOverviewTab({
           <Button
             size="sm"
             onClick={onNavigateToCreate}
-            className="h-7.5 px-2.5 gap-1.5 bg-[#21409A] hover:bg-[#21409A]/90 text-white shadow-2xs text-xs font-medium whitespace-nowrap"
+            className="h-7.5 px-3 gap-1.5 bg-[#21409A] hover:bg-[#1b347d] text-white shadow-xs text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Sparkles className="h-3.5 w-3.5" />
+            <Plus className="h-3.5 w-3.5" />
             Tạo đợt mới
           </Button>
         </div>

@@ -24,6 +24,16 @@ const InnovationRoundsPage    = lazy(() => import("@/pages/InnovationRoundsPage"
 const TemplateFieldEditor     = lazy(() => import("@/features/formTemplates/components/VisualTemplateEditor"));
 const TemplateTestFormPage    = lazy(() => import("@/pages/TemplateTestFormPage"));
 const UsersPage               = lazy(() => import("@/pages/UsersPage"));
+const DepartmentManagementPage = lazy(() => import("@/pages/DepartmentManagementPage"));
+const SystemBackupPage        = lazy(() => import("@/pages/SystemBackupPage"));
+
+// Role-specific feature pages
+const FacultyInnovationsPage   = lazy(() => import("@/pages/FacultyInnovationsPage"));
+const AllInnovationsPage       = lazy(() => import("@/pages/AllInnovationsPage"));
+const FacultyCouncilsPage      = lazy(() => import("@/pages/FacultyCouncilsPage"));
+const UniversityCouncilsPage   = lazy(() => import("@/pages/UniversityCouncilsPage"));
+const CouncilScoringPage       = lazy(() => import("@/pages/CouncilScoringPage"));
+const CouncilEvaluationsPage   = lazy(() => import("@/pages/CouncilEvaluationsPage"));
 
 // ─── Fallback spinner shown while a lazy chunk loads ─────────────────────────
 
@@ -66,7 +76,19 @@ function App() {
               <Route path="/my-initiatives" element={<Navigate to="/innovations" replace />} />
               <Route path="/create"         element={<Navigate to="/innovations/create" replace />} />
 
-              {/* Councils */}
+              {/* Council Member Specific */}
+              <Route path="/council/scoring" element={<CouncilScoringPage />} />
+              <Route path="/council/evaluations" element={<CouncilEvaluationsPage />} />
+
+              {/* Faculty Admin Specific */}
+              <Route path="/faculty/innovations" element={<FacultyInnovationsPage />} />
+              <Route path="/faculty/councils" element={<FacultyCouncilsPage />} />
+
+              {/* University Admin Specific */}
+              <Route path="/admin/innovations" element={<AllInnovationsPage />} />
+              <Route path="/university/councils" element={<UniversityCouncilsPage />} />
+
+              {/* Councils (General / Legacy) */}
               <Route path="/councils" element={<CouncilsPage />} />
               <Route path="/councils/:id" element={<CouncilDetailPage />} />
 
@@ -79,8 +101,10 @@ function App() {
               <Route path="/templates/:id/form" element={<TemplateTestFormPage />} />
               <Route path="/documents/generate" element={<Navigate to="/innovation-rounds?tab=templates" replace />} />
 
-              {/* Users (admin) */}
+              {/* Users & System Admin */}
               <Route path="/users" element={<UsersPage />} />
+              <Route path="/departments" element={<DepartmentManagementPage />} />
+              <Route path="/system-backup" element={<SystemBackupPage />} />
             </Route>
 
             {/* ── Default redirect ───────────────────────────────────── */}

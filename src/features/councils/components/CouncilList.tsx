@@ -46,6 +46,8 @@ function LevelBadge({ level }: { level: ReviewCouncilLevel }) {
 interface CouncilListProps {
   level?: string;
   isMyCouncils?: boolean;
+  statusFilter?: string;
+  activeFilter?: boolean;
   onCouncilClick?: (id: string) => void;
   onCreateClick?: () => void;
   createButton?: React.ReactNode;
@@ -54,6 +56,8 @@ interface CouncilListProps {
 export function CouncilList({
   level: initialLevel,
   isMyCouncils = false,
+  statusFilter,
+  activeFilter,
   onCouncilClick,
   onCreateClick,
   createButton,
@@ -69,6 +73,8 @@ export function CouncilList({
     size: pageSize,
     keyword: keyword || undefined,
     level: level || undefined,
+    status: statusFilter || undefined,
+    active: activeFilter,
     enabled: !isMyCouncils,
   });
 

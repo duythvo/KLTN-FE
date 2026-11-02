@@ -89,23 +89,23 @@ export function Pagination({
 
   return (
     <div
-      className={`flex flex-col gap-4 py-4 sm:flex-row sm:items-center sm:justify-between border-t border-gray-100 ${className}`}
+      className={`flex flex-col gap-4 py-4 sm:flex-row sm:items-center sm:justify-between border-t border-slate-200/80 ${className}`}
     >
       {/* ── Left: Summary info & Page size selector ── */}
-      <div className="flex flex-wrap items-center gap-4 text-sm text-gray-500">
+      <div className="flex flex-wrap items-center gap-4 text-sm text-slate-600">
         <div>
           Hiển thị{" "}
-          <span className="font-semibold text-gray-900">
+          <span className="font-semibold text-slate-900">
             {from} - {to}
           </span>{" "}
           trên{" "}
-          <span className="font-semibold text-gray-900">{totalElements}</span>{" "}
+          <span className="font-semibold text-slate-900">{totalElements}</span>{" "}
           kết quả
         </div>
 
         {onPageSizeChange && (
           <div className="flex items-center gap-2">
-            <span className="text-xs text-gray-400">Số dòng:</span>
+            <span className="text-xs text-slate-500">Số dòng:</span>
             <Select
               value={String(pageSize)}
               onValueChange={(val) => {
@@ -114,7 +114,7 @@ export function Pagination({
               }}
               disabled={disabled}
             >
-              <SelectTrigger className="h-8 w-[105px] text-xs">
+              <SelectTrigger className="h-8 w-[105px] text-xs border-slate-200 bg-white">
                 <SelectValue placeholder={`${pageSize} / trang`} />
               </SelectTrigger>
               <SelectContent>
@@ -135,7 +135,7 @@ export function Pagination({
         <Button
           variant="outline"
           size="icon"
-          className="h-8 w-8 text-gray-600 hover:text-gray-900"
+          className="h-8 w-8 text-slate-600 hover:text-slate-900 border-slate-200"
           onClick={() => onPageChange(0)}
           disabled={page === 0 || disabled}
           title="Trang đầu"
@@ -147,7 +147,7 @@ export function Pagination({
         <Button
           variant="outline"
           size="icon"
-          className="h-8 w-8 text-gray-600 hover:text-gray-900"
+          className="h-8 w-8 text-slate-600 hover:text-slate-900 border-slate-200"
           onClick={() => onPageChange(Math.max(0, page - 1))}
           disabled={page === 0 || disabled}
           title="Trang trước"
@@ -162,7 +162,7 @@ export function Pagination({
               return (
                 <span
                   key={`ellipsis-${idx}`}
-                  className="px-2 text-sm text-gray-400 select-none"
+                  className="px-2 text-sm text-slate-400 select-none"
                 >
                   …
                 </span>
@@ -178,8 +178,8 @@ export function Pagination({
                 size="sm"
                 className={`h-8 min-w-[32px] px-2 text-xs font-medium transition-all ${
                   isCurrent
-                    ? "bg-[#21409A] hover:bg-[#21409A]/90 text-white shadow-sm pointer-events-none"
-                    : "text-gray-700 hover:bg-gray-100 hover:text-gray-900 border-gray-200"
+                    ? "bg-[#21409A] hover:bg-[#1a337a] text-white shadow-xs pointer-events-none"
+                    : "text-slate-700 hover:bg-slate-50 hover:text-slate-900 border-slate-200"
                 }`}
                 onClick={() => onPageChange(p)}
                 disabled={disabled}

@@ -84,7 +84,13 @@
 body {
   background-color: hsl(var(--background));
   color: hsl(var(--foreground));
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+code, kbd, samp, pre, .font-mono {
+  font-family: 'JetBrains Mono', monospace;
 }
 
 /* Document Preview Reset (Protect from Tailwind base) */
@@ -107,7 +113,7 @@ body {
 /* Variable badge compact sizing & anti-stretching (Strict fit-content) */
 .template-variable-badge:not(.template-variable-badge-image),
 .docx-preview .template-variable-badge:not(.template-variable-badge-image),
-span[data-field-id]:not(.template-variable-badge-image) {
+span[data-field-id]:not(.template-variable-badge-image):not(.badge-resize-handle) {
   display: inline-flex !important;
   flex-direction: row !important;
   align-items: center !important;
@@ -157,6 +163,67 @@ span[data-field-id]:not(.template-variable-badge-image) > span {
   padding: 0 !important;
 }
 
+/* Table cell variables: auto-wrap naturally inside narrow cells and stay cleanly within cell */
+td .template-variable-badge:not(.template-variable-badge-image),
+th .template-variable-badge:not(.template-variable-badge-image),
+td span[data-field-id]:not(.template-variable-badge-image),
+th span[data-field-id]:not(.template-variable-badge-image),
+.docx-preview td .template-variable-badge:not(.template-variable-badge-image),
+.docx-preview th .template-variable-badge:not(.template-variable-badge-image),
+.docx-preview td span[data-field-id]:not(.template-variable-badge-image),
+.docx-preview th span[data-field-id]:not(.template-variable-badge-image) {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: auto !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 18px !important;
+  max-height: none !important;
+  box-sizing: border-box !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  word-break: normal !important;
+  overflow-wrap: normal !important;
+  text-align: center !important;
+  margin: 1px auto !important;
+  padding: 1.5px 3.5px !important;
+  font-size: 10px !important;
+  line-height: 1.2 !important;
+  border-radius: 4px !important;
+  vertical-align: middle !important;
+}
+
+td .template-variable-badge:not(.template-variable-badge-image) .badge-text,
+th .template-variable-badge:not(.template-variable-badge-image) .badge-text,
+td span[data-field-id]:not(.template-variable-badge-image) .badge-text,
+th span[data-field-id]:not(.template-variable-badge-image) .badge-text,
+.docx-preview td .template-variable-badge:not(.template-variable-badge-image) .badge-text,
+.docx-preview th .template-variable-badge:not(.template-variable-badge-image) .badge-text {
+  display: inline !important;
+  max-width: 100% !important;
+  width: auto !important;
+  white-space: normal !important;
+  word-break: normal !important;
+  overflow-wrap: normal !important;
+  text-align: center !important;
+  line-height: 1.2 !important;
+  letter-spacing: -0.01em !important;
+}
+
+td .template-variable-badge:not(.template-variable-badge-image) > span,
+th .template-variable-badge:not(.template-variable-badge-image) > span,
+td span[data-field-id]:not(.template-variable-badge-image) > span,
+th span[data-field-id]:not(.template-variable-badge-image) > span {
+  max-width: 100% !important;
+  word-break: normal !important;
+  overflow-wrap: normal !important;
+}
+
+
 .template-variable-badge:not(:hover) .badge-actions,
 .docx-preview .template-variable-badge:not(:hover) .badge-actions {
   display: none !important;
@@ -175,6 +242,34 @@ span[data-field-id]:not(.template-variable-badge-image) > span {
   line-height: 1 !important;
   padding: 0 2px !important;
   font-size: 8px !important;
+}
+
+/* In Word Mode, all variable badges are strictly locked and unmovable */
+.docx-editor-word-mode .template-variable-badge {
+  cursor: default !important;
+  user-select: none !important;
+  pointer-events: none !important;
+}
+.docx-editor-word-mode .template-variable-badge * {
+  pointer-events: none !important;
+}
+.docx-editor-word-mode .template-variable-badge .badge-actions,
+.docx-editor-word-mode .template-variable-badge .badge-resize-handle,
+.docx-editor-word-mode .template-variable-badge .btn-wrap-options {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+/* In Variable Mode, variable badges are freely selectable and draggable */
+.docx-editor-variable-mode .template-variable-badge {
+  cursor: grab !important;
+  pointer-events: auto !important;
+}
+.docx-editor-variable-mode .template-variable-badge:active {
+  cursor: grabbing !important;
+}
+.docx-editor-variable-mode .template-variable-badge * {
+  pointer-events: auto;
 }
 
 /* Standard Word Document Sheet Typography & Layout */
@@ -201,21 +296,35 @@ span[data-field-id]:not(.template-variable-badge-image) > span {
   width: 100% !important;
   margin: 8px 0 !important;
   border: 1px solid #4b5563 !important;
+  table-layout: auto !important;
 }
 
 .docx-preview td,
 .docx-preview th {
   border: 1px solid #4b5563 !important;
-  padding: 4px 8px !important;
+  padding: 4px 6px !important;
   vertical-align: top !important;
   font-size: 12pt !important;
   line-height: 1.2 !important;
+  min-width: 38px !important;
+  box-sizing: border-box !important;
+  word-break: break-word !important;
+  overflow-wrap: break-word !important;
 }
 
 .docx-preview table.docx-table-borderless,
-.docx-preview table.docx-table-borderless td,
-.docx-preview table.docx-table-borderless th {
+.docx-preview table[data-borderless="true"] {
   border: none !important;
+  table-layout: fixed !important;
+  width: 100% !important;
+}
+
+.docx-preview table.docx-table-borderless td,
+.docx-preview table.docx-table-borderless th,
+.docx-preview table[data-borderless="true"] td,
+.docx-preview table[data-borderless="true"] th {
+  border: none !important;
+  vertical-align: top !important;
 }
 
 .docx-preview h1,
@@ -244,5 +353,175 @@ span[data-field-id]:not(.template-variable-badge-image) > span {
   margin-bottom: 2px !important;
   color: #1e3a8a !important;
 }
+
+/* ── Word-Style Wrap Text Modes for Images & Signatures ────────────────────── */
+.template-variable-badge-image {
+  box-sizing: border-box !important;
+  user-select: none !important;
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+  position: relative;
+}
+
+.badge-resize-handle {
+  position: absolute !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: auto !important;
+  top: auto !important;
+  width: 14px !important;
+  height: 14px !important;
+  cursor: se-resize !important;
+  z-index: 30 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background-color: #059669 !important;
+  color: #ffffff !important;
+  border-top-left-radius: 4px !important;
+  border-bottom-right-radius: 6px !important;
+  border-bottom-left-radius: 0 !important;
+  border-top-right-radius: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  line-height: 1 !important;
+  font-size: 8px !important;
+  pointer-events: auto !important;
+  user-select: none !important;
+  box-sizing: border-box !important;
+  transition: background-color 0.15s ease !important;
+}
+
+.badge-resize-handle:hover {
+  background-color: #047857 !important;
+}
+
+.template-variable-badge-image.wrap-front {
+  position: absolute !important;
+  z-index: 25 !important;
+}
+
+.template-variable-badge-image.wrap-behind {
+  position: absolute !important;
+  z-index: 1 !important;
+  opacity: 0.92 !important;
+}
+
+.template-variable-badge-image.wrap-square {
+  position: relative !important;
+  float: left !important;
+  margin: 4px 14px 4px 0 !important;
+  display: inline-flex !important;
+}
+
+.template-variable-badge-image.wrap-tight {
+  position: relative !important;
+  float: left !important;
+  margin: 2px 8px 2px 0 !important;
+  display: inline-flex !important;
+}
+
+.template-variable-badge-image.wrap-through {
+  position: relative !important;
+  float: left !important;
+  margin: 2px 8px 2px 0 !important;
+  display: inline-flex !important;
+}
+
+.template-variable-badge-image.wrap-top-bottom {
+  position: relative !important;
+  clear: both !important;
+  display: flex !important;
+  margin: 10px auto !important;
+  float: none !important;
+}
+
+.template-variable-badge-image.wrap-inline {
+  position: relative !important;
+  display: inline-flex !important;
+  vertical-align: middle !important;
+  float: none !important;
+  clear: none !important;
+}
+
+/* Table Drop Indicator Bar when dragging tables */
+.table-drop-indicator-bar {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  height: 4px;
+  background-color: #2563eb;
+  border-radius: 9999px;
+  box-shadow: 0 0 10px rgba(37, 99, 235, 0.75);
+  pointer-events: none;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.badge-live-drag-coord {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  background: rgba(15, 23, 42, 0.92);
+  color: #ffffff;
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  padding: 3px 8px;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  white-space: nowrap;
+}
+
+/* ── Mượt mà chuyển động & Bỏ thanh scroll thô cứng (Clean Human UI) ── */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Ẩn hoàn toàn thanh cuộn mặc định của trình duyệt để loại bỏ giật lag do layout reflow */
+.no-scrollbar::-webkit-scrollbar,
+*::-webkit-scrollbar.no-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none !important;
+  scrollbar-width: none !important;
+}
+
+/* Thanh cuộn overlay siêu mảnh (4px) cho các khung cần hiển thị vị trí mà không đẩy dạt nội dung */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+  transition: background-color 0.2s ease;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(100, 116, 139, 0.65);
+}
+
+/* Tăng tốc phần cứng GPU Compositing tránh tình trạng giật lag khung hình khi chuyển động */
+.gpu-accelerated {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  perspective: 1000px;
+}
+
 
 

@@ -17,6 +17,27 @@ export const innovationApi = {
   }) =>
     apiClient.get<ApiInnovationPageResponse>("/api/innovations", { params }),
 
+  /** GET /api/innovations/department — paginated, filtered list for faculty admin */
+  getDepartmentInnovations: (params?: {
+    page?: number;
+    size?: number;
+    roundId?: string;
+    status?: string;
+    keyword?: string;
+  }) =>
+    apiClient.get<ApiInnovationPageResponse>("/api/innovations/department", { params }),
+
+  /** GET /api/innovations/all — paginated, filtered list for university admin */
+  getAllInnovations: (params?: {
+    page?: number;
+    size?: number;
+    departmentId?: string;
+    roundId?: string;
+    status?: string;
+    keyword?: string;
+  }) =>
+    apiClient.get<ApiInnovationPageResponse>("/api/innovations/all", { params }),
+
   /** GET /api/innovations/{innovationId} */
   getById: (id: string) =>
     apiClient.get<ApiInnovationResponse>(`/api/innovations/${id}`),

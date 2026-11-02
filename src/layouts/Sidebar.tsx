@@ -2,28 +2,39 @@ import { useState, useEffect } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
-  FileText,
+  Lightbulb,
   PlusCircle,
+  ClipboardCheck,
+  Award,
+  FileSpreadsheet,
+  Gavel,
+  ListOrdered,
+  BarChart3,
+  Files,
+  CalendarRange,
+  Landmark,
   Users,
+  Building2,
+  Database,
+  UserCircle,
+  KeyRound,
+  ChevronDown,
   HelpCircle,
   X,
-  Shield,
-  CalendarRange,
-  Building2,
-  Star,
-  ChevronDown,
-  BarChart3,
-  ListOrdered,
-  FileSpreadsheet,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import iuhLogo from "@/assets/1. Logo chính thức/Logo chính thức.png";
+import iuhLogoMini from "@/assets/2. Logo rút gọn/Logo rút gọn.png";
 import { useAuth } from "@/context/AuthContext";
 import {
   canCreateInnovation,
-  canManageCouncils,
-  canManageUsers,
   canScore,
+  isAdmin,
+  isDeptAdmin,
+  isDeptHead,
+  isUniversityAdmin,
+  isCouncilMember,
+  isStaff,
   getRoleLabel,
 } from "@/lib/roleUtils";
 
@@ -50,44 +61,93 @@ interface NavGroup {
   items: NavItem[];
 }
 
-// ─── Component ────────────────────────────────────────────────────────────────
+// ─── Component Props ──────────────────────────────────────────────────────────
 
 interface SidebarProps {
   isOpen?: boolean;
   onClose?: () => void;
   className?: string;
   isDesktopCollapsed?: boolean;
+  onToggleDesktop?: () => void;
 }
 
-function NavItemLink({ label, to, icon: Icon, isMatch, onItemClick }: NavItem & { onItemClick?: () => void }) {
+// ─── Nav Item Link ────────────────────────────────────────────────────────────
+
+function NavItemLink({
+  label,
+  to,
+  icon: Icon,
+  isMatch,
+  onItemClick,
+  isCollapsed = false,
+}: NavItem & { onItemClick?: () => void; isCollapsed?: boolean }) {
+  const location = useLocation();
+  const active = isMatch ? isMatch(location.pathname) : location.pathname === to;
+
+  if (isCollapsed) {
+    return (
+      <div className="group relative flex justify-center py-1 select-none">
+        <NavLink
+          to={to!}
+          id={`nav-${to?.replace(/\//g, "-").replace(/^-/, "")}`}
+          onClick={onItemClick}
+          className={cn(
+            "relative flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-150",
+            active
+              ? "bg-[#21409A]/10 text-[#21409A] ring-1 ring-[#21409A]/30 shadow-xs font-semibold"
+              : "text-slate-400 hover:bg-slate-100 hover:text-[#21409A]"
+          )}
+        >
+          {active && (
+            <span className="absolute -left-2 top-1/2 -translate-y-1/2 h-5 w-1 rounded-r-full bg-[#21409A]" />
+          )}
+          <Icon
+            className={cn(
+              "h-5 w-5 shrink-0 transition-colors duration-150",
+              active ? "text-[#21409A]" : "text-slate-400 group-hover:text-[#21409A]"
+            )}
+          />
+        </NavLink>
+
+        {/* Floating Tooltip: smooth fade & subtle translate, no jank */}
+        <div className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 z-50 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-[opacity,transform] duration-150 ease-out rounded-md bg-slate-900 px-2.5 py-1 text-xs font-medium text-white shadow-md whitespace-nowrap select-none">
+          <span className="absolute -left-1 top-1/2 -translate-y-1/2 border-4 border-transparent border-r-slate-900" />
+          {label}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <NavLink
       to={to!}
       id={`nav-${to?.replace(/\//g, "-").replace(/^-/, "")}`}
       onClick={onItemClick}
       className={({ isActive }) => {
-        const active = isMatch ? isMatch(window.location.pathname) : isActive;
+        const isCurrentActive = isMatch ? isMatch(window.location.pathname) : isActive;
         return cn(
-          "group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium overflow-hidden",
-          "transition-all duration-200 ease-in-out",
-          active
-            ? "bg-[#21409A]/10 text-[#21409A]"
-            : "text-gray-600 hover:bg-gray-100 hover:text-[#21409A]"
+          "group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium overflow-hidden whitespace-nowrap select-none",
+          "transition-colors duration-150 ease-out",
+          isCurrentActive
+            ? "bg-[#21409A]/10 text-[#21409A] font-semibold"
+            : "text-slate-600 hover:bg-slate-100 hover:text-[#21409A]"
         );
       }}
     >
       {({ isActive }) => {
-        const active = isMatch ? isMatch(window.location.pathname) : isActive;
+        const isCurrentActive = isMatch ? isMatch(window.location.pathname) : isActive;
         return (
           <>
-            {active && <span className="absolute left-0 top-1/2 h-2/3 w-1 -translate-y-1/2 rounded-r-full bg-[#21409A]" />}
+            {isCurrentActive && (
+              <span className="absolute left-0 top-1/2 h-2/3 w-1 -translate-y-1/2 rounded-r-full bg-[#21409A]" />
+            )}
             <Icon
               className={cn(
-                "h-[18px] w-[18px] shrink-0 transition-colors",
-                active ? "text-[#21409A]" : "text-gray-400 group-hover:text-[#21409A]"
+                "h-[18px] w-[18px] shrink-0 transition-colors duration-150",
+                isCurrentActive ? "text-[#21409A]" : "text-slate-400 group-hover:text-[#21409A]"
               )}
             />
-            <span className="flex-1">{label}</span>
+            <span className="flex-1 truncate whitespace-nowrap">{label}</span>
           </>
         );
       }}
@@ -95,16 +155,20 @@ function NavItemLink({ label, to, icon: Icon, isMatch, onItemClick }: NavItem & 
   );
 }
 
+// ─── Nav Dropdown Item ────────────────────────────────────────────────────────
+
 function NavDropdownItem({
   label,
   icon: Icon,
   children,
   onItemClick,
+  isCollapsed = false,
 }: {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   children: NavSubItem[];
   onItemClick?: () => void;
+  isCollapsed?: boolean;
 }) {
   const location = useLocation();
 
@@ -117,49 +181,150 @@ function NavDropdownItem({
 
   const [isOpen, setIsOpen] = useState(isAnyChildActive);
 
-  // Auto-expand when child route is accessed
+  // Auto-expand when child route is accessed in expanded mode
   useEffect(() => {
     if (isAnyChildActive) {
       setIsOpen(true);
     }
   }, [isAnyChildActive]);
 
+  const firstChild = children[0];
+
+  // Collapsed Mode with Floating Popover & Direct Navigation to First Child
+  if (isCollapsed) {
+    return (
+      <div className="group relative flex justify-center py-1 select-none">
+        {firstChild ? (
+          <NavLink
+            to={firstChild.to}
+            id={`nav-${firstChild.to.replace(/\//g, "-").replace(/^-/, "")}`}
+            onClick={onItemClick}
+            aria-label={label}
+            title={`${label} (${firstChild.label})`}
+            className={cn(
+              "relative flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-150 cursor-pointer",
+              isAnyChildActive
+                ? "bg-[#21409A]/10 text-[#21409A] ring-1 ring-[#21409A]/30 shadow-xs font-semibold"
+                : "text-slate-400 hover:bg-slate-100 hover:text-[#21409A]"
+            )}
+          >
+            {isAnyChildActive && (
+              <span className="absolute -left-2 top-1/2 -translate-y-1/2 h-5 w-1 rounded-r-full bg-[#21409A]" />
+            )}
+            <Icon
+              className={cn(
+                "h-5 w-5 shrink-0 transition-colors duration-150",
+                isAnyChildActive ? "text-[#21409A]" : "text-slate-400 group-hover:text-[#21409A]"
+              )}
+            />
+          </NavLink>
+        ) : (
+          <button
+            type="button"
+            aria-label={label}
+            className={cn(
+              "relative flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-150 cursor-pointer",
+              isAnyChildActive
+                ? "bg-[#21409A]/10 text-[#21409A] ring-1 ring-[#21409A]/30 shadow-xs font-semibold"
+                : "text-slate-400 hover:bg-slate-100 hover:text-[#21409A]"
+            )}
+          >
+            {isAnyChildActive && (
+              <span className="absolute -left-2 top-1/2 -translate-y-1/2 h-5 w-1 rounded-r-full bg-[#21409A]" />
+            )}
+            <Icon
+              className={cn(
+                "h-5 w-5 shrink-0 transition-colors duration-150",
+                isAnyChildActive ? "text-[#21409A]" : "text-slate-400 group-hover:text-[#21409A]"
+              )}
+            />
+          </button>
+        )}
+
+        {/* Floating Submenu on hover: instant-open with smooth GPU slide & fade */}
+        <div className="pointer-events-none opacity-0 -translate-x-1 group-hover:pointer-events-auto group-hover:opacity-100 group-hover:translate-x-0 transition-[opacity,transform] duration-150 ease-out absolute left-full top-0 ml-2 z-50 w-56 rounded-xl bg-white p-1.5 shadow-lg border border-slate-200 before:content-[''] before:absolute before:-left-3 before:top-0 before:w-3 before:h-full select-auto">
+          <div className="px-2.5 py-1.5 border-b border-slate-100 text-xs font-bold text-slate-800 flex items-center gap-2">
+            <Icon className="h-4 w-4 text-[#21409A] shrink-0" />
+            <span className="truncate">{label}</span>
+          </div>
+          <div className="mt-1 space-y-0.5">
+            {children.map((subItem) => {
+              const SubIcon = subItem.icon;
+              const active = subItem.isMatch
+                ? subItem.isMatch(location.pathname, location.search)
+                : location.pathname + location.search === subItem.to;
+
+              return (
+                <NavLink
+                  key={subItem.to}
+                  to={subItem.to}
+                  onClick={onItemClick}
+                  className={cn(
+                    "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors duration-150",
+                    active
+                      ? "bg-[#21409A]/10 text-[#21409A] font-semibold"
+                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                  )}
+                >
+                  {active ? (
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#21409A] shrink-0" />
+                  ) : SubIcon ? (
+                    <SubIcon className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                  ) : (
+                    <span className="h-1.5 w-1.5 rounded-full bg-slate-300 shrink-0" />
+                  )}
+                  <span className="truncate">{subItem.label}</span>
+                </NavLink>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Expanded Accordion Mode: instant, smooth max-height animation without CPU thrashing
   return (
-    <div className="space-y-1">
+    <div className="space-y-1 select-none">
       {/* Dropdown Parent Button */}
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         className={cn(
-          "group relative flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200 ease-in-out cursor-pointer",
+          "group relative flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-medium whitespace-nowrap overflow-hidden transition-colors duration-150 ease-out cursor-pointer",
           isAnyChildActive
             ? "bg-[#21409A]/10 text-[#21409A] font-semibold"
-            : "text-gray-600 hover:bg-gray-100 hover:text-[#21409A]"
+            : "text-slate-600 hover:bg-slate-100 hover:text-[#21409A]"
         )}
       >
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           {isAnyChildActive && (
             <span className="absolute left-0 top-1/2 h-2/3 w-1 -translate-y-1/2 rounded-r-full bg-[#21409A]" />
           )}
           <Icon
             className={cn(
-              "h-[18px] w-[18px] shrink-0 transition-colors",
-              isAnyChildActive ? "text-[#21409A]" : "text-gray-400 group-hover:text-[#21409A]"
+              "h-[18px] w-[18px] shrink-0 transition-colors duration-150",
+              isAnyChildActive ? "text-[#21409A]" : "text-slate-400 group-hover:text-[#21409A]"
             )}
           />
-          <span className="truncate">{label}</span>
+          <span className="truncate whitespace-nowrap">{label}</span>
         </div>
         <ChevronDown
           className={cn(
-            "h-4 w-4 shrink-0 text-gray-400 transition-transform duration-200 group-hover:text-[#21409A]",
+            "h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ease-out group-hover:text-[#21409A]",
             isOpen && "rotate-180 text-[#21409A]"
           )}
         />
       </button>
 
-      {/* Submenu Children */}
-      {isOpen && (
-        <div className="relative ml-4 pl-3.5 space-y-1 border-l-2 border-blue-100 py-1 transition-all duration-200">
+      {/* Submenu Children: Fast & Butter-Smooth max-height transition (zero CPU stutter) */}
+      <div
+        className={cn(
+          "overflow-hidden transition-[max-height,opacity] duration-200 ease-out",
+          isOpen ? "max-h-64 opacity-100" : "max-h-0 opacity-0 pointer-events-none"
+        )}
+      >
+        <div className="relative ml-4 pl-3.5 space-y-0.5 border-l-2 border-blue-100/80 py-1 my-0.5">
           {children.map((subItem) => {
             const SubIcon = subItem.icon;
             const active = subItem.isMatch
@@ -172,10 +337,10 @@ function NavDropdownItem({
                 to={subItem.to}
                 onClick={onItemClick}
                 className={cn(
-                  "group relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-all duration-150 ease-in-out",
+                  "group relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap overflow-hidden transition-colors duration-150",
                   active
                     ? "bg-[#21409A]/10 text-[#21409A] font-semibold"
-                    : "text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+                    : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
                 )}
               >
                 {active && (
@@ -184,62 +349,148 @@ function NavDropdownItem({
                 {SubIcon && (
                   <SubIcon
                     className={cn(
-                      "h-3.5 w-3.5 shrink-0 transition-colors",
-                      active ? "text-[#21409A]" : "text-gray-400 group-hover:text-gray-700"
+                      "h-3.5 w-3.5 shrink-0 transition-colors duration-150",
+                      active ? "text-[#21409A]" : "text-slate-400 group-hover:text-slate-700"
                     )}
                   />
                 )}
-                <span className="truncate">{subItem.label}</span>
+                <span className="truncate whitespace-nowrap">{subItem.label}</span>
               </NavLink>
             );
           })}
         </div>
-      )}
+      </div>
     </div>
   );
 }
 
-export function Sidebar({ isOpen = true, onClose, className, isDesktopCollapsed = false }: SidebarProps) {
+// ─── Main Sidebar Component ───────────────────────────────────────────────────
+
+export function Sidebar({
+  isOpen = true,
+  onClose,
+  className,
+  isDesktopCollapsed = false,
+  onToggleDesktop,
+}: SidebarProps) {
   const { user } = useAuth();
 
   // Role-aware display name
   const roleNames = user?.roles?.map((r) => getRoleLabel(r.name)).slice(0, 1).join("") ?? "";
 
-  // Build nav groups based on user roles
+  // Check if current user is Super Admin / Full Role / System Admin
+  const isSuperUser = isAdmin(user) || user?.roles?.some(r => r.name === "ADMIN" || r.name === "QUAN_TRI_VIEN_HE_THONG");
+  const isFacultyAdminUser = isDeptAdmin(user) || isDeptHead(user) || isSuperUser;
+  const isUniversityAdminUser = isUniversityAdmin(user) || isSuperUser;
+  const isCouncilMemberUser = canScore(user) || isCouncilMember(user) || isSuperUser;
+  const isStaffUser = canCreateInnovation(user) || isStaff(user) || isSuperUser;
+  const isSystemAdminUser = isAdmin(user) || isSuperUser;
+
+  // Build nav groups based on user roles (Additive RBAC)
   const navGroups: NavGroup[] = [
+    // 1. Giảng viên: Trang chủ để xem thống kê, Sáng kiến của tôi, Tạo sáng kiến
     {
-      label: undefined,
+      label: "Giảng viên",
       items: [
-        { 
-          label: "Trang chủ", 
-          to: "/dashboard", 
-          icon: LayoutDashboard, 
-          show: true,
-          isMatch: (p: string) => p === "/dashboard"
+        {
+          label: "Trang chủ",
+          to: "/dashboard",
+          icon: LayoutDashboard,
+          show: isStaffUser || isSuperUser,
+          isMatch: (p: string) => p === "/dashboard",
         },
-      ],
-    },
-    {
-      label: "Sáng kiến",
-      items: [
         {
           label: "Sáng kiến của tôi",
           to: "/innovations",
-          icon: FileText,
-          show: canCreateInnovation(user),
-          isMatch: (p: string) => p === "/innovations" || (p.startsWith("/innovations/") && p !== "/innovations/create")
+          icon: Lightbulb,
+          show: isStaffUser,
+          isMatch: (p: string) => p === "/innovations" || (p.startsWith("/innovations/") && p !== "/innovations/create"),
         },
         {
-          label: "Tạo sáng kiến mới",
+          label: "Tạo sáng kiến",
           to: "/innovations/create",
           icon: PlusCircle,
-          show: canCreateInnovation(user),
-          isMatch: (p: string) => p === "/innovations/create"
+          show: isStaffUser,
+          isMatch: (p: string) => p === "/innovations/create",
+        },
+      ].filter((i) => i.show),
+    },
+    // 2. Thành viên hội đồng khoa: Chấm điểm & nhận xét, Kết quả đánh giá
+    {
+      label: "Thành viên Hội đồng Khoa",
+      items: [
+        {
+          label: "Chấm điểm & nhận xét",
+          to: "/council/scoring",
+          icon: ClipboardCheck,
+          show: isCouncilMemberUser,
+          isMatch: (p: string) => p === "/council/scoring" || (p.startsWith("/councils/") && !p.startsWith("/faculty/") && !p.startsWith("/university/")),
         },
         {
-          label: "Quản lý Đợt sáng kiến",
+          label: "Kết quả đánh giá",
+          to: "/council/evaluations",
+          icon: Award,
+          show: isCouncilMemberUser,
+          isMatch: (p: string) => p === "/council/evaluations",
+        },
+      ].filter((i) => i.show),
+    },
+    // 3. Quản trị viên khoa: Danh sách sáng kiến, Quản lý hội đồng Khoa (Danh sách, Thành lập, Kết quả)
+    {
+      label: "Quản trị viên Khoa",
+      items: [
+        {
+          label: "Danh sách sáng kiến",
+          to: "/faculty/innovations",
+          icon: FileSpreadsheet,
+          show: isFacultyAdminUser,
+          isMatch: (p: string) => p === "/faculty/innovations",
+        },
+        {
+          label: "Hội đồng Khoa",
+          icon: Gavel,
+          show: isFacultyAdminUser,
+          children: [
+            {
+              label: "Danh sách hội đồng",
+              to: "/faculty/councils",
+              icon: ListOrdered,
+              isMatch: (p: string, s: string) =>
+                p === "/faculty/councils" && (!s || (!s.includes("action=create") && !s.includes("tab=results"))),
+            },
+            {
+              label: "Thành lập hội đồng",
+              to: "/faculty/councils?action=create",
+              icon: PlusCircle,
+              isMatch: (p: string, s: string) =>
+                p === "/faculty/councils" && s.includes("action=create"),
+            },
+            {
+              label: "Kết quả hội đồng",
+              to: "/faculty/councils?tab=results",
+              icon: BarChart3,
+              isMatch: (p: string, s: string) =>
+                p === "/faculty/councils" && s.includes("tab=results"),
+            },
+          ],
+        },
+      ].filter((i) => i.show),
+    },
+    // 4. Quản trị viên QLKH & HTQT: Danh sách sáng kiến, Quản lý đợt sáng kiến, Hội đồng Trường
+    {
+      label: "Quản trị viên QLKH & HTQT",
+      items: [
+        {
+          label: "Danh sách sáng kiến",
+          to: "/admin/innovations",
+          icon: Files,
+          show: isUniversityAdminUser,
+          isMatch: (p: string) => p === "/admin/innovations",
+        },
+        {
+          label: "Quản lý đợt sáng kiến",
           icon: CalendarRange,
-          show: true,
+          show: isUniversityAdminUser,
           children: [
             {
               label: "Tổng quan",
@@ -257,7 +508,7 @@ export function Sidebar({ isOpen = true, onClose, className, isDesktopCollapsed 
                 p === "/innovation-rounds/list" || (p === "/innovation-rounds" && s.includes("tab=list")),
             },
             {
-              label: "Tạo đợt sáng kiến",
+              label: "Tạo đợt mới",
               to: "/innovation-rounds?tab=create",
               icon: PlusCircle,
               isMatch: (p: string, s: string) =>
@@ -272,35 +523,82 @@ export function Sidebar({ isOpen = true, onClose, className, isDesktopCollapsed 
             },
           ],
         },
-      ].filter((i) => i.show),
-    },
-    {
-      label: "Hội đồng",
-      items: [
         {
-          label: canManageCouncils(user) ? "Quản lý Hội đồng" : "Chấm điểm",
-          to: "/councils",
-          icon: canManageCouncils(user) ? Shield : Star,
-          show: canManageCouncils(user) || canScore(user),
+          label: "Hội đồng Trường",
+          icon: Landmark,
+          show: isUniversityAdminUser,
+          children: [
+            {
+              label: "Danh sách hội đồng",
+              to: "/university/councils",
+              icon: ListOrdered,
+              isMatch: (p: string, s: string) =>
+                p === "/university/councils" && (!s || (!s.includes("action=create") && !s.includes("tab=results"))),
+            },
+            {
+              label: "Thành lập hội đồng",
+              to: "/university/councils?action=create",
+              icon: PlusCircle,
+              isMatch: (p: string, s: string) =>
+                p === "/university/councils" && s.includes("action=create"),
+            },
+            {
+              label: "Kết quả hội đồng",
+              to: "/university/councils?tab=results",
+              icon: BarChart3,
+              isMatch: (p: string, s: string) =>
+                p === "/university/councils" && s.includes("tab=results"),
+            },
+          ],
         },
       ].filter((i) => i.show),
     },
+    // 5. Quản trị hệ thống: Quản lý người dùng, Quản lý đơn vị, Cấu hình hệ thống (Backup restore)
     {
-      label: "Quản trị",
+      label: "Quản trị Hệ thống",
       items: [
         {
-          label: "Quản lý Người dùng",
+          label: "Quản lý người dùng",
           to: "/users",
           icon: Users,
-          show: canManageUsers(user),
+          show: isSystemAdminUser,
+          isMatch: (p: string) => p === "/users",
         },
         {
-          label: "Phòng / Khoa",
+          label: "Quản lý đơn vị (Khoa)",
           to: "/departments",
           icon: Building2,
-          show: canManageUsers(user),
+          show: isSystemAdminUser,
+          isMatch: (p: string) => p === "/departments",
+        },
+        {
+          label: "Cấu hình hệ thống (Backup)",
+          to: "/system-backup",
+          icon: Database,
+          show: isSystemAdminUser,
+          isMatch: (p: string) => p === "/system-backup",
         },
       ].filter((i) => i.show),
+    },
+    // 6. Thông tin cá nhân
+    {
+      label: "Thông tin cá nhân",
+      items: [
+        {
+          label: "Hồ sơ cá nhân",
+          to: "/profile",
+          icon: UserCircle,
+          show: true,
+          isMatch: (p: string) => p === "/profile",
+        },
+        {
+          label: "Đổi mật khẩu",
+          to: "/change-password",
+          icon: KeyRound,
+          show: true,
+          isMatch: (p: string) => p === "/change-password",
+        },
+      ],
     },
   ].filter((g) => g.items.length > 0);
 
@@ -309,7 +607,7 @@ export function Sidebar({ isOpen = true, onClose, className, isDesktopCollapsed 
       {/* Mobile overlay */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-20 bg-black/30 backdrop-blur-sm md:hidden"
+          className="fixed inset-0 z-20 bg-black/30 backdrop-blur-sm md:hidden animate-in fade-in duration-300"
           onClick={onClose}
           aria-hidden="true"
         />
@@ -321,83 +619,158 @@ export function Sidebar({ isOpen = true, onClose, className, isDesktopCollapsed 
         aria-label="Navigation sidebar"
         className={cn(
           "fixed inset-y-0 left-0 z-30 flex flex-col",
-          "bg-white border-r border-gray-200",
-          "transition-[width,opacity] duration-200 ease-in-out md:overflow-hidden",
+          "bg-white border-r border-slate-200",
+          "transition-[width,transform] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] will-change-[width,transform] transform-gpu",
           isOpen ? "translate-x-0 w-64" : "-translate-x-full w-64",
           "md:static md:translate-x-0 md:z-auto",
-          isDesktopCollapsed ? "md:w-0 md:border-r-0 md:opacity-0 pointer-events-none" : "md:w-64 md:opacity-100",
+          isDesktopCollapsed
+            ? "md:w-[72px] md:opacity-100"
+            : "md:w-64 md:opacity-100",
           className
         )}
       >
-        {/* Fixed-width inner container prevents reflow and visual bleeding during transition */}
-        <div className="w-64 h-full flex flex-col shrink-0">
+        <div className="w-full h-full flex flex-col min-h-0 overflow-hidden">
           {/* Logo block */}
-          <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
-          <img
-            src={iuhLogo}
-            alt="Industrial University of Ho Chi Minh City"
-            className="h-12 w-auto object-contain"
-          />
-          <button
-            type="button"
-            aria-label="Đóng menu"
-            onClick={onClose}
-            className="flex h-7 w-7 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-gray-600 md:hidden"
+          <div
+            className={cn(
+              "flex items-center border-b border-slate-100 transition-all duration-200 shrink-0",
+              isDesktopCollapsed ? "h-16 justify-center px-2" : "h-16 justify-between px-5"
+            )}
           >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+            {isDesktopCollapsed ? (
+              <img
+                src={iuhLogoMini}
+                alt="IUH Emblem"
+                className="h-9 w-9 object-contain shrink-0"
+                title="Đại học Công nghiệp TP.HCM"
+              />
+            ) : (
+              <img
+                src={iuhLogo}
+                alt="Industrial University of Ho Chi Minh City"
+                className="h-10 w-auto object-contain"
+              />
+            )}
 
-        {/* Role indicator */}
-        {roleNames && (
-          <div className="border-b border-gray-100 px-5 py-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#21409A]/10 px-2.5 py-1 text-xs font-medium text-[#21409A]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#21409A]" />
-              {roleNames}
-            </span>
+            {/* Mobile close button */}
+            <button
+              type="button"
+              aria-label="Đóng menu"
+              onClick={onClose}
+              className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-600 md:hidden"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
-        )}
 
-        {/* Navigation groups */}
-        <nav className="flex flex-1 flex-col gap-4 overflow-y-auto px-3 py-4">
-          {navGroups.map((group, gi) => (
-            <div key={gi} className="space-y-1">
-              {group.label && (
-                <p className="px-4 py-1 text-[10px] font-semibold uppercase tracking-widest text-gray-400">
-                  {group.label}
-                </p>
-              )}
-              {group.items.map((item) =>
-                item.children && item.children.length > 0 ? (
-                  <NavDropdownItem
-                    key={item.label}
-                    label={item.label}
-                    icon={item.icon}
-                    children={item.children}
-                    onItemClick={onClose}
-                  />
-                ) : (
-                  <NavItemLink key={(item.to || "") + item.label} {...item} onItemClick={onClose} />
-                )
-              )}
+          {/* Role indicator (only in expanded mode) */}
+          {!isDesktopCollapsed && roleNames && (
+            <div className="border-b border-slate-100 px-5 py-2.5 shrink-0 overflow-hidden">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#21409A]/10 px-2.5 py-1 text-xs font-medium text-[#21409A] max-w-full truncate whitespace-nowrap select-none">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#21409A] shrink-0" />
+                <span className="truncate">{roleNames}</span>
+              </span>
             </div>
-          ))}
-        </nav>
+          )}
 
-        {/* Footer */}
-        <div className="border-t border-gray-100 px-3 py-4">
-          <button
-            type="button"
-            id="nav-help"
-            className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium text-gray-400 transition-colors hover:bg-gray-50 hover:text-[#21409A]"
-          >
-            <HelpCircle className="h-[18px] w-[18px] shrink-0" />
-            Hướng dẫn sử dụng
-          </button>
-          <p className="mt-2 text-center text-[10px] text-gray-300">
-            © {new Date().getFullYear()} Đại học Công nghiệp TP.HCM
-          </p>
-        </div>
+          {/* Navigation items scrollable list - no native scrollbar to eliminate jank */}
+          <nav className={cn(
+            "flex flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden no-scrollbar py-3 scroll-smooth",
+            isDesktopCollapsed ? "px-2" : "px-3"
+          )}>
+            {navGroups.map((group, gi) => (
+              <div key={gi} className="space-y-1">
+                {/* Group label or divider */}
+                {group.label && (
+                  isDesktopCollapsed ? (
+                    gi > 0 && <div className="my-2 border-t border-slate-200/80 mx-2" />
+                  ) : (
+                    <p className="px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 truncate whitespace-nowrap select-none">
+                      {group.label}
+                    </p>
+                  )
+                )}
+
+                {/* Items in group */}
+                {group.items.map((item) =>
+                  item.children && item.children.length > 0 ? (
+                    <NavDropdownItem
+                      key={item.label}
+                      label={item.label}
+                      icon={item.icon}
+                      children={item.children}
+                      onItemClick={onClose}
+                      isCollapsed={isDesktopCollapsed}
+                    />
+                  ) : (
+                    <NavItemLink
+                      key={(item.to || "") + item.label}
+                      {...item}
+                      onItemClick={onClose}
+                      isCollapsed={isDesktopCollapsed}
+                    />
+                  )
+                )}
+              </div>
+            ))}
+          </nav>
+
+          {/* Footer with Toggle & Help */}
+          <div className="border-t border-slate-100 p-2 shrink-0">
+            {/* Desktop Collapse / Expand Toggle Button */}
+            {onToggleDesktop && (
+              <button
+                type="button"
+                onClick={onToggleDesktop}
+                aria-label={isDesktopCollapsed ? "Mở rộng menu" : "Thu gọn menu"}
+                title={isDesktopCollapsed ? "Mở rộng menu" : "Thu gọn menu"}
+                className={cn(
+                  "hidden md:flex w-full items-center rounded-xl p-2.5 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-[#21409A] transition-colors cursor-pointer",
+                  isDesktopCollapsed ? "justify-center" : "gap-3"
+                )}
+              >
+                {/* {isDesktopCollapsed ? (
+                  <ChevronsRight className="h-5 w-5 text-slate-500 hover:text-[#21409A] transition-colors" />
+                ) : (
+                  <>
+                    <ChevronsLeft className="h-[18px] w-[18px] text-slate-400" />
+                    <span>Thu gọn thanh bên</span>
+                  </>
+                )} */}
+              </button>
+            )}
+
+            {/* Help link */}
+            {!isDesktopCollapsed ? (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  id="nav-help"
+                  className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-400 transition-colors hover:bg-slate-50 hover:text-[#21409A]"
+                >
+                  <HelpCircle className="h-[18px] w-[18px] shrink-0" />
+                  <span>Hướng dẫn sử dụng</span>
+                </button>
+                <p className="mt-1 text-center text-[10px] text-slate-300">
+                  © {new Date().getFullYear()} ĐH Công nghiệp TP.HCM
+                </p>
+              </div>
+            ) : (
+              <div className="flex justify-center pt-1 group relative">
+                <button
+                  type="button"
+                  aria-label="Hướng dẫn sử dụng"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-[#21409A] transition-colors"
+                >
+                  <HelpCircle className="h-5 w-5" />
+                </button>
+                <div className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 z-50 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-[opacity,transform] duration-150 ease-out rounded-md bg-slate-900 px-2.5 py-1 text-xs font-medium text-white shadow-md whitespace-nowrap select-none">
+                  <span className="absolute -left-1 top-1/2 -translate-y-1/2 border-4 border-transparent border-r-slate-900" />
+                  Hướng dẫn sử dụng
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </aside>
     </>

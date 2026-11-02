@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import {
   Loader2,
   FileText,
-  Sparkles,
+  FileDown,
   Tag,
 } from "lucide-react";
 import { TemplateTestFormDialog } from "./TemplateTestFormDialog";
@@ -245,11 +245,11 @@ export function TemplatePreviewDialog({
                     navigate(`/templates/${templateId}/test-form`);
                   }}
                   disabled={runFields.length === 0}
-                  className="bg-[#21409A] hover:bg-[#21409A]/90 text-white font-semibold text-xs h-8 gap-1.5 shadow-sm whitespace-nowrap cursor-pointer"
-                  title="Mở form nhập liệu toàn trang rộng rãi để tạo tài liệu Word / PDF từ biểu mẫu này"
+                  className="bg-[#21409A] hover:bg-[#1b347d] text-white font-medium text-xs h-8 gap-1.5 shadow-2xs whitespace-nowrap shrink-0 cursor-pointer"
+                  title="Mở form thử nghiệm điền dữ liệu"
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" />
-                  Thử điền form & Xuất file
+                  <FileDown className="h-3.5 w-3.5 shrink-0" />
+                  Điền & Xuất biểu mẫu
                 </Button>
               </div>
             </div>

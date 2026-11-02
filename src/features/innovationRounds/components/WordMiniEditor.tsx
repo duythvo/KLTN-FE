@@ -11,7 +11,7 @@ import {
   Heading1,
   Heading2,
   RemoveFormatting,
-  Sparkles,
+  FileText,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -168,9 +168,9 @@ export function WordMiniEditor({
             variant="outline"
             size="sm"
             onClick={onSuggest}
-            className="h-8 gap-1.5 border-blue-200 bg-blue-50/70 text-xs font-medium text-[#21409A] hover:bg-blue-100 hover:text-blue-900 transition-all"
+            className="h-8 gap-1.5 border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-all whitespace-nowrap shrink-0 shadow-2xs"
           >
-            <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+            <FileText className="h-3.5 w-3.5 text-slate-500" />
             {suggestLabel}
           </Button>
         )}

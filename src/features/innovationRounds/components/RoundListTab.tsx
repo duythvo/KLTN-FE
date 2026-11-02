@@ -347,7 +347,7 @@ export function RoundListTab({
                             variant="ghost"
                             size="sm"
                             onClick={() => onViewDetail(round.id)}
-                            className="h-8 gap-1 text-xs text-[#21409A] hover:bg-[#21409A]/10 font-medium"
+                            className="h-8 gap-1 text-xs text-[#21409A] hover:bg-[#21409A]/10 font-medium whitespace-nowrap shrink-0"
                             title="Xem tổng quan đợt"
                           >
                             <Eye className="h-3.5 w-3.5" />
@@ -359,7 +359,7 @@ export function RoundListTab({
                             variant="ghost"
                             size="sm"
                             onClick={() => onConfigureTemplates(round.id)}
-                            className="h-8 gap-1 text-xs text-indigo-700 hover:bg-indigo-50 font-medium"
+                            className="h-8 gap-1 text-xs text-indigo-700 hover:bg-indigo-50 font-medium whitespace-nowrap shrink-0"
                             title="Cấu hình biểu mẫu cho đợt này"
                           >
                             <FileSpreadsheet className="h-3.5 w-3.5" />

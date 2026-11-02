@@ -275,3 +275,41 @@ export function useMakeCouncilDecision(councilId: string, innovationId: string) 
     },
   });
 }
+
+/** 8. Add member to council */
+export function useAddCouncilMember(councilId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { userId: string; role: string }) =>
+      councilApi.addMember(councilId, body),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: councilKeys.detail(councilId) });
+      qc.invalidateQueries({ queryKey: councilKeys.all });
+    },
+  });
+}
+
+/** 9. Remove member from council */
+export function useRemoveCouncilMember(councilId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) => councilApi.removeMember(councilId, userId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: councilKeys.detail(councilId) });
+      qc.invalidateQueries({ queryKey: councilKeys.all });
+    },
+  });
+}
+
+/** 10. Get detailed scores for one innovation in a council */
+export function useCouncilInnovationScores(councilId: string, innovationId: string) {
+  return useQuery({
+    queryKey: ["council-innovation-scores", councilId, innovationId],
+    queryFn: async () => {
+      const res = await councilApi.getInnovationScores(councilId, innovationId);
+      return res.data.result;
+    },
+    enabled: !!councilId && !!innovationId,
+  });
+}
+

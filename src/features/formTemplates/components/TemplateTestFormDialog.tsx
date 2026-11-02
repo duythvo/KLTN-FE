@@ -19,14 +19,13 @@ import { useNavigate } from "react-router-dom";
 import {
   FileText,
   FileDown,
-  Sparkles,
   Loader2,
   CheckCircle,
+  Check,
   Hash,
   Calendar,
   Type,
-  Table as TableIcon,
-  PenTool,
+  Image as ImageIcon,
   RotateCcw,
   Plus,
   Trash2,
@@ -34,8 +33,9 @@ import {
   Upload,
   ExternalLink,
 } from "lucide-react";
-import { toast } from "sonner";
+import { generateSampleSignatureBlob } from "@/features/formTemplates/utils/signatureUtils";
 import type { TemplateFieldResponse } from "@/services/templateField.types";
+import { toast } from "sonner";
 
 // ── Interactive Multi-Row Table Input Component with Excel Download & Import ─────────────
 
@@ -201,17 +201,17 @@ function MultiRowTableInput({ tableGroup, rows, onChange }: MultiRowTableInputPr
   };
 
   return (
-    <div className="rounded-xl border border-purple-200 bg-purple-50/30 p-3.5 space-y-3">
+    <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2.5 shadow-2xs">
       {/* Table Action Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-purple-200/80 pb-2.5">
-        <div className="text-xs font-bold text-purple-900 flex items-center gap-1.5">
-          <TableIcon className="h-4 w-4 text-purple-600" />
-          <span>
-            {tableGroup.tableName} ({currentRows.length} dòng × {columns.length} cột)
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+        <div className="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
+          <span>{tableGroup.tableName}</span>
+          <span className="text-[11px] font-normal text-slate-500">
+            ({currentRows.length} dòng × {columns.length} cột)
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0 flex-nowrap">
           <input
             ref={fileInputRef}
             type="file"
@@ -224,10 +224,10 @@ function MultiRowTableInput({ tableGroup, rows, onChange }: MultiRowTableInputPr
             variant="outline"
             size="sm"
             onClick={handleDownloadExcelTemplate}
-            className="h-7 text-[11px] font-semibold text-purple-800 bg-white border-purple-200 hover:bg-purple-100/80 gap-1 cursor-pointer shadow-2xs"
+            className="h-7 text-xs font-medium text-slate-700 bg-white border-slate-200 hover:bg-slate-50 gap-1 cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
             title="Tải file Excel mẫu gồm tiêu đề các cột để nhập liệu"
           >
-            <Download className="h-3 w-3" />
+            <Download className="h-3 w-3 text-slate-500" />
             Tải mẫu Excel
           </Button>
           <Button
@@ -235,43 +235,43 @@ function MultiRowTableInput({ tableGroup, rows, onChange }: MultiRowTableInputPr
             variant="outline"
             size="sm"
             onClick={() => fileInputRef.current?.click()}
-            className="h-7 text-[11px] font-semibold text-emerald-800 bg-emerald-50 border-emerald-300 hover:bg-emerald-100 gap-1 cursor-pointer shadow-2xs"
+            className="h-7 text-xs font-medium text-slate-700 bg-white border-slate-200 hover:bg-slate-50 gap-1 cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
             title="Nhập các dòng dữ liệu trực tiếp từ file Excel"
           >
-            <Upload className="h-3 w-3" />
+            <Upload className="h-3 w-3 text-emerald-600" />
             Nhập từ Excel
           </Button>
         </div>
       </div>
 
       {/* Interactive Table Grid */}
-      <div className="border border-purple-200 rounded-lg overflow-x-auto bg-white shadow-2xs">
+      <div className="border border-slate-200 rounded-lg overflow-x-auto bg-white shadow-2xs">
         <table className="w-full text-xs border-collapse">
           <thead>
-            <tr className="bg-purple-100/70 border-b border-purple-200 text-left font-bold text-purple-950">
-              <th className="p-2 w-10 text-center border-r border-purple-200 text-[11px]">#</th>
+            <tr className="bg-slate-50 border-b border-slate-200 text-left font-semibold text-slate-700">
+              <th className="p-2 w-10 text-center border-r border-slate-200 text-xs font-semibold text-slate-600">#</th>
               {columns.map((col) => (
-                <th key={col.key} className="p-2 border-r border-purple-200 last:border-r-0 min-w-[130px]">
-                  <div className="font-semibold text-gray-900">{col.label}</div>
-                  <div className="font-mono text-[10px] text-purple-700 font-normal">[{col.key}]</div>
+                <th key={col.key} className="p-2 border-r border-slate-200 last:border-r-0 min-w-[130px]">
+                  <div className="font-semibold text-slate-800">{col.label}</div>
+                  <div className="font-mono text-[11px] text-slate-400 font-normal">[{col.key}]</div>
                 </th>
               ))}
-              <th className="p-2 w-10 text-center">Xóa</th>
+              <th className="p-2 w-10 text-center text-xs font-semibold text-slate-600">Xóa</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-purple-100">
+          <tbody className="divide-y divide-slate-100">
             {currentRows.map((row, rIdx) => (
-              <tr key={rIdx} className="hover:bg-purple-50/40 transition-colors">
-                <td className="p-2 text-center font-mono font-bold text-[11px] text-purple-700 bg-purple-50/40 border-r border-purple-100">
+              <tr key={rIdx} className="hover:bg-slate-50/60 transition-colors">
+                <td className="p-2 text-center font-mono font-medium text-xs text-slate-500 bg-slate-50/40 border-r border-slate-200">
                   {rIdx + 1}
                 </td>
                 {columns.map((col) => (
-                  <td key={col.key} className="p-1.5 border-r border-purple-100 last:border-r-0">
+                  <td key={col.key} className="p-1.5 border-r border-slate-100 last:border-r-0">
                     <Input
                       value={row[col.key] || ""}
                       onChange={(e) => handleCellChange(rIdx, col.key, e.target.value)}
                       placeholder={`Nhập ${col.label}...`}
-                      className="h-7.5 text-xs bg-white border-gray-200 focus-visible:ring-purple-400"
+                      className="h-7.5 text-xs bg-white border-slate-200 focus-visible:ring-1 focus-visible:ring-[#21409A] focus-visible:border-[#21409A]"
                     />
                   </td>
                 ))}
@@ -279,7 +279,7 @@ function MultiRowTableInput({ tableGroup, rows, onChange }: MultiRowTableInputPr
                   <button
                     type="button"
                     onClick={() => handleRemoveRow(rIdx)}
-                    className="p-1 rounded text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                    className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                     title="Xóa dòng này"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -292,20 +292,17 @@ function MultiRowTableInput({ tableGroup, rows, onChange }: MultiRowTableInputPr
       </div>
 
       {/* Table Footer Controls */}
-      <div className="flex items-center justify-between pt-1">
+      <div className="flex items-center justify-end pt-0.5">
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="sm"
           onClick={handleAddRow}
-          className="h-7 text-xs font-semibold text-purple-800 bg-white border-purple-300 hover:bg-purple-100 gap-1 shadow-2xs cursor-pointer"
+          className="h-7 text-xs font-medium text-[#21409A] hover:bg-blue-50 gap-1 cursor-pointer whitespace-nowrap shrink-0"
         >
           <Plus className="h-3 w-3" />
           Thêm dòng
         </Button>
-        <span className="text-[10px] text-purple-700">
-          Nhập file Excel sẽ tự động tăng số dòng tương ứng theo số lượng dữ liệu.
-        </span>
       </div>
     </div>
   );
@@ -329,6 +326,8 @@ export function TemplateTestFormDialog({
   const { user } = useAuth();
   const navigate = useNavigate();
   const [formData, setFormData] = useState<Record<string, string>>({});
+  const [imagePreviews, setImagePreviews] = useState<Record<string, string>>({});
+  const [uploadingFieldKey, setUploadingFieldKey] = useState<string | null>(null);
   const [tableRowsMap, setTableRowsMap] = useState<Record<number, Record<string, string>[]>>({});
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedDocxUrl, setGeneratedDocxUrl] = useState<string | null>(null);
@@ -355,6 +354,22 @@ export function TemplateTestFormDialog({
     const tableMap = new Map<number, TemplateFieldResponse[]>();
 
     runFields.forEach((field: TemplateFieldResponse) => {
+      // Biến chữ ký / ảnh luôn là trường độc lập, không bao giờ thuộc nhóm bảng lặp dòng
+      if (field.dataType === "IMAGE") {
+        normal.push(field);
+        return;
+      }
+      let isLayoutField = false;
+      if (field.tableColumns) {
+        try {
+          const cfg = JSON.parse(field.tableColumns);
+          if (cfg.isLayoutTable === true || cfg.isScalar === true) isLayoutField = true;
+        } catch {}
+      }
+      if (isLayoutField) {
+        normal.push(field);
+        return;
+      }
       if (typeof field.tableIndex === "number" && field.tableIndex >= 0) {
         if (!tableMap.has(field.tableIndex)) {
           tableMap.set(field.tableIndex, []);
@@ -442,18 +457,41 @@ export function TemplateTestFormDialog({
           initial[f.fieldKey] = user.personalId;
         } else if (f.dataType === "DATE" || key.includes("ngay")) {
           initial[f.fieldKey] = format(new Date(), "yyyy-MM-dd");
+        } else if (f.dataType === "IMAGE") {
+          if (f.tableColumns) {
+            try {
+              const c = JSON.parse(f.tableColumns);
+              if (c.imageKey || c.imageUrl) {
+                initial[f.fieldKey] = c.imageKey || c.imageUrl;
+              }
+            } catch {}
+          }
         }
       });
       if (Object.keys(initial).length > 0) {
         setFormData(initial);
       }
+      // Also pre-populate image previews from template
+      const initPreviews: Record<string, string> = {};
+      runFields.forEach((f: TemplateFieldResponse) => {
+        if (f.dataType === "IMAGE" && f.tableColumns) {
+          try {
+            const c = JSON.parse(f.tableColumns);
+            if (c.imageUrl) initPreviews[f.fieldKey] = c.imageUrl;
+          } catch {}
+        }
+      });
+      if (Object.keys(initPreviews).length > 0) {
+        setImagePreviews((prev) => ({ ...initPreviews, ...prev }));
+      }
     }
   }, [isOpen, runFields, user]);
 
   // Autofill sample data intelligently based on logged-in user profile, field keys & data types
-  const handleQuickAutofill = () => {
+  const handleQuickAutofill = async () => {
     const sample: Record<string, string> = {};
     const sampleTables: Record<number, Record<string, string>[]> = {};
+    const newPreviews: Record<string, string> = { ...imagePreviews };
 
     // 1. Populate multi-row sample data for each table
     tableGroups.forEach((tg) => {
@@ -467,7 +505,23 @@ export function TemplateTestFormDialog({
     });
     setTableRowsMap((prev) => ({ ...prev, ...sampleTables }));
 
-    // 2. Populate normal fields
+    // 2. Upload sample signature to MinIO once if there are IMAGE fields
+    let uploadedSignatureKey: string | null = null;
+    let uploadedSignatureUrl: string | null = null;
+    const hasImageField = normalFields.some((f) => f.dataType === "IMAGE" || f.fieldKey.toLowerCase().includes("chu_ky"));
+    if (hasImageField) {
+      try {
+        const blob = await generateSampleSignatureBlob(user?.fullName || "TS. Nguyễn Văn A");
+        const file = new File([blob], "chu_ky_mau.png", { type: "image/png" });
+        const res = await formTemplateApi.uploadImage(file);
+        uploadedSignatureKey = res.data?.result?.fileKey || null;
+        uploadedSignatureUrl = res.data?.result?.url || URL.createObjectURL(blob);
+      } catch (e) {
+        console.warn("Failed to upload sample signature to MinIO", e);
+      }
+    }
+
+    // 3. Populate normal fields
     normalFields.forEach((f: TemplateFieldResponse) => {
       const key = f.fieldKey.toLowerCase();
 
@@ -476,11 +530,24 @@ export function TemplateTestFormDialog({
       } else if (f.dataType === "NUMBER" || key.includes("tien") || key.includes("so") || key.includes("nam")) {
         sample[f.fieldKey] = key.includes("nam") ? String(new Date().getFullYear()) : "50000000";
       } else if (f.dataType === "IMAGE" || key.includes("chu_ky") || key.includes("sign")) {
-        // High quality standard digital signature placeholder SVG data URI (3x4 cm ratio)
-        sample[f.fieldKey] =
-          "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='120' viewBox='0 0 240 120'><path d='M20,80 Q50,20 90,60 T160,50 T220,70' fill='none' stroke='%2321409A' stroke-width='4'/><text x='30' y='105' font-family='serif' font-size='14' font-style='italic' fill='%231e3a8a'>" +
-          (user?.fullName || "Nguyễn Văn A") +
-          " (Đã ký điện tử)</text></svg>";
+        let existingKey: string | null = null;
+        let existingUrl: string | null = null;
+        if (f.tableColumns) {
+          try {
+            const c = JSON.parse(f.tableColumns);
+            if (c.imageKey) existingKey = c.imageKey;
+            if (c.imageUrl) existingUrl = c.imageUrl;
+          } catch {}
+        }
+        if (existingKey || existingUrl) {
+          sample[f.fieldKey] = existingKey || existingUrl!;
+          if (existingUrl) newPreviews[f.fieldKey] = existingUrl;
+        } else if (uploadedSignatureKey) {
+          sample[f.fieldKey] = uploadedSignatureKey;
+          if (uploadedSignatureUrl) {
+            newPreviews[f.fieldKey] = uploadedSignatureUrl;
+          }
+        }
       } else if (key.includes("ten") || key.includes("name") || key.includes("tac_gia") || key.includes("giang_vien") || key.includes("chu_nhiem")) {
         sample[f.fieldKey] = user?.fullName || "TS. Nguyễn Văn A";
       } else if (key.includes("khoa") || key.includes("don_vi") || key.includes("phong")) {
@@ -500,6 +567,7 @@ export function TemplateTestFormDialog({
       }
     });
 
+    setImagePreviews(newPreviews);
     setFormData((prev) => ({ ...prev, ...sample }));
     toast.success(`Đã tự động nạp dữ liệu thông minh cho các trường và bảng dữ liệu!`);
   };
@@ -565,7 +633,7 @@ export function TemplateTestFormDialog({
               <FileText className="h-5 w-5 shrink-0 text-[#21409A]" />
               <span className="truncate">Thử nghiệm Form & Xuất tài liệu</span>
             </DialogTitle>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0 flex-nowrap">
               <Button
                 type="button"
                 variant="outline"
@@ -574,10 +642,10 @@ export function TemplateTestFormDialog({
                   onClose();
                   navigate(`/templates/${templateId}/test-form`);
                 }}
-                className="text-xs h-7.5 text-indigo-700 border-indigo-200 hover:bg-indigo-50 font-semibold gap-1 whitespace-nowrap shrink-0 shadow-2xs cursor-pointer"
-                title="Chuyển sang trang toàn màn hình rộng rãi để thao tác dễ dàng hơn"
+                className="text-xs h-7.5 text-slate-700 border-slate-200 hover:bg-slate-50 font-medium gap-1 whitespace-nowrap shrink-0 shadow-2xs cursor-pointer"
+                title="Mở toàn màn hình"
               >
-                <ExternalLink className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
+                <ExternalLink className="h-3.5 w-3.5 text-slate-500 shrink-0" />
                 Mở trang đầy đủ
               </Button>
               <Button
@@ -586,20 +654,15 @@ export function TemplateTestFormDialog({
                 size="sm"
                 onClick={handleQuickAutofill}
                 disabled={runFields.length === 0}
-                className="text-xs h-7.5 text-[#21409A] border-blue-200 hover:bg-blue-50 font-semibold gap-1 whitespace-nowrap shrink-0 shadow-2xs cursor-pointer"
+                className="text-xs h-7.5 text-slate-700 border-slate-200 hover:bg-slate-50 font-medium gap-1 whitespace-nowrap shrink-0 shadow-2xs cursor-pointer"
               >
-                <Sparkles className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-                Nạp dữ liệu mẫu nhanh
+                <FileText className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                Nạp dữ liệu mẫu
               </Button>
             </div>
           </div>
-          <DialogDescription className="text-xs text-gray-500 mt-1">
-            Mẫu: <strong className="text-gray-800">{displayName}</strong> • Form tự động sinh từ {runFields.length} biến đã cấu hình
-            {user?.fullName && (
-              <span className="ml-2 text-teal-700 font-medium">
-                (Đang áp dụng thông tin của {user.fullName})
-              </span>
-            )}
+          <DialogDescription className="text-xs text-slate-500 mt-1">
+            Biểu mẫu: <strong className="text-slate-800">{displayName}</strong>
           </DialogDescription>
         </DialogHeader>
 
@@ -624,16 +687,29 @@ export function TemplateTestFormDialog({
                 const val = formData[field.fieldKey] || "";
 
                 return (
-                  <div key={field.id} className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-2xs space-y-2">
-                    <Label className="text-xs font-bold text-gray-800 flex items-center justify-between flex-wrap gap-1">
-                      <span className="flex items-center gap-1.5">
-                        {field.dataType === "NUMBER" && <Hash className="h-3.5 w-3.5 text-amber-600" />}
-                        {field.dataType === "DATE" && <Calendar className="h-3.5 w-3.5 text-green-600" />}
-                        {field.dataType === "TEXT" && <Type className="h-3.5 w-3.5 text-blue-600" />}
-                        {field.dataType === "IMAGE" && <PenTool className="h-3.5 w-3.5 text-rose-600" />}
-                        {field.label}
+                  <div key={field.id} className="bg-white p-3 rounded-lg border border-slate-200 hover:border-slate-300 transition-all space-y-2">
+                    <Label className="text-xs font-semibold text-slate-800 flex items-center justify-between gap-1.5">
+                      <span className="flex items-center gap-1.5 truncate">
+                        {field.dataType === "NUMBER" && <Hash className="h-3.5 w-3.5 text-amber-600 shrink-0" />}
+                        {field.dataType === "DATE" && <Calendar className="h-3.5 w-3.5 text-emerald-600 shrink-0" />}
+                        {field.dataType === "TEXT" && <Type className="h-3.5 w-3.5 text-blue-600 shrink-0" />}
+                        {field.dataType === "IMAGE" && <ImageIcon className="h-3.5 w-3.5 text-blue-700 shrink-0" />}
+                        <span className="truncate">{field.label}</span>
+                        {field.dataType === "IMAGE" && field.tableColumns && (() => {
+                          try {
+                            const dims = JSON.parse(field.tableColumns);
+                            if (dims.width && dims.height) {
+                              return (
+                                <span className="text-[10px] font-mono text-slate-400 font-normal shrink-0">
+                                  ({dims.width}×{dims.height}px)
+                                </span>
+                              );
+                            }
+                          } catch {}
+                          return null;
+                        })()}
                       </span>
-                      <span className="font-mono text-[10px] text-indigo-700 bg-indigo-50 border border-indigo-100 px-1.5 py-0.2 rounded font-semibold">
+                      <span className="font-mono text-[10px] text-slate-500 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded font-medium shrink-0">
                         [{field.fieldKey}]
                       </span>
                     </Label>
@@ -654,70 +730,168 @@ export function TemplateTestFormDialog({
                         className="bg-white text-xs h-8.5 font-mono"
                       />
                     ) : field.dataType === "IMAGE" ? (
-                      <div className="rounded-lg border border-rose-200 bg-rose-50/40 p-2.5 space-y-2">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="text-gray-600 font-medium">Chữ ký số (tỉ lệ 3×4 cm)</span>
-                          {val ? (
-                            <span className="text-emerald-600 font-semibold text-[11px] flex items-center gap-1">
-                              <CheckCircle className="h-3 w-3" /> Đã nạp chữ ký
+                      <div className="space-y-1.5">
+                        {val ? (
+                          <div className="h-9 px-2 rounded-md border border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              {(() => {
+                                const previewUrl =
+                                  imagePreviews[field.fieldKey] ||
+                                  (val?.startsWith("http") || val?.startsWith("data:") ? val : undefined);
+                                return previewUrl ? (
+                                  <img
+                                    src={previewUrl}
+                                    alt={field.label}
+                                    className="h-7 w-12 object-contain rounded border border-slate-200 bg-white shrink-0 p-0.5"
+                                  />
+                                ) : (
+                                  <ImageIcon className="h-4 w-4 text-emerald-600 shrink-0" />
+                                );
+                              })()}
+                              <div className="min-w-0">
+                                <span className="text-[11px] font-semibold text-emerald-700 flex items-center gap-1">
+                                  <Check className="h-3 w-3 shrink-0" /> Đã chọn ảnh
+                                </span>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={uploadingFieldKey === field.fieldKey}
+                                className="h-6.5 px-2 text-[11px] font-medium text-slate-700 bg-white border-slate-200 hover:bg-slate-50 cursor-pointer shadow-2xs"
+                                onClick={() => {
+                                  const input = document.createElement("input");
+                                  input.type = "file";
+                                  input.accept = "image/*";
+                                  input.onchange = async (e: any) => {
+                                    const file = e.target.files?.[0];
+                                    if (file) {
+                                      setUploadingFieldKey(field.fieldKey);
+                                      const toastId = toast.loading("Đang tải ảnh lên Object Storage (MinIO)...");
+                                      try {
+                                        const res = await formTemplateApi.uploadImage(file);
+                                        const fileKey = res.data?.result?.fileKey;
+                                        const url = res.data?.result?.url;
+                                        if (fileKey) {
+                                          setFormData((prev) => ({ ...prev, [field.fieldKey]: fileKey }));
+                                          setImagePreviews((prev) => ({ ...prev, [field.fieldKey]: url || URL.createObjectURL(file) }));
+                                          toast.success("Đã tải ảnh lên Object Storage thành công!", { id: toastId });
+                                        }
+                                      } catch (err: any) {
+                                        toast.error("Lỗi khi tải ảnh: " + (err?.response?.data?.message || err?.message || "Không thể tải ảnh"), { id: toastId });
+                                      } finally {
+                                        setUploadingFieldKey(null);
+                                      }
+                                    }
+                                  };
+                                  input.click();
+                                }}
+                              >
+                                Đổi
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-6.5 px-1.5 text-[11px] text-red-500 hover:text-red-700 hover:bg-red-50 cursor-pointer"
+                                onClick={() => {
+                                  const next = { ...formData };
+                                  delete next[field.fieldKey];
+                                  setFormData(next);
+                                  const nextPreviews = { ...imagePreviews };
+                                  delete nextPreviews[field.fieldKey];
+                                  setImagePreviews(nextPreviews);
+                                  toast.info("Đã xóa ảnh chữ ký");
+                                }}
+                                title="Xóa ảnh"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="h-9 px-2 rounded-md border border-dashed border-slate-300 bg-slate-50/70 flex items-center justify-between gap-2">
+                            <span className="text-xs text-slate-400 truncate flex items-center gap-1.5">
+                              <ImageIcon className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                              <span>Chưa chọn ảnh</span>
                             </span>
-                          ) : (
-                            <span className="text-amber-600 text-[11px]">Chưa có ảnh</span>
-                          )}
-                        </div>
-                        {val && (
-                          <div className="flex items-center justify-center p-2 bg-white rounded border border-gray-200">
-                            <img
-                              src={val}
-                              alt="Signature Preview"
-                              className="max-h-20 object-contain border border-dashed border-rose-300 p-1 rounded bg-gray-50"
-                            />
+                            <div className="flex items-center gap-1 shrink-0">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={uploadingFieldKey === field.fieldKey}
+                                className="h-6.5 px-2 text-[11px] font-medium text-slate-700 bg-white border-slate-200 hover:bg-slate-50 hover:border-slate-300 cursor-pointer shadow-2xs gap-1"
+                                onClick={() => {
+                                  const input = document.createElement("input");
+                                  input.type = "file";
+                                  input.accept = "image/*";
+                                  input.onchange = async (e: any) => {
+                                    const file = e.target.files?.[0];
+                                    if (file) {
+                                      setUploadingFieldKey(field.fieldKey);
+                                      const toastId = toast.loading("Đang tải ảnh lên Object Storage (MinIO)...");
+                                      try {
+                                        const res = await formTemplateApi.uploadImage(file);
+                                        const fileKey = res.data?.result?.fileKey;
+                                        const url = res.data?.result?.url;
+                                        if (fileKey) {
+                                          setFormData((prev) => ({ ...prev, [field.fieldKey]: fileKey }));
+                                          setImagePreviews((prev) => ({ ...prev, [field.fieldKey]: url || URL.createObjectURL(file) }));
+                                          toast.success("Đã tải ảnh lên Object Storage thành công!", { id: toastId });
+                                        }
+                                      } catch (err: any) {
+                                        toast.error("Lỗi khi tải ảnh: " + (err?.response?.data?.message || err?.message || "Không thể tải ảnh"), { id: toastId });
+                                      } finally {
+                                        setUploadingFieldKey(null);
+                                      }
+                                    }
+                                  };
+                                  input.click();
+                                }}
+                              >
+                                {uploadingFieldKey === field.fieldKey ? (
+                                  <Loader2 className="h-3 w-3 animate-spin text-blue-600" />
+                                ) : (
+                                  <Upload className="h-3 w-3 text-slate-500" />
+                                )}
+                                Tải ảnh
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={uploadingFieldKey === field.fieldKey}
+                                className="h-6.5 px-2 text-[11px] font-medium text-slate-600 hover:text-blue-900 hover:bg-blue-50 cursor-pointer"
+                                onClick={async () => {
+                                  setUploadingFieldKey(field.fieldKey);
+                                  const toastId = toast.loading("Đang tạo và lưu chữ ký mẫu lên Object Storage...");
+                                  try {
+                                    const blob = await generateSampleSignatureBlob(user?.fullName || "Chữ ký mẫu");
+                                    const file = new File([blob], "chu_ky_mau.png", { type: "image/png" });
+                                    const res = await formTemplateApi.uploadImage(file);
+                                    const fileKey = res.data?.result?.fileKey;
+                                    const url = res.data?.result?.url;
+                                    if (fileKey) {
+                                      setFormData((prev) => ({ ...prev, [field.fieldKey]: fileKey }));
+                                      setImagePreviews((prev) => ({ ...prev, [field.fieldKey]: url || URL.createObjectURL(blob) }));
+                                      toast.success("Đã lưu chữ ký mẫu lên Object Storage!", { id: toastId });
+                                    }
+                                  } catch (err: any) {
+                                    toast.error("Lỗi tạo chữ ký: " + (err?.response?.data?.message || err?.message), { id: toastId });
+                                  } finally {
+                                    setUploadingFieldKey(null);
+                                  }
+                                }}
+                                title="Tự sinh chữ ký điện tử mẫu"
+                              >
+                                Ký mẫu
+                              </Button>
+                            </div>
                           </div>
                         )}
-                        <div className="flex items-center gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="text-xs h-7 bg-white border-rose-200 hover:bg-rose-50 text-rose-800 cursor-pointer"
-                            onClick={() => {
-                              const input = document.createElement("input");
-                              input.type = "file";
-                              input.accept = "image/*";
-                              input.onchange = (e: any) => {
-                                const file = e.target.files?.[0];
-                                if (file) {
-                                  const reader = new FileReader();
-                                  reader.onload = (re) => {
-                                    setFormData({ ...formData, [field.fieldKey]: re.target?.result as string });
-                                    toast.success("Đã nạp ảnh chữ ký");
-                                  };
-                                  reader.readAsDataURL(file);
-                                }
-                              };
-                              input.click();
-                            }}
-                          >
-                            Tải ảnh lên
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            className="text-xs h-7 text-gray-500 cursor-pointer"
-                            onClick={() => {
-                              setFormData({
-                                ...formData,
-                                [field.fieldKey]:
-                                  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='120' viewBox='0 0 240 120'><path d='M20,80 Q50,20 90,60 T160,50 T220,70' fill='none' stroke='%2321409A' stroke-width='4'/><text x='30' y='105' font-family='serif' font-size='14' font-style='italic' fill='%231e3a8a'>" +
-                                  (user?.fullName || "Chữ ký mẫu") +
-                                  "</text></svg>",
-                              });
-                            }}
-                          >
-                            Dùng chữ ký mẫu
-                          </Button>
-                        </div>
                       </div>
                     ) : (
                       <Input

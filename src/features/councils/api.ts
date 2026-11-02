@@ -92,4 +92,16 @@ export const councilApi = {
   /** GET /api/councils/{councilId}/results */
   getResults: (councilId: string) =>
     apiClient.get<ApiCouncilResultListResponse>(`/api/councils/${councilId}/results`),
+
+  /** POST /api/councils/{councilId}/members — Thêm thành viên vào hội đồng */
+  addMember: (councilId: string, body: { userId: string; role: string }) =>
+    apiClient.post<ApiCouncilResponse>(`/api/councils/${councilId}/members`, body),
+
+  /** DELETE /api/councils/{councilId}/members/{userId} — Xóa thành viên khỏi hội đồng */
+  removeMember: (councilId: string, userId: string) =>
+    apiClient.delete<ApiCouncilResponse>(`/api/councils/${councilId}/members/${userId}`),
+
+  /** GET /api/councils/{councilId}/innovations/{innovationId}/scores — Danh sách phiếu chấm chi tiết */
+  getInnovationScores: (councilId: string, innovationId: string) =>
+    apiClient.get<any>(`/api/councils/${councilId}/innovations/${innovationId}/scores`),
 };

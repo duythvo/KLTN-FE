@@ -3,7 +3,6 @@ import { format } from "date-fns";
 import {
   CalendarRange,
   CheckCircle2,
-  Sparkles,
   FileText,
   AlertCircle,
   AlertTriangle,
@@ -993,7 +992,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                 ) : isEditMode ? (
                   <Save className="h-3 w-3" />
                 ) : (
-                  <Sparkles className="h-3 w-3" />
+                  <Check className="h-3 w-3" />
                 )}
                 {isEditMode ? "Lưu thay đổi" : "Xuất bản đợt"}
               </Button>
@@ -1101,7 +1100,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
         <Card className="border-gray-200/90 shadow-2xs bg-white">
           <CardContent className="space-y-2 p-4 sm:p-5">
             <div className="flex items-center gap-2 border-b border-gray-100 pb-2.5">
-              <Sparkles className="h-4 w-4 text-[#21409A]" />
+              <Layers className="h-4 w-4 text-[#21409A]" />
               <h3 className="text-sm font-bold text-gray-900">
                 Bước 1: Thiết lập thông tin cơ bản đợt sáng kiến
               </h3>
@@ -2276,7 +2275,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                   ) : isEditMode ? (
                     <Save className="h-3.5 w-3.5" />
                   ) : (
-                    <Sparkles className="h-3.5 w-3.5" />
+                    <Check className="h-3.5 w-3.5" />
                   )}
                   {isEditMode ? "Lưu thay đổi đợt sáng kiến" : "Tạo & Xuất bản đợt sáng kiến"}
                 </Button>
