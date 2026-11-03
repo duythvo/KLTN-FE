@@ -35,6 +35,14 @@ const UniversityCouncilsPage   = lazy(() => import("@/pages/UniversityCouncilsPa
 const CouncilScoringPage       = lazy(() => import("@/pages/CouncilScoringPage"));
 const CouncilEvaluationsPage   = lazy(() => import("@/pages/CouncilEvaluationsPage"));
 
+// Evaluation & Emulation (EES) feature pages
+const EvaluationPeriodsPage          = lazy(() => import("@/pages/EvaluationPeriodsPage"));
+const MonthlyRatingsImportPage       = lazy(() => import("@/pages/MonthlyRatingsImportPage"));
+const MyEligibilityPage              = lazy(() => import("@/pages/MyEligibilityPage"));
+const PersonalEvaluationDossierPage  = lazy(() => import("@/pages/PersonalEvaluationDossierPage"));
+const ProxyEvaluationPage            = lazy(() => import("@/pages/ProxyEvaluationPage"));
+const PartyCellReviewPage            = lazy(() => import("@/pages/PartyCellReviewPage"));
+
 // ─── Fallback spinner shown while a lazy chunk loads ─────────────────────────
 
 function PageSpinner() {
@@ -87,6 +95,14 @@ function App() {
               {/* University Admin Specific */}
               <Route path="/admin/innovations" element={<AllInnovationsPage />} />
               <Route path="/university/councils" element={<UniversityCouncilsPage />} />
+
+              {/* Evaluation & Emulation (EES Phase 1 & 2) */}
+              <Route path="/admin/evaluation-periods" element={<EvaluationPeriodsPage />} />
+              <Route path="/admin/monthly-ratings" element={<MonthlyRatingsImportPage />} />
+              <Route path="/evaluation/my-eligibility" element={<MyEligibilityPage />} />
+              <Route path="/evaluation/my-dossier" element={<PersonalEvaluationDossierPage />} />
+              <Route path="/unit/proxy-evaluation" element={<ProxyEvaluationPage />} />
+              <Route path="/party/evaluation-reviews" element={<PartyCellReviewPage />} />
 
               {/* Councils (General / Legacy) */}
               <Route path="/councils" element={<CouncilsPage />} />

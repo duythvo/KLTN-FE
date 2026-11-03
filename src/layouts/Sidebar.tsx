@@ -7,6 +7,9 @@ import {
   ClipboardCheck,
   Award,
   FileSpreadsheet,
+  FileText,
+  UserCheck,
+  ShieldCheck,
   Gavel,
   ListOrdered,
   BarChart3,
@@ -385,6 +388,8 @@ export function Sidebar({
   const isCouncilMemberUser = canScore(user) || isCouncilMember(user) || isSuperUser;
   const isStaffUser = canCreateInnovation(user) || isStaff(user) || isSuperUser;
   const isSystemAdminUser = isAdmin(user) || isSuperUser;
+  const isFacultySecretaryUser = isFacultyAdminUser || user?.roles?.some(r => r.name === "THU_KY" || r.name === "QUAN_TRI_VIEN_KHOA");
+  const isPartyCellReviewer = isSuperUser || user?.roles?.some(r => r.name === "BI_THU_CHI_BO" || r.name === "CHI_UY_VIEN" || r.name === "TRUONG_KHOA" || r.name === "ADMIN");
 
   // Build nav groups based on user roles (Additive RBAC)
   const navGroups: NavGroup[] = [
@@ -553,7 +558,55 @@ export function Sidebar({
         },
       ].filter((i) => i.show),
     },
-    // 5. Quản trị hệ thống: Quản lý người dùng, Quản lý đơn vị, Cấu hình hệ thống (Backup restore)
+    // 5. Thi đua - Khen thưởng (IUH-EES)
+    {
+      label: "Thi đua - Khen thưởng (EES)",
+      items: [
+        {
+          label: "Kê khai Mẫu 02/06",
+          to: "/evaluation/my-dossier",
+          icon: FileText,
+          show: isStaffUser || isSuperUser,
+          isMatch: (p: string) => p === "/evaluation/my-dossier",
+        },
+        {
+          label: "Điều kiện thi đua của tôi",
+          to: "/evaluation/my-eligibility",
+          icon: Award,
+          show: isStaffUser || isSuperUser,
+          isMatch: (p: string) => p === "/evaluation/my-eligibility",
+        },
+        {
+          label: "Nhập hộ đơn vị (Mẫu 02/06)",
+          to: "/unit/proxy-evaluation",
+          icon: UserCheck,
+          show: isFacultyAdminUser || isFacultySecretaryUser || isSuperUser,
+          isMatch: (p: string) => p === "/unit/proxy-evaluation",
+        },
+        {
+          label: "Nhận xét Chi bộ Đảng",
+          to: "/party/evaluation-reviews",
+          icon: ShieldCheck,
+          show: isPartyCellReviewer || isSuperUser,
+          isMatch: (p: string) => p === "/party/evaluation-reviews",
+        },
+        {
+          label: "Quản lý đợt thi đua",
+          to: "/admin/evaluation-periods",
+          icon: CalendarRange,
+          show: isUniversityAdminUser || isSystemAdminUser || isSuperUser,
+          isMatch: (p: string) => p === "/admin/evaluation-periods",
+        },
+        {
+          label: "Nạp điểm tháng (Excel)",
+          to: "/admin/monthly-ratings",
+          icon: FileSpreadsheet,
+          show: isUniversityAdminUser || isSystemAdminUser || isSuperUser,
+          isMatch: (p: string) => p === "/admin/monthly-ratings",
+        },
+      ].filter((i) => i.show),
+    },
+    // 6. Quản trị hệ thống: Quản lý người dùng, Quản lý đơn vị, Cấu hình hệ thống (Backup restore)
     {
       label: "Quản trị Hệ thống",
       items: [
