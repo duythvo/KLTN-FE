@@ -572,7 +572,7 @@ export function Sidebar({
           isMatch: (p: string) => p === "/departments",
         },
         {
-          label: "Cấu hình hệ thống (Backup)",
+          label: "Sao lưu và nhật ký",
           to: "/system-backup",
           icon: Database,
           show: isSystemAdminUser,
