@@ -37,7 +37,8 @@ import {
 } from "@/components/ui/select";
 import { useAuth } from "@/context/AuthContext";
 import { useInnovationRounds } from "@/features/innovationRounds/hooks/useInnovationRounds";
-import { useCreateInnovation, useSubmitInnovation } from "../hooks/useInnovationMutations";
+import { useCreateInnovation, useUpdateInnovation } from "../hooks/useInnovationMutations";
+import { useInnovationOperationWindow } from "@/features/innovationRounds/hooks/useInnovationOperationWindow";
 import { innovationApi } from "../api";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -81,6 +82,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
   );
   const [academicYear, setAcademicYear] = useState("2026 – 2027");
   const [selectedRoundId, setSelectedRoundId] = useState("");
+  const { data: operationWindow, refetch: refreshOperationWindow } = useInnovationOperationWindow(selectedRoundId);
 
   // ── Bottom 4 Tabs States ──
   const [activeTab, setActiveTab] = useState("overview");
@@ -197,7 +199,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
 
   // Mutations
   const { mutate: createInnovation, isPending: isCreating } = useCreateInnovation();
-  const { mutate: submitInnovation, isPending: isSubmitting } = useSubmitInnovation();
+  const { mutate: updateInnovation, isPending: isSubmitting } = useUpdateInnovation(id || "");
 
   // Add co-innovator
   const handleAddCoInnovator = () => {
@@ -224,14 +226,23 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
   };
 
   // Save / Create handler
-  const handleSaveDraft = (andSubmit = false) => {
+  const handleSaveDraft = async (andSubmit = false) => {
     if (!innovationName.trim()) {
       toast.error("Vui lòng nhập tên sáng kiến");
       return;
     }
 
+    if (andSubmit) {
+      const refreshed = await refreshOperationWindow();
+      if (refreshed.isError || !refreshed.data?.submissionAllowed) {
+        toast.error("Đợt được chọn hiện không trong thời gian tiếp nhận sáng kiến.");
+        return;
+      }
+    }
+
     const payload: InnovationCreateRequest = {
       innovationName: innovationName.trim(),
+      innovationRoundId: selectedRoundId || undefined,
       basicText: form1Data.mucDich,
       isScore,
       action: andSubmit ? "SUBMIT" : "DRAFT",
@@ -248,13 +259,12 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
         onError: () => toast.error("Không thể lưu sáng kiến"),
       });
     } else {
-      toast.success(andSubmit ? "Đã nộp sáng kiến lên cấp Khoa!" : "Đã cập nhật bản nháp sáng kiến!");
-      if (andSubmit) {
-        submitInnovation(id!, {
-          onSuccess: () => toast.success("Đã nộp sáng kiến thành công!"),
-          onError: () => toast.error("Nộp sáng kiến thất bại"),
-        });
-      }
+      updateInnovation(payload, {
+        onSuccess: () => {
+          toast.success(andSubmit ? "Đã nộp sáng kiến thành công!" : "Đã cập nhật bản nháp sáng kiến!");
+        },
+        onError: () => toast.error("Không thể lưu sáng kiến. Vui lòng kiểm tra thời gian của đợt."),
+      });
     }
   };
 
@@ -323,7 +333,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
           <Button
             size="sm"
             onClick={() => handleSaveDraft(true)}
-            disabled={isCreating || isSubmitting}
+            disabled={isCreating || isSubmitting || !operationWindow?.submissionAllowed || (!isNew && existingInnovation?.status !== "DRAFT")}
             className="text-xs gap-1.5 bg-[#21409A] hover:bg-[#21409A]/90 text-white font-medium shadow-2xs"
           >
             <Send className="h-3.5 w-3.5" />
@@ -331,6 +341,12 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
           </Button>
         </div>
       </div>
+
+      {selectedRoundId && !operationWindow?.submissionAllowed && (
+        <p role="status" className="rounded-md border border-slate-200 bg-white p-3 text-sm text-slate-700">
+          Đợt được chọn hiện chưa cho phép nộp sáng kiến. Chỉ được nộp trong giai đoạn tiếp nhận; giai đoạn chấm điểm và công bố đã khóa nộp hồ sơ.
+        </p>
+      )}
 
       {/* ══════════════════════════════════════════════════════════════════════ */}
       {/* PHẦN TRÊN: 6 KHUNG THÔNG TIN CƠ BẢN                                   */}
@@ -431,7 +447,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
               <Clock className="h-3.5 w-3.5 text-[#21409A]" />
               5. Đợt sáng kiến
             </span>
-            <Select value={selectedRoundId} onValueChange={setSelectedRoundId}>
+            <Select value={selectedRoundId} onValueChange={setSelectedRoundId} disabled={!!existingInnovation?.innovationRoundResponse?.id}>
               <SelectTrigger className="h-8 text-xs bg-white border-slate-200">
                 <SelectValue placeholder="Chọn đợt" />
               </SelectTrigger>

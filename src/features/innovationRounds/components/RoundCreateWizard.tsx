@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { format } from "date-fns";
 import {
-  CalendarRange,
   CheckCircle2,
   FileText,
   AlertCircle,
@@ -34,6 +33,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { WordMiniEditor } from "./WordMiniEditor";
+import { RoundPhaseEditor, type PhaseItemState } from "./RoundPhaseEditor";
 import {
   useCreateInnovationRound,
   useUpdateInnovationRound,
@@ -199,18 +199,6 @@ const loadDraftFromStorage = () => {
   return null;
 };
 
-interface PhaseItemState {
-  id: string;
-  name: string;
-  phaseType: PhaseType;
-  reviewCouncilLevel: ReviewCouncilLevel;
-  startDate: string;
-  endDate: string;
-  description: string;
-  isDeadline: boolean;
-  allowLateSubmission: boolean;
-}
-
 interface RoundCreateWizardProps {
   editingRoundId?: string;
   onSuccess: (savedRoundId?: string) => void;
@@ -355,7 +343,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
           startDate: p.startDate ? format(new Date(p.startDate), "yyyy-MM-dd") : "",
           endDate: p.endDate ? format(new Date(p.endDate), "yyyy-MM-dd") : "",
           description: p.description || "",
-          isDeadline: p.deadline !== undefined ? !!p.deadline : !!(p as any).isDeadline,
+          isDeadline: p.deadline !== undefined ? !!p.deadline : !!p.isDeadline,
           allowLateSubmission: !!p.allowLateSubmission,
         }))
       );
@@ -570,13 +558,23 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       errors.push("Đợt sáng kiến cần có ít nhất 1 giai đoạn");
       return errors;
     }
+    if (!phases.some(p => p.phaseType === "SUBMISSION")) errors.push("Cần ít nhất một giai đoạn nộp hồ sơ");
+    if (phases.filter(p => p.isDeadline).length > 1) errors.push("Chỉ được đặt một hạn chót ràng buộc");
     const rStart = startDate ? new Date(startDate) : null;
     const rEnd = endDate ? new Date(endDate) : null;
 
     for (let i = 0; i < phases.length; i++) {
       const p = phases[i];
       const prefix = `GĐ ${i + 1} ("${p.name || "Chưa đặt tên"}")`;
+      if (!p.phaseType) errors.push(`${prefix}: Chưa chọn loại giai đoạn`);
+      if (p.phaseType === "SCORING" && !p.reviewCouncilLevel) errors.push(`${prefix}: Chưa chọn cấp hội đồng`);
+      if ((p.isDeadline || p.allowLateSubmission) && p.phaseType !== "SUBMISSION") errors.push(`${prefix}: Deadline và nộp quá hạn chỉ áp dụng cho nộp hồ sơ`);
+      if (p.isDeadline && p.allowLateSubmission) errors.push(`${prefix}: Hạn chót ràng buộc không cho phép nộp quá hạn`);
       if (!p.name.trim()) errors.push(`${prefix}: Chưa nhập tên giai đoạn`);
+      const stageOrder = { SUBMISSION: 0, SCORING: 1, ANNOUNCEMENT: 2 };
+      if (i > 0 && stageOrder[p.phaseType] < stageOrder[phases[i - 1].phaseType]) {
+        errors.push(`${prefix}: Thứ tự phải là nộp hồ sơ, chấm điểm, sau đó công bố`);
+      }
       if (!p.startDate) errors.push(`${prefix}: Chưa chọn ngày bắt đầu`);
       if (!p.endDate) errors.push(`${prefix}: Chưa chọn ngày kết thúc`);
       if (p.startDate && p.endDate) {
@@ -591,8 +589,8 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
         }
       }
       if (i > 0 && p.startDate && phases[i - 1].endDate) {
-        if (p.startDate < phases[i - 1].endDate) {
-          errors.push(`${prefix}: Ngày bắt đầu trước ngày kết thúc của GĐ ${i}`);
+        if (p.startDate <= phases[i - 1].endDate) {
+          errors.push(`${prefix}: Ngày bắt đầu phải sau ngày kết thúc của GĐ ${i}`);
         }
       }
     }
@@ -610,57 +608,6 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       ? isStep3Valid
       : true;
 
-  // ── Smart Phase Date Propagation Handlers ──
-  const handlePhaseStartDateChange = (val: string) => {
-    const updated = [...phases];
-    let currEnd = updated[selectedPhaseIndex].endDate;
-    if (currEnd && currEnd < val) {
-      currEnd = val;
-    }
-    updated[selectedPhaseIndex] = {
-      ...updated[selectedPhaseIndex],
-      startDate: val,
-      endDate: currEnd,
-    };
-    setPhases(updated);
-  };
-
-  const handlePhaseEndDateChange = (val: string) => {
-    const updated = [...phases];
-    updated[selectedPhaseIndex] = {
-      ...updated[selectedPhaseIndex],
-      endDate: val,
-    };
-
-    // Smart date propagation: Giai đoạn kế tiếp tự động bắt đầu từ ngày hôm sau!
-    if (val && selectedPhaseIndex + 1 < updated.length) {
-      const nextStart = addDays(val, 1);
-      const nextPhase = updated[selectedPhaseIndex + 1];
-      let nextEnd = nextPhase.endDate;
-
-      if (!nextEnd || nextEnd < nextStart) {
-        nextEnd = addDays(nextStart, 14);
-        if (endDate && nextEnd > endDate) {
-          nextEnd = endDate;
-        }
-      }
-
-      updated[selectedPhaseIndex + 1] = {
-        ...nextPhase,
-        startDate: nextStart,
-        endDate: nextEnd,
-      };
-      toast.info(
-        `Đã tự động đặt ngày bắt đầu Giai đoạn ${selectedPhaseIndex + 2} là ${format(
-          new Date(nextStart),
-          "dd/MM/yyyy"
-        )}.`
-      );
-    }
-
-    setPhases(updated);
-  };
-
   const handleAddPhase = () => {
     const newIndex = phases.length + 1;
     const lastPhase = phases[phases.length - 1];
@@ -670,7 +617,8 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     if (lastPhase?.endDate) {
       newStart = addDays(lastPhase.endDate, 1);
       if (endDate && newStart > endDate) {
-        newStart = endDate;
+        toast.error("Không còn ngày trống trong đợt để thêm giai đoạn. Hãy điều chỉnh thời gian trước.");
+        return;
       }
       newEnd = addDays(newStart, 14);
       if (endDate && newEnd > endDate) {
@@ -750,6 +698,12 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
 
   // ── Submit Round (Either Draft or Open) ──
   const handleSubmitRound = (status: "DRAFT" | "OPEN") => {
+    const errors = [...step1Errors, ...(status === "OPEN" ? step2Errors : []), ...step3Errors];
+    if (errors.length > 0) {
+      toast.error(errors[0]);
+      setCurrentStep(!isStep1Valid ? 1 : status === "OPEN" && !isStep2Valid ? 2 : 3);
+      return;
+    }
     const payload: InnovationRoundCreationRequest = {
       name: effectiveName,
       startDate: startDate || undefined,
@@ -777,7 +731,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       innovationPhaseRequests: phases.map((p, idx) => ({
         name: p.name,
         phaseTypeEnum: p.phaseType,
-        reviewCouncilLevel: p.reviewCouncilLevel,
+        reviewCouncilLevel: p.phaseType === "SCORING" ? p.reviewCouncilLevel : undefined,
         startDate: p.startDate || undefined,
         endDate: p.endDate || undefined,
         description: p.description,
@@ -921,7 +875,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
           </div>
 
           {/* Quick Actions (Draft + Next) */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <Button
               type="button"
               variant="ghost"
@@ -1791,288 +1745,26 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                 </h3>
                 <p className="mt-1 text-xs text-gray-500">
                   Thời gian giai đoạn phải nằm trong khung thời gian của đợt sáng kiến (
-                  {startDate ? format(new Date(startDate), "dd/MM/yyyy") : "?"} —{" "}
+                  {startDate ? format(new Date(startDate), "dd/MM/yyyy") : "?"} đến{" "}
                   {endDate ? format(new Date(endDate), "dd/MM/yyyy") : "?"}).
                 </p>
               </div>
 
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleAddPhase}
-                className="gap-1.5 border-[#21409A]/30 text-[#21409A] font-medium"
-              >
-                <Plus className="h-4 w-4" />
-                Thêm giai đoạn
-              </Button>
             </div>
 
-            {/* 2-Column Split: Left = Phase Stack Cards, Right = Config Form */}
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              {/* Left Column: Vertical cards stack (5 cols) */}
-              <div className="space-y-3 lg:col-span-5">
-                <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-                  Danh sách giai đoạn ({phases.length})
-                </p>
-
-                <div className="space-y-2.5 max-h-[500px] overflow-y-auto pr-1">
-                  {phases.map((p, idx) => {
-                    const isSelected = selectedPhaseIndex === idx;
-
-                    return (
-                      <div
-                        key={p.id || idx}
-                        onClick={() => setSelectedPhaseIndex(idx)}
-                        className={`group relative flex cursor-pointer items-start justify-between gap-3 rounded-xl border p-4 transition-all duration-200 ${
-                          isSelected
-                            ? "border-[#21409A] bg-blue-50/50 shadow-xs ring-1 ring-[#21409A]"
-                            : "border-gray-200 bg-white hover:border-gray-300"
-                        }`}
-                      >
-                        <div className="flex items-start gap-2.5 flex-1 min-w-0">
-                          <span
-                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                              isSelected
-                                ? "bg-[#21409A] text-white"
-                                : "bg-gray-100 text-gray-600"
-                            }`}
-                          >
-                            {idx + 1}
-                          </span>
-                          <div className="flex-1 min-w-0">
-                            <h4
-                              className={`text-sm font-bold truncate ${
-                                isSelected ? "text-[#21409A]" : "text-gray-900"
-                              }`}
-                            >
-                              {p.name}
-                            </h4>
-                            <div className="mt-1 flex items-center gap-1.5 text-xs text-gray-500">
-                              <CalendarRange className="h-3 w-3 shrink-0 text-gray-400" />
-                              <span className="truncate">
-                                {p.startDate
-                                  ? format(new Date(p.startDate), "dd/MM")
-                                  : "?"}{" "}
-                                -{" "}
-                                {p.endDate
-                                  ? format(new Date(p.endDate), "dd/MM/yyyy")
-                                  : "?"}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Delete phase button (allow if > 1 phase) */}
-                        {phases.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              const updated = phases.filter((_, i) => i !== idx);
-                              setPhases(updated);
-                              setSelectedPhaseIndex(Math.max(0, idx - 1));
-                            }}
-                            className="text-gray-300 hover:text-red-600 p-1 transition-colors"
-                            title="Xóa giai đoạn"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Right Column: Edit Current Selected Phase (7 cols) */}
-              <div className="lg:col-span-7 rounded-xl border border-gray-200 bg-gray-50/50 p-5 space-y-4">
-                {phases[selectedPhaseIndex] && (
-                  <>
-                    <div className="flex items-center justify-between border-b border-gray-200 pb-3">
-                      <span className="text-xs font-bold uppercase tracking-wider text-[#21409A]">
-                        Chi tiết giai đoạn {selectedPhaseIndex + 1}
-                      </span>
-                      <Badge variant="outline" className="bg-white">
-                        {phases[selectedPhaseIndex].phaseType}
-                      </Badge>
-                    </div>
-
-                    {/* Tên giai đoạn */}
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold text-gray-800">
-                        Tên giai đoạn <span className="text-red-500">*</span>
-                      </Label>
-                      <Input
-                        value={phases[selectedPhaseIndex].name}
-                        onChange={(e) => {
-                          const updated = [...phases];
-                          updated[selectedPhaseIndex].name = e.target.value;
-                          setPhases(updated);
-                        }}
-                        className="bg-white"
-                      />
-                    </div>
-
-                    {/* Loại giai đoạn & Cấp hội đồng */}
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-gray-800">
-                          Loại giai đoạn <span className="text-red-500">*</span>
-                        </Label>
-                        <Select
-                          value={phases[selectedPhaseIndex].phaseType}
-                          onValueChange={(val: PhaseType) => {
-                            const updated = [...phases];
-                            updated[selectedPhaseIndex].phaseType = val;
-                            setPhases(updated);
-                          }}
-                        >
-                          <SelectTrigger className="bg-white">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="SUBMISSION">Nộp hồ sơ sáng kiến</SelectItem>
-                            <SelectItem value="SCORING">Chấm điểm & Thẩm định</SelectItem>
-                            <SelectItem value="ANNOUNCEMENT">Công bố kết quả</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-gray-800">
-                          Cấp hội đồng
-                        </Label>
-                        <Select
-                          value={phases[selectedPhaseIndex].reviewCouncilLevel}
-                          onValueChange={(val: ReviewCouncilLevel) => {
-                            const updated = [...phases];
-                            updated[selectedPhaseIndex].reviewCouncilLevel = val;
-                            setPhases(updated);
-                          }}
-                        >
-                          <SelectTrigger className="bg-white">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="KHOA">Cấp Khoa/Đơn vị</SelectItem>
-                            <SelectItem value="TRUONG">Cấp Trường</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-
-                    {/* Ngày bắt đầu - kết thúc giai đoạn */}
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between">
-                          <Label className="text-xs font-semibold text-gray-800">
-                            Ngày bắt đầu giai đoạn <span className="text-red-500">*</span>
-                          </Label>
-                          {selectedPhaseIndex > 0 && phases[selectedPhaseIndex - 1]?.endDate && (
-                            <span className="text-[10px] text-blue-600 font-semibold bg-blue-50 px-1.5 py-0.5 rounded">
-                              Tự động sau GĐ {selectedPhaseIndex}
-                            </span>
-                          )}
-                        </div>
-                        <Input
-                          type="date"
-                          value={phases[selectedPhaseIndex].startDate}
-                          min={
-                            selectedPhaseIndex > 0 && phases[selectedPhaseIndex - 1]?.endDate
-                              ? addDays(phases[selectedPhaseIndex - 1].endDate, 1)
-                              : startDate || undefined
-                          }
-                          max={endDate || undefined}
-                          onChange={(e) => handlePhaseStartDateChange(e.target.value)}
-                          className="bg-white"
-                        />
-                        {selectedPhaseIndex > 0 && phases[selectedPhaseIndex - 1]?.endDate && (
-                          <p className="text-[10px] text-gray-500">
-                            Tiếp nối từ ngày {format(new Date(phases[selectedPhaseIndex - 1].endDate), "dd/MM/yyyy")}.
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between">
-                          <Label className="text-xs font-semibold text-gray-800">
-                            Ngày kết thúc giai đoạn <span className="text-red-500">*</span>
-                          </Label>
-                          <span className="text-[10px] text-emerald-600 font-semibold bg-emerald-50 px-1.5 py-0.5 rounded">
-                            Tự động nối GĐ sau
-                          </span>
-                        </div>
-                        <Input
-                          type="date"
-                          value={phases[selectedPhaseIndex].endDate}
-                          min={phases[selectedPhaseIndex].startDate || startDate || undefined}
-                          max={endDate || undefined}
-                          onChange={(e) => handlePhaseEndDateChange(e.target.value)}
-                          className="bg-white"
-                        />
-                        <p className="text-[10px] text-gray-500">
-                          Khi chọn xong, giai đoạn kế tiếp sẽ tự động bắt đầu từ ngày hôm sau.
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Mô tả giai đoạn */}
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold text-gray-800">
-                        Mô tả chi tiết nhiệm vụ
-                      </Label>
-                      <Textarea
-                        rows={3}
-                        value={phases[selectedPhaseIndex].description}
-                        onChange={(e) => {
-                          const updated = [...phases];
-                          updated[selectedPhaseIndex].description = e.target.value;
-                          setPhases(updated);
-                        }}
-                        placeholder="Nhiệm vụ, tài liệu cần nộp hoặc quy định cụ thể của giai đoạn..."
-                        className="bg-white text-xs"
-                      />
-                    </div>
-
-                    {/* Checkboxes: Deadline cho Khoa & Allow Late Submission */}
-                    <div className="space-y-2 pt-2 border-t border-gray-200">
-                      <label className="flex items-center gap-2 text-xs font-medium text-gray-700 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={phases[selectedPhaseIndex].isDeadline}
-                          onChange={(e) => {
-                            const updated = [...phases];
-                            updated[selectedPhaseIndex].isDeadline = e.target.checked;
-                            setPhases(updated);
-                          }}
-                          className="h-4 w-4 rounded border-gray-300 text-[#21409A] focus:ring-[#21409A]"
-                        />
-                        <span>Đặt làm hạn chót (Deadline) nộp hồ sơ cho các khoa/viện</span>
-                      </label>
-
-                      <label className="flex items-center gap-2 text-xs font-medium text-gray-700 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={phases[selectedPhaseIndex].allowLateSubmission}
-                          onChange={(e) => {
-                            const updated = [...phases];
-                            updated[selectedPhaseIndex].allowLateSubmission =
-                              e.target.checked;
-                            setPhases(updated);
-                          }}
-                          className="h-4 w-4 rounded border-gray-300 text-[#21409A] focus:ring-[#21409A]"
-                        />
-                        <span>Cho phép giảng viên nộp hồ sơ quá hạn (Late submission)</span>
-                      </label>
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
+            <RoundPhaseEditor
+              phases={phases}
+              selectedIndex={selectedPhaseIndex}
+              startDate={startDate}
+              endDate={endDate}
+              errors={step3Errors}
+              onSelect={setSelectedPhaseIndex}
+              onChange={setPhases}
+              onAdd={handleAddPhase}
+            />
 
             {/* ── Nút điều hướng gộp trực tiếp vào bên trong Card ── */}
-            <div className="flex items-center justify-between border-t border-gray-100 pt-3.5 mt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-3.5 mt-4">
               <Button
                 type="button"
                 variant="outline"

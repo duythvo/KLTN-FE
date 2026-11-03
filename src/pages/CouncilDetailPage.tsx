@@ -55,6 +55,7 @@ import {
   useRemoveCouncilMember,
 } from "@/features/councils/hooks/useCouncils";
 import { ScoreDialog } from "@/features/councils/components/ScoreDialog";
+import { useInnovationOperationWindow } from "@/features/innovationRounds/hooks/useInnovationOperationWindow";
 import { useUsers } from "@/features/users/hooks/useUsers";
 import { councilApi } from "@/features/councils/api";
 import { format } from "date-fns";
@@ -74,6 +75,9 @@ export default function CouncilDetailPage() {
 
   // Council queries
   const { data: council, isLoading, isError, refetch: refetchCouncil } = useCouncil(id);
+  const { data: operationWindow } = useInnovationOperationWindow(council?.roundId);
+  const scoringAllowed = !!operationWindow && (council?.reviewCouncilLevel === "KHOA"
+    ? operationWindow.khoaScoringAllowed : operationWindow.truongScoringAllowed);
   const {
     data: innovationsData,
     isLoading: isInnovationsLoading,
@@ -672,9 +676,11 @@ export default function CouncilDetailPage() {
                                 <Eye className="mr-1 h-3.5 w-3.5" />
                                 Xem
                               </Button>
-                              {!isCompleted && isCouncilMember(user) && (
+                              {!isCompleted && council.status !== "CANCELLED" && isCouncilMember(user) && (
                                 <Button
                                   size="sm"
+                                  disabled={!scoringAllowed}
+                                  title={scoringAllowed ? "Chấm điểm sáng kiến" : "Chưa đến hoặc đã hết giai đoạn chấm điểm của cấp hội đồng"}
                                   onClick={() =>
                                     setScoreModalState({
                                       open: true,
@@ -1003,6 +1009,8 @@ export default function CouncilDetailPage() {
         open={scoreModalState.open}
         onOpenChange={(open) => setScoreModalState((prev) => ({ ...prev, open }))}
         councilId={id}
+        roundId={council.roundId}
+        reviewCouncilLevel={council.reviewCouncilLevel}
         innovationId={scoreModalState.innovationId}
         innovationName={scoreModalState.innovationName}
         onSuccess={() => {

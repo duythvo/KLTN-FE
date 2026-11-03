@@ -3,10 +3,13 @@ import type {
   ApiInnovationRoundPageResponse,
   ApiInnovationRoundCreationResponse,
   InnovationRoundCreationRequest,
+  InnovationOperationWindow,
 } from "@/services/innovationRound.types";
 import type { ApiResponse } from "@/services/auth.types";
 
 export const innovationRoundApi = {
+  getOperationWindow: (id: string) =>
+    apiClient.get<ApiResponse<InnovationOperationWindow>>(`/api/innovation-rounds/${id}/operation-window`),
   /** GET /api/innovation-rounds — paginated, filtered */
   getAll: (params?: {
     keyword?: string;

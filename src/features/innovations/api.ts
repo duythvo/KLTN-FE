@@ -6,6 +6,7 @@ import type {
   InnovationCreateRequest,
 } from "@/services/innovation.types";
 import type { ApiResponse } from "@/services/auth.types";
+import type { InnovationRoundResponse } from "@/services/innovationRound.types";
 
 export const innovationApi = {
   /** GET /api/innovations — paginated, filtered list (my innovations) */
@@ -60,7 +61,7 @@ export const innovationApi = {
 
   /** GET /api/innovations/check-active-round */
   checkActiveRound: () =>
-    apiClient.get<ApiResponse<unknown>>("/api/innovations/check-active-round"),
+    apiClient.get<ApiResponse<InnovationRoundResponse>>("/api/innovations/check-active-round"),
 
   /** DELETE /api/innovations/{innovationId} */
   delete: (id: string) =>

@@ -14,6 +14,14 @@ export type InnovationRoundStatus =
 export type PhaseType = "SCORING" | "ANNOUNCEMENT" | "SUBMISSION";
 export type ReviewCouncilLevel = "KHOA" | "TRUONG";
 
+export interface InnovationOperationWindow {
+  roundId: string;
+  serverDate: string;
+  submissionAllowed: boolean;
+  khoaScoringAllowed: boolean;
+  truongScoringAllowed: boolean;
+}
+
 // ─── Response shapes ──────────────────────────────────────────────────────────
 
 export interface InnovationRoundResponse {

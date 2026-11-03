@@ -380,6 +380,8 @@ export function CouncilMemberDashboardView() {
         open={scoreModalState.open}
         onOpenChange={(open) => setScoreModalState((prev) => ({ ...prev, open }))}
         councilId={scoreModalState.councilId}
+        roundId={primaryCouncil?.roundId}
+        reviewCouncilLevel={primaryCouncil?.reviewCouncilLevel || "KHOA"}
         innovationId={scoreModalState.innovationId}
         innovationName={scoreModalState.innovationName}
         onSuccess={handleRefresh}

@@ -51,6 +51,7 @@ export interface InnovationFormDataRequest {
 }
 
 export interface InnovationCreateRequest {
+  innovationRoundId?: string;
   /** Required — min 1 char */
   innovationName: string;
   basicText?: string;

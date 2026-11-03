@@ -1,4 +1,6 @@
 import { useState, useMemo } from "react";
+import { innovationRoundApi } from "@/features/innovationRounds/api";
+import { innovationApi } from "../api";
 import { format } from "date-fns";
 import { vi } from "date-fns/locale";
 import {
@@ -122,8 +124,20 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
     });
   }, [rawInnovations, roundFilter, scoreTypeFilter]);
 
-  const handleSubmit = (id: string, e: React.MouseEvent) => {
+  const handleSubmit = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
+    try {
+      const item = innovations.find(innovation => innovation.id === id);
+      const roundId = item?.innovationRoundResponse?.id || (await innovationApi.checkActiveRound()).data.result.id;
+      const window = (await innovationRoundApi.getOperationWindow(roundId)).data.result;
+      if (!window.submissionAllowed) {
+        toast.error("Hiện không trong giai đoạn tiếp nhận sáng kiến của đợt này.");
+        return;
+      }
+    } catch {
+      toast.error("Không thể xác nhận thời gian tiếp nhận sáng kiến. Vui lòng thử lại.");
+      return;
+    }
     submit(id, {
       onSuccess: () => toast.success("Đã nộp sáng kiến thành công"),
       onError: () => toast.error("Nộp sáng kiến thất bại"),
