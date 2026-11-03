@@ -205,6 +205,15 @@ interface RoundCreateWizardProps {
   onCancel: () => void;
 }
 
+const PHASE_ORDER: Record<PhaseType, number> = { SUBMISSION: 0, SCORING: 1, ANNOUNCEMENT: 2 };
+const PHASE_NAMES: Record<PhaseType, string> = {
+  SUBMISSION: "Tiếp nhận hồ sơ sáng kiến", SCORING: "Chấm điểm sáng kiến", ANNOUNCEMENT: "Công bố kết quả",
+};
+const createInitialPhases = (): PhaseItemState[] => (["SUBMISSION", "SCORING", "ANNOUNCEMENT"] as const).map((type, index) => ({
+  id: `phase-${index + 1}`, name: PHASE_NAMES[type], phaseType: type, reviewCouncilLevel: "KHOA",
+  startDate: "", endDate: "", description: "", isDeadline: type === "SUBMISSION", allowLateSubmission: false,
+}));
+
 export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: RoundCreateWizardProps) {
   const isEditMode = !!editingRoundId;
   const initialDraft = useMemo(() => (!isEditMode ? loadDraftFromStorage() : null), [isEditMode]);
@@ -247,23 +256,10 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     () => initialDraft?.criteriaList || DEFAULT_CRITERIA_LIST
   );
 
-  // ── Step 3 Form States: Mặc định chỉ có 1 giai đoạn, người dùng tùy chọn thêm ──
+  // Every round starts with all three required phase types.
   const [phases, setPhases] = useState<PhaseItemState[]>(
     () =>
-      initialDraft?.phases || [
-        {
-          id: "phase-1",
-          name: "Giai đoạn 1: Nộp hồ sơ và đăng ký sáng kiến",
-          phaseType: "SUBMISSION",
-          reviewCouncilLevel: "KHOA",
-          startDate: "",
-          endDate: "",
-          description:
-            "Tác giả hoàn thiện thuyết minh mô tả giải pháp, đính kèm minh chứng và nộp trực tuyến.",
-          isDeadline: true,
-          allowLateSubmission: false,
-        },
-      ]
+      initialDraft?.phases || createInitialPhases()
   );
   const [selectedPhaseIndex, setSelectedPhaseIndex] = useState<number>(0);
 
@@ -458,20 +454,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       setIssuedDate("");
       setContentGuide(REFERENCE_DECISIONS[0].contentGuide);
       setCriteriaList(DEFAULT_CRITERIA_LIST);
-      setPhases([
-        {
-          id: "phase-1",
-          name: "Giai đoạn 1: Nộp hồ sơ và đăng ký sáng kiến",
-          phaseType: "SUBMISSION",
-          reviewCouncilLevel: "KHOA",
-          startDate: "",
-          endDate: "",
-          description:
-            "Tác giả hoàn thiện thuyết minh mô tả giải pháp, đính kèm minh chứng và nộp trực tuyến.",
-          isDeadline: true,
-          allowLateSubmission: false,
-        },
-      ]);
+      setPhases(createInitialPhases());
       setSelectedPhaseIndex(0);
       setCurrentStep(1);
       toast.info("Đã xóa dữ liệu nháp");
@@ -492,8 +475,8 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     if (!academicYear) errors.push("Năm học");
     if (!startDate) errors.push("Ngày bắt đầu đợt");
     if (!endDate) errors.push("Ngày kết thúc đợt");
-    if (startDate && endDate && new Date(endDate) <= new Date(startDate)) {
-      errors.push("Ngày kết thúc đợt phải diễn ra sau ngày bắt đầu");
+    if (startDate && endDate && endDate < addDays(startDate, 2)) {
+      errors.push("Đợt cần ít nhất 3 ngày để bố trí đủ các giai đoạn không chồng ngày");
     }
     return errors;
   }, [customName, roundNumber, academicYear, startDate, endDate]);
@@ -555,10 +538,12 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
   const step3Errors = useMemo(() => {
     const errors: string[] = [];
     if (phases.length === 0) {
-      errors.push("Đợt sáng kiến cần có ít nhất 1 giai đoạn");
+      errors.push("Đợt sáng kiến phải có đủ nộp hồ sơ, chấm điểm và công bố");
       return errors;
     }
-    if (!phases.some(p => p.phaseType === "SUBMISSION")) errors.push("Cần ít nhất một giai đoạn nộp hồ sơ");
+    for (const type of ["SUBMISSION", "SCORING", "ANNOUNCEMENT"] as const) {
+      if (!phases.some(p => p.phaseType === type)) errors.push(`Thiếu giai đoạn bắt buộc: ${PHASE_NAMES[type]}`);
+    }
     if (phases.filter(p => p.isDeadline).length > 1) errors.push("Chỉ được đặt một hạn chót ràng buộc");
     const rStart = startDate ? new Date(startDate) : null;
     const rEnd = endDate ? new Date(endDate) : null;
@@ -571,8 +556,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       if ((p.isDeadline || p.allowLateSubmission) && p.phaseType !== "SUBMISSION") errors.push(`${prefix}: Deadline và nộp quá hạn chỉ áp dụng cho nộp hồ sơ`);
       if (p.isDeadline && p.allowLateSubmission) errors.push(`${prefix}: Hạn chót ràng buộc không cho phép nộp quá hạn`);
       if (!p.name.trim()) errors.push(`${prefix}: Chưa nhập tên giai đoạn`);
-      const stageOrder = { SUBMISSION: 0, SCORING: 1, ANNOUNCEMENT: 2 };
-      if (i > 0 && stageOrder[p.phaseType] < stageOrder[phases[i - 1].phaseType]) {
+      if (i > 0 && PHASE_ORDER[p.phaseType] < PHASE_ORDER[phases[i - 1].phaseType]) {
         errors.push(`${prefix}: Thứ tự phải là nộp hồ sơ, chấm điểm, sau đó công bố`);
       }
       if (!p.startDate) errors.push(`${prefix}: Chưa chọn ngày bắt đầu`);
@@ -609,45 +593,31 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       : true;
 
   const handleAddPhase = () => {
-    const newIndex = phases.length + 1;
-    const lastPhase = phases[phases.length - 1];
-    let newStart = startDate || "";
-    let newEnd = endDate || "";
-
-    if (lastPhase?.endDate) {
-      newStart = addDays(lastPhase.endDate, 1);
-      if (endDate && newStart > endDate) {
-        toast.error("Không còn ngày trống trong đợt để thêm giai đoạn. Hãy điều chỉnh thời gian trước.");
-        return;
-      }
-      newEnd = addDays(newStart, 14);
-      if (endDate && newEnd > endDate) {
-        newEnd = endDate;
-      }
+    const defaultType: PhaseType = (["SUBMISSION", "SCORING", "ANNOUNCEMENT"] as const)
+      .find(type => !phases.some(p => p.phaseType === type)) || "SCORING";
+    const nextIndex = phases.findIndex(p => PHASE_ORDER[p.phaseType] > PHASE_ORDER[defaultType]);
+    const insertAt = nextIndex < 0 ? phases.length : nextIndex;
+    const previousEnd = phases[insertAt - 1]?.endDate;
+    const nextStart = phases[insertAt]?.startDate;
+    const newStart = previousEnd ? addDays(previousEnd, 1) : startDate;
+    const upperBound = nextStart ? addDays(nextStart, -1) : endDate;
+    if (newStart && upperBound && newStart > upperBound) {
+      toast.error("Chưa có ngày trống ở vị trí này. Hãy điều chỉnh thời gian giai đoạn trước và sau.");
+      return;
     }
-
-    const defaultType: PhaseType =
-      newIndex === 2 ? "SCORING" : newIndex === 3 ? "ANNOUNCEMENT" : "SUBMISSION";
-    const defaultNames: Record<number, string> = {
-      2: "Giai đoạn 2: Chấm điểm & Thẩm định sáng kiến",
-      3: "Giai đoạn 3: Họp hội đồng & Công bố quyết định",
-    };
-
-    setPhases([
-      ...phases,
-      {
+    const newPhase: PhaseItemState = {
         id: `phase-${Date.now()}`,
-        name: defaultNames[newIndex] || `Giai đoạn ${newIndex}: Tên giai đoạn mới`,
+        name: PHASE_NAMES[defaultType],
         phaseType: defaultType,
-        reviewCouncilLevel: newIndex === 2 ? "KHOA" : newIndex === 3 ? "TRUONG" : "KHOA",
+        reviewCouncilLevel: phases.some(p => p.phaseType === "SCORING" && p.reviewCouncilLevel === "KHOA") ? "TRUONG" : "KHOA",
         startDate: newStart,
-        endDate: newEnd,
+        endDate: upperBound,
         description: "",
         isDeadline: false,
         allowLateSubmission: false,
-      },
-    ]);
-    setSelectedPhaseIndex(phases.length);
+    };
+    setPhases([...phases.slice(0, insertAt), newPhase, ...phases.slice(insertAt)]);
+    setSelectedPhaseIndex(insertAt);
   };
 
   // ── Step Navigation Handlers ──
@@ -1143,7 +1113,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                 </Label>
                 <Input
                   type="date"
-                  min={startDate ? addDays(startDate, 1) : undefined}
+                  min={startDate ? addDays(startDate, 2) : undefined}
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
                   className="h-9 text-xs bg-white"

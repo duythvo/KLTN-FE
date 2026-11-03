@@ -11,6 +11,9 @@ import { Switch } from "@/components/ui/switch";
 import { useCreateInnovation } from "../hooks/useInnovationMutations";
 import type { InnovationCreateRequest, InnovationCoInnovationRequest } from "@/services/innovation.types";
 import { toast } from "sonner";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useInnovationRounds } from "@/features/innovationRounds/hooks/useInnovationRounds";
+import { useInnovationOperationWindow } from "@/features/innovationRounds/hooks/useInnovationOperationWindow";
 
 interface InnovationFormProps {
   onSuccess?: (id: string) => void;
@@ -19,13 +22,16 @@ interface InnovationFormProps {
 
 export function InnovationForm({ onSuccess, onCancel }: InnovationFormProps) {
   const { mutate: create, isPending } = useCreateInnovation();
+  const { rounds } = useInnovationRounds({ active: true, size: 100 });
   const [coInnovators, setCoInnovators] = useState<InnovationCoInnovationRequest[]>([]);
 
   const { register, handleSubmit, formState: { errors }, watch, setValue } = useForm<InnovationCreateRequest>({
-    defaultValues: { isScore: false },
+    defaultValues: { isScore: false, innovationRoundId: "" },
   });
 
   const isScore = watch("isScore");
+  const roundId = watch("innovationRoundId");
+  const { data: operationWindow, refetch: refreshWindow } = useInnovationOperationWindow(roundId);
 
   const addCoInnovator = () =>
     setCoInnovators((prev) => [
@@ -45,7 +51,16 @@ export function InnovationForm({ onSuccess, onCancel }: InnovationFormProps) {
       prev.map((item, i) => (i === idx ? { ...item, [field]: value } : item))
     );
 
-  const onSubmit = (data: InnovationCreateRequest) => {
+  const onSubmit = async (data: InnovationCreateRequest) => {
+    if (!data.innovationRoundId) {
+      toast.error("Vui lòng chọn đợt sáng kiến.");
+      return;
+    }
+    const refreshed = await refreshWindow();
+    if (refreshed.isError || !refreshed.data?.submissionAllowed) {
+      toast.error("Đợt được chọn không trong thời gian tiếp nhận sáng kiến.");
+      return;
+    }
     const payload: InnovationCreateRequest = {
       ...data,
       formData: data.formData || [],
@@ -72,6 +87,14 @@ export function InnovationForm({ onSuccess, onCancel }: InnovationFormProps) {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="innovation-round">Đợt sáng kiến <span className="text-red-500">*</span></Label>
+            <Select value={roundId} onValueChange={value => setValue("innovationRoundId", value)}>
+              <SelectTrigger id="innovation-round"><SelectValue placeholder="Chọn đợt sáng kiến" /></SelectTrigger>
+              <SelectContent>{rounds.map(round => <SelectItem key={round.id} value={round.id}>{round.name}</SelectItem>)}</SelectContent>
+            </Select>
+            {roundId && !operationWindow?.submissionAllowed && <p role="status" className="text-sm text-slate-600">Đợt này hiện không tiếp nhận sáng kiến.</p>}
+          </div>
           <div className="space-y-1.5">
             <Label htmlFor="innovationName" className="text-sm font-medium">
               Tên sáng kiến <span className="text-red-500">*</span>
@@ -193,7 +216,7 @@ export function InnovationForm({ onSuccess, onCancel }: InnovationFormProps) {
         )}
         <Button
           type="submit"
-          disabled={isPending}
+          disabled={isPending || !operationWindow?.submissionAllowed}
           className="bg-[#21409A] hover:bg-[#21409A]/90 text-white"
         >
           {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

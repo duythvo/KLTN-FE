@@ -232,12 +232,14 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
       return;
     }
 
-    if (andSubmit) {
-      const refreshed = await refreshOperationWindow();
-      if (refreshed.isError || !refreshed.data?.submissionAllowed) {
-        toast.error("Đợt được chọn hiện không trong thời gian tiếp nhận sáng kiến.");
-        return;
-      }
+    if (!selectedRoundId) {
+      toast.error("Vui lòng chọn đợt sáng kiến.");
+      return;
+    }
+    const refreshed = await refreshOperationWindow();
+    if (refreshed.isError || !refreshed.data?.submissionAllowed) {
+      toast.error("Đợt được chọn hiện không trong thời gian tiếp nhận sáng kiến.");
+      return;
     }
 
     const payload: InnovationCreateRequest = {
@@ -324,7 +326,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
             variant="outline"
             size="sm"
             onClick={() => handleSaveDraft(false)}
-            disabled={isCreating}
+            disabled={isCreating || isSubmitting || !operationWindow?.submissionAllowed || (!isNew && existingInnovation?.status !== "DRAFT")}
             className="text-xs gap-1.5 border-slate-300 text-slate-700 hover:bg-slate-50"
           >
             <Save className="h-3.5 w-3.5" />
@@ -344,7 +346,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
 
       {selectedRoundId && !operationWindow?.submissionAllowed && (
         <p role="status" className="rounded-md border border-slate-200 bg-white p-3 text-sm text-slate-700">
-          Đợt được chọn hiện chưa cho phép nộp sáng kiến. Chỉ được nộp trong giai đoạn tiếp nhận; giai đoạn chấm điểm và công bố đã khóa nộp hồ sơ.
+          Đợt được chọn hiện không tiếp nhận hồ sơ. Tạo, lưu và nộp sáng kiến chỉ thực hiện trong thời gian tiếp nhận; giai đoạn chấm điểm và công bố đã khóa chỉnh sửa.
         </p>
       )}
 

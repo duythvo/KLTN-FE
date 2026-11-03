@@ -1,6 +1,5 @@
 import { useState, useMemo } from "react";
 import { innovationRoundApi } from "@/features/innovationRounds/api";
-import { innovationApi } from "../api";
 import { format } from "date-fns";
 import { vi } from "date-fns/locale";
 import {
@@ -116,7 +115,7 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
     return rawInnovations.filter((item) => {
       if (roundFilter !== "ALL") {
         const itemRoundId = item.innovationRoundResponse?.id;
-        if (itemRoundId && itemRoundId !== roundFilter) return false;
+        if (itemRoundId !== roundFilter) return false;
       }
       if (scoreTypeFilter === "SCORE" && !item.isScore) return false;
       if (scoreTypeFilter === "NO_SCORE" && item.isScore) return false;
@@ -128,7 +127,11 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
     e.stopPropagation();
     try {
       const item = innovations.find(innovation => innovation.id === id);
-      const roundId = item?.innovationRoundResponse?.id || (await innovationApi.checkActiveRound()).data.result.id;
+      const roundId = item?.innovationRoundResponse?.id;
+      if (!roundId) {
+        toast.error("Hãy mở hồ sơ và chọn đợt sáng kiến trước khi nộp.");
+        return;
+      }
       const window = (await innovationRoundApi.getOperationWindow(roundId)).data.result;
       if (!window.submissionAllowed) {
         toast.error("Hiện không trong giai đoạn tiếp nhận sáng kiến của đợt này.");

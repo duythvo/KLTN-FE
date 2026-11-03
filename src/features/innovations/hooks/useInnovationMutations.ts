@@ -13,8 +13,9 @@ export function useCreateInnovation() {
 
   return useMutation({
     mutationFn: (body: InnovationCreateRequest) => innovationApi.create(body),
-    onSuccess: () => {
+    onSuccess: (_data, body) => {
       qc.invalidateQueries({ queryKey: innovationKeys.lists() });
+      if (body.action === "SUBMIT") qc.invalidateQueries({ queryKey: innovationKeys.statistics() });
     },
   });
 }
@@ -28,9 +29,11 @@ export function useUpdateInnovation(id: string) {
 
   return useMutation({
     mutationFn: (body: InnovationCreateRequest) => innovationApi.update(id, body),
-    onSuccess: () => {
+    onSuccess: (_data, body) => {
       qc.invalidateQueries({ queryKey: innovationKeys.lists() });
       qc.invalidateQueries({ queryKey: innovationKeys.detail(id) });
+      qc.invalidateQueries({ queryKey: ["innovation-workspace", id] });
+      if (body.action === "SUBMIT") qc.invalidateQueries({ queryKey: innovationKeys.statistics() });
     },
   });
 }
