@@ -36,7 +36,7 @@ export const formTemplateApi = {
     return apiClient.post<ApiFormTemplateUploadResponse>(
       "/api/form-templates/upload",
       formData,
-      { headers: { "Content-Type": "multipart/form-data" } }
+      {}
     );
   },
 
@@ -177,7 +177,7 @@ export const formTemplateApi = {
       "/api/form-templates/upload-image",
       formData,
       {
-        headers: { "Content-Type": "multipart/form-data" },
+        
       }
     );
   },
