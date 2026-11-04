@@ -468,8 +468,20 @@ export default function TemplateTestFormPage() {
           if (cfg.isLayoutTable === true || cfg.isScalar === true) isLayoutField = true;
         } catch {}
       }
-      // Table 0 (administrative header / letterhead) is ALWAYS a layout table for scalar variables like khoa_vien
+      // Table 0 (administrative header / letterhead) or signature tables are ALWAYS layout tables for scalar variables
       if (field.tableIndex === 0) {
+        isLayoutField = true;
+      }
+      const fLabel = (field.label || "").toLowerCase();
+      const fKey = (field.fieldKey || "").toLowerCase();
+      if (
+        fLabel.includes("người báo cáo") || fLabel.includes("trưởng đơn vị") ||
+        fLabel.includes("hiệu trưởng") || fLabel.includes("ban giám hiệu") ||
+        fLabel.includes("thủ trưởng") || fLabel.includes("chủ tịch") ||
+        fLabel.includes("khoa/viện") || fLabel.includes("nơi nhận") ||
+        fKey.includes("truong_don_vi") || fKey.includes("nguoi_bao_cao") ||
+        fKey.includes("hieu_truong") || fKey.includes("khoa_vien")
+      ) {
         isLayoutField = true;
       }
       if (isLayoutField) {

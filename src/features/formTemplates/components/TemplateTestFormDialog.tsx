@@ -366,6 +366,21 @@ export function TemplateTestFormDialog({
           if (cfg.isLayoutTable === true || cfg.isScalar === true) isLayoutField = true;
         } catch {}
       }
+      if (field.tableIndex === 0) {
+        isLayoutField = true;
+      }
+      const fLabel = (field.label || "").toLowerCase();
+      const fKey = (field.fieldKey || "").toLowerCase();
+      if (
+        fLabel.includes("người báo cáo") || fLabel.includes("trưởng đơn vị") ||
+        fLabel.includes("hiệu trưởng") || fLabel.includes("ban giám hiệu") ||
+        fLabel.includes("thủ trưởng") || fLabel.includes("chủ tịch") ||
+        fLabel.includes("khoa/viện") || fLabel.includes("nơi nhận") ||
+        fKey.includes("truong_don_vi") || fKey.includes("nguoi_bao_cao") ||
+        fKey.includes("hieu_truong") || fKey.includes("khoa_vien")
+      ) {
+        isLayoutField = true;
+      }
       if (isLayoutField) {
         normal.push(field);
         return;
