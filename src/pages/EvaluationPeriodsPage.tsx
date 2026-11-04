@@ -116,7 +116,7 @@ export default function EvaluationPeriodsPage() {
             Quản lý Đợt Đánh giá Thi đua
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Thiết lập đợt đánh giá, các mốc hạn chót nộp hồ sơ cá nhân (Mẫu 02) và cấp đơn vị (Mẫu 07) theo CV 882.
+            Thiết lập đợt đánh giá, các mốc hạn chót nộp hồ sơ cá nhân (Mẫu 01/02) và cấp đơn vị (Mẫu 06/07) theo biểu mẫu IUH.
           </p>
         </div>
         <Button
@@ -157,8 +157,8 @@ export default function EvaluationPeriodsPage() {
                   <tr>
                     <th className="py-3 px-4">Năm học</th>
                     <th className="py-3 px-4">Tên đợt đánh giá</th>
-                    <th className="py-3 px-4">Hạn nộp Cá nhân (Mẫu 02)</th>
-                    <th className="py-3 px-4">Hạn nộp Đơn vị (Mẫu 07)</th>
+                    <th className="py-3 px-4">Hạn nộp Cá nhân (Mẫu 01/02)</th>
+                    <th className="py-3 px-4">Hạn nộp Đơn vị (Mẫu 06/07)</th>
                     <th className="py-3 px-4">Trạng thái</th>
                     <th className="py-3 px-4 text-right">Thao tác</th>
                   </tr>

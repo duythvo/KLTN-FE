@@ -10,7 +10,11 @@ export type PersonalEvaluationStatus =
   | "FINAL_APPROVED"
   | "RETURNED";
 
-export type EvaluationFormType = "MAU_02_VIEN_CHUC" | "MAU_06_NGUOI_LAO_DONG";
+export type EvaluationFormType =
+  | "MAU_01_VIEN_CHUC"
+  | "MAU_02_NGUOI_LAO_DONG"
+  | "MAU_02_VIEN_CHUC"
+  | "MAU_06_NGUOI_LAO_DONG";
 
 export type AnnualEvaluationRating =
   | "HOAN_THANH_XUAT_SAC_NHIEM_VU"

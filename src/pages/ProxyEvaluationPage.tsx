@@ -48,7 +48,7 @@ export default function ProxyEvaluationPage() {
   } | null>(null);
 
   // Form states
-  const [formType, setFormType] = useState<EvaluationFormType>("MAU_02_VIEN_CHUC");
+  const [formType, setFormType] = useState<EvaluationFormType>("MAU_01_VIEN_CHUC");
   const [selfRating, setSelfRating] = useState<AnnualEvaluationRating>("HOAN_THANH_TOT_NHIEM_VU");
   const [registeredTitles, setRegisteredTitles] = useState<string[]>(["TITLE_LDTT_CN"]);
   const [strengths, setStrengths] = useState<string>("");
@@ -178,7 +178,11 @@ export default function ProxyEvaluationPage() {
     // Find if there is an existing evaluation in deptEvaluations
     const existing = deptEvaluations.find((e) => e.userId === userId);
     if (existing) {
-      setFormType(existing.formType || "MAU_02_VIEN_CHUC");
+      const existingForm =
+        existing.formType === "MAU_02_NGUOI_LAO_DONG" || existing.formType === "MAU_06_NGUOI_LAO_DONG"
+          ? "MAU_02_NGUOI_LAO_DONG"
+          : "MAU_01_VIEN_CHUC";
+      setFormType(existingForm);
       setSelfRating(existing.selfRating || "HOAN_THANH_TOT_NHIEM_VU");
       setRegisteredTitles(existing.registeredTitles || ["TITLE_LDTT_CN"]);
       setStrengths(existing.strengths || "");
@@ -187,7 +191,7 @@ export default function ProxyEvaluationPage() {
       setProxySignatureScanUrl(existing.proxySignatureScanUrl || "");
     } else {
       // Default reset
-      setFormType("MAU_02_VIEN_CHUC");
+      setFormType("MAU_01_VIEN_CHUC");
       setSelfRating("HOAN_THANH_TOT_NHIEM_VU");
       setRegisteredTitles(["TITLE_LDTT_CN"]);
       setStrengths("");
@@ -286,7 +290,7 @@ export default function ProxyEvaluationPage() {
             </h1>
           </div>
           <p className="text-muted-foreground mt-1 text-sm">
-            Hỗ trợ nhập hồ sơ tự đánh giá cho cán bộ, giảng viên theo Mẫu 02/06 (Tuân thủ Công văn 882/ĐHCN-TCHC)
+            Hỗ trợ nhập hồ sơ tự đánh giá cho cán bộ, giảng viên theo Mẫu 01/02 (Tuân thủ biểu mẫu IUH và Công văn 882/ĐHCN-TCHC)
           </p>
         </div>
 
@@ -442,7 +446,7 @@ export default function ProxyEvaluationPage() {
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
             <FileText className="h-5 w-5 text-primary" />
-            Bước 3: Nội Dung Tự Đánh Giá (Mẫu 02 / Mẫu 06)
+            Bước 3: Nội Dung Tự Đánh Giá (Mẫu 01 / Mẫu 02)
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
@@ -451,18 +455,22 @@ export default function ProxyEvaluationPage() {
             <div className="space-y-2">
               <Label className="text-sm font-semibold">Loại Biểu Mẫu Đánh Giá:</Label>
               <Select
-                value={formType}
+                value={
+                  formType === "MAU_02_NGUOI_LAO_DONG" || formType === "MAU_06_NGUOI_LAO_DONG"
+                    ? "MAU_02_NGUOI_LAO_DONG"
+                    : "MAU_01_VIEN_CHUC"
+                }
                 onValueChange={(v) => setFormType(v as EvaluationFormType)}
               >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="MAU_02_VIEN_CHUC">
-                    Mẫu 02: Viên chức không giữ chức vụ quản lý
+                  <SelectItem value="MAU_01_VIEN_CHUC">
+                    Mẫu 01: Phiếu đánh giá, xếp loại chất lượng Viên chức
                   </SelectItem>
-                  <SelectItem value="MAU_06_NGUOI_LAO_DONG">
-                    Mẫu 06: Cán bộ giữ chức vụ quản lý / Người lao động
+                  <SelectItem value="MAU_02_NGUOI_LAO_DONG">
+                    Mẫu 02: Phiếu đánh giá, xếp loại chất lượng Người lao động
                   </SelectItem>
                 </SelectContent>
               </Select>
@@ -638,7 +646,9 @@ export default function ProxyEvaluationPage() {
                       </td>
                       <td className="py-2.5 px-3">
                         <Badge variant="outline">
-                          {ev.formType === "MAU_06_NGUOI_LAO_DONG" ? "Mẫu 06 (Quản lý/NLĐ)" : "Mẫu 02 (Viên chức)"}
+                          {ev.formType === "MAU_02_NGUOI_LAO_DONG" || ev.formType === "MAU_06_NGUOI_LAO_DONG"
+                            ? "Mẫu 02 (Người lao động)"
+                            : "Mẫu 01 (Viên chức)"}
                         </Badge>
                       </td>
                       <td className="py-2.5 px-3">{ev.selfRating || "—"}</td>

@@ -563,7 +563,7 @@ export function Sidebar({
       label: "Thi đua - Khen thưởng (EES)",
       items: [
         {
-          label: "Kê khai Mẫu 02/06",
+          label: "Kê khai đánh giá (Mẫu 01/02)",
           to: "/evaluation/my-dossier",
           icon: FileText,
           show: isStaffUser || isSuperUser,
@@ -577,7 +577,7 @@ export function Sidebar({
           isMatch: (p: string) => p === "/evaluation/my-eligibility",
         },
         {
-          label: "Nhập hộ đơn vị (Mẫu 02/06)",
+          label: "Nhập hộ đơn vị (Mẫu 01/02)",
           to: "/unit/proxy-evaluation",
           icon: UserCheck,
           show: isFacultyAdminUser || isFacultySecretaryUser || isSuperUser,

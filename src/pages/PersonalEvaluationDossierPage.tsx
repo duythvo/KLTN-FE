@@ -32,7 +32,7 @@ export default function PersonalEvaluationDossierPage() {
   const [saving, setSaving] = useState(false);
 
   // Form states
-  const [formType, setFormType] = useState<EvaluationFormType>("MAU_02_VIEN_CHUC");
+  const [formType, setFormType] = useState<EvaluationFormType>("MAU_01_VIEN_CHUC");
   const [selfRating, setSelfRating] = useState<AnnualEvaluationRating>("HOAN_THANH_TOT_NHIEM_VU");
   const [registeredTitles, setRegisteredTitles] = useState<string[]>(["TITLE_LDTT_CN"]);
   const [strengths, setStrengths] = useState<string>("");
@@ -58,7 +58,12 @@ export default function PersonalEvaluationDossierPage() {
     try {
       const data = await evaluationApi.getMyEvaluation(periodId);
       setDossier(data);
-      setFormType(data.formType || "MAU_02_VIEN_CHUC");
+      const rawForm = data.formType;
+      const normalizedForm: EvaluationFormType =
+        rawForm === "MAU_02_NGUOI_LAO_DONG" || rawForm === "MAU_06_NGUOI_LAO_DONG"
+          ? "MAU_02_NGUOI_LAO_DONG"
+          : "MAU_01_VIEN_CHUC";
+      setFormType(normalizedForm);
       setSelfRating(data.selfRating || "HOAN_THANH_TOT_NHIEM_VU");
       setRegisteredTitles(data.registeredTitles || ["TITLE_LDTT_CN"]);
       setStrengths(data.strengths || "");
@@ -176,7 +181,7 @@ export default function PersonalEvaluationDossierPage() {
             Kê khai & Tự đánh giá Cá nhân
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Phiếu tự đánh giá, xếp loại chất lượng viên chức (Mẫu 02) và người lao động (Mẫu 06) theo CV 882.
+            Phiếu tự đánh giá, xếp loại chất lượng viên chức (Mẫu 01) và người lao động (Mẫu 02) theo biểu mẫu IUH.
           </p>
         </div>
 
@@ -256,10 +261,35 @@ export default function PersonalEvaluationDossierPage() {
                 </div>
               </div>
               <div>
-                <span className="text-xs text-slate-400 block">Biểu mẫu áp dụng:</span>
-                <strong className="text-slate-800">
-                  {formType === "MAU_02_VIEN_CHUC" ? "Mẫu 02 (Dành cho Viên chức)" : "Mẫu 06 (Dành cho Người lao động)"}
-                </strong>
+                <span className="text-xs text-slate-400 block mb-1">Biểu mẫu áp dụng:</span>
+                {!isReadOnly ? (
+                  <Select
+                    value={
+                      formType === "MAU_02_NGUOI_LAO_DONG" || formType === "MAU_06_NGUOI_LAO_DONG"
+                        ? "MAU_02_NGUOI_LAO_DONG"
+                        : "MAU_01_VIEN_CHUC"
+                    }
+                    onValueChange={(val) => setFormType(val as EvaluationFormType)}
+                  >
+                    <SelectTrigger className="h-8 text-xs font-semibold">
+                      <SelectValue placeholder="Chọn biểu mẫu" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="MAU_01_VIEN_CHUC">
+                        Mẫu 01 (Dành cho Viên chức / Giảng viên)
+                      </SelectItem>
+                      <SelectItem value="MAU_02_NGUOI_LAO_DONG">
+                        Mẫu 02 (Dành cho Người lao động)
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <strong className="text-slate-800">
+                    {formType === "MAU_02_NGUOI_LAO_DONG" || formType === "MAU_06_NGUOI_LAO_DONG"
+                      ? "Mẫu 02 (Dành cho Người lao động)"
+                      : "Mẫu 01 (Dành cho Viên chức)"}
+                  </strong>
+                )}
               </div>
               <div>
                 <span className="text-xs text-slate-400 block">Thời gian nộp:</span>
