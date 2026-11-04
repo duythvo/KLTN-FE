@@ -591,6 +591,20 @@ export function Sidebar({
           isMatch: (p: string) => p === "/party/evaluation-reviews",
         },
         {
+          label: "Đánh giá đơn vị (Mẫu 06-08)",
+          to: "/unit/quality-evaluation",
+          icon: Building2,
+          show: isFacultyAdminUser || isFacultySecretaryUser || isSuperUser,
+          isMatch: (p: string) => p === "/unit/quality-evaluation",
+        },
+        {
+          label: "Bình xét thi đua (Tờ trình 01)",
+          to: "/unit/emulation-proposal",
+          icon: Award,
+          show: isFacultyAdminUser || isFacultySecretaryUser || isSuperUser,
+          isMatch: (p: string) => p === "/unit/emulation-proposal",
+        },
+        {
           label: "Quản lý đợt thi đua",
           to: "/admin/evaluation-periods",
           icon: CalendarRange,

@@ -10,6 +10,12 @@ import type {
   PersonalEvaluationResponseDto,
   PartyCellReviewRequestDto,
   PartyCellReviewResponseDto,
+  UnitEvaluationRequestDto,
+  UnitEvaluationResponseDto,
+  UnitPrecheckSummaryDto,
+  EmulationDossierRequestDto,
+  EmulationDossierResponseDto,
+  AnnualEvaluationRating,
 } from "@/services/evaluation.types";
 
 export interface ApiResponse<T> {
@@ -150,6 +156,128 @@ export const evaluationApi = {
   ): Promise<PersonalEvaluationResponseDto[]> => {
     const res = await apiClient.get<ApiResponse<PersonalEvaluationResponseDto[]>>(
       `/api/ees/v1/personal-evaluations/party-cell/${partyCellId}?periodId=${periodId}`
+    );
+    return res.data.result;
+  },
+
+  // ─── Phase 3: Unit Evaluation (Module 2) ──────────────────────────────────
+
+  getUnitEvaluation: async (
+    periodId: string,
+    departmentId: string
+  ): Promise<UnitEvaluationResponseDto> => {
+    const res = await apiClient.get<ApiResponse<UnitEvaluationResponseDto>>(
+      `/api/ees/v1/unit-evaluations?periodId=${periodId}&departmentId=${departmentId}`
+    );
+    return res.data.result;
+  },
+
+  saveUnitEvaluationDraft: async (
+    data: UnitEvaluationRequestDto
+  ): Promise<UnitEvaluationResponseDto> => {
+    const res = await apiClient.post<ApiResponse<UnitEvaluationResponseDto>>(
+      "/api/ees/v1/unit-evaluations/draft",
+      data
+    );
+    return res.data.result;
+  },
+
+  submitUnitEvaluation: async (
+    data: UnitEvaluationRequestDto
+  ): Promise<UnitEvaluationResponseDto> => {
+    const res = await apiClient.post<ApiResponse<UnitEvaluationResponseDto>>(
+      "/api/ees/v1/unit-evaluations/submit",
+      data
+    );
+    return res.data.result;
+  },
+
+  getUnitPrecheckSummary: async (
+    periodId: string,
+    departmentId: string
+  ): Promise<UnitPrecheckSummaryDto> => {
+    const res = await apiClient.get<ApiResponse<UnitPrecheckSummaryDto>>(
+      `/api/ees/v1/unit-evaluations/precheck-summary?periodId=${periodId}&departmentId=${departmentId}`
+    );
+    return res.data.result;
+  },
+
+  appraiseUnitEvaluation: async (
+    id: string,
+    appraisalScore: number,
+    appraisalRating: AnnualEvaluationRating,
+    appraisalComment?: string
+  ): Promise<UnitEvaluationResponseDto> => {
+    const params = new URLSearchParams({
+      appraisalScore: appraisalScore.toString(),
+      appraisalRating,
+      ...(appraisalComment ? { appraisalComment } : {}),
+    });
+    const res = await apiClient.post<ApiResponse<UnitEvaluationResponseDto>>(
+      `/api/ees/v1/unit-evaluations/${id}/appraise?${params.toString()}`
+    );
+    return res.data.result;
+  },
+
+  returnUnitEvaluation: async (
+    id: string,
+    reason: string
+  ): Promise<UnitEvaluationResponseDto> => {
+    const res = await apiClient.post<ApiResponse<UnitEvaluationResponseDto>>(
+      `/api/ees/v1/unit-evaluations/${id}/return?reason=${encodeURIComponent(reason)}`
+    );
+    return res.data.result;
+  },
+
+  // ─── Phase 3: Emulation Dossier (Module 3) ────────────────────────────────
+
+  getEmulationDossier: async (
+    periodId: string,
+    departmentId: string
+  ): Promise<EmulationDossierResponseDto> => {
+    const res = await apiClient.get<ApiResponse<EmulationDossierResponseDto>>(
+      `/api/ees/v1/emulation-dossiers?periodId=${periodId}&departmentId=${departmentId}`
+    );
+    return res.data.result;
+  },
+
+  saveEmulationDossierDraft: async (
+    data: EmulationDossierRequestDto
+  ): Promise<EmulationDossierResponseDto> => {
+    const res = await apiClient.post<ApiResponse<EmulationDossierResponseDto>>(
+      "/api/ees/v1/emulation-dossiers/draft",
+      data
+    );
+    return res.data.result;
+  },
+
+  submitEmulationDossier: async (
+    data: EmulationDossierRequestDto
+  ): Promise<EmulationDossierResponseDto> => {
+    const res = await apiClient.post<ApiResponse<EmulationDossierResponseDto>>(
+      "/api/ees/v1/emulation-dossiers/submit",
+      data
+    );
+    return res.data.result;
+  },
+
+  approveEmulationDossier: async (
+    id: string,
+    councilNote?: string
+  ): Promise<EmulationDossierResponseDto> => {
+    const params = councilNote ? `?councilNote=${encodeURIComponent(councilNote)}` : "";
+    const res = await apiClient.post<ApiResponse<EmulationDossierResponseDto>>(
+      `/api/ees/v1/emulation-dossiers/${id}/approve${params}`
+    );
+    return res.data.result;
+  },
+
+  returnEmulationDossier: async (
+    id: string,
+    reason: string
+  ): Promise<EmulationDossierResponseDto> => {
+    const res = await apiClient.post<ApiResponse<EmulationDossierResponseDto>>(
+      `/api/ees/v1/emulation-dossiers/${id}/return?reason=${encodeURIComponent(reason)}`
     );
     return res.data.result;
   },

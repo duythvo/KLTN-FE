@@ -159,3 +159,149 @@ export interface PersonalEvaluationResponseDto {
   updatedAt: string;
   partyCellReview?: PartyCellReviewResponseDto;
 }
+
+
+// ─── Phase 3: Unit Evaluation & Emulation Dossier DTOs ────────────────────────
+
+export type UnitEvaluationStatus =
+  | "DRAFT"
+  | "SUBMITTED"
+  | "APPRAISED"
+  | "APPROVED"
+  | "RETURNED";
+
+export type EmulationDossierStatus =
+  | "DRAFT"
+  | "SUBMITTED"
+  | "PENDING_COUNCIL_EXCEPTION"
+  | "COUNCIL_APPROVED"
+  | "RETURNED";
+
+export type NominationType = "INDIVIDUAL" | "COLLECTIVE";
+
+export interface UnitEvaluationRequestDto {
+  periodId: string;
+  departmentId: string;
+  workReportSummary?: string;
+  criteriaScoresJson?: string;
+  totalSelfScore?: number;
+  proposedRating: AnnualEvaluationRating;
+  meetingMinutesSummary?: string;
+  meetingDate?: string;
+  attendeeCount?: number;
+  totalStaffCount?: number;
+  voteRatio?: number;
+}
+
+export interface UnitEvaluationResponseDto {
+  id: string;
+  periodId: string;
+  academicYear?: string;
+  periodName?: string;
+  departmentId: string;
+  departmentName: string;
+  status: UnitEvaluationStatus;
+  workReportSummary?: string;
+  criteriaScoresJson?: string;
+  totalSelfScore: number;
+  proposedRating: AnnualEvaluationRating;
+  maxDisciplineSeverity?: string;
+  isRatingCapped: boolean;
+  ratingCap?: AnnualEvaluationRating;
+  capReason?: string;
+  meetingMinutesSummary?: string;
+  meetingDate?: string;
+  attendeeCount?: number;
+  totalStaffCount?: number;
+  voteRatio?: number;
+  appraisalScore?: number;
+  appraisalRating?: AnnualEvaluationRating;
+  appraisalComment?: string;
+  version: number;
+  submittedAt?: string;
+  submittedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UnitPrecheckSummaryDto {
+  departmentId: string;
+  departmentName: string;
+  periodId: string;
+  totalStaff: number;
+  submittedStaffCount: number;
+  eligibleLdttCount: number;
+  cstdcsQuota: number;
+  maxDisciplineSeverity?: string;
+  isRatingCapped: boolean;
+  ratingCap?: AnnualEvaluationRating;
+  capReason?: string;
+  unitEligibleLdtt: boolean;
+  unitEligibleLdxs: boolean;
+  collectiveFailedReasons: string[];
+}
+
+export interface EmulationNominationDto {
+  id?: string;
+  userId?: string;
+  userFullName?: string;
+  personalId?: string;
+  nominationType: NominationType;
+  awardTitle: string;
+  isRecommended: boolean;
+  voteCount?: number;
+  voteTotal?: number;
+  votePercentage?: number;
+  note?: string;
+}
+
+export interface EmulationDossierRequestDto {
+  periodId: string;
+  departmentId: string;
+  proposalNumber?: string;
+  proposalDate?: string;
+  unitTitleProposed?: string;
+  meetingMinutesNumber?: string;
+  meetingDate?: string;
+  attendeeCount?: number;
+  absentCount?: number;
+  nominations?: EmulationNominationDto[];
+  hasExceptionExplanation?: boolean;
+  exceptionExplanationText?: string;
+  exceptionAttachmentUrl?: string;
+  scannedProposalUrl?: string;
+  scannedMinutesUrl?: string;
+}
+
+export interface EmulationDossierResponseDto {
+  id: string;
+  periodId: string;
+  academicYear?: string;
+  periodName?: string;
+  departmentId: string;
+  departmentName: string;
+  status: EmulationDossierStatus;
+  proposalNumber?: string;
+  proposalDate?: string;
+  unitTitleProposed?: string;
+  meetingMinutesNumber?: string;
+  meetingDate?: string;
+  attendeeCount?: number;
+  absentCount?: number;
+  totalEligibleLdtt: number;
+  cstdcsQuota: number;
+  cstdcsNominatedCount: number;
+  isCeilingExceeded: boolean;
+  hasExceptionExplanation: boolean;
+  exceptionExplanationText?: string;
+  exceptionAttachmentUrl?: string;
+  scannedProposalUrl?: string;
+  scannedMinutesUrl?: string;
+  councilNote?: string;
+  nominations: EmulationNominationDto[];
+  version: number;
+  submittedAt?: string;
+  submittedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
