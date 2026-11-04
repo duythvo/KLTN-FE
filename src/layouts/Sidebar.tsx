@@ -618,6 +618,20 @@ export function Sidebar({
           show: isUniversityAdminUser || isSystemAdminUser || isSuperUser,
           isMatch: (p: string) => p === "/admin/monthly-ratings",
         },
+        {
+          label: "Thẩm định HĐ TĐ-KT Trường",
+          to: "/council/appraisal-dashboard",
+          icon: Gavel,
+          show: isUniversityAdminUser || isCouncilMemberUser || isSuperUser,
+          isMatch: (p: string) => p === "/council/appraisal-dashboard",
+        },
+        {
+          label: "Ban hành Quyết định khen thưởng",
+          to: "/council/decision-issuance",
+          icon: Award,
+          show: isUniversityAdminUser || isSuperUser,
+          isMatch: (p: string) => p === "/council/decision-issuance",
+        },
       ].filter((i) => i.show),
     },
     // 6. Quản trị hệ thống: Quản lý người dùng, Quản lý đơn vị, Cấu hình hệ thống (Backup restore)

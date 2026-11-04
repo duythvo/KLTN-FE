@@ -16,6 +16,12 @@ import type {
   EmulationDossierRequestDto,
   EmulationDossierResponseDto,
   AnnualEvaluationRating,
+  CouncilAppraisalSummaryDto,
+  CouncilReviewRequestDto,
+  CouncilReviewResponseDto,
+  PaperBallotResultDto,
+  EmulationDecisionRequestDto,
+  EmulationDecisionResponseDto,
 } from "@/services/evaluation.types";
 
 export interface ApiResponse<T> {
@@ -278,6 +284,66 @@ export const evaluationApi = {
   ): Promise<EmulationDossierResponseDto> => {
     const res = await apiClient.post<ApiResponse<EmulationDossierResponseDto>>(
       `/api/ees/v1/emulation-dossiers/${id}/return?reason=${encodeURIComponent(reason)}`
+    );
+    return res.data.result;
+  },
+
+  // ─── Phase 4: Council Appraisal & Emulation Decision (Module 4) ────────────
+
+  getCouncilAppraisalSummary: async (
+    periodId: string
+  ): Promise<CouncilAppraisalSummaryDto> => {
+    const res = await apiClient.get<ApiResponse<CouncilAppraisalSummaryDto>>(
+      `/api/ees/v1/council/appraisal-summary?periodId=${periodId}`
+    );
+    return res.data.result;
+  },
+
+  reviewCouncilDossier: async (
+    data: CouncilReviewRequestDto
+  ): Promise<CouncilReviewResponseDto> => {
+    const res = await apiClient.post<ApiResponse<CouncilReviewResponseDto>>(
+      "/api/ees/v1/council/review",
+      data
+    );
+    return res.data.result;
+  },
+
+  recordPaperBallots: async (
+    periodId: string,
+    items: PaperBallotResultDto[]
+  ): Promise<PaperBallotResultDto[]> => {
+    const res = await apiClient.post<ApiResponse<PaperBallotResultDto[]>>(
+      `/api/ees/v1/council/paper-ballot?periodId=${periodId}`,
+      items
+    );
+    return res.data.result;
+  },
+
+  getPaperBallots: async (
+    periodId: string
+  ): Promise<PaperBallotResultDto[]> => {
+    const res = await apiClient.get<ApiResponse<PaperBallotResultDto[]>>(
+      `/api/ees/v1/council/paper-ballot?periodId=${periodId}`
+    );
+    return res.data.result;
+  },
+
+  issueEmulationDecision: async (
+    data: EmulationDecisionRequestDto
+  ): Promise<EmulationDecisionResponseDto> => {
+    const res = await apiClient.post<ApiResponse<EmulationDecisionResponseDto>>(
+      "/api/ees/v1/council/decision",
+      data
+    );
+    return res.data.result;
+  },
+
+  getEmulationDecision: async (
+    periodId: string
+  ): Promise<EmulationDecisionResponseDto> => {
+    const res = await apiClient.get<ApiResponse<EmulationDecisionResponseDto>>(
+      `/api/ees/v1/council/decision?periodId=${periodId}`
     );
     return res.data.result;
   },

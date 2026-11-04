@@ -309,3 +309,124 @@ export interface EmulationDossierResponseDto {
   createdAt: string;
   updatedAt: string;
 }
+
+
+// ─── Phase 4: Council Appraisal & Decision Issuance DTOs ─────────────────────
+
+export type CouncilReviewStatus =
+  | "PENDING"
+  | "APPROVED"
+  | "RETURNED"
+  | "REJECTED"
+  | "EXCEPTION_ACCEPTED";
+
+export type EmulationDecisionStatus = "ISSUED" | "ARCHIVED" | "AMENDED";
+
+export interface CouncilReviewRequestDto {
+  dossierId: string;
+  reviewStatus: CouncilReviewStatus;
+  comments?: string;
+  isExceptionAccepted?: boolean;
+  exceptionReason?: string;
+}
+
+export interface CouncilReviewResponseDto {
+  id: string;
+  dossierId: string;
+  periodId: string;
+  departmentId: string;
+  reviewerId?: string;
+  reviewerName?: string;
+  reviewStatus: CouncilReviewStatus;
+  comments?: string;
+  isExceptionAccepted?: boolean;
+  exceptionReason?: string;
+  reviewedAt?: string;
+  createdAt: string;
+}
+
+export interface PaperBallotResultDto {
+  id?: string;
+  periodId: string;
+  nominationId?: string;
+  userId?: string;
+  departmentId?: string;
+  departmentName?: string;
+  nomineeName: string;
+  awardTitle: string;
+  totalVotes: number;
+  agreeVotes: number;
+  disagreeVotes: number;
+  voteRatio?: number;
+  isPassed?: boolean;
+  ballotScanUrl?: string;
+  meetingDate?: string;
+  note?: string;
+  createdAt?: string;
+}
+
+export interface DepartmentAppraisalItemDto {
+  departmentId: string;
+  departmentName: string;
+  dossierId: string;
+  status: EmulationDossierStatus;
+  proposalNumber?: string;
+  proposalDate?: string;
+  meetingMinutesNumber?: string;
+  meetingDate?: string;
+  totalEligibleLdtt: number;
+  cstdcsQuota: number;
+  cstdcsNominatedCount: number;
+  isCeilingExceeded: boolean;
+  hasExceptionExplanation: boolean;
+  exceptionExplanationText?: string;
+  exceptionAttachmentUrl?: string;
+  scannedProposalUrl?: string;
+  scannedMinutesUrl?: string;
+  councilReview?: CouncilReviewResponseDto;
+  nominations: EmulationNominationDto[];
+}
+
+export interface CouncilAppraisalSummaryDto {
+  periodId: string;
+  academicYear: string;
+  periodName: string;
+  totalDepartments: number;
+  totalDossiersSubmitted: number;
+  totalEligibleLdttAllSchool: number;
+  schoolCstdcsCeiling: number;
+  totalCstdcsNominatedAllSchool: number;
+  isSchoolCeilingExceeded: boolean;
+  departments: DepartmentAppraisalItemDto[];
+}
+
+export interface EmulationDecisionRequestDto {
+  periodId: string;
+  decisionNumber: string;
+  signDate: string;
+  signerName: string;
+  signerTitle?: string;
+  documentUrl?: string;
+  summary?: string;
+}
+
+export interface EmulationDecisionResponseDto {
+  id: string;
+  periodId: string;
+  academicYear: string;
+  periodName: string;
+  decisionNumber: string;
+  signDate: string;
+  signerName: string;
+  signerTitle: string;
+  documentUrl?: string;
+  summary?: string;
+  totalLdttCount: number;
+  totalCstdcsCount: number;
+  totalCollectiveCount: number;
+  status: EmulationDecisionStatus;
+  issuedAt: string;
+  createdAt: string;
+  awardedIndividuals: EmulationNominationDto[];
+  awardedCollectives: EmulationNominationDto[];
+}
