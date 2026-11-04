@@ -18,6 +18,10 @@ export const userApi = {
   getById: (userId: string) =>
     apiClient.get<ApiResponse<UserResponse>>(`/users/${userId}`),
 
+  /** GET /users/by-personal-id/{personalId} */
+  getByPersonalId: (personalId: string) =>
+    apiClient.get<ApiResponse<UserResponse>>(`/users/by-personal-id/${encodeURIComponent(personalId)}`),
+
   /** POST /users — create user */
   create: (body: UserCreationRequest) =>
     apiClient.post<ApiResponse<UserResponse>>("/users", body),

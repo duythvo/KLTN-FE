@@ -6,6 +6,9 @@ import {
   Upload,
   UserCheck,
   Users,
+  Search,
+  CheckCircle,
+  XCircle,
 } from "lucide-react";
 import { evaluationApi } from "@/features/evaluation/api";
 import { userApi } from "@/features/users/api";
@@ -26,6 +29,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
 
 export default function ProxyEvaluationPage() {
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
@@ -34,7 +38,14 @@ export default function ProxyEvaluationPage() {
   const [departmentId, setDepartmentId] = useState<string>("");
   const [departmentUsers, setDepartmentUsers] = useState<UserResponse[]>([]);
   const [selectedTargetUserId, setSelectedTargetUserId] = useState<string>("");
-  const [saving, setSaving] = useState(false);
+    const [saving, setSaving] = useState(false);
+  const [searchPersonalId, setSearchPersonalId] = useState("");
+  const [checkingPersonalId, setCheckingPersonalId] = useState(false);
+  const [personalIdCheckResult, setPersonalIdCheckResult] = useState<{
+    checked: boolean;
+    exists: boolean;
+    message: string;
+  } | null>(null);
 
   // Form states
   const [formType, setFormType] = useState<EvaluationFormType>("MAU_02_VIEN_CHUC");
@@ -117,6 +128,51 @@ export default function ProxyEvaluationPage() {
     }
   }, [departmentId, selectedPeriodId]);
 
+    const handleCheckPersonalId = async () => {
+    const trimmed = searchPersonalId.trim();
+    if (!trimmed) {
+      toast.warning("Vui lòng nhập mã nhân sự cần kiểm tra");
+      return;
+    }
+    setCheckingPersonalId(true);
+    try {
+      const res = await userApi.getByPersonalId(trimmed);
+      const user = res.data.result;
+      if (!user) {
+        setPersonalIdCheckResult({
+          checked: true,
+          exists: false,
+          message: `Mã nhân sự [${trimmed}] không tồn tại trong hệ thống IUH`,
+        });
+        toast.error(`Mã nhân sự [${trimmed}] không tồn tại trong hệ thống IUH`);
+        return;
+      }
+      setDepartmentUsers((prev) => {
+        if (!prev.some((u) => u.id === user.id)) {
+          return [...prev, user];
+        }
+        return prev;
+      });
+      handleSelectTargetUser(user.id);
+      setPersonalIdCheckResult({
+        checked: true,
+        exists: true,
+        message: `✓ Hợp lệ: ${user.fullName} (${user.personalId}) - ${user.departmentName || "IUH"}`,
+      });
+      toast.success(`Tìm thấy nhân sự: ${user.fullName} (${user.personalId})`);
+    } catch (err: unknown) {
+      const msg = getErrorMessage(err, `Mã nhân sự [${trimmed}] không tồn tại trong hệ thống IUH`);
+      setPersonalIdCheckResult({
+        checked: true,
+        exists: false,
+        message: msg,
+      });
+      toast.error(msg);
+    } finally {
+      setCheckingPersonalId(false);
+    }
+  };
+
   const handleSelectTargetUser = (userId: string) => {
     setSelectedTargetUserId(userId);
     // Find if there is an existing evaluation in deptEvaluations
@@ -170,8 +226,7 @@ export default function ProxyEvaluationPage() {
       toast.success("Lưu bản nháp nhập hộ thành công!");
       loadDeptEvaluations();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Lỗi lưu bản nháp";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, "Lỗi lưu bản nháp"));
     } finally {
       setSaving(false);
     }
@@ -211,8 +266,7 @@ export default function ProxyEvaluationPage() {
       toast.success("Nộp hồ sơ đánh giá thay cho cán bộ thành công!");
       loadDeptEvaluations();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Lỗi khi nộp hồ sơ";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, "Lỗi khi nộp hồ sơ"));
     } finally {
       setSaving(false);
     }
@@ -266,9 +320,61 @@ export default function ProxyEvaluationPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-4">
+            {/* Search and Check Personal ID */}
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
+              <Label className="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
+                <Search className="h-4 w-4 text-[#21409A]" />
+                Kiểm tra / Tìm kiếm theo Mã nhân sự (personalId):
+              </Label>
+              <div className="flex gap-2">
+                <Input
+                  placeholder="Nhập mã nhân sự (ví dụ: CB001, 18012345...)"
+                  value={searchPersonalId}
+                  onChange={(e) => {
+                    setSearchPersonalId(e.target.value);
+                    if (personalIdCheckResult) setPersonalIdCheckResult(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleCheckPersonalId();
+                    }
+                  }}
+                  className="bg-white max-w-sm"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleCheckPersonalId}
+                  disabled={checkingPersonalId || !searchPersonalId.trim()}
+                  className="border-[#21409A] text-[#21409A] hover:bg-blue-50"
+                >
+                  {checkingPersonalId ? "Đang kiểm tra..." : "Kiểm tra mã"}
+                </Button>
+              </div>
+
+              {personalIdCheckResult && (
+                <div
+                  className={`flex items-center gap-2 p-2 rounded text-xs font-medium ${
+                    personalIdCheckResult.exists
+                      ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                      : "bg-red-50 text-red-800 border border-red-200"
+                  }`}
+                >
+                  {personalIdCheckResult.exists ? (
+                    <CheckCircle className="h-4 w-4 text-emerald-600 shrink-0" />
+                  ) : (
+                    <XCircle className="h-4 w-4 text-red-600 shrink-0" />
+                  )}
+                  <span>{personalIdCheckResult.message}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <Label className="text-sm font-medium mb-1.5 block">Chọn cán bộ / giảng viên:</Label>
+              <Label className="text-sm font-medium mb-1.5 block">Hoặc chọn từ danh sách cán bộ:</Label>
               <Select value={selectedTargetUserId} onValueChange={handleSelectTargetUser}>
                 <SelectTrigger>
                   <SelectValue placeholder="-- Chọn cán bộ cần nhập hộ --" />
@@ -296,6 +402,7 @@ export default function ProxyEvaluationPage() {
                 </div>
               </div>
             )}
+          </div>
           </div>
         </CardContent>
       </Card>

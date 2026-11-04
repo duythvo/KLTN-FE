@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
 
 export default function MonthlyRatingsImportPage() {
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
@@ -85,8 +86,7 @@ export default function MonthlyRatingsImportPage() {
       }
       loadRatings(selectedPeriodId);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Import thất bại";
-      toast.error(message);
+      toast.error(getErrorMessage(err, "Import thất bại"));
     } finally {
       setUploading(false);
     }

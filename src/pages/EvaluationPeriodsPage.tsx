@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
 
 export default function EvaluationPeriodsPage() {
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
@@ -32,8 +33,7 @@ export default function EvaluationPeriodsPage() {
       const data = await evaluationApi.getPeriods();
       setPeriods(data);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Không thể tải danh sách đợt đánh giá";
-      toast.error(message);
+      toast.error(getErrorMessage(err, "Không thể tải danh sách đợt đánh giá"));
     } finally {
       setLoading(false);
     }
@@ -69,8 +69,7 @@ export default function EvaluationPeriodsPage() {
       setDialogOpen(false);
       loadPeriods();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Tạo đợt đánh giá thất bại";
-      toast.error(message);
+      toast.error(getErrorMessage(err, "Tạo đợt đánh giá thất bại"));
     } finally {
       setSubmitting(false);
     }
@@ -90,8 +89,7 @@ export default function EvaluationPeriodsPage() {
       toast.success(`Đã cập nhật trạng thái đợt đánh giá sang ${nextStatus}`);
       loadPeriods();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Không thể cập nhật trạng thái";
-      toast.error(message);
+      toast.error(getErrorMessage(err, "Không thể cập nhật trạng thái"));
     }
   };
 
