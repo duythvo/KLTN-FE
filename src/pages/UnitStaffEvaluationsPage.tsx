@@ -46,6 +46,7 @@ export default function UnitStaffEvaluationsPage() {
   const [evaluations, setEvaluations] = useState<PersonalEvaluationResponseDto[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchKeyword, setSearchKeyword] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("PENDING"); // PENDING | RETURNED | REVIEWED | DRAFT | ALL
 
   // Dialog xem chi tiết
   const [viewingEval, setViewingEval] = useState<PersonalEvaluationResponseDto | null>(null);
@@ -190,19 +191,37 @@ export default function UnitStaffEvaluationsPage() {
     }
   };
 
-  const filteredEvals = evaluations.filter((e) => {
-    if (!searchKeyword.trim()) return true;
-    const kw = searchKeyword.toLowerCase();
-    return (
-      e.fullName?.toLowerCase().includes(kw) ||
-      e.personalId?.toLowerCase().includes(kw)
-    );
-  });
-
   const countTotal = evaluations.length;
-  const countSubmitted = evaluations.filter((e) => e.status === "SUBMITTED").length;
+  const countPending = evaluations.filter((e) => e.status === "SUBMITTED" || e.status === "PARTY_REVIEWED").length;
   const countDraft = evaluations.filter((e) => e.status === "DRAFT").length;
   const countReturned = evaluations.filter((e) => e.status === "RETURNED").length;
+  const countReviewed = evaluations.filter(
+    (e) => e.status === "UNIT_REVIEWED" || e.status === "FINAL_APPROVED" || e.status === "APPROVED"
+  ).length;
+
+  const filteredEvals = evaluations.filter((e) => {
+    if (searchKeyword.trim()) {
+      const kw = searchKeyword.toLowerCase();
+      const match =
+        e.fullName?.toLowerCase().includes(kw) ||
+        e.personalId?.toLowerCase().includes(kw);
+      if (!match) return false;
+    }
+
+    if (statusFilter === "PENDING") {
+      return e.status === "SUBMITTED" || e.status === "PARTY_REVIEWED";
+    }
+    if (statusFilter === "RETURNED") {
+      return e.status === "RETURNED";
+    }
+    if (statusFilter === "REVIEWED") {
+      return e.status === "UNIT_REVIEWED" || e.status === "FINAL_APPROVED" || e.status === "APPROVED";
+    }
+    if (statusFilter === "DRAFT") {
+      return e.status === "DRAFT";
+    }
+    return true; // "ALL"
+  });
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto p-4 md:p-6">
@@ -257,22 +276,54 @@ export default function UnitStaffEvaluationsPage() {
       </div>
 
       {/* Overview KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card className="p-4 shadow-xs">
-          <div className="text-xs text-muted-foreground">Tổng số hồ sơ</div>
-          <div className="text-2xl font-bold mt-1 text-slate-800">{countTotal}</div>
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <Card
+          onClick={() => setStatusFilter("ALL")}
+          className={`p-3.5 shadow-xs cursor-pointer transition-all ${
+            statusFilter === "ALL" ? "border-[#21409A] ring-2 ring-[#21409A]/20 bg-blue-50/30" : "hover:border-slate-300"
+          }`}
+        >
+          <div className="text-xs text-muted-foreground">Tất cả nhân sự</div>
+          <div className="text-xl font-bold mt-1 text-slate-800">{countTotal}</div>
         </Card>
-        <Card className="p-4 shadow-xs">
-          <div className="text-xs text-muted-foreground">Đã nộp chính thức</div>
-          <div className="text-2xl font-bold mt-1 text-blue-600">{countSubmitted}</div>
+        <Card
+          onClick={() => setStatusFilter("PENDING")}
+          className={`p-3.5 shadow-xs cursor-pointer transition-all ${
+            statusFilter === "PENDING" ? "border-blue-600 ring-2 ring-blue-600/20 bg-blue-50/50" : "hover:border-slate-300"
+          }`}
+        >
+          <div className="text-xs text-muted-foreground flex items-center justify-between">
+            <span>Cần duyệt (Đã nộp)</span>
+            <span className="h-2 w-2 rounded-full bg-blue-600 animate-pulse" />
+          </div>
+          <div className="text-xl font-bold mt-1 text-blue-600">{countPending}</div>
         </Card>
-        <Card className="p-4 shadow-xs">
-          <div className="text-xs text-muted-foreground">Đang soạn nháp</div>
-          <div className="text-2xl font-bold mt-1 text-slate-500">{countDraft}</div>
+        <Card
+          onClick={() => setStatusFilter("RETURNED")}
+          className={`p-3.5 shadow-xs cursor-pointer transition-all ${
+            statusFilter === "RETURNED" ? "border-rose-600 ring-2 ring-rose-600/20 bg-rose-50/30" : "hover:border-slate-300"
+          }`}
+        >
+          <div className="text-xs text-muted-foreground">Bị trả về</div>
+          <div className="text-xl font-bold mt-1 text-rose-600">{countReturned}</div>
         </Card>
-        <Card className="p-4 shadow-xs">
-          <div className="text-xs text-muted-foreground">Đã trả về chỉnh sửa</div>
-          <div className="text-2xl font-bold mt-1 text-rose-600">{countReturned}</div>
+        <Card
+          onClick={() => setStatusFilter("REVIEWED")}
+          className={`p-3.5 shadow-xs cursor-pointer transition-all ${
+            statusFilter === "REVIEWED" ? "border-purple-600 ring-2 ring-purple-600/20 bg-purple-50/30" : "hover:border-slate-300"
+          }`}
+        >
+          <div className="text-xs text-muted-foreground">Khoa đã bình xét</div>
+          <div className="text-xl font-bold mt-1 text-purple-600">{countReviewed}</div>
+        </Card>
+        <Card
+          onClick={() => setStatusFilter("DRAFT")}
+          className={`p-3.5 shadow-xs cursor-pointer transition-all ${
+            statusFilter === "DRAFT" ? "border-slate-500 ring-2 ring-slate-500/20 bg-slate-50" : "hover:border-slate-300"
+          }`}
+        >
+          <div className="text-xs text-muted-foreground">Bản nháp / Chưa nộp</div>
+          <div className="text-xl font-bold mt-1 text-slate-500">{countDraft}</div>
         </Card>
       </div>
 
@@ -297,6 +348,31 @@ export default function UnitStaffEvaluationsPage() {
                 onChange={(e) => setSearchKeyword(e.target.value)}
               />
             </div>
+          </div>
+
+          {/* Quick Filter Tabs */}
+          <div className="flex flex-wrap gap-1.5 pt-3 border-t mt-3">
+            {[
+              { id: "PENDING", label: `Chờ duyệt (${countPending})` },
+              { id: "RETURNED", label: `Bị trả về (${countReturned})` },
+              { id: "REVIEWED", label: `Khoa đã bình xét (${countReviewed})` },
+              { id: "DRAFT", label: `Bản nháp (${countDraft})` },
+              { id: "ALL", label: `Tất cả (${countTotal})` },
+            ].map((tab) => (
+              <Button
+                key={tab.id}
+                variant={statusFilter === tab.id ? "default" : "outline"}
+                size="sm"
+                className={`h-7 text-xs px-2.5 ${
+                  statusFilter === tab.id
+                    ? "bg-[#21409A] hover:bg-[#1a347d] text-white shadow-2xs font-semibold"
+                    : "text-slate-600 bg-white"
+                }`}
+                onClick={() => setStatusFilter(tab.id)}
+              >
+                {tab.label}
+              </Button>
+            ))}
           </div>
         </CardHeader>
         <CardContent className="p-0">
