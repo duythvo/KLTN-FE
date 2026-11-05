@@ -35,7 +35,7 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// ─── Response interceptor — handle 401 ──────────────────────────────────────
+// ─── Response interceptor — handle 401 & propagate friendly error messages ────
 
 apiClient.interceptors.response.use(
   (response) => response,
@@ -44,6 +44,10 @@ apiClient.interceptors.response.use(
       clearStoredToken();
       // Let the AuthContext / ProtectedRoute handle the redirect
       window.dispatchEvent(new CustomEvent("auth:unauthorized"));
+    }
+    const backendMessage = error.response?.data?.message;
+    if (backendMessage && typeof backendMessage === "string") {
+      error.message = backendMessage;
     }
     return Promise.reject(error);
   }

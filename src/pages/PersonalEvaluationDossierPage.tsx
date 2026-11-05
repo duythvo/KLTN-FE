@@ -7,6 +7,7 @@ import {
   ShieldAlert,
   Award,
   Info,
+  AlertTriangle,
 } from "lucide-react";
 import { evaluationApi } from "@/features/evaluation/api";
 import type {
@@ -15,6 +16,7 @@ import type {
   PersonalEvaluationRequestDto,
   AnnualEvaluationRating,
   EvaluationFormType,
+  PersonalEligibilitySummaryDto,
 } from "@/services/evaluation.types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -28,6 +30,7 @@ export default function PersonalEvaluationDossierPage() {
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>("");
   const [dossier, setDossier] = useState<PersonalEvaluationResponseDto | null>(null);
+  const [eligibility, setEligibility] = useState<PersonalEligibilitySummaryDto | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -49,29 +52,47 @@ export default function PersonalEvaluationDossierPage() {
           setSelectedPeriodId(active.id);
         }
       })
-      .catch((err) => toast.error(err.message || "Lỗi tải đợt đánh giá"));
+      .catch((err) => {
+        const message = err?.response?.data?.message || err?.message || "Lỗi tải đợt đánh giá";
+        toast.error(message);
+      });
   }, []);
 
   const loadDossier = async (periodId: string) => {
     if (!periodId) return;
     setLoading(true);
     try {
-      const data = await evaluationApi.getMyEvaluation(periodId);
-      setDossier(data);
-      const rawForm = data.formType;
-      const normalizedForm: EvaluationFormType =
-        rawForm === "MAU_02_NGUOI_LAO_DONG" || rawForm === "MAU_06_NGUOI_LAO_DONG"
-          ? "MAU_02_NGUOI_LAO_DONG"
-          : "MAU_01_VIEN_CHUC";
-      setFormType(normalizedForm);
-      setSelfRating(data.selfRating || "HOAN_THANH_TOT_NHIEM_VU");
-      setRegisteredTitles(data.registeredTitles || ["TITLE_LDTT_CN"]);
-      setStrengths(data.strengths || "");
-      setWeaknesses(data.weaknesses || "");
-      setRemedies(data.remedies || "");
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Chưa thể lấy thông tin hồ sơ";
-      toast.error(message);
+      const [dossierRes, eligRes] = await Promise.allSettled([
+        evaluationApi.getMyEvaluation(periodId),
+        evaluationApi.getMyEligibility(periodId),
+      ]);
+
+      if (dossierRes.status === "fulfilled") {
+        const data = dossierRes.value;
+        setDossier(data);
+        const rawForm = data.formType;
+        const normalizedForm: EvaluationFormType =
+          rawForm === "MAU_02_NGUOI_LAO_DONG" || rawForm === "MAU_06_NGUOI_LAO_DONG"
+            ? "MAU_02_NGUOI_LAO_DONG"
+            : "MAU_01_VIEN_CHUC";
+        setFormType(normalizedForm);
+        setSelfRating(data.selfRating || "HOAN_THANH_TOT_NHIEM_VU");
+        setRegisteredTitles(data.registeredTitles || ["TITLE_LDTT_CN"]);
+        setStrengths(data.strengths || "");
+        setWeaknesses(data.weaknesses || "");
+        setRemedies(data.remedies || "");
+      } else {
+        const err: any = dossierRes.reason;
+        const message =
+          err?.response?.data?.message || (err instanceof Error ? err.message : "Chưa thể lấy thông tin hồ sơ");
+        toast.error(message);
+      }
+
+      if (eligRes.status === "fulfilled") {
+        setEligibility(eligRes.value);
+      } else {
+        setEligibility(null);
+      }
     } finally {
       setLoading(false);
     }
@@ -82,6 +103,33 @@ export default function PersonalEvaluationDossierPage() {
       loadDossier(selectedPeriodId);
     }
   }, [selectedPeriodId]);
+
+  const selectedPeriod = periods.find((p) => p.id === selectedPeriodId);
+  const isPersonalDeadlinePassed = selectedPeriod?.personalDeadline
+    ? new Date() > new Date(selectedPeriod.personalDeadline)
+    : false;
+  const isPeriodClosed = selectedPeriod?.status === "CLOSED";
+
+  const isReadOnly =
+    (dossier ? dossier.status !== "DRAFT" && dossier.status !== "RETURNED" : false) ||
+    isPersonalDeadlinePassed ||
+    isPeriodClosed;
+
+  const formatDeadline = (dateStr?: string) => {
+    if (!dateStr) return "17:00 ngày 10/07/2027";
+    try {
+      const date = new Date(dateStr);
+      if (isNaN(date.getTime())) return "17:00 ngày 10/07/2027";
+      const hours = date.getHours().toString().padStart(2, "0");
+      const minutes = date.getMinutes().toString().padStart(2, "0");
+      const day = date.getDate().toString().padStart(2, "0");
+      const month = (date.getMonth() + 1).toString().padStart(2, "0");
+      const year = date.getFullYear();
+      return `${hours}:${minutes} ngày ${day}/${month}/${year}`;
+    } catch {
+      return "17:00 ngày 10/07/2027";
+    }
+  };
 
   const handleTitleToggle = (title: string) => {
     if (isReadOnly) return;
@@ -108,7 +156,9 @@ export default function PersonalEvaluationDossierPage() {
       setDossier(res);
       toast.success("Đã lưu bản nháp thành công!");
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Lỗi lưu bản nháp";
+      const anyErr = err as { response?: { data?: { message?: string } }; message?: string };
+      const message =
+        anyErr?.response?.data?.message || (err instanceof Error ? err.message : "Lỗi lưu bản nháp");
       toast.error(message);
     } finally {
       setSaving(false);
@@ -119,6 +169,13 @@ export default function PersonalEvaluationDossierPage() {
     if (!selectedPeriodId) return;
     if (!strengths.trim()) {
       toast.error("Vui lòng ghi tóm tắt kết quả công tác và ưu điểm nổi bật");
+      return;
+    }
+
+    if (isPersonalDeadlinePassed) {
+      toast.error(
+        `Đợt tự đánh giá cá nhân đã kết thúc vào lúc ${formatDeadline(selectedPeriod?.personalDeadline)}. Hệ thống đã khóa chức năng nộp hồ sơ.`
+      );
       return;
     }
 
@@ -143,14 +200,20 @@ export default function PersonalEvaluationDossierPage() {
       setDossier(res);
       toast.success("Nộp hồ sơ tự đánh giá cá nhân thành công!");
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Nộp hồ sơ thất bại";
-      toast.error(message);
+      const anyErr = err as { response?: { data?: { code?: number; message?: string } }; message?: string };
+      const backendMessage = anyErr?.response?.data?.message || (err instanceof Error ? err.message : "");
+
+      if (anyErr?.response?.data?.code === 3004 || backendMessage.toLowerCase().includes("hạn chót")) {
+        toast.error(
+          `Đợt tự đánh giá cá nhân đã kết thúc vào lúc ${formatDeadline(selectedPeriod?.personalDeadline)}. Hệ thống đã khóa chức năng nộp hồ sơ.`
+        );
+      } else {
+        toast.error(backendMessage || "Nộp hồ sơ thất bại. Vui lòng thử lại sau.");
+      }
     } finally {
       setSaving(false);
     }
   };
-
-  const isReadOnly = dossier ? dossier.status !== "DRAFT" && dossier.status !== "RETURNED" : false;
 
   const renderStatusBadge = (status?: string) => {
     switch (status) {
@@ -207,6 +270,21 @@ export default function PersonalEvaluationDossierPage() {
         <div className="py-16 text-center text-slate-400">Không tìm thấy thông tin đợt đánh giá này.</div>
       ) : (
         <div className="space-y-6">
+          {/* Overdue Banner (Case 2.1.3) */}
+          {isPersonalDeadlinePassed && (
+            <div className="p-4 rounded-xl bg-red-50 border border-red-300 flex items-start gap-3 text-red-900 shadow-xs">
+              <AlertTriangle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
+              <div>
+                <strong className="block font-bold text-red-800">
+                  Cảnh báo: Đã quá hạn nộp hồ sơ tự đánh giá
+                </strong>
+                <p className="text-sm mt-0.5">
+                  Đợt tự đánh giá cá nhân đã kết thúc vào lúc {formatDeadline(selectedPeriod?.personalDeadline)}. Hệ thống đã khóa chức năng nộp hồ sơ.
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Status Alert Banner */}
           {dossier.status === "RETURNED" && (
             <div className="p-4 rounded-xl bg-red-50 border border-red-200 flex items-start gap-3 text-red-800">
@@ -218,7 +296,7 @@ export default function PersonalEvaluationDossierPage() {
             </div>
           )}
 
-          {isReadOnly && (
+          {!isPersonalDeadlinePassed && isReadOnly && dossier.status !== "DRAFT" && dossier.status !== "RETURNED" && (
             <div className="p-4 rounded-xl bg-blue-50 border border-blue-200 flex items-center gap-3 text-blue-800 text-sm">
               <Info className="h-5 w-5 text-blue-600 shrink-0" />
               <span>
@@ -350,42 +428,56 @@ export default function PersonalEvaluationDossierPage() {
                 <Label className="text-sm font-semibold text-slate-700 mb-2 block">
                   Đăng ký danh hiệu thi đua:
                 </Label>
-                <div className="flex flex-wrap gap-4">
-                  <label
-                    className={`p-3 rounded-xl border flex items-center gap-2.5 cursor-pointer ${
-                      registeredTitles.includes("TITLE_LDTT_CN")
-                        ? "border-blue-600 bg-blue-50/40 text-blue-900 font-medium"
-                        : "border-slate-200"
-                    } ${isReadOnly ? "opacity-80 cursor-not-allowed" : ""}`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={registeredTitles.includes("TITLE_LDTT_CN")}
-                      disabled={isReadOnly}
-                      onChange={() => handleTitleToggle("TITLE_LDTT_CN")}
-                      className="h-4 w-4 rounded text-blue-600"
-                    />
-                    <Award className="h-4 w-4 text-blue-600" />
-                    <span>Lao động tiên tiến (LĐTT)</span>
-                  </label>
+                <div className="flex flex-col gap-3">
+                  <div className="flex flex-wrap gap-4">
+                    <label
+                      className={`p-3 rounded-xl border flex items-center gap-2.5 cursor-pointer ${
+                        registeredTitles.includes("TITLE_LDTT_CN")
+                          ? "border-blue-600 bg-blue-50/40 text-blue-900 font-medium"
+                          : "border-slate-200"
+                      } ${isReadOnly ? "opacity-80 cursor-not-allowed" : ""}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={registeredTitles.includes("TITLE_LDTT_CN")}
+                        disabled={isReadOnly}
+                        onChange={() => handleTitleToggle("TITLE_LDTT_CN")}
+                        className="h-4 w-4 rounded text-blue-600"
+                      />
+                      <Award className="h-4 w-4 text-blue-600" />
+                      <span>Lao động tiên tiến (LĐTT)</span>
+                    </label>
 
-                  <label
-                    className={`p-3 rounded-xl border flex items-center gap-2.5 cursor-pointer ${
-                      registeredTitles.includes("TITLE_CSTDCS")
-                        ? "border-amber-600 bg-amber-50/40 text-amber-900 font-medium"
-                        : "border-slate-200"
-                    } ${isReadOnly ? "opacity-80 cursor-not-allowed" : ""}`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={registeredTitles.includes("TITLE_CSTDCS")}
-                      disabled={isReadOnly}
-                      onChange={() => handleTitleToggle("TITLE_CSTDCS")}
-                      className="h-4 w-4 rounded text-amber-600"
-                    />
-                    <Award className="h-4 w-4 text-amber-600" />
-                    <span>Chiến sĩ thi đua cơ sở (CSTĐCS)</span>
-                  </label>
+                    <label
+                      className={`p-3 rounded-xl border flex items-center gap-2.5 cursor-pointer ${
+                        registeredTitles.includes("TITLE_CSTDCS")
+                          ? "border-amber-600 bg-amber-50/40 text-amber-900 font-medium"
+                          : "border-slate-200"
+                      } ${isReadOnly ? "opacity-80 cursor-not-allowed" : ""}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={registeredTitles.includes("TITLE_CSTDCS")}
+                        disabled={isReadOnly}
+                        onChange={() => handleTitleToggle("TITLE_CSTDCS")}
+                        className="h-4 w-4 rounded text-amber-600"
+                      />
+                      <Award className="h-4 w-4 text-amber-600" />
+                      <span>Chiến sĩ thi đua cơ sở (CSTĐCS)</span>
+                    </label>
+                  </div>
+
+                  {/* Warning Box Under Checkbox (Case 2.1.2) */}
+                  {registeredTitles.includes("TITLE_CSTDCS") &&
+                    eligibility &&
+                    (!eligibility.snapshot?.hasApprovedInnovation || !eligibility.cstdcsResult?.eligible) && (
+                      <div className="p-3 bg-amber-50 border border-amber-300 rounded-lg text-amber-900 text-xs flex items-start gap-2.5 shadow-xs max-w-xl animate-in fade-in duration-200">
+                        <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                        <div>
+                          <strong className="text-amber-800">Cảnh báo:</strong> Bạn hiện chưa có sáng kiến được công nhận trong năm học này. Hội đồng đơn vị có thể bác bỏ đề xuất danh hiệu này.
+                        </div>
+                      </div>
+                    )}
                 </div>
               </div>
             </CardContent>
