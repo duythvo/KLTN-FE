@@ -23,6 +23,10 @@ import type {
   EmulationDecisionRequestDto,
   EmulationDecisionResponseDto,
   AuditLogPageResponse,
+  VoteSessionResponseDto,
+  CreateVoteSessionRequest,
+  SubmitBallotRequest,
+  VotingResultsSummaryDto,
 } from "@/services/evaluation.types";
 
 export interface ApiResponse<T> {
@@ -360,6 +364,65 @@ export const evaluationApi = {
     const res = await apiClient.get<ApiResponse<AuditLogPageResponse>>(
       "/api/ees/v1/audit-logs",
       { params }
+    );
+    return res.data.result;
+  },
+
+  // Anonymous Electronic Voting (Phase 6 - ADR-010)
+  getVoteSessions: async (periodId?: string): Promise<VoteSessionResponseDto[]> => {
+    const res = await apiClient.get<ApiResponse<VoteSessionResponseDto[]>>("/api/ees/v1/voting/sessions", {
+      params: periodId ? { periodId } : undefined,
+    });
+    return res.data.result;
+  },
+
+  getVoteSessionDetail: async (sessionId: string): Promise<VoteSessionResponseDto> => {
+    const res = await apiClient.get<ApiResponse<VoteSessionResponseDto>>(
+      `/api/ees/v1/voting/sessions/${sessionId}`
+    );
+    return res.data.result;
+  },
+
+  createVoteSession: async (data: CreateVoteSessionRequest): Promise<VoteSessionResponseDto> => {
+    const res = await apiClient.post<ApiResponse<VoteSessionResponseDto>>(
+      "/api/ees/v1/voting/sessions",
+      data
+    );
+    return res.data.result;
+  },
+
+  openVoteSession: async (sessionId: string): Promise<VoteSessionResponseDto> => {
+    const res = await apiClient.post<ApiResponse<VoteSessionResponseDto>>(
+      `/api/ees/v1/voting/sessions/${sessionId}/open`
+    );
+    return res.data.result;
+  },
+
+  closeVoteSession: async (sessionId: string): Promise<VoteSessionResponseDto> => {
+    const res = await apiClient.post<ApiResponse<VoteSessionResponseDto>>(
+      `/api/ees/v1/voting/sessions/${sessionId}/close`
+    );
+    return res.data.result;
+  },
+
+  publishVoteResults: async (sessionId: string): Promise<VoteSessionResponseDto> => {
+    const res = await apiClient.post<ApiResponse<VoteSessionResponseDto>>(
+      `/api/ees/v1/voting/sessions/${sessionId}/publish`
+    );
+    return res.data.result;
+  },
+
+  submitBallot: async (sessionId: string, data: SubmitBallotRequest): Promise<string> => {
+    const res = await apiClient.post<ApiResponse<string>>(
+      `/api/ees/v1/voting/sessions/${sessionId}/vote`,
+      data
+    );
+    return res.data.result;
+  },
+
+  getVoteResultsSummary: async (sessionId: string): Promise<VotingResultsSummaryDto> => {
+    const res = await apiClient.get<ApiResponse<VotingResultsSummaryDto>>(
+      `/api/ees/v1/voting/sessions/${sessionId}/results`
     );
     return res.data.result;
   },

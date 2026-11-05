@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
+  Vote,
   Lightbulb,
   PlusCircle,
   ClipboardCheck,
@@ -631,6 +632,13 @@ export function Sidebar({
           icon: Award,
           show: isUniversityAdminUser || isSuperUser,
           isMatch: (p: string) => p === "/council/decision-issuance",
+        },
+        {
+          label: "Bỏ phiếu kín CSTĐCS",
+          to: "/council/voting-room",
+          icon: Vote,
+          show: isCouncilMemberUser || isUniversityAdminUser || isSuperUser,
+          isMatch: (p: string) => p === "/council/voting-room",
         },
       ].filter((i) => i.show),
     },

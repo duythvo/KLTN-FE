@@ -454,3 +454,85 @@ export interface AuditLogPageResponse {
   first: boolean;
   last: boolean;
 }
+
+// =============================================================================
+// PHASE 6: ANONYMOUS ELECTRONIC VOTING TYPES (ADR-010)
+// =============================================================================
+
+export type VoteSessionStatus = "CREATED" | "OPENED" | "CLOSED" | "PUBLISHED";
+export type VoteChoice = "AGREE" | "DISAGREE" | "ABSTAIN";
+
+export interface VoteCandidateDto {
+  id: string;
+  nominationId?: string;
+  nomineeId: string;
+  nomineeName: string;
+  departmentId?: string;
+  departmentName?: string;
+  awardTitle: string;
+  isRecused: boolean;
+  recusalReason?: string;
+  agreeVotes?: number;
+  disagreeVotes?: number;
+  abstainVotes?: number;
+  voteRatio?: number;
+  isPassed?: boolean;
+  orderIndex?: number;
+}
+
+export interface VoteSessionResponseDto {
+  id: string;
+  periodId: string;
+  title: string;
+  academicYear: string;
+  status: VoteSessionStatus;
+  totalEligibleVoters: number;
+  totalParticipatedVoters: number;
+  passingRatio: number;
+  createdBy?: string;
+  createdAt: string;
+  openedAt?: string;
+  closedAt?: string;
+  publishedAt?: string;
+  note?: string;
+  hasVoted: boolean;
+  votedAt?: string;
+  candidates: VoteCandidateDto[];
+}
+
+export interface CreateVoteSessionRequest {
+  periodId: string;
+  title: string;
+  academicYear?: string;
+  passingRatio?: number;
+  totalEligibleVoters?: number;
+  note?: string;
+  nominationIds?: string[];
+}
+
+export interface CandidateVoteItem {
+  candidateId: string;
+  voteChoice: VoteChoice;
+}
+
+export interface SubmitBallotRequest {
+  votes: CandidateVoteItem[];
+}
+
+export interface VotingResultsSummaryDto {
+  sessionId: string;
+  periodId: string;
+  sessionTitle: string;
+  academicYear: string;
+  status: VoteSessionStatus;
+  totalEligibleVoters: number;
+  totalParticipatedVoters: number;
+  voterParticipationRate: number;
+  passingRatioThreshold: number;
+  closedAt?: string;
+  totalCandidates: number;
+  passedCandidatesCount: number;
+  failedCandidatesCount: number;
+  passedCandidates: VoteCandidateDto[];
+  failedCandidates: VoteCandidateDto[];
+}

@@ -48,6 +48,7 @@ const UnitEmulationProposalPage      = lazy(() => import("@/pages/UnitEmulationP
 const CouncilAppraisalDashboardPage  = lazy(() => import("@/pages/CouncilAppraisalDashboardPage"));
 const CouncilDecisionIssuancePage    = lazy(() => import("@/pages/CouncilDecisionIssuancePage"));
 const AuditLogsPage                  = lazy(() => import("@/pages/AuditLogsPage"));
+const VotingRoomPage                 = lazy(() => import("@/pages/VotingRoomPage"));
 
 // ─── Fallback spinner shown while a lazy chunk loads ─────────────────────────
 
@@ -191,6 +192,14 @@ function App() {
                 element={
                   <RoleRoute allowedRoles={["ADMIN", "ADMIN_TCHC", "QUAN_TRI_VIEN_HE_THONG", "CHU_TICH_HD_TRUONG", "TV_HOI_DONG_TRUONG"]}>
                     <CouncilDecisionIssuancePage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/council/voting-room"
+                element={
+                  <RoleRoute allowedRoles={["ADMIN", "ADMIN_TCHC", "QUAN_TRI_VIEN_HE_THONG", "CHU_TICH_HD_TRUONG", "TV_HOI_DONG_TRUONG", "TV_HOI_DONG"]}>
+                    <VotingRoomPage />
                   </RoleRoute>
                 }
               />
