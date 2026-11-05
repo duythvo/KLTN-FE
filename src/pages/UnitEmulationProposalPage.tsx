@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Award,
   FileCheck,
@@ -10,6 +10,9 @@ import {
   CheckCircle2,
   FileText,
   AlertCircle,
+  UploadCloud,
+  X,
+  Link2,
 } from "lucide-react";
 import { evaluationApi } from "@/features/evaluation/api";
 import { departmentApi } from "@/features/departments/api";
@@ -30,6 +33,151 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+
+interface AttachmentUploaderProps {
+  label: string;
+  value: string;
+  onChange: (url: string) => void;
+  disabled?: boolean;
+  required?: boolean;
+  placeholder?: string;
+  helpText?: string;
+}
+
+function AttachmentUploader({
+  label,
+  value,
+  onChange,
+  disabled = false,
+  required = false,
+  placeholder = "https://storage.iuh.edu.vn/...",
+  helpText,
+}: AttachmentUploaderProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [showUrlInput, setShowUrlInput] = useState(false);
+  const [selectedFileName, setSelectedFileName] = useState<string>("");
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 20 * 1024 * 1024) {
+      toast.error("File tải lên vượt quá dung lượng tối đa cho phép (20MB)!");
+      return;
+    }
+
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const simulatedUrl = `https://storage.iuh.edu.vn/dossiers/2026-2027/${safeName}`;
+    setSelectedFileName(file.name);
+    onChange(simulatedUrl);
+    toast.success(`Đã đính kèm file: ${file.name}`);
+  };
+
+  const handleClear = () => {
+    setSelectedFileName("");
+    onChange("");
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  // Derive display name from value if not set
+  const displayName = selectedFileName || (value ? value.split("/").pop() || value : "");
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <Label className="text-xs font-semibold text-slate-800">
+          {label} {required && <span className="text-red-500">*</span>}
+        </Label>
+        {!disabled && (
+          <button
+            type="button"
+            onClick={() => setShowUrlInput(!showUrlInput)}
+            className="text-[11px] text-blue-600 hover:text-blue-800 flex items-center gap-1 underline underline-offset-2"
+          >
+            <Link2 className="h-3 w-3" />
+            {showUrlInput ? "Ẩn nhập link" : "Nhập URL trực tiếp"}
+          </button>
+        )}
+      </div>
+
+      <input
+        type="file"
+        ref={fileInputRef}
+        className="hidden"
+        accept=".pdf,.png,.jpg,.jpeg"
+        onChange={handleFileSelect}
+        disabled={disabled}
+      />
+
+      {value ? (
+        <div className="flex items-center justify-between p-3 bg-emerald-50/70 border border-emerald-300 rounded-lg text-xs">
+          <div className="flex items-center gap-2 overflow-hidden">
+            <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+            <div className="truncate">
+              <div className="font-semibold text-emerald-950 truncate">{displayName}</div>
+              <div className="text-[11px] text-emerald-700 truncate">{value}</div>
+            </div>
+          </div>
+          {!disabled && (
+            <div className="flex items-center gap-1 shrink-0 ml-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 text-xs bg-white hover:bg-emerald-100 border-emerald-300"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                Đổi file
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 w-7 p-0 text-slate-500 hover:text-red-600"
+                onClick={handleClear}
+              >
+                <X className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div
+          onClick={() => !disabled && fileInputRef.current?.click()}
+          className={`border-2 border-dashed rounded-lg p-3.5 text-center transition-colors ${
+            disabled
+              ? "bg-slate-50 border-slate-200 cursor-not-allowed"
+              : "border-slate-300 hover:border-primary hover:bg-slate-50/80 cursor-pointer"
+          }`}
+        >
+          <UploadCloud className="h-6 w-6 text-slate-400 mx-auto mb-1" />
+          <span className="text-xs font-medium text-slate-700 block">
+            Bấm vào đây để chọn file scan từ máy tính
+          </span>
+          <span className="text-[10px] text-slate-400 mt-0.5 block">
+            Chấp nhận định dạng: .pdf, .jpg, .png (tối đa 20MB)
+          </span>
+        </div>
+      )}
+
+      {showUrlInput && (
+        <div className="pt-1">
+          <Input
+            placeholder={placeholder}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            disabled={disabled}
+            className="text-xs h-8 bg-white"
+          />
+        </div>
+      )}
+
+      {helpText && <p className="text-[11px] text-muted-foreground">{helpText}</p>}
+    </div>
+  );
+}
 
 export default function UnitEmulationProposalPage() {
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
@@ -369,15 +517,13 @@ export default function UnitEmulationProposalPage() {
                       />
                     </div>
                     <div>
-                      <Label className="text-xs font-semibold text-amber-950">
-                        Đường dẫn (URL) file văn bản giải trình (PDF/Scan):
-                      </Label>
-                      <Input
-                        placeholder="https://storage.iuh.edu.vn/giai_trinh_dac_cach_cstdcs.pdf"
+                      <AttachmentUploader
+                        label="File văn bản giải trình đặc cách (PDF/Scan)"
                         value={exceptionAttachmentUrl}
-                        onChange={(e) => setExceptionAttachmentUrl(e.target.value)}
+                        onChange={setExceptionAttachmentUrl}
                         disabled={isReadOnly}
-                        className="bg-white"
+                        placeholder="https://storage.iuh.edu.vn/giai_trinh_dac_cach_cstdcs.pdf"
+                        helpText="File scan bản giải trình có chữ ký của Trưởng đơn vị kèm minh chứng thành tích đặc cách."
                       />
                     </div>
                   </div>
@@ -515,60 +661,72 @@ export default function UnitEmulationProposalPage() {
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {nominations.map((nom, idx) => (
-                  <tr key={idx} className="hover:bg-muted/30">
-                    <td className="py-2.5 px-3 font-medium">
-                      {nom.userFullName}
-                      <div className="text-xs text-muted-foreground">{nom.personalId}</div>
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <Badge
-                        variant={
-                          nom.awardTitle.includes("CSTĐCS") || nom.awardTitle.includes("CSTDCS")
-                            ? "default"
-                            : "outline"
-                        }
-                      >
-                        {nom.awardTitle}
-                      </Badge>
-                    </td>
-                    <td className="py-2.5 px-3 text-center">
-                      <div className="flex items-center justify-center gap-1.5">
-                        <Input
-                          type="number"
-                          className="w-16 h-8 text-center text-xs"
-                          value={nom.voteCount ?? 0}
-                          onChange={(e) =>
-                            handleUpdateVote(idx, Number(e.target.value), nom.voteTotal ?? 10)
-                          }
-                          disabled={isReadOnly}
-                        />
-                        <span className="text-xs text-muted-foreground">/</span>
-                        <Input
-                          type="number"
-                          className="w-16 h-8 text-center text-xs"
-                          value={nom.voteTotal ?? 10}
-                          onChange={(e) =>
-                            handleUpdateVote(idx, nom.voteCount ?? 0, Number(e.target.value))
-                          }
-                          disabled={isReadOnly}
-                        />
+                {nominations.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-8 text-center text-muted-foreground text-xs">
+                      <FileCheck className="h-8 w-8 mx-auto mb-2 text-slate-300" />
+                      Chưa có cá nhân nào có hồ sơ nộp hợp lệ để đề xuất danh hiệu.
+                      <div className="text-[11px] text-slate-400 mt-1">
+                        (Các cá nhân có hồ sơ đang ở trạng thái Bản nháp hoặc Bị trả về sẽ không có đề xuất danh hiệu cho đến khi được hoàn thiện và nộp chính thức).
                       </div>
                     </td>
-                    <td className="py-2.5 px-3 text-center font-bold">
-                      {nom.votePercentage ?? 100}%
-                    </td>
-                    <td className="py-2.5 px-3 text-center">
-                      <input
-                        type="checkbox"
-                        checked={nom.isRecommended}
-                        onChange={() => handleToggleNomination(idx)}
-                        disabled={isReadOnly}
-                        className="h-4 w-4 rounded border-gray-300 text-primary cursor-pointer"
-                      />
-                    </td>
                   </tr>
-                ))}
+                ) : (
+                  nominations.map((nom, idx) => (
+                    <tr key={idx} className="hover:bg-muted/30">
+                      <td className="py-2.5 px-3 font-medium">
+                        {nom.userFullName}
+                        <div className="text-xs text-muted-foreground">{nom.personalId}</div>
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <Badge
+                          variant={
+                            nom.awardTitle.includes("CSTĐCS") || nom.awardTitle.includes("CSTDCS")
+                              ? "default"
+                              : "outline"
+                          }
+                        >
+                          {nom.awardTitle}
+                        </Badge>
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <Input
+                            type="number"
+                            className="w-16 h-8 text-center text-xs"
+                            value={nom.voteCount ?? 0}
+                            onChange={(e) =>
+                              handleUpdateVote(idx, Number(e.target.value), nom.voteTotal ?? 10)
+                            }
+                            disabled={isReadOnly}
+                          />
+                          <span className="text-xs text-muted-foreground">/</span>
+                          <Input
+                            type="number"
+                            className="w-16 h-8 text-center text-xs"
+                            value={nom.voteTotal ?? 10}
+                            onChange={(e) =>
+                              handleUpdateVote(idx, nom.voteCount ?? 0, Number(e.target.value))
+                            }
+                            disabled={isReadOnly}
+                          />
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 text-center font-bold">
+                        {nom.votePercentage ?? 100}%
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        <input
+                          type="checkbox"
+                          checked={nom.isRecommended}
+                          onChange={() => handleToggleNomination(idx)}
+                          disabled={isReadOnly}
+                          className="h-4 w-4 rounded border-gray-300 text-primary cursor-pointer"
+                        />
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -632,33 +790,31 @@ export default function UnitEmulationProposalPage() {
             </div>
           </div>
 
-          {/* Mandatory scanned URLs */}
-          <div className="p-4 bg-blue-50/50 border border-blue-200 rounded-lg space-y-3">
+          {/* Mandatory scanned files / URLs */}
+          <div className="p-4 bg-blue-50/50 border border-blue-200 rounded-lg space-y-4">
             <div className="font-bold text-sm text-blue-950 flex items-center gap-2">
               <Upload className="h-4 w-4 text-blue-600" />
               Đính Kèm Bản Scan Chữ Ký Tờ Trình & Biên Bản (Bắt buộc theo CV 882)
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Đường dẫn bản scan Biên bản họp số 02 (*):</Label>
-                <Input
-                  placeholder="https://storage.iuh.edu.vn/minutes_scan.pdf"
-                  value={scannedMinutesUrl}
-                  onChange={(e) => setScannedMinutesUrl(e.target.value)}
-                  disabled={isReadOnly}
-                  className="bg-white"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Đường dẫn bản scan Tờ trình số 01 (*):</Label>
-                <Input
-                  placeholder="https://storage.iuh.edu.vn/proposal_scan.pdf"
-                  value={scannedProposalUrl}
-                  onChange={(e) => setScannedProposalUrl(e.target.value)}
-                  disabled={isReadOnly}
-                  className="bg-white"
-                />
-              </div>
+              <AttachmentUploader
+                label="Bản scan Biên bản họp số 02 có đầy đủ chữ ký"
+                value={scannedMinutesUrl}
+                onChange={setScannedMinutesUrl}
+                disabled={isReadOnly}
+                required
+                placeholder="https://storage.iuh.edu.vn/minutes_scan.pdf"
+                helpText="Tải lên bản scan Biên bản họp bình xét của đơn vị có chữ ký Chủ tọa & Thư ký."
+              />
+              <AttachmentUploader
+                label="Bản scan Tờ trình số 01 có chữ ký Trưởng đơn vị"
+                value={scannedProposalUrl}
+                onChange={setScannedProposalUrl}
+                disabled={isReadOnly}
+                required
+                placeholder="https://storage.iuh.edu.vn/proposal_scan.pdf"
+                helpText="Tải lên bản scan Tờ trình đề nghị khen thưởng có chữ ký và đóng dấu của Trưởng đơn vị."
+              />
             </div>
           </div>
         </CardContent>
