@@ -426,4 +426,11 @@ export const evaluationApi = {
     );
     return res.data.result;
   },
+
+  simulateVoteSession: async (sessionId: string): Promise<VoteSessionResponseDto> => {
+    const res = await apiClient.post<ApiResponse<VoteSessionResponseDto>>(
+      `/api/ees/v1/voting/sessions/${sessionId}/simulate-votes`
+    );
+    return res.data.result;
+  },
 };

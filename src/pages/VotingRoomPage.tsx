@@ -6,7 +6,6 @@ import {
   XCircle,
   AlertTriangle,
   Clock,
-  UserCheck,
   Lock,
   Unlock,
   Award,
@@ -17,6 +16,10 @@ import {
   Check,
   Ban,
   Plus,
+  Sparkles,
+  TrendingUp,
+  BarChart2,
+  Printer,
 } from "lucide-react";
 import { evaluationApi } from "@/features/evaluation/api";
 import type {
@@ -50,6 +53,8 @@ export default function VotingRoomPage() {
   const [sessionDetail, setSessionDetail] = useState<VoteSessionResponseDto | null>(null);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [simulating, setSimulating] = useState(false);
+  const [activeTab, setActiveTab] = useState<"results" | "ballot">("results");
 
   // Voting ballot state: candidateId -> VoteChoice
   const [ballotChoices, setBallotChoices] = useState<Record<string, VoteChoice>>({});
@@ -80,8 +85,9 @@ export default function VotingRoomPage() {
       const data = await evaluationApi.getVoteSessions();
       setSessions(data);
       if (data.length > 0) {
-        // Default to first open or most recent session
-        const active = data.find((s) => s.status === "OPENED") || data[0];
+        // Prioritize published or closed, or active opened
+        const publishedOrClosed = data.find((s) => s.status === "PUBLISHED" || s.status === "CLOSED");
+        const active = publishedOrClosed || data.find((s) => s.status === "OPENED") || data[0];
         setSelectedSessionId(active.id);
       } else {
         setSelectedSessionId("");
@@ -104,6 +110,12 @@ export default function VotingRoomPage() {
     try {
       const detail = await evaluationApi.getVoteSessionDetail(id);
       setSessionDetail(detail);
+
+      if (detail.status === "CLOSED" || detail.status === "PUBLISHED") {
+        setActiveTab("results");
+      } else if (detail.status === "OPENED" && !detail.hasVoted) {
+        setActiveTab("ballot");
+      }
 
       // Initialize ballot choices for candidates
       const initialChoices: Record<string, VoteChoice> = {};
@@ -159,6 +171,7 @@ export default function VotingRoomPage() {
     try {
       await evaluationApi.openVoteSession(id);
       toast.success("Đã mở hòm phiếu. Thành viên Hội đồng có thể bắt đầu bỏ phiếu.");
+      setActiveTab("ballot");
       loadSessionDetail(id);
       loadSessions();
     } catch (err) {
@@ -171,6 +184,7 @@ export default function VotingRoomPage() {
     try {
       await evaluationApi.closeVoteSession(id);
       toast.success("Đã đóng hòm phiếu và hoàn tất kiểm phiếu tự động!");
+      setActiveTab("results");
       loadSessionDetail(id);
       loadSessions();
     } catch (err) {
@@ -183,10 +197,59 @@ export default function VotingRoomPage() {
     try {
       await evaluationApi.publishVoteResults(id);
       toast.success("Đã công bố kết quả kiểm phiếu cho toàn thể Hội đồng.");
+      setActiveTab("results");
       loadSessionDetail(id);
       loadSessions();
     } catch (err) {
       toast.error(getErrorMessage(err, "Không thể công bố kết quả"));
+    }
+  };
+
+  // Simulate 15 council votes
+  const handleSimulateVotes = async (sessionId: string) => {
+    setSimulating(true);
+    try {
+      const updated = await evaluationApi.simulateVoteSession(sessionId);
+      toast.success("Đã mô phỏng 15 phiếu Hội đồng & tự động kiểm phiếu thành công!");
+      setActiveTab("results");
+      setSessionDetail(updated);
+      await loadSessions();
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Không thể thực hiện mô phỏng bỏ phiếu"));
+    } finally {
+      setSimulating(false);
+    }
+  };
+
+  // Quick create a complete sample session with simulated results
+  const handleQuickCreateSampleSession = async () => {
+    setLoading(true);
+    try {
+      const periods = await evaluationApi.getPeriods();
+      const targetPeriod = periods.find((p) => p.status === "OPEN") || periods[0];
+      if (!targetPeriod) {
+        toast.error("Không tìm thấy đợt đánh giá nào.");
+        return;
+      }
+      const req: CreateVoteSessionRequest = {
+        periodId: targetPeriod.id,
+        title: `Bỏ phiếu tín nhiệm danh hiệu CSTĐCS năm học ${targetPeriod.academicYear || "2026-2027"}`,
+        academicYear: targetPeriod.academicYear || "2026-2027",
+        totalEligibleVoters: 15,
+        passingRatio: 84.0,
+        note: "Phiên bỏ phiếu chính thức của Hội đồng Thi đua - Khen thưởng cấp Trường",
+      };
+      const created = await evaluationApi.createVoteSession(req);
+      const simulated = await evaluationApi.simulateVoteSession(created.id);
+      toast.success("Đã khởi tạo phiên bỏ phiếu mẫu kèm kết quả kiểm phiếu thành công!");
+      await loadSessions();
+      setSelectedSessionId(simulated.id);
+      setSessionDetail(simulated);
+      setActiveTab("results");
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Không thể tạo phiên bỏ phiếu mẫu"));
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -197,7 +260,6 @@ export default function VotingRoomPage() {
       return;
     }
     try {
-      // Find active period
       const periods = await evaluationApi.getPeriods();
       const activePeriod = periods.find((p) => p.status === "OPEN") || periods[0];
       if (!activePeriod) {
@@ -270,6 +332,10 @@ export default function VotingRoomPage() {
     Math.round((participatedVoters * 100) / (eligibleVoters || 1))
   );
 
+  const passedCandidates = sessionDetail?.candidates?.filter((c) => Boolean(c.isPassed)) || [];
+  const failedCandidates = sessionDetail?.candidates?.filter((c) => c.isPassed === false) || [];
+  const hasResults = sessionDetail?.status === "CLOSED" || sessionDetail?.status === "PUBLISHED";
+
   return (
     <div className="space-y-6">
       {/* Top Header */}
@@ -281,10 +347,10 @@ export default function VotingRoomPage() {
             </div>
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                Phòng bỏ phiếu kín điện tử cấp Trường (Phase 6)
+                Phòng bỏ phiếu kín điện tử & Kết quả kiểm phiếu (Phase 6)
               </h1>
               <p className="text-sm text-slate-500">
-                Bỏ phiếu kín tín nhiệm danh hiệu Chiến sĩ thi đua cơ sở theo Luật TĐ-KT & Điều 13 NĐ 98/2023/NĐ-CP
+                Bỏ phiếu kín tín nhiệm danh hiệu Chiến sĩ thi đua cơ sở theo Luật TĐ-KT & Điều 13 NĐ 98/2023/NĐ-CP (Tỷ lệ ≥ 84%)
               </p>
             </div>
           </div>
@@ -321,19 +387,20 @@ export default function VotingRoomPage() {
       <div className="flex items-start gap-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 text-indigo-950 shadow-xs">
         <ShieldCheck className="h-5 w-5 shrink-0 text-[#21409A] mt-0.5" />
         <div className="text-xs sm:text-sm space-y-1">
-          <div className="font-semibold text-indigo-900">
-            Cam kết ẩn danh tuyệt đối (Kiến trúc phân tách bảng ADR-010):
+          <div className="font-semibold text-indigo-900 flex items-center gap-2">
+            <span>Bảo mật ẩn danh cấp độ vật lý (Kiến trúc phân tách bảng ADR-010)</span>
+            <Badge className="bg-indigo-600 text-white text-[10px] px-1.5 py-0">Độc lập & Bí mật</Badge>
           </div>
-          <div className="text-indigo-800 leading-relaxed">
+          <div className="text-indigo-800 leading-relaxed text-xs">
             Hệ thống tách biệt hoàn toàn danh tính cử tri (bảng{" "}
             <code className="bg-indigo-100 px-1 py-0.5 rounded text-indigo-900 font-mono">
               ees_vote_participations
             </code>
-            ) và kết quả phiếu bầu (bảng{" "}
+            ) và nội dung phiếu bầu (bảng{" "}
             <code className="bg-indigo-100 px-1 py-0.5 rounded text-indigo-900 font-mono">
               ees_ballots
             </code>
-            ). Phiếu bầu tuyệt đối không gắn mã cử tri, không lưu timestamp chi tiết và được xáo trộn ngẫu nhiên thứ tự khi ghi vào cơ sở dữ liệu.
+            ). Phiếu bầu không lưu mã cử tri, xáo trộn ngẫu nhiên thứ tự khi ghi vào database để ngăn chặn timing-attack.
           </div>
         </div>
       </div>
@@ -359,10 +426,10 @@ export default function VotingRoomPage() {
           {sessionDetail && getStatusBadge(sessionDetail.status)}
         </div>
 
-        {/* Admin Controls */}
-        {isCouncilAdmin && sessionDetail && (
+        {/* Action Controls */}
+        {sessionDetail && (
           <div className="flex flex-wrap items-center gap-2">
-            {sessionDetail.status === "CREATED" && (
+            {isCouncilAdmin && sessionDetail.status === "CREATED" && (
               <Button
                 size="sm"
                 variant="outline"
@@ -374,21 +441,33 @@ export default function VotingRoomPage() {
               </Button>
             )}
 
-            {sessionDetail.status === "OPENED" && (
+            {isCouncilAdmin && sessionDetail.status === "OPENED" && (
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => handleCloseSession(sessionDetail.id)}
-                className="gap-1.5 text-amber-700 border-amber-300 hover:bg-amber-50"
+                className="gap-1.5 text-amber-700 border-amber-300 hover:bg-amber-50 font-medium"
               >
                 <Lock className="h-4 w-4" />
                 Đóng hòm phiếu & Kiểm phiếu
               </Button>
             )}
 
-            {(sessionDetail.status === "CLOSED" || sessionDetail.status === "PUBLISHED") && (
+            {isCouncilAdmin && (sessionDetail.status === "OPENED" || sessionDetail.status === "CREATED") && (
+              <Button
+                size="sm"
+                onClick={() => handleSimulateVotes(sessionDetail.id)}
+                disabled={simulating}
+                className="gap-1.5 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white shadow-xs"
+              >
+                <Sparkles className={`h-4 w-4 ${simulating ? "animate-spin" : ""}`} />
+                {simulating ? "Đang kiểm phiếu..." : "⚡ Mô phỏng 15 phiếu & Xem kết quả"}
+              </Button>
+            )}
+
+            {hasResults && (
               <>
-                {sessionDetail.status === "CLOSED" && (
+                {isCouncilAdmin && sessionDetail.status === "CLOSED" && (
                   <Button
                     size="sm"
                     onClick={() => handlePublishResults(sessionDetail.id)}
@@ -398,25 +477,111 @@ export default function VotingRoomPage() {
                     Công bố kết quả
                   </Button>
                 )}
+
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={() => handleViewSummary(sessionDetail.id)}
-                  className="gap-1.5 text-[#21409A] border-blue-200 hover:bg-blue-50"
+                  className="gap-1.5 text-[#21409A] border-blue-200 hover:bg-blue-50 font-medium"
                 >
                   <FileText className="h-4 w-4" />
                   Xem biên bản kiểm phiếu
                 </Button>
+
+                {isCouncilAdmin && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => handleSimulateVotes(sessionDetail.id)}
+                    disabled={simulating}
+                    className="gap-1 text-slate-500 hover:text-slate-800 text-xs"
+                    title="Mô phỏng lại dữ liệu bỏ phiếu kiểm thử"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${simulating ? "animate-spin" : ""}`} />
+                    Mô phỏng lại
+                  </Button>
+                )}
               </>
             )}
           </div>
         )}
       </div>
 
+      {/* Empty State when no session exists */}
+      {sessions.length === 0 && !loading && (
+        <Card className="border-dashed border-2 border-slate-300 bg-slate-50/50">
+          <CardContent className="p-12 text-center space-y-4">
+            <div className="mx-auto w-14 h-14 rounded-full bg-blue-100 text-[#21409A] flex items-center justify-center">
+              <Vote className="h-7 w-7" />
+            </div>
+            <div className="max-w-md mx-auto space-y-1.5">
+              <h3 className="text-lg font-bold text-slate-800">Chưa có phiên bỏ phiếu nào trong hệ thống</h3>
+              <p className="text-sm text-slate-500">
+                Hội đồng Thi đua - Khen thưởng cấp Trường chưa có phiên bỏ phiếu kín nào được tạo cho đợt thi đua hiện tại.
+              </p>
+            </div>
+            <div className="flex items-center justify-center gap-3 pt-2">
+              {isCouncilAdmin && (
+                <Button
+                  onClick={handleQuickCreateSampleSession}
+                  className="bg-[#21409A] hover:bg-[#1a3478] text-white gap-2 shadow-xs"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  Khởi tạo phiên mẫu có sẵn kết quả kiểm phiếu
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {sessionDetail && (
         <>
-          {/* Progress and Quorum Card */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          {/* View Mode Tabs (Biểu quyết vs Kết quả kiểm phiếu) */}
+          <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+            {hasResults && (
+              <Button
+                variant={activeTab === "results" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setActiveTab("results")}
+                className={`gap-1.5 font-semibold ${
+                  activeTab === "results"
+                    ? "bg-[#21409A] hover:bg-[#1a3478] text-white"
+                    : "text-slate-600 border-slate-200"
+                }`}
+              >
+                <BarChart2 className="h-4 w-4" />
+                Kết quả kiểm phiếu & Thống kê
+                <Badge className="ml-1 bg-emerald-500 text-white text-[10px] px-1 py-0">
+                  {passedCandidates.length} Đạt
+                </Badge>
+              </Button>
+            )}
+
+            {sessionDetail.status === "OPENED" && (
+              <Button
+                variant={activeTab === "ballot" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setActiveTab("ballot")}
+                className={`gap-1.5 font-semibold ${
+                  activeTab === "ballot"
+                    ? "bg-[#21409A] hover:bg-[#1a3478] text-white"
+                    : "text-slate-600 border-slate-200"
+                }`}
+              >
+                <Vote className="h-4 w-4" />
+                Phiếu biểu quyết bí mật
+                {!sessionDetail.hasVoted && (
+                  <Badge className="ml-1 bg-amber-500 text-white text-[10px] px-1 py-0">
+                    Chưa bầu
+                  </Badge>
+                )}
+              </Button>
+            )}
+          </div>
+
+          {/* Progress and Quorum Card (4 KPI Metrics) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <Card className="border-slate-200 shadow-xs">
               <CardContent className="p-4 flex items-center justify-between">
                 <div>
@@ -448,14 +613,22 @@ export default function VotingRoomPage() {
             <Card className="border-slate-200 shadow-xs">
               <CardContent className="p-4 flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-medium text-slate-500">Tiến độ đã bỏ phiếu</p>
-                  <p className="text-xl font-bold text-emerald-700 mt-1">
-                    {participatedVoters} / {eligibleVoters}
+                  <p className="text-xs font-medium text-slate-500">Tiến độ thu phiếu</p>
+                  <p className="text-xl font-bold text-slate-900 mt-1">
+                    {participatedVoters} / {eligibleVoters}{" "}
+                    <span className="text-xs font-normal text-slate-500">
+                      ({participationPercent}%)
+                    </span>
                   </p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Tỷ lệ: {participationPercent}%</p>
+                  <div className="w-24 bg-slate-100 rounded-full h-1.5 mt-1 overflow-hidden">
+                    <div
+                      className="bg-emerald-600 h-1.5 rounded-full transition-all duration-500"
+                      style={{ width: `${participationPercent}%` }}
+                    />
+                  </div>
                 </div>
                 <div className="p-2.5 bg-emerald-50 text-emerald-700 rounded-xl">
-                  <UserCheck className="h-5 w-5" />
+                  <Vote className="h-5 w-5" />
                 </div>
               </CardContent>
             </Card>
@@ -463,35 +636,44 @@ export default function VotingRoomPage() {
             <Card className="border-slate-200 shadow-xs">
               <CardContent className="p-4 flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-medium text-slate-500">Trạng thái cử tri</p>
-                  <div className="mt-1">
-                    {sessionDetail.hasVoted ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                        <Check className="h-3 w-3" /> Đã hoàn thành bỏ phiếu
-                      </span>
-                    ) : sessionDetail.status === "OPENED" ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
-                        <Clock className="h-3 w-3" /> Chưa bỏ phiếu
-                      </span>
-                    ) : (
-                      <span className="text-xs text-slate-500">Hòm phiếu đang đóng</span>
-                    )}
-                  </div>
-                  {sessionDetail.hasVoted && sessionDetail.votedAt && (
-                    <p className="text-[10px] text-slate-400 mt-1 font-mono">
-                      {new Date(sessionDetail.votedAt).toLocaleTimeString("vi-VN")}
-                    </p>
+                  <p className="text-xs font-medium text-slate-500">
+                    {hasResults ? "Kết quả trúng tuyển" : "Trạng thái cử tri của bạn"}
+                  </p>
+                  {hasResults ? (
+                    <>
+                      <p className="text-xl font-bold text-emerald-700 mt-1">
+                        {passedCandidates.length} / {sessionDetail.candidates?.length || 0}
+                      </p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        {failedCandidates.length} ứng viên dưới 84%
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm font-bold text-slate-900 mt-1">
+                        {sessionDetail.hasVoted ? (
+                          <span className="text-emerald-700 flex items-center gap-1">
+                            <Check className="h-4 w-4" /> Đã nộp phiếu
+                          </span>
+                        ) : (
+                          <span className="text-amber-600 flex items-center gap-1">
+                            <Clock className="h-4 w-4" /> Chưa bỏ phiếu
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">Ẩn danh 100%</p>
+                    </>
                   )}
                 </div>
-                <div className="p-2.5 bg-slate-50 text-slate-600 rounded-xl">
-                  <ShieldCheck className="h-5 w-5" />
+                <div className="p-2.5 bg-indigo-50 text-indigo-700 rounded-xl">
+                  <TrendingUp className="h-5 w-5" />
                 </div>
               </CardContent>
             </Card>
           </div>
 
-          {/* Voted banner */}
-          {sessionDetail.hasVoted && (
+          {/* Voted notification banner for open session */}
+          {sessionDetail.status === "OPENED" && sessionDetail.hasVoted && (
             <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900 shadow-xs">
               <div className="flex items-center gap-2.5">
                 <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
@@ -500,22 +682,136 @@ export default function VotingRoomPage() {
                     Bạn đã thực hiện bỏ phiếu kín thành công cho phiên này!
                   </p>
                   <p className="text-xs text-emerald-700">
-                    Phiếu bầu của bạn đã được mã hóa ẩn danh và ghi vào hệ thống. Kết quả sẽ hiển thị sau khi Chủ tịch Hội đồng đóng phiên.
+                    Phiếu bầu của bạn đã được ghi nhận ẩn danh. Sau khi Hội đồng đóng hòm phiếu, toàn bộ kết quả kiểm phiếu tự động sẽ được công bố tại đây.
                   </p>
                 </div>
               </div>
             </div>
           )}
 
-          {/* Candidates Voting Table */}
+          {/* Prompt for open session when tallies are hidden */}
+          {sessionDetail.status === "OPENED" && (
+            <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-amber-950 shadow-xs">
+              <div className="flex items-center gap-2.5">
+                <Lock className="h-5 w-5 text-amber-600 shrink-0" />
+                <div>
+                  <p className="text-sm font-semibold text-amber-900">
+                    Hòm phiếu đang mở — Kết quả kiểm phiếu được bảo mật tạm thời
+                  </p>
+                  <p className="text-xs text-amber-800">
+                    Để đảm bảo nguyên tắc bầu cử bí mật theo Luật TĐ-KT, số phiếu và tỷ lệ tán thành được ẩn hoàn toàn cho đến khi đóng hòm phiếu.
+                    {isCouncilAdmin && " Chủ tịch Hội đồng có thể bấm [Đóng hòm phiếu & Kiểm phiếu] hoặc [Mô phỏng 15 phiếu] để kiểm phiếu tức thì."}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Visual Candidate Progress Bars (Rendered when Results are Available) */}
+          {hasResults && (
+            <div className="space-y-3 bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <BarChart2 className="h-4 w-4 text-[#21409A]" />
+                    Biểu đồ tỷ lệ tín nhiệm từng ứng viên (Chuẩn đạt: ≥ 84.00%)
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Căn cứ tổng số {eligibleVoters} thành viên Hội đồng TĐ-KT cấp Trường
+                  </p>
+                </div>
+                <div className="flex items-center gap-4 text-xs">
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-3 h-3 rounded bg-emerald-500" />
+                    <span className="text-slate-600 font-medium">Đạt CSTĐCS (≥ 84%)</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-3 h-3 rounded bg-amber-500" />
+                    <span className="text-slate-600 font-medium">Không đạt (&lt; 84%)</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                {sessionDetail.candidates?.map((candidate) => {
+                  const ratio = candidate.voteRatio ?? 0;
+                  const isPass = Boolean(candidate.isPassed);
+                  return (
+                    <div
+                      key={candidate.id}
+                      className={`p-3.5 rounded-lg border transition-all ${
+                        isPass
+                          ? "border-emerald-200 bg-emerald-50/40"
+                          : "border-slate-200 bg-slate-50/60"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2 mb-2">
+                        <div>
+                          <div className="font-semibold text-slate-900 text-sm">
+                            {candidate.nomineeName}
+                          </div>
+                          <div className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
+                            <span>Mã CB: {candidate.nomineeId}</span>
+                            <span>•</span>
+                            <span>{candidate.departmentName || "Khoa CNTT"}</span>
+                          </div>
+                        </div>
+                        {isPass ? (
+                          <Badge className="bg-emerald-600 text-white text-xs gap-1 whitespace-nowrap">
+                            <Check className="h-3 w-3" /> ĐẠT CSTĐCS
+                          </Badge>
+                        ) : (
+                          <Badge variant="secondary" className="text-slate-600 text-xs gap-1 whitespace-nowrap">
+                            <Ban className="h-3 w-3" /> Chưa đạt
+                          </Badge>
+                        )}
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-slate-600">
+                            Số phiếu tán thành:{" "}
+                            <strong className="text-slate-800">
+                              {candidate.agreeVotes} / {eligibleVoters}
+                            </strong>
+                          </span>
+                          <span
+                            className={`font-bold font-mono text-sm ${
+                              isPass ? "text-emerald-700" : "text-amber-700"
+                            }`}
+                          >
+                            {ratio.toFixed(2)}%
+                          </span>
+                        </div>
+                        <div className="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+                          <div
+                            className={`h-2.5 rounded-full transition-all duration-700 ${
+                              isPass ? "bg-emerald-600" : "bg-amber-500"
+                            }`}
+                            style={{ width: `${Math.min(100, ratio)}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Official Results / Candidates Table */}
           <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
             <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
-                  Danh sách ứng viên xét tặng danh hiệu CSTĐCS
+                  {hasResults
+                    ? "Bảng tổng hợp kết quả kiểm phiếu điện tử chính thức"
+                    : "Danh sách ứng viên xét tặng danh hiệu CSTĐCS"}
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Thành viên Hội đồng tích chọn Đạt / Không đạt cho từng ứng viên (Mã TC: TC-UI-P06-VOTE-01)
+                  {hasResults
+                    ? "Kết quả kiểm phiếu được tự động tổng hợp từ hòm phiếu điện tử ẩn danh"
+                    : "Thành viên Hội đồng tích chọn Đạt / Không đạt cho từng ứng viên"}
                 </p>
               </div>
 
@@ -544,7 +840,7 @@ export default function VotingRoomPage() {
                       <th className="py-3 px-4 text-center min-w-[280px]">Ý kiến biểu quyết</th>
                     ) : (
                       <>
-                        <th className="py-3 px-4 text-center">Tán thành (Đạt)</th>
+                        <th className="py-3 px-4 text-center">Phiếu tán thành (Đạt)</th>
                         <th className="py-3 px-4 text-center">Không tán thành</th>
                         <th className="py-3 px-4 text-center">Tỷ lệ %</th>
                         <th className="py-3 px-4 text-center">Kết luận</th>
@@ -616,9 +912,9 @@ export default function VotingRoomPage() {
                           </td>
                         ) : (
                           <>
-                            <td className="py-3.5 px-4 text-center font-semibold text-emerald-700 font-mono">
+                            <td className="py-3.5 px-4 text-center font-bold text-emerald-700 font-mono">
                               {candidate.agreeVotes !== null && candidate.agreeVotes !== undefined
-                                ? `${candidate.agreeVotes} phiếu`
+                                ? `${candidate.agreeVotes} / ${eligibleVoters}`
                                 : "—"}
                             </td>
                             <td className="py-3.5 px-4 text-center font-semibold text-rose-600 font-mono">
@@ -630,7 +926,7 @@ export default function VotingRoomPage() {
                               {candidate.voteRatio !== null && candidate.voteRatio !== undefined ? (
                                 <span
                                   className={
-                                    candidate.voteRatio >= 84.0 ? "text-emerald-700" : "text-amber-700"
+                                    candidate.voteRatio >= 84.0 ? "text-emerald-700 font-bold" : "text-amber-700"
                                   }
                                 >
                                   {candidate.voteRatio}%
@@ -642,7 +938,7 @@ export default function VotingRoomPage() {
                             <td className="py-3.5 px-4 text-center">
                               {candidate.isPassed !== null && candidate.isPassed !== undefined ? (
                                 candidate.isPassed ? (
-                                  <Badge className="bg-emerald-600 text-white text-xs gap-1">
+                                  <Badge className="bg-emerald-600 text-white text-xs gap-1 shadow-xs">
                                     <Check className="h-3 w-3" /> ĐẠT CSTĐCS
                                   </Badge>
                                 ) : (
@@ -684,19 +980,15 @@ export default function VotingRoomPage() {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-slate-900">
-              <Vote className="h-5 w-5 text-[#21409A]" />
-              Xác nhận nộp phiếu bầu kín
+              <Lock className="h-5 w-5 text-[#21409A]" />
+              Xác nhận nộp phiếu biểu quyết bí mật
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-500">
-              Phiếu bầu của bạn sẽ được ghi nhận ẩn danh vào hòm phiếu điện tử.
+              Sau khi nộp, phiếu bầu sẽ được ẩn danh hoàn toàn và không thể thu hồi hoặc sửa đổi.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-3 py-2 text-sm text-slate-700">
-            <p>
-              Bạn có chắc chắn muốn nộp phiếu bầu này không? Sau khi xác nhận, hệ thống{" "}
-              <strong>không cho phép sửa đổi hoặc hoàn nguyên</strong> kết quả bầu cử.
-            </p>
+          <div className="space-y-3 py-2 text-xs">
             <div className="bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs space-y-1">
               <div>
                 <span className="text-slate-500">Phiên:</span>{" "}
@@ -813,7 +1105,7 @@ export default function VotingRoomPage() {
               Biên bản kiểm phiếu điện tử Hội đồng TĐ-KT cấp Trường
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-500">
-              Căn cứ Điều 13 Nghị định 98/2023/NĐ-CP của Chính phủ
+              Căn cứ Điều 13 Nghị định 98/2023/NĐ-CP của Chính phủ & Quy chế IUH
             </DialogDescription>
           </DialogHeader>
 
@@ -868,6 +1160,7 @@ export default function VotingRoomPage() {
                           <th className="p-2">Đơn vị</th>
                           <th className="p-2 text-center">Phiếu tán thành</th>
                           <th className="p-2 text-center">Tỷ lệ %</th>
+                          <th className="p-2 text-center">Kết luận</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-emerald-100">
@@ -880,6 +1173,11 @@ export default function VotingRoomPage() {
                             </td>
                             <td className="p-2 text-center font-bold text-emerald-700 font-mono">
                               {c.voteRatio}%
+                            </td>
+                            <td className="p-2 text-center">
+                              <Badge className="bg-emerald-600 text-white text-[10px] px-1.5 py-0">
+                                ĐẠT CSTĐCS
+                              </Badge>
                             </td>
                           </tr>
                         ))}
@@ -904,6 +1202,7 @@ export default function VotingRoomPage() {
                           <th className="p-2">Đơn vị</th>
                           <th className="p-2 text-center">Phiếu tán thành</th>
                           <th className="p-2 text-center">Tỷ lệ %</th>
+                          <th className="p-2 text-center">Ghi chú</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
@@ -917,6 +1216,9 @@ export default function VotingRoomPage() {
                             <td className="p-2 text-center font-mono text-slate-600">
                               {c.voteRatio}%
                             </td>
+                            <td className="p-2 text-center text-slate-400">
+                              Dưới chuẩn 84%
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -928,6 +1230,15 @@ export default function VotingRoomPage() {
           )}
 
           <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => window.print()}
+              className="gap-1.5 mr-auto"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              In biên bản
+            </Button>
             <Button variant="outline" size="sm" onClick={() => setSummaryDialogOpen(false)}>
               Đóng
             </Button>
