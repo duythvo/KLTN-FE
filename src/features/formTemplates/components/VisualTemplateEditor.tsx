@@ -1116,7 +1116,10 @@ export default function TemplateFieldEditor() {
             let finalHeight = editImageHeight;
             let finalAlign = editImageAlign;
 
-            if (badge && editDataType === "IMAGE") {
+            const effectiveDataType = (activeField.dataType === "IMAGE" || editDataType === "IMAGE") ? "IMAGE" : editDataType;
+            const isImage = effectiveDataType === "IMAGE";
+
+            if (badge && isImage) {
               const domL = badge.getAttribute("data-left") || (badge.style.left ? parseInt(badge.style.left, 10) : null);
               const domT = badge.getAttribute("data-top") || (badge.style.top ? parseInt(badge.style.top, 10) : null);
               const domWrap = (badge.getAttribute("data-wrap-mode") as WordWrapMode) || null;
@@ -1132,26 +1135,34 @@ export default function TemplateFieldEditor() {
               if (domAlign != null) finalAlign = domAlign;
             }
 
+            let existingCfg: any = {};
+            if (activeField.tableColumns) {
+              try { existingCfg = JSON.parse(activeField.tableColumns); } catch {}
+            }
+
             const updatedCfg =
-              editCategory === "TABLE" || editDataType === "TABLE"
+              editCategory === "TABLE" || effectiveDataType === "TABLE"
                 ? JSON.stringify(editTableColumns)
-                : editDataType === "IMAGE"
+                : isImage
                 ? JSON.stringify({
+                    ...existingCfg,
                     width: finalWidth,
                     height: finalHeight,
                     wrapMode: finalWrap,
                     left: finalLeft,
                     top: finalTop,
                     align: finalAlign,
-                    imageUrl: editImageUrl || undefined,
-                    imageKey: editImageKey || undefined,
+                    imageUrl: editImageUrl || existingCfg.imageUrl || undefined,
+                    imageKey: editImageKey || existingCfg.imageKey || undefined,
+                    isLayoutTable: activeField.tableIndex !== null && activeField.tableIndex !== undefined ? true : undefined,
+                    cellIndex: activeField.runIndex,
                   })
-                : undefined;
+                : activeField.tableColumns || undefined;
 
             await formTemplateApi.updateRunField(templateId, activeFieldId, {
               fieldKey: editFieldKey.trim().replace(/\s+/g, "_"),
               label: editLabel.trim(),
-              dataType: editDataType,
+              dataType: effectiveDataType,
               tableColumns: updatedCfg,
               paragraphIndex: activeField.paragraphIndex,
               runIndex: activeField.runIndex,
@@ -3887,10 +3898,91 @@ export default function TemplateFieldEditor() {
       uniqueKey = `${baseSlug}_${suffix++}`;
     }
 
+    let pIdx: number | null = null;
+    let rIdx: number | null = null;
+    let tIdx: number | null = null;
+    let rowIdx: number | null = null;
+    let startOffset = 0;
+    let endOffset = 0;
+    let tableColumnsConfig: string | undefined = undefined;
+
+    const sel = window.getSelection();
+    let range: Range | null = null;
+    if (sel && sel.rangeCount > 0 && previewRef.current?.contains(sel.anchorNode)) {
+      range = sel.getRangeAt(0);
+    } else if (lastSavedRangeRef.current && previewRef.current?.contains(lastSavedRangeRef.current.startContainer)) {
+      range = lastSavedRangeRef.current;
+    }
+
+    const anchorNode = range?.startContainer || contextMenu?.targetElement;
+    const anchorEl = anchorNode instanceof Element ? anchorNode : anchorNode?.parentElement;
+
+    if (anchorEl && previewRef.current) {
+      const cell = anchorEl.closest("td, th") as HTMLTableCellElement | null;
+      const p = anchorEl.closest("p, .docx-para") as HTMLElement | null;
+      if (cell) {
+        const allDocTables = Array.from(previewRef.current.querySelectorAll("table"));
+        const tbl = cell.closest("table");
+        if (tbl) tIdx = allDocTables.indexOf(tbl as HTMLTableElement);
+        const row = cell.closest("tr");
+        if (row) rowIdx = row.rowIndex;
+        const cellIdx = cell.cellIndex ?? 0;
+        rIdx = cellIdx;
+        const isLayout = !isDataTable(cell.closest("table") || undefined);
+        tableColumnsConfig = isLayout ? JSON.stringify({ isLayoutTable: true, cellIndex: cellIdx }) : undefined;
+        if (range) {
+          startOffset = getCharOffsetInContainer(cell, range.startContainer, range.startOffset);
+          endOffset = getCharOffsetInContainer(cell, range.endContainer, range.endOffset);
+        }
+      } else if (p) {
+        const allPs = getTopLevelParagraphs(previewRef.current);
+        const found = allPs.indexOf(p);
+        pIdx = found >= 0 ? found : parseInt(p.getAttribute("data-p") || "0");
+        const r = anchorEl.closest("[data-r]");
+        rIdx = r ? parseInt(r.getAttribute("data-r") || "0") : 0;
+        if (range) {
+          startOffset = getCharOffsetInContainer(p, range.startContainer, range.startOffset);
+          endOffset = getCharOffsetInContainer(p, range.endContainer, range.endOffset);
+        }
+      }
+    } else if (activeCaretPos) {
+      pIdx = activeCaretPos.pIdx;
+      rIdx = activeCaretPos.rIdx;
+      tIdx = activeCaretPos.tIdx ?? null;
+      rowIdx = activeCaretPos.rowIdx ?? null;
+      startOffset = activeCaretPos.charOffset;
+      endOffset = activeCaretPos.charOffset;
+    }
+
+    if (range) {
+      try {
+        const insertRange = range.cloneRange();
+        insertRange.collapse(false);
+        const pendingBadge = document.createElement("span");
+        pendingBadge.className = getBadgeClassName({ dataType: "TEXT", fieldKey: uniqueKey, label: text.trim() } as any, false);
+        pendingBadge.setAttribute("data-field-key", uniqueKey);
+        pendingBadge.setAttribute("data-field-id", `pending_${uniqueKey}`);
+        pendingBadge.setAttribute("data-data-type", "TEXT");
+        pendingBadge.setAttribute("draggable", "true");
+        pendingBadge.contentEditable = "false";
+        pendingBadge.innerHTML = buildBadgeInnerHtml({ dataType: "TEXT", fieldKey: uniqueKey, label: text.trim() } as any);
+        insertRange.insertNode(pendingBadge);
+      } catch (e) {
+        console.warn("Could not insert pending badge inline:", e);
+      }
+    }
+
     saveMutation.mutate({
       fieldKey: uniqueKey,
       label: text.slice(0, 40),
       dataType: "TEXT",
+      paragraphIndex: pIdx ?? undefined,
+      runIndex: rIdx ?? undefined,
+      tableIndex: tIdx ?? undefined,
+      tableRowIndex: rowIdx ?? undefined,
+      startOffset: endOffset || startOffset,
+      endOffset: endOffset || startOffset,
+      tableColumns: tableColumnsConfig,
     });
     toast.success(`Đã tạo biến [${uniqueKey}] từ đoạn văn bản!`);
   };
@@ -5402,10 +5494,22 @@ export default function TemplateFieldEditor() {
       if (!previewRef.current) return;
       const isActive = field.id === activeFieldId;
 
-      // 1. Find all existing badges for this field: match by exact field.id, OR within the field's specific table/paragraph
+      // 1. Find all existing badges for this field: match by exact field.id, OR pending badge, OR within the field's specific table/paragraph
       let existingBadges = Array.from(
         previewRef.current.querySelectorAll(`[data-field-id="${field.id}"]`)
       ) as HTMLElement[];
+
+      if (existingBadges.length === 0) {
+        // Also look for pending badge by field-key or pending ID anywhere in document!
+        const pendingMatches = Array.from(
+          previewRef.current.querySelectorAll(
+            `[data-field-id="pending_${field.fieldKey}"], [data-field-key="${field.fieldKey}"][data-field-id^="pending_"], [data-field-key="${field.fieldKey}"]`
+          )
+        ) as HTMLElement[];
+        if (pendingMatches.length > 0) {
+          existingBadges = pendingMatches;
+        }
+      }
 
       if (existingBadges.length === 0) {
         // If not found by ID, look inside the specific table or paragraph for matching key
@@ -5584,11 +5688,20 @@ export default function TemplateFieldEditor() {
         }
       }
 
-      // Fallback: bottom paragraph for IMAGE fields if not placed, or first paragraph
+      // Fallback: bottom paragraph for IMAGE fields if not placed, or paragraphIndex if valid
       if (!targetEl) {
-        targetEl = (field.dataType === "IMAGE" && allPs.length > 0 ? allPs[allPs.length - 1] : allPs[0] ||
-          previewRef.current.firstElementChild ||
-          previewRef.current) as HTMLElement;
+        if (field.dataType === "IMAGE") {
+          targetEl = (allPs.length > 0 ? allPs[allPs.length - 1] : previewRef.current) as HTMLElement;
+        } else if (hasParagraph) {
+          targetEl = (allPs[Math.min(field.paragraphIndex!, Math.max(0, allPs.length - 1))] || allPs[0]) as HTMLElement;
+        } else if (lastSavedRangeRef.current && previewRef.current.contains(lastSavedRangeRef.current.startContainer)) {
+          const container = lastSavedRangeRef.current.startContainer;
+          targetEl = (container instanceof HTMLElement ? container : container.parentElement) as HTMLElement;
+        } else {
+          // Never default blindly to allPs[0] (which places the variable before "1. Tên sáng kiến:")
+          console.warn(`Could not place field [${field.fieldKey}] - no valid target container found.`);
+          return;
+        }
       }
 
       // 3. Create badge and insert into container at exact startOffset
@@ -5750,7 +5863,8 @@ export default function TemplateFieldEditor() {
           const cellP = badge.closest("p, .docx-para");
           const cellPIdx = cellP ? cellParas.indexOf(cellP as HTMLElement) : 0;
 
-          if (field.dataType === "IMAGE") {
+          const isImage = field.dataType === "IMAGE" || badge.getAttribute("data-data-type") === "IMAGE";
+          if (isImage) {
             const wrapMode: WordWrapMode = "inline";
             const widthStr = badge.getAttribute("data-img-width");
             const width = widthStr ? parseInt(widthStr, 10) : (badge.style.width ? parseInt(badge.style.width, 10) : 160);
@@ -5780,10 +5894,11 @@ export default function TemplateFieldEditor() {
               oldCfg.cellIndex !== cellIdx;
             const newTableColumnsStr = JSON.stringify({ ...oldCfg, width, height, wrapMode, align, cellIndex: cellIdx, isLayoutTable: true });
 
-            if (field.tableIndex !== tIdx || field.tableRowIndex !== rowIdx || field.runIndex !== cellIdx || tableColumnsChanged) {
+            if (field.tableIndex !== tIdx || field.tableRowIndex !== rowIdx || field.runIndex !== cellIdx || tableColumnsChanged || field.dataType !== "IMAGE") {
               hasChanges = true;
               const updated = {
                 ...field,
+                dataType: "IMAGE" as DataType,
                 tableIndex: tIdx >= 0 ? tIdx : 0,
                 tableRowIndex: rowIdx,
                 runIndex: cellIdx,
@@ -7905,27 +8020,36 @@ export default function TemplateFieldEditor() {
     }
 
     const activeField = draftFields.find((f) => f.id === activeFieldId);
-    const isImage = editDataType === "IMAGE";
+    const effectiveDataType = (activeField?.dataType === "IMAGE" && editDataType === "TEXT") ? "IMAGE" : editDataType;
+    const isImage = effectiveDataType === "IMAGE";
+
+    let existingCfg: any = {};
+    if (activeField?.tableColumns) {
+      try { existingCfg = JSON.parse(activeField.tableColumns); } catch {}
+    }
 
     const payload: Parameters<typeof formTemplateApi.updateRunField>[2] = {
       fieldKey: cleanKey,
       label: cleanLabel,
-      dataType: editDataType,
+      dataType: effectiveDataType,
       tableColumns:
-        editCategory === "TABLE" || editDataType === "TABLE"
+        editCategory === "TABLE" || effectiveDataType === "TABLE"
           ? JSON.stringify(editTableColumns)
           : isImage
           ? JSON.stringify({
+              ...existingCfg,
               width: editImageWidth,
               height: editImageHeight,
               wrapMode: editImageWrapMode,
               left: editImageLeft,
               top: editImageTop,
               align: editImageAlign,
-              imageUrl: editImageUrl || undefined,
-              imageKey: editImageKey || undefined,
+              imageUrl: editImageUrl || existingCfg.imageUrl || undefined,
+              imageKey: editImageKey || existingCfg.imageKey || undefined,
+              isLayoutTable: activeField?.tableIndex !== null && activeField?.tableIndex !== undefined ? true : undefined,
+              cellIndex: activeField?.runIndex,
             })
-          : undefined,
+          : activeField?.tableColumns || undefined,
       paragraphIndex: activeField?.paragraphIndex,
       runIndex: activeField?.runIndex,
       startOffset: activeField?.startOffset,
