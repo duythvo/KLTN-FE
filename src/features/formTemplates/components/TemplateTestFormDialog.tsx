@@ -32,6 +32,7 @@ import {
   Download,
   Upload,
   ExternalLink,
+  Paperclip,
 } from "lucide-react";
 import { generateSampleSignatureBlob } from "@/features/formTemplates/utils/signatureUtils";
 import type { TemplateFieldResponse } from "@/services/templateField.types";
@@ -907,6 +908,93 @@ export function TemplateTestFormDialog({
                             </div>
                           </div>
                         )}
+                      </div>
+                    ) : field.dataType === "FILE" ? (
+                      <div className="space-y-1.5">
+                        {(() => {
+                          let parsedFileName = "";
+                          if (val && typeof val === "string") {
+                            if (val.startsWith("{")) {
+                              try {
+                                const parsed = JSON.parse(val);
+                                parsedFileName = parsed.fileName || "";
+                              } catch {}
+                            }
+                            if (!parsedFileName) {
+                              parsedFileName = val.split("/").pop() || val;
+                            }
+                          }
+                          return val ? (
+                            <div className="h-9 px-2 rounded-md border border-amber-200 bg-amber-50/70 flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <Paperclip className="h-4 w-4 text-amber-700 shrink-0" />
+                                <span className="text-xs font-medium text-amber-900 truncate" title={parsedFileName}>
+                                  {parsedFileName}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-6.5 w-6.5 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                  onClick={() => setFormData({ ...formData, [field.fieldKey]: "" })}
+                                  title="Xóa tệp đính kèm"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="h-9 px-2 rounded-md border border-dashed border-amber-300 bg-amber-50/30 flex items-center justify-between gap-2">
+                              <span className="text-xs text-amber-700/70 truncate flex items-center gap-1.5">
+                                <Paperclip className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                                <span>Chưa chọn tệp đính kèm</span>
+                              </span>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={uploadingFieldKey === field.fieldKey}
+                                className="h-6.5 px-2 text-[11px] font-medium text-amber-900 bg-white border-amber-300 hover:bg-amber-50 cursor-pointer shadow-2xs gap-1"
+                                onClick={() => {
+                                  const input = document.createElement("input");
+                                  input.type = "file";
+                                  input.accept = ".pdf,.docx,.doc,.xlsx,.xls,.zip,.rar,.png,.jpg";
+                                  input.onchange = async (e: any) => {
+                                    const file = e.target.files?.[0];
+                                    if (file) {
+                                      setUploadingFieldKey(field.fieldKey);
+                                      const toastId = toast.loading("Đang tải tệp đính kèm lên MinIO...");
+                                      try {
+                                        const res = await formTemplateApi.uploadFile(file);
+                                        const result = res.data?.result;
+                                        if (result) {
+                                          setFormData((prev) => ({
+                                            ...prev,
+                                            [field.fieldKey]: JSON.stringify({
+                                              fileName: result.fileName,
+                                              fileUrl: result.fileUrl,
+                                              fileKey: result.fileKey,
+                                            }),
+                                          }));
+                                          toast.success("Đã tải tệp đính kèm lên MinIO!", { id: toastId });
+                                        }
+                                      } catch (err: any) {
+                                        toast.error("Lỗi tải tệp: " + (err?.response?.data?.message || err?.message), { id: toastId });
+                                      } finally {
+                                        setUploadingFieldKey(null);
+                                      }
+                                    }
+                                  };
+                                  input.click();
+                                }}
+                              >
+                                Chọn tệp
+                              </Button>
+                            </div>
+                          );
+                        })()}
                       </div>
                     ) : (
                       <Input

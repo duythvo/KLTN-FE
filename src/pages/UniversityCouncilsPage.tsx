@@ -1,258 +1,28 @@
 import { useState, useEffect } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
-import { Plus, Users, Shield, Clock, CheckCircle2 } from "lucide-react";
+import { Plus, Clock, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { CouncilList } from "@/features/councils/components/CouncilList";
-import { useInnovationRounds } from "@/features/innovationRounds/hooks/useInnovationRounds";
-import { useUsers } from "@/features/users/hooks/useUsers";
-import { useCreateUniversityCouncil } from "@/features/councils/hooks/useCouncils";
-import { useForm } from "react-hook-form";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Loader2, Trash2 } from "lucide-react";
-import { toast } from "sonner";
-
-function CreateUniversityCouncilForm({
-  onSuccess,
-  onCancel,
-}: {
-  onSuccess: () => void;
-  onCancel: () => void;
-}) {
-  const [selectedRoundId, setSelectedRoundId] = useState<string>("");
-  const [chairUserId, setChairUserId] = useState<string>("");
-  const [secretaryUserId, setSecretaryUserId] = useState<string>("");
-  const [memberUserIds, setMemberUserIds] = useState<string[]>([]);
-
-  const { rounds = [] } = useInnovationRounds({ page: 0, size: 50 });
-  const { users = [] } = useUsers({ page: 0, size: 100 });
-  const { mutate: createUniv, isPending } = useCreateUniversityCouncil();
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<{ code?: string; name: string; finishAt?: string }>();
-
-  const addMemberRow = () => setMemberUserIds((prev) => [...prev, ""]);
-  const removeMemberRow = (idx: number) => setMemberUserIds((prev) => prev.filter((_, i) => i !== idx));
-  const updateMemberUser = (idx: number, uId: string) =>
-    setMemberUserIds((prev) => prev.map((id, i) => (i === idx ? uId : id)));
-
-  const onSubmit = (data: { code?: string; name: string; finishAt?: string }) => {
-    if (!chairUserId) {
-      toast.error("Vui lòng chọn Chủ tịch Hội đồng Trường");
-      return;
-    }
-    if (!secretaryUserId) {
-      toast.error("Vui lòng chọn Thư ký Hội đồng Trường");
-      return;
-    }
-
-    const membersPayload = [
-      { userId: chairUserId, role: "CHU_TICH" as const },
-      { userId: secretaryUserId, role: "THU_KY" as const },
-      ...memberUserIds.filter(Boolean).map((uId) => ({
-        userId: uId,
-        role: "UY_VIEN" as const,
-      })),
-    ];
-
-    if (membersPayload.length < 3) {
-      toast.error("Hội đồng thẩm định Trường cần tối thiểu 3 thành viên");
-      return;
-    }
-
-    createUniv(
-      {
-        code: data.code || undefined,
-        name: data.name,
-        finishAt: data.finishAt ? new Date(data.finishAt).toISOString() : undefined,
-        roundId: selectedRoundId || undefined,
-        members: membersPayload,
-      },
-      {
-        onSuccess: () => {
-          toast.success("Thành lập Hội đồng cấp Trường thành công");
-          onSuccess();
-        },
-        onError: (err: any) => {
-          toast.error(err.response?.data?.message || "Thành lập hội đồng thất bại");
-        },
-      }
-    );
-  };
-
-  return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-1 max-h-[75vh] overflow-y-auto pr-1">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="space-y-1.5">
-          <Label className="text-xs font-semibold text-slate-700">Đợt sáng kiến áp dụng</Label>
-          <Select value={selectedRoundId} onValueChange={setSelectedRoundId}>
-            <SelectTrigger className="h-8 text-xs">
-              <SelectValue placeholder="Chọn đợt sáng kiến" />
-            </SelectTrigger>
-            <SelectContent>
-              {rounds.map((r) => (
-                <SelectItem key={r.id} value={r.id} className="text-xs">
-                  {r.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="finishAt" className="text-xs font-semibold text-slate-700">Hạn hoàn thành</Label>
-          <Input id="finishAt" type="date" {...register("finishAt")} className="h-8 text-xs" />
-        </div>
-      </div>
-
-      <div className="space-y-1.5">
-        <Label htmlFor="council-name" className="text-xs font-semibold text-slate-700">
-          Tên Hội đồng Trường <span className="text-red-500">*</span>
-        </Label>
-        <Input
-          id="council-name"
-          placeholder="Ví dụ: Hội đồng Đánh giá Sáng kiến Cấp Trường năm học 2026 – 2027"
-          {...register("name", { required: "Vui lòng nhập tên hội đồng" })}
-          className="h-8 text-xs"
-        />
-        {errors.name && <p className="text-xs text-red-500">{errors.name.message}</p>}
-      </div>
-
-      <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
-        <span className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-          <Users className="h-3.5 w-3.5 text-[#21409A]" />
-          Nhân sự Hội đồng Trường (Tối thiểu 3 người)
-        </span>
-
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <span className="w-24 text-xs font-semibold text-slate-600">Chủ tịch HĐ:</span>
-            <Select value={chairUserId} onValueChange={setChairUserId}>
-              <SelectTrigger className="h-8 text-xs bg-white flex-1">
-                <SelectValue placeholder="Chọn Chủ tịch Hội đồng" />
-              </SelectTrigger>
-              <SelectContent>
-                {users.map((u) => (
-                  <SelectItem key={u.id} value={u.id} className="text-xs">
-                    {u.fullName} ({u.personalId})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="w-24 text-xs font-semibold text-slate-600">Thư ký HĐ:</span>
-            <Select value={secretaryUserId} onValueChange={setSecretaryUserId}>
-              <SelectTrigger className="h-8 text-xs bg-white flex-1">
-                <SelectValue placeholder="Chọn Thư ký Hội đồng" />
-              </SelectTrigger>
-              <SelectContent>
-                {users.map((u) => (
-                  <SelectItem key={u.id} value={u.id} className="text-xs">
-                    {u.fullName} ({u.personalId})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {memberUserIds.map((mUserId, idx) => (
-            <div key={idx} className="flex items-center gap-2">
-              <span className="w-24 text-xs font-medium text-slate-500">Ủy viên {idx + 1}:</span>
-              <Select value={mUserId} onValueChange={(val) => updateMemberUser(idx, val)}>
-                <SelectTrigger className="h-8 text-xs bg-white flex-1">
-                  <SelectValue placeholder="Chọn Ủy viên" />
-                </SelectTrigger>
-                <SelectContent>
-                  {users.map((u) => (
-                    <SelectItem key={u.id} value={u.id} className="text-xs">
-                      {u.fullName} ({u.personalId})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => removeMemberRow(idx)}
-                className="h-8 w-8 p-0 text-slate-400 hover:text-red-500"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          ))}
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={addMemberRow}
-            className="text-xs text-[#21409A] gap-1 mt-1"
-          >
-            <Plus className="h-3.5 w-3.5" /> Thêm Ủy viên
-          </Button>
-        </div>
-      </div>
-
-      <div className="flex justify-end gap-2 pt-2 border-t">
-        <Button type="button" variant="outline" size="sm" onClick={onCancel} className="text-xs">
-          Hủy
-        </Button>
-        <Button
-          type="submit"
-          size="sm"
-          disabled={isPending}
-          className="bg-[#21409A] hover:bg-[#1b347d] text-white text-xs min-w-[120px]"
-        >
-          {isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-          Thành lập hội đồng
-        </Button>
-      </div>
-    </form>
-  );
-}
 
 export default function UniversityCouncilsPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [showCreate, setShowCreate] = useState(false);
+  const [activeTab, setActiveTab] = useState("list");
 
-  const tabParam = searchParams.get("tab") || "list";
   const actionParam = searchParams.get("action");
-
-  const [activeTab, setActiveTab] = useState<string>(
-    tabParam === "results" ? "results" : "list"
-  );
+  const tabParam = searchParams.get("tab");
 
   useEffect(() => {
     if (actionParam === "create") {
-      setShowCreate(true);
+      navigate("/councils/create?level=TRUONG", { replace: true });
     }
     if (tabParam === "results") {
       setActiveTab("results");
     } else {
       setActiveTab("list");
     }
-  }, [actionParam, tabParam]);
+  }, [actionParam, tabParam, navigate]);
 
   const handleTabChange = (val: string) => {
     setActiveTab(val);
@@ -280,8 +50,8 @@ export default function UniversityCouncilsPage() {
           </p>
         </div>
         <Button
-          onClick={() => setShowCreate(true)}
-          className="bg-[#21409A] hover:bg-[#1b347d] text-white shadow-xs text-xs gap-1.5 shrink-0"
+          onClick={() => navigate("/councils/create?level=TRUONG")}
+          className="bg-[#21409A] hover:bg-[#1b347d] text-white shadow-xs text-xs gap-1.5 shrink-0 cursor-pointer"
         >
           <Plus className="h-4 w-4" />
           Thành lập hội đồng Trường
@@ -305,7 +75,7 @@ export default function UniversityCouncilsPage() {
           <CouncilList
             level="TRUONG"
             onCouncilClick={(id) => navigate(`/councils/${id}`)}
-            onCreateClick={() => setShowCreate(true)}
+            onCreateClick={() => navigate("/councils/create?level=TRUONG")}
           />
         </TabsContent>
 
@@ -317,22 +87,6 @@ export default function UniversityCouncilsPage() {
           />
         </TabsContent>
       </Tabs>
-
-      {/* ── Dialog Thành lập hội đồng Trường ── */}
-      <Dialog open={showCreate} onOpenChange={setShowCreate}>
-        <DialogContent className="sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle className="text-[#21409A] text-base font-bold flex items-center gap-2">
-              <Shield className="h-5 w-5" />
-              Thành lập Hội đồng Thẩm định Cấp Trường
-            </DialogTitle>
-          </DialogHeader>
-          <CreateUniversityCouncilForm
-            onSuccess={() => setShowCreate(false)}
-            onCancel={() => setShowCreate(false)}
-          />
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

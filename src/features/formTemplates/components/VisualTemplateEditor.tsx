@@ -1,4 +1,4 @@
-import { applyFloatingTextPosition, isStandaloneTextVariable } from "../utils/floatingTextVariables";
+import { isStandaloneTextVariable } from "../utils/floatingTextVariables";
 import {
   pxToPt,
   ptToPx,
@@ -91,6 +91,7 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Tag,
+  Paperclip,
   ArrowUpDown,
   Save,
   Lock,
@@ -197,6 +198,7 @@ const DATA_TYPE_CONFIG: Record<
   DATE:   { icon: Calendar,  label: "Ngày",      color: "text-green-600", bg: "bg-green-50 border-green-200" },
   TABLE:  { icon: TableIcon, label: "Bảng",      color: "text-purple-600",bg: "bg-purple-50 border-purple-200" },
   IMAGE:  { icon: ImageIcon, label: "Chữ ký", color: "text-emerald-700", bg: "bg-emerald-50 border-emerald-300" },
+  FILE:   { icon: Paperclip, label: "Tệp đính kèm", color: "text-amber-700", bg: "bg-amber-50 border-amber-300" },
 };
 
 const SMART_PRESETS = [
@@ -810,6 +812,21 @@ export default function TemplateFieldEditor() {
   const justFinishedDragRef = useRef(false);
   const activeImageDragCleanupRef = useRef<(() => void) | null>(null);
   useEffect(() => () => activeImageDragCleanupRef.current?.(), []);
+  useEffect(() => {
+    const handleSelectionChange = () => {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0 || !previewRef.current?.contains(sel.anchorNode)) {
+        return;
+      }
+      try {
+        lastSavedRangeRef.current = sel.getRangeAt(0).cloneRange();
+      } catch {}
+    };
+    document.addEventListener("selectionchange", handleSelectionChange);
+    return () => {
+      document.removeEventListener("selectionchange", handleSelectionChange);
+    };
+  }, []);
   const syncDomParagraphsAndFieldPositionsRef = useRef<((persistToServer?: boolean) => Promise<void>) | null>(null);
 
 
@@ -1269,21 +1286,58 @@ export default function TemplateFieldEditor() {
   }, []);
 
   // ── Word Toolbar helpers ──────────────────────────────────────────────────
+  const restoreSelection = () => {
+    try {
+      if (lastSavedRangeRef.current) {
+        const sel = window.getSelection();
+        if (sel) {
+          sel.removeAllRanges();
+          sel.addRange(lastSavedRangeRef.current);
+        }
+      }
+    } catch {}
+  };
+
   const execCommand = (command: string, arg: string | undefined = undefined) => {
+    restoreSelection();
     document.execCommand(command, false, arg);
     updateDocStats();
     triggerDebouncedAutoSave();
   };
 
   const handleSetFontFamily = (font: string) => {
-    document.execCommand("fontName", false, font);
+    restoreSelection();
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed && sel.rangeCount > 0) {
+      document.execCommand("fontName", false, font);
+    } else if (lastSavedRangeRef.current) {
+      const node = lastSavedRangeRef.current.startContainer;
+      const target = (node instanceof Element ? node : node?.parentElement)?.closest("p, td, th, div, span") as HTMLElement | null;
+      if (target) {
+        target.style.fontFamily = font;
+      }
+    } else {
+      document.execCommand("fontName", false, font);
+    }
     updateDocStats();
     triggerDebouncedAutoSave();
   };
 
   const handleSetFontSize = (sizePt: string) => {
+    restoreSelection();
     const sel = window.getSelection();
     if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+      if (lastSavedRangeRef.current) {
+        const node = lastSavedRangeRef.current.startContainer;
+        const target = (node instanceof Element ? node : node?.parentElement)?.closest("p, td, th, div, span") as HTMLElement | null;
+        if (target) {
+          target.style.fontSize = sizePt;
+          updateDocStats();
+          triggerDebouncedAutoSave();
+          toast.info(`Đã đặt cỡ chữ ${sizePt}`);
+          return;
+        }
+      }
       toast.info("Bôi đen đoạn văn bản để đổi cỡ chữ");
       return;
     }
@@ -1315,7 +1369,19 @@ export default function TemplateFieldEditor() {
 
   const handleTextColor = (color: string) => {
     setCurrentTextColor(color);
-    document.execCommand("foreColor", false, color);
+    restoreSelection();
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed && sel.rangeCount > 0) {
+      document.execCommand("foreColor", false, color);
+    } else if (lastSavedRangeRef.current) {
+      const node = lastSavedRangeRef.current.startContainer;
+      const target = (node instanceof Element ? node : node?.parentElement)?.closest("p, td, th, div, span") as HTMLElement | null;
+      if (target) {
+        target.style.color = color;
+      }
+    } else {
+      document.execCommand("foreColor", false, color);
+    }
     updateDocStats();
     triggerDebouncedAutoSave();
     setShowTextColorPopover(false);
@@ -1323,6 +1389,7 @@ export default function TemplateFieldEditor() {
 
   const handleHighlight = (color: string) => {
     setCurrentHighlightColor(color);
+    restoreSelection();
     if (color === "transparent") {
       document.execCommand("removeFormat", false);
     } else {
@@ -1722,6 +1789,11 @@ export default function TemplateFieldEditor() {
 
     if (field.dataType === "TABLE") {
       return `<span class="badge-icon inline-flex items-center select-none pointer-events-none">${tableSvg}</span><span class="badge-text font-bold pointer-events-none whitespace-nowrap tracking-tight">[BẢNG: ${field.fieldKey}]</span>${actionsHtml}`;
+    }
+
+    if (field.dataType === "FILE") {
+      const fileSvg = `<svg class="w-2.5 h-2.5 inline-block shrink-0 pointer-events-none text-amber-700 mr-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>`;
+      return `<span class="badge-icon inline-flex items-center select-none pointer-events-none">${fileSvg}</span><span class="badge-text font-bold pointer-events-none ${isInTable ? "whitespace-normal" : "whitespace-nowrap"} tracking-tight">[TỆP: ${field.fieldKey}]</span>${actionsHtml}`;
     }
 
     const keyHtml = isInTable
@@ -4823,6 +4895,13 @@ export default function TemplateFieldEditor() {
         isWordLocked && "opacity-85"
       );
     }
+    if (field.dataType === "FILE") {
+      return cn(
+        "template-variable-badge inline-flex items-center gap-0.5 bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 shadow-2xs font-semibold rounded px-1.5 py-0 text-[11px] font-sans mx-0.5 cursor-grab active:cursor-grabbing select-none transition-all",
+        isInTable ? "truncate max-w-full text-center" : "w-max max-w-fit shrink-0",
+        isWordLocked && "opacity-85"
+      );
+    }
     const isSmart = SMART_PRESETS.some((p) => p.key === field.fieldKey);
     if (isSmart) {
       return cn(
@@ -5883,8 +5962,9 @@ export default function TemplateFieldEditor() {
         }
       }
 
+      const targetCellIndex = anchorCell ? ((anchorCell as HTMLTableCellElement).cellIndex ?? 0) : 0;
       const tableColumnsConfig = isLayout
-        ? JSON.stringify({ isLayoutTable: true, cellIndex: rIdx })
+        ? JSON.stringify({ isLayoutTable: true, cellIndex: targetCellIndex })
         : undefined;
 
       // Automatically save field immediately with default TEXT type and focus right sidebar
@@ -6467,9 +6547,8 @@ export default function TemplateFieldEditor() {
     // 3. Direct free-dragging on IMAGE badge or floating image (no ✥ button needed!)
     const imageBadge = target.closest(".template-variable-badge-image") as HTMLElement | null;
     const floatingImg = target.closest("img.wrap-front, img.wrap-behind, img") as HTMLImageElement | null;
-    const textBadge = target.closest(".template-variable-badge:not(.template-variable-badge-image)") as HTMLElement | null;
-    const standaloneText = textBadge && isStandaloneTextVariable(textBadge) ? textBadge : null;
-    const dragTarget = imageBadge || floatingImg || standaloneText;
+    // CRITICAL FIDELITY FIX: Text/Date/Number/File variables are strictly inline document text; only images/signatures can be freely dragged
+    const dragTarget = imageBadge || floatingImg;
 
     if (dragTarget && previewRef.current) {
       if (editorModeRef.current === "WORD") {
@@ -6753,7 +6832,6 @@ export default function TemplateFieldEditor() {
             const alignVal = oldCfg.align || "left";
             const updatedCfg = JSON.stringify({
               ...oldCfg,
-              ...(standaloneText ? { floating: true } : {}),
               width: dragWidth,
               height: dragHeight,
               wrapMode: currentWrapMode,
@@ -6769,19 +6847,13 @@ export default function TemplateFieldEditor() {
               align: alignVal,
             });
 
-            if (standaloneText) {
-              applyFloatingTextPosition(badge, previewRef.current!, newL, newT);
-            } else {
-              applyImageWrapStyles(badge, currentWrapMode, newL, newT, dragWidth, dragHeight);
-            }
+            applyImageWrapStyles(badge, currentWrapMode, newL, newT, dragWidth, dragHeight);
 
             const updatedField = { ...targetField, paragraphIndex: anchorParaIndex, tableColumns: updatedCfg };
             updateDraftField(updatedField);
-            if (!standaloneText) {
-              setEditImageLeft(newL);
-              setEditImageTop(newT);
-              setEditImageWrapMode(currentWrapMode);
-            }
+            setEditImageLeft(newL);
+            setEditImageTop(newT);
+            setEditImageWrapMode(currentWrapMode);
             if (templateId) {
               queryClient.setQueryData<TemplateFieldResponse[]>(
                 ["run-fields", templateId],
@@ -7682,7 +7754,15 @@ export default function TemplateFieldEditor() {
         {/* Document Editor Preview with Streamlined 2-Row Ribbon */}
         <div className="flex-1 min-w-0 h-full flex flex-col bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
           {/* Streamlined Word Ribbon */}
-          <div className="bg-gray-50 border-b border-gray-200 shrink-0">
+          <div
+            className="bg-gray-50 border-b border-gray-200 shrink-0"
+            onMouseDown={(e) => {
+              const tag = (e.target as HTMLElement).tagName;
+              if (tag !== "SELECT" && tag !== "INPUT") {
+                e.preventDefault();
+              }
+            }}
+          >
             {/* Ribbon Row 1: Typography & Text Formatting */}
             <div className="px-3 py-1.5 flex flex-wrap items-center gap-1 border-b border-gray-200/70 bg-white text-xs">
               {/* Undo / Redo */}
@@ -8842,6 +8922,12 @@ export default function TemplateFieldEditor() {
                               <span className="flex items-center gap-1">
                                 <ImageIcon className="h-3 w-3 text-emerald-600" />
                                 Chữ ký
+                              </span>
+                            </SelectItem>
+                            <SelectItem value="FILE">
+                              <span className="flex items-center gap-1">
+                                <Paperclip className="h-3 w-3 text-amber-600" />
+                                Tệp đính kèm (File)
                               </span>
                             </SelectItem>
                           </SelectContent>
@@ -11428,10 +11514,10 @@ export default function TemplateFieldEditor() {
           height: auto !important;
           background-color: #ffffff !important;
           background: #ffffff !important;
-          font-family: 'Times New Roman', Times, serif !important;
-          font-size: 13pt !important;
-          line-height: 1.25 !important;
-          color: #111827 !important;
+          font-family: 'Times New Roman', Times, serif;
+          font-size: 13pt;
+          line-height: 1.25;
+          color: #111827;
         }
         .docx-preview:focus {
           outline: none !important;
@@ -11441,10 +11527,10 @@ export default function TemplateFieldEditor() {
           height: auto !important;
           background-color: #ffffff !important;
           background: #ffffff !important;
-          font-family: 'Times New Roman', Times, serif !important;
-          font-size: 13pt !important;
-          line-height: 1.25 !important;
-          color: #111827 !important;
+          font-family: 'Times New Roman', Times, serif;
+          font-size: 13pt;
+          line-height: 1.25;
+          color: #111827;
         }
         .docx-preview > *:first-child,
         .docx-preview > .docx-runs-preview > *:first-child,
@@ -11613,6 +11699,7 @@ export default function TemplateFieldEditor() {
           box-sizing: border-box !important;
           text-align: left !important;
           text-justify: none !important;
+          text-indent: 0 !important;
           letter-spacing: -0.01em !important;
           word-spacing: 0 !important;
           line-height: normal !important;
@@ -11735,6 +11822,15 @@ export default function TemplateFieldEditor() {
           margin: 0 !important;
           padding: 0 !important;
         }
+        .docx-preview .template-variable-badge,
+        .template-variable-badge,
+        span[data-field-id],
+        .docx-preview .template-variable-badge *,
+        .template-variable-badge *,
+        span[data-field-id] * {
+          text-indent: 0 !important;
+        }
+
         .docx-preview .template-variable-badge:not(:hover) .badge-actions,
         .template-variable-badge:not(:hover) .badge-actions {
           display: none !important;

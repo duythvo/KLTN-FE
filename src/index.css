@@ -136,6 +136,7 @@ span[data-field-id]:not(.template-variable-badge-image):not(.badge-resize-handle
   box-sizing: border-box !important;
   text-align: left !important;
   text-justify: none !important;
+  text-indent: 0 !important;
   letter-spacing: -0.01em !important;
   word-spacing: 0 !important;
   line-height: normal !important;
@@ -244,6 +245,15 @@ th span[data-field-id]:not(.template-variable-badge-image) > span {
   font-size: 8px !important;
 }
 
+.template-variable-badge,
+.docx-preview .template-variable-badge,
+span[data-field-id],
+.template-variable-badge *,
+.docx-preview .template-variable-badge *,
+span[data-field-id] * {
+  text-indent: 0 !important;
+}
+
 /* In Word Mode, all variable badges are strictly locked and unmovable */
 .docx-editor-word-mode .template-variable-badge {
   cursor: default !important;
@@ -274,10 +284,10 @@ th span[data-field-id]:not(.template-variable-badge-image) > span {
 
 /* Standard Word Document Sheet Typography & Layout */
 .docx-preview {
-  font-family: 'Times New Roman', Times, serif !important;
-  font-size: 13pt !important;
-  line-height: 1.25 !important;
-  color: #111827 !important;
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 13pt;
+  line-height: 1.25;
+  color: #111827;
   background-color: #ffffff !important;
   box-sizing: border-box !important;
 }
@@ -287,7 +297,7 @@ th span[data-field-id]:not(.template-variable-badge-image) > span {
   margin-top: 0 !important;
   margin-bottom: 2px !important;
   line-height: 1.25 !important;
-  font-family: 'Times New Roman', Times, serif !important;
+  font-family: inherit;
 }
 
 .docx-preview table,
@@ -304,7 +314,7 @@ th span[data-field-id]:not(.template-variable-badge-image) > span {
   border: 1px solid #4b5563 !important;
   padding: 4px 6px !important;
   vertical-align: top !important;
-  font-size: 12pt !important;
+  font-size: inherit;
   line-height: 1.2 !important;
   min-width: 38px !important;
   box-sizing: border-box !important;

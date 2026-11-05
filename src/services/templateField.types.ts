@@ -1,6 +1,6 @@
 import type { ApiResponse } from "./auth.types";
 
-export type TemplateFieldDataType = "TEXT" | "NUMBER" | "DATE" | "TABLE" | "IMAGE";
+export type TemplateFieldDataType = "TEXT" | "NUMBER" | "DATE" | "TABLE" | "IMAGE" | "FILE";
 
 export type WordWrapMode =
   | "inline"

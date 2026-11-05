@@ -177,4 +177,13 @@ export const formTemplateApi = {
       formData
     );
   },
+
+  uploadFile: (file: File) => {
+    const formData = new FormData();
+    formData.append("file", file, file.name);
+    return apiClient.post<ApiResponse<{ fileName: string; fileKey: string; fileUrl: string }>>(
+      "/api/form-templates/upload-file",
+      formData
+    );
+  },
 };

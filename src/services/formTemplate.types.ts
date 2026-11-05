@@ -20,7 +20,7 @@ export type FieldType =
   | "RICH_TEXT";
 
 /** Variable type used in the docx-token engine (subset of FieldType) */
-export type VarType = "TEXT" | "NUMBER" | "DATE" | "IMAGE" | "TABLE";
+export type VarType = "TEXT" | "NUMBER" | "DATE" | "IMAGE" | "TABLE" | "FILE";
 
 // ─── Placeholder scanning ────────────────────────────────────────────────────
 
