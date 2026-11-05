@@ -49,6 +49,7 @@ const CouncilAppraisalDashboardPage  = lazy(() => import("@/pages/CouncilApprais
 const CouncilDecisionIssuancePage    = lazy(() => import("@/pages/CouncilDecisionIssuancePage"));
 const AuditLogsPage                  = lazy(() => import("@/pages/AuditLogsPage"));
 const VotingRoomPage                 = lazy(() => import("@/pages/VotingRoomPage"));
+const AdvancedAwardsPage             = lazy(() => import("@/pages/AdvancedAwardsPage"));
 
 // ─── Fallback spinner shown while a lazy chunk loads ─────────────────────────
 
@@ -200,6 +201,14 @@ function App() {
                 element={
                   <RoleRoute allowedRoles={["ADMIN", "ADMIN_TCHC", "QUAN_TRI_VIEN_HE_THONG", "CHU_TICH_HD_TRUONG", "TV_HOI_DONG_TRUONG", "TV_HOI_DONG"]}>
                     <VotingRoomPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/council/advanced-awards"
+                element={
+                  <RoleRoute allowedRoles={["ADMIN", "ADMIN_TCHC", "QUAN_TRI_VIEN_HE_THONG", "CHU_TICH_HD_TRUONG", "TV_HOI_DONG_TRUONG", "TV_HOI_DONG"]}>
+                    <AdvancedAwardsPage />
                   </RoleRoute>
                 }
               />

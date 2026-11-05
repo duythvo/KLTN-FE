@@ -1,0 +1,1014 @@
+import { useState, useEffect } from "react";
+import {
+  Award,
+  CheckCircle2,
+  XCircle,
+  AlertTriangle,
+  Clock,
+  Sparkles,
+  User,
+  RefreshCw,
+  Plus,
+  Trash2,
+  Download,
+  Flame,
+} from "lucide-react";
+import { evaluationApi } from "@/features/evaluation/api";
+import type {
+  AdvancedAwardCheckResultDto,
+  ServicePeriodDto,
+  HistoricalAwardDto,
+  ServicePeriodType,
+} from "@/services/evaluation.types";
+import { useAuth } from "@/context/AuthContext";
+import { isAdmin } from "@/lib/roleUtils";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
+
+export default function AdvancedAwardsPage() {
+  const { user } = useAuth();
+  const [selectedUserId, setSelectedUserId] = useState<string>("01003001");
+  const [academicYear, setAcademicYear] = useState<string>("2026-2027");
+  const [loading, setLoading] = useState(false);
+  const [seeding, setSeeding] = useState(false);
+  const [activeTab, setActiveTab] = useState<"awards" | "seniority">("awards");
+
+  const [awardResult, setAwardResult] = useState<AdvancedAwardCheckResultDto | null>(null);
+  const [servicePeriods, setServicePeriods] = useState<ServicePeriodDto[]>([]);
+  const [historicalAwards, setHistoricalAwards] = useState<HistoricalAwardDto[]>([]);
+
+  // Add Service Period Dialog
+  const [periodDialogOpen, setPeriodDialogOpen] = useState(false);
+  const [orgName, setOrgName] = useState("Trường Đại học Công nghiệp TP.HCM");
+  const [deptName, setDeptName] = useState("Khoa Công nghệ Thông tin");
+  const [posTitle, setPosTitle] = useState("Giảng viên");
+  const [startDate, setStartDate] = useState("2021-01-01");
+  const [endDate, setEndDate] = useState("");
+  const [periodType, setPeriodType] = useState<ServicePeriodType>("WORKING");
+  const [isHazardous, setIsHazardous] = useState(false);
+  const [notes, setNotes] = useState("");
+
+  const isCouncilAdmin =
+    isAdmin(user) ||
+    user?.roles?.some(
+      (r) =>
+        r.name === "ADMIN" ||
+        r.name === "ADMIN_TCHC" ||
+        r.name === "CHU_TICH_HD_TRUONG" ||
+        r.name === "QUAN_TRI_VIEN_HE_THONG"
+    );
+
+  // Load user data
+  const loadData = async (uid: string, year: string) => {
+    if (!uid) return;
+    setLoading(true);
+    try {
+      const [awardRes, periodsRes, historyRes] = await Promise.all([
+        evaluationApi.checkAdvancedAwards(uid, year),
+        evaluationApi.getServicePeriods(uid),
+        evaluationApi.getHistoricalAwards(uid),
+      ]);
+      setAwardResult(awardRes);
+      setServicePeriods(periodsRes);
+      setHistoricalAwards(historyRes);
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Không thể tải dữ liệu thẩm định"));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData(selectedUserId, academicYear);
+  }, [selectedUserId, academicYear]);
+
+  // Seed sample data for testing
+  const handleSeedData = async () => {
+    setSeeding(true);
+    try {
+      await evaluationApi.seedSeniority(selectedUserId);
+      await evaluationApi.seedHistoricalAwards(selectedUserId, academicYear);
+      toast.success("Đã khởi tạo thành công hồ sơ thâm niên 16 năm và thành tích 5 năm liên tục!");
+      await loadData(selectedUserId, academicYear);
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Không thể khởi tạo dữ liệu mẫu"));
+    } finally {
+      setSeeding(false);
+    }
+  };
+
+  // Add service period
+  const handleAddPeriod = async () => {
+    if (!startDate) {
+      toast.error("Vui lòng chọn ngày bắt đầu");
+      return;
+    }
+    try {
+      await evaluationApi.addServicePeriod({
+        userId: selectedUserId,
+        organizationName: orgName,
+        departmentName: deptName,
+        positionTitle: posTitle,
+        startDate,
+        endDate: endDate ? endDate : undefined,
+        periodType,
+        isHazardous,
+        notes,
+      });
+      toast.success("Đã thêm giai đoạn công tác mới");
+      setPeriodDialogOpen(false);
+      await loadData(selectedUserId, academicYear);
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Không thể thêm giai đoạn công tác"));
+    }
+  };
+
+  // Delete service period
+  const handleDeletePeriod = async (id: string) => {
+    if (!confirm("Bạn có chắc chắn muốn xóa giai đoạn công tác này?")) return;
+    try {
+      await evaluationApi.deleteServicePeriod(id);
+      toast.success("Đã xóa giai đoạn công tác");
+      await loadData(selectedUserId, academicYear);
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Không thể xóa"));
+    }
+  };
+
+  // Fake download template word
+  const handleDownloadTemplate = (templateName: string, fileName: string) => {
+    toast.info(`Đang tạo và tải biểu mẫu ${templateName} cho cán bộ...`);
+    setTimeout(() => {
+      toast.success(`Đã xuất thành công biểu mẫu: ${fileName}`);
+    }, 1200);
+  };
+
+  const seniority = awardResult?.seniorityResult;
+
+  return (
+    <div className="space-y-6">
+      {/* Top Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-5">
+        <div>
+          <div className="flex items-center gap-2">
+            <div className="p-2 bg-indigo-100 text-[#21409A] rounded-lg">
+              <Award className="h-6 w-6" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                Thẩm định Danh hiệu Cấp cao & Thâm niên Kỷ niệm chương (Phase 7)
+              </h1>
+              <p className="text-sm text-slate-500">
+                Tự động kiểm tra chuỗi thành tích 3-5 năm (CV 882) và Thuật toán Interval Union tính thâm niên thực tế
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {isCouncilAdmin && (
+            <Button
+              size="sm"
+              onClick={handleSeedData}
+              disabled={seeding}
+              className="bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-800 hover:to-indigo-800 text-white gap-1.5 shadow-xs"
+            >
+              <Sparkles className={`h-4 w-4 ${seeding ? "animate-spin" : ""}`} />
+              {seeding ? "Đang nạp dữ liệu..." : "⚡ Nạp hồ sơ mẫu (16 năm & 5 năm CSTĐ)"}
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => loadData(selectedUserId, academicYear)}
+            disabled={loading}
+            className="gap-1.5"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            Làm mới
+          </Button>
+        </div>
+      </div>
+
+      {/* Candidate Selector Bar */}
+      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+        <div className="flex flex-wrap items-center gap-3">
+          <Label className="text-sm font-semibold text-slate-700 whitespace-nowrap">
+            Chọn cán bộ thẩm định:
+          </Label>
+          <select
+            value={selectedUserId}
+            onChange={(e) => setSelectedUserId(e.target.value)}
+            className="h-9 px-3 py-1 bg-white border border-slate-300 rounded-md text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#21409A]"
+          >
+            <option value="01003001">TS. Nguyễn Văn Giảng (01003001) - Khoa CNTT</option>
+            <option value="01003002">ThS. Trần Thị Giảng (01003002) - Khoa CNTT</option>
+            <option value="01003003">PGS.TS. Lê Văn Giảng (01003003) - Khoa Điện</option>
+          </select>
+
+          <Label className="text-sm font-semibold text-slate-700 whitespace-nowrap ml-2">
+            Năm học xét:
+          </Label>
+          <select
+            value={academicYear}
+            onChange={(e) => setAcademicYear(e.target.value)}
+            className="h-9 px-3 py-1 bg-white border border-slate-300 rounded-md text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#21409A]"
+          >
+            <option value="2026-2027">Năm học 2026-2027</option>
+            <option value="2025-2026">Năm học 2025-2026</option>
+            <option value="2024-2025">Năm học 2024-2025</option>
+          </select>
+        </div>
+
+        {awardResult && (
+          <div className="flex items-center gap-2 text-xs text-slate-600 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200">
+            <User className="h-4 w-4 text-[#21409A]" />
+            <span className="font-semibold text-slate-800">{awardResult.fullName}</span>
+            <span>•</span>
+            <span>{awardResult.departmentName || "Khoa CNTT"}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Tabs Switcher */}
+      <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+        <Button
+          variant={activeTab === "awards" ? "default" : "outline"}
+          size="sm"
+          onClick={() => setActiveTab("awards")}
+          className={`gap-1.5 font-semibold ${
+            activeTab === "awards"
+              ? "bg-[#21409A] hover:bg-[#1a3478] text-white"
+              : "text-slate-600 border-slate-200"
+          }`}
+        >
+          <Award className="h-4 w-4" />
+          Danh hiệu Cấp cao (Mẫu 7 - 17)
+        </Button>
+
+        <Button
+          variant={activeTab === "seniority" ? "default" : "outline"}
+          size="sm"
+          onClick={() => setActiveTab("seniority")}
+          className={`gap-1.5 font-semibold ${
+            activeTab === "seniority"
+              ? "bg-[#21409A] hover:bg-[#1a3478] text-white"
+              : "text-slate-600 border-slate-200"
+          }`}
+        >
+          <Clock className="h-4 w-4" />
+          Thâm niên & Kỷ niệm chương (Interval Union)
+          {seniority && (
+            <Badge className="ml-1 bg-emerald-600 text-white text-[10px] px-1 py-0">
+              {seniority.roundedYears} năm
+            </Badge>
+          )}
+        </Button>
+      </div>
+
+      {/* TAB 1: ADVANCED AWARDS EVALUATION */}
+      {activeTab === "awards" && awardResult && (
+        <div className="space-y-6">
+          {/* 4 Core Advanced Awards Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* 1. Chiến sĩ thi đua Bộ Công Thương (Mẫu 07) */}
+            <Card
+              className={`border transition-all shadow-xs ${
+                awardResult.eligibleCsttBoCongThuong
+                  ? "border-emerald-300 bg-emerald-50/30"
+                  : "border-slate-200 bg-white"
+              }`}
+            >
+              <CardContent className="p-5 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <Badge variant="outline" className="text-xs border-blue-200 text-[#21409A] bg-blue-50/50 mb-1">
+                      Mẫu 07 (CV 882)
+                    </Badge>
+                    <h3 className="text-base font-bold text-slate-900">
+                      Chiến sĩ thi đua Bộ Công Thương
+                    </h3>
+                  </div>
+                  {awardResult.eligibleCsttBoCongThuong ? (
+                    <Badge className="bg-emerald-600 text-white text-xs gap-1">
+                      <CheckCircle2 className="h-3.5 w-3.5" /> ĐỦ ĐIỀU KIỆN
+                    </Badge>
+                  ) : (
+                    <Badge variant="secondary" className="text-slate-600 text-xs gap-1">
+                      <XCircle className="h-3.5 w-3.5" /> Chưa đủ
+                    </Badge>
+                  )}
+                </div>
+
+                <div className="text-xs text-slate-600 space-y-1.5 bg-white/80 p-3 rounded-lg border border-slate-100">
+                  <div className="font-semibold text-slate-700">Tiêu chuẩn quy định:</div>
+                  <div>• Đạt danh hiệu CSTĐCS 03 năm liên tục gần nhất.</div>
+                  <div>• Có sáng kiến cấp Bộ/Tỉnh hoặc đề tài NCKH cấp Bộ nghiệm thu đạt hoặc bài báo Q1/Q2.</div>
+                </div>
+
+                <div className="text-xs space-y-1">
+                  <span className="font-semibold text-slate-700">Kết quả thẩm định:</span>
+                  <p
+                    className={
+                      awardResult.eligibleCsttBoCongThuong ? "text-emerald-800 font-medium" : "text-amber-800"
+                    }
+                  >
+                    {awardResult.csttBoReason}
+                  </p>
+                </div>
+
+                <div className="pt-2 flex justify-end">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      handleDownloadTemplate("Mẫu 07", "07_Bao_cao_thanh_tich_CSTD_Bo_Cong_Thuong.docx")
+                    }
+                    className="gap-1.5 text-xs text-[#21409A] border-blue-200 hover:bg-blue-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Tải Mẫu 07 (Word)
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* 2. Bằng khen Bộ Công Thương (Mẫu 09) */}
+            <Card
+              className={`border transition-all shadow-xs ${
+                awardResult.eligibleBangKhenBo
+                  ? "border-emerald-300 bg-emerald-50/30"
+                  : "border-slate-200 bg-white"
+              }`}
+            >
+              <CardContent className="p-5 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <Badge variant="outline" className="text-xs border-indigo-200 text-indigo-800 bg-indigo-50/50 mb-1">
+                      Mẫu 09 (CV 882)
+                    </Badge>
+                    <h3 className="text-base font-bold text-slate-900">
+                      Bằng khen Bộ Công Thương
+                    </h3>
+                  </div>
+                  {awardResult.eligibleBangKhenBo ? (
+                    <Badge className="bg-emerald-600 text-white text-xs gap-1">
+                      <CheckCircle2 className="h-3.5 w-3.5" /> ĐỦ ĐIỀU KIỆN
+                    </Badge>
+                  ) : (
+                    <Badge variant="secondary" className="text-slate-600 text-xs gap-1">
+                      <XCircle className="h-3.5 w-3.5" /> Chưa đủ
+                    </Badge>
+                  )}
+                </div>
+
+                <div className="text-xs text-slate-600 space-y-1.5 bg-white/80 p-3 rounded-lg border border-slate-100">
+                  <div className="font-semibold text-slate-700">Tiêu chuẩn quy định:</div>
+                  <div>• Cá nhân 02 năm liên tục hoàn thành xuất sắc nhiệm vụ (HTXSNV hoặc CSTĐCS).</div>
+                  <div>• Trong thời gian đó có 02 sáng kiến được công nhận cấp cơ sở.</div>
+                </div>
+
+                <div className="text-xs space-y-1">
+                  <span className="font-semibold text-slate-700">Kết quả thẩm định:</span>
+                  <p
+                    className={
+                      awardResult.eligibleBangKhenBo ? "text-emerald-800 font-medium" : "text-amber-800"
+                    }
+                  >
+                    {awardResult.bangKhenBoReason}
+                  </p>
+                </div>
+
+                <div className="pt-2 flex justify-end">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      handleDownloadTemplate("Mẫu 09", "09_Bao_cao_thanh_tich_Bang_khen_Bo_Cong_Thuong.docx")
+                    }
+                    className="gap-1.5 text-xs text-[#21409A] border-blue-200 hover:bg-blue-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Tải Mẫu 09 (Word)
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* 3. Bằng khen Thủ tướng Chính phủ (Mẫu 11) */}
+            <Card
+              className={`border transition-all shadow-xs ${
+                awardResult.eligibleBangKhenThuTuong
+                  ? "border-emerald-300 bg-emerald-50/30"
+                  : "border-slate-200 bg-white"
+              }`}
+            >
+              <CardContent className="p-5 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <Badge variant="outline" className="text-xs border-amber-200 text-amber-800 bg-amber-50/50 mb-1">
+                      Mẫu 11 (CV 882)
+                    </Badge>
+                    <h3 className="text-base font-bold text-slate-900">
+                      Bằng khen Thủ tướng Chính phủ
+                    </h3>
+                  </div>
+                  {awardResult.eligibleBangKhenThuTuong ? (
+                    <Badge className="bg-emerald-600 text-white text-xs gap-1">
+                      <CheckCircle2 className="h-3.5 w-3.5" /> ĐỦ ĐIỀU KIỆN
+                    </Badge>
+                  ) : (
+                    <Badge variant="secondary" className="text-slate-600 text-xs gap-1">
+                      <XCircle className="h-3.5 w-3.5" /> Chưa đủ
+                    </Badge>
+                  )}
+                </div>
+
+                <div className="text-xs text-slate-600 space-y-1.5 bg-white/80 p-3 rounded-lg border border-slate-100">
+                  <div className="font-semibold text-slate-700">Tiêu chuẩn quy định:</div>
+                  <div>• 05 năm liên tục hoàn thành tốt nhiệm vụ (HTTNV) trở lên.</div>
+                  <div>• Trong giai đoạn đó có ít nhất 03 lần đạt danh hiệu Chiến sĩ thi đua cơ sở.</div>
+                </div>
+
+                <div className="text-xs space-y-1">
+                  <span className="font-semibold text-slate-700">Kết quả thẩm định:</span>
+                  <p
+                    className={
+                      awardResult.eligibleBangKhenThuTuong ? "text-emerald-800 font-medium" : "text-amber-800"
+                    }
+                  >
+                    {awardResult.bangKhenThuTuongReason}
+                  </p>
+                </div>
+
+                <div className="pt-2 flex justify-end">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      handleDownloadTemplate("Mẫu 11", "11_Bao_cao_thanh_tich_Bang_khen_Thu_tuong.docx")
+                    }
+                    className="gap-1.5 text-xs text-[#21409A] border-blue-200 hover:bg-blue-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Tải Mẫu 11 (Word)
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* 4. Chiến sĩ thi đua toàn quốc (Mẫu 08) */}
+            <Card
+              className={`border transition-all shadow-xs ${
+                awardResult.eligibleCstdToanQuoc
+                  ? "border-emerald-300 bg-emerald-50/30"
+                  : "border-slate-200 bg-white"
+              }`}
+            >
+              <CardContent className="p-5 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <Badge variant="outline" className="text-xs border-purple-200 text-purple-800 bg-purple-50/50 mb-1">
+                      Mẫu 08 (CV 882)
+                    </Badge>
+                    <h3 className="text-base font-bold text-slate-900">
+                      Chiến sĩ thi đua toàn quốc
+                    </h3>
+                  </div>
+                  {awardResult.eligibleCstdToanQuoc ? (
+                    <Badge className="bg-emerald-600 text-white text-xs gap-1">
+                      <CheckCircle2 className="h-3.5 w-3.5" /> ĐỦ ĐIỀU KIỆN
+                    </Badge>
+                  ) : (
+                    <Badge variant="secondary" className="text-slate-600 text-xs gap-1">
+                      <XCircle className="h-3.5 w-3.5" /> Chưa đủ
+                    </Badge>
+                  )}
+                </div>
+
+                <div className="text-xs text-slate-600 space-y-1.5 bg-white/80 p-3 rounded-lg border border-slate-100">
+                  <div className="font-semibold text-slate-700">Tiêu chuẩn quy định:</div>
+                  <div>• 02 lần liên tục đạt danh hiệu Chiến sĩ thi đua cấp Bộ (hoặc cấp Tỉnh).</div>
+                  <div>• Có sáng kiến hoặc đề tài NCKH có phạm vi ảnh hưởng toàn quốc.</div>
+                </div>
+
+                <div className="text-xs space-y-1">
+                  <span className="font-semibold text-slate-700">Kết quả thẩm định:</span>
+                  <p
+                    className={
+                      awardResult.eligibleCstdToanQuoc ? "text-emerald-800 font-medium" : "text-amber-800"
+                    }
+                  >
+                    {awardResult.cstdToanQuocReason}
+                  </p>
+                </div>
+
+                <div className="pt-2 flex justify-end">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      handleDownloadTemplate("Mẫu 08", "08_Bao_cao_thanh_tich_CSTD_Toan_quoc.docx")
+                    }
+                    className="gap-1.5 text-xs text-[#21409A] border-blue-200 hover:bg-blue-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Tải Mẫu 08 (Word)
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Historical Awards Table */}
+          <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+            <div className="p-4 border-b border-slate-200 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Lịch sử khen thưởng & Thành tích các năm trước
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Dữ liệu nền tảng làm căn cứ xét chuỗi thành tích liên tục (Mã bảng: ees_historical_awards)
+                </p>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm text-slate-600">
+                <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase font-semibold text-slate-700">
+                  <tr>
+                    <th className="py-3 px-4 w-12 text-center">STT</th>
+                    <th className="py-3 px-4">Năm học</th>
+                    <th className="py-3 px-4">Danh hiệu thi đua</th>
+                    <th className="py-3 px-4">Số quyết định</th>
+                    <th className="py-3 px-4">Cơ quan ban hành</th>
+                    <th className="py-3 px-4">Sáng kiến đính kèm</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {historicalAwards.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-slate-400">
+                        Chưa có dữ liệu lịch sử khen thưởng của cán bộ này. Bấm nút [⚡ Nạp hồ sơ mẫu] để kiểm thử.
+                      </td>
+                    </tr>
+                  ) : (
+                    historicalAwards.map((a, idx) => (
+                      <tr key={a.id || idx} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="py-3 px-4 text-center font-medium text-slate-500">{idx + 1}</td>
+                        <td className="py-3 px-4 font-bold text-slate-900 font-mono">{a.academicYear}</td>
+                        <td className="py-3 px-4">
+                          <Badge className="bg-blue-600 text-white text-xs">
+                            {a.awardType}
+                          </Badge>
+                        </td>
+                        <td className="py-3 px-4 font-mono text-xs">{a.decisionNumber || "—"}</td>
+                        <td className="py-3 px-4 text-xs text-slate-600">{a.awardedBy || "Trường ĐHCN TP.HCM"}</td>
+                        <td className="py-3 px-4 text-xs">
+                          {a.hasInitiative ? (
+                            <div>
+                              <span className="font-semibold text-emerald-700">[{a.initiativeLevel || "Cấp Trường"}]</span>{" "}
+                              <span>{a.initiativeName}</span>
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">Không có</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: SENIORITY & MEDALS EVALUATION (INTERVAL UNION) */}
+      {activeTab === "seniority" && seniority && (
+        <div className="space-y-6">
+          {/* Seniority Metrics Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <Card className="border-slate-200 shadow-xs">
+              <CardContent className="p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-medium text-slate-500">Thâm niên thực tế (Net)</p>
+                  <p className="text-2xl font-bold text-slate-900 mt-1">
+                    {seniority.years} năm {seniority.months} tháng
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    Tổng số: {seniority.netServiceDays} ngày công tác
+                  </p>
+                </div>
+                <div className="p-2.5 bg-blue-50 text-[#21409A] rounded-xl">
+                  <Clock className="h-5 w-5" />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-slate-200 shadow-xs">
+              <CardContent className="p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-medium text-slate-500">Làm tròn xét thi đua</p>
+                  <p className="text-2xl font-bold text-emerald-700 mt-1">
+                    {seniority.roundedYears} năm
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    {seniority.months >= 6 ? "Đủ ≥ 6 tháng tính tròn 1 năm" : "Chưa đủ 6 tháng để làm tròn"}
+                  </p>
+                </div>
+                <div className="p-2.5 bg-emerald-50 text-emerald-700 rounded-xl">
+                  <CheckCircle2 className="h-5 w-5" />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-slate-200 shadow-xs">
+              <CardContent className="p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-medium text-slate-500">Điều kiện lao động</p>
+                  <p className="text-base font-bold text-slate-900 mt-1">
+                    {seniority.isHazardousJob ? "Nặng nhọc, độc hại" : "Bình thường"}
+                  </p>
+                  <p className="text-[11px] text-indigo-700 mt-0.5">
+                    {seniority.isHazardousJob ? "Giảm 5 năm Kỷ niệm chương" : "Theo ngưỡng chuẩn"}
+                  </p>
+                </div>
+                <div className="p-2.5 bg-amber-50 text-amber-700 rounded-xl">
+                  <Flame className="h-5 w-5" />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-slate-200 shadow-xs">
+              <CardContent className="p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-medium text-slate-500">Thời gian giảm trừ</p>
+                  <p className="text-2xl font-bold text-rose-600 mt-1">
+                    {seniority.totalDeductedDays} ngày
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    Nghỉ không lương / Kỷ luật
+                  </p>
+                </div>
+                <div className="p-2.5 bg-rose-50 text-rose-600 rounded-xl">
+                  <AlertTriangle className="h-5 w-5" />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* 2 Medals Evaluation Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Kỷ niệm chương Công Thương */}
+            <Card
+              className={`border transition-all shadow-xs ${
+                seniority.eligibleKyNiemChuongCongThuong
+                  ? "border-emerald-300 bg-emerald-50/30"
+                  : "border-slate-200 bg-white"
+              }`}
+            >
+              <CardContent className="p-5 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <Badge variant="outline" className="text-xs border-blue-200 text-[#21409A] bg-blue-50/50 mb-1">
+                      Mẫu 13 (CV 882)
+                    </Badge>
+                    <h3 className="text-base font-bold text-slate-900">
+                      Kỷ niệm chương "Vì sự nghiệp phát triển ngành Công Thương"
+                    </h3>
+                  </div>
+                  {seniority.eligibleKyNiemChuongCongThuong ? (
+                    <Badge className="bg-emerald-600 text-white text-xs gap-1">
+                      <CheckCircle2 className="h-3.5 w-3.5" /> ĐỦ ĐIỀU KIỆN
+                    </Badge>
+                  ) : (
+                    <Badge variant="secondary" className="text-slate-600 text-xs gap-1">
+                      <XCircle className="h-3.5 w-3.5" /> Chưa đủ
+                    </Badge>
+                  )}
+                </div>
+
+                <div className="text-xs text-slate-600 space-y-1">
+                  <div>
+                    • Tiêu chuẩn thâm niên: <strong>≥ {seniority.requiredYearsCongThuong} năm</strong>{" "}
+                    {seniority.isHazardousJob && "(Đã giảm 5 năm do nghề độc hại)"}
+                  </div>
+                  <div>• Thâm niên làm tròn hiện tại: <strong>{seniority.roundedYears} năm</strong></div>
+                  <p className={seniority.eligibleKyNiemChuongCongThuong ? "text-emerald-800 font-semibold pt-1" : "text-amber-800 pt-1"}>
+                    {seniority.noteKyNiemChuongCongThuong}
+                  </p>
+                </div>
+
+                <div className="pt-2 flex justify-end">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      handleDownloadTemplate("Mẫu 13", "13_Ban_tom_tat_Ky_niem_chuong_Cong_Thuong.docx")
+                    }
+                    className="gap-1.5 text-xs text-[#21409A] border-blue-200 hover:bg-blue-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Tải Mẫu 13 (Word)
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Kỷ niệm chương Giáo Dục */}
+            <Card
+              className={`border transition-all shadow-xs ${
+                seniority.eligibleKyNiemChuongGiaoDuc
+                  ? "border-emerald-300 bg-emerald-50/30"
+                  : "border-slate-200 bg-white"
+              }`}
+            >
+              <CardContent className="p-5 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <Badge variant="outline" className="text-xs border-indigo-200 text-indigo-800 bg-indigo-50/50 mb-1">
+                      Mẫu 15 (CV 882)
+                    </Badge>
+                    <h3 className="text-base font-bold text-slate-900">
+                      Kỷ niệm chương "Vì sự nghiệp giáo dục"
+                    </h3>
+                  </div>
+                  {seniority.eligibleKyNiemChuongGiaoDuc ? (
+                    <Badge className="bg-emerald-600 text-white text-xs gap-1">
+                      <CheckCircle2 className="h-3.5 w-3.5" /> ĐỦ ĐIỀU KIỆN
+                    </Badge>
+                  ) : (
+                    <Badge variant="secondary" className="text-slate-600 text-xs gap-1">
+                      <XCircle className="h-3.5 w-3.5" /> Chưa đủ
+                    </Badge>
+                  )}
+                </div>
+
+                <div className="text-xs text-slate-600 space-y-1">
+                  <div>
+                    • Tiêu chuẩn thâm niên: <strong>≥ {seniority.requiredYearsGiaoDuc} năm</strong>{" "}
+                    {seniority.isHazardousJob && "(Đã giảm 5 năm do nghề độc hại)"}
+                  </div>
+                  <div>• Thâm niên làm tròn hiện tại: <strong>{seniority.roundedYears} năm</strong></div>
+                  <p className={seniority.eligibleKyNiemChuongGiaoDuc ? "text-emerald-800 font-semibold pt-1" : "text-amber-800 pt-1"}>
+                    {seniority.noteKyNiemChuongGiaoDuc}
+                  </p>
+                </div>
+
+                <div className="pt-2 flex justify-end">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      handleDownloadTemplate("Mẫu 15", "15_Ban_tom_tat_Ky_niem_chuong_Giao_duc.docx")
+                    }
+                    className="gap-1.5 text-xs text-[#21409A] border-blue-200 hover:bg-blue-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Tải Mẫu 15 (Word)
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Service Periods Table (Intervals) */}
+          <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+            <div className="p-4 border-b border-slate-200 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Trích lục quá trình công tác (Service Periods)
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Các khoảng thời gian làm việc và thời gian nghỉ ngắt quãng áp dụng thuật toán Interval Union
+                </p>
+              </div>
+              {isCouncilAdmin && (
+                <Button
+                  size="sm"
+                  onClick={() => setPeriodDialogOpen(true)}
+                  className="bg-[#21409A] hover:bg-[#1a3478] text-white gap-1.5"
+                >
+                  <Plus className="h-4 w-4" />
+                  Thêm giai đoạn
+                </Button>
+              )}
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm text-slate-600">
+                <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase font-semibold text-slate-700">
+                  <tr>
+                    <th className="py-3 px-4 w-12 text-center">STT</th>
+                    <th className="py-3 px-4">Cơ quan / Đơn vị</th>
+                    <th className="py-3 px-4">Chức danh / Vị trí</th>
+                    <th className="py-3 px-4">Thời gian bắt đầu</th>
+                    <th className="py-3 px-4">Thời gian kết thúc</th>
+                    <th className="py-3 px-4 text-center">Loại giai đoạn</th>
+                    <th className="py-3 px-4 text-center">Tính thâm niên</th>
+                    {isCouncilAdmin && <th className="py-3 px-4 text-center w-16">Thao tác</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {servicePeriods.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-8 text-center text-slate-400">
+                        Chưa có dữ liệu quá trình công tác. Bấm nút [⚡ Nạp hồ sơ mẫu] để kiểm thử.
+                      </td>
+                    </tr>
+                  ) : (
+                    servicePeriods.map((p, idx) => {
+                      const isDeducted =
+                        p.periodType === "UNPAID_LEAVE" || p.periodType === "DISCIPLINARY_SUSPENSION";
+                      return (
+                        <tr key={p.id || idx} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="py-3 px-4 text-center font-medium text-slate-500">{idx + 1}</td>
+                          <td className="py-3 px-4 font-semibold text-slate-800">
+                            <div>{p.organizationName}</div>
+                            {p.departmentName && (
+                              <div className="text-xs text-slate-400 font-normal">{p.departmentName}</div>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-xs">{p.positionTitle || "Cán bộ"}</td>
+                          <td className="py-3 px-4 font-mono text-xs">{p.startDate}</td>
+                          <td className="py-3 px-4 font-mono text-xs">{p.endDate || "Nay"}</td>
+                          <td className="py-3 px-4 text-center">
+                            <Badge
+                              variant="outline"
+                              className={
+                                isDeducted
+                                  ? "border-rose-300 text-rose-700 bg-rose-50"
+                                  : "border-blue-300 text-blue-700 bg-blue-50"
+                              }
+                            >
+                              {p.periodType}
+                            </Badge>
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            {isDeducted ? (
+                              <span className="text-rose-600 font-semibold text-xs flex items-center justify-center gap-1">
+                                <XCircle className="h-3.5 w-3.5" /> Giảm trừ
+                              </span>
+                            ) : (
+                              <span className="text-emerald-700 font-semibold text-xs flex items-center justify-center gap-1">
+                                <CheckCircle2 className="h-3.5 w-3.5" /> Cộng tích lũy
+                              </span>
+                            )}
+                          </td>
+                          {isCouncilAdmin && (
+                            <td className="py-3 px-4 text-center">
+                              {p.id && (
+                                <button
+                                  onClick={() => handleDeletePeriod(p.id!)}
+                                  className="text-slate-400 hover:text-rose-600 transition-colors p-1"
+                                  title="Xóa giai đoạn"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              )}
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add Period Dialog */}
+      <Dialog open={periodDialogOpen} onOpenChange={setPeriodDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-slate-900">
+              <Plus className="h-5 w-5 text-[#21409A]" />
+              Thêm giai đoạn công tác mới
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Khai báo quá trình làm việc hoặc thời gian ngắt quãng của nhân sự
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2 text-xs">
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold">Tên cơ quan / tổ chức:</Label>
+              <Input
+                value={orgName}
+                onChange={(e) => setOrgName(e.target.value)}
+                className="h-8 text-xs"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold">Đơn vị / Khoa / Phòng:</Label>
+              <Input
+                value={deptName}
+                onChange={(e) => setDeptName(e.target.value)}
+                className="h-8 text-xs"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold">Vị trí / Chức danh:</Label>
+              <Input
+                value={posTitle}
+                onChange={(e) => setPosTitle(e.target.value)}
+                className="h-8 text-xs"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold">Ngày bắt đầu:</Label>
+                <Input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="h-8 text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold">Ngày kết thúc (trống = nay):</Label>
+                <Input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="h-8 text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold">Loại giai đoạn:</Label>
+              <select
+                value={periodType}
+                onChange={(e) => setPeriodType(e.target.value as ServicePeriodType)}
+                className="w-full h-8 px-2 bg-white border border-slate-300 rounded text-xs"
+              >
+                <option value="WORKING">WORKING - Đang làm việc tích lũy thâm niên</option>
+                <option value="UNPAID_LEAVE">UNPAID_LEAVE - Nghỉ không hưởng lương (trừ thâm niên)</option>
+                <option value="DISCIPLINARY_SUSPENSION">DISCIPLINARY_SUSPENSION - Tạm đình chỉ/Kỷ luật (trừ thâm niên)</option>
+                <option value="STUDY_ABROAD">STUDY_ABROAD - Cử đi học nâng cao (vẫn tính thâm niên)</option>
+                <option value="MATERNITY_LEAVE">MATERNITY_LEAVE - Nghỉ thai sản (vẫn tính thâm niên)</option>
+              </select>
+            </div>
+
+            <div className="flex items-center gap-2 pt-1">
+              <input
+                type="checkbox"
+                id="chk-hazardous"
+                checked={isHazardous}
+                onChange={(e) => setIsHazardous(e.target.checked)}
+                className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              />
+              <label htmlFor="chk-hazardous" className="text-xs font-medium text-slate-700 cursor-pointer">
+                Công việc nặng nhọc, độc hại (Giảm 5 năm thâm niên KNC)
+              </label>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold">Ghi chú:</Label>
+              <Input
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Ghi chú thêm..."
+                className="h-8 text-xs"
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setPeriodDialogOpen(false)}>
+              Hủy
+            </Button>
+            <Button
+              size="sm"
+              onClick={handleAddPeriod}
+              className="bg-[#21409A] hover:bg-[#1a3478] text-white"
+            >
+              Lưu giai đoạn
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

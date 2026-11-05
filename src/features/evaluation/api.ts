@@ -27,6 +27,10 @@ import type {
   CreateVoteSessionRequest,
   SubmitBallotRequest,
   VotingResultsSummaryDto,
+  ServicePeriodDto,
+  HistoricalAwardDto,
+  SeniorityCalculationResultDto,
+  AdvancedAwardCheckResultDto,
 } from "@/services/evaluation.types";
 
 export interface ApiResponse<T> {
@@ -430,6 +434,90 @@ export const evaluationApi = {
   simulateVoteSession: async (sessionId: string): Promise<VoteSessionResponseDto> => {
     const res = await apiClient.post<ApiResponse<VoteSessionResponseDto>>(
       `/api/ees/v1/voting/sessions/${sessionId}/simulate-votes`
+    );
+    return res.data.result;
+  },
+
+  // --- Phase 7: Seniority & Advanced Awards ---
+  calculateSeniority: async (userId: string, calculationDate?: string): Promise<SeniorityCalculationResultDto> => {
+    const params = calculationDate ? `?calculationDate=${calculationDate}` : "";
+    const res = await apiClient.get<ApiResponse<SeniorityCalculationResultDto>>(
+      `/api/ees/v1/seniority/${userId}${params}`
+    );
+    return res.data.result;
+  },
+
+  getServicePeriods: async (userId: string): Promise<ServicePeriodDto[]> => {
+    const res = await apiClient.get<ApiResponse<ServicePeriodDto[]>>(
+      `/api/ees/v1/seniority/${userId}/periods`
+    );
+    return res.data.result;
+  },
+
+  addServicePeriod: async (data: ServicePeriodDto): Promise<ServicePeriodDto> => {
+    const res = await apiClient.post<ApiResponse<ServicePeriodDto>>(
+      "/api/ees/v1/seniority/periods",
+      data
+    );
+    return res.data.result;
+  },
+
+  deleteServicePeriod: async (id: string): Promise<string> => {
+    const res = await apiClient.delete<ApiResponse<string>>(
+      `/api/ees/v1/seniority/periods/${id}`
+    );
+    return res.data.result;
+  },
+
+  seedSeniority: async (userId: string): Promise<SeniorityCalculationResultDto> => {
+    const res = await apiClient.post<ApiResponse<SeniorityCalculationResultDto>>(
+      `/api/ees/v1/seniority/${userId}/seed`
+    );
+    return res.data.result;
+  },
+
+  checkAdvancedAwards: async (userId: string, academicYear?: string): Promise<AdvancedAwardCheckResultDto> => {
+    const params = academicYear ? `?academicYear=${academicYear}` : "";
+    const res = await apiClient.get<ApiResponse<AdvancedAwardCheckResultDto>>(
+      `/api/ees/v1/advanced-awards/check/${userId}${params}`
+    );
+    return res.data.result;
+  },
+
+  getAllEligibleAdvancedCandidates: async (academicYear?: string): Promise<AdvancedAwardCheckResultDto[]> => {
+    const params = academicYear ? `?academicYear=${academicYear}` : "";
+    const res = await apiClient.get<ApiResponse<AdvancedAwardCheckResultDto[]>>(
+      `/api/ees/v1/advanced-awards/candidates${params}`
+    );
+    return res.data.result;
+  },
+
+  getHistoricalAwards: async (userId: string): Promise<HistoricalAwardDto[]> => {
+    const res = await apiClient.get<ApiResponse<HistoricalAwardDto[]>>(
+      `/api/ees/v1/advanced-awards/${userId}/history`
+    );
+    return res.data.result;
+  },
+
+  addHistoricalAward: async (data: HistoricalAwardDto): Promise<HistoricalAwardDto> => {
+    const res = await apiClient.post<ApiResponse<HistoricalAwardDto>>(
+      "/api/ees/v1/advanced-awards/history",
+      data
+    );
+    return res.data.result;
+  },
+
+  deleteHistoricalAward: async (id: string): Promise<string> => {
+    const res = await apiClient.delete<ApiResponse<string>>(
+      `/api/ees/v1/advanced-awards/history/${id}`
+    );
+    return res.data.result;
+  },
+
+  seedHistoricalAwards: async (userId: string, academicYear?: string): Promise<AdvancedAwardCheckResultDto> => {
+    const params = academicYear ? `?academicYear=${academicYear}` : "";
+    const res = await apiClient.post<ApiResponse<AdvancedAwardCheckResultDto>>(
+      `/api/ees/v1/advanced-awards/${userId}/seed${params}`
     );
     return res.data.result;
   },

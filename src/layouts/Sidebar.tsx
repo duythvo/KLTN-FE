@@ -3,6 +3,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
   Vote,
+  Medal,
   Lightbulb,
   PlusCircle,
   ClipboardCheck,
@@ -639,6 +640,13 @@ export function Sidebar({
           icon: Vote,
           show: isCouncilMemberUser || isUniversityAdminUser || isSuperUser,
           isMatch: (p: string) => p === "/council/voting-room",
+        },
+        {
+          label: "Danh hiệu Cấp cao & Thâm niên",
+          to: "/council/advanced-awards",
+          icon: Medal,
+          show: isCouncilMemberUser || isUniversityAdminUser || isSuperUser,
+          isMatch: (p: string) => p === "/council/advanced-awards",
         },
       ].filter((i) => i.show),
     },

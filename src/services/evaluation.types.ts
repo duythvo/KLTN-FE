@@ -536,3 +536,100 @@ export interface VotingResultsSummaryDto {
   passedCandidates: VoteCandidateDto[];
   failedCandidates: VoteCandidateDto[];
 }
+
+// --- Phase 7: Advanced Awards & Seniority Evaluation ---
+export type ServicePeriodType =
+  | "WORKING"
+  | "UNPAID_LEAVE"
+  | "DISCIPLINARY_SUSPENSION"
+  | "MATERNITY_LEAVE"
+  | "STUDY_ABROAD";
+
+export type AdvancedAwardType =
+  | "LAO_DONG_TIEN_TIEN"
+  | "CHIEN_SI_THI_DUA_CO_SO"
+  | "HOAN_THANH_XUAT_SAC_NHIEM_VU"
+  | "HOAN_THANH_TOT_NHIEM_VU"
+  | "CHIEN_SI_THI_DUA_BO"
+  | "CHIEN_SI_THI_DUA_TOAN_QUOC"
+  | "BANG_KHEN_BO"
+  | "BANG_KHEN_THU_TUONG"
+  | "HUAN_CHUONG_LAO_DONG"
+  | "KY_NIEM_CHUONG_CONG_THUONG"
+  | "KY_NIEM_CHUONG_GIAO_DUC";
+
+export interface ServicePeriodDto {
+  id?: string;
+  userId?: string;
+  personalId?: string;
+  organizationName: string;
+  departmentName?: string;
+  positionTitle?: string;
+  startDate: string;
+  endDate?: string;
+  periodType: ServicePeriodType;
+  isHazardous?: boolean;
+  notes?: string;
+}
+
+export interface HistoricalAwardDto {
+  id?: string;
+  userId?: string;
+  personalId?: string;
+  academicYear: string;
+  awardType: AdvancedAwardType;
+  decisionNumber?: string;
+  decisionDate?: string;
+  awardedBy?: string;
+  hasInitiative?: boolean;
+  initiativeName?: string;
+  initiativeLevel?: string;
+  notes?: string;
+}
+
+export interface SeniorityCalculationResultDto {
+  userId: string;
+  personalId?: string;
+  fullName: string;
+  departmentName?: string;
+  calculationDate: string;
+  totalWorkingDays: number;
+  totalDeductedDays: number;
+  netServiceDays: number;
+  years: number;
+  months: number;
+  days: number;
+  roundedYears: number;
+  isHazardousJob: boolean;
+  hazardousJobNote?: string;
+  eligibleKyNiemChuongCongThuong: boolean;
+  requiredYearsCongThuong: number;
+  noteKyNiemChuongCongThuong?: string;
+  eligibleKyNiemChuongGiaoDuc: boolean;
+  requiredYearsGiaoDuc: number;
+  noteKyNiemChuongGiaoDuc?: string;
+  activeIntervals?: string[];
+  deductedIntervals?: string[];
+}
+
+export interface AdvancedAwardCheckResultDto {
+  userId: string;
+  personalId?: string;
+  fullName: string;
+  departmentName?: string;
+  targetAcademicYear: string;
+  eligibleCsttBoCongThuong: boolean;
+  csttBoReason?: string;
+  consecutiveCstdcsYears?: string[];
+  hasMinistryLevelInitiative?: boolean;
+  eligibleBangKhenBo: boolean;
+  bangKhenBoReason?: string;
+  consecutiveHtxsnvYears?: string[];
+  eligibleBangKhenThuTuong: boolean;
+  bangKhenThuTuongReason?: string;
+  consecutiveGoodYearsCount?: number;
+  cstdcsCountInPeriod?: number;
+  eligibleCstdToanQuoc: boolean;
+  cstdToanQuocReason?: string;
+  seniorityResult?: SeniorityCalculationResultDto;
+}
