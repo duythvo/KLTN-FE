@@ -1,0 +1,1554 @@
+import { useState, useEffect, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
+import {
+  Building2,
+  Award,
+  FileText,
+  FileCheck,
+  Save,
+  Send,
+  AlertTriangle,
+  Upload,
+  Users,
+  CheckCircle2,
+  AlertCircle,
+  UploadCloud,
+  X,
+  Link2,
+  Calendar,
+  CheckSquare,
+  HelpCircle,
+} from "lucide-react";
+import { evaluationApi } from "@/features/evaluation/api";
+import { departmentApi } from "@/features/departments/api";
+import { userApi } from "@/features/users/api";
+import type {
+  PeriodResponseDto,
+  UnitEvaluationResponseDto,
+  UnitEvaluationRequestDto,
+  EmulationDossierResponseDto,
+  EmulationDossierRequestDto,
+  EmulationNominationDto,
+  UnitPrecheckSummaryDto,
+  AnnualEvaluationRating,
+} from "@/services/evaluation.types";
+import type { DepartmentResponse } from "@/services/department.types";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { toast } from "sonner";
+
+// Reusable Attachment Uploader Component
+interface AttachmentUploaderProps {
+  label: string;
+  value: string;
+  onChange: (url: string) => void;
+  disabled?: boolean;
+  required?: boolean;
+  placeholder?: string;
+  helpText?: string;
+}
+
+function AttachmentUploader({
+  label,
+  value,
+  onChange,
+  disabled = false,
+  required = false,
+  placeholder = "https://storage.iuh.edu.vn/...",
+  helpText,
+}: AttachmentUploaderProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [showUrlInput, setShowUrlInput] = useState(false);
+  const [selectedFileName, setSelectedFileName] = useState<string>("");
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 20 * 1024 * 1024) {
+      toast.error("File tải lên vượt quá dung lượng tối đa cho phép (20MB)!");
+      return;
+    }
+
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const simulatedUrl = `https://storage.iuh.edu.vn/dossiers/2026-2027/${safeName}`;
+    setSelectedFileName(file.name);
+    onChange(simulatedUrl);
+    toast.success(`Đã đính kèm file: ${file.name}`);
+  };
+
+  const handleClear = () => {
+    setSelectedFileName("");
+    onChange("");
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const displayName = selectedFileName || (value ? value.split("/").pop() || value : "");
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <Label className="text-xs font-semibold text-slate-800">
+          {label} {required && <span className="text-red-500">*</span>}
+        </Label>
+        {!disabled && (
+          <button
+            type="button"
+            onClick={() => setShowUrlInput(!showUrlInput)}
+            className="text-[11px] text-blue-600 hover:text-blue-800 flex items-center gap-1 underline underline-offset-2"
+          >
+            <Link2 className="h-3 w-3" />
+            {showUrlInput ? "Ẩn nhập link" : "Nhập URL trực tiếp"}
+          </button>
+        )}
+      </div>
+
+      <input
+        type="file"
+        ref={fileInputRef}
+        className="hidden"
+        accept=".pdf,.png,.jpg,.jpeg"
+        onChange={handleFileSelect}
+        disabled={disabled}
+      />
+
+      {value ? (
+        <div className="flex items-center justify-between p-3 bg-emerald-50/70 border border-emerald-300 rounded-lg text-xs">
+          <div className="flex items-center gap-2 overflow-hidden">
+            <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+            <div className="truncate">
+              <div className="font-semibold text-emerald-950 truncate">{displayName}</div>
+              <div className="text-[11px] text-emerald-700 truncate">{value}</div>
+            </div>
+          </div>
+          {!disabled && (
+            <div className="flex items-center gap-1 shrink-0 ml-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 text-xs bg-white hover:bg-emerald-100 border-emerald-300"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                Đổi file
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 w-7 p-0 text-slate-500 hover:text-red-600"
+                onClick={handleClear}
+              >
+                <X className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div
+          onClick={() => !disabled && fileInputRef.current?.click()}
+          className={`border-2 border-dashed rounded-lg p-3.5 text-center transition-colors ${
+            disabled
+              ? "bg-slate-50 border-slate-200 cursor-not-allowed"
+              : "border-slate-300 hover:border-primary hover:bg-slate-50/80 cursor-pointer"
+          }`}
+        >
+          <UploadCloud className="h-6 w-6 text-slate-400 mx-auto mb-1" />
+          <span className="text-xs font-medium text-slate-700 block">
+            Bấm vào đây để chọn file scan từ máy tính
+          </span>
+          <span className="text-[10px] text-slate-400 mt-0.5 block">
+            Chấp nhận định dạng: .pdf, .jpg, .png (tối đa 20MB)
+          </span>
+        </div>
+      )}
+
+      {showUrlInput && (
+        <div className="pt-1">
+          <Input
+            placeholder={placeholder}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            disabled={disabled}
+            className="text-xs h-8 bg-white"
+          />
+        </div>
+      )}
+
+      {helpText && <p className="text-[11px] text-muted-foreground">{helpText}</p>}
+    </div>
+  );
+}
+
+export default function UnitEvaluationProposalMasterPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get("tab") || "quality";
+
+  const [activeTab, setActiveTab] = useState<string>(initialTab);
+  const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
+  const [selectedPeriodId, setSelectedPeriodId] = useState<string>("");
+  const [departments, setDepartments] = useState<DepartmentResponse[]>([]);
+  const [selectedDeptId, setSelectedDeptId] = useState<string>("");
+
+  const [unitEval, setUnitEval] = useState<UnitEvaluationResponseDto | null>(null);
+  const [dossier, setDossier] = useState<EmulationDossierResponseDto | null>(null);
+  const [precheck, setPrecheck] = useState<UnitPrecheckSummaryDto | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  // ── MẪU 06: Báo cáo công tác của đơn vị ───────────────────────────
+  const [reportKetQua1, setReportKetQua1] = useState(
+    "Chấp hành tốt chủ trương, đường lối, chính sách của Đảng, pháp luật của Nhà nước và nội quy của Nhà trường."
+  );
+  const [reportKetQua2, setReportKetQua2] = useState(
+    "Hoàn thành 100% chỉ tiêu giảng dạy, nghiên cứu khoa học và các nhiệm vụ trọng tâm được giao trong năm học."
+  );
+  const [reportKetQua3, setReportKetQua3] = useState(
+    "Đóng góp tích cực vào các đề án cải tiến chương trình đào tạo đạt chuẩn kiểm định quốc tế."
+  );
+  const [reportKetQua4, setReportKetQua4] = useState(
+    "100% cán bộ, giảng viên các bộ môn hoàn thành tốt nhiệm vụ trở lên."
+  );
+  const [reportTonTai, setReportTonTai] = useState(
+    "Một số đề tài nghiên cứu khoa học cấp cơ sở còn chậm tiến độ nộp báo cáo nghiệm thu."
+  );
+  const [reportNguyenNhan, setReportNguyenNhan] = useState(
+    "Do khối lượng giờ giảng học kỳ 2 lớn và tập trung cho công tác kiểm định chất lượng."
+  );
+  const [reportPhuongHuong, setReportPhuongHuong] = useState(
+    "Đẩy mạnh chuyển đổi số trong quản lý bộ môn và nâng cao số lượng bài báo quốc tế Scopus/WoS."
+  );
+  const [proposedRating, setProposedRating] =
+    useState<AnnualEvaluationRating>("HOAN_THANH_XUAT_SAC_NHIEM_VU");
+
+  // ── MẪU 07: Phiếu tự chấm điểm đơn vị (Thang 100 điểm chuẩn) ───────
+  // Tiêu chí I: Tiêu chí chung (5 tiêu chuẩn, mỗi tiêu chuẩn max 20đ = 100đ)
+  const [t1Score, setT1Score] = useState<number>(20);
+  const [t2Score, setT2Score] = useState<number>(20);
+  const [t3Score, setT3Score] = useState<number>(20);
+  const [t4Score, setT4Score] = useState<number>(20);
+  const [t5Score, setT5Score] = useState<number>(20);
+
+  // Tiêu chí II: Kết quả đánh giá VC, NLĐ và thực hiện nhiệm vụ (100đ)
+  const [t2VcScore, setT2VcScore] = useState<number>(60); // 60, 50, 30, 0
+  const [t2NvScore, setT2NvScore] = useState<number>(30); // 30, 25, 20, 15, 0
+  const [t2OtherTaskCount, setT2OtherTaskCount] = useState<number>(5); // 0-5 nhiệm vụ (mỗi nv = 2đ, max 10đ)
+
+  const scoreTieuChi1 = Math.min(100, Math.max(0, t1Score + t2Score + t3Score + t4Score + t5Score));
+  const scoreTieuChi2 = Math.min(100, Math.max(0, t2VcScore + t2NvScore + Math.min(10, t2OtherTaskCount * 2)));
+  // Điểm tổng hợp quy về thang 100 chuẩn: (Tiêu chí 1 + Tiêu chí 2) / 2
+  const totalScore100 = Math.round(((scoreTieuChi1 + scoreTieuChi2) / 2) * 10) / 10;
+
+  // ── THÔNG TIN CUỘC HỌP CHUNG CỦA ĐƠN VỊ (Mẫu 08 & Biên bản 02) ────
+  const [meetingDate, setMeetingDate] = useState("");
+  const [meetingLocation, setMeetingLocation] = useState("Văn phòng Khoa CNTT (Nhà H)");
+  const [totalStaffCount, setTotalStaffCount] = useState<number>(0);
+  const [attendeeCount, setAttendeeCount] = useState<number>(0);
+  const [absentCount, setAbsentCount] = useState<number>(0);
+  const [meetingChairman, setMeetingChairman] = useState("TS. Lê Quản Trị Khoa - Trưởng Khoa");
+  const [meetingSecretary, setMeetingSecretary] = useState("ThS. Trần Thị Thư Ký - Giảng viên");
+  const [voteRatioQuality, setVoteRatioQuality] = useState<number>(100);
+  const [scannedMinutesUrl, setScannedMinutesUrl] = useState("");
+
+  // ── BÌNH XÉT THI ĐUA (Tờ trình 01, Bảng tổng hợp Mẫu 03) ──────────
+  const [unitTitleProposed, setUnitTitleProposed] = useState("TITLE_LDXS_TT");
+  const [proposalNumber, setProposalNumber] = useState("");
+  const [proposalDate, setProposalDate] = useState("");
+  const [meetingMinutesNumber, setMeetingMinutesNumber] = useState("");
+  const [scannedProposalUrl, setScannedProposalUrl] = useState("");
+  const [nominations, setNominations] = useState<EmulationNominationDto[]>([]);
+
+  // Giải trình đặc cách nếu vượt trần 15%
+  const [hasExceptionExplanation, setHasExceptionExplanation] = useState(false);
+  const [exceptionExplanationText, setExceptionExplanationText] = useState("");
+  const [exceptionAttachmentUrl, setExceptionAttachmentUrl] = useState("");
+
+  useEffect(() => {
+    evaluationApi
+      .getPeriods()
+      .then((data) => {
+        setPeriods(data);
+        const active = data.find((p) => p.status === "OPEN") || data[0];
+        if (active) setSelectedPeriodId(active.id);
+      })
+      .catch((err) => toast.error(err.message || "Lỗi tải đợt đánh giá"));
+
+    Promise.all([departmentApi.getAll({ size: 100 }), userApi.getMyInfo()])
+      .then(([deptRes, userRes]) => {
+        const depts = deptRes.data.result.content || [];
+        setDepartments(depts);
+        const u = userRes.data.result;
+        const matched = depts.find((d) => d.departmentName === u.departmentName);
+        if (matched) {
+          setSelectedDeptId(matched.id);
+        } else if (depts.length > 0) {
+          setSelectedDeptId(depts[0].id);
+        }
+      })
+      .catch(() => toast.error("Không thể tải thông tin đơn vị"));
+  }, []);
+
+  const loadData = async (periodId: string, deptId: string) => {
+    if (!periodId || !deptId) return;
+    try {
+      const [evalData, dossierData, precheckData] = await Promise.all([
+        evaluationApi.getUnitEvaluation(periodId, deptId),
+        evaluationApi.getEmulationDossier(periodId, deptId),
+        evaluationApi.getUnitPrecheckSummary(periodId, deptId),
+      ]);
+
+      setUnitEval(evalData);
+      setDossier(dossierData);
+      setPrecheck(precheckData);
+
+      // Điền Mẫu 06
+      if (evalData.workReportSummary) {
+        try {
+          const parsed = JSON.parse(evalData.workReportSummary);
+          if (parsed.reportKetQua1) setReportKetQua1(parsed.reportKetQua1);
+          if (parsed.reportKetQua2) setReportKetQua2(parsed.reportKetQua2);
+          if (parsed.reportKetQua3) setReportKetQua3(parsed.reportKetQua3);
+          if (parsed.reportKetQua4) setReportKetQua4(parsed.reportKetQua4);
+          if (parsed.reportTonTai) setReportTonTai(parsed.reportTonTai);
+          if (parsed.reportNguyenNhan) setReportNguyenNhan(parsed.reportNguyenNhan);
+          if (parsed.reportPhuongHuong) setReportPhuongHuong(parsed.reportPhuongHuong);
+        } catch {
+          setReportKetQua1(evalData.workReportSummary);
+        }
+      }
+
+      setProposedRating(evalData.proposedRating || "HOAN_THANH_XUAT_SAC_NHIEM_VU");
+
+      // Điền Mẫu 07
+      if (evalData.criteriaScoresJson) {
+        try {
+          const parsed = JSON.parse(evalData.criteriaScoresJson);
+          if (parsed.t1) setT1Score(parsed.t1);
+          if (parsed.t2) setT2Score(parsed.t2);
+          if (parsed.t3) setT3Score(parsed.t3);
+          if (parsed.t4) setT4Score(parsed.t4);
+          if (parsed.t5) setT5Score(parsed.t5);
+          if (parsed.t2VcScore !== undefined) setT2VcScore(parsed.t2VcScore);
+          if (parsed.t2NvScore !== undefined) setT2NvScore(parsed.t2NvScore);
+          if (parsed.t2OtherTaskCount !== undefined) setT2OtherTaskCount(parsed.t2OtherTaskCount);
+        } catch {
+          // ignore
+        }
+      }
+
+      // Cuộc họp chung
+      const dateCommon = dossierData.meetingDate || evalData.meetingDate;
+      setMeetingDate(dateCommon ? dateCommon.split("T")[0] : "");
+      setAttendeeCount(dossierData.attendeeCount || evalData.attendeeCount || precheckData.totalStaff);
+      setTotalStaffCount(evalData.totalStaffCount || precheckData.totalStaff);
+      setAbsentCount(dossierData.absentCount || 0);
+      setVoteRatioQuality(evalData.voteRatio || 100);
+
+      // Scan biên bản chung
+      const minutesCommon = dossierData.scannedMinutesUrl || "";
+      setScannedMinutesUrl(minutesCommon);
+
+      // Bình xét thi đua
+      setProposalNumber(dossierData.proposalNumber || `.../TTr-${deptId}`);
+      setProposalDate(dossierData.proposalDate ? dossierData.proposalDate.split("T")[0] : "");
+      setUnitTitleProposed(dossierData.unitTitleProposed || "TITLE_LDXS_TT");
+      setMeetingMinutesNumber(dossierData.meetingMinutesNumber || `.../BB-FIT`);
+      setScannedProposalUrl(dossierData.scannedProposalUrl || "");
+      setNominations(dossierData.nominations || []);
+
+      setHasExceptionExplanation(dossierData.hasExceptionExplanation || false);
+      setExceptionExplanationText(dossierData.exceptionExplanationText || "");
+      setExceptionAttachmentUrl(dossierData.exceptionAttachmentUrl || "");
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Chưa thể lấy thông tin đánh giá & thi đua đơn vị";
+      toast.error(msg);
+    }
+  };
+
+  useEffect(() => {
+    if (selectedPeriodId && selectedDeptId) {
+      loadData(selectedPeriodId, selectedDeptId);
+    }
+  }, [selectedPeriodId, selectedDeptId]);
+
+  // Realtime calculation of CSTĐCS nominations
+  const cstdcsNominatedCount = nominations.filter(
+    (n) =>
+      (n.awardTitle?.toUpperCase() === "TITLE_CSTĐCS" || n.awardTitle?.toUpperCase() === "TITLE_CSTDCS") &&
+      n.isRecommended
+  ).length;
+
+  const totalEligibleLdtt = precheck?.eligibleLdttCount ?? dossier?.totalEligibleLdtt ?? 0;
+  const cstdcsQuota = precheck?.cstdcsQuota ?? dossier?.cstdcsQuota ?? 0;
+  const isCeilingExceeded = cstdcsNominatedCount > cstdcsQuota || (totalEligibleLdtt < 7 && cstdcsNominatedCount > 0);
+
+  const handleToggleNomination = (index: number) => {
+    setNominations((prev) => {
+      const updated = [...prev];
+      updated[index] = { ...updated[index], isRecommended: !updated[index].isRecommended };
+      return updated;
+    });
+  };
+
+  const handleUpdateVote = (index: number, count: number, total: number) => {
+    setNominations((prev) => {
+      const updated = [...prev];
+      const percentage = total > 0 ? (count * 100) / total : 0;
+      updated[index] = {
+        ...updated[index],
+        voteCount: count,
+        voteTotal: total,
+        votePercentage: Math.round(percentage * 10) / 10,
+      };
+      return updated;
+    });
+  };
+
+  const buildEvaluationRequestDto = (): UnitEvaluationRequestDto => {
+    const reportData = {
+      reportKetQua1,
+      reportKetQua2,
+      reportKetQua3,
+      reportKetQua4,
+      reportTonTai,
+      reportNguyenNhan,
+      reportPhuongHuong,
+      tuXepLoai: proposedRating,
+    };
+
+    const criteriaData = {
+      t1: t1Score,
+      t2: t2Score,
+      t3: t3Score,
+      t4: t4Score,
+      t5: t5Score,
+      t2VcScore,
+      t2NvScore,
+      t2OtherTaskCount,
+      scoreTieuChi1,
+      scoreTieuChi2,
+      totalScore100,
+    };
+
+    return {
+      periodId: selectedPeriodId,
+      departmentId: selectedDeptId,
+      workReportSummary: JSON.stringify(reportData),
+      criteriaScoresJson: JSON.stringify(criteriaData),
+      totalSelfScore: totalScore100,
+      proposedRating,
+      meetingMinutesSummary: `Cuộc họp tại ${meetingLocation}. Chủ trì: ${meetingChairman}, Thư ký: ${meetingSecretary}. Biểu quyết thống nhất xếp loại: ${voteRatioQuality}%.`,
+      meetingDate: meetingDate || undefined,
+      attendeeCount,
+      totalStaffCount: totalStaffCount || precheck?.totalStaff || 0,
+      voteRatio: voteRatioQuality,
+    };
+  };
+
+  const buildDossierRequestDto = (): EmulationDossierRequestDto => {
+    return {
+      periodId: selectedPeriodId,
+      departmentId: selectedDeptId,
+      proposalNumber,
+      proposalDate: proposalDate || undefined,
+      unitTitleProposed,
+      meetingMinutesNumber,
+      meetingDate: meetingDate || undefined,
+      attendeeCount,
+      absentCount,
+      nominations,
+      hasExceptionExplanation: isCeilingExceeded ? hasExceptionExplanation : false,
+      exceptionExplanationText: isCeilingExceeded ? exceptionExplanationText : undefined,
+      exceptionAttachmentUrl: isCeilingExceeded ? exceptionAttachmentUrl : undefined,
+      scannedProposalUrl,
+      scannedMinutesUrl,
+    };
+  };
+
+  const handleSaveDraft = async () => {
+    if (!selectedPeriodId || !selectedDeptId) return;
+    setSaving(true);
+    try {
+      await Promise.all([
+        evaluationApi.saveUnitEvaluationDraft(buildEvaluationRequestDto()),
+        evaluationApi.saveEmulationDossierDraft(buildDossierRequestDto()),
+      ]);
+      toast.success("Lưu thành công toàn bộ hồ sơ Đánh giá & Bình xét đơn vị!");
+      await loadData(selectedPeriodId, selectedDeptId);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Lỗi lưu bản nháp";
+      toast.error(msg);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSubmit = async () => {
+    if (!selectedPeriodId || !selectedDeptId) return;
+    if (!scannedMinutesUrl.trim() && !scannedProposalUrl.trim()) {
+      toast.error("Bắt buộc phải đính kèm bản scan Biên bản họp hoặc Tờ trình thi đua có chữ ký!");
+      return;
+    }
+    if (isCeilingExceeded && (!hasExceptionExplanation || !exceptionExplanationText.trim())) {
+      toast.error(
+        `Số lượng CSTĐCS đề xuất (${cstdcsNominatedCount}) vượt trần quy định (${cstdcsQuota}). Bắt buộc phải đính kèm văn bản giải trình đặc cách theo CV 882!`
+      );
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await evaluationApi.saveUnitEvaluationDraft(buildEvaluationRequestDto());
+      const submitted = await evaluationApi.submitEmulationDossier(buildDossierRequestDto());
+      setDossier(submitted);
+      if (submitted.status === "PENDING_COUNCIL_EXCEPTION") {
+        toast.info("Đã nộp gói hồ sơ dạng giải trình đặc cách lên Hội đồng Trường!");
+      } else {
+        toast.success("Nộp chính thức gói hồ sơ Đánh giá & Thi đua cấp Đơn vị thành công!");
+      }
+      await loadData(selectedPeriodId, selectedDeptId);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Lỗi khi nộp hồ sơ";
+      toast.error(msg);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const isReadOnly = dossier?.status === "SUBMITTED" || dossier?.status === "COUNCIL_APPROVED";
+
+  return (
+    <div className="space-y-6 max-w-6xl mx-auto p-4 md:p-6">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <Building2 className="h-7 w-7 text-primary" />
+            <h1 className="text-2xl font-bold tracking-tight">
+              Đánh Giá & Bình Xét Thi Đua Cấp Đơn Vị (Chặng 3)
+            </h1>
+          </div>
+          <p className="text-muted-foreground mt-1 text-sm">
+            Quy trình khép kín: Báo cáo Mẫu 06, Phiếu tự chấm điểm Mẫu 07 (100đ), Biên bản họp chung và Bình xét thi đua Mẫu 03
+          </p>
+        </div>
+
+        {/* Selectors */}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            <Label className="text-sm font-medium">Đơn vị:</Label>
+            <Select value={selectedDeptId} onValueChange={setSelectedDeptId}>
+              <SelectTrigger className="w-[220px]">
+                <SelectValue placeholder="Chọn đơn vị" />
+              </SelectTrigger>
+              <SelectContent>
+                {departments.map((d) => (
+                  <SelectItem key={d.id} value={d.id}>
+                    {d.departmentName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Label className="text-sm font-medium">Đợt:</Label>
+            <Select value={selectedPeriodId} onValueChange={setSelectedPeriodId}>
+              <SelectTrigger className="w-[160px]">
+                <SelectValue placeholder="Chọn đợt" />
+              </SelectTrigger>
+              <SelectContent>
+                {periods.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.academicYear}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Tabs Workflow */}
+      <Tabs value={activeTab} onValueChange={(val) => {
+        setActiveTab(val);
+        setSearchParams({ tab: val });
+      }}>
+        <TabsList className="grid w-full grid-cols-3 bg-muted/70 p-1 rounded-xl">
+          <TabsTrigger value="quality" className="flex items-center gap-2 py-2.5">
+            <FileText className="h-4 w-4" />
+            <span className="font-semibold text-xs md:text-sm">Bước 1: Chấm Điểm Đơn Vị (Mẫu 06 & 07)</span>
+          </TabsTrigger>
+          <TabsTrigger value="meeting" className="flex items-center gap-2 py-2.5">
+            <Users className="h-4 w-4" />
+            <span className="font-semibold text-xs md:text-sm">Bước 2: Cuộc Họp & Biên Bản Chung</span>
+          </TabsTrigger>
+          <TabsTrigger value="emulation" className="flex items-center gap-2 py-2.5">
+            <Award className="h-4 w-4" />
+            <span className="font-semibold text-xs md:text-sm">Bước 3: Bình Xét Danh Hiệu (Mẫu 03 & TTr 01)</span>
+          </TabsTrigger>
+        </TabsList>
+
+        {/* ── BƯỚC 1: ĐÁNH GIÁ CHẤT LƯỢNG ĐƠN VỊ (MẪU 06 & MẪU 07 CHUẨN) ── */}
+        <TabsContent value="quality" className="space-y-6 pt-4">
+          {/* Card Khống chế kỷ luật & Điểm tổng hợp */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Card className="bg-gradient-to-br from-blue-50 to-indigo-50/40 border-blue-200">
+              <CardContent className="pt-5 space-y-1">
+                <span className="text-xs font-semibold text-blue-900 block">Tổng Điểm Tự Đánh Giá (Mẫu 07)</span>
+                <div className="text-3xl font-extrabold text-blue-700">{totalScore100} / 100 điểm</div>
+                <p className="text-[11px] text-blue-800/80">
+                  Tiêu chí I (100đ): {scoreTieuChi1}đ | Tiêu chí II (100đ): {scoreTieuChi2}đ
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card className="bg-gradient-to-br from-amber-50 to-orange-50/40 border-amber-200">
+              <CardContent className="pt-5 space-y-1">
+                <span className="text-xs font-semibold text-amber-900 block">Đề Xuất Mức Xếp Loại Đơn Vị</span>
+                <div className="text-lg font-bold text-amber-800">
+                  {proposedRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU"
+                    ? "Hoàn thành xuất sắc nhiệm vụ"
+                    : proposedRating === "HOAN_THANH_TOT_NHIEM_VU"
+                    ? "Hoàn thành tốt nhiệm vụ"
+                    : proposedRating === "HOAN_THANH_NHIEM_VU"
+                    ? "Hoàn thành nhiệm vụ"
+                    : "Không hoàn thành nhiệm vụ"}
+                </div>
+                <p className="text-[11px] text-amber-800/80">Căn cứ theo điểm tự chấm và kết quả toàn đơn vị</p>
+              </CardContent>
+            </Card>
+
+            <Card className={precheck?.isRatingCapped ? "bg-red-50 border-red-200" : "bg-emerald-50 border-emerald-200"}>
+              <CardContent className="pt-5 space-y-1">
+                <span className="text-xs font-semibold block text-slate-700">Tình Hình Kỷ Luật Trong Năm</span>
+                <div className="text-sm font-bold flex items-center gap-1.5">
+                  {precheck?.isRatingCapped ? (
+                    <>
+                      <AlertTriangle className="h-4 w-4 text-red-600 shrink-0" />
+                      <span className="text-red-700">Có kỷ luật ({precheck.maxDisciplineSeverity})</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                      <span className="text-emerald-700">Không có cá nhân bị kỷ luật</span>
+                    </>
+                  )}
+                </div>
+                {precheck?.isRatingCapped && (
+                  <p className="text-[11px] text-red-600 leading-tight">{precheck.capReason}</p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Mẫu 07: Phiếu tự đánh giá xếp loại đơn vị */}
+          <Card>
+            <CardHeader className="pb-3 border-b">
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <CheckSquare className="h-5 w-5 text-primary" />
+                    Phiếu Tự Đánh Giá, Xếp Loại Chất Lượng Đơn Vị (Mẫu số 07)
+                  </CardTitle>
+                  <CardDescription>
+                    Bộ tiêu chí chấm điểm chuẩn theo Quyết định 3122/QĐ-ĐHCN của Hiệu trưởng
+                  </CardDescription>
+                </div>
+                <Badge variant="secondary" className="text-xs">Thang điểm 100</Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-6 pt-5">
+              {/* Tiêu chí I */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between bg-slate-100 p-2.5 rounded-lg">
+                  <span className="font-bold text-sm text-slate-800">
+                    TIÊU CHÍ I: TIÊU CHÍ CHUNG (Tối đa 100 điểm)
+                  </span>
+                  <Badge variant="outline" className="font-bold text-blue-700 bg-white">
+                    {scoreTieuChi1} / 100 điểm
+                  </Badge>
+                </div>
+
+                <div className="space-y-3 pl-2 text-xs">
+                  <div className="flex items-center justify-between gap-4 p-2.5 border rounded-lg hover:bg-slate-50/50">
+                    <span className="text-slate-700 leading-relaxed">
+                      1. Nội bộ đoàn kết, gương mẫu chấp hành chủ trương, đường lối của Đảng, chính sách, pháp luật của Nhà nước, nội quy, quy định của Nhà trường (tối đa 20đ)
+                    </span>
+                    <Input
+                      type="number"
+                      max={20}
+                      min={0}
+                      value={t1Score}
+                      onChange={(e) => setT1Score(Math.min(20, Math.max(0, Number(e.target.value))))}
+                      className="w-20 text-center font-bold text-xs h-8 bg-white"
+                      disabled={isReadOnly}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4 p-2.5 border rounded-lg hover:bg-slate-50/50">
+                    <span className="text-slate-700 leading-relaxed">
+                      2. Thực hiện tốt các quy định của nhà nước về thực hành tiết kiệm, chống lãng phí; phòng, chống tham nhũng. Thực hiện đúng và đầy đủ Quy chế Tổ chức và Hoạt động (tối đa 20đ)
+                    </span>
+                    <Input
+                      type="number"
+                      max={20}
+                      min={0}
+                      value={t2Score}
+                      onChange={(e) => setT2Score(Math.min(20, Math.max(0, Number(e.target.value))))}
+                      className="w-20 text-center font-bold text-xs h-8 bg-white"
+                      disabled={isReadOnly}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4 p-2.5 border rounded-lg hover:bg-slate-50/50">
+                    <span className="text-slate-700 leading-relaxed">
+                      3. Tích cực tham gia các hoạt động của Nhà trường; thực hiện tốt cải cách hành chính; thực hiện tốt việc “Học tập và làm theo tư tưởng Hồ Chí Minh” (tối đa 20đ)
+                    </span>
+                    <Input
+                      type="number"
+                      max={20}
+                      min={0}
+                      value={t3Score}
+                      onChange={(e) => setT3Score(Math.min(20, Math.max(0, Number(e.target.value))))}
+                      className="w-20 text-center font-bold text-xs h-8 bg-white"
+                      disabled={isReadOnly}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4 p-2.5 border rounded-lg hover:bg-slate-50/50">
+                    <span className="text-slate-700 leading-relaxed">
+                      4. Chấp hành tốt kỷ cương, kỷ luật, nâng cao hiệu quả thời gian làm việc của viên chức, người lao động theo Quy chế làm việc của Nhà trường và đơn vị (tối đa 20đ)
+                    </span>
+                    <Input
+                      type="number"
+                      max={20}
+                      min={0}
+                      value={t4Score}
+                      onChange={(e) => setT4Score(Math.min(20, Math.max(0, Number(e.target.value))))}
+                      className="w-20 text-center font-bold text-xs h-8 bg-white"
+                      disabled={isReadOnly}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4 p-2.5 border rounded-lg hover:bg-slate-50/50">
+                    <span className="text-slate-700 leading-relaxed">
+                      5. Phối hợp tốt với các đơn vị có liên quan trong việc thực hiện chức trách, nhiệm vụ (tối đa 20đ)
+                    </span>
+                    <Input
+                      type="number"
+                      max={20}
+                      min={0}
+                      value={t5Score}
+                      onChange={(e) => setT5Score(Math.min(20, Math.max(0, Number(e.target.value))))}
+                      className="w-20 text-center font-bold text-xs h-8 bg-white"
+                      disabled={isReadOnly}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Tiêu chí II */}
+              <div className="space-y-4">
+                <div className="flex items-center justify-between bg-slate-100 p-2.5 rounded-lg">
+                  <span className="font-bold text-sm text-slate-800">
+                    TIÊU CHÍ II: KẾT QUẢ ĐÁNH GIÁ VC, NLĐ VÀ THỰC HIỆN NHIỆM VỤ (Tối đa 100 điểm)
+                  </span>
+                  <Badge variant="outline" className="font-bold text-blue-700 bg-white">
+                    {scoreTieuChi2} / 100 điểm
+                  </Badge>
+                </div>
+
+                <div className="space-y-3 pl-2 text-xs">
+                  {/* II.1 */}
+                  <div className="p-3 border rounded-lg space-y-2">
+                    <div className="font-semibold text-slate-800">
+                      1. Kết quả đánh giá xếp loại của Viên chức, Người lao động (Tối đa 60 điểm):
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                      <label className="flex items-start gap-2 p-2 border rounded cursor-pointer hover:bg-muted/30">
+                        <input
+                          type="radio"
+                          name="t2VcScore"
+                          value={60}
+                          checked={t2VcScore === 60}
+                          onChange={() => setT2VcScore(60)}
+                          disabled={isReadOnly}
+                          className="mt-0.5"
+                        />
+                        <span>100% HTNV trở lên + ≥ 70% HTTNV + có HTXSNV (<strong>60 điểm</strong>)</span>
+                      </label>
+                      <label className="flex items-start gap-2 p-2 border rounded cursor-pointer hover:bg-muted/30">
+                        <input
+                          type="radio"
+                          name="t2VcScore"
+                          value={50}
+                          checked={t2VcScore === 50}
+                          onChange={() => setT2VcScore(50)}
+                          disabled={isReadOnly}
+                          className="mt-0.5"
+                        />
+                        <span>100% HTNV trở lên + ≥ 60% HTTNV trở lên (<strong>50 điểm</strong>)</span>
+                      </label>
+                      <label className="flex items-start gap-2 p-2 border rounded cursor-pointer hover:bg-muted/30">
+                        <input
+                          type="radio"
+                          name="t2VcScore"
+                          value={30}
+                          checked={t2VcScore === 30}
+                          onChange={() => setT2VcScore(30)}
+                          disabled={isReadOnly}
+                          className="mt-0.5"
+                        />
+                        <span>Có cá nhân bị Khiển trách hoặc Không HTNV (<strong>30 điểm</strong>)</span>
+                      </label>
+                      <label className="flex items-start gap-2 p-2 border rounded cursor-pointer hover:bg-muted/30">
+                        <input
+                          type="radio"
+                          name="t2VcScore"
+                          value={0}
+                          checked={t2VcScore === 0}
+                          onChange={() => setT2VcScore(0)}
+                          disabled={isReadOnly}
+                          className="mt-0.5"
+                        />
+                        <span>Có cá nhân bị kỷ luật từ Cảnh cáo trở lên (<strong>0 điểm</strong>)</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* II.2 */}
+                  <div className="p-3 border rounded-lg space-y-2">
+                    <div className="font-semibold text-slate-800">
+                      2. Mức độ hoàn thành chỉ tiêu, nhiệm vụ được giao (Tối đa 30 điểm):
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                      <label className="flex items-start gap-2 p-2 border rounded cursor-pointer hover:bg-muted/30">
+                        <input
+                          type="radio"
+                          name="t2NvScore"
+                          value={30}
+                          checked={t2NvScore === 30}
+                          onChange={() => setT2NvScore(30)}
+                          disabled={isReadOnly}
+                          className="mt-0.5"
+                        />
+                        <span>Hoàn thành ≥ 100% chỉ tiêu, đúng tiến độ (<strong>30 điểm</strong>)</span>
+                      </label>
+                      <label className="flex items-start gap-2 p-2 border rounded cursor-pointer hover:bg-muted/30">
+                        <input
+                          type="radio"
+                          name="t2NvScore"
+                          value={25}
+                          checked={t2NvScore === 25}
+                          onChange={() => setT2NvScore(25)}
+                          disabled={isReadOnly}
+                          className="mt-0.5"
+                        />
+                        <span>Hoàn thành 100% chỉ tiêu (≥ 70% đúng tiến độ) (<strong>25 điểm</strong>)</span>
+                      </label>
+                      <label className="flex items-start gap-2 p-2 border rounded cursor-pointer hover:bg-muted/30">
+                        <input
+                          type="radio"
+                          name="t2NvScore"
+                          value={20}
+                          checked={t2NvScore === 20}
+                          onChange={() => setT2NvScore(20)}
+                          disabled={isReadOnly}
+                          className="mt-0.5"
+                        />
+                        <span>Hoàn thành 100% chỉ tiêu (≥ 50% đúng tiến độ) (<strong>20 điểm</strong>)</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* II.3 */}
+                  <div className="flex items-center justify-between gap-4 p-3 border rounded-lg">
+                    <div>
+                      <div className="font-semibold text-slate-800">
+                        3. Thực hiện nhiệm vụ khác (Hội nghị, hội thảo, đề án, phục vụ cộng đồng được duyệt):
+                      </div>
+                      <div className="text-[11px] text-muted-foreground mt-0.5">
+                        Quy đổi: 01 nhiệm vụ = 2 điểm (Tối đa 10 điểm = 5 nhiệm vụ)
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        type="number"
+                        max={5}
+                        min={0}
+                        value={t2OtherTaskCount}
+                        onChange={(e) => setT2OtherTaskCount(Math.min(5, Math.max(0, Number(e.target.value))))}
+                        className="w-16 text-center font-bold text-xs h-8 bg-white"
+                        disabled={isReadOnly}
+                      />
+                      <span className="text-xs text-muted-foreground">nhiệm vụ = <strong>{Math.min(10, t2OtherTaskCount * 2)} điểm</strong></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Mẫu 06: Báo cáo kết quả công tác của đơn vị */}
+          <Card>
+            <CardHeader className="pb-3 border-b">
+              <CardTitle className="text-base flex items-center gap-2">
+                <FileText className="h-5 w-5 text-primary" />
+                Báo Cáo Kết Quả Công Tác Của Đơn Vị (Mẫu số 06)
+              </CardTitle>
+              <CardDescription>
+                Báo cáo chính thức tổng kết công tác năm học theo biểu mẫu ban hành của Nhà trường
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4 pt-5 text-xs">
+              <div className="space-y-1.5">
+                <Label className="font-semibold text-slate-800">
+                  I.1. Việc chấp hành chủ trương, đường lối của Đảng, pháp luật của Nhà nước, nội quy, quy chế làm việc:
+                </Label>
+                <Textarea
+                  rows={2}
+                  value={reportKetQua1}
+                  onChange={(e) => setReportKetQua1(e.target.value)}
+                  disabled={isReadOnly}
+                  className="bg-white"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="font-semibold text-slate-800">
+                  I.2. Kết quả thực hiện nhiệm vụ công tác năm học (Đào tạo, NCKH, hợp tác quốc tế...):
+                </Label>
+                <Textarea
+                  rows={3}
+                  value={reportKetQua2}
+                  onChange={(e) => setReportKetQua2(e.target.value)}
+                  disabled={isReadOnly}
+                  className="bg-white"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label className="font-semibold text-slate-800">
+                    I.3. Đóng góp vào công việc chung, tác động ngành:
+                  </Label>
+                  <Textarea
+                    rows={2}
+                    value={reportKetQua3}
+                    onChange={(e) => setReportKetQua3(e.target.value)}
+                    disabled={isReadOnly}
+                    className="bg-white"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="font-semibold text-slate-800">
+                    I.4. Tỷ lệ các mức độ đánh giá của bộ môn/tổ trực thuộc:
+                  </Label>
+                  <Textarea
+                    rows={2}
+                    value={reportKetQua4}
+                    onChange={(e) => setReportKetQua4(e.target.value)}
+                    disabled={isReadOnly}
+                    className="bg-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label className="font-semibold text-slate-800">
+                    II.1. Tồn tại, hạn chế:
+                  </Label>
+                  <Textarea
+                    rows={2}
+                    value={reportTonTai}
+                    onChange={(e) => setReportTonTai(e.target.value)}
+                    disabled={isReadOnly}
+                    className="bg-white"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="font-semibold text-slate-800">
+                    II.2. Nguyên nhân của tồn tại, hạn chế:
+                  </Label>
+                  <Textarea
+                    rows={2}
+                    value={reportNguyenNhan}
+                    onChange={(e) => setReportNguyenNhan(e.target.value)}
+                    disabled={isReadOnly}
+                    className="bg-white"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="font-semibold text-slate-800">
+                  III. Phương hướng, nhiệm vụ công tác năm học tiếp theo:
+                </Label>
+                <Textarea
+                  rows={2}
+                  value={reportPhuongHuong}
+                  onChange={(e) => setReportPhuongHuong(e.target.value)}
+                  disabled={isReadOnly}
+                  className="bg-white"
+                />
+              </div>
+
+              {/* IV. Đề xuất mức xếp loại */}
+              <div className="p-4 bg-slate-50 border rounded-lg space-y-2 mt-2">
+                <Label className="font-bold text-slate-900 block text-xs">
+                  IV. Đề xuất mức xếp loại chất lượng của Đơn vị:
+                </Label>
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                  <label className="flex items-center gap-2 p-2.5 bg-white border rounded cursor-pointer">
+                    <input
+                      type="radio"
+                      name="proposedRating"
+                      value="HOAN_THANH_XUAT_SAC_NHIEM_VU"
+                      checked={proposedRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU"}
+                      onChange={() => setProposedRating("HOAN_THANH_XUAT_SAC_NHIEM_VU")}
+                      disabled={isReadOnly}
+                    />
+                    <span className="font-semibold text-xs text-emerald-800">Hoàn thành xuất sắc</span>
+                  </label>
+                  <label className="flex items-center gap-2 p-2.5 bg-white border rounded cursor-pointer">
+                    <input
+                      type="radio"
+                      name="proposedRating"
+                      value="HOAN_THANH_TOT_NHIEM_VU"
+                      checked={proposedRating === "HOAN_THANH_TOT_NHIEM_VU"}
+                      onChange={() => setProposedRating("HOAN_THANH_TOT_NHIEM_VU")}
+                      disabled={isReadOnly}
+                    />
+                    <span className="font-semibold text-xs text-blue-800">Hoàn thành tốt</span>
+                  </label>
+                  <label className="flex items-center gap-2 p-2.5 bg-white border rounded cursor-pointer">
+                    <input
+                      type="radio"
+                      name="proposedRating"
+                      value="HOAN_THANH_NHIEM_VU"
+                      checked={proposedRating === "HOAN_THANH_NHIEM_VU"}
+                      onChange={() => setProposedRating("HOAN_THANH_NHIEM_VU")}
+                      disabled={isReadOnly}
+                    />
+                    <span className="font-semibold text-xs text-amber-800">Hoàn thành nhiệm vụ</span>
+                  </label>
+                  <label className="flex items-center gap-2 p-2.5 bg-white border rounded cursor-pointer">
+                    <input
+                      type="radio"
+                      name="proposedRating"
+                      value="KHONG_HOAN_THANH_NHIEM_VU"
+                      checked={proposedRating === "KHONG_HOAN_THANH_NHIEM_VU"}
+                      onChange={() => setProposedRating("KHONG_HOAN_THANH_NHIEM_VU")}
+                      disabled={isReadOnly}
+                    />
+                    <span className="font-semibold text-xs text-red-800">Không hoàn thành</span>
+                  </label>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* ── BƯỚC 2: CUỘC HỌP TOÀN THỂ & BIÊN BẢN HỌP CHUNG (MẪU 08 & 02) ── */}
+        <TabsContent value="meeting" className="space-y-6 pt-4">
+          <Card>
+            <CardHeader className="pb-3 border-b">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Users className="h-5 w-5 text-primary" />
+                Thông Tin Cuộc Họp Tổng Kết Năm Học Của Đơn Vị (Mẫu số 08 & Biên bản 02)
+              </CardTitle>
+              <CardDescription>
+                Nhập thông tin 1 lần duy nhất cho cuộc họp tổng kết của đơn vị (dùng chung cho cả Đánh giá chất lượng và Thi đua khen thưởng)
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6 pt-5">
+              {/* Thông tin cuộc họp */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Ngày tổ chức cuộc họp (*):</Label>
+                  <Input
+                    type="date"
+                    value={meetingDate}
+                    onChange={(e) => setMeetingDate(e.target.value)}
+                    disabled={isReadOnly}
+                    className="bg-white"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Địa điểm cuộc họp:</Label>
+                  <Input
+                    value={meetingLocation}
+                    onChange={(e) => setMeetingLocation(e.target.value)}
+                    disabled={isReadOnly}
+                    placeholder="Văn phòng Khoa CNTT"
+                    className="bg-white"
+                  />
+                </div>
+              </div>
+
+              {/* Thành phần tham dự */}
+              <div className="p-4 bg-muted/20 border rounded-lg space-y-4">
+                <div className="font-semibold text-xs text-slate-800">Thành phần tham dự cuộc họp:</div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Tổng số cán bộ được triệu tập:</Label>
+                    <Input
+                      type="number"
+                      value={totalStaffCount}
+                      onChange={(e) => setTotalStaffCount(Number(e.target.value))}
+                      disabled={isReadOnly}
+                      className="bg-white font-bold"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Số người có mặt thực tế:</Label>
+                    <Input
+                      type="number"
+                      value={attendeeCount}
+                      onChange={(e) => setAttendeeCount(Number(e.target.value))}
+                      disabled={isReadOnly}
+                      className="bg-white font-bold text-emerald-700"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Số người vắng mặt:</Label>
+                    <Input
+                      type="number"
+                      value={absentCount}
+                      onChange={(e) => setAbsentCount(Number(e.target.value))}
+                      disabled={isReadOnly}
+                      className="bg-white font-bold text-slate-600"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Chủ trì cuộc họp (Đ/c, Chức vụ):</Label>
+                    <Input
+                      value={meetingChairman}
+                      onChange={(e) => setMeetingChairman(e.target.value)}
+                      disabled={isReadOnly}
+                      className="bg-white"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Thư ký cuộc họp (Đ/c, Chức vụ):</Label>
+                    <Input
+                      value={meetingSecretary}
+                      onChange={(e) => setMeetingSecretary(e.target.value)}
+                      disabled={isReadOnly}
+                      className="bg-white"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Tỉ lệ biểu quyết xếp loại chất lượng Khoa */}
+              <div className="p-4 bg-slate-50 border rounded-lg space-y-3">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-semibold text-slate-800">
+                    Tỷ lệ biểu quyết tán thành mức xếp loại chất lượng của Đơn vị (%):
+                  </Label>
+                  <span className="font-extrabold text-blue-700 text-sm">{voteRatioQuality}%</span>
+                </div>
+                <Input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={voteRatioQuality}
+                  onChange={(e) => setVoteRatioQuality(Number(e.target.value))}
+                  disabled={isReadOnly}
+                  className="bg-white w-32"
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  Ghi nhận theo kết luận của Biên bản Mẫu số 08: toàn thể cuộc họp nhất trí thông qua.
+                </p>
+              </div>
+
+              {/* Đính kèm bản scan Biên bản họp chung */}
+              <div className="p-4 bg-blue-50/50 border border-blue-200 rounded-lg space-y-3">
+                <AttachmentUploader
+                  label="Bản scan Biên bản họp tổng kết của Đơn vị (có chữ ký Chủ tọa & Thư ký) (*)"
+                  value={scannedMinutesUrl}
+                  onChange={setScannedMinutesUrl}
+                  disabled={isReadOnly}
+                  required
+                  placeholder="https://storage.iuh.edu.vn/dossiers/2026-2027/bien_ban_hop_khoa.pdf"
+                  helpText="Bản scan Biên bản họp hoàn chỉnh ghi nhận cả nội dung chấm điểm đơn vị (Mẫu 08) và kết quả kiểm phiếu thi đua (Biên bản 02)."
+                />
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* ── BƯỚC 3: BÌNH XÉT THI ĐUA (MẪU 03 & TỜ TRÌNH 01) ───────────── */}
+        <TabsContent value="emulation" className="space-y-6 pt-4">
+          {/* Card Quota 15% CSTĐCS */}
+          <Card className="border-primary/20 bg-primary/5">
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Award className="h-5 w-5 text-primary" />
+                  Kiểm Soát Tỷ Lệ Khống Chế Trần 15% Chiến Sĩ Thi Đua Cơ Sở (CV 882)
+                </CardTitle>
+                <Badge variant={isCeilingExceeded ? "destructive" : "default"} className="text-xs">
+                  {isCeilingExceeded ? "CẢNH BÁO VƯỢT TRẦN / < 7 LĐTT" : "TRONG GIỚI HẠN TRẦN"}
+                </Badge>
+              </div>
+              <CardDescription>
+                Quy định: Quota CSTĐCS = floor(Số lượng LĐTT × 15%). Nếu đơn vị có dưới 7 LĐTT thì Quota = 0.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 pt-2">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-3 bg-white rounded-lg border text-sm">
+                <div>
+                  <span className="text-muted-foreground">Số cá nhân đạt LĐTT tại đơn vị:</span>
+                  <div className="text-xl font-bold text-blue-700">{totalEligibleLdtt} cá nhân</div>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Chỉ tiêu trần 15% tối đa được duyệt:</span>
+                  <div className="text-xl font-bold text-amber-700">{cstdcsQuota} chỉ tiêu</div>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Số lượng CSTĐCS đang đề xuất:</span>
+                  <div className={`text-xl font-bold ${isCeilingExceeded ? "text-red-600" : "text-green-700"}`}>
+                    {cstdcsNominatedCount} / {cstdcsQuota} đề xuất
+                  </div>
+                </div>
+              </div>
+
+              {/* Soft-block Explanation Form if ceiling exceeded */}
+              {isCeilingExceeded && (
+                <div className="p-4 bg-amber-100/70 border border-amber-300 rounded-lg space-y-3">
+                  <div className="flex items-center gap-2 text-amber-950 font-bold text-sm">
+                    <AlertCircle className="h-5 w-5 text-amber-700 shrink-0" />
+                    Cơ chế Soft-block: Bắt buộc đính kèm văn bản giải trình đặc cách để nộp hồ sơ
+                  </div>
+                  <p className="text-xs text-amber-900 leading-relaxed">
+                    Đơn vị đề xuất {cstdcsNominatedCount} CSTĐCS (vượt chỉ tiêu {cstdcsQuota} hoặc đơn vị có &lt; 7 LĐTT).
+                    Hệ thống cho phép nộp hồ sơ chuyển trạng thái <strong>PENDING_COUNCIL_EXCEPTION</strong> nếu có văn bản giải trình để Hội đồng Trường xem xét.
+                  </p>
+
+                  <div className="space-y-2 pt-1">
+                    <label className="flex items-center gap-2 cursor-pointer text-sm font-semibold text-amber-950">
+                      <input
+                        type="checkbox"
+                        checked={hasExceptionExplanation}
+                        onChange={(e) => setHasExceptionExplanation(e.target.checked)}
+                        className="h-4 w-4 rounded border-amber-400 text-amber-600"
+                        disabled={isReadOnly}
+                      />
+                      Xác nhận đính kèm văn bản giải trình đặc cách đề xuất CSTĐCS
+                    </label>
+
+                    {hasExceptionExplanation && (
+                      <div className="space-y-3 pt-2">
+                        <div>
+                          <Label className="text-xs font-semibold text-amber-950">
+                            Nội dung tóm tắt giải trình đặc cách <span className="text-red-500">*</span>:
+                          </Label>
+                          <Textarea
+                            rows={3}
+                            placeholder="Nêu rõ lý do đặc cách: cá nhân có thành tích xuất sắc đột xuất, giải thưởng quốc tế..."
+                            value={exceptionExplanationText}
+                            onChange={(e) => setExceptionExplanationText(e.target.value)}
+                            disabled={isReadOnly}
+                            className="bg-white"
+                          />
+                        </div>
+                        <div>
+                          <AttachmentUploader
+                            label="File văn bản giải trình đặc cách (PDF/Scan)"
+                            value={exceptionAttachmentUrl}
+                            onChange={setExceptionAttachmentUrl}
+                            disabled={isReadOnly}
+                            placeholder="https://storage.iuh.edu.vn/giai_trinh_dac_cach.pdf"
+                            helpText="Bản scan văn bản giải trình có chữ ký của Trưởng đơn vị kèm minh chứng thành tích."
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* 1. Đề xuất tập thể */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Users className="h-5 w-5 text-primary" />
+                1. Đề Xuất Danh Hiệu Thi Đua Cho Tập Thể Đơn Vị
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <label className={`flex items-start gap-3 p-3.5 rounded-lg border cursor-pointer ${
+                  unitTitleProposed === "TITLE_LDTT_TT" ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"
+                }`}>
+                  <input
+                    type="radio"
+                    name="unitTitle"
+                    value="TITLE_LDTT_TT"
+                    checked={unitTitleProposed === "TITLE_LDTT_TT"}
+                    onChange={(e) => setUnitTitleProposed(e.target.value)}
+                    disabled={isReadOnly}
+                    className="mt-1"
+                  />
+                  <div>
+                    <div className="font-semibold text-sm">Tập thể Lao động tiên tiến</div>
+                    <div className="text-xs text-muted-foreground mt-0.5">
+                      100% CB-GV hoàn thành NV + Tối thiểu 70% đạt LĐTT + Không ai bị Cảnh cáo.
+                    </div>
+                  </div>
+                </label>
+
+                <label className={`flex items-start gap-3 p-3.5 rounded-lg border cursor-pointer ${
+                  unitTitleProposed === "TITLE_LDXS_TT" ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"
+                }`}>
+                  <input
+                    type="radio"
+                    name="unitTitle"
+                    value="TITLE_LDXS_TT"
+                    checked={unitTitleProposed === "TITLE_LDXS_TT"}
+                    onChange={(e) => setUnitTitleProposed(e.target.value)}
+                    disabled={isReadOnly}
+                    className="mt-1"
+                  />
+                  <div>
+                    <div className="font-semibold text-sm">Tập thể Lao động xuất sắc</div>
+                    <div className="text-xs text-muted-foreground mt-0.5">
+                      Đạt LĐTT_TT + Có ít nhất 01 cá nhân đạt CSTĐCS + Không ai bị Khiển trách.
+                    </div>
+                  </div>
+                </label>
+
+                <label className={`flex items-start gap-3 p-3.5 rounded-lg border cursor-pointer ${
+                  unitTitleProposed === "NONE" ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"
+                }`}>
+                  <input
+                    type="radio"
+                    name="unitTitle"
+                    value="NONE"
+                    checked={unitTitleProposed === "NONE"}
+                    onChange={(e) => setUnitTitleProposed(e.target.value)}
+                    disabled={isReadOnly}
+                    className="mt-1"
+                  />
+                  <div>
+                    <div className="font-semibold text-sm">Không đề xuất</div>
+                    <div className="text-xs text-muted-foreground mt-0.5">
+                      Đơn vị chưa đủ điều kiện hoặc không tham gia bình xét tập thể.
+                    </div>
+                  </div>
+                </label>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* 2. Bảng tổng hợp cá nhân Mẫu 03 */}
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <FileCheck className="h-5 w-5 text-primary" />
+                  2. Bảng Tổng Hợp Danh Sách Cá Nhân Đề Xuất (Mẫu 03)
+                </CardTitle>
+                <Badge variant="outline">{nominations.length} đề xuất</Badge>
+              </div>
+              <CardDescription>
+                Kết quả bình xét và biểu quyết của cuộc họp Hội đồng Thi đua - Khen thưởng cấp đơn vị
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b text-left text-xs font-semibold text-muted-foreground">
+                      <th className="py-2.5 px-3">Cá nhân</th>
+                      <th className="py-2.5 px-3">Danh hiệu đề xuất</th>
+                      <th className="py-2.5 px-3 text-center">Số phiếu đồng ý</th>
+                      <th className="py-2.5 px-3 text-center">Tỷ lệ biểu quyết</th>
+                      <th className="py-2.5 px-3 text-center">Đề nghị</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {nominations.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-8 text-center text-muted-foreground text-xs">
+                          <FileCheck className="h-8 w-8 mx-auto mb-2 text-slate-300" />
+                          Chưa có cá nhân nào có hồ sơ nộp hợp lệ để đề xuất danh hiệu.
+                          <div className="text-[11px] text-slate-400 mt-1">
+                            (Các cá nhân có hồ sơ đang ở trạng thái Bản nháp hoặc Bị trả về sẽ không có đề xuất danh hiệu cho đến khi được hoàn thiện và nộp chính thức).
+                          </div>
+                        </td>
+                      </tr>
+                    ) : (
+                      nominations.map((nom, idx) => (
+                        <tr key={idx} className="hover:bg-muted/30">
+                          <td className="py-2.5 px-3 font-medium">
+                            {nom.userFullName}
+                            <div className="text-xs text-muted-foreground">{nom.personalId}</div>
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <Badge
+                              variant={
+                                nom.awardTitle.includes("CSTĐCS") || nom.awardTitle.includes("CSTDCS")
+                                  ? "default"
+                                  : "outline"
+                              }
+                            >
+                              {nom.awardTitle}
+                            </Badge>
+                          </td>
+                          <td className="py-2.5 px-3 text-center">
+                            <div className="flex items-center justify-center gap-1.5">
+                              <Input
+                                type="number"
+                                className="w-16 h-8 text-center text-xs"
+                                value={nom.voteCount ?? 0}
+                                onChange={(e) =>
+                                  handleUpdateVote(idx, Number(e.target.value), nom.voteTotal ?? 10)
+                                }
+                                disabled={isReadOnly}
+                              />
+                              <span className="text-xs text-muted-foreground">/</span>
+                              <Input
+                                type="number"
+                                className="w-16 h-8 text-center text-xs"
+                                value={nom.voteTotal ?? 10}
+                                onChange={(e) =>
+                                  handleUpdateVote(idx, nom.voteCount ?? 0, Number(e.target.value))
+                                }
+                                disabled={isReadOnly}
+                              />
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3 text-center font-bold">
+                            {nom.votePercentage ?? 100}%
+                          </td>
+                          <td className="py-2.5 px-3 text-center">
+                            <input
+                              type="checkbox"
+                              checked={nom.isRecommended}
+                              onChange={() => handleToggleNomination(idx)}
+                              disabled={isReadOnly}
+                              className="h-4 w-4 rounded border-gray-300 text-primary cursor-pointer"
+                            />
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* 3. Tờ trình số 01 */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <FileText className="h-5 w-5 text-primary" />
+                3. Tờ Trình Đề Nghị Khen Thưởng Cấp Đơn Vị (Mẫu số 01/TTr)
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Số hiệu tờ trình (*):</Label>
+                  <Input
+                    placeholder="Ví dụ: 25/TTr-FIT"
+                    value={proposalNumber}
+                    onChange={(e) => setProposalNumber(e.target.value)}
+                    disabled={isReadOnly}
+                    className="bg-white"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Ngày ký tờ trình (*):</Label>
+                  <Input
+                    type="date"
+                    value={proposalDate}
+                    onChange={(e) => setProposalDate(e.target.value)}
+                    disabled={isReadOnly}
+                    className="bg-white"
+                  />
+                </div>
+              </div>
+
+              <AttachmentUploader
+                label="Bản scan Tờ trình số 01 có chữ ký và đóng dấu của Trưởng đơn vị (*)"
+                value={scannedProposalUrl}
+                onChange={setScannedProposalUrl}
+                disabled={isReadOnly}
+                required
+                placeholder="https://storage.iuh.edu.vn/dossiers/2026-2027/to_trinh_khen_thuong.pdf"
+                helpText="Văn bản chính thức kính trình Hội đồng Thi đua - Khen thưởng Trường và Hiệu trưởng phê duyệt."
+              />
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      {/* Global Footer Actions */}
+      <div className="flex items-center justify-between pt-4 border-t bg-white sticky bottom-0 p-4 rounded-xl shadow-sm border">
+        <div className="flex items-center gap-2">
+          <Badge
+            variant={
+              dossier?.status === "COUNCIL_APPROVED"
+                ? "default"
+                : dossier?.status === "PENDING_COUNCIL_EXCEPTION"
+                ? "destructive"
+                : dossier?.status === "SUBMITTED"
+                ? "secondary"
+                : "outline"
+            }
+            className="text-xs px-3 py-1"
+          >
+            Trạng thái gói hồ sơ: {dossier?.status || "DRAFT"}
+          </Badge>
+          {isReadOnly && (
+            <span className="text-xs text-muted-foreground italic">
+              (Hồ sơ đã được gửi lên Hội đồng Trường, không thể chỉnh sửa)
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleSaveDraft}
+            disabled={saving || isReadOnly}
+            className="flex items-center gap-1.5 text-xs"
+          >
+            <Save className="h-4 w-4" />
+            Lưu Toàn Bộ Bản Nháp
+          </Button>
+
+          <Button
+            type="button"
+            onClick={handleSubmit}
+            disabled={saving || isReadOnly}
+            className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-1.5 text-xs shadow-sm"
+          >
+            <Send className="h-4 w-4" />
+            Nộp Hồ Sơ Lên Hội Đồng Trường
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

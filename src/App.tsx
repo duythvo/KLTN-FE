@@ -44,6 +44,7 @@ const PersonalEvaluationDossierPage  = lazy(() => import("@/pages/PersonalEvalua
 const ProxyEvaluationPage            = lazy(() => import("@/pages/ProxyEvaluationPage"));
 const PartyCellReviewPage            = lazy(() => import("@/pages/PartyCellReviewPage"));
 const UnitStaffEvaluationsPage      = lazy(() => import("@/pages/UnitStaffEvaluationsPage"));
+const UnitEvaluationProposalMasterPage = lazy(() => import("@/pages/UnitEvaluationProposalMasterPage"));
 const UnitQualityEvaluationPage      = lazy(() => import("@/pages/UnitQualityEvaluationPage"));
 const UnitEmulationProposalPage      = lazy(() => import("@/pages/UnitEmulationProposalPage"));
 const CouncilAppraisalDashboardPage  = lazy(() => import("@/pages/CouncilAppraisalDashboardPage"));
@@ -177,7 +178,7 @@ function App() {
                 path="/unit/quality-evaluation"
                 element={
                   <RoleRoute allowedRoles={["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "TRUONG_KHOA", "TRUONG_DON_VI", "QUAN_TRI_VIEN_KHOA", "THU_KY"]}>
-                    <UnitQualityEvaluationPage />
+                    <UnitEvaluationProposalMasterPage />
                   </RoleRoute>
                 }
               />
@@ -185,7 +186,7 @@ function App() {
                 path="/unit/emulation-proposal"
                 element={
                   <RoleRoute allowedRoles={["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "TRUONG_KHOA", "TRUONG_DON_VI", "QUAN_TRI_VIEN_KHOA", "THU_KY"]}>
-                    <UnitEmulationProposalPage />
+                    <UnitEvaluationProposalMasterPage />
                   </RoleRoute>
                 }
               />
