@@ -181,11 +181,12 @@ export default function MyEligibilityPage() {
     !snapshot?.isFacultyMember || (snapshot.teachingQuotaMet && snapshot.nckhQuotaMet);
 
   // Criteria checks for CSTĐCS
-  const isCstdcsAnnualOk = snapshot?.annualRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU";
-  const isCstdcsMonthOk = countA >= 11;
   const hasInnovation = Boolean(
     summary?.cstdcsResult?.metrics?.hasApprovedInnovation ?? snapshot?.hasApprovedInnovation
   );
+  const isCstdcsAnnualOrInnovationOk =
+    snapshot?.annualRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU" || hasInnovation;
+  const isCstdcsMonthOk = countA >= 11;
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -348,7 +349,7 @@ export default function MyEligibilityPage() {
                     <XCircle className="h-4 w-4 text-red-500 mt-0.5 shrink-0" />
                   )}
                   <span className="text-slate-700">
-                    Xếp loại năm: <strong>{formatAnnualRating(snapshot?.annualRating)}</strong> (yêu cầu từ Hoàn thành tốt nhiệm vụ trở lên)
+                    Xếp loại năm (Tự khai / Dự kiến): <strong>{formatAnnualRating(snapshot?.annualRating)}</strong> (yêu cầu từ Hoàn thành tốt nhiệm vụ trở lên)
                   </span>
                 </div>
 
@@ -431,15 +432,15 @@ export default function MyEligibilityPage() {
                   </span>
                 </div>
 
-                {/* 2. Xếp loại năm */}
+                {/* 2. Tiêu chuẩn thành tích / Xếp loại năm */}
                 <div className="flex items-start gap-2">
-                  {isCstdcsAnnualOk ? (
+                  {isCstdcsAnnualOrInnovationOk ? (
                     <CheckCircle2 className="h-4 w-4 text-emerald-600 mt-0.5 shrink-0" />
                   ) : (
                     <XCircle className="h-4 w-4 text-red-500 mt-0.5 shrink-0" />
                   )}
                   <span className="text-slate-700">
-                    Xếp loại năm: <strong>{formatAnnualRating(snapshot?.annualRating)}</strong> (yêu cầu Hoàn thành xuất sắc nhiệm vụ)
+                    Thành tích / Xếp loại năm: <strong>{hasInnovation ? "Có sáng kiến được công nhận đạt" : formatAnnualRating(snapshot?.annualRating)}</strong> (yêu cầu có Sáng kiến đạt hoặc Hoàn thành xuất sắc nhiệm vụ)
                   </span>
                 </div>
 
