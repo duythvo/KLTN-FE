@@ -4410,6 +4410,81 @@ export default function TemplateFieldEditor() {
     } catch {}
   };
 
+  const findFirstTextNodeOrCaretTarget = (el: Node): Node | null => {
+    if (el.nodeType === Node.TEXT_NODE) return el;
+    if (el.nodeName.toLowerCase() === "br") return el;
+    for (let i = 0; i < el.childNodes.length; i++) {
+      const res = findFirstTextNodeOrCaretTarget(el.childNodes[i]);
+      if (res) return res;
+    }
+    return el;
+  };
+
+  const handleOutdentBlock = () => {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const anchor = sel.anchorNode;
+    const block = (anchor instanceof HTMLElement ? anchor : anchor?.parentElement)?.closest("p, .docx-para, div[data-docx-ppr], li") as HTMLElement | null;
+    if (!block) return;
+    if (block.tagName.toLowerCase() === "li") {
+      execCommand("outdent");
+      return;
+    }
+    const currentMl = parseFloat(block.style.marginLeft || "0");
+    const newMl = Math.max(0, currentMl - 18);
+    block.style.marginLeft = newMl > 0 ? `${newMl}pt` : "0px";
+    block.style.textIndent = "0px";
+    block.removeAttribute("data-docx-ppr");
+    if (block.style.textAlign === "center" || block.style.textAlign === "right") {
+      block.style.textAlign = "left";
+    }
+    if (newMl === 0) {
+      block.classList.remove("docx-list-item");
+      const marker = block.querySelector(".docx-list-marker");
+      if (marker) marker.classList.remove("docx-list-marker");
+    }
+    syncDomParagraphsAndFieldPositions(false);
+    triggerDebouncedAutoSave();
+  };
+
+  const handleIndentBlock = () => {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const anchor = sel.anchorNode;
+    const block = (anchor instanceof HTMLElement ? anchor : anchor?.parentElement)?.closest("p, .docx-para, div[data-docx-ppr], li") as HTMLElement | null;
+    if (!block) return;
+    if (block.tagName.toLowerCase() === "li") {
+      execCommand("indent");
+      return;
+    }
+    const currentMl = parseFloat(block.style.marginLeft || "0");
+    const newMl = currentMl + 18;
+    block.style.marginLeft = `${newMl}pt`;
+    block.removeAttribute("data-docx-ppr");
+    syncDomParagraphsAndFieldPositions(false);
+    triggerDebouncedAutoSave();
+  };
+
+  const handleAlignBlock = (align: "left" | "center" | "right" | "justify") => {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const anchor = sel.anchorNode;
+    const block = (anchor instanceof HTMLElement ? anchor : anchor?.parentElement)?.closest("p, .docx-para, div[data-docx-ppr], td, th, h1, h2, h3") as HTMLElement | null;
+    if (block) {
+      block.style.textAlign = align;
+      block.removeAttribute("data-docx-ppr");
+      if (align === "left") {
+        block.style.marginLeft = "0px";
+        block.style.textIndent = "0px";
+      }
+      syncDomParagraphsAndFieldPositions(false);
+      triggerDebouncedAutoSave();
+    } else {
+      const cmd = align === "left" ? "justifyLeft" : align === "center" ? "justifyCenter" : align === "right" ? "justifyRight" : "justifyFull";
+      execCommand(cmd);
+    }
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     // 1. Phím Tab: Di chuyển qua lại giữa các ô trong bảng hoặc thụt lề
     if (e.key === "Tab") {
@@ -4449,7 +4524,7 @@ export default function TemplateFieldEditor() {
         return;
       }
       if (e.shiftKey) {
-        execCommand("outdent");
+        handleOutdentBlock();
       } else {
         handleInsertTab();
       }
@@ -4483,52 +4558,142 @@ export default function TemplateFieldEditor() {
       return;
     }
 
-    // 4. Phím Enter thông thường: Tạo đoạn văn bản <p class="docx-para"> chuẩn Times New Roman 13pt
+    // 4. Phím Enter thông thường: Tách đoạn văn bản (split paragraph) chuẩn xác tại con trỏ
     if (!e.shiftKey && !e.ctrlKey && !e.metaKey && e.key === "Enter") {
       e.preventDefault();
       e.stopPropagation();
       const sel = window.getSelection();
       if (sel && sel.rangeCount > 0) {
         const range = sel.getRangeAt(0);
-        range.deleteContents();
+        if (!range.collapsed) {
+          range.deleteContents();
+        }
 
-        const anchorNode = sel.anchorNode;
-        const currentBlock = (anchorNode instanceof HTMLElement ? anchorNode : anchorNode?.parentElement)?.closest("p, .docx-para, div[data-docx-ppr], td, th") as HTMLElement | null;
+        const anchorNode = range.startContainer;
+        const currentBlock = (anchorNode instanceof HTMLElement ? anchorNode : anchorNode?.parentElement)?.closest("p, .docx-para, div[data-docx-ppr], td, th, li, h1, h2, h3") as HTMLElement | null;
         const insideCell = currentBlock?.closest("td, th") as HTMLTableCellElement | null;
 
-        const newP = document.createElement("p");
-        newP.className = "docx-para font-['Times_New_Roman',_serif]";
-        newP.style.margin = "0";
-        newP.style.fontFamily = "'Times New Roman', serif";
-        newP.style.fontSize = "13pt";
-        newP.style.lineHeight = "1.25";
-        newP.innerHTML = "<br>";
-
         if (currentBlock && currentBlock.tagName.toLowerCase() !== "td" && currentBlock.tagName.toLowerCase() !== "th") {
+          // Trích xuất nửa sau của đoạn văn bản từ vị trí con trỏ đến hết block
+          const tailRange = document.createRange();
+          tailRange.setStart(range.startContainer, range.startOffset);
+          tailRange.setEndAfter(currentBlock.lastChild || currentBlock);
+          const tailFrag = tailRange.extractContents();
+
+          const newP = document.createElement("p");
+          newP.className = "docx-para font-['Times_New_Roman',_serif]";
+          newP.style.margin = "0";
+          newP.style.fontFamily = "'Times New Roman', serif";
+          newP.style.fontSize = currentBlock.style.fontSize || "13pt";
+          newP.style.lineHeight = currentBlock.style.lineHeight || "1.25";
           if (currentBlock.style.textAlign) {
             newP.style.textAlign = currentBlock.style.textAlign;
           }
+
+          const hasTailText = tailFrag.textContent && tailFrag.textContent.replace(/[\s\u00A0\r\n]/g, "").length > 0;
+          const hasTailNodes = tailFrag.querySelector && tailFrag.querySelector(".template-variable-badge, img, br, svg") !== null;
+
+          if (hasTailText || hasTailNodes) {
+            newP.appendChild(tailFrag);
+          } else {
+            newP.innerHTML = "<br>";
+          }
+
+          const hasHeadText = currentBlock.textContent && currentBlock.textContent.replace(/[\s\u00A0\r\n]/g, "").length > 0;
+          const hasHeadNodes = currentBlock.querySelector(".template-variable-badge, img, br, svg") !== null;
+          if (!hasHeadText && !hasHeadNodes) {
+            currentBlock.innerHTML = "<br>";
+          }
+
           currentBlock.parentNode?.insertBefore(newP, currentBlock.nextSibling);
+
+          const newRange = document.createRange();
+          const targetNode = findFirstTextNodeOrCaretTarget(newP);
+          if (targetNode) {
+            if (targetNode.nodeType === Node.TEXT_NODE) {
+              newRange.setStart(targetNode, 0);
+            } else if (targetNode.nodeName.toLowerCase() === "br") {
+              newRange.setStartBefore(targetNode);
+            } else {
+              newRange.setStart(targetNode, 0);
+            }
+          } else {
+            newRange.setStart(newP, 0);
+          }
+          newRange.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(newRange);
+
+          syncDomParagraphsAndFieldPositions(false);
+          triggerDebouncedAutoPaginate();
+          triggerDebouncedAutoSave();
         } else if (insideCell) {
-          insideCell.appendChild(newP);
-        } else if (previewRef.current) {
-          previewRef.current.appendChild(newP);
+          const targetP = (anchorNode instanceof HTMLElement ? anchorNode : anchorNode?.parentElement)?.closest("p, .docx-para") as HTMLElement | null;
+          if (targetP && insideCell.contains(targetP)) {
+            const tailRange = document.createRange();
+            tailRange.setStart(range.startContainer, range.startOffset);
+            tailRange.setEndAfter(targetP.lastChild || targetP);
+            const tailFrag = tailRange.extractContents();
+
+            const newP = document.createElement("p");
+            newP.className = "docx-para font-['Times_New_Roman',_serif]";
+            newP.style.margin = "0";
+            newP.style.fontFamily = "'Times New Roman', serif";
+            newP.style.fontSize = targetP.style.fontSize || "13pt";
+            newP.style.lineHeight = targetP.style.lineHeight || "1.25";
+            if (targetP.style.textAlign) newP.style.textAlign = targetP.style.textAlign;
+
+            const hasTailText = tailFrag.textContent && tailFrag.textContent.replace(/[\s\u00A0\r\n]/g, "").length > 0;
+            const hasTailNodes = tailFrag.querySelector && tailFrag.querySelector(".template-variable-badge, img, br, svg") !== null;
+            if (hasTailText || hasTailNodes) {
+              newP.appendChild(tailFrag);
+            } else {
+              newP.innerHTML = "<br>";
+            }
+
+            const hasHeadText = targetP.textContent && targetP.textContent.replace(/[\s\u00A0\r\n]/g, "").length > 0;
+            const hasHeadNodes = targetP.querySelector(".template-variable-badge, img, br, svg") !== null;
+            if (!hasHeadText && !hasHeadNodes) targetP.innerHTML = "<br>";
+
+            targetP.parentNode?.insertBefore(newP, targetP.nextSibling);
+
+            const newRange = document.createRange();
+            const targetNode = findFirstTextNodeOrCaretTarget(newP);
+            if (targetNode) {
+              if (targetNode.nodeType === Node.TEXT_NODE) newRange.setStart(targetNode, 0);
+              else if (targetNode.nodeName.toLowerCase() === "br") newRange.setStartBefore(targetNode);
+              else newRange.setStart(targetNode, 0);
+            } else {
+              newRange.setStart(newP, 0);
+            }
+            newRange.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(newRange);
+          } else {
+            const newP = document.createElement("p");
+            newP.className = "docx-para font-['Times_New_Roman',_serif]";
+            newP.style.margin = "0";
+            newP.style.fontFamily = "'Times New Roman', serif";
+            newP.style.fontSize = "13pt";
+            newP.style.lineHeight = "1.25";
+            newP.innerHTML = "<br>";
+            insideCell.appendChild(newP);
+
+            const newRange = document.createRange();
+            newRange.setStart(newP, 0);
+            newRange.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(newRange);
+          }
+          syncDomParagraphsAndFieldPositions(false);
+          triggerDebouncedAutoPaginate();
+          triggerDebouncedAutoSave();
         }
-
-        const newRange = document.createRange();
-        newRange.setStart(newP, 0);
-        newRange.collapse(true);
-        sel.removeAllRanges();
-        sel.addRange(newRange);
-
-        syncDomParagraphsAndFieldPositions(false);
-        triggerDebouncedAutoPaginate();
-        triggerDebouncedAutoSave();
       }
       return;
     }
 
-    // 5. Phím Backspace / Delete: Xóa badge biến nguyên vẹn, không làm rách HTML ([key]), và xóa ngắt trang
+    // 5. Phím Backspace / Delete: Xóa badge nguyên vẹn, xóa thụt lề đầu dòng, xóa ngắt trang và merge đoạn
     if (e.key === "Backspace" || e.key === "Delete") {
       const sel = window.getSelection();
       if (sel && sel.rangeCount > 0 && previewRef.current?.contains(sel.anchorNode)) {
@@ -4588,16 +4753,106 @@ export default function TemplateFieldEditor() {
           return;
         }
 
-        // Xóa ngắt trang khi nhấn Backspace ở đầu trang mới (vị trí ký tự 0)
-        if (e.key === "Backspace" && range.collapsed) {
-          const anchorNode = sel.anchorNode;
-          const parentP = (anchorNode instanceof HTMLElement ? anchorNode : anchorNode?.parentElement)?.closest("p, .docx-para");
-          if (parentP && sel.anchorOffset === 0) {
-            const prevSibling = parentP.previousElementSibling as HTMLElement | null;
+        // Xử lý Backspace ở đầu đoạn văn bản (xóa thụt lề, xóa căn giữa, hoặc merge dòng)
+        const anchorNode = sel.anchorNode;
+        const currentBlock = (anchorNode instanceof HTMLElement ? anchorNode : anchorNode?.parentElement)?.closest("p, .docx-para, div[data-docx-ppr], td, th, li") as HTMLElement | null;
+
+        if (e.key === "Backspace" && range.collapsed && currentBlock && currentBlock.tagName.toLowerCase() !== "td" && currentBlock.tagName.toLowerCase() !== "th") {
+          // Kiểm tra xem con trỏ có đang ở đầu đoạn hoặc ngay trước text chính hay không
+          let isAtStart = false;
+          try {
+            const preRange = document.createRange();
+            preRange.setStart(currentBlock, 0);
+            preRange.setEnd(range.startContainer, range.startOffset);
+            const textBefore = preRange.toString();
+            const cleanTextBefore = textBefore.replace(/[\s\u00A0]/g, "");
+            const marker = currentBlock.querySelector(".docx-list-marker");
+            const markerText = marker?.textContent?.replace(/[\s\u00A0]/g, "") || "";
+            if (cleanTextBefore === "" || (markerText && cleanTextBefore === markerText)) {
+              isAtStart = true;
+            }
+          } catch {}
+
+          if (isAtStart) {
+            // Kiểm tra ngắt trang ngay phía trước
+            const prevSibling = currentBlock.previousElementSibling as HTMLElement | null;
             if (prevSibling && prevSibling.classList.contains("docx-page-break")) {
               e.preventDefault();
               e.stopPropagation();
               handleDeletePageBreak(prevSibling, false);
+              return;
+            }
+
+            const ml = parseFloat(currentBlock.style.marginLeft || "0");
+            const ti = parseFloat(currentBlock.style.textIndent || "0");
+            const pl = parseFloat(currentBlock.style.paddingLeft || "0");
+            const isCentered = currentBlock.style.textAlign === "center" || currentBlock.style.textAlign === "right";
+
+            // 1. Nếu đoạn đang có thụt lề (margin-left, text-indent): nhấn Backspace sẽ xóa sạch thụt lề, căn bằng với lề trái!
+            if (ml > 0 || ti > 0 || pl > 0) {
+              e.preventDefault();
+              e.stopPropagation();
+              currentBlock.style.marginLeft = "0px";
+              currentBlock.style.textIndent = "0px";
+              currentBlock.style.paddingLeft = "0px";
+              currentBlock.removeAttribute("data-docx-ppr");
+              currentBlock.classList.remove("docx-list-item");
+              const marker = currentBlock.querySelector(".docx-list-marker");
+              if (marker) {
+                marker.classList.remove("docx-list-marker");
+              }
+              syncDomParagraphsAndFieldPositions(false);
+              triggerDebouncedAutoSave();
+              return;
+            }
+
+            // 2. Nếu đoạn đang bị căn giữa hoặc căn phải: nhấn Backspace sẽ chuyển về căn trái!
+            if (isCentered) {
+              e.preventDefault();
+              e.stopPropagation();
+              currentBlock.style.textAlign = "left";
+              currentBlock.style.marginLeft = "0px";
+              currentBlock.style.textIndent = "0px";
+              currentBlock.removeAttribute("data-docx-ppr");
+              syncDomParagraphsAndFieldPositions(false);
+              triggerDebouncedAutoSave();
+              return;
+            }
+
+            // 3. Nếu đoạn đã sát lề trái: nhấn Backspace ở đầu sẽ merge nội dung vào đoạn phía trước!
+            if (prevSibling && (prevSibling.matches("p, .docx-para") || prevSibling.tagName.toLowerCase() === "p")) {
+              e.preventDefault();
+              e.stopPropagation();
+
+              const lastChild = prevSibling.lastChild;
+              if (lastChild && lastChild.nodeName.toLowerCase() === "br" && prevSibling.childNodes.length === 1) {
+                lastChild.remove();
+              }
+
+              const mergeMarker = document.createTextNode("");
+              prevSibling.appendChild(mergeMarker);
+
+              while (currentBlock.firstChild) {
+                const child = currentBlock.firstChild;
+                if (child.nodeName.toLowerCase() === "br" && currentBlock.childNodes.length === 1) {
+                  child.remove();
+                  break;
+                }
+                prevSibling.appendChild(child);
+              }
+
+              currentBlock.remove();
+
+              const mergeRange = document.createRange();
+              mergeRange.setStartBefore(mergeMarker);
+              mergeRange.collapse(true);
+              sel.removeAllRanges();
+              sel.addRange(mergeRange);
+              mergeMarker.remove();
+
+              syncDomParagraphsAndFieldPositions(false);
+              triggerDebouncedAutoPaginate();
+              triggerDebouncedAutoSave();
               return;
             }
           }
@@ -8265,7 +8520,7 @@ export default function TemplateFieldEditor() {
               {/* Alignments */}
               <button
                 type="button"
-                onClick={() => execCommand("justifyLeft")}
+                onClick={() => handleAlignBlock("left")}
                 className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 shrink-0 transition-colors cursor-pointer"
                 title="Căn trái (Ctrl+L)"
               >
@@ -8273,7 +8528,7 @@ export default function TemplateFieldEditor() {
               </button>
               <button
                 type="button"
-                onClick={() => execCommand("justifyCenter")}
+                onClick={() => handleAlignBlock("center")}
                 className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 shrink-0 transition-colors cursor-pointer"
                 title="Căn giữa (Ctrl+E)"
               >
@@ -8281,7 +8536,7 @@ export default function TemplateFieldEditor() {
               </button>
               <button
                 type="button"
-                onClick={() => execCommand("justifyRight")}
+                onClick={() => handleAlignBlock("right")}
                 className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 shrink-0 transition-colors cursor-pointer"
                 title="Căn phải (Ctrl+R)"
               >
@@ -8289,7 +8544,7 @@ export default function TemplateFieldEditor() {
               </button>
               <button
                 type="button"
-                onClick={() => execCommand("justifyFull")}
+                onClick={() => handleAlignBlock("justify")}
                 className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 shrink-0 transition-colors cursor-pointer"
                 title="Căn đều hai bên (Ctrl+J)"
               >
@@ -8326,7 +8581,7 @@ export default function TemplateFieldEditor() {
               </button>
               <button
                 type="button"
-                onClick={() => execCommand("outdent")}
+                onClick={handleOutdentBlock}
                 className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 shrink-0 transition-colors cursor-pointer"
                 title="Giảm lề thụt đầu dòng (Outdent) [Shift+Tab]"
               >
@@ -8334,7 +8589,7 @@ export default function TemplateFieldEditor() {
               </button>
               <button
                 type="button"
-                onClick={() => execCommand("indent")}
+                onClick={handleIndentBlock}
                 className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 shrink-0 transition-colors cursor-pointer"
                 title="Tăng lề thụt đầu dòng (Indent)"
               >
@@ -11040,7 +11295,7 @@ export default function TemplateFieldEditor() {
                   <button
                     type="button"
                     onClick={() => {
-                      execCommand("justifyLeft");
+                      handleAlignBlock("left");
                       setContextMenu(null);
                     }}
                     className="p-1 hover:bg-gray-100 rounded text-gray-700 cursor-pointer"
@@ -11051,7 +11306,7 @@ export default function TemplateFieldEditor() {
                   <button
                     type="button"
                     onClick={() => {
-                      execCommand("justifyCenter");
+                      handleAlignBlock("center");
                       setContextMenu(null);
                     }}
                     className="p-1 hover:bg-gray-100 rounded text-gray-700 cursor-pointer"
@@ -11062,7 +11317,7 @@ export default function TemplateFieldEditor() {
                   <button
                     type="button"
                     onClick={() => {
-                      execCommand("justifyRight");
+                      handleAlignBlock("right");
                       setContextMenu(null);
                     }}
                     className="p-1 hover:bg-gray-100 rounded text-gray-700 cursor-pointer"
@@ -11073,7 +11328,7 @@ export default function TemplateFieldEditor() {
                   <button
                     type="button"
                     onClick={() => {
-                      execCommand("justifyFull");
+                      handleAlignBlock("justify");
                       setContextMenu(null);
                     }}
                     className="p-1 hover:bg-gray-100 rounded text-gray-700 cursor-pointer"
