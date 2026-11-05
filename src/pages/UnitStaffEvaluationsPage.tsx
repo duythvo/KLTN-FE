@@ -166,10 +166,23 @@ export default function UnitStaffEvaluationsPage() {
             <Clock className="h-3 w-3" /> Bản nháp
           </Badge>
         );
+      case "PARTY_REVIEWED":
+        return (
+          <Badge className="bg-indigo-600 text-white flex items-center gap-1">
+            <CheckCircle2 className="h-3 w-3" /> Chi bộ đã nhận xét
+          </Badge>
+        );
+      case "UNIT_REVIEWED":
+        return (
+          <Badge className="bg-purple-600 text-white flex items-center gap-1">
+            <CheckCircle2 className="h-3 w-3" /> Khoa đã bình xét
+          </Badge>
+        );
+      case "FINAL_APPROVED":
       case "APPROVED":
         return (
           <Badge className="bg-emerald-600 text-white flex items-center gap-1">
-            <CheckCircle2 className="h-3 w-3" /> Đã duyệt
+            <CheckCircle2 className="h-3 w-3" /> Trường đã phê chuẩn
           </Badge>
         );
       default:
@@ -372,7 +385,7 @@ export default function UnitStaffEvaluationsPage() {
                             Xem hồ sơ
                           </Button>
 
-                          {item.status === "SUBMITTED" && (
+                          {(item.status === "SUBMITTED" || item.status === "PARTY_REVIEWED") && (
                             <Button
                               variant="destructive"
                               size="sm"
@@ -530,7 +543,7 @@ export default function UnitStaffEvaluationsPage() {
 
             <DialogFooter className="border-t pt-3 flex justify-between items-center">
               <div>
-                {viewingEval.status === "SUBMITTED" && (
+                {(viewingEval.status === "SUBMITTED" || viewingEval.status === "PARTY_REVIEWED") && (
                   <Button
                     variant="destructive"
                     size="sm"
@@ -608,3 +621,4 @@ export default function UnitStaffEvaluationsPage() {
     </div>
   );
 }
+
