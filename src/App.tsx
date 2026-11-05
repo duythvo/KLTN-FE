@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { AuthProvider } from "@/context/AuthContext";
 import { DashboardLayout } from "@/layouts/DashboardLayout";
 import { Toaster } from "@/components/ui/sonner";
+import { RoleRoute } from "@/components/auth/RoleRoute";
 
 // ─── Lazy-loaded pages ────────────────────────────────────────────────────────
 // Each page is code-split automatically — the bundle only loads what the user visits.
@@ -35,7 +36,7 @@ const UniversityCouncilsPage   = lazy(() => import("@/pages/UniversityCouncilsPa
 const CouncilScoringPage       = lazy(() => import("@/pages/CouncilScoringPage"));
 const CouncilEvaluationsPage   = lazy(() => import("@/pages/CouncilEvaluationsPage"));
 
-// Evaluation & Emulation (EES) feature pages
+// Evaluation & Emulation (EES Phase 1, 2, 3, 4, 5) feature pages
 const EvaluationPeriodsPage          = lazy(() => import("@/pages/EvaluationPeriodsPage"));
 const MonthlyRatingsImportPage       = lazy(() => import("@/pages/MonthlyRatingsImportPage"));
 const MyEligibilityPage              = lazy(() => import("@/pages/MyEligibilityPage"));
@@ -46,6 +47,7 @@ const UnitQualityEvaluationPage      = lazy(() => import("@/pages/UnitQualityEva
 const UnitEmulationProposalPage      = lazy(() => import("@/pages/UnitEmulationProposalPage"));
 const CouncilAppraisalDashboardPage  = lazy(() => import("@/pages/CouncilAppraisalDashboardPage"));
 const CouncilDecisionIssuancePage    = lazy(() => import("@/pages/CouncilDecisionIssuancePage"));
+const AuditLogsPage                  = lazy(() => import("@/pages/AuditLogsPage"));
 
 // ─── Fallback spinner shown while a lazy chunk loads ─────────────────────────
 
@@ -97,20 +99,101 @@ function App() {
               <Route path="/faculty/councils" element={<FacultyCouncilsPage />} />
 
               {/* University Admin Specific */}
-              <Route path="/admin/innovations" element={<AllInnovationsPage />} />
+              <Route
+                path="/admin/innovations"
+                element={
+                  <RoleRoute allowedRoles={["ADMIN", "QUAN_TRI_VIEN_QLKH_HTQT", "QUAN_TRI_VIEN_HE_THONG"]}>
+                    <AllInnovationsPage />
+                  </RoleRoute>
+                }
+              />
               <Route path="/university/councils" element={<UniversityCouncilsPage />} />
 
-              {/* Evaluation & Emulation (EES Phase 1, 2, 3, 4) */}
-              <Route path="/admin/evaluation-periods" element={<EvaluationPeriodsPage />} />
-              <Route path="/admin/monthly-ratings" element={<MonthlyRatingsImportPage />} />
+              {/* Evaluation & Emulation (EES Phase 1, 2, 3, 4, 5) */}
+              <Route
+                path="/admin/evaluation-periods"
+                element={
+                  <RoleRoute allowedRoles={["ADMIN", "ADMIN_TCHC", "QUAN_TRI_VIEN_HE_THONG", "QUAN_TRI_VIEN_QLKH_HTQT"]}>
+                    <EvaluationPeriodsPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/admin/monthly-ratings"
+                element={
+                  <RoleRoute allowedRoles={["ADMIN", "ADMIN_TCHC", "QUAN_TRI_VIEN_HE_THONG", "QUAN_TRI_VIEN_QLKH_HTQT"]}>
+                    <MonthlyRatingsImportPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/admin/audit-logs"
+                element={
+                  <RoleRoute allowedRoles={["ADMIN", "ADMIN_TCHC", "QUAN_TRI_VIEN_HE_THONG"]}>
+                    <AuditLogsPage />
+                  </RoleRoute>
+                }
+              />
+
+              {/* Friendly aliases for URL direct entry according to Manual Test */}
+              <Route path="/admin/periods" element={<Navigate to="/admin/evaluation-periods" replace />} />
+              <Route path="/audit-logs" element={<Navigate to="/admin/audit-logs" replace />} />
+
+              {/* Staff evaluation pages */}
               <Route path="/evaluation/my-eligibility" element={<MyEligibilityPage />} />
               <Route path="/evaluation/my-dossier" element={<PersonalEvaluationDossierPage />} />
-              <Route path="/unit/proxy-evaluation" element={<ProxyEvaluationPage />} />
-              <Route path="/party/evaluation-reviews" element={<PartyCellReviewPage />} />
-              <Route path="/unit/quality-evaluation" element={<UnitQualityEvaluationPage />} />
-              <Route path="/unit/emulation-proposal" element={<UnitEmulationProposalPage />} />
-              <Route path="/council/appraisal-dashboard" element={<CouncilAppraisalDashboardPage />} />
-              <Route path="/council/decision-issuance" element={<CouncilDecisionIssuancePage />} />
+
+              {/* Unit level evaluation pages */}
+              <Route
+                path="/unit/proxy-evaluation"
+                element={
+                  <RoleRoute allowedRoles={["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "TRUONG_KHOA", "TRUONG_DON_VI", "QUAN_TRI_VIEN_KHOA", "THU_KY"]}>
+                    <ProxyEvaluationPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/party/evaluation-reviews"
+                element={
+                  <RoleRoute allowedRoles={["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "BI_THU_CHI_BO", "CHI_UY_VIEN", "TRUONG_KHOA"]}>
+                    <PartyCellReviewPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/unit/quality-evaluation"
+                element={
+                  <RoleRoute allowedRoles={["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "TRUONG_KHOA", "TRUONG_DON_VI", "QUAN_TRI_VIEN_KHOA", "THU_KY"]}>
+                    <UnitQualityEvaluationPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/unit/emulation-proposal"
+                element={
+                  <RoleRoute allowedRoles={["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "TRUONG_KHOA", "TRUONG_DON_VI", "QUAN_TRI_VIEN_KHOA", "THU_KY"]}>
+                    <UnitEmulationProposalPage />
+                  </RoleRoute>
+                }
+              />
+
+              {/* Council appraisal & decision pages */}
+              <Route
+                path="/council/appraisal-dashboard"
+                element={
+                  <RoleRoute allowedRoles={["ADMIN", "ADMIN_TCHC", "QUAN_TRI_VIEN_HE_THONG", "CHU_TICH_HD_TRUONG", "TV_HOI_DONG_TRUONG", "TV_HOI_DONG", "THU_KY"]}>
+                    <CouncilAppraisalDashboardPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/council/decision-issuance"
+                element={
+                  <RoleRoute allowedRoles={["ADMIN", "ADMIN_TCHC", "QUAN_TRI_VIEN_HE_THONG", "CHU_TICH_HD_TRUONG", "TV_HOI_DONG_TRUONG"]}>
+                    <CouncilDecisionIssuancePage />
+                  </RoleRoute>
+                }
+              />
 
               {/* Councils (General / Legacy) */}
               <Route path="/councils" element={<CouncilsPage />} />
@@ -126,9 +209,30 @@ function App() {
               <Route path="/documents/generate" element={<Navigate to="/innovation-rounds?tab=templates" replace />} />
 
               {/* Users & System Admin */}
-              <Route path="/users" element={<UsersPage />} />
-              <Route path="/departments" element={<DepartmentManagementPage />} />
-              <Route path="/system-backup" element={<SystemBackupPage />} />
+              <Route
+                path="/users"
+                element={
+                  <RoleRoute allowedRoles={["ADMIN", "QUAN_TRI_VIEN_HE_THONG"]}>
+                    <UsersPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/departments"
+                element={
+                  <RoleRoute allowedRoles={["ADMIN", "QUAN_TRI_VIEN_HE_THONG"]}>
+                    <DepartmentManagementPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/system-backup"
+                element={
+                  <RoleRoute allowedRoles={["ADMIN", "QUAN_TRI_VIEN_HE_THONG"]}>
+                    <SystemBackupPage />
+                  </RoleRoute>
+                }
+              />
             </Route>
 
             {/* ── Default redirect ───────────────────────────────────── */}

@@ -22,6 +22,7 @@ import type {
   PaperBallotResultDto,
   EmulationDecisionRequestDto,
   EmulationDecisionResponseDto,
+  AuditLogPageResponse,
 } from "@/services/evaluation.types";
 
 export interface ApiResponse<T> {
@@ -344,6 +345,21 @@ export const evaluationApi = {
   ): Promise<EmulationDecisionResponseDto> => {
     const res = await apiClient.get<ApiResponse<EmulationDecisionResponseDto>>(
       `/api/ees/v1/council/decision?periodId=${periodId}`
+    );
+    return res.data.result;
+  },
+
+  // Audit Logs (Phase 5)
+  getAuditLogs: async (params?: {
+    actionType?: string;
+    actorId?: string;
+    status?: string;
+    page?: number;
+    size?: number;
+  }): Promise<AuditLogPageResponse> => {
+    const res = await apiClient.get<ApiResponse<AuditLogPageResponse>>(
+      "/api/ees/v1/audit-logs",
+      { params }
     );
     return res.data.result;
   },

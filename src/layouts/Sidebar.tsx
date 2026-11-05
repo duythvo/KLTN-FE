@@ -659,6 +659,13 @@ export function Sidebar({
           show: isSystemAdminUser,
           isMatch: (p: string) => p === "/system-backup",
         },
+        {
+          label: "Nhật ký kiểm toán",
+          to: "/admin/audit-logs",
+          icon: ShieldCheck,
+          show: isSystemAdminUser || isUniversityAdminUser || isSuperUser,
+          isMatch: (p: string) => p === "/admin/audit-logs" || p === "/audit-logs",
+        },
       ].filter((i) => i.show),
     },
     // 6. Thông tin cá nhân

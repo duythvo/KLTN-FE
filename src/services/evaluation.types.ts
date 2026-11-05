@@ -430,3 +430,27 @@ export interface EmulationDecisionResponseDto {
   awardedIndividuals: EmulationNominationDto[];
   awardedCollectives: EmulationNominationDto[];
 }
+
+export interface AuditLogDto {
+  id: string;
+  actorId: string;
+  actorRole?: string;
+  actionType: string;
+  targetEntityType: string;
+  targetEntityId: string;
+  ipAddress?: string;
+  userAgent?: string;
+  status: string;
+  detailsJson?: string;
+  createdAt: string;
+}
+
+export interface AuditLogPageResponse {
+  content: AuditLogDto[];
+  totalElements: number;
+  totalPages: number;
+  size: number;
+  number: number;
+  first: boolean;
+  last: boolean;
+}
