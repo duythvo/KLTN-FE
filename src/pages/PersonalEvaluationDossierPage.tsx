@@ -34,13 +34,25 @@ export default function PersonalEvaluationDossierPage() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // Form states
+  // Form states - Section II
   const [formType, setFormType] = useState<EvaluationFormType>("MAU_01_VIEN_CHUC");
   const [selfRating, setSelfRating] = useState<AnnualEvaluationRating>("HOAN_THANH_TOT_NHIEM_VU");
   const [registeredTitles, setRegisteredTitles] = useState<string[]>(["TITLE_LDTT_CN"]);
   const [strengths, setStrengths] = useState<string>("");
   const [weaknesses, setWeaknesses] = useState<string>("");
   const [remedies, setRemedies] = useState<string>("");
+
+  // Form states - Section I (Tiêu chuẩn quy định tại Nghị định 90/2020/NĐ-CP & Mẫu 01/02)
+  const [politicalIdeology, setPoliticalIdeology] = useState<string>("");
+  const [ethicsLifestyle, setEthicsLifestyle] = useState<string>("");
+  const [workStyle, setWorkStyle] = useState<string>("");
+  const [disciplineSense, setDisciplineSense] = useState<string>("");
+  const [taskPerformance, setTaskPerformance] = useState<string>("");
+  const [serviceAttitude, setServiceAttitude] = useState<string>("");
+  // Dành riêng cho viên chức quản lý
+  const [unitOperationResult, setUnitOperationResult] = useState<string>("");
+  const [leadershipCapacity, setLeadershipCapacity] = useState<string>("");
+  const [solidarityCapacity, setSolidarityCapacity] = useState<string>("");
 
   useEffect(() => {
     evaluationApi
@@ -81,6 +93,23 @@ export default function PersonalEvaluationDossierPage() {
         setStrengths(data.strengths || "");
         setWeaknesses(data.weaknesses || "");
         setRemedies(data.remedies || "");
+
+        if (data.criteriaScoresJson) {
+          try {
+            const parsed = typeof data.criteriaScoresJson === "string" ? JSON.parse(data.criteriaScoresJson) : data.criteriaScoresJson;
+            setPoliticalIdeology(parsed.politicalIdeology || "");
+            setEthicsLifestyle(parsed.ethicsLifestyle || "");
+            setWorkStyle(parsed.workStyle || "");
+            setDisciplineSense(parsed.disciplineSense || "");
+            setTaskPerformance(parsed.taskPerformance || "");
+            setServiceAttitude(parsed.serviceAttitude || "");
+            setUnitOperationResult(parsed.unitOperationResult || "");
+            setLeadershipCapacity(parsed.leadershipCapacity || "");
+            setSolidarityCapacity(parsed.solidarityCapacity || "");
+          } catch (e) {
+            console.warn("Lỗi parse criteriaScoresJson:", e);
+          }
+        }
       } else {
         const err: any = dossierRes.reason;
         const message =
@@ -138,6 +167,20 @@ export default function PersonalEvaluationDossierPage() {
     );
   };
 
+  const getCriteriaScoresJson = () => {
+    return JSON.stringify({
+      politicalIdeology,
+      ethicsLifestyle,
+      workStyle,
+      disciplineSense,
+      taskPerformance,
+      serviceAttitude,
+      unitOperationResult,
+      leadershipCapacity,
+      solidarityCapacity,
+    });
+  };
+
   const handleSaveDraft = async () => {
     if (!selectedPeriodId) return;
     setSaving(true);
@@ -150,6 +193,7 @@ export default function PersonalEvaluationDossierPage() {
         strengths,
         weaknesses,
         remedies,
+        criteriaScoresJson: getCriteriaScoresJson(),
         isProxy: false,
       };
       const res = await evaluationApi.saveDraft(req);
@@ -194,6 +238,7 @@ export default function PersonalEvaluationDossierPage() {
         strengths,
         weaknesses,
         remedies,
+        criteriaScoresJson: getCriteriaScoresJson(),
         isProxy: false,
       };
       const res = await evaluationApi.submitEvaluation(req);
@@ -378,18 +423,225 @@ export default function PersonalEvaluationDossierPage() {
             </CardContent>
           </Card>
 
-          {/* Self-Rating & Titles Selection */}
+          {/* SECTION I: KẾT QUẢ TỰ ĐÁNH GIÁ (Theo Mẫu 01 / Mẫu 02) */}
           <Card className="border border-slate-200 shadow-xs">
             <CardHeader className="bg-slate-50/70 border-b pb-3">
-              <CardTitle className="text-base text-slate-800 font-bold">2. Tự đánh giá Xếp loại & Đăng ký Danh hiệu</CardTitle>
-              <CardDescription>Căn cứ kết quả 12 tháng và tiêu chuẩn tại CV 882</CardDescription>
+              <CardTitle className="text-base text-slate-800 font-bold uppercase">
+                I. Kết quả tự đánh giá
+              </CardTitle>
+              <CardDescription>
+                Tự đánh giá các tiêu chí theo quy định tại Mẫu số {formType === "MAU_02_NGUOI_LAO_DONG" ? "02 (Người lao động)" : "01 (Viên chức)"}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="pt-4 space-y-4">
+              <div>
+                <Label htmlFor="politicalIdeology" className="text-sm font-semibold text-slate-700 block mb-1">
+                  1. Chính trị tư tưởng:
+                </Label>
+                <Textarea
+                  id="politicalIdeology"
+                  rows={2}
+                  disabled={isReadOnly}
+                  value={politicalIdeology}
+                  onChange={(e) => setPoliticalIdeology(e.target.value)}
+                  placeholder="Chấp hành chủ trương, đường lối của Đảng, chính sách, pháp luật của Nhà nước..."
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="ethicsLifestyle" className="text-sm font-semibold text-slate-700 block mb-1">
+                  2. Đạo đức, lối sống:
+                </Label>
+                <Textarea
+                  id="ethicsLifestyle"
+                  rows={2}
+                  disabled={isReadOnly}
+                  value={ethicsLifestyle}
+                  onChange={(e) => setEthicsLifestyle(e.target.value)}
+                  placeholder="Giữ gìn phẩm chất đạo đức, lối sống lành mạnh, tinh thần đoàn kết..."
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="workStyle" className="text-sm font-semibold text-slate-700 block mb-1">
+                  3. Tác phong, lề lối làm việc:
+                </Label>
+                <Textarea
+                  id="workStyle"
+                  rows={2}
+                  disabled={isReadOnly}
+                  value={workStyle}
+                  onChange={(e) => setWorkStyle(e.target.value)}
+                  placeholder="Trách nhiệm trong công việc, đúng giờ, tôn trọng đồng nghiệp và người học..."
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="disciplineSense" className="text-sm font-semibold text-slate-700 block mb-1">
+                  4. Ý thức tổ chức kỷ luật:
+                </Label>
+                <Textarea
+                  id="disciplineSense"
+                  rows={2}
+                  disabled={isReadOnly}
+                  value={disciplineSense}
+                  onChange={(e) => setDisciplineSense(e.target.value)}
+                  placeholder="Chấp hành sự phân công của tổ chức, nội quy, quy chế của Nhà trường..."
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="taskPerformance" className="text-sm font-semibold text-slate-700 block mb-1">
+                  5. Kết quả thực hiện chức trách, nhiệm vụ được giao:
+                </Label>
+                <span className="text-xs text-slate-500 block mb-1">
+                  (Xác định rõ nội dung công việc thực hiện; tỉ lệ hoàn thành, chất lượng, tiến độ công việc)
+                </span>
+                <Textarea
+                  id="taskPerformance"
+                  rows={3}
+                  disabled={isReadOnly}
+                  value={taskPerformance}
+                  onChange={(e) => setTaskPerformance(e.target.value)}
+                  placeholder="Khối lượng giảng dạy, NCKH, phục vụ cộng đồng và các nhiệm vụ chuyên môn được giao..."
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="serviceAttitude" className="text-sm font-semibold text-slate-700 block mb-1">
+                  6. Thái độ phục vụ phụ huynh, người học, khách đến liên hệ và các bên liên quan:
+                </Label>
+                <span className="text-xs text-slate-500 block mb-1">
+                  (Đối với những vị trí tiếp xúc trực tiếp hoặc trực tiếp giải quyết công việc của phụ huynh, người học, khách đến liên hệ và các bên liên quan)
+                </span>
+                <Textarea
+                  id="serviceAttitude"
+                  rows={2}
+                  disabled={isReadOnly}
+                  value={serviceAttitude}
+                  onChange={(e) => setServiceAttitude(e.target.value)}
+                  placeholder="Tận tình, chu đáo, đúng chuẩn mực văn hóa công sở và đạo đức nhà giáo..."
+                />
+              </div>
+
+              {/* PHẦN DÀNH RIÊNG CHO VIÊN CHỨC QUẢN LÝ */}
+              {dossier.isManager && formType !== "MAU_02_NGUOI_LAO_DONG" && (
+                <div className="pt-4 mt-4 border-t border-purple-200 bg-purple-50/30 p-4 rounded-xl space-y-4">
+                  <div className="flex items-center gap-2 text-purple-900 font-bold text-sm uppercase">
+                    <Award className="h-4 w-4 text-purple-600" />
+                    Phần dành riêng cho viên chức quản lý
+                  </div>
+
+                  <div>
+                    <Label htmlFor="unitOperationResult" className="text-sm font-semibold text-slate-700 block mb-1">
+                      7. Kết quả hoạt động của cơ quan, tổ chức, đơn vị được giao quản lý, phụ trách:
+                    </Label>
+                    <Textarea
+                      id="unitOperationResult"
+                      rows={2}
+                      disabled={isReadOnly}
+                      value={unitOperationResult}
+                      onChange={(e) => setUnitOperationResult(e.target.value)}
+                      placeholder="Mức độ hoàn thành kế hoạch năm của bộ môn/khoa/phòng ban..."
+                    />
+                  </div>
+
+                  <div>
+                    <Label htmlFor="leadershipCapacity" className="text-sm font-semibold text-slate-700 block mb-1">
+                      8. Năng lực lãnh đạo, quản lý:
+                    </Label>
+                    <Textarea
+                      id="leadershipCapacity"
+                      rows={2}
+                      disabled={isReadOnly}
+                      value={leadershipCapacity}
+                      onChange={(e) => setLeadershipCapacity(e.target.value)}
+                      placeholder="Khả năng tổ chức, điều hành, đổi mới phương thức làm việc..."
+                    />
+                  </div>
+
+                  <div>
+                    <Label htmlFor="solidarityCapacity" className="text-sm font-semibold text-slate-700 block mb-1">
+                      9. Năng lực tập hợp, đoàn kết:
+                    </Label>
+                    <Textarea
+                      id="solidarityCapacity"
+                      rows={2}
+                      disabled={isReadOnly}
+                      value={solidarityCapacity}
+                      onChange={(e) => setSolidarityCapacity(e.target.value)}
+                      placeholder="Xây dựng nội bộ đoàn kết, giải quyết xung đột, phát huy sức mạnh tập thể..."
+                    />
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* SECTION II: TỰ NHẬN XÉT, XẾP LOẠI CHẤT LƯỢNG */}
+          <Card className="border border-slate-200 shadow-xs">
+            <CardHeader className="bg-slate-50/70 border-b pb-3">
+              <CardTitle className="text-base text-slate-800 font-bold uppercase">
+                II. Tự nhận xét, xếp loại chất lượng
+              </CardTitle>
+              <CardDescription>
+                Tự nhận xét ưu khuyết điểm, chọn mức xếp loại và đăng ký danh hiệu thi đua
+              </CardDescription>
             </CardHeader>
             <CardContent className="pt-4 space-y-6">
-              {/* Radio options for Self Rating */}
-              <div>
-                <Label className="text-sm font-semibold text-slate-700 mb-2 block">
-                  Mức tự đánh giá xếp loại chất lượng năm học:
-                </Label>
+              {/* 1. Tự nhận xét ưu, khuyết điểm */}
+              <div className="space-y-4">
+                <h4 className="text-sm font-bold text-slate-800 border-b pb-1">
+                  1. Tự nhận xét ưu, khuyết điểm:
+                </h4>
+                <div>
+                  <Label htmlFor="strengths" className="text-sm font-semibold text-slate-700 block mb-1">
+                    - Ưu điểm <span className="text-red-500">*</span>:
+                  </Label>
+                  <Textarea
+                    id="strengths"
+                    rows={3}
+                    disabled={isReadOnly}
+                    value={strengths}
+                    onChange={(e) => setStrengths(e.target.value)}
+                    placeholder="Tóm tắt những ưu điểm nổi bật trong năm học..."
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="weaknesses" className="text-sm font-semibold text-slate-700 block mb-1">
+                    - Tồn tại, hạn chế:
+                  </Label>
+                  <Textarea
+                    id="weaknesses"
+                    rows={2}
+                    disabled={isReadOnly}
+                    value={weaknesses}
+                    onChange={(e) => setWeaknesses(e.target.value)}
+                    placeholder="Những tồn tại, hạn chế cần khắc phục..."
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="remedies" className="text-sm font-semibold text-slate-700 block mb-1">
+                    - Phương hướng, biện pháp khắc phục:
+                  </Label>
+                  <Textarea
+                    id="remedies"
+                    rows={2}
+                    disabled={isReadOnly}
+                    value={remedies}
+                    onChange={(e) => setRemedies(e.target.value)}
+                    placeholder="Kế hoạch, biện pháp khắc phục tồn tại trong năm học tới..."
+                  />
+                </div>
+              </div>
+
+              {/* 2. Tự xếp loại chất lượng */}
+              <div className="pt-2 border-t">
+                <h4 className="text-sm font-bold text-slate-800 mb-2">
+                  2. Tự xếp loại chất lượng:
+                </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {[
                     { value: "HOAN_THANH_XUAT_SAC_NHIEM_VU", label: "Hoàn thành xuất sắc nhiệm vụ", desc: "Đạt trọn vẹn các tiêu chí & có đổi mới sáng tạo" },
@@ -423,11 +675,11 @@ export default function PersonalEvaluationDossierPage() {
                 </div>
               </div>
 
-              {/* Emulation Award Titles Registration */}
-              <div>
-                <Label className="text-sm font-semibold text-slate-700 mb-2 block">
-                  Đăng ký danh hiệu thi đua:
-                </Label>
+              {/* 3. Đăng ký danh hiệu thi đua */}
+              <div className="pt-2 border-t">
+                <h4 className="text-sm font-bold text-slate-800 mb-2">
+                  3. Đăng ký danh hiệu thi đua:
+                </h4>
                 <div className="flex flex-col gap-3">
                   <div className="flex flex-wrap gap-4">
                     <label
@@ -467,7 +719,7 @@ export default function PersonalEvaluationDossierPage() {
                     </label>
                   </div>
 
-                  {/* Warning Box Under Checkbox (Case 2.1.2) */}
+                  {/* Warning Box Under Checkbox */}
                   {registeredTitles.includes("TITLE_CSTDCS") &&
                     eligibility &&
                     (!eligibility.snapshot?.hasApprovedInnovation || !eligibility.cstdcsResult?.eligible) && (
@@ -479,57 +731,6 @@ export default function PersonalEvaluationDossierPage() {
                       </div>
                     )}
                 </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Self-Assessment Narrative (Strengths, Weaknesses, Remedies) */}
-          <Card className="border border-slate-200 shadow-xs">
-            <CardHeader className="bg-slate-50/70 border-b pb-3">
-              <CardTitle className="text-base text-slate-800 font-bold">3. Tự nhận xét Ưu, Khuyết điểm</CardTitle>
-              <CardDescription>Báo cáo tóm tắt kết quả rèn luyện, giảng dạy và nghiên cứu trong năm học</CardDescription>
-            </CardHeader>
-            <CardContent className="pt-4 space-y-4">
-              <div>
-                <Label htmlFor="strengths" className="text-sm font-semibold text-slate-700 block mb-1">
-                  1. Kết quả công tác & Ưu điểm nổi bật <span className="text-red-500">*</span>:
-                </Label>
-                <Textarea
-                  id="strengths"
-                  rows={4}
-                  disabled={isReadOnly}
-                  value={strengths}
-                  onChange={(e) => setStrengths(e.target.value)}
-                  placeholder="Ghi rõ việc chấp hành đường lối chính sách, đạo đức lối sống, khối lượng giảng dạy, NCKH và các nhiệm vụ kiêm nhiệm hoàn thành..."
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="weaknesses" className="text-sm font-semibold text-slate-700 block mb-1">
-                  2. Tồn tại, hạn chế, khuyết điểm:
-                </Label>
-                <Textarea
-                  id="weaknesses"
-                  rows={3}
-                  disabled={isReadOnly}
-                  value={weaknesses}
-                  onChange={(e) => setWeaknesses(e.target.value)}
-                  placeholder="Những điểm cần khắc phục trong phương pháp giảng dạy, bài báo khoa học hoặc phối hợp công tác..."
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="remedies" className="text-sm font-semibold text-slate-700 block mb-1">
-                  3. Phương hướng, biện pháp khắc phục:
-                </Label>
-                <Textarea
-                  id="remedies"
-                  rows={3}
-                  disabled={isReadOnly}
-                  value={remedies}
-                  onChange={(e) => setRemedies(e.target.value)}
-                  placeholder="Kế hoạch nâng cao trình độ, đăng ký sáng kiến hoặc hoàn thành công trình nghiên cứu trong năm học tới..."
-                />
               </div>
             </CardContent>
           </Card>

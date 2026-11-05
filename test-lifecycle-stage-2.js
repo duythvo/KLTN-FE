@@ -92,6 +92,45 @@ async function runStage2Test() {
     await page.screenshot({ path: path.join(ARTIFACT_DIR, 'stage_02_03_eligibility_giangvien2.png'), fullPage: true });
     console.log('-> Đã chụp: stage_02_03_eligibility_giangvien2.png');
 
+    // Kiểm tra giao diện Mẫu 01 đầy đủ Phần I & Phần II
+    await page.goto('http://localhost:5173/evaluation/my-dossier', { waitUntil: 'networkidle0' });
+    await new Promise(r => setTimeout(r, 1500));
+
+    // Điền thử thông tin Phần I
+    const politicalInput = await page.$('#politicalIdeology');
+    if (politicalInput) {
+      await politicalInput.type('Chấp hành tốt chủ trương chính sách, tuyệt đối trung thành với Đảng và Nhà nước.');
+    }
+    const ethicsInput = await page.$('#ethicsLifestyle');
+    if (ethicsInput) {
+      await ethicsInput.type('Lối sống giản dị, trong sáng, đoàn kết, mẫu mực với sinh viên.');
+    }
+    const workStyleInput = await page.$('#workStyle');
+    if (workStyleInput) {
+      await workStyleInput.type('Tác phong sư phạm chuẩn mực, đúng giờ, tận tụy công việc.');
+    }
+    const disciplineInput = await page.$('#disciplineSense');
+    if (disciplineInput) {
+      await disciplineInput.type('Chấp hành nghiêm kỷ luật lao động và quy chế đào tạo.');
+    }
+    const taskInput = await page.$('#taskPerformance');
+    if (taskInput) {
+      await taskInput.type('Hoàn thành 100% giờ giảng định mức, hướng dẫn 5 đồ án tốt nghiệp.');
+    }
+    const serviceInput = await page.$('#serviceAttitude');
+    if (serviceInput) {
+      await serviceInput.type('Thái độ hòa nhã, nhiệt tình hỗ trợ giải đáp thắc mắc cho sinh viên.');
+    }
+
+    // Điền Phần II
+    const strengthsInput = await page.$('#strengths');
+    if (strengthsInput) {
+      await strengthsInput.type('Tích cực trong giảng dạy, hoàn thành các nhiệm vụ bộ môn giao.');
+    }
+
+    await page.screenshot({ path: path.join(ARTIFACT_DIR, 'stage_02_05_dossier_form_full_mau01.png'), fullPage: true });
+    console.log('-> Đã chụp: stage_02_05_dossier_form_full_mau01.png');
+
     // -------------------------------------------------------------
     // 3. TEST GIẢNG VIÊN 3 (01003003 - Tháng 11 loại C, kỷ luật Cảnh cáo -> Rớt LĐTT & CSTĐCS)
     // -------------------------------------------------------------
