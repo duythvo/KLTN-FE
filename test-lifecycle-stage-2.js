@@ -84,8 +84,8 @@ async function runStage2Test() {
     // -------------------------------------------------------------
     // 2. TEST GIẢNG VIÊN 2 (01003002 - 12 tháng A nhưng KHÔNG có sáng kiến -> Chỉ đạt LĐTT)
     // -------------------------------------------------------------
-    console.log('[2/3] Kiểm tra Giảng viên 2 (giangvien2)...');
-    await loginUser(page, 'giangvien2', 'password123');
+    console.log('[2/3] Kiểm tra Giảng viên 2 (01003002)...');
+    await loginUser(page, '01003002', 'password123');
 
     await page.goto('http://localhost:5173/evaluation/my-eligibility', { waitUntil: 'networkidle0' });
     await new Promise(r => setTimeout(r, 1500));
@@ -95,8 +95,8 @@ async function runStage2Test() {
     // -------------------------------------------------------------
     // 3. TEST GIẢNG VIÊN 3 (01003003 - Tháng 11 loại C, kỷ luật Cảnh cáo -> Rớt LĐTT & CSTĐCS)
     // -------------------------------------------------------------
-    console.log('[3/3] Kiểm tra Giảng viên 3 (giangvien3)...');
-    await loginUser(page, 'giangvien3', 'password123');
+    console.log('[3/3] Kiểm tra Giảng viên 3 (01003003)...');
+    await loginUser(page, '01003003', 'password123');
 
     await page.goto('http://localhost:5173/evaluation/my-eligibility', { waitUntil: 'networkidle0' });
     await new Promise(r => setTimeout(r, 1500));
