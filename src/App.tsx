@@ -43,6 +43,7 @@ const MyEligibilityPage              = lazy(() => import("@/pages/MyEligibilityP
 const PersonalEvaluationDossierPage  = lazy(() => import("@/pages/PersonalEvaluationDossierPage"));
 const ProxyEvaluationPage            = lazy(() => import("@/pages/ProxyEvaluationPage"));
 const PartyCellReviewPage            = lazy(() => import("@/pages/PartyCellReviewPage"));
+const UnitStaffEvaluationsPage      = lazy(() => import("@/pages/UnitStaffEvaluationsPage"));
 const UnitQualityEvaluationPage      = lazy(() => import("@/pages/UnitQualityEvaluationPage"));
 const UnitEmulationProposalPage      = lazy(() => import("@/pages/UnitEmulationProposalPage"));
 const CouncilAppraisalDashboardPage  = lazy(() => import("@/pages/CouncilAppraisalDashboardPage"));
@@ -162,6 +163,16 @@ function App() {
                   </RoleRoute>
                 }
               />
+              <Route
+                path="/unit/staff-evaluations"
+                element={
+                  <RoleRoute allowedRoles={["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "TRUONG_KHOA", "TRUONG_DON_VI", "QUAN_TRI_VIEN_KHOA", "THU_KY"]}>
+                    <UnitStaffEvaluationsPage />
+                  </RoleRoute>
+                }
+              />
+              <Route path="/unit/dossier" element={<Navigate to="/unit/staff-evaluations" replace />} />
+              <Route path="/unit/dossiers" element={<Navigate to="/unit/staff-evaluations" replace />} />
               <Route
                 path="/unit/quality-evaluation"
                 element={

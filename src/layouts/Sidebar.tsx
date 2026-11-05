@@ -579,6 +579,13 @@ export function Sidebar({
           isMatch: (p: string) => p === "/evaluation/my-eligibility",
         },
         {
+          label: "Duyệt hồ sơ đơn vị (Mẫu 01/02)",
+          to: "/unit/staff-evaluations",
+          icon: Users,
+          show: isFacultyAdminUser || isFacultySecretaryUser || isSuperUser,
+          isMatch: (p: string) => p === "/unit/staff-evaluations" || p === "/unit/dossier" || p === "/unit/dossiers",
+        },
+        {
           label: "Nhập hộ đơn vị (Mẫu 01/02)",
           to: "/unit/proxy-evaluation",
           icon: UserCheck,
