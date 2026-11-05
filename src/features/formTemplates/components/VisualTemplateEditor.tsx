@@ -1612,6 +1612,18 @@ export default function TemplateFieldEditor() {
       height?: number,
       align?: "left" | "center" | "right"
     ) => {
+      // If the image badge is inside a table cell (or its anchor is inside a cell), force wrapMode = "inline"
+      const isInTableCell = Boolean(
+        el.closest("td, th, table") ||
+        ((imageFlowAnchorsRef.current.get(el)?.parent as HTMLElement | undefined)?.closest?.("td, th, table"))
+      );
+      if (isInTableCell) {
+        wrapMode = "inline";
+        left = null;
+        top = null;
+        if (!align) align = "center";
+      }
+
       if (width) el.style.width = `${width}px`;
       if (height) el.style.height = `${height}px`;
       if (align) el.setAttribute("data-align", align);
@@ -1636,7 +1648,7 @@ export default function TemplateFieldEditor() {
         }
       }
 
-      if (wrapMode === "front" || wrapMode === "behind") {
+      if ((wrapMode === "front" || wrapMode === "behind") && !isInTableCell) {
         if (previewRef.current && el.parentElement !== previewRef.current) {
           if (el.parentNode) imageFlowAnchorsRef.current.set(el, { parent: el.parentNode, next: el.nextSibling });
           previewRef.current.appendChild(el);
@@ -4378,11 +4390,64 @@ export default function TemplateFieldEditor() {
     }
   }, [currentPage, handleDeletePageBreak, hydratePageBreaks, updatePageInfo, triggerDebouncedAutoSave]);
 
+  const moveCaretToStartOfElement = (el: HTMLElement) => {
+    try {
+      const range = document.createRange();
+      const sel = window.getSelection();
+      if (el.firstChild) {
+        if (el.firstChild.nodeType === Node.TEXT_NODE) {
+          range.setStart(el.firstChild, 0);
+        } else {
+          range.setStart(el, 0);
+        }
+      } else {
+        range.setStart(el, 0);
+      }
+      range.collapse(true);
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+      el.focus();
+    } catch {}
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    // Phím Tab: Thụt dòng hoặc chèn 4 khoảng trắng non-breaking space
+    // 1. Phím Tab: Di chuyển qua lại giữa các ô trong bảng hoặc thụt lề
     if (e.key === "Tab") {
       e.preventDefault();
       e.stopPropagation();
+      const sel = window.getSelection();
+      const anchorEl = (sel?.anchorNode instanceof HTMLElement ? sel.anchorNode : sel?.anchorNode?.parentElement) as HTMLElement | null;
+      const currentCell = anchorEl?.closest("td, th") as HTMLTableCellElement | null;
+      if (currentCell) {
+        const tr = currentCell.closest("tr") as HTMLTableRowElement | null;
+        const table = tr?.closest("table") as HTMLTableElement | null;
+        if (tr && table) {
+          const allCells = Array.from(table.querySelectorAll("td, th")) as HTMLTableCellElement[];
+          const cellIdx = allCells.indexOf(currentCell);
+          if (e.shiftKey) {
+            // Shift + Tab: Di chuyển về ô trước
+            if (cellIdx > 0) {
+              const prevCell = allCells[cellIdx - 1];
+              moveCaretToStartOfElement(prevCell);
+            }
+          } else {
+            // Tab: Di chuyển sang ô kế tiếp; nếu đang ở ô cuối cùng thì tự động thêm 1 dòng mới
+            if (cellIdx < allCells.length - 1) {
+              const nextCell = allCells[cellIdx + 1];
+              moveCaretToStartOfElement(nextCell);
+            } else {
+              handleInsertTableRowContext(currentCell, "BELOW").then(() => {
+                const updatedRows = Array.from(table.rows);
+                const lastRow = updatedRows[updatedRows.length - 1];
+                if (lastRow && lastRow.cells.length > 0) {
+                  moveCaretToStartOfElement(lastRow.cells[0]);
+                }
+              });
+            }
+          }
+        }
+        return;
+      }
       if (e.shiftKey) {
         execCommand("outdent");
       } else {
@@ -4391,7 +4456,7 @@ export default function TemplateFieldEditor() {
       return;
     }
 
-    // Phím tắt Ctrl + Enter: Tạo trang Word mới
+    // 2. Phím tắt Ctrl + Enter: Tạo trang Word mới
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
       e.preventDefault();
       e.stopPropagation();
@@ -4399,23 +4464,183 @@ export default function TemplateFieldEditor() {
       return;
     }
 
-    // Xóa ngắt trang khi nhấn Backspace ở đầu trang mới (vị trí ký tự 0)
-    if (e.key === "Backspace") {
+    // 3. Phím Shift + Enter: Xuống dòng mềm (<br>) chuẩn văn bản Word
+    if (e.shiftKey && e.key === "Enter") {
+      e.preventDefault();
+      e.stopPropagation();
       const sel = window.getSelection();
-      if (sel && sel.isCollapsed && sel.rangeCount > 0 && previewRef.current?.contains(sel.anchorNode)) {
+      if (sel && sel.rangeCount > 0) {
+        const range = sel.getRangeAt(0);
+        range.deleteContents();
+        const br = document.createElement("br");
+        range.insertNode(br);
+        range.setStartAfter(br);
+        range.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+      triggerDebouncedAutoSave();
+      return;
+    }
+
+    // 4. Phím Enter thông thường: Tạo đoạn văn bản <p class="docx-para"> chuẩn Times New Roman 13pt
+    if (!e.shiftKey && !e.ctrlKey && !e.metaKey && e.key === "Enter") {
+      e.preventDefault();
+      e.stopPropagation();
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0) {
+        const range = sel.getRangeAt(0);
+        range.deleteContents();
+
         const anchorNode = sel.anchorNode;
-        const parentP = (anchorNode instanceof HTMLElement ? anchorNode : anchorNode?.parentElement)?.closest("p, .docx-para");
-        if (parentP && sel.anchorOffset === 0) {
-          const prevSibling = parentP.previousElementSibling as HTMLElement | null;
-          if (prevSibling && prevSibling.classList.contains("docx-page-break")) {
-            e.preventDefault();
-            e.stopPropagation();
-            handleDeletePageBreak(prevSibling, false);
-            return;
+        const currentBlock = (anchorNode instanceof HTMLElement ? anchorNode : anchorNode?.parentElement)?.closest("p, .docx-para, div[data-docx-ppr], td, th") as HTMLElement | null;
+        const insideCell = currentBlock?.closest("td, th") as HTMLTableCellElement | null;
+
+        const newP = document.createElement("p");
+        newP.className = "docx-para font-['Times_New_Roman',_serif]";
+        newP.style.margin = "0";
+        newP.style.fontFamily = "'Times New Roman', serif";
+        newP.style.fontSize = "13pt";
+        newP.style.lineHeight = "1.25";
+        newP.innerHTML = "<br>";
+
+        if (currentBlock && currentBlock.tagName.toLowerCase() !== "td" && currentBlock.tagName.toLowerCase() !== "th") {
+          if (currentBlock.style.textAlign) {
+            newP.style.textAlign = currentBlock.style.textAlign;
+          }
+          currentBlock.parentNode?.insertBefore(newP, currentBlock.nextSibling);
+        } else if (insideCell) {
+          insideCell.appendChild(newP);
+        } else if (previewRef.current) {
+          previewRef.current.appendChild(newP);
+        }
+
+        const newRange = document.createRange();
+        newRange.setStart(newP, 0);
+        newRange.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(newRange);
+
+        syncDomParagraphsAndFieldPositions(false);
+        triggerDebouncedAutoPaginate();
+        triggerDebouncedAutoSave();
+      }
+      return;
+    }
+
+    // 5. Phím Backspace / Delete: Xóa badge biến nguyên vẹn, không làm rách HTML ([key]), và xóa ngắt trang
+    if (e.key === "Backspace" || e.key === "Delete") {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && previewRef.current?.contains(sel.anchorNode)) {
+        const range = sel.getRangeAt(0);
+        let badgeToDelete: HTMLElement | null = null;
+
+        if (!range.collapsed) {
+          const frag = range.cloneContents();
+          const badgeInFrag = frag.querySelector(".template-variable-badge");
+          if (badgeInFrag) {
+            const fid = badgeInFrag.getAttribute("data-field-id");
+            if (fid) {
+              const domBadge = previewRef.current.querySelector(`.template-variable-badge[data-field-id="${fid}"]`) as HTMLElement | null;
+              if (domBadge) badgeToDelete = domBadge;
+            }
+          }
+        } else {
+          if (e.key === "Backspace") {
+            const container = range.startContainer;
+            const offset = range.startOffset;
+            if (container.nodeType === Node.ELEMENT_NODE) {
+              const el = container as HTMLElement;
+              if (offset > 0 && el.childNodes[offset - 1]) {
+                const prev = el.childNodes[offset - 1] as HTMLElement;
+                if (prev.classList?.contains("template-variable-badge")) badgeToDelete = prev;
+              }
+            } else if (container.nodeType === Node.TEXT_NODE && offset === 0) {
+              const prev = container.previousSibling as HTMLElement | null;
+              if (prev && prev.classList?.contains("template-variable-badge")) badgeToDelete = prev;
+            }
+          } else if (e.key === "Delete") {
+            const container = range.startContainer;
+            const offset = range.startOffset;
+            if (container.nodeType === Node.ELEMENT_NODE) {
+              const el = container as HTMLElement;
+              if (offset < el.childNodes.length && el.childNodes[offset]) {
+                const next = el.childNodes[offset] as HTMLElement;
+                if (next.classList?.contains("template-variable-badge")) badgeToDelete = next;
+              }
+            } else if (container.nodeType === Node.TEXT_NODE && offset === (container.textContent?.length || 0)) {
+              const next = container.nextSibling as HTMLElement | null;
+              if (next && next.classList?.contains("template-variable-badge")) badgeToDelete = next;
+            }
+          }
+        }
+
+        if (badgeToDelete) {
+          e.preventDefault();
+          e.stopPropagation();
+          const fid = badgeToDelete.getAttribute("data-field-id");
+          if (fid) {
+            deleteFieldCleanly(fid);
+          } else {
+            badgeToDelete.remove();
+          }
+          triggerDebouncedAutoSave();
+          return;
+        }
+
+        // Xóa ngắt trang khi nhấn Backspace ở đầu trang mới (vị trí ký tự 0)
+        if (e.key === "Backspace" && range.collapsed) {
+          const anchorNode = sel.anchorNode;
+          const parentP = (anchorNode instanceof HTMLElement ? anchorNode : anchorNode?.parentElement)?.closest("p, .docx-para");
+          if (parentP && sel.anchorOffset === 0) {
+            const prevSibling = parentP.previousElementSibling as HTMLElement | null;
+            if (prevSibling && prevSibling.classList.contains("docx-page-break")) {
+              e.preventDefault();
+              e.stopPropagation();
+              handleDeletePageBreak(prevSibling, false);
+              return;
+            }
           }
         }
       }
     }
+
+    // 6. Phím Space: Khi gõ sát biến (badge), chèn non-breaking space chuẩn xác không bị nuốt con trỏ
+    if (e.key === " ") {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && sel.isCollapsed && previewRef.current?.contains(sel.anchorNode)) {
+        const range = sel.getRangeAt(0);
+        const container = range.startContainer;
+        const offset = range.startOffset;
+        let isNearBadge = false;
+        if (container.nodeType === Node.ELEMENT_NODE) {
+          const el = container as HTMLElement;
+          if ((offset > 0 && (el.childNodes[offset - 1] as HTMLElement)?.classList?.contains("template-variable-badge")) ||
+              (offset < el.childNodes.length && (el.childNodes[offset] as HTMLElement)?.classList?.contains("template-variable-badge"))) {
+            isNearBadge = true;
+          }
+        } else if (container.nodeType === Node.TEXT_NODE) {
+          if (offset === 0 && (container.previousSibling as HTMLElement)?.classList?.contains("template-variable-badge")) {
+            isNearBadge = true;
+          } else if (offset === (container.textContent?.length || 0) && (container.nextSibling as HTMLElement)?.classList?.contains("template-variable-badge")) {
+            isNearBadge = true;
+          }
+        }
+        if (isNearBadge) {
+          e.preventDefault();
+          e.stopPropagation();
+          const spaceNode = document.createTextNode(" ");
+          range.insertNode(spaceNode);
+          range.setStartAfter(spaceNode);
+          range.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(range);
+          triggerDebouncedAutoSave();
+          return;
+        }
+      }
+    }
+
     // Phím tắt di chuyển bảng: Alt + Mũi tên Lên / Xuống hoặc Ctrl + Shift + Mũi tên Lên / Xuống
     if ((e.altKey || (e.ctrlKey && e.shiftKey)) && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
       const sel = window.getSelection();
@@ -5271,31 +5496,34 @@ export default function TemplateFieldEditor() {
           const cellPIdx = cellP ? cellParas.indexOf(cellP as HTMLElement) : 0;
 
           if (field.dataType === "IMAGE") {
-            const wrapMode = (badge.getAttribute("data-wrap-mode") as WordWrapMode) || "front";
-            const leftStr = badge.getAttribute("data-left");
-            const topStr = badge.getAttribute("data-top");
-            const left = leftStr != null ? parseInt(leftStr, 10) : (badge.style.left ? parseInt(badge.style.left, 10) : undefined);
-            const top = topStr != null ? parseInt(topStr, 10) : (badge.style.top ? parseInt(badge.style.top, 10) : undefined);
+            const wrapMode: WordWrapMode = "inline";
             const widthStr = badge.getAttribute("data-img-width");
-            const width = widthStr ? parseInt(widthStr, 10) : (badge.style.width ? parseInt(badge.style.width, 10) : 194);
+            const width = widthStr ? parseInt(widthStr, 10) : (badge.style.width ? parseInt(badge.style.width, 10) : 160);
             const heightStr = badge.getAttribute("data-img-height");
-            const height = heightStr ? parseInt(heightStr, 10) : (badge.style.height ? parseInt(badge.style.height, 10) : 124);
-            const align = (badge.getAttribute("data-align") as any) || "left";
+            const height = heightStr ? parseInt(heightStr, 10) : (badge.style.height ? parseInt(badge.style.height, 10) : 100);
+            const align = (badge.getAttribute("data-align") as any) || "center";
             const cellIdx = cell.cellIndex;
 
             let oldCfg: any = {};
             if (field.tableColumns) {
               try { oldCfg = JSON.parse(field.tableColumns); } catch {}
             }
+            delete oldCfg.left;
+            delete oldCfg.top;
+            delete oldCfg.paraOffsetY;
+            delete oldCfg.paraOffsetYPt;
+            delete oldCfg.anchorParagraphIndex;
+            delete oldCfg.pageIndex;
+            delete oldCfg.xPt;
+            delete oldCfg.yPt;
+
             const tableColumnsChanged =
               oldCfg.wrapMode !== wrapMode ||
-              oldCfg.left !== left ||
-              oldCfg.top !== top ||
               oldCfg.width !== width ||
               oldCfg.height !== height ||
               oldCfg.align !== align ||
               oldCfg.cellIndex !== cellIdx;
-            const newTableColumnsStr = JSON.stringify({ ...oldCfg, width, height, wrapMode, left, top, align, cellIndex: cellIdx });
+            const newTableColumnsStr = JSON.stringify({ ...oldCfg, width, height, wrapMode, align, cellIndex: cellIdx, isLayoutTable: true });
 
             if (field.tableIndex !== tIdx || field.tableRowIndex !== rowIdx || field.runIndex !== cellIdx || tableColumnsChanged) {
               hasChanges = true;
