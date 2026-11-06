@@ -1,0 +1,15 @@
+[
+  {"name":"ngay_thang_nam","type":"date","detector":"date"},
+  {"name":"ten_sang_kien","type":"text","detector":"leader"},
+  {"name":"ho_va_ten_tac_gia","type":"text","detector":"leader"},
+  {"name":"ve_hieu_qua_thuc_te_dat_duoc_va_anh_huong_tich_cuc_doi_voi_don_v","type":"text","detector":"leader"},
+  {"name":"kha_nang_tiep_tuc_duy_tri_phat_trien_mo_rong_ket_qua_thuc_hien","type":"text","detector":"leader"},
+  {"name":"tinh_doc_dao_sang_tao_cua_y_tuong_va_hop_ly_trong_trien_khai_ap","type":"text","detector":"leader"},
+  {"name":"ten_sang_kien_2","type":"text","detector":"leader"},
+  {"name":"ho_va_ten_tac_gia_2","type":"text","detector":"leader"},
+  {"name":"ve_hieu_qua_thuc_te_dat_duoc_va_anh_huong_tich_cuc_doi_voi_don_2","type":"text","detector":"leader"},
+  {"name":"kha_nang_tiep_tuc_duy_tri_phat_trien_mo_rong_ket_qua_thuc_hien_2","type":"text","detector":"leader"},
+  {"name":"tinh_doc_dao_sang_tao_cua_y_tuong_va_hop_ly_trong_trien_khai_a_2","type":"text","detector":"leader"},
+  {"name":"thu_ky","type":"signature","detector":"signature"},
+  {"name":"truong_don_vi","type":"signature","detector":"signature"}
+]

@@ -1,0 +1,28 @@
+import { apiClient } from "@/lib/axios";
+import type { ApiResponse } from "@/services/auth.types";
+import type { MarkerTemplateSaveRequest, MarkerTemplateUploadResponse, TemplateVersionInfo } from "@/services/formTemplate.types";
+import type { DocumentGenerateResponse } from "@/services/templateField.types";
+
+export function markerTemplateMultipart(metadata: MarkerTemplateSaveRequest, original: File, compiled: Blob): FormData {
+  const data = new FormData();
+  data.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
+  data.append("original", original);
+  data.append("compiled", compiled, "compiled.docx");
+  return data;
+}
+
+export const markerTemplateApi = {
+  upgrade: (id: string, metadata: MarkerTemplateSaveRequest, original: File, compiled: Blob, ignoredLegacy: string[]) => {
+    const body=markerTemplateMultipart(metadata,original,compiled);body.append("confirmed","true");ignoredLegacy.forEach(name=>body.append("ignoredLegacy",name));
+    return apiClient.post<ApiResponse<MarkerTemplateUploadResponse>>(`/api/form-templates/${id}/marker-upgrade`,body);
+  },
+  generate: (id: string, versionId: string, values: Record<string, unknown>, missingPolicy: "blank" | "error" = "blank") =>
+    apiClient.post<ApiResponse<DocumentGenerateResponse>>(`/api/form-templates/${id}/marker-generate`, { versionId, values, missingPolicy }),
+  create: (metadata: MarkerTemplateSaveRequest, original: File, compiled: Blob) =>
+    apiClient.post<ApiResponse<MarkerTemplateUploadResponse>>("/api/form-templates/marker", markerTemplateMultipart(metadata, original, compiled)),
+  addVersion: (id: string, metadata: MarkerTemplateSaveRequest, original: File, compiled: Blob) =>
+    apiClient.post<ApiResponse<MarkerTemplateUploadResponse>>(`/api/form-templates/${id}/marker-versions`, markerTemplateMultipart(metadata, original, compiled)),
+  versions: (id: string) => apiClient.get<ApiResponse<TemplateVersionInfo[]>>(`/api/form-templates/${id}/marker-versions`),
+  download: (id: string, versionId: string, kind: "original" | "compiled" | "legacy") =>
+    apiClient.get<Blob>(`/api/form-templates/${id}/marker-versions/${versionId}/${kind}`, { responseType: "blob" }),
+};

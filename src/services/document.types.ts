@@ -5,6 +5,7 @@ import type { ApiResponse } from "./auth.types";
 export interface DocumentGenerateRequest {
   innovationId: string;
   formTemplateId: string;
+  templateVersionId?: string;
   formData: Record<string, unknown>;
 }
 

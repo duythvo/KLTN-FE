@@ -1,0 +1,12 @@
+[
+  {
+    "name": "dong_y",
+    "type": "checkbox",
+    "detector": "checkbox"
+  },
+  {
+    "name": "gioi_tinh",
+    "type": "radio",
+    "detector": "checkbox"
+  }
+]

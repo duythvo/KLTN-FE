@@ -13,6 +13,13 @@ export type WordWrapMode =
 
 
 export interface ImageFieldConfig {
+  anchorVersion?: number;
+  anchorParagraphIndex?: number;
+  anchorTableIndex?: number;
+  anchorRowIndex?: number;
+  anchorCellIndex?: number;
+  anchorCellParagraphIndex?: number;
+  anchorOffsetXPt?: number;
   width: number;
   height: number;
   wrapMode?: WordWrapMode;
@@ -41,6 +48,7 @@ export interface TemplateFieldPositionUpdateRequest {
   tableIndex?: number;
   tableRowIndex?: number;
   tableColumns?: string;
+  dataType?: TemplateFieldDataType;
 }
 
 export interface TemplateFieldSaveRequest {
