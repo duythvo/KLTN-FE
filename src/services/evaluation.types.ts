@@ -273,9 +273,13 @@ export interface EmulationDossierRequestDto {
   hasExceptionExplanation?: boolean;
   exceptionExplanationText?: string;
   exceptionAttachmentUrl?: string;
+  scannedCollectiveReportUrl?: string;
   scannedProposalUrl?: string;
+  scannedIndividualMinutesUrl?: string;
   scannedQualityMinutesUrl?: string;
   scannedMinutesUrl?: string;
+  scannedSummaryListUrl?: string;
+  collectiveReportJson?: string;
 }
 
 export interface EmulationDossierResponseDto {
@@ -300,9 +304,13 @@ export interface EmulationDossierResponseDto {
   hasExceptionExplanation: boolean;
   exceptionExplanationText?: string;
   exceptionAttachmentUrl?: string;
+  scannedCollectiveReportUrl?: string;
   scannedProposalUrl?: string;
+  scannedIndividualMinutesUrl?: string;
   scannedQualityMinutesUrl?: string;
   scannedMinutesUrl?: string;
+  scannedSummaryListUrl?: string;
+  collectiveReportJson?: string;
   councilNote?: string;
   nominations: EmulationNominationDto[];
   version: number;

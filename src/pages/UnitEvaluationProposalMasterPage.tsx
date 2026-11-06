@@ -21,6 +21,12 @@ import {
   ArrowRight,
   Download,
   Sparkles,
+  Plus,
+  Trash2,
+  History,
+  ChevronDown,
+  ChevronUp,
+  FileSpreadsheet,
 } from "lucide-react";
 import { exportDocxWithData } from "@/lib/docxExportHelper";
 import { evaluationApi } from "@/features/evaluation/api";
@@ -267,8 +273,65 @@ export default function UnitEvaluationProposalMasterPage() {
   const [proposalNumber, setProposalNumber] = useState("");
   const [proposalDate, setProposalDate] = useState("");
   const [meetingMinutesNumber, setMeetingMinutesNumber] = useState("");
-  const [scannedProposalUrl, setScannedProposalUrl] = useState("");
   const [nominations, setNominations] = useState<EmulationNominationDto[]>([]);
+
+  // ── BỘ 5 FILE MINH CHỨNG SCAN NỘP CẤP TRƯỜNG ──
+  const [scannedCollectiveReportUrl, setScannedCollectiveReportUrl] = useState("");
+  const [scannedProposalUrl, setScannedProposalUrl] = useState("");
+  const [scannedIndividualMinutesUrl, setScannedIndividualMinutesUrl] = useState("");
+  const [scannedSummaryListUrl, setScannedSummaryListUrl] = useState("");
+
+  // ── SỐ HÓA BÁO CÁO THÀNH TÍCH TẬP THỂ (MẪU 04/05) & LỊCH SỬ THI ĐUA ──
+  const [isCollectiveReportOpen, setIsCollectiveReportOpen] = useState(true);
+  const [collectiveReport, setCollectiveReport] = useState<{
+    address: string;
+    phone: string;
+    website: string;
+    establishmentHistory: string;
+    organizationOverview: string;
+    functionsAndTasks: string;
+    tasksResult: string;
+    measuresAndCauses: string;
+    partyPolicyCompliance: string;
+    partyAndUnionActivities: string;
+    emulationHistory: Array<{ year: string; title: string; decisionInfo: string }>;
+    awardHistory: Array<{ year: string; awardForm: string; decisionInfo: string }>;
+  }>({
+    address: "Số 12 Nguyễn Văn Bảo, Phường 4, Quận Gò Vấp, TP. Hồ Chí Minh",
+    phone: "028 38940390",
+    website: "https://fit.iuh.edu.vn",
+    establishmentHistory: "Được thành lập từ năm 1999 theo quyết định của Hiệu trưởng, trải qua hơn 25 năm xây dựng và phát triển vững mạnh.",
+    organizationOverview: "Hiện có 45 cán bộ, giảng viên cơ hữu; 100% đạt trình độ Thạc sĩ trở lên (trong đó có 12 Tiến sĩ, 2 Phó Giáo sư).",
+    functionsAndTasks: "Đào tạo nguồn nhân lực chất lượng cao ngành Công nghệ thông tin; nghiên cứu khoa học và chuyển giao công nghệ.",
+    tasksResult: "",
+    measuresAndCauses: "",
+    partyPolicyCompliance: "",
+    partyAndUnionActivities: "",
+    emulationHistory: [
+      {
+        year: "2023 - 2024",
+        title: "Tập thể Lao động xuất sắc",
+        decisionInfo: "Quyết định số 1520/QĐ-ĐHCN ngày 15/08/2024 của Hiệu trưởng Trường ĐHCN TP.HCM",
+      },
+      {
+        year: "2022 - 2023",
+        title: "Tập thể Lao động tiên tiến",
+        decisionInfo: "Quyết định số 1102/QĐ-ĐHCN ngày 20/08/2023 của Hiệu trưởng Trường ĐHCN TP.HCM",
+      },
+      {
+        year: "2021 - 2022",
+        title: "Tập thể Lao động xuất sắc",
+        decisionInfo: "Quyết định số 980/QĐ-ĐHCN ngày 18/08/2022 của Hiệu trưởng Trường ĐHCN TP.HCM",
+      },
+    ],
+    awardHistory: [
+      {
+        year: "2023 - 2024",
+        awardForm: "Giấy khen của Hiệu trưởng",
+        decisionInfo: "Quyết định số 1521/QĐ-ĐHCN ngày 15/08/2024 của Hiệu trưởng Trường ĐHCN TP.HCM",
+      },
+    ],
+  });
 
   // Giải trình đặc cách nếu vượt trần 15%
   const [hasExceptionExplanation, setHasExceptionExplanation] = useState(false);
@@ -356,16 +419,32 @@ export default function UnitEvaluationProposalMasterPage() {
       setAbsentCount(dossierData.absentCount || 0);
       setVoteRatioQuality(evalData.voteRatio || 100);
 
-      // Scan biên bản & minh chứng
+      // Bộ 5 File Scan Minh chứng
+      setScannedCollectiveReportUrl(dossierData.scannedCollectiveReportUrl || "");
+      setScannedProposalUrl(dossierData.scannedProposalUrl || "");
+      setScannedIndividualMinutesUrl(dossierData.scannedIndividualMinutesUrl || "");
       setScannedQualityMinutesUrl(dossierData.scannedQualityMinutesUrl || "");
       setScannedMinutesUrl(dossierData.scannedMinutesUrl || "");
+      setScannedSummaryListUrl(dossierData.scannedSummaryListUrl || "");
+
+      // Số hóa Báo cáo thành tích tập thể & Lịch sử thi đua
+      if (dossierData.collectiveReportJson) {
+        try {
+          const parsed = JSON.parse(dossierData.collectiveReportJson);
+          setCollectiveReport((prev) => ({
+            ...prev,
+            ...parsed,
+          }));
+        } catch {
+          // ignore parse error
+        }
+      }
 
       // Bình xét thi đua
       setProposalNumber(dossierData.proposalNumber || `.../TTr-${deptId}`);
       setProposalDate(dossierData.proposalDate ? dossierData.proposalDate.split("T")[0] : "");
       setUnitTitleProposed(dossierData.unitTitleProposed || "TITLE_LDXS_TT");
       setMeetingMinutesNumber(dossierData.meetingMinutesNumber || `.../BB-FIT`);
-      setScannedProposalUrl(dossierData.scannedProposalUrl || "");
       setNominations(dossierData.nominations || []);
 
       setHasExceptionExplanation(dossierData.hasExceptionExplanation || false);
@@ -510,9 +589,13 @@ export default function UnitEvaluationProposalMasterPage() {
       hasExceptionExplanation: isCeilingExceeded ? hasExceptionExplanation : false,
       exceptionExplanationText: isCeilingExceeded ? exceptionExplanationText : undefined,
       exceptionAttachmentUrl: isCeilingExceeded ? exceptionAttachmentUrl : undefined,
+      scannedCollectiveReportUrl,
       scannedProposalUrl,
+      scannedIndividualMinutesUrl,
       scannedQualityMinutesUrl,
       scannedMinutesUrl,
+      scannedSummaryListUrl,
+      collectiveReportJson: JSON.stringify(collectiveReport),
     };
   };
 
@@ -536,8 +619,15 @@ export default function UnitEvaluationProposalMasterPage() {
 
   const handleSubmit = async () => {
     if (!selectedPeriodId || !selectedDeptId) return;
-    if (!scannedMinutesUrl.trim() && !scannedProposalUrl.trim() && !scannedQualityMinutesUrl.trim()) {
-      toast.error("Bắt buộc phải đính kèm đầy đủ bản scan hồ sơ có chữ ký xác nhận của đơn vị!");
+    if (
+      !scannedMinutesUrl.trim() &&
+      !scannedProposalUrl.trim() &&
+      !scannedQualityMinutesUrl.trim() &&
+      !scannedCollectiveReportUrl.trim() &&
+      !scannedIndividualMinutesUrl.trim() &&
+      !scannedSummaryListUrl.trim()
+    ) {
+      toast.error("Bắt buộc phải đính kèm các bản scan minh chứng có chữ ký xác nhận của đơn vị!");
       return;
     }
     if (isCeilingExceeded && (!hasExceptionExplanation || !exceptionExplanationText.trim())) {
@@ -563,6 +653,89 @@ export default function UnitEvaluationProposalMasterPage() {
       toast.error(msg);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleExportCollectiveReportWithData = async () => {
+    try {
+      const now = new Date(proposalDate || Date.now());
+      const signDay = String(now.getDate()).padStart(2, "0");
+      const signMonth = String(now.getMonth() + 1).padStart(2, "0");
+      const signYear = String(now.getFullYear());
+
+      const isLdxs =
+        unitTitleProposed === "TITLE_LDXS_TT" ||
+        unitTitleProposed.toLowerCase().includes("xuất sắc");
+      const templatePath = isLdxs
+        ? "/templates/5 Bao cao thanh tich_tap the Lao Dong Xuat sac_template.docx"
+        : "/templates/4 Bao cao thanh tich_tap the Lao Dong Tien tien_template.docx";
+
+      const outputFileName = isLdxs
+        ? `05_Bao_cao_thanh_tich_tap_the_LDXS_${currentDept?.departmentName || "DonVi"}.docx`
+        : `04_Bao_cao_thanh_tich_tap_the_LDTT_${currentDept?.departmentName || "DonVi"}.docx`;
+
+      const dataToMerge: Record<string, unknown> = {
+        signDay,
+        signMonth,
+        signYear,
+        departmentName: currentDept?.departmentName || "Khoa Công nghệ Thông tin",
+        address: collectiveReport.address || "Số 12 Nguyễn Văn Bảo, Phường 4, Quận Gò Vấp, TP.HCM",
+        phone: collectiveReport.phone || "028 38940390",
+        website: collectiveReport.website || "https://fit.iuh.edu.vn",
+        establishmentHistory:
+          collectiveReport.establishmentHistory ||
+          "Được thành lập từ năm 1999, qua hơn 25 năm xây dựng và phát triển vững mạnh.",
+        organizationOverview:
+          collectiveReport.organizationOverview ||
+          `Hiện có ${totalStaffCount || precheck?.totalStaff || 45} cán bộ, giảng viên, nhân viên cơ hữu; 100% đạt chuẩn trình độ theo quy định.`,
+        functionsAndTasks:
+          collectiveReport.functionsAndTasks ||
+          "Thực hiện công tác giảng dạy, nghiên cứu khoa học và phát triển chương trình đào tạo của Nhà trường.",
+        tasksResult:
+          collectiveReport.tasksResult ||
+          reportKetQua2 ||
+          "Hoàn thành xuất sắc nhiệm vụ giảng dạy, NCKH và các nhiệm vụ chính trị được giao trong năm học.",
+        measuresAndCauses:
+          collectiveReport.measuresAndCauses ||
+          reportPhuongHuong ||
+          "Phát động sâu rộng phong trào thi đua 'Dạy tốt - Học tốt', cải tiến phương pháp quản trị và công nghệ giáo dục.",
+        partyPolicyCompliance:
+          collectiveReport.partyPolicyCompliance ||
+          reportKetQua1 ||
+          "100% cán bộ, viên chức và người lao động chấp hành nghiêm túc chủ trương, đường lối của Đảng, pháp luật của Nhà nước.",
+        partyAndUnionActivities:
+          collectiveReport.partyAndUnionActivities ||
+          reportKetQua3 ||
+          "Chi bộ Đảng đạt tiêu chuẩn 'Trong sạch, vững mạnh'; Công đoàn và Đoàn thanh niên hoàn thành xuất sắc nhiệm vụ.",
+        emulationHistory:
+          collectiveReport.emulationHistory && collectiveReport.emulationHistory.length > 0
+            ? collectiveReport.emulationHistory
+            : [
+                {
+                  year: "2023 - 2024",
+                  title: isLdxs ? "Tập thể Lao động xuất sắc" : "Tập thể Lao động tiên tiến",
+                  decisionInfo: "Quyết định số 1520/QĐ-ĐHCN ngày 15/08/2024 của Hiệu trưởng",
+                },
+              ],
+        awardHistory:
+          collectiveReport.awardHistory && collectiveReport.awardHistory.length > 0
+            ? collectiveReport.awardHistory
+            : [
+                {
+                  year: "2023 - 2024",
+                  awardForm: "Giấy khen của Hiệu trưởng",
+                  decisionInfo: "Quyết định số 1521/QĐ-ĐHCN ngày 15/08/2024 của Hiệu trưởng",
+                },
+              ],
+      };
+
+      await exportDocxWithData(templatePath, outputFileName, dataToMerge);
+      toast.success(
+        `Đã xuất thành công Báo cáo thành tích tập thể (${isLdxs ? "Mẫu 05 - LĐXS" : "Mẫu 04 - LĐTT"})!`
+      );
+    } catch (err: unknown) {
+      console.error("Lỗi xuất file Word Báo cáo thành tích tập thể:", err);
+      toast.error("Không thể xuất file Word Báo cáo thành tích. Vui lòng thử lại!");
     }
   };
 
@@ -1522,6 +1695,365 @@ export default function UnitEvaluationProposalMasterPage() {
             </CardContent>
           </Card>
 
+          {/* Card Số Hóa Báo Cáo Thành Tích Tập Thể & Lịch Sử Thi Đua (Mẫu 04 / Mẫu 05) */}
+          {unitTitleProposed !== "NONE" && (
+            <Card className="border-indigo-200 shadow-xs bg-white">
+              <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b">
+                <div>
+                  <CardTitle className="text-base flex items-center gap-2 text-indigo-950">
+                    <History className="h-5 w-5 text-indigo-600" />
+                    Báo Cáo Thành Tích Tập Thể ({unitTitleProposed === "TITLE_LDXS_TT" ? "Mẫu 05 - LĐXS" : "Mẫu 04 - LĐTT"}) & Lịch Sử Thi Đua
+                  </CardTitle>
+                  <CardDescription>
+                    Nội dung báo cáo thành tích tập thể và chuỗi dữ liệu lịch sử thi đua khen thưởng của đơn vị qua các năm học.
+                  </CardDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleExportCollectiveReportWithData}
+                    className="h-8 text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200 shadow-xs font-semibold"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 mr-1" />
+                    Xuất Báo Cáo Điền Sẵn (Word)
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setIsCollectiveReportOpen(!isCollectiveReportOpen)}
+                    className="h-8 w-8 p-0"
+                  >
+                    {isCollectiveReportOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                  </Button>
+                </div>
+              </CardHeader>
+
+              {isCollectiveReportOpen && (
+                <CardContent className="space-y-6 pt-4">
+                  {/* I. SƠ LƯỢC ĐẶC ĐIỂM, TÌNH HÌNH */}
+                  <div className="space-y-3 p-4 bg-slate-50 border rounded-lg">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                      <Building2 className="h-4 w-4 text-indigo-600" />
+                      I. Sơ Lược Đặc Điểm, Tình Hình & Chức Năng Nhiệm Vụ
+                    </h4>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <div>
+                        <Label className="text-xs font-medium">Trụ sở chính:</Label>
+                        <Input
+                          className="h-8 text-xs bg-white mt-1"
+                          value={collectiveReport.address}
+                          onChange={(e) => setCollectiveReport({ ...collectiveReport, address: e.target.value })}
+                          disabled={isReadOnly}
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs font-medium">Điện thoại:</Label>
+                        <Input
+                          className="h-8 text-xs bg-white mt-1"
+                          value={collectiveReport.phone}
+                          onChange={(e) => setCollectiveReport({ ...collectiveReport, phone: e.target.value })}
+                          disabled={isReadOnly}
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs font-medium">Website / Email:</Label>
+                        <Input
+                          className="h-8 text-xs bg-white mt-1"
+                          value={collectiveReport.website}
+                          onChange={(e) => setCollectiveReport({ ...collectiveReport, website: e.target.value })}
+                          disabled={isReadOnly}
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
+                      <div>
+                        <Label className="text-xs font-medium">Quá trình thành lập & phát triển:</Label>
+                        <Textarea
+                          className="text-xs bg-white mt-1 min-h-[60px]"
+                          value={collectiveReport.establishmentHistory}
+                          onChange={(e) => setCollectiveReport({ ...collectiveReport, establishmentHistory: e.target.value })}
+                          disabled={isReadOnly}
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs font-medium">Đặc điểm cơ cấu tổ chức & nhân sự:</Label>
+                        <Textarea
+                          className="text-xs bg-white mt-1 min-h-[60px]"
+                          value={collectiveReport.organizationOverview}
+                          onChange={(e) => setCollectiveReport({ ...collectiveReport, organizationOverview: e.target.value })}
+                          disabled={isReadOnly}
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <Label className="text-xs font-medium">Chức năng, nhiệm vụ được giao:</Label>
+                      <Input
+                        className="h-8 text-xs bg-white mt-1"
+                        value={collectiveReport.functionsAndTasks}
+                        onChange={(e) => setCollectiveReport({ ...collectiveReport, functionsAndTasks: e.target.value })}
+                        disabled={isReadOnly}
+                      />
+                    </div>
+                  </div>
+
+                  {/* II. THÀNH TÍCH ĐẠT ĐƯỢC (TỰ ĐỘNG LẤY TỪ MẪU 06 HOẶC CHỈNH) */}
+                  <div className="space-y-3 p-4 bg-slate-50 border rounded-lg">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                      <Award className="h-4 w-4 text-amber-600" />
+                      II. Thành Tích Đạt Được Trong Năm Học (Tự động kế thừa từ Mẫu 06)
+                    </h4>
+                    <div className="space-y-3">
+                      <div>
+                        <Label className="text-xs font-medium">1. Kết quả thực hiện nhiệm vụ chính trị, chuyên môn, NCKH:</Label>
+                        <Textarea
+                          className="text-xs bg-white mt-1 min-h-[60px]"
+                          value={collectiveReport.tasksResult || reportKetQua2}
+                          onChange={(e) => setCollectiveReport({ ...collectiveReport, tasksResult: e.target.value })}
+                          placeholder="Nhập hoặc kế thừa từ Mục 2 Báo cáo công tác Mẫu 06..."
+                          disabled={isReadOnly}
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs font-medium">2. Những biện pháp hoặc nguyên nhân đạt được thành tích; phong trào thi đua:</Label>
+                        <Textarea
+                          className="text-xs bg-white mt-1 min-h-[50px]"
+                          value={collectiveReport.measuresAndCauses || reportPhuongHuong}
+                          onChange={(e) => setCollectiveReport({ ...collectiveReport, measuresAndCauses: e.target.value })}
+                          placeholder="Nêu biện pháp tổ chức phong trào thi đua..."
+                          disabled={isReadOnly}
+                        />
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                          <Label className="text-xs font-medium">3. Thực hiện chủ trương, chính sách Đảng, pháp luật:</Label>
+                          <Textarea
+                            className="text-xs bg-white mt-1 min-h-[50px]"
+                            value={collectiveReport.partyPolicyCompliance || reportKetQua1}
+                            onChange={(e) => setCollectiveReport({ ...collectiveReport, partyPolicyCompliance: e.target.value })}
+                            disabled={isReadOnly}
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-xs font-medium">4. Hoạt động của tổ chức Đảng, đoàn thể:</Label>
+                          <Textarea
+                            className="text-xs bg-white mt-1 min-h-[50px]"
+                            value={collectiveReport.partyAndUnionActivities || reportKetQua3}
+                            onChange={(e) => setCollectiveReport({ ...collectiveReport, partyAndUnionActivities: e.target.value })}
+                            disabled={isReadOnly}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* III. DANH HIỆU THI ĐUA VÀ HÌNH THỨC KHEN THƯỞNG ĐÃ ĐƯỢC NHẬN (LỊCH SỬ THI ĐUA) */}
+                  <div className="space-y-4 p-4 bg-indigo-50/40 border border-indigo-200 rounded-lg">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-indigo-900 flex items-center gap-2">
+                        <History className="h-4 w-4 text-indigo-600" />
+                        III. Danh Hiệu Thi Đua & Hình Thức Khen Thưởng Đã Được Nhận (Lịch Sử Thi Đua Đơn Vị)
+                      </h4>
+                      <Badge variant="outline" className="text-indigo-800 border-indigo-300 bg-white text-xs">
+                        Tự động điền vào Bảng III của Mẫu 04/05
+                      </Badge>
+                    </div>
+
+                    {/* Bảng 1: Danh hiệu thi đua */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-800">1. Danh hiệu thi đua các năm trước:</span>
+                        {!isReadOnly && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-xs bg-white hover:bg-slate-50 text-indigo-700 border-indigo-200"
+                            onClick={() => {
+                              setCollectiveReport({
+                                ...collectiveReport,
+                                emulationHistory: [
+                                  ...collectiveReport.emulationHistory,
+                                  { year: "2024 - 2025", title: "Tập thể Lao động xuất sắc", decisionInfo: "Quyết định số .../QĐ-ĐHCN ngày ... của Hiệu trưởng" },
+                                ],
+                              });
+                            }}
+                          >
+                            <Plus className="h-3 w-3 mr-1" /> Thêm năm thi đua
+                          </Button>
+                        )}
+                      </div>
+                      <div className="border rounded-md overflow-hidden bg-white">
+                        <table className="w-full text-xs">
+                          <thead className="bg-slate-100 text-slate-700 font-semibold border-b">
+                            <tr>
+                              <th className="py-2 px-3 text-center w-28">Năm học</th>
+                              <th className="py-2 px-3 text-left w-48">Danh hiệu thi đua</th>
+                              <th className="py-2 px-3 text-left">Số, ngày QĐ công nhận; cơ quan ban hành</th>
+                              {!isReadOnly && <th className="py-2 px-2 text-center w-12">Xóa</th>}
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y">
+                            {collectiveReport.emulationHistory.map((item, idx) => (
+                              <tr key={idx} className="hover:bg-slate-50">
+                                <td className="p-1.5 text-center">
+                                  <Input
+                                    className="h-7 text-xs text-center bg-white"
+                                    value={item.year}
+                                    onChange={(e) => {
+                                      const next = [...collectiveReport.emulationHistory];
+                                      next[idx].year = e.target.value;
+                                      setCollectiveReport({ ...collectiveReport, emulationHistory: next });
+                                    }}
+                                    disabled={isReadOnly}
+                                  />
+                                </td>
+                                <td className="p-1.5">
+                                  <Input
+                                    className="h-7 text-xs bg-white font-medium"
+                                    value={item.title}
+                                    onChange={(e) => {
+                                      const next = [...collectiveReport.emulationHistory];
+                                      next[idx].title = e.target.value;
+                                      setCollectiveReport({ ...collectiveReport, emulationHistory: next });
+                                    }}
+                                    disabled={isReadOnly}
+                                  />
+                                </td>
+                                <td className="p-1.5">
+                                  <Input
+                                    className="h-7 text-xs bg-white"
+                                    value={item.decisionInfo}
+                                    onChange={(e) => {
+                                      const next = [...collectiveReport.emulationHistory];
+                                      next[idx].decisionInfo = e.target.value;
+                                      setCollectiveReport({ ...collectiveReport, emulationHistory: next });
+                                    }}
+                                    disabled={isReadOnly}
+                                  />
+                                </td>
+                                {!isReadOnly && (
+                                  <td className="p-1.5 text-center">
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-7 w-7 p-0 text-red-500 hover:text-red-700 hover:bg-red-50"
+                                      onClick={() => {
+                                        const next = collectiveReport.emulationHistory.filter((_, i) => i !== idx);
+                                        setCollectiveReport({ ...collectiveReport, emulationHistory: next });
+                                      }}
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </td>
+                                )}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    {/* Bảng 2: Hình thức khen thưởng */}
+                    <div className="space-y-2 pt-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-800">2. Hình thức khen thưởng các năm trước:</span>
+                        {!isReadOnly && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-xs bg-white hover:bg-slate-50 text-indigo-700 border-indigo-200"
+                            onClick={() => {
+                              setCollectiveReport({
+                                ...collectiveReport,
+                                awardHistory: [
+                                  ...collectiveReport.awardHistory,
+                                  { year: "2024 - 2025", awardForm: "Giấy khen của Hiệu trưởng", decisionInfo: "Quyết định số .../QĐ-ĐHCN ngày ... của Hiệu trưởng" },
+                                ],
+                              });
+                            }}
+                          >
+                            <Plus className="h-3 w-3 mr-1" /> Thêm năm khen thưởng
+                          </Button>
+                        )}
+                      </div>
+                      <div className="border rounded-md overflow-hidden bg-white">
+                        <table className="w-full text-xs">
+                          <thead className="bg-slate-100 text-slate-700 font-semibold border-b">
+                            <tr>
+                              <th className="py-2 px-3 text-center w-28">Năm học</th>
+                              <th className="py-2 px-3 text-left w-48">Hình thức khen thưởng</th>
+                              <th className="py-2 px-3 text-left">Số, ngày QĐ khen thưởng; cơ quan ban hành</th>
+                              {!isReadOnly && <th className="py-2 px-2 text-center w-12">Xóa</th>}
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y">
+                            {collectiveReport.awardHistory.map((item, idx) => (
+                              <tr key={idx} className="hover:bg-slate-50">
+                                <td className="p-1.5 text-center">
+                                  <Input
+                                    className="h-7 text-xs text-center bg-white"
+                                    value={item.year}
+                                    onChange={(e) => {
+                                      const next = [...collectiveReport.awardHistory];
+                                      next[idx].year = e.target.value;
+                                      setCollectiveReport({ ...collectiveReport, awardHistory: next });
+                                    }}
+                                    disabled={isReadOnly}
+                                  />
+                                </td>
+                                <td className="p-1.5">
+                                  <Input
+                                    className="h-7 text-xs bg-white font-medium"
+                                    value={item.awardForm}
+                                    onChange={(e) => {
+                                      const next = [...collectiveReport.awardHistory];
+                                      next[idx].awardForm = e.target.value;
+                                      setCollectiveReport({ ...collectiveReport, awardHistory: next });
+                                    }}
+                                    disabled={isReadOnly}
+                                  />
+                                </td>
+                                <td className="p-1.5">
+                                  <Input
+                                    className="h-7 text-xs bg-white"
+                                    value={item.decisionInfo}
+                                    onChange={(e) => {
+                                      const next = [...collectiveReport.awardHistory];
+                                      next[idx].decisionInfo = e.target.value;
+                                      setCollectiveReport({ ...collectiveReport, awardHistory: next });
+                                    }}
+                                    disabled={isReadOnly}
+                                  />
+                                </td>
+                                {!isReadOnly && (
+                                  <td className="p-1.5 text-center">
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-7 w-7 p-0 text-red-500 hover:text-red-700 hover:bg-red-50"
+                                      onClick={() => {
+                                        const next = collectiveReport.awardHistory.filter((_, i) => i !== idx);
+                                        setCollectiveReport({ ...collectiveReport, awardHistory: next });
+                                      }}
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </td>
+                                )}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              )}
+            </Card>
+          )}
+            </CardContent>
+          </Card>
+
           {/* 2. Bảng tổng hợp cá nhân Mẫu 03 */}
           <Card>
             <CardHeader>
@@ -1628,16 +2160,16 @@ export default function UnitEvaluationProposalMasterPage() {
             </CardContent>
           </Card>
 
-          {/* 3. Tờ trình & Bộ 3 File Minh Chứng Scan */}
+          {/* 3. Tờ trình & Bộ 5 File Scan Minh Chứng Cấp Đơn Vị Gửi Cấp Trường */}
           <Card>
             <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
                 <CardTitle className="text-base flex items-center gap-2">
                   <FileText className="h-5 w-5 text-primary" />
-                  3. Tờ Trình & Đính Kèm Bộ 3 File Scan Minh Chứng Cấp Đơn Vị (*)
+                  3. Tờ Trình & Đính Kèm Bộ 5 File Scan Minh Chứng Cấp Đơn Vị Nộp Cấp Trường (*)
                 </CardTitle>
                 <CardDescription>
-                  Quy trình yêu cầu 3 tài liệu scan hoàn chỉnh có đầy đủ chữ ký và dấu mộc của đơn vị trước khi gửi Hội đồng cấp Trường.
+                  Quy trình yêu cầu đầy đủ bộ 5 tài liệu hoàn chỉnh có chữ ký và dấu mộc của đơn vị trước khi gửi Hội đồng Thi đua - Khen thưởng cấp Trường.
                 </CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -1647,7 +2179,7 @@ export default function UnitEvaluationProposalMasterPage() {
                   className="px-2.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-200 rounded text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 transition-colors shadow-xs"
                 >
                   <Download className="h-3.5 w-3.5 text-slate-500" />
-                  Tải Mẫu Tờ Trình Trắng (Word)
+                  Tải Mẫu Tờ Trình Trắng
                 </a>
                 <Button
                   size="sm"
@@ -1684,11 +2216,41 @@ export default function UnitEvaluationProposalMasterPage() {
                 </div>
               </div>
 
-              {/* 3 Minh Chứng Tách Biệt Rõ Ràng */}
+              {/* Bộ 5 Minh Chứng Tách Biệt Rõ Ràng */}
               <div className="space-y-4">
+                {/* File 1: Báo cáo thành tích tập thể */}
+                <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div className="flex items-center gap-2 text-slate-800 font-semibold text-sm">
+                      <span className="flex items-center justify-center h-6 w-6 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold">1</span>
+                      Báo cáo thành tích tập thể ({unitTitleProposed === "TITLE_LDXS_TT" ? "Mẫu 05 - LĐXS" : "Mẫu 04 - LĐTT"})
+                    </div>
+                    {unitTitleProposed !== "NONE" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={handleExportCollectiveReportWithData}
+                        className="h-7 text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200"
+                      >
+                        <Sparkles className="h-3 w-3 mr-1" />
+                        Xuất Báo Cáo Điền Sẵn (Word)
+                      </Button>
+                    )}
+                  </div>
+                  <AttachmentUploader
+                    label={`Bản scan Báo cáo thành tích tập thể (${unitTitleProposed === "TITLE_LDXS_TT" ? "Mẫu 05" : "Mẫu 04"} có chữ ký xác nhận của Trưởng đơn vị) (*)`}
+                    value={scannedCollectiveReportUrl}
+                    onChange={setScannedCollectiveReportUrl}
+                    disabled={isReadOnly}
+                    placeholder="https://storage.iuh.edu.vn/dossiers/2026-2027/bao_cao_thanh_tich_tap_the.pdf"
+                    helpText="Báo cáo thành tích của tập thể đơn vị đề xuất danh hiệu thi đua (đã tự động tích hợp chuỗi lịch sử thi đua các năm)."
+                  />
+                </div>
+
+                {/* File 2: Tờ trình */}
                 <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
                   <div className="flex items-center gap-2 text-slate-800 font-semibold text-sm">
-                    <span className="flex items-center justify-center h-6 w-6 rounded-full bg-blue-100 text-blue-700 text-xs font-bold">1</span>
+                    <span className="flex items-center justify-center h-6 w-6 rounded-full bg-blue-100 text-blue-700 text-xs font-bold">2</span>
                     Tờ trình đề nghị thi đua khen thưởng của đơn vị (Mẫu 01 Tờ trình)
                   </div>
                   <AttachmentUploader
@@ -1702,35 +2264,63 @@ export default function UnitEvaluationProposalMasterPage() {
                   />
                 </div>
 
+                {/* File 3: Biên bản họp đánh giá cá nhân viên chức (Mẫu 05) */}
                 <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
                   <div className="flex items-center gap-2 text-slate-800 font-semibold text-sm">
-                    <span className="flex items-center justify-center h-6 w-6 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold">2</span>
-                    Biên bản họp đánh giá xếp loại đơn vị (Mẫu 08)
+                    <span className="flex items-center justify-center h-6 w-6 rounded-full bg-cyan-100 text-cyan-700 text-xs font-bold">3</span>
+                    Biên bản cuộc họp đánh giá, xếp loại cá nhân viên chức, người lao động (Mẫu 05)
                   </div>
                   <AttachmentUploader
-                    label="Bản scan Biên bản họp đánh giá xếp loại đơn vị (Mẫu 08) (*)"
-                    value={scannedQualityMinutesUrl}
-                    onChange={setScannedQualityMinutesUrl}
+                    label="Bản scan Biên bản cuộc họp đánh giá viên chức (Mẫu 05 có chữ ký Chủ trì & Thư ký) (*)"
+                    value={scannedIndividualMinutesUrl}
+                    onChange={setScannedIndividualMinutesUrl}
                     disabled={isReadOnly}
-                    required
-                    placeholder="https://storage.iuh.edu.vn/dossiers/2026-2027/bien_ban_danh_gia_don_vi_mau08.pdf"
-                    helpText="Biên bản cuộc họp đánh giá, xếp loại chất lượng tập thể đơn vị đã ký xác nhận (đồng bộ với Bước 2)."
+                    placeholder="https://storage.iuh.edu.vn/dossiers/2026-2027/bien_ban_danh_gia_vien_chuc_mau05.pdf"
+                    helpText="Biên bản cuộc họp đóng góp ý kiến và nhận xét phân loại từng cá nhân viên chức, người lao động thuộc đơn vị."
                   />
                 </div>
 
+                {/* File 4: Biên bản họp tập thể & bình xét thi đua (Mẫu 08 & Mẫu 02) */}
+                <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-3">
+                  <div className="flex items-center gap-2 text-slate-800 font-semibold text-sm">
+                    <span className="flex items-center justify-center h-6 w-6 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold">4</span>
+                    Biên bản cuộc họp đánh giá xếp loại đơn vị (Mẫu 08) & Biên bản bình xét thi đua (Mẫu 02)
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <AttachmentUploader
+                      label="Bản scan Biên bản họp đánh giá đơn vị (Mẫu 08) (*)"
+                      value={scannedQualityMinutesUrl}
+                      onChange={setScannedQualityMinutesUrl}
+                      disabled={isReadOnly}
+                      required
+                      placeholder="https://storage.iuh.edu.vn/dossiers/2026-2027/bien_ban_danh_gia_don_vi_mau08.pdf"
+                      helpText="Biên bản họp đánh giá, xếp loại chất lượng tập thể đơn vị đã ký xác nhận."
+                    />
+                    <AttachmentUploader
+                      label="Bản scan Biên bản họp bình xét thi đua (Mẫu 02) (*)"
+                      value={scannedMinutesUrl}
+                      onChange={setScannedMinutesUrl}
+                      disabled={isReadOnly}
+                      required
+                      placeholder="https://storage.iuh.edu.vn/dossiers/2026-2027/bien_ban_binh_xet_thi_dua_mau02.pdf"
+                      helpText="Biên bản cuộc họp bình xét danh hiệu thi đua, ghi nhận đầy đủ tỷ lệ phiếu bầu."
+                    />
+                  </div>
+                </div>
+
+                {/* File 5: Bảng tổng hợp danh sách đề nghị khen thưởng (Mẫu 03) */}
                 <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
                   <div className="flex items-center gap-2 text-slate-800 font-semibold text-sm">
-                    <span className="flex items-center justify-center h-6 w-6 rounded-full bg-purple-100 text-purple-700 text-xs font-bold">3</span>
-                    Biên bản cuộc họp bình xét thi đua khen thưởng của đơn vị (Mẫu 02)
+                    <span className="flex items-center justify-center h-6 w-6 rounded-full bg-purple-100 text-purple-700 text-xs font-bold">5</span>
+                    Bảng tổng hợp danh sách đề nghị khen thưởng của đơn vị (Mẫu 03)
                   </div>
                   <AttachmentUploader
-                    label="Bản scan Biên bản cuộc họp bình xét thi đua (Mẫu 02) (*)"
-                    value={scannedMinutesUrl}
-                    onChange={setScannedMinutesUrl}
+                    label="Bản scan / File Bảng tổng hợp danh sách đề nghị khen thưởng (Mẫu 03) (*)"
+                    value={scannedSummaryListUrl}
+                    onChange={setScannedSummaryListUrl}
                     disabled={isReadOnly}
-                    required
-                    placeholder="https://storage.iuh.edu.vn/dossiers/2026-2027/bien_ban_binh_xet_thi_dua_mau02.pdf"
-                    helpText="Biên bản cuộc họp bình xét danh hiệu thi đua, ghi nhận đầy đủ kết quả bỏ phiếu tín nhiệm của viên chức."
+                    placeholder="https://storage.iuh.edu.vn/dossiers/2026-2027/tong_hop_danh_sach_khen_thuong_mau03.xlsx"
+                    helpText="Bảng tổng hợp danh sách tập thể và toàn bộ cá nhân đủ điều kiện đề nghị tặng danh hiệu thi đua và hình thức khen thưởng."
                   />
                 </div>
               </div>
