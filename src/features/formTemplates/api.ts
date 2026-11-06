@@ -35,8 +35,7 @@ export const formTemplateApi = {
     if (targetAudience) formData.append("targetAudience", targetAudience);
     return apiClient.post<ApiFormTemplateUploadResponse>(
       "/api/form-templates/upload",
-      formData,
-      { headers: { "Content-Type": "multipart/form-data" } }
+      formData
     );
   },
 
@@ -175,10 +174,16 @@ export const formTemplateApi = {
     formData.append("file", file, file instanceof File ? file.name : "signature.png");
     return apiClient.post<ApiResponse<{ fileKey: string; url: string }>>(
       "/api/form-templates/upload-image",
-      formData,
-      {
-        headers: { "Content-Type": "multipart/form-data" },
-      }
+      formData
+    );
+  },
+
+  uploadFile: (file: File) => {
+    const formData = new FormData();
+    formData.append("file", file, file.name);
+    return apiClient.post<ApiResponse<{ fileName: string; fileKey: string; fileUrl: string }>>(
+      "/api/form-templates/upload-file",
+      formData
     );
   },
 };

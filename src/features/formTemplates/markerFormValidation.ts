@@ -1,0 +1,57 @@
+import { z } from "zod";
+import type { FieldSchema } from "@/services/formTemplate.types";
+
+export type MarkerFormValues = Record<string, unknown>;
+export interface ValueIssue { path: (string | number)[]; message: string }
+export const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
+const empty = (value: unknown) => value == null || value === "" || Array.isArray(value) && value.length === 0;
+export function valueIssues(fields: FieldSchema[], values: MarkerFormValues, prefix: (string | number)[] = []): ValueIssue[] {
+  const issues: ValueIssue[] = [];
+  for (const field of fields) {
+    const value = values[field.name]; const path = [...prefix, field.name];
+    const fail = (message: string) => issues.push({ path, message: `${field.label}: ${message}` });
+    if (field.required && (empty(value) || field.type === "checkbox" && !field.options && value !== true)) { fail("bắt buộc nhập"); continue; }
+    if (empty(value)) continue;
+    if (field.type === "table") {
+      if (!Array.isArray(value) || value.some(row => !isRecord(row))) fail("bảng không hợp lệ");
+      else value.forEach((row, index) => issues.push(...valueIssues(field.columns ?? [], row as MarkerFormValues, [...path, index])));
+      continue;
+    }
+    if (field.type === "checkbox") {
+      if (field.options ? !Array.isArray(value) || value.some(v => !field.options!.includes(String(v))) : typeof value !== "boolean") fail("lựa chọn không hợp lệ");
+      continue;
+    }
+    if (field.type === "file") { if (!isRecord(value) || typeof value.fileKey !== "string" || typeof value.fileName !== "string") fail("tệp đính kèm không hợp lệ"); continue; }
+    if (field.type === "signature" || field.type === "image") { if (typeof value !== "string" || !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(value)) fail("cần ảnh PNG/JPEG hợp lệ"); continue; }
+    const text = String(value);
+    if (field.type === "number" || field.type === "currency") {
+      if (!/^-?\d+(\.\d+)?$/.test(text) || !Number.isFinite(Number(text))) fail("số không hợp lệ");
+    } else if (field.type === "date") {
+      const parsed = new Date(text + "T00:00:00Z");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0,10) !== text) fail("ngày không hợp lệ");
+    } else if (field.type === "idNumber" && !/^(\d{9}|\d{12})$/.test(text)) fail("cần 9 hoặc 12 chữ số");
+    else if (field.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) fail("email không hợp lệ");
+    else if (field.type === "tel" && !/^[+\d ()-]{7,20}$/.test(text)) fail("điện thoại không hợp lệ");
+    else if ((field.type === "select" || field.type === "radio") && !field.options?.includes(text)) fail("lựa chọn không có trong danh sách");
+    if (field.pattern) {
+      try { if (!new RegExp(field.pattern).test(text)) fail("không đúng mẫu quy định"); }
+      catch { fail("cấu hình mẫu kiểm tra không hợp lệ"); }
+    }
+  }
+  return issues;
+}
+export function markerFormSchema(fields: FieldSchema[]) {
+  return z.record(z.string(), z.unknown()).superRefine((values, context) => {
+    for (const issue of valueIssues(fields, values)) context.addIssue({ code: "custom", ...issue });
+  }).transform(values => normalizeValues(fields, values));
+}
+export function normalizeValues(fields: FieldSchema[], values: MarkerFormValues): MarkerFormValues {
+  return Object.fromEntries(fields.map(field => {
+    const value = values[field.name];
+    if (field.type === "table") return [field.name, Array.isArray(value) ? value.filter(isRecord).map(row => normalizeValues(field.columns ?? [], row)) : []];
+    if (field.type === "checkbox" && !field.options) return [field.name, value === true];
+    if (field.type === "number" && !empty(value)) return [field.name, Number(value)];
+    if (field.type === "currency" && !empty(value)) return [field.name, String(value).trim()];
+    return [field.name, value ?? ""];
+  }));
+}

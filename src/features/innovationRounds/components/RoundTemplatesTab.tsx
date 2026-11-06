@@ -55,7 +55,6 @@ import { useInnovationRounds } from "../hooks/useInnovationRounds";
 import {
   useFormTemplates,
   useDeleteTemplate,
-  useUploadTemplate,
   useLibraryTemplates,
   useToggleLibraryTemplate,
   useCloneTemplateToRound,
@@ -312,7 +311,6 @@ export function RoundTemplatesTab({
   } = useLibraryTemplates();
 
   const { mutate: deleteTemplate } = useDeleteTemplate();
-  const { mutate: uploadTemplate, isPending: isUploading } = useUploadTemplate();
   const { mutate: toggleLibrary } = useToggleLibraryTemplate();
   const { mutate: cloneTemplateToRound, isPending: isCloning } = useCloneTemplateToRound();
   const { mutate: cloneTemplate, isPending: isDuplicating } = useCloneTemplate();
@@ -436,35 +434,14 @@ export function RoundTemplatesTab({
       return;
     }
 
-    uploadTemplate(
-      {
+    navigate("/templates/new", { state: {
         innovationRoundId: isTargetRound ? selectedRoundId : undefined,
         name: finalName,
         file: uploadFile,
         templateType: selectedTemplateType,
         targetAudience: finalAudience,
-      },
-      {
-        onSuccess: (res) => {
-          toast.success(
-            isTargetRound
-              ? `Tải biểu mẫu lên đợt "${activeRound?.name}" thành công!`
-              : "Đã tải biểu mẫu mới vào Thư viện mẫu hệ thống!"
-          );
-          setShowUploadModal(false);
-          setUploadFile(null);
-          setCustomTemplateName("");
-          refetchRoundTemplates();
-          refetchLibrary();
-          if (res?.data?.result?.id) {
-            navigate(`/templates/${res.data.result.id}/visual-editor`);
-          }
-        },
-        onError: (err: any) => {
-          toast.error(err.response?.data?.message || "Tải lên biểu mẫu thất bại");
-        },
-      }
-    );
+      } });
+    setShowUploadModal(false);
   };
 
   // Handle clone a template into current round
@@ -2116,15 +2093,10 @@ export function RoundTemplatesTab({
             <Button
               size="sm"
               onClick={handleUploadSubmit}
-              disabled={isUploading}
               className="bg-[#21409A] hover:bg-[#21409A]/90 text-white font-medium text-xs whitespace-nowrap shrink-0"
             >
-              {isUploading ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin shrink-0" />
-              ) : (
-                <Upload className="mr-2 h-4 w-4 shrink-0" />
-              )}
-              Tải lên & Mở Trình cấu hình biến
+              <Upload className="mr-2 h-4 w-4 shrink-0" />
+              Quét & Cấu hình biến
             </Button>
           </DialogFooter>
         </DialogContent>

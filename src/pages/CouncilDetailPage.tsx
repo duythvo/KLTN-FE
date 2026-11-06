@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   Award,
@@ -55,6 +55,8 @@ import {
   useRemoveCouncilMember,
 } from "@/features/councils/hooks/useCouncils";
 import { ScoreDialog } from "@/features/councils/components/ScoreDialog";
+import { SearchableSelect } from "@/components/ui/searchable-select";
+import { useInnovationOperationWindow } from "@/features/innovationRounds/hooks/useInnovationOperationWindow";
 import { useUsers } from "@/features/users/hooks/useUsers";
 import { councilApi } from "@/features/councils/api";
 import { format } from "date-fns";
@@ -74,6 +76,9 @@ export default function CouncilDetailPage() {
 
   // Council queries
   const { data: council, isLoading, isError, refetch: refetchCouncil } = useCouncil(id);
+  const { data: operationWindow } = useInnovationOperationWindow(council?.roundId);
+  const scoringAllowed = !!operationWindow && (council?.reviewCouncilLevel === "KHOA"
+    ? operationWindow.khoaScoringAllowed : operationWindow.truongScoringAllowed);
   const {
     data: innovationsData,
     isLoading: isInnovationsLoading,
@@ -110,7 +115,16 @@ export default function CouncilDetailPage() {
   }>({ open: false, innovationId: "", innovationName: "", loading: false, scores: [] });
 
   // Users for adding members
-  const { users = [] } = useUsers({ page: 0, size: 100 });
+  const { users = [], isLoading: isLoadingUsers } = useUsers({ page: 0, size: 200 });
+
+  const userOptions = useMemo(() => {
+    return (users || []).map((u) => ({
+      value: u.id,
+      label: u.fullName || u.email || u.personalId || "Chưa đặt tên",
+      sublabel: [u.personalId, u.email, u.departmentName].filter(Boolean).join(" • "),
+      badge: u.departmentName || undefined,
+    }));
+  }, [users]);
 
   if (isLoading) {
     return (
@@ -672,9 +686,11 @@ export default function CouncilDetailPage() {
                                 <Eye className="mr-1 h-3.5 w-3.5" />
                                 Xem
                               </Button>
-                              {!isCompleted && isCouncilMember(user) && (
+                              {!isCompleted && council.status !== "CANCELLED" && isCouncilMember(user) && (
                                 <Button
                                   size="sm"
+                                  disabled={!scoringAllowed}
+                                  title={scoringAllowed ? "Chấm điểm sáng kiến" : "Chưa đến hoặc đã hết giai đoạn chấm điểm của cấp hội đồng"}
                                   onClick={() =>
                                     setScoreModalState({
                                       open: true,
@@ -922,18 +938,16 @@ export default function CouncilDetailPage() {
           <div className="space-y-4 pt-2">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">Chọn giảng viên / nhân sự</Label>
-              <Select value={selectedUserId} onValueChange={setSelectedUserId}>
-                <SelectTrigger className="text-xs">
-                  <SelectValue placeholder="Chọn nhân sự" />
-                </SelectTrigger>
-                <SelectContent>
-                  {users.map((u) => (
-                    <SelectItem key={u.id} value={u.id} className="text-xs">
-                      {u.fullName} ({u.email || u.personalId})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <SearchableSelect
+                value={selectedUserId}
+                onChange={setSelectedUserId}
+                options={userOptions}
+                placeholder="-- Tìm và chọn nhân sự --"
+                searchPlaceholder="Tìm theo họ tên, email, mã số..."
+                emptyMessage="Không tìm thấy nhân sự phù hợp"
+                clearable={true}
+                isLoading={isLoadingUsers}
+              />
             </div>
 
             <div className="space-y-1.5">
@@ -1003,6 +1017,8 @@ export default function CouncilDetailPage() {
         open={scoreModalState.open}
         onOpenChange={(open) => setScoreModalState((prev) => ({ ...prev, open }))}
         councilId={id}
+        roundId={council.roundId}
+        reviewCouncilLevel={council.reviewCouncilLevel}
         innovationId={scoreModalState.innovationId}
         innovationName={scoreModalState.innovationName}
         onSuccess={() => {

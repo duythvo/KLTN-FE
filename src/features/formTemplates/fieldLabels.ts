@@ -1,0 +1,2 @@
+import type { MarkerFieldType } from "@/services/formTemplate.types";
+export const TYPE_LABELS: Record<MarkerFieldType, string> = { text: "Văn bản", textarea: "Văn bản nhiều dòng", date: "Ngày", number: "Số", currency: "Tiền tệ", tel: "Điện thoại", email: "Email", idNumber: "CCCD/CMND", select: "Danh sách chọn", radio: "Chọn một", checkbox: "Đánh dấu", signature: "Chữ ký", table: "Bảng", image: "Hình ảnh", file: "Tệp đính kèm" };

@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
-import { Upload, X, FileText, Loader2, Info } from "lucide-react";
-import { useUploadTemplate } from "../hooks/useFormTemplates";
+import { Upload, X, FileText, Info } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,12 +19,11 @@ export function TemplateUploadDialog({
   innovationRoundId,
   isOpen,
   onClose,
-  onSuccess,
 }: TemplateUploadDialogProps) {
   const [name, setName] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { mutate: upload, isPending } = useUploadTemplate();
+  const navigate = useNavigate();
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0];
@@ -51,21 +50,8 @@ export function TemplateUploadDialog({
       return;
     }
 
-    upload(
-      { innovationRoundId, name, file },
-      {
-        onSuccess: (res) => {
-          toast.success("Tải template thành công. Vui lòng cấu hình các trường.");
-          onSuccess(res.data.result);
-          // reset
-          setName("");
-          setFile(null);
-        },
-        onError: () => {
-          toast.error("Lỗi khi tải template lên");
-        },
-      }
-    );
+    navigate("/templates/new", { state: { innovationRoundId, name, file } });
+    onClose();
   };
 
   return (
@@ -169,10 +155,9 @@ export function TemplateUploadDialog({
           </Button>
           <Button 
             onClick={handleUpload} 
-            disabled={isPending || !name || !file}
+            disabled={!name || !file}
             className="bg-[#21409A] text-white hover:bg-[#21409A]/90"
           >
-            {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Tải lên và Quét
           </Button>
         </div>

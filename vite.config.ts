@@ -5,6 +5,7 @@ import path from 'path'
 
 // https://vite.dev/config/
 export default defineConfig({
+  server: { watch: { ignored: ['**/artifacts/**'] } },
   plugins: [
     react(),
     tailwindcss(),

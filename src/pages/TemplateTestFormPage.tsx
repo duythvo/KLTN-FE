@@ -21,6 +21,7 @@ import {
   Check,
   FileSpreadsheet,
   Upload,
+  Paperclip,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -55,9 +56,12 @@ interface WideTableSectionProps {
   tableGroup: FormTableGroup;
   rows: Record<string, string>[];
   onChange: (newRows: Record<string, string>[]) => void;
+  normalFields?: TemplateFieldResponse[];
+  formData?: Record<string, string>;
+  onScalarImport?: (scalarData: Record<string, string>) => void;
 }
 
-function WideTableSection({ tableGroup, rows, onChange }: WideTableSectionProps) {
+function WideTableSection({ tableGroup, rows, onChange, normalFields, formData, onScalarImport }: WideTableSectionProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const columns = tableGroup.columns;
 
@@ -96,6 +100,20 @@ function WideTableSection({ tableGroup, rows, onChange }: WideTableSectionProps)
   // Export template Excel file for user to fill
   const handleDownloadExcelTemplate = () => {
     try {
+      const wb = XLSX.utils.book_new();
+
+      // If normalFields exist, add Thong_Tin_Chung sheet so scalar fields (like khoa_vien) are also exported!
+      if (normalFields && normalFields.length > 0) {
+        const scalarCols = normalFields.filter((f) => f.dataType !== "IMAGE");
+        const sHeaders = scalarCols.map((c) => `${c.label || c.fieldKey} [${c.fieldKey}]`);
+        const sRow = scalarCols.map((c) => formData?.[c.fieldKey] || `Dữ liệu mẫu cho ${c.label || c.fieldKey}`);
+        const wsScalar = XLSX.utils.aoa_to_sheet([sHeaders, sRow]);
+        wsScalar["!cols"] = scalarCols.map((c) => ({
+          wch: Math.max((c.label || "").length + c.fieldKey.length + 8, 26),
+        }));
+        XLSX.utils.book_append_sheet(wb, wsScalar, "Thong_Tin_Chung");
+      }
+
       const headers = columns.map((c) => `${c.label} [${c.key}]`);
       const sample1 = columns.map((c) => {
         if (c.dataType === "NUMBER") return "1000";
@@ -114,7 +132,6 @@ function WideTableSection({ tableGroup, rows, onChange }: WideTableSectionProps)
         wch: Math.max(c.label.length + c.key.length + 8, 24),
       }));
 
-      const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, `Bang_${tableGroup.userTableNumber}`);
 
       const fileName = `Mau_Nhap_Excel_Bang_${tableGroup.userTableNumber}.xlsx`;
@@ -135,8 +152,48 @@ function WideTableSection({ tableGroup, rows, onChange }: WideTableSectionProps)
       try {
         const data = new Uint8Array(evt.target?.result as ArrayBuffer);
         const workbook = XLSX.read(data, { type: "array" });
-        const firstSheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[firstSheetName];
+        // 1. If Thong_Tin_Chung sheet exists, import scalar fields
+        if (onScalarImport && normalFields && normalFields.length > 0) {
+          const generalSheet = workbook.SheetNames.find(
+            (s) => s.toLowerCase().includes("thong_tin") || s.toLowerCase().includes("chung")
+          );
+          if (generalSheet && workbook.Sheets[generalSheet]) {
+            const sJson: any[][] = XLSX.utils.sheet_to_json(workbook.Sheets[generalSheet], { header: 1 });
+            if (sJson && sJson.length >= 2) {
+              const sHeaders: any[] = sJson[0] || [];
+              const sRow: any[] = sJson[1] || [];
+              const scalarData: Record<string, string> = {};
+              normalFields.forEach((f) => {
+                const k = f.fieldKey.toLowerCase().trim();
+                const l = (f.label || "").toLowerCase().trim();
+                const hIdx = sHeaders.findIndex((h) => {
+                  const s = String(h || "").toLowerCase().trim();
+                  return s.includes(`[${k}]`) || s === k || s === l;
+                });
+                if (hIdx >= 0 && hIdx < sRow.length && sRow[hIdx] != null && String(sRow[hIdx]).trim() !== "") {
+                  scalarData[f.fieldKey] = String(sRow[hIdx]).trim();
+                }
+              });
+              if (Object.keys(scalarData).length > 0) {
+                onScalarImport(scalarData);
+              }
+            }
+          }
+        }
+
+        // 2. Locate table sheet
+        const tableSheetName =
+          workbook.SheetNames.find(
+            (name) =>
+              name.toLowerCase().includes(`bang_${tableGroup.userTableNumber}`) ||
+              name.toLowerCase().includes(`bang ${tableGroup.userTableNumber}`) ||
+              name.toLowerCase().includes(`table_${tableGroup.userTableNumber}`)
+          ) ||
+          (workbook.SheetNames.length > 1 && workbook.SheetNames[0].toLowerCase().includes("thong_tin")
+            ? workbook.SheetNames[1]
+            : workbook.SheetNames[0]);
+
+        const worksheet = workbook.Sheets[tableSheetName];
         const rawJson: any[][] = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
 
         if (!rawJson || rawJson.length < 2) {
@@ -146,6 +203,26 @@ function WideTableSection({ tableGroup, rows, onChange }: WideTableSectionProps)
 
         const excelHeaders: any[] = rawJson[0] || [];
         const dataRows = rawJson.slice(1);
+
+        // Also check if any header in this sheet matches a scalar field
+        if (onScalarImport && normalFields && normalFields.length > 0 && dataRows.length > 0) {
+          const firstRow = dataRows[0];
+          const scalarData: Record<string, string> = {};
+          normalFields.forEach((f) => {
+            const k = f.fieldKey.toLowerCase().trim();
+            const l = (f.label || "").toLowerCase().trim();
+            const hIdx = excelHeaders.findIndex((h) => {
+              const s = String(h || "").toLowerCase().trim();
+              return s.includes(`[${k}]`) || s === k || s === l;
+            });
+            if (hIdx >= 0 && hIdx < firstRow.length && firstRow[hIdx] != null && String(firstRow[hIdx]).trim() !== "") {
+              scalarData[f.fieldKey] = String(firstRow[hIdx]).trim();
+            }
+          });
+          if (Object.keys(scalarData).length > 0) {
+            onScalarImport(scalarData);
+          }
+        }
 
         // Map column indices by matching label or key, otherwise positional fallback
         const colMapping: number[] = columns.map((col, cIdx) => {
@@ -392,6 +469,22 @@ export default function TemplateTestFormPage() {
           if (cfg.isLayoutTable === true || cfg.isScalar === true) isLayoutField = true;
         } catch {}
       }
+      // Table 0 (administrative header / letterhead) or signature tables are ALWAYS layout tables for scalar variables
+      if (field.tableIndex === 0) {
+        isLayoutField = true;
+      }
+      const fLabel = (field.label || "").toLowerCase();
+      const fKey = (field.fieldKey || "").toLowerCase();
+      if (
+        fLabel.includes("người báo cáo") || fLabel.includes("trưởng đơn vị") ||
+        fLabel.includes("hiệu trưởng") || fLabel.includes("ban giám hiệu") ||
+        fLabel.includes("thủ trưởng") || fLabel.includes("chủ tịch") ||
+        fLabel.includes("khoa/viện") || fLabel.includes("nơi nhận") ||
+        fKey.includes("truong_don_vi") || fKey.includes("nguoi_bao_cao") ||
+        fKey.includes("hieu_truong") || fKey.includes("khoa_vien")
+      ) {
+        isLayoutField = true;
+      }
       if (isLayoutField) {
         normal.push(field);
         return;
@@ -463,13 +556,17 @@ export default function TemplateTestFormPage() {
       runFields.forEach((f: TemplateFieldResponse) => {
         const key = f.fieldKey.toLowerCase();
         if (key.includes("ten") || key.includes("name") || key.includes("tac_gia") || key.includes("giang_vien")) {
-          if (user?.fullName) initial[f.fieldKey] = user.fullName;
-        } else if (key.includes("email") && user?.email) {
-          initial[f.fieldKey] = user.email;
-        } else if ((key.includes("khoa") || key.includes("don_vi")) && user?.departmentName) {
-          initial[f.fieldKey] = user.departmentName;
-        } else if ((key.includes("sdt") || key.includes("dien_thoai")) && user?.phoneNumber) {
-          initial[f.fieldKey] = user.phoneNumber;
+          initial[f.fieldKey] = user?.fullName || "TS. Nguyễn Văn Toàn Quyền";
+        } else if (key.includes("email")) {
+          initial[f.fieldKey] = user?.email || "user@iuh.edu.vn";
+        } else if (key.includes("khoa") || key.includes("don_vi")) {
+          initial[f.fieldKey] = user?.departmentName || "Khoa Công nghệ Thông tin";
+        } else if (key.includes("kinh_gui")) {
+          initial[f.fieldKey] = "Hội đồng Sáng kiến Trường Đại học Công nghiệp TP.HCM";
+        } else if (key.includes("sang_kien") || key.includes("de_tai")) {
+          initial[f.fieldKey] = "Ứng dụng chuyển đổi số và tự động hóa trong quản lý đề tài nghiên cứu khoa học cấp trường";
+        } else if (key.includes("sdt") || key.includes("dien_thoai")) {
+          initial[f.fieldKey] = user?.phoneNumber || "0912345678";
         } else if ((key.includes("ma_so") || key.includes("personal_id")) && user?.personalId) {
           initial[f.fieldKey] = user.personalId;
         } else if (f.dataType === "IMAGE") {
@@ -501,6 +598,173 @@ export default function TemplateTestFormPage() {
       }
     }
   }, [runFields, user]);
+
+  // Full-form Excel Export (General Information sheet + all Table sheets)
+  const handleExportFullExcel = () => {
+    try {
+      const wb = XLSX.utils.book_new();
+
+      // 1. Sheet Thông Tin Chung
+      if (normalFields.length > 0) {
+        const scalarCols = normalFields.filter((f) => f.dataType !== "IMAGE");
+        const sHeaders = scalarCols.map((f) => `${f.label || f.fieldKey} [${f.fieldKey}]`);
+        const sRow = scalarCols.map((f) => formData[f.fieldKey] || `Dữ liệu mẫu cho ${f.label || f.fieldKey}`);
+        const wsScalar = XLSX.utils.aoa_to_sheet([sHeaders, sRow]);
+        wsScalar["!cols"] = scalarCols.map((c) => ({
+          wch: Math.max((c.label || "").length + c.fieldKey.length + 8, 26),
+        }));
+        XLSX.utils.book_append_sheet(wb, wsScalar, "Thong_Tin_Chung");
+      }
+
+      // 2. Sheets for each table
+      tableGroups.forEach((tg) => {
+        const rows = tableRowsMap[tg.tableIndex] || [
+          tg.columns.reduce<Record<string, string>>((acc, col) => ({ ...acc, [col.key]: "" }), {}),
+        ];
+        const headers = tg.columns.map((c) => `${c.label} [${c.key}]`);
+        const dataRows = rows.map((r) => tg.columns.map((c) => r[c.key] || ""));
+        const wsData = [headers, ...(dataRows.length > 0 ? dataRows : [tg.columns.map((c) => `Dữ liệu mẫu (${c.label})`)])];
+        const ws = XLSX.utils.aoa_to_sheet(wsData);
+        ws["!cols"] = tg.columns.map((c) => ({
+          wch: Math.max(c.label.length + c.key.length + 8, 24),
+        }));
+        XLSX.utils.book_append_sheet(wb, ws, `Bang_${tg.userTableNumber}`);
+      });
+
+      const fileName = `Du_Lieu_Bieu_Mau_${displayName.replace(/[^a-zA-Z0-9_\u00C0-\u024F\u1EA0-\u1EF9]/g, "_")}.xlsx`;
+      XLSX.writeFile(wb, fileName);
+      toast.success(`Đã tải file Excel đầy đủ: ${fileName}`);
+    } catch (err: any) {
+      toast.error("Không thể tạo file Excel: " + err.message);
+    }
+  };
+
+  // Full-form Excel Import
+  const fullFileInputRef = useRef<HTMLInputElement>(null);
+  const handleImportFullExcel = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      try {
+        const data = new Uint8Array(evt.target?.result as ArrayBuffer);
+        const workbook = XLSX.read(data, { type: "array" });
+
+        let scalarCount = 0;
+        let tablesCount = 0;
+        const newFormData: Record<string, string> = { ...formData };
+        const newTableRowsMap: Record<number, Record<string, string>[]> = { ...tableRowsMap };
+
+        // 1. Process Thong_Tin_Chung sheet
+        const generalSheetName = workbook.SheetNames.find(
+          (name) => name.toLowerCase().includes("thong_tin") || name.toLowerCase().includes("chung") || name.toLowerCase().includes("general")
+        );
+        if (generalSheetName) {
+          const ws = workbook.Sheets[generalSheetName];
+          const raw: any[][] = XLSX.utils.sheet_to_json(ws, { header: 1 });
+          if (raw && raw.length >= 2) {
+            const headers: any[] = raw[0] || [];
+            const row: any[] = raw[1] || [];
+            normalFields.forEach((f) => {
+              const k = f.fieldKey.toLowerCase().trim();
+              const l = (f.label || "").toLowerCase().trim();
+              const hIdx = headers.findIndex((h) => {
+                const s = String(h || "").toLowerCase().trim();
+                return s.includes(`[${k}]`) || s === k || s === l;
+              });
+              if (hIdx >= 0 && hIdx < row.length && row[hIdx] != null && String(row[hIdx]).trim() !== "") {
+                newFormData[f.fieldKey] = String(row[hIdx]).trim();
+                scalarCount++;
+              }
+            });
+          }
+        }
+
+        // 2. Process table sheets
+        tableGroups.forEach((tg) => {
+          const sheetName = workbook.SheetNames.find(
+            (name) =>
+              name.toLowerCase().includes(`bang_${tg.userTableNumber}`) ||
+              name.toLowerCase().includes(`bang ${tg.userTableNumber}`) ||
+              name.toLowerCase().includes(`table_${tg.userTableNumber}`) ||
+              name.toLowerCase().includes(`bảng ${tg.userTableNumber}`)
+          ) || workbook.SheetNames[tg.userTableNumber];
+
+          if (sheetName && workbook.Sheets[sheetName]) {
+            const ws = workbook.Sheets[sheetName];
+            const raw: any[][] = XLSX.utils.sheet_to_json(ws, { header: 1 });
+            if (raw && raw.length >= 2) {
+              const headers: any[] = raw[0] || [];
+              const dataRows = raw.slice(1);
+              const colMapping = tg.columns.map((col, cIdx) => {
+                const normKey = col.key.toLowerCase().trim();
+                const normLabel = col.label.toLowerCase().trim();
+                let foundIdx = headers.findIndex((h) => {
+                  const str = String(h || "").toLowerCase().trim();
+                  return str === normLabel || str === normKey;
+                });
+                if (foundIdx < 0) {
+                  foundIdx = headers.findIndex((h) => {
+                    const str = String(h || "").toLowerCase().trim();
+                    return str.includes(`[${normKey}]`) || str.includes(normKey) || str.includes(normLabel);
+                  });
+                }
+                return foundIdx >= 0 ? foundIdx : cIdx;
+              });
+
+              const newRows: Record<string, string>[] = [];
+              for (const r of dataRows) {
+                if (!r || r.every((c) => c === undefined || c === null || String(c).trim() === "")) continue;
+                const rowObj: Record<string, string> = {};
+                tg.columns.forEach((col, idx) => {
+                  const mIdx = colMapping[idx];
+                  const val = mIdx < r.length ? r[mIdx] : "";
+                  rowObj[col.key] = val != null ? String(val).trim() : "";
+                });
+                newRows.push(rowObj);
+              }
+              if (newRows.length > 0) {
+                newTableRowsMap[tg.tableIndex] = newRows;
+                tablesCount++;
+              }
+            }
+          }
+        });
+
+        // Fallback for single sheet file
+        if (scalarCount === 0 && workbook.SheetNames.length > 0) {
+          const ws = workbook.Sheets[workbook.SheetNames[0]];
+          const raw: any[][] = XLSX.utils.sheet_to_json(ws, { header: 1 });
+          if (raw && raw.length >= 2) {
+            const headers: any[] = raw[0] || [];
+            const row: any[] = raw[1] || [];
+            normalFields.forEach((f) => {
+              const k = f.fieldKey.toLowerCase().trim();
+              const l = (f.label || "").toLowerCase().trim();
+              const hIdx = headers.findIndex((h) => {
+                const s = String(h || "").toLowerCase().trim();
+                return s.includes(`[${k}]`) || s === k || s === l;
+              });
+              if (hIdx >= 0 && hIdx < row.length && row[hIdx] != null && String(row[hIdx]).trim() !== "") {
+                newFormData[f.fieldKey] = String(row[hIdx]).trim();
+                scalarCount++;
+              }
+            });
+          }
+        }
+
+        setFormData(newFormData);
+        setTableRowsMap(newTableRowsMap);
+        toast.success(`Đã nạp thành công thông tin chung và dữ liệu bảng từ file Excel!`);
+      } catch (err: any) {
+        toast.error("Lỗi khi đọc file Excel: " + err.message);
+      } finally {
+        if (fullFileInputRef.current) fullFileInputRef.current.value = "";
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  };
 
   // Quick Autofill sample values for both scalar fields and multi-row tables
   const handleQuickAutofill = async () => {
@@ -691,6 +955,14 @@ export default function TemplateTestFormPage() {
 
         {/* Primary Actions Header - no wrap, no AI sparkles */}
         <div className="flex items-center gap-2 shrink-0 flex-nowrap">
+          <input
+            ref={fullFileInputRef}
+            type="file"
+            accept=".xlsx, .xls, .csv"
+            onChange={handleImportFullExcel}
+            className="hidden"
+          />
+
           <Button
             variant="outline"
             size="sm"
@@ -700,6 +972,32 @@ export default function TemplateTestFormPage() {
           >
             <Edit3 className="h-3.5 w-3.5 text-slate-500" />
             Soạn thảo mẫu
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleExportFullExcel}
+            disabled={runFields.length === 0}
+            className="h-9 px-3 text-xs font-medium text-slate-700 border-slate-300 hover:bg-slate-50 gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
+            title="Tải toàn bộ biểu mẫu thành file Excel gồm thông tin chung và các bảng"
+          >
+            <Download className="h-3.5 w-3.5 text-slate-500" />
+            Tải mẫu Excel
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => fullFileInputRef.current?.click()}
+            disabled={runFields.length === 0}
+            className="h-9 px-3 text-xs font-medium text-slate-700 border-slate-300 hover:bg-slate-50 gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
+            title="Nạp toàn bộ dữ liệu (cả thông tin chung và bảng) từ file Excel"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+            Nhập từ Excel
           </Button>
 
           <Button
@@ -1009,6 +1307,93 @@ export default function TemplateTestFormPage() {
                               </div>
                             )}
                           </div>
+                        ) : field.dataType === "FILE" ? (
+                          <div className="space-y-1.5">
+                            {(() => {
+                              let parsedFileName = "";
+                              if (val && typeof val === "string") {
+                                if (val.startsWith("{")) {
+                                  try {
+                                    const parsed = JSON.parse(val);
+                                    parsedFileName = parsed.fileName || "";
+                                  } catch {}
+                                }
+                                if (!parsedFileName) {
+                                  parsedFileName = val.split("/").pop() || val;
+                                }
+                              }
+                              return val ? (
+                                <div className="h-9 px-2 rounded-md border border-amber-200 bg-amber-50/70 flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <Paperclip className="h-4 w-4 text-amber-700 shrink-0" />
+                                    <span className="text-xs font-medium text-amber-900 truncate" title={parsedFileName}>
+                                      {parsedFileName}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-6.5 w-6.5 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                      onClick={() => setFormData({ ...formData, [field.fieldKey]: "" })}
+                                      title="Xóa tệp đính kèm"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="h-9 px-2 rounded-md border border-dashed border-amber-300 bg-amber-50/30 flex items-center justify-between gap-2">
+                                  <span className="text-xs text-amber-700/70 truncate flex items-center gap-1.5">
+                                    <Paperclip className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                                    <span>Chưa chọn tệp đính kèm</span>
+                                  </span>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={uploadingFieldKey === field.fieldKey}
+                                    className="h-6.5 px-2 text-[11px] font-medium text-amber-900 bg-white border-amber-300 hover:bg-amber-50 cursor-pointer shadow-2xs gap-1"
+                                    onClick={() => {
+                                      const input = document.createElement("input");
+                                      input.type = "file";
+                                      input.accept = ".pdf,.docx,.doc,.xlsx,.xls,.zip,.rar,.png,.jpg";
+                                      input.onchange = async (e: any) => {
+                                        const file = e.target.files?.[0];
+                                        if (file) {
+                                          setUploadingFieldKey(field.fieldKey);
+                                          const toastId = toast.loading("Đang tải tệp đính kèm lên MinIO...");
+                                          try {
+                                            const res = await formTemplateApi.uploadFile(file);
+                                            const result = res.data?.result;
+                                            if (result) {
+                                              setFormData((prev) => ({
+                                                ...prev,
+                                                [field.fieldKey]: JSON.stringify({
+                                                  fileName: result.fileName,
+                                                  fileUrl: result.fileUrl,
+                                                  fileKey: result.fileKey,
+                                                }),
+                                              }));
+                                              toast.success("Đã tải tệp đính kèm lên MinIO!", { id: toastId });
+                                            }
+                                          } catch (err: any) {
+                                            toast.error("Lỗi tải tệp: " + (err?.response?.data?.message || err?.message), { id: toastId });
+                                          } finally {
+                                            setUploadingFieldKey(null);
+                                          }
+                                        }
+                                      };
+                                      input.click();
+                                    }}
+                                  >
+                                    Chọn tệp
+                                  </Button>
+                                </div>
+                              );
+                            })()}
+                          </div>
                         ) : (
                           <Input
                             placeholder={`Nhập ${field.label}...`}
@@ -1038,6 +1423,9 @@ export default function TemplateTestFormPage() {
                 onChange={(newRows) =>
                   setTableRowsMap((prev) => ({ ...prev, [tg.tableIndex]: newRows }))
                 }
+                normalFields={normalFields}
+                formData={formData}
+                onScalarImport={(scalarData) => setFormData((prev) => ({ ...prev, ...scalarData }))}
               />
             );
           })}

@@ -1,0 +1,12 @@
+[
+  {
+    "name": "nguoi_lap",
+    "type": "signature",
+    "detector": "signature"
+  },
+  {
+    "name": "xac_nhan",
+    "type": "signature",
+    "detector": "signature"
+  }
+]

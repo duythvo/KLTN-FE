@@ -1,0 +1,17 @@
+[
+  {
+    "name": "choice",
+    "type": "text",
+    "detector": "marker"
+  },
+  {
+    "name": "email",
+    "type": "email",
+    "detector": "contentControl"
+  },
+  {
+    "name": "ho_ten",
+    "type": "text",
+    "detector": "legacyForm"
+  }
+]

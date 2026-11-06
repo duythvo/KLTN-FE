@@ -1,7 +1,7 @@
 import { apiClient } from "@/lib/axios";
 import type { ApiResponse } from "@/services/auth.types";
 import type { PageResponse } from "@/services/innovation.types";
-import type { UserResponse, UserCreationRequest } from "@/services/user.types";
+import type { UserResponse, UserCreationRequest, UserUpdateRequest } from "@/services/user.types";
 
 export const userApi = {
   /** GET /users — paginated with keyword/departmentId/roleName filters */
@@ -27,7 +27,7 @@ export const userApi = {
     apiClient.post<ApiResponse<UserResponse>>("/users", body),
 
   /** PUT /users/{userId} — update user */
-  update: (userId: string, body: Partial<UserCreationRequest>) =>
+  update: (userId: string, body: UserUpdateRequest) =>
     apiClient.put<ApiResponse<UserResponse>>(`/users/${userId}`, body),
 
   /** DELETE /users/{userId} */

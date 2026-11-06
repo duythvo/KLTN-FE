@@ -1,0 +1,5 @@
+[
+  {"name":"ngay_thang_nam","type":"date","detector":"date"},
+  {"name":"danh_sach","type":"table","detector":"table"},
+  {"name":"tac_gia_sang_kien","type":"signature","detector":"signature"}
+]

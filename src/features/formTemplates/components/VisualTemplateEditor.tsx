@@ -1,3 +1,11 @@
+import { applyFloatingTextPosition, isStandaloneTextVariable, readFloatingTextFieldConfig } from "../utils/floatingTextVariables";
+import { inferSignatureCellAnchor, resolveSignatureAnchor, signatureParagraphs } from "../utils/signatureAnchors";
+import {
+  pxToPt,
+  ptToPx,
+  PAGE_STRIDE_PX,
+  getPageForDocTop,
+} from "../utils/imageDragGeometry";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -15,6 +23,7 @@ import {
   WordLayoutOptionsButtonIcon,
   WORD_WRAP_OPTIONS,
 } from "./WordWrapOptionsMenu";
+import { SignatureSizeDialog } from "./SignatureSizeDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -83,6 +92,7 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Tag,
+  Paperclip,
   ArrowUpDown,
   Save,
   Lock,
@@ -189,6 +199,7 @@ const DATA_TYPE_CONFIG: Record<
   DATE:   { icon: Calendar,  label: "Ngày",      color: "text-green-600", bg: "bg-green-50 border-green-200" },
   TABLE:  { icon: TableIcon, label: "Bảng",      color: "text-purple-600",bg: "bg-purple-50 border-purple-200" },
   IMAGE:  { icon: ImageIcon, label: "Chữ ký", color: "text-emerald-700", bg: "bg-emerald-50 border-emerald-300" },
+  FILE:   { icon: Paperclip, label: "Tệp đính kèm", color: "text-amber-700", bg: "bg-amber-50 border-amber-300" },
 };
 
 const SMART_PRESETS = [
@@ -260,6 +271,193 @@ function getCharOffsetInContainer(container: HTMLElement, targetNode: Node, targ
 
     return totalOffset;
   }
+}
+
+// Helper lấy danh sách các đoạn văn con đại diện cho các dòng văn bản bên trong một ô bảng (td/th)
+function getCellParagraphs(cell: HTMLElement): HTMLElement[] {
+  if (!cell) return [];
+  const rawList = Array.from(
+    cell.querySelectorAll(":scope > div[data-p], :scope > span > div[data-p], div[data-p], p, .docx-para")
+  ) as HTMLElement[];
+  return rawList.filter((el) => {
+    if (el.classList.contains("sig-drop-slot-preview")) return false;
+    if (el.classList.contains("sig-badge-container")) return false;
+    return !rawList.some((parent) => parent !== el && parent.contains(el));
+  });
+}
+
+// Helper nhận diện đoạn văn thuộc khối ghi chú ký tên (Signer Footer Block) ở dưới cùng ô bảng
+// e.g. "(Ký ghi rõ họ tên)", "(hoặc đồng tác giả, trưởng nhóm)", "(Ký, đóng dấu và ghi rõ họ tên)", "(\n Ký ghi rõ họ tên\n )"
+function isSignerNameParagraph(el: HTMLElement | null | undefined): boolean {
+  if (!el) return false;
+  const rawText = (el.textContent || "").trim();
+  const text = rawText
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .trim();
+  if (!text) return false;
+  return (
+    text.includes("ghi ro ho ten") ||
+    text.includes("ky va ghi ro") ||
+    text.includes("ky, ghi ro") ||
+    text.includes("ky va dong dau") ||
+    text.includes("ky ten") ||
+    text.includes("dong dau") ||
+    (text.startsWith("(") && text.includes("ky")) ||
+    text === "(" ||
+    text === ")" ||
+    text === "ky" ||
+    text === "(ky)"
+  );
+}
+
+// Helper tìm điểm chèn cho chữ ký trong ô bảng: Luôn nằm TRƯỚC khối ký tên để (Ký ghi rõ họ tên) luôn ở DƯỚI CÙNG
+function findSignatureInsertionPoint(cell: HTMLElement): {
+  referenceNode: HTMLElement | null;
+  cellParas: HTMLElement[];
+  pIdx: number;
+} {
+  const cellParas = getCellParagraphs(cell);
+  if (cellParas.length === 0) {
+    return { referenceNode: null, cellParas: [], pIdx: 0 };
+  }
+
+  // Quét tìm đoạn văn bắt đầu khối ký tên (Signer Footer Block)
+  // Bỏ qua index = 0 vì đoạn đầu tiên là tiêu đề chức vụ/vai trò (Xác nhận của đơn vị, Tác giả...)
+  let signerBlockStartIndex = -1;
+  for (let i = 1; i < cellParas.length; i++) {
+    if (isSignerNameParagraph(cellParas[i])) {
+      signerBlockStartIndex = i;
+      break;
+    }
+  }
+
+  // Nếu không tìm thấy từ i = 1, kiểm tra từ i = 0 (trường hợp ô chỉ có dòng ký tên)
+  if (signerBlockStartIndex === -1) {
+    for (let i = 0; i < cellParas.length; i++) {
+      if (isSignerNameParagraph(cellParas[i])) {
+        signerBlockStartIndex = i;
+        break;
+      }
+    }
+  }
+
+  if (signerBlockStartIndex !== -1) {
+    return {
+      referenceNode: cellParas[signerBlockStartIndex],
+      cellParas,
+      pIdx: signerBlockStartIndex,
+    };
+  }
+
+  // Nếu không có từ khóa ký tên: chèn sau đoạn có chữ cuối cùng
+  let lastNonEmptyIndex = -1;
+  for (let i = cellParas.length - 1; i >= 0; i--) {
+    if ((cellParas[i].textContent || "").trim().length > 0) {
+      lastNonEmptyIndex = i;
+      break;
+    }
+  }
+  if (lastNonEmptyIndex >= 0 && lastNonEmptyIndex < cellParas.length - 1) {
+    return {
+      referenceNode: cellParas[lastNonEmptyIndex + 1],
+      cellParas,
+      pIdx: lastNonEmptyIndex + 1,
+    };
+  }
+
+  return { referenceNode: null, cellParas, pIdx: cellParas.length };
+}
+
+// Helper định vị và gán badge chữ ký vào CHÍNH GIỮA ô bảng, trên dòng (Ký ghi rõ họ tên)
+function placeSignatureBadgeInCell(
+  cell: HTMLElement,
+  badgeEl: HTMLElement,
+  fieldId?: string
+): { sigPara: HTMLElement; pIdx: number } {
+  // Dọn sạch mọi container chữ ký rỗng còn sót trong ô
+  cell.querySelectorAll(".sig-badge-container").forEach((cont) => {
+    if (cont !== badgeEl.parentElement && (!cont.children.length || !cont.querySelector(".template-variable-badge"))) {
+      cont.remove();
+    }
+  });
+
+  const { referenceNode, cellParas, pIdx } = findSignatureInsertionPoint(cell);
+
+  // Dọn dẹp sigPara cũ nếu badge đang được di chuyển từ nơi khác tới
+  const oldParent = badgeEl.parentElement;
+  if (oldParent && oldParent.classList.contains("sig-badge-container") && oldParent.children.length <= 1) {
+    oldParent.remove();
+  }
+
+  let sigPara: HTMLElement | null = null;
+  if (fieldId) {
+    sigPara = cell.querySelector(`.sig-badge-container[data-field-id="${fieldId}"]`) as HTMLElement | null;
+  }
+
+  if (!sigPara) {
+    sigPara = document.createElement("div");
+    sigPara.className = "docx-para sig-badge-container";
+    if (fieldId) sigPara.setAttribute("data-field-id", fieldId);
+    sigPara.style.display = "flex";
+    sigPara.style.justifyContent = "center";
+    sigPara.style.alignItems = "center";
+    sigPara.style.width = "100%";
+    sigPara.style.margin = "8px auto";
+    sigPara.style.textAlign = "center";
+  }
+
+  if (referenceNode) {
+    if (sigPara.nextSibling !== referenceNode) {
+      referenceNode.parentNode?.insertBefore(sigPara, referenceNode);
+    }
+  } else {
+    if (sigPara.parentElement !== cell) {
+      cell.appendChild(sigPara);
+    }
+  }
+
+  if (badgeEl.parentElement !== sigPara) {
+    sigPara.appendChild(badgeEl);
+  }
+
+  // Thu gọn các đoạn văn trống thừa nằm giữa tiêu đề và referenceNode để chữ ký nằm cân đối ở chính giữa
+  cellParas.forEach((p) => {
+    if (p === referenceNode || p.contains(referenceNode) || referenceNode?.contains(p)) return;
+    if (p === sigPara || p.contains(sigPara)) return;
+    const txt = (p.textContent || "").replace(/\u00a0/g, " ").trim();
+    if (!txt) {
+      p.setAttribute("data-sig-empty-spacer", "true");
+      p.style.display = "none";
+    }
+  });
+
+  // Đảm bảo khối footer ký tên (Ký ghi rõ họ tên) LUÔN NẰM DƯỚI CÙNG của ô!
+  // Xóa các paragraph trống rỗng nằm sau referenceNode
+  if (referenceNode) {
+    let nextNode = referenceNode.nextElementSibling;
+    while (nextNode) {
+      const cur = nextNode;
+      nextNode = nextNode.nextElementSibling;
+      if (!cur.querySelector(".template-variable-badge") && !(cur.textContent || "").replace(/\u00a0/g, " ").trim()) {
+        cur.remove();
+      }
+    }
+  }
+
+  badgeEl.setAttribute("data-wrap-mode", "inline");
+  badgeEl.setAttribute("draggable", "false");
+  badgeEl.removeAttribute("data-left");
+  badgeEl.removeAttribute("data-top");
+  badgeEl.style.position = "relative";
+  badgeEl.style.left = "";
+  badgeEl.style.top = "";
+  badgeEl.style.margin = "2px auto";
+  badgeEl.style.display = "inline-flex";
+
+  return { sigPara, pIdx };
 }
 
 // Returns only top-level body paragraphs (excluding paragraphs inside table cells)
@@ -600,7 +798,7 @@ export const cleanDocumentHtml = (rawHtml: string): string => {
 
     // 1. Remove all UI buttons, action toolbars, resize handles, drag indicators, UI toolbars
     doc.querySelectorAll(
-      "button, .badge-actions, .btn-wrap-options, .badge-resize-handle, .badge-move-handle, .badge-live-drag-coord, #inline-drag-indicator, .word-drag-indicator, .table-caption-bar, .table-toolbar, [data-ui-only]"
+      "button, .badge-actions, .btn-wrap-options, .btn-adjust-size, .badge-resize-handle, .badge-move-handle, .badge-live-drag-coord, #inline-drag-indicator, .word-drag-indicator, #signature-drop-indicator, .sig-drop-slot-preview, .table-caption-bar, .table-toolbar, [data-ui-only]"
     ).forEach((el) => el.remove());
 
     // 2. Remove lingering helper messages
@@ -608,6 +806,12 @@ export const cleanDocumentHtml = (rawHtml: string): string => {
       if (el.textContent && el.textContent.includes("Bấm vào đây để lọc danh sách biến")) {
         if (!el.querySelector("table")) el.remove();
       }
+    });
+
+    // 2b. Restore hidden signature empty spacers so Word export keeps original layout
+    doc.querySelectorAll("[data-sig-empty-spacer]").forEach((el: Element) => {
+      el.removeAttribute("data-sig-empty-spacer");
+      (el as HTMLElement).style.display = "";
     });
 
     // 3. Collect valid variable badges
@@ -800,6 +1004,23 @@ export default function TemplateFieldEditor() {
   const lastSavedRangeRef = useRef<Range | null>(null);
   const lastActiveCellRef = useRef<HTMLTableCellElement | null>(null);
   const justFinishedDragRef = useRef(false);
+  const activeImageDragCleanupRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => activeImageDragCleanupRef.current?.(), []);
+  useEffect(() => {
+    const handleSelectionChange = () => {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0 || !previewRef.current?.contains(sel.anchorNode)) {
+        return;
+      }
+      try {
+        lastSavedRangeRef.current = sel.getRangeAt(0).cloneRange();
+      } catch {}
+    };
+    document.addEventListener("selectionchange", handleSelectionChange);
+    return () => {
+      document.removeEventListener("selectionchange", handleSelectionChange);
+    };
+  }, []);
   const syncDomParagraphsAndFieldPositionsRef = useRef<((persistToServer?: boolean) => Promise<void>) | null>(null);
 
 
@@ -884,6 +1105,19 @@ export default function TemplateFieldEditor() {
   const [editImageKey, setEditImageKey] = useState<string | null>(null);
 
   // Word Layout Options Menu state (Wrap Text popup)
+    // Signature Size Adjustment Dialog state
+  const [signatureSizeState, setSignatureSizeState] = useState<{
+    isOpen: boolean;
+    fieldId: string;
+    fieldKey: string;
+    label: string;
+    width: number;
+    height: number;
+    wrapMode?: WordWrapMode;
+    x: number;
+    y: number;
+  } | null>(null);
+
   const [wrapOptionsMenuState, setWrapOptionsMenuState] = useState<{
     isOpen: boolean;
     x: number;
@@ -895,7 +1129,6 @@ export default function TemplateFieldEditor() {
   } | null>(null);
 
   const draggedTableIndexRef = useRef<number | null>(null);
-  const [dragCoordTooltip, setDragCoordTooltip] = useState<{ x: number; y: number; text: string } | null>(null);
 
   const [hoveredTableState, setHoveredTableState] = useState<{
     tableEl: HTMLTableElement;
@@ -955,7 +1188,7 @@ export default function TemplateFieldEditor() {
 
     // 1. Remove all UI buttons, action toolbars, resize handles, drag indicators, UI toolbars
     clone.querySelectorAll(
-      "button, .badge-actions, .btn-wrap-options, .badge-resize-handle, .badge-move-handle, .badge-live-drag-coord, #inline-drag-indicator, .word-drag-indicator, .table-caption-bar, .table-toolbar, [data-ui-only]"
+      "button, .badge-actions, .btn-wrap-options, .btn-adjust-size, .badge-resize-handle, .badge-move-handle, .badge-live-drag-coord, #inline-drag-indicator, .word-drag-indicator, #signature-drop-indicator, .sig-drop-slot-preview, .table-caption-bar, .table-toolbar, [data-ui-only]"
     ).forEach((el) => el.remove());
 
     // 2. Remove lingering helper messages
@@ -963,6 +1196,12 @@ export default function TemplateFieldEditor() {
       if (el.textContent && el.textContent.includes("Bấm vào đây để lọc danh sách biến")) {
         if (!el.querySelector("table")) el.remove();
       }
+    });
+
+    // 2b. Restore hidden signature empty spacers so Word export keeps original layout
+    clone.querySelectorAll("[data-sig-empty-spacer]").forEach((el: Element) => {
+      el.removeAttribute("data-sig-empty-spacer");
+      (el as HTMLElement).style.display = "";
     });
 
     // 3. For any valid variable badge, preserve <img> element for IMAGE variables with MinIO images, or strip to [fieldKey]
@@ -973,37 +1212,20 @@ export default function TemplateFieldEditor() {
       const field = currentDrafts.find((f) => f.id === fieldId || f.fieldKey === fieldKey);
 
       const isImage = field?.dataType === "IMAGE" || badge.getAttribute("data-data-type") === "IMAGE";
-      if (isImage) {
-        let imageKey: string | null = null;
-        let imageUrl: string | null = null;
-        let width = 194;
-        let height = 124;
-        if (field?.tableColumns) {
-          try {
-            const cfg = JSON.parse(field.tableColumns);
-            if (cfg.imageKey) imageKey = cfg.imageKey;
-            if (cfg.imageUrl) imageUrl = cfg.imageUrl;
-            if (cfg.width) width = parseInt(cfg.width, 10);
-            if (cfg.height) height = parseInt(cfg.height, 10);
-          } catch {}
-        }
-        const innerImg = badge.querySelector("img");
-        if (!imageUrl && innerImg?.src) {
-          imageUrl = innerImg.src;
-        }
-        if (!imageKey && innerImg?.getAttribute("data-image-key")) {
-          imageKey = innerImg.getAttribute("data-image-key");
-        }
-
-        const effectiveSrc = imageKey || imageUrl;
-        if (effectiveSrc) {
-          badge.setAttribute("data-data-type", "IMAGE");
-          badge.setAttribute("data-field-key", fieldKey);
-          badge.innerHTML = `<img src="${effectiveSrc}" data-image-key="${imageKey || ""}" data-field-key="${fieldKey}" alt="${fieldKey}" style="width: ${width}px; height: ${height}px; object-fit: contain;" />`;
+      // Keep floating signatures attached to their saved paragraph; embedding their preview
+      // image here would create an inline picture and change the document's line layout.
+      const wrapMode = badge.getAttribute("data-wrap-mode");
+      if (isImage && (wrapMode === "front" || wrapMode === "behind")) {
+        const anchorIndex = Number(badge.getAttribute("data-anchor-p") ?? field?.paragraphIndex ?? 0);
+        let config = {};
+        try { config = JSON.parse(field?.tableColumns || "{}"); } catch {}
+        const anchor = resolveSignatureAnchor(clone, { anchorParagraphIndex: anchorIndex, ...config });
+        if (anchor) {
+          anchor.appendChild(document.createTextNode(`[${fieldKey}]`));
+          badge.remove();
           return;
         }
       }
-
       badge.innerHTML = `[${fieldKey}]`;
     });
 
@@ -1011,6 +1233,26 @@ export default function TemplateFieldEditor() {
     clone.querySelectorAll(".border-emerald-200, [class*='border-emerald'], .badge-dimension-indicator").forEach((el) => {
       if (!el.closest(".template-variable-badge, [data-field-id]")) {
         el.remove();
+      }
+    });
+
+    // 4b. Remove empty sig-badge-containers and trailing empty paragraphs in table cells
+    clone.querySelectorAll(".sig-badge-container").forEach((el) => {
+      if (!el.textContent?.trim() && !el.querySelector(".template-variable-badge, img")) {
+        el.remove();
+      }
+    });
+    clone.querySelectorAll("td, th").forEach((cell) => {
+      let last = cell.lastElementChild;
+      while (last && (last.tagName.toLowerCase() === "p" || last.classList.contains("docx-para"))) {
+        const text = (last.textContent || "").replace(/\u00a0/g, " ").trim();
+        if (!text && !last.querySelector(".template-variable-badge, img")) {
+          const prev = last.previousElementSibling;
+          last.remove();
+          last = prev;
+        } else {
+          break;
+        }
       }
     });
 
@@ -1076,7 +1318,10 @@ export default function TemplateFieldEditor() {
             let finalHeight = editImageHeight;
             let finalAlign = editImageAlign;
 
-            if (badge && editDataType === "IMAGE") {
+            const effectiveDataType = (activeField.dataType === "IMAGE" || editDataType === "IMAGE") ? "IMAGE" : editDataType;
+            const isImage = effectiveDataType === "IMAGE";
+
+            if (badge && isImage) {
               const domL = badge.getAttribute("data-left") || (badge.style.left ? parseInt(badge.style.left, 10) : null);
               const domT = badge.getAttribute("data-top") || (badge.style.top ? parseInt(badge.style.top, 10) : null);
               const domWrap = (badge.getAttribute("data-wrap-mode") as WordWrapMode) || null;
@@ -1092,26 +1337,34 @@ export default function TemplateFieldEditor() {
               if (domAlign != null) finalAlign = domAlign;
             }
 
+            let existingCfg: any = {};
+            if (activeField.tableColumns) {
+              try { existingCfg = JSON.parse(activeField.tableColumns); } catch {}
+            }
+
             const updatedCfg =
-              editCategory === "TABLE" || editDataType === "TABLE"
+              editCategory === "TABLE" || effectiveDataType === "TABLE"
                 ? JSON.stringify(editTableColumns)
-                : editDataType === "IMAGE"
+                : isImage
                 ? JSON.stringify({
+                    ...existingCfg,
                     width: finalWidth,
                     height: finalHeight,
                     wrapMode: finalWrap,
                     left: finalLeft,
                     top: finalTop,
                     align: finalAlign,
-                    imageUrl: editImageUrl || undefined,
-                    imageKey: editImageKey || undefined,
+                    imageUrl: editImageUrl || existingCfg.imageUrl || undefined,
+                    imageKey: editImageKey || existingCfg.imageKey || undefined,
+                    isLayoutTable: activeField.tableIndex !== null && activeField.tableIndex !== undefined ? true : undefined,
+                    cellIndex: activeField.runIndex,
                   })
-                : undefined;
+                : activeField.tableColumns || undefined;
 
             await formTemplateApi.updateRunField(templateId, activeFieldId, {
               fieldKey: editFieldKey.trim().replace(/\s+/g, "_"),
               label: editLabel.trim(),
-              dataType: editDataType,
+              dataType: effectiveDataType,
               tableColumns: updatedCfg,
               paragraphIndex: activeField.paragraphIndex,
               runIndex: activeField.runIndex,
@@ -1246,21 +1499,58 @@ export default function TemplateFieldEditor() {
   }, []);
 
   // ── Word Toolbar helpers ──────────────────────────────────────────────────
+  const restoreSelection = () => {
+    try {
+      if (lastSavedRangeRef.current) {
+        const sel = window.getSelection();
+        if (sel) {
+          sel.removeAllRanges();
+          sel.addRange(lastSavedRangeRef.current);
+        }
+      }
+    } catch {}
+  };
+
   const execCommand = (command: string, arg: string | undefined = undefined) => {
+    restoreSelection();
     document.execCommand(command, false, arg);
     updateDocStats();
     triggerDebouncedAutoSave();
   };
 
   const handleSetFontFamily = (font: string) => {
-    document.execCommand("fontName", false, font);
+    restoreSelection();
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed && sel.rangeCount > 0) {
+      document.execCommand("fontName", false, font);
+    } else if (lastSavedRangeRef.current) {
+      const node = lastSavedRangeRef.current.startContainer;
+      const target = (node instanceof Element ? node : node?.parentElement)?.closest("p, td, th, div, span") as HTMLElement | null;
+      if (target) {
+        target.style.fontFamily = font;
+      }
+    } else {
+      document.execCommand("fontName", false, font);
+    }
     updateDocStats();
     triggerDebouncedAutoSave();
   };
 
   const handleSetFontSize = (sizePt: string) => {
+    restoreSelection();
     const sel = window.getSelection();
     if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+      if (lastSavedRangeRef.current) {
+        const node = lastSavedRangeRef.current.startContainer;
+        const target = (node instanceof Element ? node : node?.parentElement)?.closest("p, td, th, div, span") as HTMLElement | null;
+        if (target) {
+          target.style.fontSize = sizePt;
+          updateDocStats();
+          triggerDebouncedAutoSave();
+          toast.info(`Đã đặt cỡ chữ ${sizePt}`);
+          return;
+        }
+      }
       toast.info("Bôi đen đoạn văn bản để đổi cỡ chữ");
       return;
     }
@@ -1292,7 +1582,19 @@ export default function TemplateFieldEditor() {
 
   const handleTextColor = (color: string) => {
     setCurrentTextColor(color);
-    document.execCommand("foreColor", false, color);
+    restoreSelection();
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed && sel.rangeCount > 0) {
+      document.execCommand("foreColor", false, color);
+    } else if (lastSavedRangeRef.current) {
+      const node = lastSavedRangeRef.current.startContainer;
+      const target = (node instanceof Element ? node : node?.parentElement)?.closest("p, td, th, div, span") as HTMLElement | null;
+      if (target) {
+        target.style.color = color;
+      }
+    } else {
+      document.execCommand("foreColor", false, color);
+    }
     updateDocStats();
     triggerDebouncedAutoSave();
     setShowTextColorPopover(false);
@@ -1300,6 +1602,7 @@ export default function TemplateFieldEditor() {
 
   const handleHighlight = (color: string) => {
     setCurrentHighlightColor(color);
+    restoreSelection();
     if (color === "transparent") {
       document.execCommand("removeFormat", false);
     } else {
@@ -1510,6 +1813,8 @@ export default function TemplateFieldEditor() {
     return !is2ColLayout;
   };
 
+  const imageFlowAnchorsRef = useRef(new WeakMap<HTMLElement, { parent: Node; next: Node | null }>());
+
   const applyImageWrapStyles = useCallback(
     (
       el: HTMLElement,
@@ -1520,6 +1825,30 @@ export default function TemplateFieldEditor() {
       height?: number,
       align?: "left" | "center" | "right"
     ) => {
+      // If wrapMode is front or behind, it is explicitly a floating badge
+      const isFloatingRequested = wrapMode === "front" || wrapMode === "behind";
+
+      if (isFloatingRequested) {
+        if (previewRef.current && el.parentElement !== previewRef.current) {
+          if (el.parentNode && el.parentElement !== previewRef.current) {
+            imageFlowAnchorsRef.current.set(el, { parent: el.parentNode, next: el.nextSibling });
+          }
+          previewRef.current.appendChild(el);
+        }
+      } else {
+        // If the image badge is inside a table cell (and not floating), enforce wrapMode = "inline"
+        const isInTableCell = Boolean(
+          el.closest("td, th, table") ||
+          ((imageFlowAnchorsRef.current.get(el)?.parent as HTMLElement | undefined)?.closest?.("td, th, table"))
+        );
+        if (isInTableCell) {
+          wrapMode = "inline";
+          left = null;
+          top = null;
+          if (!align) align = "center";
+        }
+      }
+
       if (width) el.style.width = `${width}px`;
       if (height) el.style.height = `${height}px`;
       if (align) el.setAttribute("data-align", align);
@@ -1536,26 +1865,27 @@ export default function TemplateFieldEditor() {
       el.classList.add(`wrap-${wrapMode}`);
       el.setAttribute("data-wrap-mode", wrapMode);
 
-      if (wrapMode === "front") {
-        el.style.position = "absolute";
-        el.style.zIndex = "25";
-        el.style.float = "none";
-        el.style.clear = "none";
-        el.style.display = "inline-flex";
-        el.style.opacity = "1";
-        if (left != null && top != null) {
-          el.style.left = `${left}px`;
-          el.style.top = `${top}px`;
-          el.setAttribute("data-left", String(left));
-          el.setAttribute("data-top", String(top));
+      if (wrapMode !== "front" && wrapMode !== "behind") {
+        const anchor = imageFlowAnchorsRef.current.get(el);
+        if (anchor && previewRef.current?.contains(anchor.parent)) {
+          anchor.parent.insertBefore(el, anchor.next?.parentNode === anchor.parent ? anchor.next : null);
+          imageFlowAnchorsRef.current.delete(el);
         }
-      } else if (wrapMode === "behind") {
+      }
+
+      if (wrapMode === "front" || wrapMode === "behind") {
+        if (previewRef.current && el.parentElement !== previewRef.current) {
+          if (el.parentNode) imageFlowAnchorsRef.current.set(el, { parent: el.parentNode, next: el.nextSibling });
+          previewRef.current.appendChild(el);
+        }
+        el.setAttribute("draggable", "false");
         el.style.position = "absolute";
-        el.style.zIndex = "1";
+        el.style.margin = "0";
+        el.style.zIndex = wrapMode === "front" ? "35" : "1";
         el.style.float = "none";
         el.style.clear = "none";
         el.style.display = "inline-flex";
-        el.style.opacity = "0.92";
+        el.style.opacity = wrapMode === "behind" ? "0.92" : "1";
         if (left != null && top != null) {
           el.style.left = `${left}px`;
           el.style.top = `${top}px`;
@@ -1563,6 +1893,7 @@ export default function TemplateFieldEditor() {
           el.setAttribute("data-top", String(top));
         }
       } else if (wrapMode === "square") {
+        el.setAttribute("draggable", editorModeRef.current === "WORD" ? "false" : "true");
         el.style.position = "relative";
         el.style.zIndex = "auto";
         el.style.float = align === "right" ? "right" : "left";
@@ -1575,6 +1906,7 @@ export default function TemplateFieldEditor() {
         el.removeAttribute("data-left");
         el.removeAttribute("data-top");
       } else if (wrapMode === "tight" || wrapMode === "through") {
+        el.setAttribute("draggable", editorModeRef.current === "WORD" ? "false" : "true");
         el.style.position = "relative";
         el.style.zIndex = "auto";
         el.style.float = align === "right" ? "right" : "left";
@@ -1587,6 +1919,7 @@ export default function TemplateFieldEditor() {
         el.removeAttribute("data-left");
         el.removeAttribute("data-top");
       } else if (wrapMode === "top-bottom") {
+        el.setAttribute("draggable", editorModeRef.current === "WORD" ? "false" : "true");
         el.style.position = "relative";
         el.style.zIndex = "auto";
         el.style.float = "none";
@@ -1602,6 +1935,8 @@ export default function TemplateFieldEditor() {
         el.removeAttribute("data-top");
       } else {
         // inline
+        const isImgBadge = el.classList.contains("template-variable-badge-image") || el.getAttribute("data-data-type") === "IMAGE";
+        el.setAttribute("draggable", editorModeRef.current === "WORD" || isImgBadge ? "false" : "true");
         el.style.position = "relative";
         el.style.zIndex = "auto";
         el.style.float = "none";
@@ -1641,77 +1976,43 @@ export default function TemplateFieldEditor() {
 
   const buildBadgeInnerHtml = (field: TemplateFieldResponse) => {
     if (field.dataType === "IMAGE") {
-      let width = 194;
-      let height = 124;
-      let wrapMode: WordWrapMode = "inline";
-      let align: "left" | "center" | "right" = "left";
       let imageUrl: string | null = null;
       let imageKey: string | null = null;
       if (field.tableColumns) {
         try {
           const cfg = JSON.parse(field.tableColumns);
-          if (cfg.width) width = parseInt(cfg.width, 10);
-          if (cfg.height) height = parseInt(cfg.height, 10);
-          if (cfg.wrapMode) wrapMode = cfg.wrapMode;
-          if (cfg.align) align = cfg.align;
           if (cfg.imageUrl) imageUrl = cfg.imageUrl;
           if (cfg.imageKey) imageKey = cfg.imageKey;
         } catch {}
       }
 
-      let wrapTag = "";
-      if (wrapMode === "front") wrapTag = `<span class="text-[9px] font-medium text-sky-800 bg-sky-100 px-1.5 py-0.2 rounded border border-sky-200" title="Chế độ In Front of Text: Kéo thả tự do mọi vị trí trên trang">Nổi</span>`;
-      else if (wrapMode === "behind") wrapTag = `<span class="text-[9px] font-medium text-slate-700 bg-slate-200 px-1.5 py-0.2 rounded border border-slate-300" title="Chế độ Behind Text: Kéo thả tự do chìm dưới chữ">Chìm</span>`;
-      else if (wrapMode === "square") wrapTag = `<span class="text-[9px] font-medium text-amber-800 bg-amber-100 px-1.5 py-0.2 rounded border border-amber-200" title="Square: Bao quanh hình vuông">Vuông</span>`;
-      else if (wrapMode === "top-bottom") wrapTag = `<span class="text-[9px] font-medium text-purple-800 bg-purple-100 px-1.5 py-0.2 rounded border border-purple-200" title="Top and Bottom: Ngắt chữ trên & dưới">Ngắt chữ</span>`;
+      const isWordMode = editorModeRef.current === "WORD";
 
-      let alignTag = "";
-      if (align === "center") {
-        alignTag = `<span class="text-[9px] font-medium text-teal-800 bg-teal-100 px-1.5 py-0.2 rounded border border-teal-200" title="Căn giữa">Giữa</span>`;
-      } else if (align === "right") {
-        alignTag = `<span class="text-[9px] font-medium text-teal-800 bg-teal-100 px-1.5 py-0.2 rounded border border-teal-200" title="Căn phải (khu vực ký)">Phải</span>`;
-      }
+      // Nút xóa biến tinh gọn (hover mới hiển thị)
+      const deleteBtnHtml = isWordMode
+        ? ""
+        : `<button type="button" draggable="false" onmousedown="event.stopPropagation()" class="btn-delete-field absolute top-1 right-1 flex items-center justify-center w-4 h-4 bg-white/90 hover:bg-rose-100 text-slate-400 hover:text-rose-600 rounded text-[10px] font-bold cursor-pointer transition-opacity opacity-0 group-hover/badge:opacity-100 shadow-2xs z-20" title="Xóa biến này">✕</button>`;
 
-      const bodyHtml = imageUrl
-        ? `<span class="flex-1 w-full h-full relative overflow-hidden flex flex-col items-center justify-center p-1 bg-white/95 rounded border border-slate-200 shadow-2xs my-0.5">
-            <img src="${imageUrl}" data-image-key="${imageKey || ''}" alt="${field.label || 'Chữ ký'}" class="w-full h-full object-contain pointer-events-none select-none max-h-full" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\\'text-[9px] text-red-500 font-medium p-1 text-center\\'>Không tải được ảnh</span>';" />
-            <span class="absolute bottom-1 left-1 text-[8px] font-mono text-slate-600 bg-white/95 px-1 py-0.2 rounded shadow-2xs border border-slate-200">[${field.fieldKey}]</span>
-          </span>`
-        : `<span class="flex-1 flex flex-col items-center justify-center text-center py-1.5 px-2 min-h-0">
-            <span class="w-7 h-7 rounded-full bg-white border border-emerald-200 flex items-center justify-center mb-1 text-emerald-600 shadow-2xs shrink-0">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10" />
-              </svg>
-            </span>
-            <span class="text-xs font-semibold text-slate-800 truncate max-w-full leading-tight font-sans">${field.label || "Chữ ký"}</span>
-            <span class="text-[10px] font-mono text-emerald-700/80 truncate max-w-full mt-0.5 font-normal">[${field.fieldKey}]</span>
-          </span>`;
-
-      return `<span class="relative flex flex-col w-full h-full p-2 select-none pointer-events-auto box-border overflow-hidden rounded-[inherit]">
-        <span class="flex items-center justify-between w-full border-b border-emerald-200/80 pb-1 shrink-0">
-          <span class="flex items-center gap-1 min-w-0">
-            <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-800 bg-emerald-100/90 px-1.5 py-0.5 rounded shadow-2xs shrink-0">
-              <svg class="w-3 h-3 text-emerald-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>Chữ ký
-            </span>
-            ${wrapTag}
-            ${alignTag}
-          </span>
-          <div class="flex items-center gap-1 shrink-0">
-            <span class="badge-dimension-indicator text-[9px] font-mono text-slate-500 font-medium whitespace-nowrap">${width}×${height}px</span>
-            <button type="button" draggable="false" onmousedown="event.stopPropagation()" class="btn-wrap-options flex items-center justify-center w-5 h-5 rounded hover:bg-slate-100 bg-white border border-slate-200 text-slate-600 hover:text-slate-900 text-[9px] cursor-pointer shadow-2xs shrink-0" title="Tùy chọn ngắt dòng (Wrap Text)">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M3 5h18M3 19h18M3 12h5M16 12h5" stroke-linecap="round"/>
-                <path d="M10 10a2 2 0 0 1 4 0v4" stroke-linecap="round"/>
-              </svg>
-            </button>
-          </div>
-        </span>
-        ${bodyHtml}
-        ${editorModeRef.current === "WORD" ? "" : `<span class="badge-resize-handle" data-resize-for="${field.id}" title="Kéo để điều chỉnh kích thước">`}
+      // Nút kéo kích cỡ góc dưới bên phải
+      const resizeHandleHtml = isWordMode
+        ? ""
+        : `<span class="badge-resize-handle" data-resize-for="${field.id}" title="Kéo để điều chỉnh kích thước">
           <svg width="8" height="8" viewBox="0 0 8 8" fill="none" stroke="currentColor" stroke-width="1.5">
             <path d="M7 1v6H1M7 7L2 2" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
-        </span>
+        </span>`;
+
+      // Nội dung ở giữa: nếu có ảnh đã upload thì hiện ảnh, còn lại là [tenbien] ở chính giữa khung
+      const centerContentHtml = imageUrl
+        ? `<div class="w-full h-full flex items-center justify-center p-1 overflow-hidden pointer-events-none select-none">
+            <img src="${imageUrl}" data-image-key="${imageKey || ''}" alt="${field.label || field.fieldKey}" draggable="false" class="w-full h-full object-contain pointer-events-none select-none max-h-full" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\\'font-mono text-[11px] font-medium text-rose-600 select-none\\'>[${field.fieldKey}]</span>';" />
+          </div>`
+        : `<span class="font-mono text-[11px] font-medium text-emerald-800 tracking-tight pointer-events-none select-none text-center px-1 truncate max-w-[90%]">[${field.fieldKey}]</span>`;
+
+      return `<span class="relative flex items-center justify-center w-full h-full p-1 select-none pointer-events-auto box-border overflow-hidden rounded-[inherit]">
+        ${deleteBtnHtml}
+        ${centerContentHtml}
+        ${resizeHandleHtml}
       </span>`;
     }
 
@@ -1726,6 +2027,11 @@ export default function TemplateFieldEditor() {
 
     if (field.dataType === "TABLE") {
       return `<span class="badge-icon inline-flex items-center select-none pointer-events-none">${tableSvg}</span><span class="badge-text font-bold pointer-events-none whitespace-nowrap tracking-tight">[BẢNG: ${field.fieldKey}]</span>${actionsHtml}`;
+    }
+
+    if (field.dataType === "FILE") {
+      const fileSvg = `<svg class="w-2.5 h-2.5 inline-block shrink-0 pointer-events-none text-amber-700 mr-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>`;
+      return `<span class="badge-icon inline-flex items-center select-none pointer-events-none">${fileSvg}</span><span class="badge-text font-bold pointer-events-none ${isInTable ? "whitespace-normal" : "whitespace-nowrap"} tracking-tight">[TỆP: ${field.fieldKey}]</span>${actionsHtml}`;
     }
 
     const keyHtml = isInTable
@@ -1788,6 +2094,7 @@ export default function TemplateFieldEditor() {
 
   const syncAndReindexAllTablesAndColumns = useCallback(
     async (persistToServer: boolean = false) => {
+      if (activeImageDragCleanupRef.current) return;
       if (!previewRef.current) return;
       ensureParagraphBetweenAdjacentTables(previewRef.current);
 
@@ -2889,6 +3196,105 @@ export default function TemplateFieldEditor() {
     triggerDebouncedAutoSave();
   };
 
+    const handleApplySignatureSize = async (
+      fieldId: string,
+      newWidth: number,
+      newHeight: number,
+      newWrapMode?: WordWrapMode
+    ) => {
+      const currentDrafts = useTemplateEditorStore.getState().draftFields;
+      const existing = currentDrafts.find((f) => f.id === fieldId);
+      let oldCfg: Record<string, any> = {};
+      if (existing?.tableColumns) {
+        try {
+          oldCfg = JSON.parse(existing.tableColumns);
+        } catch {}
+      }
+      const wrapMode = newWrapMode || oldCfg.wrapMode || "inline";
+      let left = oldCfg.left ?? null;
+      let top = oldCfg.top ?? null;
+
+      // 1. Update DOM badge in previewRef
+      if (previewRef.current) {
+        const badge = previewRef.current.querySelector(`[data-field-id="${fieldId}"]`) as HTMLElement | null;
+        if (badge) {
+          if ((wrapMode === "front" || wrapMode === "behind") && (left == null || top == null)) {
+            const bRect = badge.getBoundingClientRect();
+            const pRect = previewRef.current.getBoundingClientRect();
+            const scale = zoomLevel / 100;
+            left = Math.round((bRect.left - pRect.left) / scale);
+            top = Math.round((bRect.top - pRect.top) / scale);
+          } else if (wrapMode === "inline") {
+            left = null;
+            top = null;
+            badge.removeAttribute("data-left");
+            badge.removeAttribute("data-top");
+            if (badge.parentElement === previewRef.current) {
+              const allPs = getTopLevelParagraphs(previewRef.current);
+              const targetP = (existing?.paragraphIndex != null && allPs[existing.paragraphIndex]) ? allPs[existing.paragraphIndex] : (allPs[0] || previewRef.current);
+              if (targetP && targetP !== previewRef.current) {
+                insertBadgeAtCharOffset(targetP, badge, existing?.startOffset ?? 0);
+              }
+            }
+          }
+          applyImageWrapStyles(badge, wrapMode, left, top, newWidth, newHeight);
+          badge.setAttribute("data-img-width", String(newWidth));
+          badge.setAttribute("data-img-height", String(newHeight));
+          const updatedCfgDom = JSON.stringify({ ...oldCfg, width: newWidth, height: newHeight, wrapMode, left, top });
+          badge.innerHTML = buildBadgeInnerHtml({
+            ...(existing || {}),
+            id: fieldId,
+            dataType: "IMAGE",
+            label: existing?.label || "Chữ ký",
+            fieldKey: existing?.fieldKey || badge.getAttribute("data-field-key") || "",
+            tableColumns: updatedCfgDom,
+          } as TemplateFieldResponse);
+        }
+      }
+
+      setEditImageWidth(newWidth);
+      setEditImageHeight(newHeight);
+      setEditImageWrapMode(wrapMode);
+      if (left != null) setEditImageLeft(left);
+      if (top != null) setEditImageTop(top);
+
+      const updatedCfg = JSON.stringify({ ...oldCfg, width: newWidth, height: newHeight, wrapMode, left, top });
+
+      // 2. Update store
+      if (existing) {
+        const updatedField = { ...existing, tableColumns: updatedCfg };
+        updateDraftField(updatedField);
+        if (templateId) {
+          queryClient.setQueryData<TemplateFieldResponse[]>(
+            ["run-fields", templateId],
+            (old) => (old ? old.map((f) => (f.id === fieldId ? updatedField : f)) : [updatedField])
+          );
+        }
+
+        // 3. Save to backend
+        try {
+          await formTemplateApi.updateRunField(templateId!, fieldId, {
+            fieldKey: existing.fieldKey,
+            label: existing.label,
+            dataType: existing.dataType,
+            paragraphIndex: existing.paragraphIndex,
+            runIndex: existing.runIndex,
+            startOffset: existing.startOffset,
+            endOffset: existing.endOffset,
+            tableIndex: existing.tableIndex,
+            tableRowIndex: existing.tableRowIndex,
+            tableColumns: updatedCfg,
+          });
+          toast.success(`Đã cập nhật chữ ký: ${newWidth} × ${newHeight} px (${wrapMode === "inline" ? "Trong dòng" : "Nổi đè"})`);
+          triggerDebouncedAutoSave();
+        } catch (err) {
+          console.warn("Failed to save signature settings:", err);
+          toast.error("Không thể lưu cấu hình chữ ký lên máy chủ");
+        }
+      }
+      setSignatureSizeState(null);
+    };
+
   const handleSelectWrapMode = async (
     wrapMode: WordWrapMode,
     targetType: "IMAGE_BADGE" | "IMG_ELEMENT",
@@ -2918,13 +3324,40 @@ export default function TemplateFieldEditor() {
         } catch {}
       }
 
-      // If switching to floating (front or behind) and no coordinates set yet, compute from current position
-      if ((wrapMode === "front" || wrapMode === "behind") && (left == null || top == null) && badge) {
-        const bRect = badge.getBoundingClientRect();
-        const pRect = previewRef.current.getBoundingClientRect();
-        const scale = zoomLevel / 100;
-        left = Math.round((bRect.left - pRect.left) / scale);
-        top = Math.round((bRect.top - pRect.top) / scale);
+      // If switching to floating (front or behind)
+      if ((wrapMode === "front" || wrapMode === "behind") && badge) {
+        if (left == null || top == null) {
+          const bRect = badge.getBoundingClientRect();
+          const pRect = previewRef.current.getBoundingClientRect();
+          const scale = pRect.width / previewRef.current.offsetWidth || 1;
+          left = Math.round((bRect.left - pRect.left) / scale - previewRef.current.clientLeft);
+          top = Math.round((bRect.top - pRect.top) / scale - previewRef.current.clientTop);
+        }
+      } else if (badge) {
+        // Switching to inline: return to document text flow
+        left = null;
+        top = null;
+        badge.removeAttribute("data-left");
+        badge.removeAttribute("data-top");
+        if (badge.parentElement === previewRef.current) {
+          const bRect = badge.getBoundingClientRect();
+          const range = getCaretRangeFromPoint(bRect.left + bRect.width / 2, bRect.top + bRect.height / 2);
+          let targetContainer: HTMLElement | null = null;
+          let offset = 0;
+          if (range && previewRef.current.contains(range.startContainer)) {
+            targetContainer = ((range.startContainer instanceof HTMLElement ? range.startContainer : range.startContainer.parentElement)?.closest("p, .docx-para, td, th") || range.startContainer.parentElement) as HTMLElement | null;
+            if (targetContainer) {
+              offset = getCharOffsetInContainer(targetContainer, range.startContainer, range.startOffset);
+            }
+          }
+          if (!targetContainer) {
+            const allPs = getTopLevelParagraphs(previewRef.current);
+            targetContainer = (existing.paragraphIndex != null && allPs[existing.paragraphIndex]) ? allPs[existing.paragraphIndex] : (allPs[0] || previewRef.current);
+          }
+          if (targetContainer && targetContainer !== previewRef.current) {
+            insertBadgeAtCharOffset(targetContainer, badge, offset);
+          }
+        }
       }
 
       const updatedConfigStr = JSON.stringify({ ...oldCfg, width: w, height: h, wrapMode, left, top });
@@ -2955,20 +3388,20 @@ export default function TemplateFieldEditor() {
           tableRowIndex: existing.tableRowIndex,
           tableColumns: updatedConfigStr,
         });
-        toast.success(`Đã đổi chế độ bố trí: ${wrapMode.toUpperCase()} (Giống Microsoft Word)`);
+        toast.success(`Đã đổi chế độ bố trí: ${WORD_WRAP_OPTIONS.find(option => option.key === wrapMode)?.viLabel || wrapMode}`);
         triggerDebouncedAutoSave();
       } catch {
         toast.error("Không thể lưu cấu hình bố trí");
       }
     } else if (targetType === "IMG_ELEMENT" && imgEl && previewRef.current) {
-      const scale = zoomLevel / 100;
+      const scale = previewRef.current.getBoundingClientRect().width / previewRef.current.offsetWidth || 1;
       let left: number | null = null;
       let top: number | null = null;
       if (wrapMode === "front" || wrapMode === "behind") {
         const iRect = imgEl.getBoundingClientRect();
         const pRect = previewRef.current.getBoundingClientRect();
-        left = Math.round((iRect.left - pRect.left) / scale);
-        top = Math.round((iRect.top - pRect.top) / scale);
+        left = Math.round((iRect.left - pRect.left) / scale - previewRef.current.clientLeft);
+        top = Math.round((iRect.top - pRect.top) / scale - previewRef.current.clientTop);
       }
       applyImageWrapStyles(imgEl, wrapMode, left, top);
       toast.success(`Đã đổi chế độ bố trí cho hình ảnh: ${wrapMode.toUpperCase()}`);
@@ -3100,94 +3533,15 @@ export default function TemplateFieldEditor() {
     }, 50);
   };
 
-  const handleAutoResizeTableColumns = useCallback(
-    (tableEl?: HTMLTableElement | null) => {
-      const tbl = tableEl || (hoveredTableState?.tableEl as HTMLTableElement | null);
-      if (!tbl || !previewRef.current) return;
-      if (
-        isSignatureLayoutTable(tbl) ||
-        tbl.classList.contains("docx-table-borderless") ||
-        tbl.getAttribute("data-borderless") === "true"
-      ) {
-        return;
-      }
-
-      const headerRow = tbl.rows[0];
-      if (!headerRow || headerRow.cells.length === 0) return;
-      const colCount = headerRow.cells.length;
-
-      // 1. Switch table to auto layout so browser can calculate natural space
-      tbl.style.tableLayout = "auto";
-      tbl.style.width = "100%";
-      tbl.classList.remove("table-fixed");
-
-      // 2. Proportional column weights based on header text and content
-      const weights: number[] = [];
-      for (let ci = 0; ci < colCount; ci++) {
-        const hCell = headerRow.cells[ci];
-        const text = (hCell.innerText || hCell.textContent || "").trim().toLowerCase();
-
-        if (/^(số\s*t\s*t|stt|số\s*thứ\s*tự)$/i.test(text)) {
-          weights.push(6);
-        } else if (/^(đơn vị tính|đvt|năm sinh|nam sinh)$/i.test(text)) {
-          weights.push(9);
-        } else if (/^(số lượng|sl|hệ số|tỷ lệ|ty le)$/i.test(text) && text.length < 15) {
-          weights.push(11);
-        } else if (/^(chức danh|chức vụ|học vị|đơn giá|thành tiền)$/i.test(text)) {
-          weights.push(15);
-        } else if (/^(họ và tên|họ tên|ngày tháng|trình độ|chuyên môn)$/i.test(text)) {
-          weights.push(16);
-        } else if (/^(nơi công tác|địa chỉ|nội dung|mô tả|nhiệm vụ|ghi chú)$/i.test(text)) {
-          weights.push(16);
-        } else if (text.length > 30 || text.includes("tạo ra sáng kiến") || text.includes("đồng tác giả")) {
-          weights.push(18);
-        } else {
-          weights.push(Math.max(12, Math.min(18, Math.round(text.length * 0.8))));
-        }
-      }
-
-      const totalWeight = weights.reduce((sum, w) => sum + w, 0);
-
-      // 3. Set balanced percentage widths and min-width on header & data cells
-      for (let ci = 0; ci < colCount; ci++) {
-        const pct = Math.round((weights[ci] / totalWeight) * 100);
-        const minW = weights[ci] <= 6 ? "40px" : "85px";
-        const hCell = headerRow.cells[ci];
-        if (hCell) {
-          hCell.style.width = `${pct}%`;
-          hCell.style.minWidth = minW;
-          hCell.style.maxWidth = "none";
-          hCell.removeAttribute("width");
-        }
-
-        for (let ri = 1; ri < tbl.rows.length; ri++) {
-          const dCell = tbl.rows[ri]?.cells[ci];
-          if (dCell) {
-            dCell.style.width = `${pct}%`;
-            dCell.style.minWidth = minW;
-            dCell.style.maxWidth = "none";
-            dCell.removeAttribute("width");
-          }
-        }
-      }
-    },
-    [hoveredTableState]
-  );
-
   const handleAutoFitTableVariables = useCallback(
-    (tableEl?: HTMLTableElement | null, isManual: boolean = false) => {
+    (tableEl?: HTMLTableElement | null) => {
       const targetTable = tableEl || (hoveredTableState?.tableEl as HTMLTableElement | null);
       if (!targetTable || !previewRef.current) return;
 
-      // 1. Auto-resize and rebalance table columns only when explicitly requested by user
-      if (isManual) {
-        handleAutoResizeTableColumns(targetTable);
-      }
-
       const cells = Array.from(targetTable.querySelectorAll("td, th")) as HTMLElement[];
-      let updatedCount = 0;
 
       cells.forEach((cell) => {
+        if (cell.closest("tr") === targetTable.rows[0] || cell.closest("table") !== targetTable) return;
         const badges = Array.from(cell.querySelectorAll(".template-variable-badge")) as HTMLElement[];
         if (badges.length === 0) return;
 
@@ -3251,14 +3605,10 @@ export default function TemplateFieldEditor() {
           badge.style.padding = "1.5px 4.5px";
         }
 
-        updatedCount++;
       });
 
-      if (isManual) {
-        toast.success(`Đã căn chỉnh ${updatedCount} biến vừa gọn vào từng ô!`);
-      }
     },
-    [hoveredTableState, handleAutoResizeTableColumns]
+    [hoveredTableState]
   );
 
   const handleAddVariableToCell = async (cell?: HTMLTableCellElement | null) => {
@@ -3342,9 +3692,6 @@ export default function TemplateFieldEditor() {
       toast.warning("Bảng không có hàng tiêu đề");
       return;
     }
-
-    // Auto-resize and rebalance columns so narrow columns don't crush variables
-    handleAutoResizeTableColumns(tbl);
 
     // Ensure table has at least 2 rows (row 0 is header, row 1 is prototype row for variables)
     if (tbl.rows.length <= 1) {
@@ -3611,21 +3958,31 @@ export default function TemplateFieldEditor() {
     try {
       let defaultImageConfig = field.tableColumns;
       if (isImage) {
+        const domBadge = previewRef.current?.querySelector(`[data-field-id="${field.id}"]`);
+        const inTable = (field.tableIndex != null && field.tableIndex >= 0) || Boolean(domBadge?.closest("td, th, table"));
         try {
           const parsed = field.tableColumns ? JSON.parse(field.tableColumns) : {};
           defaultImageConfig = JSON.stringify({
             ...parsed,
             width: parsed.width || 194,
             height: parsed.height || 124,
-            wrapMode: parsed.wrapMode || "front",
-            left: parsed.left,
-            top: parsed.top,
-            align: parsed.align || "left",
+            wrapMode: inTable ? "inline" : (parsed.wrapMode || "front"),
+            left: inTable ? null : parsed.left,
+            top: inTable ? null : parsed.top,
+            align: inTable ? "center" : (parsed.align || "left"),
             imageUrl: parsed.imageUrl,
             imageKey: parsed.imageKey,
+            cellIndex: inTable && typeof parsed.cellIndex === "number" ? parsed.cellIndex : (field.runIndex ?? 0),
+            isLayoutTable: inTable ? true : undefined,
           });
         } catch {
-          defaultImageConfig = JSON.stringify({ width: 194, height: 124, wrapMode: "front", align: "left" });
+          defaultImageConfig = JSON.stringify({
+            width: 194,
+            height: 124,
+            wrapMode: inTable ? "inline" : "front",
+            align: inTable ? "center" : "left",
+            isLayoutTable: inTable ? true : undefined,
+          });
         }
       }
 
@@ -3766,10 +4123,91 @@ export default function TemplateFieldEditor() {
       uniqueKey = `${baseSlug}_${suffix++}`;
     }
 
+    let pIdx: number | null = null;
+    let rIdx: number | null = null;
+    let tIdx: number | null = null;
+    let rowIdx: number | null = null;
+    let startOffset = 0;
+    let endOffset = 0;
+    let tableColumnsConfig: string | undefined = undefined;
+
+    const sel = window.getSelection();
+    let range: Range | null = null;
+    if (sel && sel.rangeCount > 0 && previewRef.current?.contains(sel.anchorNode)) {
+      range = sel.getRangeAt(0);
+    } else if (lastSavedRangeRef.current && previewRef.current?.contains(lastSavedRangeRef.current.startContainer)) {
+      range = lastSavedRangeRef.current;
+    }
+
+    const anchorNode = range?.startContainer || contextMenu?.targetElement;
+    const anchorEl = anchorNode instanceof Element ? anchorNode : anchorNode?.parentElement;
+
+    if (anchorEl && previewRef.current) {
+      const cell = anchorEl.closest("td, th") as HTMLTableCellElement | null;
+      const p = anchorEl.closest("p, .docx-para") as HTMLElement | null;
+      if (cell) {
+        const allDocTables = Array.from(previewRef.current.querySelectorAll("table"));
+        const tbl = cell.closest("table");
+        if (tbl) tIdx = allDocTables.indexOf(tbl as HTMLTableElement);
+        const row = cell.closest("tr");
+        if (row) rowIdx = row.rowIndex;
+        const cellIdx = cell.cellIndex ?? 0;
+        rIdx = cellIdx;
+        const isLayout = !isDataTable(cell.closest("table") || undefined);
+        tableColumnsConfig = isLayout ? JSON.stringify({ isLayoutTable: true, cellIndex: cellIdx }) : undefined;
+        if (range) {
+          startOffset = getCharOffsetInContainer(cell, range.startContainer, range.startOffset);
+          endOffset = getCharOffsetInContainer(cell, range.endContainer, range.endOffset);
+        }
+      } else if (p) {
+        const allPs = getTopLevelParagraphs(previewRef.current);
+        const found = allPs.indexOf(p);
+        pIdx = found >= 0 ? found : parseInt(p.getAttribute("data-p") || "0");
+        const r = anchorEl.closest("[data-r]");
+        rIdx = r ? parseInt(r.getAttribute("data-r") || "0") : 0;
+        if (range) {
+          startOffset = getCharOffsetInContainer(p, range.startContainer, range.startOffset);
+          endOffset = getCharOffsetInContainer(p, range.endContainer, range.endOffset);
+        }
+      }
+    } else if (activeCaretPos) {
+      pIdx = activeCaretPos.pIdx;
+      rIdx = activeCaretPos.rIdx;
+      tIdx = activeCaretPos.tIdx ?? null;
+      rowIdx = activeCaretPos.rowIdx ?? null;
+      startOffset = activeCaretPos.charOffset;
+      endOffset = activeCaretPos.charOffset;
+    }
+
+    if (range) {
+      try {
+        const insertRange = range.cloneRange();
+        insertRange.collapse(false);
+        const pendingBadge = document.createElement("span");
+        pendingBadge.className = getBadgeClassName({ dataType: "TEXT", fieldKey: uniqueKey, label: text.trim() } as any, false);
+        pendingBadge.setAttribute("data-field-key", uniqueKey);
+        pendingBadge.setAttribute("data-field-id", `pending_${uniqueKey}`);
+        pendingBadge.setAttribute("data-data-type", "TEXT");
+        pendingBadge.setAttribute("draggable", "true");
+        pendingBadge.contentEditable = "false";
+        pendingBadge.innerHTML = buildBadgeInnerHtml({ dataType: "TEXT", fieldKey: uniqueKey, label: text.trim() } as any);
+        insertRange.insertNode(pendingBadge);
+      } catch (e) {
+        console.warn("Could not insert pending badge inline:", e);
+      }
+    }
+
     saveMutation.mutate({
       fieldKey: uniqueKey,
       label: text.slice(0, 40),
       dataType: "TEXT",
+      paragraphIndex: pIdx ?? undefined,
+      runIndex: rIdx ?? undefined,
+      tableIndex: tIdx ?? undefined,
+      tableRowIndex: rowIdx ?? undefined,
+      startOffset: endOffset || startOffset,
+      endOffset: endOffset || startOffset,
+      tableColumns: tableColumnsConfig,
     });
     toast.success(`Đã tạo biến [${uniqueKey}] từ đoạn văn bản!`);
   };
@@ -3789,7 +4227,15 @@ export default function TemplateFieldEditor() {
     const pageBreaks = Array.from(
       previewRef.current.querySelectorAll(".docx-page-break, [data-page-break='true']")
     ) as HTMLElement[];
-    const naturalHeightPages = Math.ceil((previewRef.current.scrollHeight - 60) / 1123);
+    let maxContentBottom = 0;
+    Array.from(previewRef.current.children).forEach((c) => {
+      const el = c as HTMLElement;
+      if (el.style.position !== "absolute" && !el.classList.contains("docx-page-break")) {
+        const bottom = el.offsetTop + el.offsetHeight;
+        if (bottom > maxContentBottom) maxContentBottom = bottom;
+      }
+    });
+    const naturalHeightPages = maxContentBottom > 0 ? Math.ceil(maxContentBottom / 1048) : 1;
     const total = Math.max(pageBreaks.length + 1, naturalHeightPages, 1);
     setPageCount(total);
 
@@ -3882,7 +4328,15 @@ export default function TemplateFieldEditor() {
       previewRef.current.querySelectorAll(".docx-page-break, [data-page-break='true']")
     ) as HTMLElement[];
 
-    const naturalHeightPages = Math.ceil((previewRef.current.scrollHeight - 60) / 1123);
+    let maxContentBottom = 0;
+    Array.from(previewRef.current.children).forEach((c) => {
+      const el = c as HTMLElement;
+      if (el.style.position !== "absolute" && !el.classList.contains("docx-page-break")) {
+        const bottom = el.offsetTop + el.offsetHeight;
+        if (bottom > maxContentBottom) maxContentBottom = bottom;
+      }
+    });
+    const naturalHeightPages = maxContentBottom > 0 ? Math.ceil(maxContentBottom / 1048) : 1;
     const count = Math.max(breaks.length + 1, naturalHeightPages, 1);
     setPageCount(count);
 
@@ -3996,6 +4450,7 @@ export default function TemplateFieldEditor() {
 
   // Đồng bộ và hiển thị chính xác các trang theo khổ A4 và ngắt trang của file Word
   const checkAndAutoPaginateContent = useCallback(() => {
+      if (activeImageDragCleanupRef.current) return;
     if (!previewRef.current) return;
 
     // 1. First hydrate existing page breaks
@@ -4045,7 +4500,17 @@ export default function TemplateFieldEditor() {
 
     for (let i = 0; i < children.length; i++) {
       const child = children[i];
-      if (child.classList.contains("docx-page-break")) continue;
+      if (
+        child.classList.contains("docx-page-break") ||
+        child.style.position === "absolute" ||
+        child.classList.contains("template-variable-badge-image") ||
+        child.classList.contains("wrap-front") ||
+        child.classList.contains("wrap-behind") ||
+        child.getAttribute("data-wrap-mode") === "front" ||
+        child.getAttribute("data-wrap-mode") === "behind"
+      ) {
+        continue;
+      }
 
       const childBottom = child.offsetTop + child.offsetHeight;
       if (childBottom > currentLimit && i > 0) {
@@ -4242,20 +4707,148 @@ export default function TemplateFieldEditor() {
     }
   }, [currentPage, handleDeletePageBreak, hydratePageBreaks, updatePageInfo, triggerDebouncedAutoSave]);
 
+  const moveCaretToStartOfElement = (el: HTMLElement) => {
+    try {
+      const range = document.createRange();
+      const sel = window.getSelection();
+      if (el.firstChild) {
+        if (el.firstChild.nodeType === Node.TEXT_NODE) {
+          range.setStart(el.firstChild, 0);
+        } else {
+          range.setStart(el, 0);
+        }
+      } else {
+        range.setStart(el, 0);
+      }
+      range.collapse(true);
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+      el.focus();
+    } catch {}
+  };
+
+  const findFirstTextNodeOrCaretTarget = (el: Node): Node | null => {
+    if (el.nodeType === Node.TEXT_NODE) return el;
+    if (el.nodeName.toLowerCase() === "br") return el;
+    for (let i = 0; i < el.childNodes.length; i++) {
+      const res = findFirstTextNodeOrCaretTarget(el.childNodes[i]);
+      if (res) return res;
+    }
+    return el;
+  };
+
+  const handleOutdentBlock = () => {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const anchor = sel.anchorNode;
+    const block = (anchor instanceof HTMLElement ? anchor : anchor?.parentElement)?.closest("p, .docx-para, div[data-docx-ppr], li") as HTMLElement | null;
+    if (!block) return;
+    if (block.tagName.toLowerCase() === "li") {
+      execCommand("outdent");
+      return;
+    }
+    const currentMl = parseFloat(block.style.marginLeft || "0");
+    const newMl = Math.max(0, currentMl - 18);
+    block.style.marginLeft = newMl > 0 ? `${newMl}pt` : "0px";
+    block.style.textIndent = "0px";
+    block.removeAttribute("data-docx-ppr");
+    if (block.style.textAlign === "center" || block.style.textAlign === "right") {
+      block.style.textAlign = "left";
+    }
+    if (newMl === 0) {
+      block.classList.remove("docx-list-item");
+      const marker = block.querySelector(".docx-list-marker");
+      if (marker) marker.classList.remove("docx-list-marker");
+    }
+    syncDomParagraphsAndFieldPositions(false);
+    triggerDebouncedAutoSave();
+  };
+
+  const handleIndentBlock = () => {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const anchor = sel.anchorNode;
+    const block = (anchor instanceof HTMLElement ? anchor : anchor?.parentElement)?.closest("p, .docx-para, div[data-docx-ppr], li") as HTMLElement | null;
+    if (!block) return;
+    if (block.tagName.toLowerCase() === "li") {
+      execCommand("indent");
+      return;
+    }
+    const currentMl = parseFloat(block.style.marginLeft || "0");
+    const newMl = currentMl + 18;
+    block.style.marginLeft = `${newMl}pt`;
+    block.removeAttribute("data-docx-ppr");
+    syncDomParagraphsAndFieldPositions(false);
+    triggerDebouncedAutoSave();
+  };
+
+  const handleAlignBlock = (align: "left" | "center" | "right" | "justify") => {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const anchor = sel.anchorNode;
+    const block = (anchor instanceof HTMLElement ? anchor : anchor?.parentElement)?.closest("p, .docx-para, div[data-docx-ppr], td, th, h1, h2, h3") as HTMLElement | null;
+    if (block) {
+      block.style.textAlign = align;
+      block.removeAttribute("data-docx-ppr");
+      if (align === "left") {
+        block.style.marginLeft = "0px";
+        block.style.textIndent = "0px";
+      }
+      syncDomParagraphsAndFieldPositions(false);
+      triggerDebouncedAutoSave();
+    } else {
+      const cmd = align === "left" ? "justifyLeft" : align === "center" ? "justifyCenter" : align === "right" ? "justifyRight" : "justifyFull";
+      execCommand(cmd);
+    }
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    // Phím Tab: Thụt dòng hoặc chèn 4 khoảng trắng non-breaking space
+    // 1. Phím Tab: Di chuyển qua lại giữa các ô trong bảng hoặc thụt lề
     if (e.key === "Tab") {
       e.preventDefault();
       e.stopPropagation();
+      const sel = window.getSelection();
+      const anchorEl = (sel?.anchorNode instanceof HTMLElement ? sel.anchorNode : sel?.anchorNode?.parentElement) as HTMLElement | null;
+      const currentCell = anchorEl?.closest("td, th") as HTMLTableCellElement | null;
+      if (currentCell) {
+        const tr = currentCell.closest("tr") as HTMLTableRowElement | null;
+        const table = tr?.closest("table") as HTMLTableElement | null;
+        if (tr && table) {
+          const allCells = Array.from(table.querySelectorAll("td, th")) as HTMLTableCellElement[];
+          const cellIdx = allCells.indexOf(currentCell);
+          if (e.shiftKey) {
+            // Shift + Tab: Di chuyển về ô trước
+            if (cellIdx > 0) {
+              const prevCell = allCells[cellIdx - 1];
+              moveCaretToStartOfElement(prevCell);
+            }
+          } else {
+            // Tab: Di chuyển sang ô kế tiếp; nếu đang ở ô cuối cùng thì tự động thêm 1 dòng mới
+            if (cellIdx < allCells.length - 1) {
+              const nextCell = allCells[cellIdx + 1];
+              moveCaretToStartOfElement(nextCell);
+            } else {
+              handleInsertTableRowContext(currentCell, "BELOW").then(() => {
+                const updatedRows = Array.from(table.rows);
+                const lastRow = updatedRows[updatedRows.length - 1];
+                if (lastRow && lastRow.cells.length > 0) {
+                  moveCaretToStartOfElement(lastRow.cells[0]);
+                }
+              });
+            }
+          }
+        }
+        return;
+      }
       if (e.shiftKey) {
-        execCommand("outdent");
+        handleOutdentBlock();
       } else {
         handleInsertTab();
       }
       return;
     }
 
-    // Phím tắt Ctrl + Enter: Tạo trang Word mới
+    // 2. Phím tắt Ctrl + Enter: Tạo trang Word mới
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
       e.preventDefault();
       e.stopPropagation();
@@ -4263,23 +4856,363 @@ export default function TemplateFieldEditor() {
       return;
     }
 
-    // Xóa ngắt trang khi nhấn Backspace ở đầu trang mới (vị trí ký tự 0)
-    if (e.key === "Backspace") {
+    // 3. Phím Shift + Enter: Xuống dòng mềm (<br>) chuẩn văn bản Word
+    if (e.shiftKey && e.key === "Enter") {
+      e.preventDefault();
+      e.stopPropagation();
       const sel = window.getSelection();
-      if (sel && sel.isCollapsed && sel.rangeCount > 0 && previewRef.current?.contains(sel.anchorNode)) {
+      if (sel && sel.rangeCount > 0) {
+        const range = sel.getRangeAt(0);
+        range.deleteContents();
+        const br = document.createElement("br");
+        range.insertNode(br);
+        range.setStartAfter(br);
+        range.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+      triggerDebouncedAutoSave();
+      return;
+    }
+
+    // 4. Phím Enter thông thường: Tách đoạn văn bản (split paragraph) chuẩn xác tại con trỏ
+    if (!e.shiftKey && !e.ctrlKey && !e.metaKey && e.key === "Enter") {
+      e.preventDefault();
+      e.stopPropagation();
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0) {
+        const range = sel.getRangeAt(0);
+        if (!range.collapsed) {
+          range.deleteContents();
+        }
+
+        const anchorNode = range.startContainer;
+        const currentBlock = (anchorNode instanceof HTMLElement ? anchorNode : anchorNode?.parentElement)?.closest("p, .docx-para, div[data-docx-ppr], td, th, li, h1, h2, h3") as HTMLElement | null;
+        const insideCell = currentBlock?.closest("td, th") as HTMLTableCellElement | null;
+
+        if (currentBlock && currentBlock.tagName.toLowerCase() !== "td" && currentBlock.tagName.toLowerCase() !== "th") {
+          // Trích xuất nửa sau của đoạn văn bản từ vị trí con trỏ đến hết block
+          const tailRange = document.createRange();
+          tailRange.setStart(range.startContainer, range.startOffset);
+          tailRange.setEndAfter(currentBlock.lastChild || currentBlock);
+          const tailFrag = tailRange.extractContents();
+
+          const newP = document.createElement("p");
+          newP.className = "docx-para font-['Times_New_Roman',_serif]";
+          newP.style.margin = "0";
+          newP.style.fontFamily = "'Times New Roman', serif";
+          newP.style.fontSize = currentBlock.style.fontSize || "13pt";
+          newP.style.lineHeight = currentBlock.style.lineHeight || "1.25";
+          if (currentBlock.style.textAlign) {
+            newP.style.textAlign = currentBlock.style.textAlign;
+          }
+
+          const hasTailText = tailFrag.textContent && tailFrag.textContent.replace(/[\s\u00A0\r\n]/g, "").length > 0;
+          const hasTailNodes = tailFrag.querySelector && tailFrag.querySelector(".template-variable-badge, img, br, svg") !== null;
+
+          if (hasTailText || hasTailNodes) {
+            newP.appendChild(tailFrag);
+          } else {
+            newP.innerHTML = "<br>";
+          }
+
+          const hasHeadText = currentBlock.textContent && currentBlock.textContent.replace(/[\s\u00A0\r\n]/g, "").length > 0;
+          const hasHeadNodes = currentBlock.querySelector(".template-variable-badge, img, br, svg") !== null;
+          if (!hasHeadText && !hasHeadNodes) {
+            currentBlock.innerHTML = "<br>";
+          }
+
+          currentBlock.parentNode?.insertBefore(newP, currentBlock.nextSibling);
+
+          const newRange = document.createRange();
+          const targetNode = findFirstTextNodeOrCaretTarget(newP);
+          if (targetNode) {
+            if (targetNode.nodeType === Node.TEXT_NODE) {
+              newRange.setStart(targetNode, 0);
+            } else if (targetNode.nodeName.toLowerCase() === "br") {
+              newRange.setStartBefore(targetNode);
+            } else {
+              newRange.setStart(targetNode, 0);
+            }
+          } else {
+            newRange.setStart(newP, 0);
+          }
+          newRange.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(newRange);
+
+          syncDomParagraphsAndFieldPositions(false);
+          triggerDebouncedAutoPaginate();
+          triggerDebouncedAutoSave();
+        } else if (insideCell) {
+          const targetP = (anchorNode instanceof HTMLElement ? anchorNode : anchorNode?.parentElement)?.closest("p, .docx-para") as HTMLElement | null;
+          if (targetP && insideCell.contains(targetP)) {
+            const tailRange = document.createRange();
+            tailRange.setStart(range.startContainer, range.startOffset);
+            tailRange.setEndAfter(targetP.lastChild || targetP);
+            const tailFrag = tailRange.extractContents();
+
+            const newP = document.createElement("p");
+            newP.className = "docx-para font-['Times_New_Roman',_serif]";
+            newP.style.margin = "0";
+            newP.style.fontFamily = "'Times New Roman', serif";
+            newP.style.fontSize = targetP.style.fontSize || "13pt";
+            newP.style.lineHeight = targetP.style.lineHeight || "1.25";
+            if (targetP.style.textAlign) newP.style.textAlign = targetP.style.textAlign;
+
+            const hasTailText = tailFrag.textContent && tailFrag.textContent.replace(/[\s\u00A0\r\n]/g, "").length > 0;
+            const hasTailNodes = tailFrag.querySelector && tailFrag.querySelector(".template-variable-badge, img, br, svg") !== null;
+            if (hasTailText || hasTailNodes) {
+              newP.appendChild(tailFrag);
+            } else {
+              newP.innerHTML = "<br>";
+            }
+
+            const hasHeadText = targetP.textContent && targetP.textContent.replace(/[\s\u00A0\r\n]/g, "").length > 0;
+            const hasHeadNodes = targetP.querySelector(".template-variable-badge, img, br, svg") !== null;
+            if (!hasHeadText && !hasHeadNodes) targetP.innerHTML = "<br>";
+
+            targetP.parentNode?.insertBefore(newP, targetP.nextSibling);
+
+            const newRange = document.createRange();
+            const targetNode = findFirstTextNodeOrCaretTarget(newP);
+            if (targetNode) {
+              if (targetNode.nodeType === Node.TEXT_NODE) newRange.setStart(targetNode, 0);
+              else if (targetNode.nodeName.toLowerCase() === "br") newRange.setStartBefore(targetNode);
+              else newRange.setStart(targetNode, 0);
+            } else {
+              newRange.setStart(newP, 0);
+            }
+            newRange.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(newRange);
+          } else {
+            const newP = document.createElement("p");
+            newP.className = "docx-para font-['Times_New_Roman',_serif]";
+            newP.style.margin = "0";
+            newP.style.fontFamily = "'Times New Roman', serif";
+            newP.style.fontSize = "13pt";
+            newP.style.lineHeight = "1.25";
+            newP.innerHTML = "<br>";
+            insideCell.appendChild(newP);
+
+            const newRange = document.createRange();
+            newRange.setStart(newP, 0);
+            newRange.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(newRange);
+          }
+          syncDomParagraphsAndFieldPositions(false);
+          triggerDebouncedAutoPaginate();
+          triggerDebouncedAutoSave();
+        }
+      }
+      return;
+    }
+
+    // 5. Phím Backspace / Delete: Xóa badge nguyên vẹn, xóa thụt lề đầu dòng, xóa ngắt trang và merge đoạn
+    if (e.key === "Backspace" || e.key === "Delete") {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && previewRef.current?.contains(sel.anchorNode)) {
+        const range = sel.getRangeAt(0);
+        let badgeToDelete: HTMLElement | null = null;
+
+        if (!range.collapsed) {
+          const frag = range.cloneContents();
+          const badgeInFrag = frag.querySelector(".template-variable-badge");
+          if (badgeInFrag) {
+            const fid = badgeInFrag.getAttribute("data-field-id");
+            if (fid) {
+              const domBadge = previewRef.current.querySelector(`.template-variable-badge[data-field-id="${fid}"]`) as HTMLElement | null;
+              if (domBadge) badgeToDelete = domBadge;
+            }
+          }
+        } else {
+          if (e.key === "Backspace") {
+            const container = range.startContainer;
+            const offset = range.startOffset;
+            if (container.nodeType === Node.ELEMENT_NODE) {
+              const el = container as HTMLElement;
+              if (offset > 0 && el.childNodes[offset - 1]) {
+                const prev = el.childNodes[offset - 1] as HTMLElement;
+                if (prev.classList?.contains("template-variable-badge")) badgeToDelete = prev;
+              }
+            } else if (container.nodeType === Node.TEXT_NODE && offset === 0) {
+              const prev = container.previousSibling as HTMLElement | null;
+              if (prev && prev.classList?.contains("template-variable-badge")) badgeToDelete = prev;
+            }
+          } else if (e.key === "Delete") {
+            const container = range.startContainer;
+            const offset = range.startOffset;
+            if (container.nodeType === Node.ELEMENT_NODE) {
+              const el = container as HTMLElement;
+              if (offset < el.childNodes.length && el.childNodes[offset]) {
+                const next = el.childNodes[offset] as HTMLElement;
+                if (next.classList?.contains("template-variable-badge")) badgeToDelete = next;
+              }
+            } else if (container.nodeType === Node.TEXT_NODE && offset === (container.textContent?.length || 0)) {
+              const next = container.nextSibling as HTMLElement | null;
+              if (next && next.classList?.contains("template-variable-badge")) badgeToDelete = next;
+            }
+          }
+        }
+
+        if (badgeToDelete) {
+          e.preventDefault();
+          e.stopPropagation();
+          const fid = badgeToDelete.getAttribute("data-field-id");
+          if (fid) {
+            deleteFieldCleanly(fid);
+          } else {
+            badgeToDelete.remove();
+          }
+          triggerDebouncedAutoSave();
+          return;
+        }
+
+        // Xử lý Backspace ở đầu đoạn văn bản (xóa thụt lề, xóa căn giữa, hoặc merge dòng)
         const anchorNode = sel.anchorNode;
-        const parentP = (anchorNode instanceof HTMLElement ? anchorNode : anchorNode?.parentElement)?.closest("p, .docx-para");
-        if (parentP && sel.anchorOffset === 0) {
-          const prevSibling = parentP.previousElementSibling as HTMLElement | null;
-          if (prevSibling && prevSibling.classList.contains("docx-page-break")) {
-            e.preventDefault();
-            e.stopPropagation();
-            handleDeletePageBreak(prevSibling, false);
-            return;
+        const currentBlock = (anchorNode instanceof HTMLElement ? anchorNode : anchorNode?.parentElement)?.closest("p, .docx-para, div[data-docx-ppr], td, th, li") as HTMLElement | null;
+
+        if (e.key === "Backspace" && range.collapsed && currentBlock && currentBlock.tagName.toLowerCase() !== "td" && currentBlock.tagName.toLowerCase() !== "th") {
+          // Kiểm tra xem con trỏ có đang ở đầu đoạn hoặc ngay trước text chính hay không
+          let isAtStart = false;
+          try {
+            const preRange = document.createRange();
+            preRange.setStart(currentBlock, 0);
+            preRange.setEnd(range.startContainer, range.startOffset);
+            const textBefore = preRange.toString();
+            const cleanTextBefore = textBefore.replace(/[\s\u00A0]/g, "");
+            const marker = currentBlock.querySelector(".docx-list-marker");
+            const markerText = marker?.textContent?.replace(/[\s\u00A0]/g, "") || "";
+            if (cleanTextBefore === "" || (markerText && cleanTextBefore === markerText)) {
+              isAtStart = true;
+            }
+          } catch {}
+
+          if (isAtStart) {
+            // Kiểm tra ngắt trang ngay phía trước
+            const prevSibling = currentBlock.previousElementSibling as HTMLElement | null;
+            if (prevSibling && prevSibling.classList.contains("docx-page-break")) {
+              e.preventDefault();
+              e.stopPropagation();
+              handleDeletePageBreak(prevSibling, false);
+              return;
+            }
+
+            const ml = parseFloat(currentBlock.style.marginLeft || "0");
+            const ti = parseFloat(currentBlock.style.textIndent || "0");
+            const pl = parseFloat(currentBlock.style.paddingLeft || "0");
+            const isCentered = currentBlock.style.textAlign === "center" || currentBlock.style.textAlign === "right";
+
+            // 1. Nếu đoạn đang có thụt lề (margin-left, text-indent): nhấn Backspace sẽ xóa sạch thụt lề, căn bằng với lề trái!
+            if (ml > 0 || ti > 0 || pl > 0) {
+              e.preventDefault();
+              e.stopPropagation();
+              currentBlock.style.marginLeft = "0px";
+              currentBlock.style.textIndent = "0px";
+              currentBlock.style.paddingLeft = "0px";
+              currentBlock.removeAttribute("data-docx-ppr");
+              currentBlock.classList.remove("docx-list-item");
+              const marker = currentBlock.querySelector(".docx-list-marker");
+              if (marker) {
+                marker.classList.remove("docx-list-marker");
+              }
+              syncDomParagraphsAndFieldPositions(false);
+              triggerDebouncedAutoSave();
+              return;
+            }
+
+            // 2. Nếu đoạn đang bị căn giữa hoặc căn phải: nhấn Backspace sẽ chuyển về căn trái!
+            if (isCentered) {
+              e.preventDefault();
+              e.stopPropagation();
+              currentBlock.style.textAlign = "left";
+              currentBlock.style.marginLeft = "0px";
+              currentBlock.style.textIndent = "0px";
+              currentBlock.removeAttribute("data-docx-ppr");
+              syncDomParagraphsAndFieldPositions(false);
+              triggerDebouncedAutoSave();
+              return;
+            }
+
+            // 3. Nếu đoạn đã sát lề trái: nhấn Backspace ở đầu sẽ merge nội dung vào đoạn phía trước!
+            if (prevSibling && (prevSibling.matches("p, .docx-para") || prevSibling.tagName.toLowerCase() === "p")) {
+              e.preventDefault();
+              e.stopPropagation();
+
+              const lastChild = prevSibling.lastChild;
+              if (lastChild && lastChild.nodeName.toLowerCase() === "br" && prevSibling.childNodes.length === 1) {
+                lastChild.remove();
+              }
+
+              const mergeMarker = document.createTextNode("");
+              prevSibling.appendChild(mergeMarker);
+
+              while (currentBlock.firstChild) {
+                const child = currentBlock.firstChild;
+                if (child.nodeName.toLowerCase() === "br" && currentBlock.childNodes.length === 1) {
+                  child.remove();
+                  break;
+                }
+                prevSibling.appendChild(child);
+              }
+
+              currentBlock.remove();
+
+              const mergeRange = document.createRange();
+              mergeRange.setStartBefore(mergeMarker);
+              mergeRange.collapse(true);
+              sel.removeAllRanges();
+              sel.addRange(mergeRange);
+              mergeMarker.remove();
+
+              syncDomParagraphsAndFieldPositions(false);
+              triggerDebouncedAutoPaginate();
+              triggerDebouncedAutoSave();
+              return;
+            }
           }
         }
       }
     }
+
+    // 6. Phím Space: Khi gõ sát biến (badge), chèn non-breaking space chuẩn xác không bị nuốt con trỏ
+    if (e.key === " ") {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && sel.isCollapsed && previewRef.current?.contains(sel.anchorNode)) {
+        const range = sel.getRangeAt(0);
+        const container = range.startContainer;
+        const offset = range.startOffset;
+        let isNearBadge = false;
+        if (container.nodeType === Node.ELEMENT_NODE) {
+          const el = container as HTMLElement;
+          if ((offset > 0 && (el.childNodes[offset - 1] as HTMLElement)?.classList?.contains("template-variable-badge")) ||
+              (offset < el.childNodes.length && (el.childNodes[offset] as HTMLElement)?.classList?.contains("template-variable-badge"))) {
+            isNearBadge = true;
+          }
+        } else if (container.nodeType === Node.TEXT_NODE) {
+          if (offset === 0 && (container.previousSibling as HTMLElement)?.classList?.contains("template-variable-badge")) {
+            isNearBadge = true;
+          } else if (offset === (container.textContent?.length || 0) && (container.nextSibling as HTMLElement)?.classList?.contains("template-variable-badge")) {
+            isNearBadge = true;
+          }
+        }
+        if (isNearBadge) {
+          e.preventDefault();
+          e.stopPropagation();
+          const spaceNode = document.createTextNode(" ");
+          range.insertNode(spaceNode);
+          range.setStartAfter(spaceNode);
+          range.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(range);
+          triggerDebouncedAutoSave();
+          return;
+        }
+      }
+    }
+
     // Phím tắt di chuyển bảng: Alt + Mũi tên Lên / Xuống hoặc Ctrl + Shift + Mũi tên Lên / Xuống
     if ((e.altKey || (e.ctrlKey && e.shiftKey)) && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
       const sel = window.getSelection();
@@ -4738,7 +5671,7 @@ export default function TemplateFieldEditor() {
     // ACTIVE SELECTED BADGE: Radiant Amber Gold so it stands out prominently!
     if (isActive) {
       if (field.dataType === "IMAGE") {
-        return "template-variable-badge template-variable-badge-image badge-active relative inline-flex flex-col items-center justify-between bg-emerald-50/95 text-slate-800 border-2 border-emerald-600 ring-2 ring-emerald-400/50 shadow-md rounded-lg text-xs font-sans my-1 mx-1 cursor-grab active:cursor-grabbing select-none transition-all align-middle shrink-0";
+        return "template-variable-badge template-variable-badge-image badge-active relative inline-flex items-center justify-center bg-emerald-50/70 text-slate-800 border-2 border-emerald-600 ring-2 ring-emerald-400/50 shadow-md rounded-md text-xs font-sans my-1 mx-1 cursor-grab active:cursor-grabbing select-none transition-all align-middle shrink-0 group/badge";
       }
       return cn(
         "template-variable-badge badge-active inline-flex items-center gap-0.5 bg-amber-100 text-amber-950 border-2 border-amber-500 ring-1 ring-amber-300 shadow-2xs font-bold rounded px-1.5 py-0 text-[11px] font-sans mx-0.5 cursor-grab active:cursor-grabbing select-none transition-all",
@@ -4749,13 +5682,20 @@ export default function TemplateFieldEditor() {
     // INACTIVE BADGES BY DATA TYPE
     if (field.dataType === "IMAGE") {
       return cn(
-        "template-variable-badge template-variable-badge-image relative inline-flex flex-col items-center justify-between bg-emerald-50/50 hover:bg-emerald-50/80 text-slate-800 border border-emerald-300 hover:border-emerald-500 shadow-2xs rounded-lg text-xs font-sans my-1 mx-1 cursor-grab active:cursor-grabbing select-none transition-all align-middle shrink-0",
+        "template-variable-badge template-variable-badge-image relative inline-flex items-center justify-center bg-emerald-50/25 hover:bg-emerald-50/50 text-slate-800 border-2 border-dashed border-emerald-400 hover:border-emerald-500 shadow-2xs rounded-md text-xs font-sans my-1 mx-1 cursor-grab active:cursor-grabbing select-none transition-all align-middle shrink-0 group/badge",
         isWordLocked && "opacity-85"
       );
     }
     if (field.dataType === "TABLE") {
       return cn(
         "template-variable-badge inline-flex items-center gap-0.5 bg-purple-50 text-purple-900 border border-purple-300 hover:bg-purple-100 shadow-2xs font-semibold rounded px-1.5 py-0 text-[11px] font-sans mx-0.5 cursor-grab active:cursor-grabbing select-none transition-all w-max max-w-fit shrink-0",
+        isWordLocked && "opacity-85"
+      );
+    }
+    if (field.dataType === "FILE") {
+      return cn(
+        "template-variable-badge inline-flex items-center gap-0.5 bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 shadow-2xs font-semibold rounded px-1.5 py-0 text-[11px] font-sans mx-0.5 cursor-grab active:cursor-grabbing select-none transition-all",
+        isInTable ? "truncate max-w-full text-center" : "w-max max-w-fit shrink-0",
         isWordLocked && "opacity-85"
       );
     }
@@ -4779,10 +5719,22 @@ export default function TemplateFieldEditor() {
       if (!previewRef.current) return;
       const isActive = field.id === activeFieldId;
 
-      // 1. Find all existing badges for this field: match by exact field.id, OR within the field's specific table/paragraph
+      // 1. Find all existing badges for this field: match by exact field.id, OR pending badge, OR within the field's specific table/paragraph
       let existingBadges = Array.from(
         previewRef.current.querySelectorAll(`[data-field-id="${field.id}"]`)
       ) as HTMLElement[];
+
+      if (existingBadges.length === 0) {
+        // Also look for pending badge by field-key or pending ID anywhere in document!
+        const pendingMatches = Array.from(
+          previewRef.current.querySelectorAll(
+            `[data-field-id="pending_${field.fieldKey}"], [data-field-key="${field.fieldKey}"][data-field-id^="pending_"], [data-field-key="${field.fieldKey}"]`
+          )
+        ) as HTMLElement[];
+        if (pendingMatches.length > 0) {
+          existingBadges = pendingMatches;
+        }
+      }
 
       if (existingBadges.length === 0) {
         // If not found by ID, look inside the specific table or paragraph for matching key
@@ -4805,10 +5757,13 @@ export default function TemplateFieldEditor() {
 
       if (existingBadges.length > 0) {
         existingBadges.forEach((existingBadge) => {
+          if (existingBadge.getAttribute("data-dragging") === "true") return;
           existingBadge.setAttribute("data-field-id", field.id);
           existingBadge.setAttribute("data-field-key", field.fieldKey);
           existingBadge.setAttribute("data-data-type", field.dataType);
-          existingBadge.setAttribute("draggable", editorModeRef.current === "WORD" || field.dataType === "IMAGE" ? "false" : "true");
+          const inTable = Boolean(existingBadge.closest("td, th, table"));
+          const isFloating = field.dataType === "IMAGE" && !inTable && field.tableColumns?.includes('"wrapMode":"front"');
+          existingBadge.setAttribute("draggable", editorModeRef.current === "WORD" || isFloating ? "false" : "true");
           existingBadge.removeAttribute("data-line-break");
           existingBadge.classList.remove("badge-multiline");
           existingBadge.className = getBadgeClassName(field, isActive);
@@ -4822,6 +5777,9 @@ export default function TemplateFieldEditor() {
             let wrap: WordWrapMode = "inline";
             let left: number | null = null;
             let top: number | null = null;
+            let pageIdx: number | null = null;
+            let xPtVal: number | null = null;
+            let yPtVal: number | null = null;
             if (field.tableColumns) {
               try {
                 const cfg = JSON.parse(field.tableColumns);
@@ -4830,13 +5788,35 @@ export default function TemplateFieldEditor() {
                 if (cfg.wrapMode) wrap = cfg.wrapMode;
                 if (cfg.left !== undefined) left = cfg.left;
                 if (cfg.top !== undefined) top = cfg.top;
+                if (cfg.pageIndex !== undefined) pageIdx = cfg.pageIndex;
+                if (cfg.xPt !== undefined) xPtVal = cfg.xPt;
+                if (cfg.yPt !== undefined) yPtVal = cfg.yPt;
+                if (top == null && cfg.pageIndex !== undefined && cfg.yPt !== undefined) {
+                  top = cfg.pageIndex * PAGE_STRIDE_PX + Math.round(ptToPx(cfg.yPt));
+                  if (left == null && cfg.xPt !== undefined) left = Math.round(ptToPx(cfg.xPt));
+                }
+                if (cfg.anchorParagraphIndex !== undefined) existingBadge.setAttribute("data-anchor-p", String(cfg.anchorParagraphIndex));
+                if (cfg.paraOffsetY !== undefined) existingBadge.setAttribute("data-para-offset-y", String(cfg.paraOffsetY));
+                if (cfg.paraOffsetYPt !== undefined) existingBadge.setAttribute("data-para-offset-y-pt", String(cfg.paraOffsetYPt));
               } catch {}
+            }
+            if (wrap !== "front" && wrap !== "behind" && inTable) {
+              wrap = "inline";
+              left = null;
+              top = null;
             }
             applyImageWrapStyles(existingBadge, wrap, left, top, w, h);
             existingBadge.setAttribute("data-img-width", String(w));
             existingBadge.setAttribute("data-img-height", String(h));
+            if (pageIdx !== null) existingBadge.setAttribute("data-page-index", String(pageIdx));
+            if (xPtVal !== null) existingBadge.setAttribute("data-x-pt", String(xPtVal));
+            if (yPtVal !== null) existingBadge.setAttribute("data-y-pt", String(yPtVal));
           }
           existingBadge.innerHTML = buildBadgeInnerHtml(field);
+          const floatingText = field.dataType !== "IMAGE" && readFloatingTextFieldConfig(field.tableColumns);
+          if (floatingText && previewRef.current) {
+            applyFloatingTextPosition(existingBadge, previewRef.current, floatingText.left, floatingText.top);
+          }
         });
         return;
       }
@@ -4893,7 +5873,7 @@ export default function TemplateFieldEditor() {
       }
 
       // If variable is an IMAGE and has no tableIndex, check if any signature table cell matches its label or fieldKey
-      if (!targetEl && field.dataType === "IMAGE") {
+      if (!targetEl && field.dataType === "IMAGE" && !field.tableColumns?.match(/"wrapMode"\s*:\s*"(?:front|behind)"/)) {
         const normKey = field.fieldKey.toLowerCase().replace(/_/g, " ");
         const normLabel = (field.label || "").toLowerCase().trim();
         const allDocTables = Array.from(previewRef.current.querySelectorAll("table")) as HTMLTableElement[];
@@ -4944,11 +5924,20 @@ export default function TemplateFieldEditor() {
         }
       }
 
-      // Fallback: bottom paragraph for IMAGE fields if not placed, or first paragraph
+      // Fallback: bottom paragraph for IMAGE fields if not placed, or paragraphIndex if valid
       if (!targetEl) {
-        targetEl = (field.dataType === "IMAGE" && allPs.length > 0 ? allPs[allPs.length - 1] : allPs[0] ||
-          previewRef.current.firstElementChild ||
-          previewRef.current) as HTMLElement;
+        if (field.dataType === "IMAGE") {
+          targetEl = (allPs.length > 0 ? allPs[allPs.length - 1] : previewRef.current) as HTMLElement;
+        } else if (hasParagraph) {
+          targetEl = (allPs[Math.min(field.paragraphIndex!, Math.max(0, allPs.length - 1))] || allPs[0]) as HTMLElement;
+        } else if (lastSavedRangeRef.current && previewRef.current.contains(lastSavedRangeRef.current.startContainer)) {
+          const container = lastSavedRangeRef.current.startContainer;
+          targetEl = (container instanceof HTMLElement ? container : container.parentElement) as HTMLElement;
+        } else {
+          // Never default blindly to allPs[0] (which places the variable before "1. Tên sáng kiến:")
+          console.warn(`Could not place field [${field.fieldKey}] - no valid target container found.`);
+          return;
+        }
       }
 
       // 3. Create badge and insert into container at exact startOffset
@@ -4969,6 +5958,9 @@ export default function TemplateFieldEditor() {
         let wrap: WordWrapMode = "inline";
         let left: number | null = null;
         let top: number | null = null;
+        let pageIdx: number | null = null;
+        let xPtVal: number | null = null;
+        let yPtVal: number | null = null;
         if (field.tableColumns) {
           try {
             const cfg = JSON.parse(field.tableColumns);
@@ -4977,36 +5969,82 @@ export default function TemplateFieldEditor() {
             if (cfg.wrapMode) wrap = cfg.wrapMode;
             if (cfg.left !== undefined) left = cfg.left;
             if (cfg.top !== undefined) top = cfg.top;
+            if (cfg.pageIndex !== undefined) pageIdx = cfg.pageIndex;
+            if (cfg.xPt !== undefined) xPtVal = cfg.xPt;
+            if (cfg.yPt !== undefined) yPtVal = cfg.yPt;
+            if (top == null && cfg.pageIndex !== undefined && cfg.yPt !== undefined) {
+              pageIdx = cfg.pageIndex;
+              xPtVal = cfg.xPt ?? 0;
+              yPtVal = cfg.yPt;
+              top = cfg.pageIndex * PAGE_STRIDE_PX + Math.round(ptToPx(cfg.yPt));
+              if (left == null && cfg.xPt !== undefined) left = Math.round(ptToPx(cfg.xPt));
+            }
+            if (cfg.anchorParagraphIndex !== undefined) badgeEl.setAttribute("data-anchor-p", String(cfg.anchorParagraphIndex));
+            if (cfg.paraOffsetY !== undefined) badgeEl.setAttribute("data-para-offset-y", String(cfg.paraOffsetY));
+            if (cfg.paraOffsetYPt !== undefined) badgeEl.setAttribute("data-para-offset-y-pt", String(cfg.paraOffsetYPt));
           } catch {}
         }
         applyImageWrapStyles(badgeEl, wrap, left, top, w, h);
         badgeEl.setAttribute("data-img-width", String(w));
         badgeEl.setAttribute("data-img-height", String(h));
+        if (pageIdx !== null) badgeEl.setAttribute("data-page-index", String(pageIdx));
+        if (xPtVal !== null) badgeEl.setAttribute("data-x-pt", String(xPtVal));
+        if (yPtVal !== null) badgeEl.setAttribute("data-y-pt", String(yPtVal));
       }
       badgeEl.innerHTML = buildBadgeInnerHtml(field);
 
-      const container = (targetEl.closest("p, .docx-para, td, th") || targetEl) as HTMLElement;
-      const isTableCell = container.tagName.toLowerCase() === "td" || container.tagName.toLowerCase() === "th";
-      if (isTableCell) {
-        const existingInCell = container.querySelector(".template-variable-badge") as HTMLElement | null;
+      const isFloatingImage = field.dataType === "IMAGE" && (
+        badgeEl.getAttribute("data-wrap-mode") === "front" ||
+        badgeEl.getAttribute("data-wrap-mode") === "behind" ||
+        Boolean(badgeEl.getAttribute("data-left") && badgeEl.getAttribute("data-top"))
+      );
+
+      if (isFloatingImage) {
+        return;
+      }
+
+      const targetCell = (targetEl?.closest("td, th") || (targetEl?.tagName.toLowerCase() === "td" || targetEl?.tagName.toLowerCase() === "th" ? targetEl : null)) as HTMLElement | null;
+      if (targetCell) {
+        const existingInCell = targetCell.querySelector(`.template-variable-badge[data-field-id="${field.id}"]`) as HTMLElement | null;
         if (existingInCell) {
-          const fId = existingInCell.getAttribute("data-field-id");
-          const fKey = existingInCell.getAttribute("data-field-key");
-          if (fId === field.id || fKey === field.fieldKey) {
-            existingInCell.setAttribute("data-field-id", field.id);
-            existingInCell.setAttribute("data-field-key", field.fieldKey);
-            existingInCell.className = getBadgeClassName(field, isActive);
-            existingInCell.innerHTML = buildBadgeInnerHtml(field);
-          }
+          existingInCell.setAttribute("data-field-id", field.id);
+          existingInCell.setAttribute("data-field-key", field.fieldKey);
+          existingInCell.className = getBadgeClassName(field, isActive);
+          existingInCell.innerHTML = buildBadgeInnerHtml(field);
+          return;
+        }
+
+        if (field.dataType === "IMAGE") {
+          placeSignatureBadgeInCell(targetCell, badgeEl, field.id);
+          applyImageWrapStyles(badgeEl, "inline", null, null, undefined, undefined, "center");
+          badgeEl.setAttribute("data-wrap-mode", "inline");
+          badgeEl.removeAttribute("data-left");
+          badgeEl.removeAttribute("data-top");
+          badgeEl.style.position = "relative";
+          badgeEl.style.left = "";
+          badgeEl.style.top = "";
+          badgeEl.style.margin = "2px auto";
+          badgeEl.style.display = "inline-flex";
           return;
         }
       }
+
+      const container = (targetEl.closest("p, .docx-para, td, th") || targetEl) as HTMLElement;
       insertBadgeAtCharOffset(container, badgeEl, field.startOffset ?? 0);
+      const floatingText = field.dataType !== "IMAGE" && readFloatingTextFieldConfig(field.tableColumns);
+      if (floatingText && previewRef.current) {
+        applyFloatingTextPosition(badgeEl, previewRef.current, floatingText.left, floatingText.top);
+      }
+      if (field.dataType === "IMAGE" && ["front", "behind"].includes(badgeEl.getAttribute("data-wrap-mode") || "")) {
+        applyImageWrapStyles(badgeEl, badgeEl.getAttribute("data-wrap-mode") as WordWrapMode,
+          Number(badgeEl.getAttribute("data-left")), Number(badgeEl.getAttribute("data-top")));
+      }
     },
     [activeFieldId, applyImageWrapStyles, editorMode]
   );
 
   const syncAllBadges = useCallback(() => {
+      if (activeImageDragCleanupRef.current) return;
     if (!previewRef.current) return;
     const currentDrafts = useTemplateEditorStore.getState().draftFields;
 
@@ -5043,6 +6081,7 @@ export default function TemplateFieldEditor() {
   // Synchronizes DOM paragraph indexing and updates draftFields/React Query/backend for any relocated badges
   const syncDomParagraphsAndFieldPositions = useCallback(
     async (persistToServer: boolean = false) => {
+      if (activeImageDragCleanupRef.current) return;
       if (!previewRef.current) return;
 
       // Hydrate page break banners & update page count
@@ -5072,9 +6111,11 @@ export default function TemplateFieldEditor() {
         const field = currentDrafts.find((f) => f.id === fid);
         if (!field) continue;
 
-        // Check if badge is inside a table cell
-        const cell = badge.closest("td, th") as HTMLTableCellElement | null;
-        const table = badge.closest("table") as HTMLTableElement | null;
+        // Check if badge is genuinely inside a table cell (and NOT floating in front/behind)
+        const badgeWrapMode = badge.getAttribute("data-wrap-mode");
+        const isFloatingBadge = badgeWrapMode === "front" || badgeWrapMode === "behind";
+        const cell = !isFloatingBadge ? (badge.closest("td, th") as HTMLTableCellElement | null) : null;
+        const table = !isFloatingBadge ? (badge.closest("table") as HTMLTableElement | null) : null;
 
         if (cell && table) {
           const allTables = Array.from(previewRef.current.querySelectorAll("table")) as HTMLTableElement[];
@@ -5085,37 +6126,42 @@ export default function TemplateFieldEditor() {
           const cellP = badge.closest("p, .docx-para");
           const cellPIdx = cellP ? cellParas.indexOf(cellP as HTMLElement) : 0;
 
-          if (field.dataType === "IMAGE") {
-            const wrapMode = (badge.getAttribute("data-wrap-mode") as WordWrapMode) || "front";
-            const leftStr = badge.getAttribute("data-left");
-            const topStr = badge.getAttribute("data-top");
-            const left = leftStr != null ? parseInt(leftStr, 10) : (badge.style.left ? parseInt(badge.style.left, 10) : undefined);
-            const top = topStr != null ? parseInt(topStr, 10) : (badge.style.top ? parseInt(badge.style.top, 10) : undefined);
+          const isImage = field.dataType === "IMAGE" || badge.getAttribute("data-data-type") === "IMAGE";
+          if (isImage) {
+            const wrapMode: WordWrapMode = "inline";
             const widthStr = badge.getAttribute("data-img-width");
-            const width = widthStr ? parseInt(widthStr, 10) : (badge.style.width ? parseInt(badge.style.width, 10) : 194);
+            const width = widthStr ? parseInt(widthStr, 10) : (badge.style.width ? parseInt(badge.style.width, 10) : 160);
             const heightStr = badge.getAttribute("data-img-height");
-            const height = heightStr ? parseInt(heightStr, 10) : (badge.style.height ? parseInt(badge.style.height, 10) : 124);
-            const align = (badge.getAttribute("data-align") as any) || "left";
+            const height = heightStr ? parseInt(heightStr, 10) : (badge.style.height ? parseInt(badge.style.height, 10) : 100);
+            const align = (badge.getAttribute("data-align") as any) || "center";
             const cellIdx = cell.cellIndex;
 
             let oldCfg: any = {};
             if (field.tableColumns) {
               try { oldCfg = JSON.parse(field.tableColumns); } catch {}
             }
+            delete oldCfg.left;
+            delete oldCfg.top;
+            delete oldCfg.paraOffsetY;
+            delete oldCfg.paraOffsetYPt;
+            delete oldCfg.anchorParagraphIndex;
+            delete oldCfg.pageIndex;
+            delete oldCfg.xPt;
+            delete oldCfg.yPt;
+
             const tableColumnsChanged =
               oldCfg.wrapMode !== wrapMode ||
-              oldCfg.left !== left ||
-              oldCfg.top !== top ||
               oldCfg.width !== width ||
               oldCfg.height !== height ||
               oldCfg.align !== align ||
               oldCfg.cellIndex !== cellIdx;
-            const newTableColumnsStr = JSON.stringify({ ...oldCfg, width, height, wrapMode, left, top, align, cellIndex: cellIdx });
+            const newTableColumnsStr = JSON.stringify({ ...oldCfg, width, height, wrapMode, align, cellIndex: cellIdx, isLayoutTable: true });
 
-            if (field.tableIndex !== tIdx || field.tableRowIndex !== rowIdx || field.runIndex !== cellIdx || tableColumnsChanged) {
+            if (field.tableIndex !== tIdx || field.tableRowIndex !== rowIdx || field.runIndex !== cellIdx || tableColumnsChanged || field.dataType !== "IMAGE") {
               hasChanges = true;
               const updated = {
                 ...field,
+                dataType: "IMAGE" as DataType,
                 tableIndex: tIdx >= 0 ? tIdx : 0,
                 tableRowIndex: rowIdx,
                 runIndex: cellIdx,
@@ -5133,6 +6179,7 @@ export default function TemplateFieldEditor() {
                     runIndex: cellIdx,
                     paragraphIndex: cellPIdx >= 0 ? cellPIdx : 0,
                     tableColumns: newTableColumnsStr,
+                    dataType: "IMAGE",
                   })
                 );
               }
@@ -5167,6 +6214,7 @@ export default function TemplateFieldEditor() {
                   runIndex: cell.cellIndex,
                   paragraphIndex: cellPIdx >= 0 ? cellPIdx : 0,
                   tableColumns: newCfgStr,
+                  dataType: field.dataType,
                 })
               );
             }
@@ -5208,7 +6256,7 @@ export default function TemplateFieldEditor() {
           const leftStr = badge.getAttribute("data-left");
           const topStr = badge.getAttribute("data-top");
           const left = leftStr != null ? parseInt(leftStr, 10) : (badge.style.left ? parseInt(badge.style.left, 10) : undefined);
-          const top = topStr != null ? parseInt(topStr, 10) : (badge.style.top ? parseInt(badge.style.top, 10) : undefined);
+          let top = topStr != null ? parseInt(topStr, 10) : (badge.style.top ? parseInt(badge.style.top, 10) : undefined);
           const widthStr = badge.getAttribute("data-img-width");
           const width = widthStr ? parseInt(widthStr, 10) : (badge.style.width ? parseInt(badge.style.width, 10) : 194);
           const heightStr = badge.getAttribute("data-img-height");
@@ -5219,16 +6267,85 @@ export default function TemplateFieldEditor() {
           if (field.tableColumns) {
             try { oldCfg = JSON.parse(field.tableColumns); } catch {}
           }
+
+          if ((wrapMode === "front" || wrapMode === "behind") && oldCfg.anchorVersion !== 2 && oldCfg.anchorTableIndex == null) {
+            const inferred = inferSignatureCellAnchor(previewRef.current, badge);
+            if (inferred) {
+              Object.assign(oldCfg, inferred);
+              oldCfg.anchorVersion = 2;
+              badge.setAttribute("data-anchor-p", "0");
+              badge.setAttribute("data-para-offset-y", String(inferred.paraOffsetY));
+              tableColumnsChanged = true;
+            }
+          }
+          // Dynamically track anchor paragraph position so floating badges follow table expansions
+          const anchorPAttr = badge.getAttribute("data-anchor-p");
+          const paraOffsetYAttr = badge.getAttribute("data-para-offset-y");
+          let pageIdx = oldCfg.pageIndex ?? 0;
+          let xPtVal = oldCfg.xPt ?? (left != null ? Number(pxToPt(left).toFixed(1)) : 0);
+          let yPtVal = oldCfg.yPt;
+          let paraOffsetYPtVal = oldCfg.paraOffsetYPt;
+
+          if (anchorPAttr != null && paraOffsetYAttr != null && previewRef.current) {
+            const anchorPIndex = parseInt(anchorPAttr, 10);
+            const anchorPara = resolveSignatureAnchor(previewRef.current, { anchorParagraphIndex: anchorPIndex, ...oldCfg });
+            if (anchorPara) {
+              const paraOffsetY = parseFloat(paraOffsetYAttr) || 0;
+              const rootRect = previewRef.current.getBoundingClientRect();
+              const scale = rootRect.width / previewRef.current.offsetWidth || 1;
+              const expectedTop = (anchorPara.getBoundingClientRect().top - rootRect.top) / scale + paraOffsetY;
+              if (top == null || Math.abs(expectedTop - top) > 2) {
+                badge.style.top = `${expectedTop}px`;
+                badge.setAttribute("data-top", String(expectedTop));
+                top = expectedTop;
+                tableColumnsChanged = true;
+              }
+              paraOffsetYPtVal = Number(pxToPt(paraOffsetY).toFixed(1));
+              badge.setAttribute("data-para-offset-y-pt", String(paraOffsetYPtVal));
+            }
+          }
+
+          if (top != null && previewRef.current) {
+            const pageInfo = getPageForDocTop(previewRef.current, top);
+            pageIdx = pageInfo.pageIndex;
+            yPtVal = Number(pxToPt(pageInfo.yInPage).toFixed(1));
+            badge.setAttribute("data-page-index", String(pageIdx));
+            badge.setAttribute("data-y-pt", String(yPtVal));
+          }
+          if (left != null) {
+            xPtVal = Number(pxToPt(left).toFixed(1));
+            badge.setAttribute("data-x-pt", String(xPtVal));
+          }
+
           if (
-            oldCfg.wrapMode !== wrapMode ||
+            tableColumnsChanged || oldCfg.wrapMode !== wrapMode ||
             oldCfg.left !== left ||
             oldCfg.top !== top ||
             oldCfg.width !== width ||
             oldCfg.height !== height ||
-            oldCfg.align !== align
+            oldCfg.align !== align ||
+            oldCfg.pageIndex !== pageIdx ||
+            oldCfg.yPt !== yPtVal
           ) {
             tableColumnsChanged = true;
-            newTableColumnsStr = JSON.stringify({ ...oldCfg, width, height, wrapMode, left, top, align });
+            newTableColumnsStr = JSON.stringify({
+              ...oldCfg,
+              width,
+              height,
+              wrapMode,
+              left,
+              top,
+              pageIndex: pageIdx,
+              xPt: xPtVal,
+              yPt: yPtVal,
+              align,
+              ...(anchorPAttr != null ? {
+                relativeTo: "paragraph",
+                anchorParagraphIndex: parseInt(anchorPAttr, 10),
+                paraOffsetY: paraOffsetYAttr != null ? parseFloat(paraOffsetYAttr) : 0,
+                paraOffsetYPt: paraOffsetYPtVal ?? 0,
+              } : {}),
+            });
           }
         }
 
@@ -5246,8 +6363,8 @@ export default function TemplateFieldEditor() {
             runIndex: currentRIdx,
             startOffset: charOffset,
             endOffset: charOffset,
-            tableIndex: undefined,
-            tableRowIndex: undefined,
+            tableIndex: -1,
+            tableRowIndex: -1,
             tableColumns: newTableColumnsStr,
           };
           updatedFields.push(updated);
@@ -5260,9 +6377,10 @@ export default function TemplateFieldEditor() {
                 runIndex: currentRIdx,
                 startOffset: charOffset,
                 endOffset: charOffset,
-                tableIndex: undefined,
-                tableRowIndex: undefined,
+                tableIndex: -1,
+                tableRowIndex: -1,
                 tableColumns: newTableColumnsStr,
+                dataType: field.dataType,
               })
             );
           }
@@ -5314,11 +6432,13 @@ export default function TemplateFieldEditor() {
       // Synchronously update draggable and remove pointer-events-none from all badges
       const badges = previewRef.current.querySelectorAll(".template-variable-badge");
       badges.forEach((b) => {
-        const isImage = b.classList.contains("template-variable-badge-image");
+        const isInTable = Boolean(b.closest("td, th, table"));
+        const wrapMode = b.getAttribute("data-wrap-mode") || "inline";
+        const isFloating = (b.classList.contains("template-variable-badge-image") || b.getAttribute("data-data-type") === "IMAGE") && (wrapMode === "front" || wrapMode === "behind") && !isInTable;
         if (newMode === "WORD") {
           b.setAttribute("draggable", "false");
         } else {
-          b.setAttribute("draggable", isImage ? "false" : "true");
+          b.setAttribute("draggable", isFloating ? "false" : "true");
           b.classList.remove("pointer-events-none");
         }
       });
@@ -5348,31 +6468,40 @@ export default function TemplateFieldEditor() {
 
   // Initialize and synchronize preview HTML only when content genuinely updates
   useEffect(() => {
-    if (!previewRef.current || !previewHtml) return;
-    if (lastHtmlRef.current !== previewHtml) {
-      previewRef.current.innerHTML = cleanDocumentHtml(previewHtml);
-      lastHtmlRef.current = previewHtml;
-      const rawBreaks = previewRef.current.querySelectorAll(".docx-page-break, [data-page-break='true']");
-      const initialPages = rawBreaks.length + 1;
-      setPageCount(initialPages);
-      hydratePageBreaks();
-      updatePageInfo();
-      updatePageSpacers();
-      setTimeout(() => {
-        checkAndAutoPaginateContent();
-        updatePageSpacers();
+    let retryFrame: number | null = null;
+    const synchronizePreview = () => {
+      if (!previewRef.current || !previewHtml) return;
+      if (activeImageDragCleanupRef.current) {
+        retryFrame = requestAnimationFrame(synchronizePreview);
+        return;
+      }
+      if (lastHtmlRef.current !== previewHtml) {
+        previewRef.current.innerHTML = cleanDocumentHtml(previewHtml);
+        lastHtmlRef.current = previewHtml;
+        const rawBreaks = previewRef.current.querySelectorAll(".docx-page-break, [data-page-break='true']");
+        const initialPages = rawBreaks.length + 1;
+        setPageCount(initialPages);
+        hydratePageBreaks();
         updatePageInfo();
-      }, 60);
-      // Staggered initial badge sync passes followed by final auto-paginate pass
-      setTimeout(syncAllBadges, 80);
-      setTimeout(syncAllBadges, 250);
-      setTimeout(() => {
-        syncAllBadges();
-        checkAndAutoPaginateContent();
         updatePageSpacers();
-        updatePageInfo();
-      }, 500);
-    }
+        setTimeout(() => {
+          checkAndAutoPaginateContent();
+          updatePageSpacers();
+          updatePageInfo();
+        }, 60);
+        // Staggered initial badge sync passes followed by final auto-paginate pass
+        setTimeout(syncAllBadges, 80);
+        setTimeout(syncAllBadges, 250);
+        setTimeout(() => {
+          syncAllBadges();
+          checkAndAutoPaginateContent();
+          updatePageSpacers();
+          updatePageInfo();
+        }, 500);
+      }
+    };
+    synchronizePreview();
+    return () => { if (retryFrame !== null) cancelAnimationFrame(retryFrame); };
   }, [previewHtml, syncAllBadges, hydratePageBreaks, updatePageInfo, checkAndAutoPaginateContent, updatePageSpacers]);
 
   // Re-apply highlights when saved fields change or mode toggles
@@ -5394,6 +6523,7 @@ export default function TemplateFieldEditor() {
     const currentDrafts = useTemplateEditorStore.getState().draftFields;
     const badges = previewRef.current.querySelectorAll(".template-variable-badge");
     badges.forEach((b) => {
+      if (b.getAttribute("data-dragging") === "true") return;
       const fid = b.getAttribute("data-field-id");
       const isCurrent = fid === activeFieldId;
       const field = currentDrafts.find((f) => f.id === fid);
@@ -5710,8 +6840,9 @@ export default function TemplateFieldEditor() {
         }
       }
 
+      const targetCellIndex = anchorCell ? ((anchorCell as HTMLTableCellElement).cellIndex ?? 0) : 0;
       const tableColumnsConfig = isLayout
-        ? JSON.stringify({ isLayoutTable: true, cellIndex: rIdx })
+        ? JSON.stringify({ isLayoutTable: true, cellIndex: targetCellIndex })
         : undefined;
 
       // Automatically save field immediately with default TEXT type and focus right sidebar
@@ -5786,7 +6917,9 @@ export default function TemplateFieldEditor() {
           e.preventDefault();
           return;
         }
-        if (badge.classList.contains("template-variable-badge-image")) {
+        // Prevent native HTML5 drag on all IMAGE badges (handled smoothly via handlePreviewMouseDown)
+        const isImageBadge = badge.classList.contains("template-variable-badge-image") || badge.getAttribute("data-data-type") === "IMAGE";
+        if (isImageBadge) {
           e.preventDefault();
           return;
         }
@@ -5794,17 +6927,52 @@ export default function TemplateFieldEditor() {
         draggedFieldKey = badge.getAttribute("data-field-key");
         e.dataTransfer?.setData("text/plain", draggedFieldKey || "");
         e.dataTransfer?.setData("field-id", draggedFieldId || "");
-        badge.classList.add("opacity-40", "scale-95");
+
+        // Set clean, visible drag ghost so user clearly sees what they're moving
+        const ghost = document.createElement("div");
+        ghost.style.position = "fixed";
+        ghost.style.top = "-9999px";
+        ghost.style.left = "-9999px";
+        ghost.style.padding = "4px 10px";
+        ghost.style.borderRadius = "6px";
+        ghost.style.fontSize = "11px";
+        ghost.style.fontFamily = "monospace";
+        ghost.style.fontWeight = "600";
+        ghost.style.boxShadow = "0 4px 12px rgba(0,0,0,0.18)";
+        ghost.style.pointerEvents = "none";
+        ghost.style.zIndex = "9999";
+        const isImg = badge.classList.contains("template-variable-badge-image") || badge.getAttribute("data-data-type") === "IMAGE";
+        if (isImg) {
+          ghost.style.backgroundColor = "#ecfdf5";
+          ghost.style.color = "#047857";
+          ghost.style.border = "1.5px solid #10b981";
+          ghost.textContent = `✍️ [${draggedFieldKey || "chữ_ký"}]`;
+        } else {
+          ghost.style.backgroundColor = "#eff6ff";
+          ghost.style.color = "#1d4ed8";
+          ghost.style.border = "1.5px solid #3b82f6";
+          ghost.textContent = `🏷️ [${draggedFieldKey || "biến"}]`;
+        }
+        document.body.appendChild(ghost);
+        e.dataTransfer?.setDragImage(ghost, 20, 15);
+        setTimeout(() => ghost.remove(), 0);
+
+        badge.classList.add("opacity-40", "scale-95", "pointer-events-none");
       }
     };
 
     const handleDragEnd = (e: DragEvent) => {
       const badge = (e.target as HTMLElement)?.closest(".template-variable-badge") as HTMLElement | null;
       if (badge) {
-        badge.classList.remove("opacity-40", "scale-95");
+        badge.classList.remove("opacity-40", "scale-95", "pointer-events-none");
       }
+      container.querySelectorAll(".template-variable-badge.pointer-events-none").forEach((el) => {
+        el.classList.remove("opacity-40", "scale-95", "pointer-events-none");
+      });
       cleanupIndicator();
+      document.getElementById("signature-drop-indicator")?.remove();
       document.getElementById("table-drop-indicator")?.remove();
+      container.querySelectorAll(".sig-drop-active-cell").forEach((c) => c.classList.remove("sig-drop-active-cell"));
       draggedTableIndexRef.current = null;
       draggedFieldId = null;
       draggedFieldKey = null;
@@ -5904,6 +7072,56 @@ export default function TemplateFieldEditor() {
         return;
       }
 
+      // Check target element under cursor for signature table cell detection
+      const elemUnderPoint = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+      const hoveredCell = elemUnderPoint?.closest("td, th") as HTMLTableCellElement | null;
+      const hoveredTable = hoveredCell?.closest("table");
+      const currentDrafts = useTemplateEditorStore.getState().draftFields;
+      const activeField = currentDrafts.find((f) => f.id === activeId);
+      const isImgField = activeField?.dataType === "IMAGE";
+      const isSigTbl = hoveredTable ? isSignatureLayoutTable(hoveredTable) : false;
+
+      if (hoveredCell && (isImgField || isSigTbl)) {
+        // We are hovering a signature cell or dragging an IMAGE variable into a cell!
+        cleanupIndicator();
+        container.querySelectorAll(".sig-drop-active-cell").forEach((c) => {
+          if (c !== hoveredCell) c.classList.remove("sig-drop-active-cell");
+        });
+        hoveredCell.classList.add("sig-drop-active-cell");
+
+        let sigSlot = document.getElementById("signature-drop-indicator");
+        if (!sigSlot) {
+          sigSlot = document.createElement("div");
+          sigSlot.id = "signature-drop-indicator";
+          sigSlot.className = "sig-drop-slot-preview";
+          sigSlot.setAttribute("data-ui-only", "true");
+        }
+        sigSlot.innerHTML = `✍️ Thả chữ ký <b>[${activeField?.fieldKey || draggedFieldKey || "chữ_ký"}]</b> vào đây (ở giữa)`;
+
+        const { referenceNode } = findSignatureInsertionPoint(hoveredCell);
+        if (referenceNode) {
+          if (sigSlot.nextSibling !== referenceNode) {
+            referenceNode.parentNode?.insertBefore(sigSlot, referenceNode);
+          }
+        } else {
+          if (sigSlot.parentElement !== hoveredCell) {
+            hoveredCell.appendChild(sigSlot);
+          }
+        }
+
+        setActiveCaretPos({
+          pIdx: 0,
+          rIdx: 0,
+          charOffset: 0,
+          lineLabel: `Ô chữ ký: [${activeField?.fieldKey || draggedFieldKey || "chữ_ký"}] (Thả để gán)`,
+        });
+        return;
+      }
+
+      // Not in a signature cell: clean up signature indicator
+      document.getElementById("signature-drop-indicator")?.remove();
+      container.querySelectorAll(".sig-drop-active-cell").forEach((c) => c.classList.remove("sig-drop-active-cell"));
+
       const range = getCaretRangeFromPoint(e.clientX, e.clientY);
       if (!range || !container.contains(range.startContainer)) return;
 
@@ -5953,7 +7171,9 @@ export default function TemplateFieldEditor() {
     const handleDragLeave = (e: DragEvent) => {
       if (e.relatedTarget && !container.contains(e.relatedTarget as Node)) {
         cleanupIndicator();
+        document.getElementById("signature-drop-indicator")?.remove();
         document.getElementById("table-drop-indicator")?.remove();
+        container.querySelectorAll(".sig-drop-active-cell").forEach((c) => c.classList.remove("sig-drop-active-cell"));
       }
     };
 
@@ -5963,7 +7183,9 @@ export default function TemplateFieldEditor() {
       if (hasTableMove && container) {
         e.preventDefault();
         cleanupIndicator();
+        document.getElementById("signature-drop-indicator")?.remove();
         document.getElementById("table-drop-indicator")?.remove();
+        container.querySelectorAll(".sig-drop-active-cell").forEach((c) => c.classList.remove("sig-drop-active-cell"));
 
         const rootContainer = (container.querySelector(".docx-runs-preview") || container) as HTMLElement;
         const tableMoveIdxStr = e.dataTransfer?.getData("table-move-index");
@@ -6052,9 +7274,115 @@ export default function TemplateFieldEditor() {
       const activeId = draggedFieldId || draggedSidebarFieldRef.current || e.dataTransfer?.getData("field-id");
       if (!activeId || !container) {
         cleanupIndicator();
+        document.getElementById("signature-drop-indicator")?.remove();
+        container.querySelectorAll(".sig-drop-active-cell").forEach((c) => c.classList.remove("sig-drop-active-cell"));
         return;
       }
       e.preventDefault();
+
+      const currentDrafts = useTemplateEditorStore.getState().draftFields;
+      const targetField = currentDrafts.find((f) => f.id === activeId);
+
+      // Find or create badge in DOM
+      let badge = container.querySelector(`[data-field-id="${activeId}"]`) as HTMLElement | null;
+      if (!badge && targetField) {
+        highlightSavedSpan(targetField);
+        badge = container.querySelector(`[data-field-id="${activeId}"]`) as HTMLElement | null;
+      }
+      if (badge) {
+        badge.classList.remove("opacity-40", "scale-95", "pointer-events-none");
+      }
+
+      const sigIndicator = document.getElementById("signature-drop-indicator");
+      const dropPointEl = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+      const sigCell = (sigIndicator?.closest("td, th") || dropPointEl?.closest("td, th")) as HTMLTableCellElement | null;
+      const isSigDrop = sigCell && (targetField?.dataType === "IMAGE" || isSignatureLayoutTable(sigCell.closest("table")));
+
+      // ── Special Branch: Dropping into a Table Cell (Signature Block) ─────────────
+      if (isSigDrop && sigCell && badge && targetField) {
+        cleanupIndicator();
+        sigIndicator?.remove();
+        container.querySelectorAll(".sig-drop-active-cell").forEach((c) => c.classList.remove("sig-drop-active-cell"));
+
+        const table = sigCell.closest("table");
+        const allTables = Array.from(container.querySelectorAll("table"));
+        const tIdx = table ? allTables.indexOf(table) : 0;
+        const row = sigCell.closest("tr");
+        const rowIdx = row ? row.rowIndex : 0;
+        const colIdx = sigCell.cellIndex ?? 0;
+
+        const { pIdx } = placeSignatureBadgeInCell(sigCell, badge, activeId);
+
+        applyImageWrapStyles(badge, "inline", null, null, undefined, undefined, "center");
+        badge.setAttribute("data-wrap-mode", "inline");
+        badge.removeAttribute("data-left");
+        badge.removeAttribute("data-top");
+        badge.style.position = "relative";
+        badge.style.left = "";
+        badge.style.top = "";
+        badge.style.margin = "2px auto";
+        badge.style.display = "inline-flex";
+        badge.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        badge.classList.add("ring-4", "ring-emerald-400", "scale-105");
+        setTimeout(() => badge?.classList.remove("ring-4", "ring-emerald-400", "scale-105"), 400);
+
+        let oldCfg: Record<string, any> = {};
+        if (targetField.tableColumns) {
+          try { oldCfg = JSON.parse(targetField.tableColumns); } catch {}
+        }
+        const updatedCfg = JSON.stringify({
+          ...oldCfg,
+          wrapMode: "inline",
+          left: null,
+          top: null,
+          cellIndex: colIdx,
+          isLayoutTable: true,
+          align: "center",
+        });
+        targetField.tableColumns = updatedCfg;
+        badge.innerHTML = buildBadgeInnerHtml({ ...targetField, tableColumns: updatedCfg });
+
+        const updated = {
+          ...targetField,
+          paragraphIndex: pIdx,
+          runIndex: colIdx,
+          tableIndex: tIdx,
+          tableRowIndex: rowIdx,
+          startOffset: 0,
+          endOffset: 0,
+          tableColumns: updatedCfg,
+        };
+        updateDraftField(updated);
+        setActiveFieldId(activeId);
+        if (templateId) {
+          queryClient.setQueryData<TemplateFieldResponse[]>(
+            ["run-fields", templateId],
+            (old) => (old ? old.map((f) => (f.id === activeId ? updated : f)) : [updated])
+          );
+        }
+
+        try {
+          await formTemplateApi.updateFieldPosition(templateId!, activeId, {
+            paragraphIndex: pIdx,
+            runIndex: colIdx,
+            startOffset: 0,
+            endOffset: 0,
+            tableIndex: tIdx,
+            tableRowIndex: rowIdx,
+            tableColumns: updatedCfg,
+            dataType: targetField.dataType,
+          });
+          toast.success(`Đã đặt chữ ký [${targetField.fieldKey}] vào ô chữ ký thành công!`);
+          triggerDebouncedAutoSave();
+        } catch {
+          toast.error("Không thể lưu vị trí chữ ký");
+        }
+
+        draggedFieldId = null;
+        draggedFieldKey = null;
+        draggedSidebarFieldRef.current = null;
+        return;
+      }
 
       let targetContainer: HTMLElement | null = null;
       let charOffset = 0;
@@ -6083,25 +7411,40 @@ export default function TemplateFieldEditor() {
         return;
       }
 
+      const cell = targetContainer.closest("td, th") as HTMLTableCellElement | null;
+      let tIdx: number | undefined = undefined;
+      let rowIdx: number | undefined = undefined;
+      let colIdx: number | undefined = undefined;
+      if (cell && container) {
+        const table = cell.closest("table");
+        if (table) {
+          const allTables = Array.from(container.querySelectorAll("table"));
+          const domTIdx = allTables.indexOf(table);
+          tIdx = domTIdx >= 0 ? domTIdx : parseInt(table.getAttribute("data-t") || cell.getAttribute("data-t") || "0", 10);
+          const row = cell.closest("tr");
+          rowIdx = row ? row.rowIndex : parseInt(cell.getAttribute("data-row") || "0", 10);
+          colIdx = cell.cellIndex ?? 0;
+        }
+      }
+
       const allPs = getTopLevelParagraphs(container);
       allPs.forEach((p, i) => p.setAttribute("data-p", String(i)));
 
-      let pIdx = allPs.indexOf(targetContainer as HTMLElement);
-      if (pIdx < 0) {
-        const p = targetContainer.closest("p, .docx-para");
-        if (p) pIdx = allPs.indexOf(p as HTMLElement);
+      let pIdx = 0;
+      if (cell) {
+        const cellParas = Array.from(cell.querySelectorAll("p, .docx-para, div"));
+        const cellP = targetContainer.closest("p, .docx-para, div");
+        pIdx = cellP ? Math.max(0, cellParas.indexOf(cellP as HTMLElement)) : 0;
+      } else {
+        pIdx = allPs.indexOf(targetContainer as HTMLElement);
+        if (pIdx < 0) {
+          const p = targetContainer.closest("p, .docx-para");
+          if (p) pIdx = allPs.indexOf(p as HTMLElement);
+        }
+        if (pIdx < 0) pIdx = 0;
       }
-      if (pIdx < 0) pIdx = 0;
 
-      const cell = targetContainer.closest("[data-cell], td, th") as HTMLElement | null;
-      const tIdx = cell ? parseInt(cell.getAttribute("data-t") || "0") : undefined;
-      const rowIdx = cell ? parseInt(cell.getAttribute("data-row") || "0") : undefined;
-
-      // Find or create badge in DOM
-      let badge = container.querySelector(`[data-field-id="${activeId}"]`) as HTMLElement | null;
-      const currentDrafts = useTemplateEditorStore.getState().draftFields;
-      const targetField = currentDrafts.find((f) => f.id === activeId);
-
+      // Find or create badge in DOM if needed
       if (!badge && targetField) {
         highlightSavedSpan(targetField);
         badge = container.querySelector(`[data-field-id="${activeId}"]`) as HTMLElement | null;
@@ -6115,6 +7458,27 @@ export default function TemplateFieldEditor() {
           badge?.classList.remove("ring-4", "ring-amber-400", "scale-105");
         }, 400);
 
+        if (targetField?.dataType === "IMAGE") {
+          applyImageWrapStyles(badge, "inline");
+          badge.setAttribute("data-wrap-mode", "inline");
+          badge.removeAttribute("data-left");
+          badge.removeAttribute("data-top");
+          let oldCfg: Record<string, any> = {};
+          if (targetField.tableColumns) {
+            try { oldCfg = JSON.parse(targetField.tableColumns); } catch {}
+          }
+          const updatedCfg = JSON.stringify({
+            ...oldCfg,
+            wrapMode: "inline",
+            left: null,
+            top: null,
+            cellIndex: colIdx !== undefined ? colIdx : oldCfg.cellIndex,
+            isLayoutTable: tIdx !== undefined ? true : undefined,
+          });
+          targetField.tableColumns = updatedCfg;
+          badge.innerHTML = buildBadgeInnerHtml({ ...targetField, tableColumns: updatedCfg });
+        }
+
         if (cell) {
           const tbl = cell.closest("table");
           if (tbl) handleAutoFitTableVariables(tbl);
@@ -6123,16 +7487,17 @@ export default function TemplateFieldEditor() {
 
       if (targetField) {
         const prevSpan = badge?.previousElementSibling?.closest("[data-r]") || badge?.closest("[data-r]");
-        const rIdx = prevSpan ? parseInt(prevSpan.getAttribute("data-r") || "0") : 0;
+        const rIdx = colIdx !== undefined ? colIdx : (prevSpan ? parseInt(prevSpan.getAttribute("data-r") || "0", 10) : 0);
 
         const updated = {
           ...targetField,
           paragraphIndex: pIdx,
           runIndex: rIdx,
-          tableIndex: tIdx,
-          tableRowIndex: rowIdx,
+          tableIndex: tIdx ?? -1,
+          tableRowIndex: rowIdx ?? -1,
           startOffset: charOffset,
           endOffset: charOffset,
+          tableColumns: targetField.tableColumns,
         };
         updateDraftField(updated);
         setActiveFieldId(activeId);
@@ -6149,6 +7514,10 @@ export default function TemplateFieldEditor() {
             runIndex: rIdx,
             startOffset: charOffset,
             endOffset: charOffset,
+            tableIndex: tIdx ?? -1,
+            tableRowIndex: rowIdx ?? -1,
+            tableColumns: targetField.tableColumns,
+            dataType: targetField.dataType,
           });
           const posText =
             charOffset <= 0
@@ -6185,10 +7554,11 @@ export default function TemplateFieldEditor() {
 
   // ── Handle preview mousedown: Resize & Free Drag on IMAGE badges ───────────
   const handlePreviewMouseDown = (e: React.MouseEvent) => {
+    if (e.button !== 0) return;
     const target = e.target as HTMLElement;
 
     // 1. Wrap text options button: do not drag, let click handler open the layout menu
-    if (target.closest(".btn-wrap-options")) {
+    if (target.closest(".btn-wrap-options, .btn-adjust-size, .btn-delete-field")) {
       return;
     }
 
@@ -6275,28 +7645,61 @@ export default function TemplateFieldEditor() {
       return;
     }
 
-    // 3. Direct free-dragging on IMAGE badge or floating image (no ✥ button needed!)
-    const imageBadge = target.closest(".template-variable-badge-image") as HTMLElement | null;
+    // 3. Direct free-dragging on FLOATING IMAGE badge, floating image or standalone text variable (no ✥ button needed!)
+    const imageBadge = (target.closest(".template-variable-badge-image, [data-data-type='IMAGE']") ||
+      (target.closest(".template-variable-badge")?.getAttribute("data-data-type") === "IMAGE" ? target.closest(".template-variable-badge") : null)) as HTMLElement | null;
     const floatingImg = target.closest("img.wrap-front, img.wrap-behind, img") as HTMLImageElement | null;
-    const dragTarget = imageBadge || floatingImg;
+    const textBadge = target.closest(".template-variable-badge:not(.template-variable-badge-image)") as HTMLElement | null;
+    const standaloneText = textBadge && isStandaloneTextVariable(textBadge) ? textBadge : null;
+
+    const dragTarget = imageBadge || floatingImg || standaloneText;
 
     if (dragTarget && previewRef.current) {
       if (editorModeRef.current === "WORD") {
         return;
       }
+      // If clicked on an interactive button inside badge, let button onClick handle it
+      if ((target as HTMLElement).closest("button, .btn-delete-field, .btn-adjust-size, .btn-toggle-wrap, .btn-wrap-options, .badge-resize-handle")) {
+        return;
+      }
       const badge = dragTarget;
+      const originalParent = badge.parentNode;
+      const originalNextSibling = badge.nextSibling;
+      const originalStyle = badge.getAttribute("style");
+      const originalClass = badge.className;
+      const originalAttributes = new Map(Array.from(badge.attributes)
+        .filter(attr => attr.name.startsWith("data-") || attr.name === "draggable")
+        .map(attr => [attr.name, attr.value]));
+      const isStandaloneText = !imageBadge && !floatingImg && !!standaloneText;
+      let currentWrapMode = (badge.getAttribute("data-wrap-mode") as WordWrapMode) || "inline";
+
+      activeImageDragCleanupRef.current?.();
+      badge.setAttribute("draggable", "false");
+      e.preventDefault();
+
       const fieldId = badge.getAttribute("data-field-id");
       const isImg = badge.tagName.toLowerCase() === "img";
       const scale = zoomLevel / 100;
       const pRect = previewRef.current.getBoundingClientRect();
       const bRect = badge.getBoundingClientRect();
+      const dragWidth = badge.offsetWidth;
+      const dragHeight = badge.offsetHeight;
+
+      const currentDrafts = useTemplateEditorStore.getState().draftFields;
+      const existing = currentDrafts.find((f) => f.id === fieldId);
+      let oldCfg: Record<string, any> = {};
+      if (existing?.tableColumns) {
+        try {
+          oldCfg = JSON.parse(existing.tableColumns);
+          if (oldCfg.wrapMode) currentWrapMode = oldCfg.wrapMode;
+        } catch {}
+      }
 
       const scrollContainer =
         canvasScrollContainerRef.current ||
         (previewRef.current.closest(".overflow-y-auto") as HTMLDivElement | null);
       const startScrollTop = scrollContainer ? scrollContainer.scrollTop : 0;
 
-      let currentWrapMode = (badge.getAttribute("data-wrap-mode") as WordWrapMode) || "inline";
       let initialLeft = badge.style.left ? parseFloat(badge.style.left) : (bRect.left - pRect.left) / scale;
       let initialTop = badge.style.top ? parseFloat(badge.style.top) : (bRect.top - pRect.top) / scale;
       const startX = e.clientX;
@@ -6309,6 +7712,12 @@ export default function TemplateFieldEditor() {
       let newT = Math.round(initialTop);
       let isDragging = false;
       let autoScrollRafId: number | null = null;
+      let positionRafId: number | null = null;
+
+      const oldCursor = document.body.style.getPropertyValue("cursor");
+      const oldCursorPriority = document.body.style.getPropertyPriority("cursor");
+      const oldSelection = document.body.style.getPropertyValue("user-select");
+      const oldSelectionPriority = document.body.style.getPropertyPriority("user-select");
 
       const updatePosition = (clientX: number, clientY: number) => {
         if (!previewRef.current) return;
@@ -6318,21 +7727,32 @@ export default function TemplateFieldEditor() {
         const deltaX = (clientX - startX) / scale;
         const deltaY = (clientY - startY + scrollDeltaY) / scale;
 
-        const maxW = 794 - badge.offsetWidth;
+        const maxW = 794 - dragWidth;
         const maxH = Math.max(previewRef.current.scrollHeight, previewRef.current.offsetHeight, 1123);
-        newL = Math.round(Math.max(0, Math.min(maxW, initialLeft + deltaX)));
-        newT = Math.round(Math.max(0, Math.min(maxH, initialTop + deltaY)));
+        newL = Math.max(0, Math.min(maxW, initialLeft + deltaX));
+        newT = Math.max(0, Math.min(maxH, initialTop + deltaY));
 
         badge.style.left = `${newL}px`;
         badge.style.top = `${newT}px`;
-        badge.setAttribute("data-left", String(newL));
-        badge.setAttribute("data-top", String(newT));
+        badge.setAttribute("data-left", String(Math.round(newL)));
+        badge.setAttribute("data-top", String(Math.round(newT)));
 
-        setDragCoordTooltip({
-          x: clientX + 16,
-          y: clientY + 16,
-          text: `Vị trí: X: ${newL}px • Y: ${newT}px`,
-        });
+        if (isStandaloneText && previewRef.current) {
+          applyFloatingTextPosition(badge, previewRef.current, Math.round(newL), Math.round(newT));
+        }
+
+        const pageInfo = getPageForDocTop(previewRef.current, newT);
+        const targetPage = pageInfo.pageIndex;
+        const finalXPt = Number(pxToPt(newL).toFixed(1));
+        const finalYPt = Number(pxToPt(pageInfo.yInPage).toFixed(1));
+
+        const tipEl = document.getElementById("badge-live-drag-coord-portal");
+        if (tipEl) {
+          tipEl.style.display = "block";
+          tipEl.style.left = `${clientX + 16}px`;
+          tipEl.style.top = `${clientY + 16}px`;
+          tipEl.textContent = `[${existing?.fieldKey || "biến"}] • Trang ${targetPage + 1} • X: ${Math.round(newL)}px • Y: ${Math.round(pageInfo.yInPage)}px (${finalXPt} pt, ${finalYPt} pt)`;
+        }
       };
 
       const startAutoScrollIfNeeded = () => {
@@ -6348,7 +7768,6 @@ export default function TemplateFieldEditor() {
           const EDGE_THRESHOLD = 90;
           let scrolled = false;
 
-          // Check bottom edge: auto-scroll down smoothly
           if (latestClientY > cRect.bottom - EDGE_THRESHOLD) {
             const dist = latestClientY - (cRect.bottom - EDGE_THRESHOLD);
             const ratio = Math.min(2.0, Math.max(0.1, dist / EDGE_THRESHOLD));
@@ -6358,9 +7777,7 @@ export default function TemplateFieldEditor() {
               scrollContainer.scrollTop = Math.min(maxScroll, scrollContainer.scrollTop + speed);
               scrolled = true;
             }
-          }
-          // Check top edge: auto-scroll up smoothly
-          else if (latestClientY < cRect.top + EDGE_THRESHOLD) {
+          } else if (latestClientY < cRect.top + EDGE_THRESHOLD) {
             const dist = cRect.top + EDGE_THRESHOLD - latestClientY;
             const ratio = Math.min(2.0, Math.max(0.1, dist / EDGE_THRESHOLD));
             const speed = Math.round(5 + ratio * 20);
@@ -6381,9 +7798,54 @@ export default function TemplateFieldEditor() {
       };
 
       const stopAutoScroll = () => {
+        if (positionRafId !== null) {
+          cancelAnimationFrame(positionRafId);
+          positionRafId = null;
+        }
         if (autoScrollRafId !== null) {
           cancelAnimationFrame(autoScrollRafId);
           autoScrollRafId = null;
+        }
+      };
+
+      const cancelDrag = () => {
+        stopAutoScroll();
+        document.removeEventListener("mousemove", onMouseMove);
+        document.removeEventListener("mouseup", onMouseUp);
+        window.removeEventListener("blur", cancelDrag);
+        window.removeEventListener("keydown", onKeyDown);
+
+        badge.removeAttribute("data-dragging");
+        badge.classList.remove("ring-2", "ring-emerald-500", "shadow-xl");
+        badge.style.opacity = "";
+        badge.style.left = `${initialLeft}px`;
+        badge.style.top = `${initialTop}px`;
+        badge.setAttribute("data-left", String(initialLeft));
+        badge.setAttribute("data-top", String(initialTop));
+        if (originalParent) {
+          originalParent.insertBefore(badge, originalNextSibling?.parentNode === originalParent ? originalNextSibling : null);
+        }
+        badge.className = originalClass;
+        if (originalStyle === null) badge.removeAttribute("style");
+        else badge.setAttribute("style", originalStyle);
+        Array.from(badge.attributes).forEach(attr => {
+          if (attr.name.startsWith("data-") || attr.name === "draggable") badge.removeAttribute(attr.name);
+        });
+        originalAttributes.forEach((value, name) => badge.setAttribute(name, value));
+
+        const tipEl = document.getElementById("badge-live-drag-coord-portal");
+        if (tipEl) tipEl.style.display = "none";
+        if (oldCursor) document.body.style.setProperty("cursor", oldCursor, oldCursorPriority);
+        else document.body.style.removeProperty("cursor");
+        if (oldSelection) document.body.style.setProperty("user-select", oldSelection, oldSelectionPriority);
+        else document.body.style.removeProperty("user-select");
+        activeImageDragCleanupRef.current = null;
+      };
+
+      const onKeyDown = (keyEvt: KeyboardEvent) => {
+        if (keyEvt.key === "Escape") {
+          keyEvt.preventDefault();
+          cancelDrag();
         }
       };
 
@@ -6400,33 +7862,56 @@ export default function TemplateFieldEditor() {
           isDragging = true;
           window.getSelection()?.removeAllRanges();
 
-          // Auto-promote inline badge to 'front' so it moves freely anywhere on the A4 page
-          if (currentWrapMode !== "front" && currentWrapMode !== "behind") {
+          if (isStandaloneText && previewRef.current) {
+            const initL = Math.round((bRect.left - pRect.left) / scale);
+            const initT = Math.round((bRect.top - pRect.top) / scale);
+            applyFloatingTextPosition(badge, previewRef.current, initL, initT);
+            initialLeft = initL;
+            initialTop = initT;
+          } else if (currentWrapMode !== "front" && currentWrapMode !== "behind") {
             currentWrapMode = "front";
             const initL = Math.round((bRect.left - pRect.left) / scale);
             const initT = Math.round((bRect.top - pRect.top) / scale);
-            applyImageWrapStyles(badge, "front", initL, initT, badge.offsetWidth, badge.offsetHeight);
+            applyImageWrapStyles(badge, "front", initL, initT, dragWidth, dragHeight);
             badge.setAttribute("data-wrap-mode", "front");
             badge.setAttribute("data-left", String(initL));
             badge.setAttribute("data-top", String(initT));
             initialLeft = initL;
             initialTop = initT;
           }
-          badge.classList.add("ring-2", "ring-emerald-500", "shadow-xl", "opacity-95");
+
+          badge.setAttribute("data-dragging", "true");
+          badge.classList.add("ring-2", "ring-emerald-500", "shadow-xl");
+          badge.style.opacity = "0.95";
+          document.body.style.setProperty("cursor", "grabbing", "important");
+          document.body.style.setProperty("user-select", "none", "important");
         }
 
         moveEvt.preventDefault();
-        updatePosition(latestClientX, latestClientY);
+        if (positionRafId === null) {
+          positionRafId = requestAnimationFrame(() => {
+            positionRafId = null;
+            updatePosition(latestClientX, latestClientY);
+          });
+        }
         startAutoScrollIfNeeded();
       };
 
-      const onMouseUp = async () => {
+      const onMouseUp = async (upEvt: MouseEvent) => {
+        if (isDragging) updatePosition(upEvt.clientX, upEvt.clientY);
         stopAutoScroll();
         document.removeEventListener("mousemove", onMouseMove);
         document.removeEventListener("mouseup", onMouseUp);
+        window.removeEventListener("blur", cancelDrag);
+        window.removeEventListener("keydown", onKeyDown);
+
+        if (oldCursor) document.body.style.setProperty("cursor", oldCursor, oldCursorPriority);
+        else document.body.style.removeProperty("cursor");
+        if (oldSelection) document.body.style.setProperty("user-select", oldSelection, oldSelectionPriority);
+        else document.body.style.removeProperty("user-select");
+        activeImageDragCleanupRef.current = null;
 
         if (!isDragging) {
-          // User just clicked without moving: normal click will select the field
           return;
         }
 
@@ -6435,85 +7920,261 @@ export default function TemplateFieldEditor() {
           justFinishedDragRef.current = false;
         }, 150);
 
-        setDragCoordTooltip(null);
-        badge.classList.remove("ring-2", "ring-emerald-500", "shadow-xl", "opacity-95");
+        const tipEl = document.getElementById("badge-live-drag-coord-portal");
+        if (tipEl) tipEl.style.display = "none";
+        badge.removeAttribute("data-dragging");
+        badge.classList.remove("ring-2", "ring-emerald-500", "shadow-xl");
+        badge.style.opacity = "";
 
-        if (fieldId) {
+        // Check if floating image was dropped over a table cell: dock into the cell!
+        const dropEl = document.elementFromPoint(upEvt.clientX, upEvt.clientY) as HTMLElement | null;
+        const targetCell = dropEl?.closest("td, th") as HTMLTableCellElement | null;
+        if (targetCell && previewRef.current?.contains(targetCell) && fieldId) {
+          const tbl = targetCell.closest("table");
+          const allDocTables = Array.from(previewRef.current.querySelectorAll("table"));
+          const tIdx = tbl ? allDocTables.indexOf(tbl) : 0;
+          const row = targetCell.closest("tr");
+          const rowIdx = row ? row.rowIndex : 0;
+          const colIdx = targetCell.cellIndex ?? 0;
+
+          const { pIdx } = placeSignatureBadgeInCell(targetCell, badge, fieldId);
+
+          applyImageWrapStyles(badge, "inline", null, null, dragWidth, dragHeight, "center");
+          badge.setAttribute("data-wrap-mode", "inline");
+          badge.removeAttribute("data-left");
+          badge.removeAttribute("data-top");
+          badge.style.position = "relative";
+          badge.style.left = "";
+          badge.style.top = "";
+          badge.style.margin = "2px auto";
+          badge.style.display = "inline-flex";
+
           const currentDrafts = useTemplateEditorStore.getState().draftFields;
-          const existing = currentDrafts.find((f) => f.id === fieldId);
-          if (existing) {
-            let w = 194;
-            let h = 124;
-            let alignVal: "left" | "center" | "right" = "left";
-            let oldCfg: Record<string, any> = {};
-            if (existing.tableColumns) {
-              try {
-                const cfg = JSON.parse(existing.tableColumns);
-                oldCfg = cfg;
-                if (cfg.width) w = cfg.width;
-                if (cfg.height) h = cfg.height;
-                if (cfg.align) alignVal = cfg.align;
-              } catch {}
-            }
-            const updatedCfg = JSON.stringify({
-              ...oldCfg,
-              width: w,
-              height: h,
-              wrapMode: currentWrapMode,
-              left: newL,
-              top: newT,
-              align: alignVal,
-            });
-            badge.setAttribute("data-left", String(newL));
-            badge.setAttribute("data-top", String(newT));
-            badge.setAttribute("data-wrap-mode", currentWrapMode);
+          const targetField = fieldId ? (currentDrafts.find((f) => f.id === fieldId) || existing) : existing;
 
-            const updatedField = { ...existing, tableColumns: updatedCfg };
+          const updatedCfg = JSON.stringify({
+            ...oldCfg,
+            width: dragWidth,
+            height: dragHeight,
+            wrapMode: "inline",
+            left: null,
+            top: null,
+            cellIndex: colIdx,
+            isLayoutTable: true,
+            align: "center",
+          });
+
+          if (targetField) {
+            const updatedField = {
+              ...targetField,
+              tableIndex: tIdx,
+              tableRowIndex: rowIdx,
+              runIndex: colIdx,
+              paragraphIndex: pIdx,
+              startOffset: 0,
+              endOffset: 0,
+              tableColumns: updatedCfg,
+            };
             updateDraftField(updatedField);
+            badge.innerHTML = buildBadgeInnerHtml(updatedField);
             if (templateId) {
               queryClient.setQueryData<TemplateFieldResponse[]>(
                 ["run-fields", templateId],
                 (old) => (old ? old.map((f) => (f.id === fieldId ? updatedField : f)) : [updatedField])
               );
             }
+            try {
+              await formTemplateApi.updateFieldPosition(templateId!, fieldId, {
+                paragraphIndex: pIdx,
+                runIndex: colIdx,
+                startOffset: 0,
+                endOffset: 0,
+                tableIndex: tIdx,
+                tableRowIndex: rowIdx,
+                tableColumns: updatedCfg,
+                dataType: targetField.dataType,
+              });
+              toast.success(`Đã đưa chữ ký [${targetField.fieldKey}] vào ô chữ ký thành công!`);
+              triggerDebouncedAutoSave();
+            } catch (err) {
+              console.warn("Failed to persist dropped image position:", err);
+            }
+          }
+          return;
+        }
+
+        if (currentWrapMode !== "behind") {
+          currentWrapMode = "front";
+        }
+
+        const pageInfo = getPageForDocTop(previewRef.current, newT);
+        const targetPage = pageInfo.pageIndex;
+        const finalXPt = Number(pxToPt(newL).toFixed(1));
+        const finalYPt = Number(pxToPt(pageInfo.yInPage).toFixed(1));
+
+        const currentDrafts = useTemplateEditorStore.getState().draftFields;
+        const targetField = fieldId ? (currentDrafts.find((f) => f.id === fieldId) || existing) : existing;
+
+        // Locate closest anchor paragraph so floating image follows document flow when tables expand
+        const paras = previewRef.current ? signatureParagraphs(previewRef.current) : [];
+        let anchorPara: HTMLElement | null = null;
+        let bestDist = Infinity;
+        for (const p of paras) {
+          const pTop = (p.getBoundingClientRect().top - previewRef.current!.getBoundingClientRect().top) / scale;
+          const dist = Math.abs(newT - pTop);
+          if (pTop <= newT + 50 && dist < bestDist) {
+            bestDist = dist;
+            anchorPara = p;
+          }
+        }
+        if (!anchorPara && paras.length > 0) {
+          anchorPara = paras[0];
+        }
+
+        // Keep a signature near its original cell attached to that cell. The empty
+        // body paragraph following a signature table can otherwise win by distance.
+        const flowParent = imageFlowAnchorsRef.current.get(badge)?.parent;
+        const savedAnchor = previewRef.current && typeof oldCfg.anchorTableIndex === "number"
+          ? resolveSignatureAnchor(previewRef.current, oldCfg) : null;
+        const sourceCell = (flowParent instanceof HTMLElement ? flowParent.closest("td, th") : null)
+          || savedAnchor?.closest("td, th");
+        if (sourceCell && previewRef.current) {
+          const rootTop = previewRef.current.getBoundingClientRect().top;
+          const rect = sourceCell.getBoundingClientRect();
+          const cellTop = (rect.top - rootTop) / scale;
+          const cellBottom = (rect.bottom - rootTop) / scale;
+          if (newT >= cellTop - 120 && newT <= cellBottom + 120) {
+            const candidates = signatureParagraphs(sourceCell as HTMLElement);
+            anchorPara = candidates.reduce<HTMLElement | null>((nearest, paragraph) => {
+              const distance = Math.abs(newT - (paragraph.getBoundingClientRect().top - rootTop) / scale);
+              const nearestDistance = nearest ? Math.abs(newT - (nearest.getBoundingClientRect().top - rootTop) / scale) : Infinity;
+              return distance < nearestDistance ? paragraph : nearest;
+            }, null) || anchorPara;
+          }
+        }
+
+        const anchorParaIndex = anchorPara
+          ? parseInt(anchorPara.getAttribute("data-p") || "0", 10)
+          : (targetField?.paragraphIndex ?? 0);
+        const anchorCell = anchorPara?.closest("td, th") as HTMLTableCellElement | null;
+        const anchorTable = anchorCell?.closest("table");
+        const cellAnchor = {
+          anchorTableIndex: anchorTable && previewRef.current ? Array.from(previewRef.current.querySelectorAll("table")).indexOf(anchorTable) : undefined,
+          anchorRowIndex: anchorCell ? (anchorCell.parentElement as HTMLTableRowElement).rowIndex : undefined,
+          anchorCellIndex: anchorCell?.cellIndex,
+          anchorCellParagraphIndex: anchorCell && anchorPara ? signatureParagraphs(anchorCell).indexOf(anchorPara) : undefined,
+          anchorOffsetXPt: anchorCell && anchorPara && previewRef.current
+            ? (newL - (anchorPara.getBoundingClientRect().left - previewRef.current.getBoundingClientRect().left) / scale) * 0.75 : undefined,
+        };
+        const paraOffsetY = anchorPara && previewRef.current
+          ? Math.round(newT - (anchorPara.getBoundingClientRect().top - previewRef.current.getBoundingClientRect().top) / scale) : 0;
+        const paraOffsetYPt = Number(pxToPt(paraOffsetY).toFixed(1));
+
+        badge.style.left = `${newL}px`;
+        badge.style.top = `${newT}px`;
+        badge.setAttribute("data-left", String(newL));
+        badge.setAttribute("data-top", String(newT));
+
+        if (isStandaloneText && previewRef.current) {
+          applyFloatingTextPosition(badge, previewRef.current, newL, newT);
+        }
+        badge.setAttribute("data-page-index", String(targetPage));
+        badge.setAttribute("data-x-pt", String(finalXPt));
+        badge.setAttribute("data-y-pt", String(finalYPt));
+        badge.setAttribute("data-wrap-mode", currentWrapMode);
+        badge.setAttribute("data-anchor-p", String(anchorParaIndex));
+        badge.setAttribute("data-para-offset-y", String(paraOffsetY));
+        badge.setAttribute("data-para-offset-y-pt", String(paraOffsetYPt));
+
+        if (fieldId) {
+          if (targetField) {
+            const alignVal = oldCfg.align || "left";
+            const updatedCfg = JSON.stringify({
+              ...oldCfg,
+              ...(isStandaloneText ? { floating: true } : {}),
+              anchorVersion: 2,
+              width: dragWidth,
+              height: dragHeight,
+              wrapMode: currentWrapMode,
+              relativeTo: "paragraph",
+              anchorParagraphIndex: anchorParaIndex,
+              ...cellAnchor,
+              paraOffsetY,
+              paraOffsetYPt,
+              left: newL,
+              top: newT,
+              pageIndex: targetPage,
+              xPt: finalXPt,
+              yPt: finalYPt,
+              align: alignVal,
+              ...(isStandaloneText ? {} : { cellIndex: cellAnchor.anchorCellIndex ?? null, isLayoutTable: !!anchorCell }),
+            });
+
+            if (isStandaloneText && previewRef.current) {
+              applyFloatingTextPosition(badge, previewRef.current, newL, newT);
+            } else {
+              applyImageWrapStyles(badge, currentWrapMode, newL, newT, dragWidth, dragHeight);
+            }
+
+            const updatedField = {
+              ...targetField,
+              paragraphIndex: anchorParaIndex,
+              tableIndex: cellAnchor.anchorTableIndex ?? -1,
+              tableRowIndex: cellAnchor.anchorRowIndex ?? -1,
+              tableColumns: updatedCfg,
+            };
+            updateDraftField(updatedField);
             setEditImageLeft(newL);
             setEditImageTop(newT);
             setEditImageWrapMode(currentWrapMode);
+            if (templateId) {
+              queryClient.setQueryData<TemplateFieldResponse[]>(
+                ["run-fields", templateId],
+                (old) => (old ? old.map((f) => (f.id === fieldId ? updatedField : f)) : [updatedField])
+              );
+            }
 
             try {
               await formTemplateApi.updateRunField(templateId!, fieldId, {
-                fieldKey: existing.fieldKey,
-                label: existing.label,
-                dataType: existing.dataType,
-                paragraphIndex: existing.paragraphIndex,
-                runIndex: existing.runIndex,
-                startOffset: existing.startOffset,
-                endOffset: existing.endOffset,
-                tableIndex: existing.tableIndex,
-                tableRowIndex: existing.tableRowIndex,
+                fieldKey: targetField.fieldKey,
+                label: targetField.label,
+                dataType: targetField.dataType,
+                paragraphIndex: anchorParaIndex,
+                runIndex: targetField.runIndex,
+                startOffset: targetField.startOffset,
+                endOffset: targetField.endOffset,
+                tableIndex: cellAnchor.anchorTableIndex ?? -1,
+                tableRowIndex: cellAnchor.anchorRowIndex ?? -1,
                 tableColumns: updatedCfg,
               });
-              toast.success(`Đã dời chữ ký tới vị trí (X: ${newL}px, Y: ${newT}px)`);
+              toast.success(`Đã cập nhật vị trí ${isStandaloneText ? "biến" : "chữ ký"}: Trang ${targetPage + 1} (X: ${finalXPt} pt, Y: ${finalYPt} pt)`);
               triggerDebouncedAutoSave();
             } catch (err) {
-              console.warn("Could not save position:", err);
+              console.warn("Failed to persist dragged image position:", err);
+              toast.error("Không thể lưu vị trí biến. Vui lòng thử lại.");
             }
           }
         } else if (isImg) {
-          toast.success(`Đã dời ảnh tới vị trí (X: ${newL}px, Y: ${newT}px)`);
+          applyImageWrapStyles(badge, currentWrapMode, newL, newT, dragWidth, dragHeight);
+          badge.setAttribute("data-left", String(newL));
+          badge.setAttribute("data-top", String(newT));
+          badge.setAttribute("data-page-index", String(targetPage));
+          badge.setAttribute("data-x-pt", String(finalXPt));
+          badge.setAttribute("data-y-pt", String(finalYPt));
+          badge.setAttribute("data-wrap-mode", currentWrapMode);
           updateDocStats();
           triggerDebouncedAutoSave();
         }
       };
 
+      activeImageDragCleanupRef.current = cancelDrag;
       document.addEventListener("mousemove", onMouseMove);
       document.addEventListener("mouseup", onMouseUp);
+      window.addEventListener("blur", cancelDrag);
+      window.addEventListener("keydown", onKeyDown);
       return;
     }
   };
-
-
-
 
   const uploadAndInsertSignatureImage = async (file: File) => {
     if (!file.type.startsWith("image/")) {
@@ -6692,7 +8353,54 @@ export default function TemplateFieldEditor() {
       return;
     }
 
-    // Check wrap text options button on badge or image
+    // Check quick wrap mode toggle button on signature badge
+    const wrapToggleBtn = target.closest(".btn-toggle-wrap");
+    if (wrapToggleBtn) {
+      e.stopPropagation();
+      e.preventDefault();
+      const badge = wrapToggleBtn.closest(".template-variable-badge") as HTMLElement | null;
+      const fid = badge?.getAttribute("data-field-id") || "";
+      const currentMode = (badge?.getAttribute("data-wrap-mode") as WordWrapMode) || "inline";
+      const nextMode: WordWrapMode = currentMode === "inline" ? "front" : "inline";
+      handleSelectWrapMode(nextMode, "IMAGE_BADGE", fid);
+      return;
+    }
+
+    // Check adjust size button on signature badge
+    const sizeBtn = target.closest(".btn-adjust-size");
+    if (sizeBtn) {
+      e.stopPropagation();
+      e.preventDefault();
+      const badge = sizeBtn.closest(".template-variable-badge") as HTMLElement | null;
+      const fid = badge?.getAttribute("data-field-id") || "";
+      const currentDrafts = useTemplateEditorStore.getState().draftFields;
+      const field = currentDrafts.find((f) => f.id === fid);
+      let w = badge ? badge.offsetWidth : 194;
+      let h = badge ? badge.offsetHeight : 124;
+      let wrapMode: WordWrapMode = (badge?.getAttribute("data-wrap-mode") as WordWrapMode) || "inline";
+      if (field?.tableColumns) {
+        try {
+          const cfg = JSON.parse(field.tableColumns);
+          if (cfg.width) w = parseInt(cfg.width, 10);
+          if (cfg.height) h = parseInt(cfg.height, 10);
+          if (cfg.wrapMode) wrapMode = cfg.wrapMode;
+        } catch {}
+      }
+      const rect = sizeBtn.getBoundingClientRect();
+      setSignatureSizeState({
+        isOpen: true,
+        fieldId: fid,
+        fieldKey: field?.fieldKey || badge?.getAttribute("data-field-key") || "",
+        label: field?.label || "Chữ ký",
+        width: w,
+        height: h,
+        wrapMode,
+        x: rect.left,
+        y: rect.bottom + 6,
+      });
+      return;
+    }
+
     const wrapBtn = target.closest(".btn-wrap-options");
     if (wrapBtn) {
       e.stopPropagation();
@@ -6879,7 +8587,13 @@ export default function TemplateFieldEditor() {
 
     if (cat === "SMART") {
       const preset = SMART_PRESETS.find((p) => p.key === editSmartPreset) || SMART_PRESETS[0];
-      newKey = preset.key;
+      const currentDrafts = useTemplateEditorStore.getState().draftFields;
+      let finalKey = preset.key;
+      let suffix = 2;
+      while (currentDrafts.some((f) => f.id !== activeFieldId && f.fieldKey === finalKey)) {
+        finalKey = `${preset.key}_${suffix++}`;
+      }
+      newKey = finalKey;
       newLabel = preset.label;
       newDataType = preset.dataType;
       setEditFieldKey(newKey);
@@ -6911,6 +8625,23 @@ export default function TemplateFieldEditor() {
         };
         updateDraftField(updated);
         highlightSavedSpan(updated);
+
+        if (templateId) {
+          queryClient.setQueryData<TemplateFieldResponse[]>(
+            ["run-fields", templateId],
+            (old) => (old ? old.map((f) => (f.id === activeFieldId ? updated : f)) : [updated])
+          );
+          formTemplateApi.updateFieldPosition(templateId, activeFieldId, {
+            paragraphIndex: target.paragraphIndex,
+            runIndex: target.runIndex,
+            startOffset: target.startOffset,
+            endOffset: target.endOffset,
+            tableIndex: target.tableIndex,
+            tableRowIndex: target.tableRowIndex,
+            tableColumns: target.tableColumns,
+            dataType: newDataType,
+          }).catch((err) => console.warn("Failed syncing category change:", err));
+        }
       }
     }
   };
@@ -6928,6 +8659,23 @@ export default function TemplateFieldEditor() {
         };
         updateDraftField(updated);
         highlightSavedSpan(updated);
+
+        if (templateId) {
+          queryClient.setQueryData<TemplateFieldResponse[]>(
+            ["run-fields", templateId],
+            (old) => (old ? old.map((f) => (f.id === activeFieldId ? updated : f)) : [updated])
+          );
+          formTemplateApi.updateFieldPosition(templateId, activeFieldId, {
+            paragraphIndex: target.paragraphIndex,
+            runIndex: target.runIndex,
+            startOffset: target.startOffset,
+            endOffset: target.endOffset,
+            tableIndex: target.tableIndex,
+            tableRowIndex: target.tableRowIndex,
+            tableColumns: target.tableColumns,
+            dataType: newType,
+          }).catch((err) => console.warn("Failed auto-syncing field dataType:", err));
+        }
       }
     }
   };
@@ -6937,22 +8685,45 @@ export default function TemplateFieldEditor() {
     setEditSmartPreset(presetKey);
     const preset = SMART_PRESETS.find((p) => p.key === presetKey);
     if (preset) {
-      setEditFieldKey(preset.key);
+      const currentDrafts = useTemplateEditorStore.getState().draftFields;
+      let finalKey = preset.key;
+      let suffix = 2;
+      while (currentDrafts.some((f) => f.id !== activeFieldId && f.fieldKey === finalKey)) {
+        finalKey = `${preset.key}_${suffix++}`;
+      }
+
+      setEditFieldKey(finalKey);
       setEditLabel(preset.label);
       setEditDataType(preset.dataType);
 
       if (activeFieldId) {
-        const currentDrafts = useTemplateEditorStore.getState().draftFields;
         const target = currentDrafts.find((f) => f.id === activeFieldId);
         if (target) {
           const updated = {
             ...target,
             dataType: preset.dataType,
-            fieldKey: preset.key,
+            fieldKey: finalKey,
             label: preset.label,
           };
           updateDraftField(updated);
           highlightSavedSpan(updated);
+
+          if (templateId) {
+            queryClient.setQueryData<TemplateFieldResponse[]>(
+              ["run-fields", templateId],
+              (old) => (old ? old.map((f) => (f.id === activeFieldId ? updated : f)) : [updated])
+            );
+            formTemplateApi.updateFieldPosition(templateId, activeFieldId, {
+              paragraphIndex: target.paragraphIndex,
+              runIndex: target.runIndex,
+              startOffset: target.startOffset,
+              endOffset: target.endOffset,
+              tableIndex: target.tableIndex,
+              tableRowIndex: target.tableRowIndex,
+              tableColumns: target.tableColumns,
+              dataType: preset.dataType,
+            }).catch((err) => console.warn("Failed auto-syncing field preset:", err));
+          }
         }
       }
     }
@@ -6986,28 +8757,57 @@ export default function TemplateFieldEditor() {
       }
     }
 
-    const activeField = draftFields.find((f) => f.id === activeFieldId);
-    const isImage = editDataType === "IMAGE";
+    const activeField = useTemplateEditorStore.getState().draftFields.find((f) => f.id === activeFieldId);
+    const effectiveDataType = (activeField?.dataType === "IMAGE" && editDataType === "TEXT") ? "IMAGE" : editDataType;
+    const isImage = effectiveDataType === "IMAGE";
+
+    let existingCfg: any = {};
+    if (activeField?.tableColumns) {
+      try { existingCfg = JSON.parse(activeField.tableColumns); } catch {}
+    }
+
+    const activeBadge = (previewRef.current?.querySelector(`[data-field-id="${activeFieldId}"]`) ||
+      previewRef.current?.querySelector(`[data-field-key="${cleanKey}"]`)) as HTMLElement | null;
+    const badgeLeft = activeBadge?.getAttribute("data-left") ? parseFloat(activeBadge.getAttribute("data-left")!) : (activeBadge?.style.left ? parseFloat(activeBadge.style.left) : null);
+    const badgeTop = activeBadge?.getAttribute("data-top") ? parseFloat(activeBadge.getAttribute("data-top")!) : (activeBadge?.style.top ? parseFloat(activeBadge.style.top) : null);
+    const resolvedLeft = editImageLeft !== null && editImageLeft !== undefined ? editImageLeft : (existingCfg.left !== undefined ? existingCfg.left : badgeLeft);
+    const resolvedTop = editImageTop !== null && editImageTop !== undefined ? editImageTop : (existingCfg.top !== undefined ? existingCfg.top : badgeTop);
+
+    let resolvedCellIndex: number | undefined = undefined;
+    if (typeof existingCfg.anchorCellIndex === "number" && existingCfg.anchorCellIndex >= 0) {
+      resolvedCellIndex = existingCfg.anchorCellIndex;
+    } else if (typeof existingCfg.cellIndex === "number" && existingCfg.cellIndex >= 0) {
+      resolvedCellIndex = existingCfg.cellIndex;
+    } else {
+      const cellEl = activeBadge?.closest("td, th") as HTMLTableCellElement | null;
+      if (cellEl && typeof cellEl.cellIndex === "number") {
+        resolvedCellIndex = cellEl.cellIndex;
+      }
+    }
 
     const payload: Parameters<typeof formTemplateApi.updateRunField>[2] = {
       fieldKey: cleanKey,
       label: cleanLabel,
-      dataType: editDataType,
+      dataType: effectiveDataType,
       tableColumns:
-        editCategory === "TABLE" || editDataType === "TABLE"
+        editCategory === "TABLE" || effectiveDataType === "TABLE"
           ? JSON.stringify(editTableColumns)
           : isImage
           ? JSON.stringify({
+              ...existingCfg,
               width: editImageWidth,
               height: editImageHeight,
               wrapMode: editImageWrapMode,
-              left: editImageLeft,
-              top: editImageTop,
+              left: resolvedLeft,
+              top: resolvedTop,
               align: editImageAlign,
-              imageUrl: editImageUrl || undefined,
-              imageKey: editImageKey || undefined,
+              imageUrl: editImageUrl || existingCfg.imageUrl || undefined,
+              imageKey: editImageKey || existingCfg.imageKey || undefined,
+              isLayoutTable: typeof activeField?.tableIndex === "number" && activeField.tableIndex >= 0,
+              cellIndex: resolvedCellIndex,
+              anchorCellIndex: resolvedCellIndex,
             })
-          : undefined,
+          : activeField?.tableColumns || undefined,
       paragraphIndex: activeField?.paragraphIndex,
       runIndex: activeField?.runIndex,
       startOffset: activeField?.startOffset,
@@ -7019,10 +8819,17 @@ export default function TemplateFieldEditor() {
     updateMutation.mutate(payload, {
       onSuccess: () => {
         if (previewRef.current) {
-          if (editDataType === "IMAGE") {
-            const badge = previewRef.current.querySelector(`[data-field-id="${activeFieldId}"]`) as HTMLElement | null;
+          if (effectiveDataType === "IMAGE" || editDataType === "IMAGE") {
+            const badge = (previewRef.current.querySelector(`[data-field-id="${activeFieldId}"]`) ||
+              previewRef.current.querySelector(`[data-field-key="${cleanKey}"]`)) as HTMLElement | null;
             if (badge) {
-              applyImageWrapStyles(badge, editImageWrapMode, editImageLeft, editImageTop, editImageWidth, editImageHeight, editImageAlign);
+              const inTable = Boolean(badge.closest("td, th, table"));
+              badge.setAttribute("data-field-key", cleanKey);
+              badge.setAttribute("data-data-type", "IMAGE");
+              badge.setAttribute("draggable", inTable || editImageWrapMode === "inline" ? "true" : "false");
+              badge.classList.add("template-variable-badge-image");
+              badge.classList.remove("template-variable-badge-text", "template-variable-badge-number", "template-variable-badge-date", "template-variable-badge-file");
+              applyImageWrapStyles(badge, editImageWrapMode, resolvedLeft, resolvedTop, editImageWidth, editImageHeight, editImageAlign);
               badge.setAttribute("data-img-width", String(editImageWidth));
               badge.setAttribute("data-img-height", String(editImageHeight));
               badge.setAttribute("data-align", editImageAlign);
@@ -7043,6 +8850,8 @@ export default function TemplateFieldEditor() {
               previewRef.current.querySelector(`[data-field-key="${cleanKey}"]`)) as HTMLElement | null;
             if (badge) {
               badge.setAttribute("data-field-key", cleanKey);
+              badge.setAttribute("data-data-type", effectiveDataType);
+              badge.classList.remove("template-variable-badge-image");
               badge.removeAttribute("data-line-break");
               badge.classList.remove("badge-multiline");
               badge.setAttribute("title", `[${cleanKey}] (${cleanLabel}) - Nhấp để cấu hình`);
@@ -7051,7 +8860,7 @@ export default function TemplateFieldEditor() {
                 id: activeFieldId,
                 fieldKey: cleanKey,
                 label: cleanLabel,
-                dataType: editDataType,
+                dataType: effectiveDataType,
                 tableColumns: payload.tableColumns,
               } as TemplateFieldResponse);
             }
@@ -7319,7 +9128,15 @@ export default function TemplateFieldEditor() {
         {/* Document Editor Preview with Streamlined 2-Row Ribbon */}
         <div className="flex-1 min-w-0 h-full flex flex-col bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
           {/* Streamlined Word Ribbon */}
-          <div className="bg-gray-50 border-b border-gray-200 shrink-0">
+          <div
+            className="bg-gray-50 border-b border-gray-200 shrink-0"
+            onMouseDown={(e) => {
+              const tag = (e.target as HTMLElement).tagName;
+              if (tag !== "SELECT" && tag !== "INPUT") {
+                e.preventDefault();
+              }
+            }}
+          >
             {/* Ribbon Row 1: Typography & Text Formatting */}
             <div className="px-3 py-1.5 flex flex-wrap items-center gap-1 border-b border-gray-200/70 bg-white text-xs">
               {/* Undo / Redo */}
@@ -7594,7 +9411,7 @@ export default function TemplateFieldEditor() {
               {/* Alignments */}
               <button
                 type="button"
-                onClick={() => execCommand("justifyLeft")}
+                onClick={() => handleAlignBlock("left")}
                 className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 shrink-0 transition-colors cursor-pointer"
                 title="Căn trái (Ctrl+L)"
               >
@@ -7602,7 +9419,7 @@ export default function TemplateFieldEditor() {
               </button>
               <button
                 type="button"
-                onClick={() => execCommand("justifyCenter")}
+                onClick={() => handleAlignBlock("center")}
                 className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 shrink-0 transition-colors cursor-pointer"
                 title="Căn giữa (Ctrl+E)"
               >
@@ -7610,7 +9427,7 @@ export default function TemplateFieldEditor() {
               </button>
               <button
                 type="button"
-                onClick={() => execCommand("justifyRight")}
+                onClick={() => handleAlignBlock("right")}
                 className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 shrink-0 transition-colors cursor-pointer"
                 title="Căn phải (Ctrl+R)"
               >
@@ -7618,7 +9435,7 @@ export default function TemplateFieldEditor() {
               </button>
               <button
                 type="button"
-                onClick={() => execCommand("justifyFull")}
+                onClick={() => handleAlignBlock("justify")}
                 className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 shrink-0 transition-colors cursor-pointer"
                 title="Căn đều hai bên (Ctrl+J)"
               >
@@ -7655,7 +9472,7 @@ export default function TemplateFieldEditor() {
               </button>
               <button
                 type="button"
-                onClick={() => execCommand("outdent")}
+                onClick={handleOutdentBlock}
                 className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 shrink-0 transition-colors cursor-pointer"
                 title="Giảm lề thụt đầu dòng (Outdent) [Shift+Tab]"
               >
@@ -7663,7 +9480,7 @@ export default function TemplateFieldEditor() {
               </button>
               <button
                 type="button"
-                onClick={() => execCommand("indent")}
+                onClick={handleIndentBlock}
                 className="h-7 w-7 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 shrink-0 transition-colors cursor-pointer"
                 title="Tăng lề thụt đầu dòng (Indent)"
               >
@@ -8121,6 +9938,7 @@ export default function TemplateFieldEditor() {
                     }
                   }}
                   onMouseUp={(e) => {
+                    if (activeImageDragCleanupRef.current || justFinishedDragRef.current) return;
                     handleMouseUp(e);
                     updateCaretLocation();
                   }}
@@ -8247,20 +10065,6 @@ export default function TemplateFieldEditor() {
                     >
                       <Columns className="w-2.5 h-2.5 text-amber-600" />
                       <span>Quét biến</span>
-                    </button>
-
-                    {/* Quick Auto-Fit Table Badges */}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleAutoFitTableVariables(hoveredTableState.tableEl, true);
-                      }}
-                      className="px-1.5 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 cursor-pointer text-[10px] font-bold transition-colors flex items-center gap-0.5"
-                      title="Tối ưu kích thước các biến nằm gọn gàng bên trong ô bảng, tự động co giãn vừa vặn kích thước từng cột"
-                    >
-                      <Minimize2 className="w-2.5 h-2.5 text-emerald-600" />
-                      <span>Gọn ô</span>
                     </button>
 
                     {/* Delete Table */}
@@ -8492,6 +10296,12 @@ export default function TemplateFieldEditor() {
                               <span className="flex items-center gap-1">
                                 <ImageIcon className="h-3 w-3 text-emerald-600" />
                                 Chữ ký
+                              </span>
+                            </SelectItem>
+                            <SelectItem value="FILE">
+                              <span className="flex items-center gap-1">
+                                <Paperclip className="h-3 w-3 text-amber-600" />
+                                Tệp đính kèm (File)
                               </span>
                             </SelectItem>
                           </SelectContent>
@@ -9942,6 +11752,43 @@ export default function TemplateFieldEditor() {
                 </span>
               </div>
 
+              {(() => {
+                const targetField = draftFields.find(
+                  (f) => f.id === contextMenu.fieldId || f.fieldKey === contextMenu.fieldKey
+                );
+                const isImageBadge =
+                  targetField?.dataType === "IMAGE" ||
+                  contextMenu.targetElement?.classList.contains("template-variable-badge-image") ||
+                  contextMenu.targetElement?.getAttribute("data-data-type") === "IMAGE";
+                if (isImageBadge) {
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const badgeEl =
+                          (previewRef.current?.querySelector(`[data-field-id="${contextMenu.fieldId}"]`) as HTMLElement | null) ||
+                          contextMenu.targetElement;
+                        const curMode = (badgeEl?.getAttribute("data-wrap-mode") as WordWrapMode) || "inline";
+                        setWrapOptionsMenuState({
+                          isOpen: true,
+                          x: contextMenu.x + 10,
+                          y: contextMenu.y + 10,
+                          targetType: "IMAGE_BADGE",
+                          fieldId: contextMenu.fieldId || undefined,
+                          currentMode: curMode,
+                        });
+                        setContextMenu(null);
+                      }}
+                      className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-sky-50 hover:text-sky-900 flex items-center gap-2 text-xs font-semibold text-sky-800 transition-colors cursor-pointer border border-sky-200 bg-sky-50/50"
+                    >
+                      <WordLayoutOptionsButtonIcon className="w-4 h-4 text-sky-700" />
+                      <span>Bố trí chữ & Di chuyển (Wrap Text)</span>
+                    </button>
+                  );
+                }
+                return null;
+              })()}
+
               <div className="space-y-0.5 pt-1">
                 <button
                   type="button"
@@ -10082,34 +11929,6 @@ export default function TemplateFieldEditor() {
                   return null;
                 })()}
 
-                {/* ── Table Variable Quick Fit Action ── */}
-                {(() => {
-                  const targetField = draftFields.find(
-                    (f) => f.id === contextMenu.fieldId || f.fieldKey === contextMenu.fieldKey
-                  );
-                  const inTable = targetField && typeof targetField.tableIndex === "number" && targetField.tableIndex >= 0;
-                  if (inTable && targetField.dataType !== "IMAGE" && targetField.dataType !== "TABLE") {
-                    return (
-                      <div className="space-y-0.5 border-t border-gray-100 pt-1 pb-0.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const badge = previewRef.current?.querySelector(`[data-field-id="${targetField.id}"]`) as HTMLElement | null;
-                            const table = badge?.closest("table");
-                            if (table) handleAutoFitTableVariables(table, true);
-                            setContextMenu(null);
-                          }}
-                          className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-emerald-50 hover:text-emerald-900 flex items-center gap-2 text-xs font-semibold text-emerald-800 transition-colors cursor-pointer"
-                        >
-                          <Minimize2 className="h-3.5 w-3.5 text-emerald-600" />
-                          <span>Tối ưu biến vừa gọn ô bảng</span>
-                        </button>
-                      </div>
-                    );
-                  }
-                  return null;
-                })()}
-
                 {/* ── Table Cell Quick Actions if Variable is in a Table ── */}
                 {contextMenu.cellEl && (
                   <div className="space-y-0.5 border-t border-gray-100 pt-1.5 pb-0.5">
@@ -10182,6 +12001,22 @@ export default function TemplateFieldEditor() {
                   <PenTool className="h-3.5 w-3.5 text-sky-600" />
                   Tùy chỉnh Hình ảnh & Chữ ký
                 </span>
+              </div>
+
+              <div className="border-b border-slate-200 pb-1" role="group" aria-label="Bố trí hình ảnh">
+                {WORD_WRAP_OPTIONS.map(option => (
+                  <button key={option.key} type="button"
+                    aria-pressed={(contextMenu.imageEl?.getAttribute("data-wrap-mode") || "inline") === option.key}
+                    className="w-full text-left px-2.5 py-1.5 rounded hover:bg-slate-100 aria-pressed:bg-slate-100 text-sm text-slate-700 flex items-center gap-2"
+                    onClick={() => {
+                      const image = contextMenu.imageEl;
+                      setContextMenu(null);
+                      if (image) void handleSelectWrapMode(option.key, "IMG_ELEMENT", undefined, image);
+                    }}>
+                    <WordWrapModeIcon mode={option.key} className="h-4 w-4" />
+                    <span>{option.viLabel}</span>
+                  </button>
+                ))}
               </div>
 
               <div className="space-y-0.5 pt-1">
@@ -10351,7 +12186,7 @@ export default function TemplateFieldEditor() {
                   <button
                     type="button"
                     onClick={() => {
-                      execCommand("justifyLeft");
+                      handleAlignBlock("left");
                       setContextMenu(null);
                     }}
                     className="p-1 hover:bg-gray-100 rounded text-gray-700 cursor-pointer"
@@ -10362,7 +12197,7 @@ export default function TemplateFieldEditor() {
                   <button
                     type="button"
                     onClick={() => {
-                      execCommand("justifyCenter");
+                      handleAlignBlock("center");
                       setContextMenu(null);
                     }}
                     className="p-1 hover:bg-gray-100 rounded text-gray-700 cursor-pointer"
@@ -10373,7 +12208,7 @@ export default function TemplateFieldEditor() {
                   <button
                     type="button"
                     onClick={() => {
-                      execCommand("justifyRight");
+                      handleAlignBlock("right");
                       setContextMenu(null);
                     }}
                     className="p-1 hover:bg-gray-100 rounded text-gray-700 cursor-pointer"
@@ -10384,7 +12219,7 @@ export default function TemplateFieldEditor() {
                   <button
                     type="button"
                     onClick={() => {
-                      execCommand("justifyFull");
+                      handleAlignBlock("justify");
                       setContextMenu(null);
                     }}
                     className="p-1 hover:bg-gray-100 rounded text-gray-700 cursor-pointer"
@@ -10417,19 +12252,25 @@ export default function TemplateFieldEditor() {
           }}
         />
       )}
-
-      {/* ── Drag Coordinate Tooltip during Free Dragging ── */}
-      {dragCoordTooltip && (
-        <div
-          className="badge-live-drag-coord"
-          style={{
-            left: `${dragCoordTooltip.x}px`,
-            top: `${dragCoordTooltip.y}px`,
-          }}
-        >
-          {dragCoordTooltip.text}
-        </div>
+      {/* ── Signature Size Adjustment Dialog ── */}
+      {signatureSizeState?.isOpen && (
+        <SignatureSizeDialog
+          isOpen={signatureSizeState.isOpen}
+          fieldId={signatureSizeState.fieldId}
+          fieldKey={signatureSizeState.fieldKey}
+          label={signatureSizeState.label}
+          currentWidth={signatureSizeState.width}
+          currentHeight={signatureSizeState.height}
+          currentWrapMode={signatureSizeState.wrapMode}
+          x={signatureSizeState.x}
+          y={signatureSizeState.y}
+          onApply={handleApplySignatureSize}
+          onClose={() => setSignatureSizeState(null)}
+        />
       )}
+
+      {/* ── Drag Coordinate Tooltip during Free Dragging (Imperative DOM, zero re-renders) ── */}
+      <div id="badge-live-drag-coord-portal" className="badge-live-drag-coord" style={{ display: "none" }} />
 
       {/* ── Test Document Generation Modal ── */}
       <Dialog open={testFormOpen} onOpenChange={setTestFormOpen}>
@@ -11037,10 +12878,10 @@ export default function TemplateFieldEditor() {
           height: auto !important;
           background-color: #ffffff !important;
           background: #ffffff !important;
-          font-family: 'Times New Roman', Times, serif !important;
-          font-size: 13pt !important;
-          line-height: 1.25 !important;
-          color: #111827 !important;
+          font-family: 'Times New Roman', Times, serif;
+          font-size: 13pt;
+          line-height: 1.25;
+          color: #111827;
         }
         .docx-preview:focus {
           outline: none !important;
@@ -11050,10 +12891,10 @@ export default function TemplateFieldEditor() {
           height: auto !important;
           background-color: #ffffff !important;
           background: #ffffff !important;
-          font-family: 'Times New Roman', Times, serif !important;
-          font-size: 13pt !important;
-          line-height: 1.25 !important;
-          color: #111827 !important;
+          font-family: 'Times New Roman', Times, serif;
+          font-size: 13pt;
+          line-height: 1.25;
+          color: #111827;
         }
         .docx-preview > *:first-child,
         .docx-preview > .docx-runs-preview > *:first-child,
@@ -11100,19 +12941,21 @@ export default function TemplateFieldEditor() {
           margin-right: 4px;
           user-select: text;
         }
-        .docx-preview .docx-heading-1 { font-size: 1.25rem !important; font-weight: 700 !important; color: #1e3a8a !important; margin-top: 0.6rem !important; margin-bottom: 0.3rem !important; font-family: 'Times New Roman', Times, serif; }
-        .docx-preview .docx-heading-2 { font-size: 1.15rem !important; font-weight: 700 !important; color: #1e40af !important; margin-top: 0.5rem !important; margin-bottom: 0.25rem !important; font-family: 'Times New Roman', Times, serif; }
-        .docx-preview .docx-heading-3 { font-size: 1.05rem !important; font-weight: 600 !important; color: #1e3a8a !important; margin-top: 0.4rem !important; margin-bottom: 0.2rem !important; font-family: 'Times New Roman', Times, serif; }
+        .docx-preview .docx-heading-1 { font-size: 1.25rem; font-weight: 700; color: #1e3a8a; margin-top: 0.6rem; margin-bottom: 0.3rem; font-family: 'Times New Roman', Times, serif; }
+        .docx-preview .docx-heading-2 { font-size: 1.15rem; font-weight: 700; color: #1e40af; margin-top: 0.5rem; margin-bottom: 0.25rem; font-family: 'Times New Roman', Times, serif; }
+        .docx-preview .docx-heading-3 { font-size: 1.05rem; font-weight: 600; color: #1e3a8a; margin-top: 0.4rem; margin-bottom: 0.2rem; font-family: 'Times New Roman', Times, serif; }
         .docx-preview span[data-r] { cursor: text; border-radius: 2px; }
         .docx-preview span[data-r]:hover { background: rgba(14,165,233,0.08); }
         /* Borderless tables (Header Quốc hiệu, Chữ ký...) */
+        .docx-preview table.docx-table-borderless:not([style*="width"]),
+        .docx-preview table[data-borderless="true"]:not([style*="width"]) {
+          width: 100%;
+        }
         .docx-preview table.docx-table-borderless,
         .docx-preview table[data-borderless="true"] {
           border: none;
           background-color: transparent;
           margin: 4px 0;
-          table-layout: fixed !important;
-          width: 100% !important;
         }
         .docx-preview table.docx-table-borderless td,
         .docx-preview table[data-borderless="true"] td,
@@ -11148,7 +12991,6 @@ export default function TemplateFieldEditor() {
         .docx-preview table:has(tr:first-child > th:nth-child(3)),
         .docx-preview table:not(.docx-table-borderless):not([data-borderless="true"]) {
           border-collapse: collapse;
-          width: 100%;
           margin: 6px 0;
           border: 1px solid #000000;
           font-family: 'Times New Roman', Times, serif;
@@ -11170,10 +13012,11 @@ export default function TemplateFieldEditor() {
           text-align: center;
           line-height: 1.2;
         }
+        .docx-preview table:not(.docx-table-borderless):not([data-borderless="true"]):not([style*="width"]) {
+          width: 100%;
+        }
         .docx-preview table:not(.docx-table-borderless):not([data-borderless="true"]) {
-          table-layout: auto !important;
-          width: 100% !important;
-          border-collapse: collapse !important;
+          border-collapse: collapse;
         }
         .docx-preview table.docx-table-bordered td,
         .docx-preview table.custom-user-table td,
@@ -11222,6 +13065,7 @@ export default function TemplateFieldEditor() {
           box-sizing: border-box !important;
           text-align: left !important;
           text-justify: none !important;
+          text-indent: 0 !important;
           letter-spacing: -0.01em !important;
           word-spacing: 0 !important;
           line-height: normal !important;
@@ -11344,6 +13188,15 @@ export default function TemplateFieldEditor() {
           margin: 0 !important;
           padding: 0 !important;
         }
+        .docx-preview .template-variable-badge,
+        .template-variable-badge,
+        span[data-field-id],
+        .docx-preview .template-variable-badge *,
+        .template-variable-badge *,
+        span[data-field-id] * {
+          text-indent: 0 !important;
+        }
+
         .docx-preview .template-variable-badge:not(:hover) .badge-actions,
         .template-variable-badge:not(:hover) .badge-actions {
           display: none !important;
@@ -11401,6 +13254,27 @@ export default function TemplateFieldEditor() {
           font-size: 7px;
           color: #2563eb;
           line-height: 1;
+        }
+        .sig-drop-active-cell {
+          outline: 2.5px dashed #059669 !important;
+          background-color: rgba(16, 185, 129, 0.08) !important;
+          transition: all 0.15s ease-in-out !important;
+        }
+        .sig-drop-slot-preview {
+          display: flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          border: 2px dashed #10b981 !important;
+          background-color: #ecfdf5 !important;
+          color: #047857 !important;
+          border-radius: 6px !important;
+          padding: 8px 12px !important;
+          margin: 6px auto !important;
+          font-size: 11px !important;
+          font-weight: 600 !important;
+          box-shadow: 0 1px 3px rgba(16, 185, 129, 0.2) !important;
+          pointer-events: none !important;
+          animation: wordCaretBlink 0.8s infinite alternate !important;
         }
         @keyframes wordCaretBlink {
           from { opacity: 1; }

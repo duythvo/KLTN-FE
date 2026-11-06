@@ -1,0 +1,10 @@
+import React from "react";
+import { createRoot } from "react-dom/client";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import TemplateScanPage from "../../src/pages/TemplateScanPage";
+import TemplateEditorPage from "../../src/pages/TemplateEditorPage";
+import "../../src/index.css";
+import { apiClient } from "../../src/lib/axios";
+apiClient.defaults.baseURL = window.location.origin + "/test-api";
+createRoot(document.getElementById("root")!).render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><BrowserRouter><Routes><Route path="/tests/fixtures/marker-workflow.html" element={<TemplateScanPage/>}/><Route path="/templates/new" element={<TemplateScanPage/>}/><Route path="/templates/:id/visual-editor" element={<TemplateEditorPage/>}/></Routes></BrowserRouter></QueryClientProvider>);

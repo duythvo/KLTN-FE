@@ -61,6 +61,8 @@ export interface UserCreationRequest {
   email: string;
   fullName: string;
   phoneNumber: string;
+  roles?: string[];
+  departmentId?: string;
 }
 
 /**

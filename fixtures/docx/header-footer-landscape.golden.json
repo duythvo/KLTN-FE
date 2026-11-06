@@ -1,0 +1,12 @@
+[
+  {
+    "name": "ho_ten",
+    "type": "text",
+    "detector": "marker"
+  },
+  {
+    "name": "so_luong",
+    "type": "number",
+    "detector": "marker"
+  }
+]

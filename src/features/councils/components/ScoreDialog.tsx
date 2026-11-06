@@ -15,11 +15,14 @@ import {
 import { useScoreInnovation } from "../hooks/useCouncils";
 import type { CouncilScoreRequest } from "@/services/council.types";
 import { toast } from "sonner";
+import { useInnovationOperationWindow } from "@/features/innovationRounds/hooks/useInnovationOperationWindow";
 
 interface ScoreDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   councilId: string;
+  roundId?: string;
+  reviewCouncilLevel: "KHOA" | "TRUONG";
   innovationId: string;
   innovationName: string;
   onSuccess?: () => void;
@@ -42,11 +45,15 @@ export function ScoreDialog({
   open,
   onOpenChange,
   councilId,
+  roundId,
+  reviewCouncilLevel,
   innovationId,
   innovationName,
   onSuccess,
 }: ScoreDialogProps) {
   const { mutate: score, isPending } = useScoreInnovation(councilId, innovationId);
+  const { data: operationWindow, refetch: refreshWindow } = useInnovationOperationWindow(roundId);
+  const scoringAllowed = reviewCouncilLevel === "KHOA" ? operationWindow?.khoaScoringAllowed : operationWindow?.truongScoringAllowed;
 
   const [criteria, setCriteria] = useState<Criterion[]>(DEFAULT_CRITERIA);
   const [decision, setDecision] = useState<"THONG_QUA" | "KHONG_THONG_QUA">("THONG_QUA");
@@ -73,8 +80,14 @@ export function ScoreDialog({
     );
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const refreshed = await refreshWindow();
+    const current = refreshed.data;
+    if (refreshed.isError || !(reviewCouncilLevel === "KHOA" ? current?.khoaScoringAllowed : current?.truongScoringAllowed)) {
+      toast.error("Hiện không trong giai đoạn chấm điểm của cấp hội đồng.");
+      return;
+    }
 
     if (totalScore < 0 || totalScore > 100) {
       toast.error("Tổng điểm phải nằm trong khoảng từ 0 đến 100");
@@ -129,6 +142,10 @@ export function ScoreDialog({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-5 pt-2">
+          {!scoringAllowed && <p role="status" className="rounded-md border border-slate-200 p-3 text-sm text-slate-700">
+            Hiện không trong giai đoạn chấm điểm của cấp hội đồng. Giai đoạn công bố đã khóa thay đổi phiếu chấm.
+          </p>}
+          <fieldset disabled={!scoringAllowed || isPending} className="min-w-0 space-y-5">
           {/* ── Tiêu chí chấm điểm của đợt ── */}
           <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/50 p-4">
             <div className="flex items-center justify-between border-b border-slate-200/80 pb-2">
@@ -267,6 +284,7 @@ export function ScoreDialog({
             )}
           </div>
 
+          </fieldset>
           {/* ── Action Buttons ── */}
           <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
@@ -274,7 +292,7 @@ export function ScoreDialog({
             </Button>
             <Button
               type="submit"
-              disabled={isPending}
+              disabled={isPending || !scoringAllowed}
               className="bg-[#21409A] hover:bg-[#21409A]/90 text-white min-w-[140px]"
             >
               {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

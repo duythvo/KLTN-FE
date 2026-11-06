@@ -20,10 +20,13 @@ const MyInnovationsPage       = lazy(() => import("@/pages/MyInnovationsPage"));
 const CreateInnovationPage    = lazy(() => import("@/pages/CreateInnovationPage"));
 const InnovationDetailPage    = lazy(() => import("@/pages/InnovationDetailPage"));
 const CouncilsPage            = lazy(() => import("@/pages/CouncilsPage"));
+const CreateCouncilPage       = lazy(() => import("@/pages/CreateCouncilPage"));
 const CouncilDetailPage       = lazy(() => import("@/pages/CouncilDetailPage"));
 const InnovationRoundsPage    = lazy(() => import("@/pages/InnovationRoundsPage"));
-const TemplateFieldEditor     = lazy(() => import("@/features/formTemplates/components/VisualTemplateEditor"));
-const TemplateTestFormPage    = lazy(() => import("@/pages/TemplateTestFormPage"));
+const TemplateFieldEditor     = lazy(() => import("@/pages/TemplateEditorPage"));
+const TemplateScanPage        = lazy(() => import("@/pages/TemplateScanPage"));
+const TemplateUpgradePage     = lazy(() => import("@/pages/TemplateUpgradePage"));
+const TemplateTestFormPage    = lazy(() => import("@/pages/TemplateFormPage"));
 const UsersPage               = lazy(() => import("@/pages/UsersPage"));
 const DepartmentManagementPage = lazy(() => import("@/pages/DepartmentManagementPage"));
 const SystemBackupPage        = lazy(() => import("@/pages/SystemBackupPage"));
@@ -229,6 +232,7 @@ function App() {
 
               {/* Councils (General / Legacy) */}
               <Route path="/councils" element={<CouncilsPage />} />
+              <Route path="/councils/create" element={<CreateCouncilPage />} />
               <Route path="/councils/:id" element={<CouncilDetailPage />} />
 
               {/* Innovation Rounds & Templates */}
@@ -236,6 +240,8 @@ function App() {
               <Route path="/innovation-rounds/:subpage" element={<InnovationRoundsPage />} />
               <Route path="/templates" element={<Navigate to="/innovation-rounds?tab=templates" replace />} />
               <Route path="/templates/:id/visual-editor" element={<TemplateFieldEditor />} />
+              <Route path="/templates/new" element={<TemplateScanPage />} />
+              <Route path="/templates/:id/upgrade" element={<TemplateUpgradePage />} />
               <Route path="/templates/:id/test-form" element={<TemplateTestFormPage />} />
               <Route path="/templates/:id/form" element={<TemplateTestFormPage />} />
               <Route path="/documents/generate" element={<Navigate to="/innovation-rounds?tab=templates" replace />} />

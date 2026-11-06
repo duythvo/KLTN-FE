@@ -24,6 +24,7 @@ import { toast } from "sonner";
 import { RepeatingTableField } from "./RepeatingTableField";
 import { Badge } from "@/components/ui/badge";
 import type { FormFieldResponse } from "@/services/formTemplate.types";
+import { MarkerTemplateForm } from "@/features/formTemplates/components/MarkerTemplateForm";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -160,6 +161,12 @@ export function DynamicForm({
         Không tìm thấy thông tin biểu mẫu
       </div>
     );
+  }
+
+  if (template.engineVersion === "v2" && template.version) {
+    return <MarkerTemplateForm key={template.version.id} fields={template.version.fieldsV2Json ?? []} initialValues={defaultValues} onSubmit={values => new Promise<void>((resolve, reject) => {
+      generateDocument({innovationId,formTemplateId:templateId,templateVersionId:template.version!.id,formData:values},{onSuccess:res=>{setGeneratedDocId(res.data.result);void downloadDocument(res.data.result,template.originalFileName);resolve();},onError:reject});
+    })} />;
   }
 
   // ─── Submit handler ────────────────────────────────────────────────────────

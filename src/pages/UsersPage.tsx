@@ -1,12 +1,15 @@
-import { useState, useTransition, useEffect } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useState, useTransition } from "react";
+import { Navigate, useSearchParams } from "react-router-dom";
+import { useAuth } from "@/context/AuthContext";
+import { isAdmin } from "@/lib/roleUtils";
+import { AccountActions } from "@/features/users/AccountActions";
+import { adminError } from "@/features/systemAdmin/api";
 import {
   Search,
   Plus,
   Users2,
   Loader2,
   Edit2,
-  Trash2,
   RefreshCw,
   Mail,
   Phone,
@@ -46,15 +49,11 @@ import {
   useUsers,
   useCreateUser,
   useUpdateUser,
-  useDeleteUser,
 } from "@/features/users/hooks/useUsers";
 import { useAllDepartments } from "@/features/departments/hooks/useDepartments";
 import { getRoleLabel } from "@/lib/roleUtils";
 import { Pagination } from "@/components/common/Pagination";
-import type {
-  UserCreationRequest,
-  UserResponse,
-} from "@/services/user.types";
+import type { UserCreationRequest, UserResponse } from "@/services/user.types";
 import { toast } from "sonner";
 
 const AVAILABLE_ROLES = [
@@ -80,6 +79,10 @@ function CreateUserForm({
   onCancel: () => void;
 }) {
   const { mutate: create, isPending } = useCreateUser();
+  const { departments } = useAllDepartments();
+  const [role, setRole] = useState("GIANG_VIEN");
+  const [departmentId, setDepartmentId] = useState("");
+  const [submitError, setSubmitError] = useState("");
   const {
     register,
     handleSubmit,
@@ -87,17 +90,58 @@ function CreateUserForm({
   } = useForm<UserCreationRequest>();
 
   const onSubmit = (data: UserCreationRequest) => {
-    create(data, {
-      onSuccess: () => {
-        toast.success("Tạo người dùng thành công");
-        onSuccess();
+    create(
+      { ...data, roles: [role], departmentId: departmentId || undefined },
+      {
+        onSuccess: () => {
+          toast.success("Tạo người dùng thành công");
+          onSuccess();
+        },
+        onError: (error) => setSubmitError(adminError(error)),
       },
-      onError: () => toast.error("Tạo người dùng thất bại"),
-    });
+    );
   };
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-2">
+      {submitError && (
+        <p role="alert" className="text-sm text-red-700">
+          {submitError}
+        </p>
+      )}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="create-role">Vai trò</Label>
+          <select
+            id="create-role"
+            className="h-10 w-full rounded-md border px-2 text-sm"
+            value={role}
+            onChange={(e) => setRole(e.target.value)}
+          >
+            {AVAILABLE_ROLES.map((r) => (
+              <option key={r.value} value={r.value}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="create-department">Đơn vị</Label>
+          <select
+            id="create-department"
+            className="h-10 w-full rounded-md border px-2 text-sm"
+            value={departmentId}
+            onChange={(e) => setDepartmentId(e.target.value)}
+          >
+            <option value="">Chưa phân đơn vị</option>
+            {departments.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.departmentName}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5">
           <Label htmlFor="personalId" className="text-sm font-medium">
@@ -117,7 +161,8 @@ function CreateUserForm({
           <Input
             id="fullName"
             placeholder="VD: Nguyễn Văn A"
-            {...register("fullName")}
+            {...register("fullName", { required: true })}
+            required
           />
         </div>
       </div>
@@ -149,8 +194,12 @@ function CreateUserForm({
         <Input
           id="password"
           type="password"
-          placeholder="Tối thiểu 6 ký tự"
-          {...register("password")}
+          autoComplete="new-password"
+          placeholder="Ít nhất 8 ký tự, có hoa, thường, số và ký tự đặc biệt"
+          required
+          minLength={8}
+          maxLength={72}
+          {...register("password", { required: true, minLength: 8 })}
         />
       </div>
       <div className="flex justify-end gap-3 pt-3 border-t border-gray-100">
@@ -182,8 +231,9 @@ function EditUserForm({
   onCancel: () => void;
 }) {
   const { mutate: update, isPending } = useUpdateUser();
+  const [submitError, setSubmitError] = useState("");
   const [selectedRoles, setSelectedRoles] = useState<string[]>(
-    user.roles?.map((r) => r.name) ?? []
+    user.roles?.map((r) => r.name) ?? [],
   );
 
   const {
@@ -206,7 +256,7 @@ function EditUserForm({
     setSelectedRoles((prev) =>
       prev.includes(roleName)
         ? prev.filter((r) => r !== roleName)
-        : [...prev, roleName]
+        : [...prev, roleName],
     );
   };
 
@@ -230,21 +280,28 @@ function EditUserForm({
           toast.success("Cập nhật thông tin thành công");
           onSuccess();
         },
-        onError: () => toast.error("Cập nhật thông tin thất bại"),
-      }
+        onError: (error) => setSubmitError(adminError(error)),
+      },
     );
   };
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-2">
-      <div className="rounded-lg bg-gray-50 p-3 border border-gray-100 flex items-center justify-between text-xs text-gray-600">
+      {submitError && (
+        <p role="alert" className="text-sm text-red-700">
+          {submitError}
+        </p>
+      )}
+      <div className="rounded-lg bg-gray-50 p-3 border border-gray-100 flex items-center justify-between text-sm text-gray-600">
         <span>
           Mã nhân viên:{" "}
           <strong className="font-mono text-gray-900">{user.personalId}</strong>
         </span>
         <span>
           Khoa:{" "}
-          <strong className="text-gray-900">{user.departmentName || "—"}</strong>
+          <strong className="text-gray-900">
+            {user.departmentName || "—"}
+          </strong>
         </span>
       </div>
 
@@ -324,16 +381,15 @@ function EditUserForm({
 
 // ─── Main Users Page ──────────────────────────────────────────────────────────
 
-export default function UsersPage() {
+function UsersWorkspace() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialDeptId = searchParams.get("departmentId") || "ALL";
+  const selectedDept = searchParams.get("departmentId") || "ALL";
 
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(15);
   const [inputKeyword, setInputKeyword] = useState("");
   const [keyword, setKeyword] = useState("");
   const [selectedRole, setSelectedRole] = useState<string>("ALL");
-  const [selectedDept, setSelectedDept] = useState<string>(initialDeptId);
 
   const [showCreate, setShowCreate] = useState(false);
   const [editingUser, setEditingUser] = useState<UserResponse | null>(null);
@@ -341,14 +397,6 @@ export default function UsersPage() {
   const { departments = [] } = useAllDepartments();
   const [, startTransition] = useTransition();
 
-  // Sync if URL query param changes
-  useEffect(() => {
-    const deptInUrl = searchParams.get("departmentId");
-    if (deptInUrl && deptInUrl !== selectedDept) {
-      setSelectedDept(deptInUrl);
-      setPage(0);
-    }
-  }, [searchParams]);
 
   const roleParam = selectedRole === "ALL" ? undefined : selectedRole;
   const deptParam = selectedDept === "ALL" ? undefined : selectedDept;
@@ -370,8 +418,6 @@ export default function UsersPage() {
     size: pageSize,
   });
 
-  const { mutate: deleteUser } = useDeleteUser();
-
   const handleSearch = () => {
     startTransition(() => {
       setKeyword(inputKeyword);
@@ -383,19 +429,8 @@ export default function UsersPage() {
     setInputKeyword("");
     setKeyword("");
     setSelectedRole("ALL");
-    setSelectedDept("ALL");
     setSearchParams({});
     setPage(0);
-  };
-
-  const handleDelete = (userId: string, name: string) => {
-    if (!window.confirm(`Bạn có chắc chắn muốn xóa người dùng "${name}"?`)) return;
-    deleteUser(userId, {
-      onSuccess: () => {
-        toast.success("Đã xóa người dùng thành công");
-      },
-      onError: () => toast.error("Xóa người dùng thất bại"),
-    });
   };
 
   return (
@@ -474,13 +509,15 @@ export default function UsersPage() {
             <Select
               value={selectedDept}
               onValueChange={(val) => {
-                setSelectedDept(val);
                 setPage(0);
                 if (val === "ALL") {
                   searchParams.delete("departmentId");
                   setSearchParams(searchParams);
                 } else {
-                  setSearchParams({ ...Object.fromEntries(searchParams.entries()), departmentId: val });
+                  setSearchParams({
+                    ...Object.fromEntries(searchParams.entries()),
+                    departmentId: val,
+                  });
                 }
               }}
             >
@@ -552,12 +589,24 @@ export default function UsersPage() {
             <Table containerClassName="min-h-full">
               <TableHeader className="sticky top-0 z-10 bg-gray-50/95 backdrop-blur-xs shadow-xs [&_th]:bg-gray-50/95 [&_th]:backdrop-blur-xs">
                 <TableRow className="bg-transparent hover:bg-transparent">
-                  <TableHead className="font-semibold text-gray-700 w-28">Mã NV</TableHead>
-                  <TableHead className="font-semibold text-gray-700">Họ và tên</TableHead>
-                  <TableHead className="hidden md:table-cell font-semibold text-gray-700">Liên hệ</TableHead>
-                  <TableHead className="hidden sm:table-cell font-semibold text-gray-700">Khoa / Bộ môn</TableHead>
-                  <TableHead className="font-semibold text-gray-700">Vai trò</TableHead>
-                  <TableHead className="text-right font-semibold text-gray-700 w-28">Hành động</TableHead>
+                  <TableHead className="font-semibold text-gray-700 w-28">
+                    Mã NV
+                  </TableHead>
+                  <TableHead className="font-semibold text-gray-700">
+                    Họ và tên
+                  </TableHead>
+                  <TableHead className="hidden md:table-cell font-semibold text-gray-700">
+                    Liên hệ
+                  </TableHead>
+                  <TableHead className="hidden sm:table-cell font-semibold text-gray-700">
+                    Khoa / Bộ môn
+                  </TableHead>
+                  <TableHead className="font-semibold text-gray-700">
+                    Vai trò
+                  </TableHead>
+                  <TableHead className="text-right font-semibold text-gray-700 w-28">
+                    Hành động
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -578,7 +627,8 @@ export default function UsersPage() {
                       colSpan={6}
                       className="text-center py-10 text-sm text-red-500"
                     >
-                      Không thể tải danh sách người dùng. Vui lòng kiểm tra lại kết nối.
+                      Không thể tải danh sách người dùng. Vui lòng kiểm tra lại
+                      kết nối.
                     </TableCell>
                   </TableRow>
                 )}
@@ -621,7 +671,9 @@ export default function UsersPage() {
                         {u.email && (
                           <div className="flex items-center gap-1.5 text-gray-600">
                             <Mail className="h-3 w-3 text-gray-400 shrink-0" />
-                            <span className="truncate max-w-[200px]">{u.email}</span>
+                            <span className="truncate max-w-[200px]">
+                              {u.email}
+                            </span>
                           </div>
                         )}
                         {u.phoneNumber && (
@@ -655,7 +707,10 @@ export default function UsersPage() {
                           </Badge>
                         ))}
                         {(u.roles?.length ?? 0) > 2 && (
-                          <Badge variant="outline" className="text-[10px] text-gray-500">
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] text-gray-500"
+                          >
                             +{(u.roles?.length ?? 0) - 2}
                           </Badge>
                         )}
@@ -672,17 +727,7 @@ export default function UsersPage() {
                         >
                           <Edit2 className="h-3.5 w-3.5" />
                         </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-7 w-7 text-red-500 hover:bg-red-50 hover:text-red-600"
-                          title="Xóa người dùng"
-                          onClick={() =>
-                            handleDelete(u.id, u.fullName ?? u.personalId)
-                          }
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
+                        <AccountActions account={u} />
                       </div>
                     </TableCell>
                   </TableRow>
@@ -746,5 +791,14 @@ export default function UsersPage() {
         </Dialog>
       )}
     </div>
+  );
+}
+
+export default function UsersPage() {
+  const { user } = useAuth();
+  return isAdmin(user) ? (
+    <UsersWorkspace />
+  ) : (
+    <Navigate to="/dashboard" replace />
   );
 }

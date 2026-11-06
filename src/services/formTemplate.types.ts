@@ -1,5 +1,61 @@
 import type { ApiResponse } from "./auth.types";
 
+/** Marker engine contract. Legacy FieldType and DTOs remain unchanged. */
+export const MARKER_FIELD_TYPES = [
+  "text", "textarea", "date", "number", "currency", "tel", "email", "idNumber",
+  "select", "radio", "checkbox", "signature", "table", "image", "file",
+] as const;
+export type MarkerFieldType = typeof MARKER_FIELD_TYPES[number];
+
+export interface FieldSchema {
+  name: string;
+  label: string;
+  type: MarkerFieldType;
+  required?: boolean;
+  options?: string[];
+  /** Stable marker keys, parallel to options; labels may change without moving a slot. */
+  optionKeys?: string[];
+  columns?: FieldSchema[];
+  pattern?: string;
+  format?: string;
+  signature?: { widthPt?: number; align?: "left" | "center" | "right" };
+  confidence: number;
+}
+
+export type TemplateEngineVersion = "v1" | "v2";
+
+export interface TemplateVersionInfo {
+  id: string;
+  versionNumber: number;
+  engineVersion: TemplateEngineVersion;
+  schemaVersion?: number;
+  originalFilePath?: string;
+  compiledFilePath?: string;
+  originalSha256?: string;
+  compiledSha256?: string;
+  fieldsV2Json?: FieldSchema[];
+  archived?: boolean;
+  migrationReport?: { sourceVersionId: string; preservedNames: string[]; ignoredNames: string[] };
+}
+
+export interface MarkerTemplateSaveRequest {
+  name: string;
+  description?: string;
+  innovationRoundId?: string | null;
+  templateType?: string;
+  targetAudience?: string;
+  engineVersion: "v2";
+  schemaVersion: 1;
+  fields: FieldSchema[];
+}
+
+export interface MarkerTemplateUploadResponse {
+  id: string;
+  name: string;
+  status: TemplateStatus;
+  version: TemplateVersionInfo;
+}
+
 // ─── Enums ────────────────────────────────────────────────────────────────────
 
 export type TemplateStatus = "DRAFT" | "ACTIVE" | "ARCHIVED";
@@ -20,7 +76,7 @@ export type FieldType =
   | "RICH_TEXT";
 
 /** Variable type used in the docx-token engine (subset of FieldType) */
-export type VarType = "TEXT" | "NUMBER" | "DATE" | "IMAGE" | "TABLE";
+export type VarType = "TEXT" | "NUMBER" | "DATE" | "IMAGE" | "TABLE" | "FILE";
 
 // ─── Placeholder scanning ────────────────────────────────────────────────────
 
@@ -87,6 +143,8 @@ export interface FormFieldResponse {
 }
 
 export interface FormTemplateDetailResponse {
+  engineVersion?: TemplateEngineVersion;
+  version?: TemplateVersionInfo;
   id: string;
   name: string;
   description?: string;
@@ -104,6 +162,7 @@ export interface FormTemplateDetailResponse {
 }
 
 export interface FormTemplateListResponse {
+  engineVersion?: TemplateEngineVersion;
   id: string;
   name: string;
   description?: string;

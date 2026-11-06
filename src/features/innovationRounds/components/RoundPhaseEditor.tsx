@@ -1,0 +1,143 @@
+import { Plus, Trash2 } from "lucide-react";
+import { addDays, format } from "date-fns";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { PhaseType, ReviewCouncilLevel } from "@/services/innovationRound.types";
+
+export interface PhaseItemState {
+  id: string;
+  name: string;
+  phaseType: PhaseType;
+  reviewCouncilLevel: ReviewCouncilLevel;
+  startDate: string;
+  endDate: string;
+  description: string;
+  isDeadline: boolean;
+  allowLateSubmission: boolean;
+}
+
+const phaseLabels: Record<PhaseType, string> = {
+  SUBMISSION: "Nộp hồ sơ", SCORING: "Chấm điểm", ANNOUNCEMENT: "Công bố",
+};
+
+interface Props {
+  phases: PhaseItemState[];
+  selectedIndex: number;
+  startDate: string;
+  endDate: string;
+  errors: string[];
+  onSelect: (index: number) => void;
+  onChange: (phases: PhaseItemState[]) => void;
+  onAdd: () => void;
+}
+
+export function RoundPhaseEditor({ phases, selectedIndex, startDate, endDate, errors, onSelect, onChange, onAdd }: Props) {
+  const phase = phases[selectedIndex];
+  const previousEnd = phases[selectedIndex - 1]?.endDate;
+  const nextStart = phases[selectedIndex + 1]?.startDate;
+  const minStart = [startDate, previousEnd ? format(addDays(new Date(previousEnd), 1), "yyyy-MM-dd") : ""].sort().at(-1) || undefined;
+  const maxEnd = [endDate, nextStart ? format(addDays(new Date(nextStart), -1), "yyyy-MM-dd") : ""].filter(Boolean).sort()[0];
+  const update = (values: Partial<PhaseItemState>) => onChange(phases.map((p, i) => i === selectedIndex ? { ...p, ...values } : p));
+  return (
+    <div className="space-y-5">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(240px,1fr)_minmax(0,2fr)]">
+        <section aria-labelledby="phase-list-heading" className="min-w-0 rounded-lg border border-slate-200 bg-white p-4 sm:p-5">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h3 id="phase-list-heading" className="text-lg font-semibold text-[#21409A]">Danh sách giai đoạn</h3>
+            <span className="shrink-0 text-sm text-slate-600">{phases.length} giai đoạn</span>
+          </div>
+          <ol className="space-y-3">
+            {phases.map((p, index) => (
+              <li key={p.id} className={`rounded-md border ${selectedIndex === index ? "border-[#21409A] bg-blue-50" : "border-slate-200"}`}>
+                <div className="flex items-start gap-1 p-1">
+                  <button type="button" aria-current={selectedIndex === index ? "step" : undefined}
+                    onClick={() => onSelect(index)} className="min-w-0 flex-1 rounded p-3 text-left focus-visible:outline-2 focus-visible:outline-[#21409A]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-900">Giai đoạn {index + 1}</span>
+                      <span className="text-sm text-[#21409A]">{phaseLabels[p.phaseType]}</span>
+                    </div>
+                    <p className="mt-1 break-words text-base text-slate-700">{p.name || "Chưa đặt tên"}</p>
+                    <p className="mt-2 text-[13px] text-slate-600">{p.startDate ? format(new Date(p.startDate), "dd/MM/yyyy") : "Chưa chọn ngày"} đến {p.endDate ? format(new Date(p.endDate), "dd/MM/yyyy") : "chưa chọn ngày"}</p>
+                    {p.description && <p className="mt-2 line-clamp-2 break-words text-sm text-slate-600">{p.description}</p>}
+                    {p.isDeadline && <p className="mt-2 text-sm font-medium text-[#21409A]">Hạn chót ràng buộc</p>}
+                    {p.allowLateSubmission && <p className="mt-2 text-sm text-slate-700">Cho phép nộp quá hạn</p>}
+                  </button>
+                  {phases.length > 1 && <Button type="button" variant="ghost" size="icon" className="shrink-0 text-slate-600 hover:text-red-700"
+                    aria-label={`Xóa giai đoạn ${index + 1}`} onClick={() => {
+                      onChange(phases.filter((_, i) => i !== index));
+                      onSelect(Math.max(0, selectedIndex > index ? selectedIndex - 1 : Math.min(selectedIndex, phases.length - 2)));
+                    }}><Trash2 className="h-4 w-4" /></Button>}
+                </div>
+              </li>
+            ))}
+          </ol>
+          <Button type="button" variant="outline" onClick={onAdd} className="mt-4 w-full gap-2 text-[#21409A]"><Plus className="h-4 w-4" />Thêm giai đoạn</Button>
+        </section>
+
+        {phase && <section aria-labelledby="phase-detail-heading" className="min-w-0 space-y-6 rounded-lg border border-slate-200 bg-white p-5 sm:p-6">
+          <h3 id="phase-detail-heading" className="text-xl font-semibold text-slate-900">Giai đoạn #{selectedIndex + 1}</h3>
+          <div className="grid gap-5 sm:grid-cols-3">
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="phase-name" className="text-sm">Tên giai đoạn <span className="text-red-600">*</span></Label>
+              <Input id="phase-name" required value={phase.name} onChange={e => update({ name: e.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="phase-type" className="text-sm">Loại giai đoạn <span className="text-red-600">*</span></Label>
+              <Select value={phase.phaseType} onValueChange={(value: PhaseType) => update({ phaseType: value,
+                ...(value !== "SUBMISSION" ? { isDeadline: false, allowLateSubmission: false } : {}) })}>
+                <SelectTrigger id="phase-type" className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>{Object.entries(phaseLabels).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="phase-description" className="text-sm">Mô tả chi tiết</Label>
+            <Textarea id="phase-description" rows={3} value={phase.description} onChange={e => update({ description: e.target.value })} />
+          </div>
+          {phase.phaseType === "SCORING" && <div className="space-y-2">
+            <Label htmlFor="phase-council" className="text-sm">Cấp hội đồng <span className="text-red-600">*</span></Label>
+            <Select value={phase.reviewCouncilLevel} onValueChange={(value: ReviewCouncilLevel) => update({ reviewCouncilLevel: value })}>
+              <SelectTrigger id="phase-council"><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value="KHOA">Cấp Khoa/Đơn vị</SelectItem><SelectItem value="TRUONG">Cấp Trường</SelectItem></SelectContent>
+            </Select>
+          </div>}
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="phase-start" className="text-sm">Thời gian bắt đầu <span className="text-red-600">*</span></Label>
+              <Input id="phase-start" type="date" required min={minStart} max={phase.endDate || maxEnd || undefined}
+                value={phase.startDate} onChange={e => update({ startDate: e.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="phase-end" className="text-sm">Thời gian kết thúc <span className="text-red-600">*</span></Label>
+              <Input id="phase-end" type="date" required min={phase.startDate || minStart} max={maxEnd || undefined}
+                value={phase.endDate} onChange={e => update({ endDate: e.target.value })} />
+            </div>
+          </div>
+          {phase.phaseType === "SUBMISSION" && <fieldset className="space-y-4 border-t border-slate-200 pt-5">
+            <legend className="sr-only">Quy định hạn nộp hồ sơ</legend>
+            <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-slate-700">
+              <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[#21409A]" checked={phase.isDeadline}
+                onChange={e => onChange(phases.map((p, i) => i === selectedIndex
+                  ? { ...p, isDeadline: e.target.checked, allowLateSubmission: e.target.checked ? false : p.allowLateSubmission }
+                  : e.target.checked ? { ...p, isDeadline: false } : p))} />
+              Sử dụng ngày kết thúc làm hạn chót ràng buộc cho các Khoa.
+            </label>
+            <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-slate-700">
+              <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[#21409A]" checked={phase.allowLateSubmission} disabled={phase.isDeadline}
+                onChange={e => update({ allowLateSubmission: e.target.checked })} />
+              Cho phép nộp hồ sơ khi quá hạn giai đoạn
+            </label>
+            <p className="text-[13px] leading-relaxed text-slate-600">Chỉ chọn một hạn chót ràng buộc, tính đến hết ngày kết thúc. Nộp quá hạn vẫn nằm trong thời gian của đợt, không vượt hạn chót và dừng khi bắt đầu chấm điểm hoặc công bố.</p>
+          </fieldset>}
+        </section>}
+      </div>
+      {errors.length > 0 && <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+        <p className="font-semibold">Cần hoàn thiện cấu hình giai đoạn:</p>
+        <ul className="mt-2 list-disc space-y-1 pl-5">{errors.map((error, index) => <li key={index}>{error}</li>)}</ul>
+      </div>}
+    </div>
+  );
+}
