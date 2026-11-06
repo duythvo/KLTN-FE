@@ -2051,8 +2051,6 @@ export default function UnitEvaluationProposalMasterPage() {
               )}
             </Card>
           )}
-            </CardContent>
-          </Card>
 
           {/* 2. Bảng tổng hợp cá nhân Mẫu 03 */}
           <Card>
@@ -2365,10 +2363,10 @@ export default function UnitEvaluationProposalMasterPage() {
             Lưu Toàn Bộ Bản Nháp
           </Button>
 
-          {activeTab === "evaluation" && (
+          {(activeTab === "quality" || activeTab === "evaluation") && (
             <Button
               type="button"
-              onClick={() => setActiveTab("minutes")}
+              onClick={() => setActiveTab("meeting")}
               className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-1.5 text-xs shadow-sm"
             >
               <span>Tiếp tục sang Bước 2: Biên bản họp</span>
@@ -2376,10 +2374,10 @@ export default function UnitEvaluationProposalMasterPage() {
             </Button>
           )}
 
-          {activeTab === "minutes" && (
+          {(activeTab === "meeting" || activeTab === "minutes") && (
             <Button
               type="button"
-              onClick={() => setActiveTab("proposal")}
+              onClick={() => setActiveTab("emulation")}
               className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-1.5 text-xs shadow-sm"
             >
               <span>Tiếp tục sang Bước 3: Tờ trình & Thi đua</span>
@@ -2387,7 +2385,7 @@ export default function UnitEvaluationProposalMasterPage() {
             </Button>
           )}
 
-          {activeTab === "proposal" && (
+          {(activeTab === "emulation" || activeTab === "proposal") && (
             <Button
               type="button"
               onClick={handleSubmit}

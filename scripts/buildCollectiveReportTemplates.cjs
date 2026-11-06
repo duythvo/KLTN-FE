@@ -89,3 +89,4 @@ function buildTemplate(srcName, dstName) {
 
 buildTemplate('4 Bao cao thanh tich_tap the Lao Dong Tien tien.docx', '4 Bao cao thanh tich_tap the Lao Dong Tien tien_template.docx');
 buildTemplate('5 Bao cao thanh tich_tap the Lao Dong Xuat sac.docx', '5 Bao cao thanh tich_tap the Lao Dong Xuat sac_template.docx');
+

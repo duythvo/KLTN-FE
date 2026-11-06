@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { useState, useEffect, useMemo } from "react";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   Vote,
@@ -26,6 +26,8 @@ import {
   ChevronDown,
   HelpCircle,
   X,
+  Sparkles,
+  Layers,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import iuhLogo from "@/assets/1. Logo chính thức/Logo chính thức.png";
@@ -42,6 +44,8 @@ import {
   isStaff,
   getRoleLabel,
 } from "@/lib/roleUtils";
+
+export type NavModule = "INNOVATION" | "EVALUATION";
 
 // ─── Navigation config ────────────────────────────────────────────────────────
 
@@ -379,6 +383,7 @@ export function Sidebar({
   onToggleDesktop,
 }: SidebarProps) {
   const { user } = useAuth();
+  const location = useLocation();
 
   // Role-aware display name
   const roleNames = user?.roles?.map((r) => getRoleLabel(r.name)).slice(0, 1).join("") ?? "";
@@ -393,11 +398,109 @@ export function Sidebar({
   const isFacultySecretaryUser = isFacultyAdminUser || user?.roles?.some(r => r.name === "THU_KY" || r.name === "QUAN_TRI_VIEN_KHOA");
   const isPartyCellReviewer = isSuperUser || user?.roles?.some(r => r.name === "BI_THU_CHI_BO" || r.name === "CHI_UY_VIEN" || r.name === "TRUONG_KHOA" || r.name === "ADMIN");
 
-  // Build nav groups based on user roles (Additive RBAC)
-  const navGroups: NavGroup[] = [
-    // 1. Giảng viên: Trang chủ để xem thống kê, Sáng kiến của tôi, Tạo sáng kiến
+  // Helper to determine evaluation domain
+  const isEvaluationPath = (pathname: string): boolean => {
+    return (
+      pathname.startsWith("/evaluation") ||
+      pathname.startsWith("/unit") ||
+      pathname.startsWith("/party") ||
+      pathname === "/admin/evaluation-periods" ||
+      pathname === "/admin/monthly-ratings" ||
+      pathname.startsWith("/council/appraisal-dashboard") ||
+      pathname.startsWith("/council/decision-issuance") ||
+      pathname.startsWith("/council/voting-room") ||
+      pathname.startsWith("/council/advanced-awards")
+    );
+  };
+
+  const [activeModule, setActiveModule] = useState<NavModule>(() => {
+    if (isEvaluationPath(location.pathname)) return "EVALUATION";
+    const saved = localStorage.getItem("sidebar_active_module") as NavModule | null;
+    return saved === "EVALUATION" ? "EVALUATION" : "INNOVATION";
+  });
+
+  // Keep active module in sync if the user navigates directly
+  useEffect(() => {
+    if (isEvaluationPath(location.pathname)) {
+      setActiveModule("EVALUATION");
+    } else if (
+      location.pathname === "/dashboard" ||
+      location.pathname.startsWith("/innovations") ||
+      location.pathname.startsWith("/faculty/") ||
+      location.pathname.startsWith("/innovation-rounds") ||
+      location.pathname.startsWith("/university/") ||
+      location.pathname === "/council/scoring" ||
+      location.pathname === "/council/evaluations"
+    ) {
+      setActiveModule("INNOVATION");
+    }
+  }, [location.pathname]);
+
+  const handleSwitchModule = (mod: NavModule) => {
+    setActiveModule(mod);
+    localStorage.setItem("sidebar_active_module", mod);
+  };
+
+  // Shared System and Account Groups
+  const commonSystemGroups: NavGroup[] = [
     {
-      label: "Giảng viên",
+      label: "Quản trị Hệ thống",
+      items: [
+        {
+          label: "Quản lý người dùng",
+          to: "/users",
+          icon: Users,
+          show: isSystemAdminUser,
+          isMatch: (p: string) => p === "/users",
+        },
+        {
+          label: "Quản lý đơn vị (Khoa)",
+          to: "/departments",
+          icon: Building2,
+          show: isSystemAdminUser,
+          isMatch: (p: string) => p === "/departments",
+        },
+        {
+          label: "Sao lưu và nhật ký",
+          to: "/system-backup",
+          icon: Database,
+          show: isSystemAdminUser,
+          isMatch: (p: string) => p === "/system-backup",
+        },
+        {
+          label: "Nhật ký kiểm toán",
+          to: "/admin/audit-logs",
+          icon: ShieldCheck,
+          show: isSystemAdminUser || isUniversityAdminUser || isSuperUser,
+          isMatch: (p: string) => p === "/admin/audit-logs" || p === "/audit-logs",
+        },
+      ].filter((i) => i.show),
+    },
+    {
+      label: "Tài khoản cá nhân",
+      items: [
+        {
+          label: "Hồ sơ cá nhân",
+          to: "/profile",
+          icon: UserCircle,
+          show: true,
+          isMatch: (p: string) => p === "/profile",
+        },
+        {
+          label: "Đổi mật khẩu",
+          to: "/change-password",
+          icon: KeyRound,
+          show: true,
+          isMatch: (p: string) => p === "/change-password",
+        },
+      ],
+    },
+  ];
+
+  // 1. INNOVATION (Quản lý Sáng kiến) Module Groups
+  const innovationGroups: NavGroup[] = [
+    {
+      label: "Sáng kiến Cá nhân",
       items: [
         {
           label: "Trang chủ",
@@ -414,7 +517,7 @@ export function Sidebar({
           isMatch: (p: string) => p === "/innovations" || (p.startsWith("/innovations/") && p !== "/innovations/create"),
         },
         {
-          label: "Tạo sáng kiến",
+          label: "Tạo sáng kiến mới",
           to: "/innovations/create",
           icon: PlusCircle,
           show: isStaffUser,
@@ -422,9 +525,8 @@ export function Sidebar({
         },
       ].filter((i) => i.show),
     },
-    // 2. Thành viên hội đồng khoa: Chấm điểm & nhận xét, Kết quả đánh giá
     {
-      label: "Thành viên Hội đồng Khoa",
+      label: "Hội đồng Sáng kiến",
       items: [
         {
           label: "Chấm điểm & nhận xét",
@@ -442,9 +544,8 @@ export function Sidebar({
         },
       ].filter((i) => i.show),
     },
-    // 3. Quản trị viên khoa: Danh sách sáng kiến, Quản lý hội đồng Khoa (Danh sách, Thành lập, Kết quả)
     {
-      label: "Quản trị viên Khoa",
+      label: "Quản trị cấp Khoa",
       items: [
         {
           label: "Danh sách sáng kiến",
@@ -483,12 +584,11 @@ export function Sidebar({
         },
       ].filter((i) => i.show),
     },
-    // 4. Quản trị viên QLKH & HTQT: Danh sách sáng kiến, Quản lý đợt sáng kiến, Hội đồng Trường
     {
-      label: "Quản trị viên QLKH & HTQT",
+      label: "Quản trị cấp Trường (QLKH)",
       items: [
         {
-          label: "Danh sách sáng kiến",
+          label: "Danh sách sáng kiến toàn trường",
           to: "/admin/innovations",
           icon: Files,
           show: isUniversityAdminUser,
@@ -508,7 +608,7 @@ export function Sidebar({
                 (!s || s.includes("tab=overview") || (!s.includes("tab=list") && !s.includes("tab=create") && !s.includes("tab=templates"))),
             },
             {
-              label: "Danh sách đợt sáng kiến",
+              label: "Danh sách đợt",
               to: "/innovation-rounds?tab=list",
               icon: ListOrdered,
               isMatch: (p: string, s: string) =>
@@ -560,19 +660,23 @@ export function Sidebar({
         },
       ].filter((i) => i.show),
     },
-    // 5. Thi đua - Khen thưởng (IUH-EES)
+    ...commonSystemGroups,
+  ];
+
+  // 2. EVALUATION & EMULATION (Đánh giá & Thi đua Khen thưởng) Module Groups
+  const evaluationGroups: NavGroup[] = [
     {
-      label: "Thi đua - Khen thưởng (EES)",
+      label: "Đánh giá Cá nhân",
       items: [
         {
-          label: "Kê khai đánh giá (Mẫu 01/02)",
+          label: "Kê khai đánh giá (01/02)",
           to: "/evaluation/my-dossier",
           icon: FileText,
           show: isStaffUser || isSuperUser,
           isMatch: (p: string) => p === "/evaluation/my-dossier",
         },
         {
-          label: "Bổ sung lý lịch (Mẫu 09/10)",
+          label: "Bổ sung lý lịch (09/10)",
           to: "/evaluation/cv-supplement",
           icon: UserCheck,
           show: isStaffUser || isSuperUser,
@@ -585,140 +689,100 @@ export function Sidebar({
           show: isStaffUser || isSuperUser,
           isMatch: (p: string) => p === "/evaluation/my-eligibility",
         },
+      ].filter((i) => i.show),
+    },
+    {
+      label: "Quản lý cấp Đơn vị",
+      items: [
         {
-          label: "Duyệt hồ sơ đơn vị (Mẫu 01/02)",
-          to: "/unit/staff-evaluations",
-          icon: Users,
-          show: isFacultyAdminUser || isFacultySecretaryUser || isSuperUser,
-          isMatch: (p: string) => p === "/unit/staff-evaluations" || p === "/unit/dossier" || p === "/unit/dossiers",
-        },
-        {
-          label: "Nhập hộ đơn vị (Mẫu 01/02)",
-          to: "/unit/proxy-evaluation",
-          icon: UserCheck,
-          show: isFacultyAdminUser || isFacultySecretaryUser || isSuperUser,
-          isMatch: (p: string) => p === "/unit/proxy-evaluation",
-        },
-        {
-          label: "Nhận xét Chi bộ Đảng",
-          to: "/party/evaluation-reviews",
-          icon: ShieldCheck,
-          show: isPartyCellReviewer || isSuperUser,
-          isMatch: (p: string) => p === "/party/evaluation-reviews",
-        },
-        {
-          label: "Đánh giá đơn vị (Mẫu 06-08)",
-          to: "/unit/quality-evaluation",
+          label: "Nghiệp vụ Đơn vị (Khoa)",
           icon: Building2,
-          show: isFacultyAdminUser || isFacultySecretaryUser || isSuperUser,
-          isMatch: (p: string) => p === "/unit/quality-evaluation",
-        },
-        {
-          label: "Bình xét thi đua (Tờ trình 01)",
-          to: "/unit/emulation-proposal",
-          icon: Award,
-          show: isFacultyAdminUser || isFacultySecretaryUser || isSuperUser,
-          isMatch: (p: string) => p === "/unit/emulation-proposal",
-        },
-        {
-          label: "Quản lý đợt thi đua",
-          to: "/admin/evaluation-periods",
-          icon: CalendarRange,
-          show: isUniversityAdminUser || isSystemAdminUser || isSuperUser,
-          isMatch: (p: string) => p === "/admin/evaluation-periods",
-        },
-        {
-          label: "Nạp điểm tháng (Excel)",
-          to: "/admin/monthly-ratings",
-          icon: FileSpreadsheet,
-          show: isUniversityAdminUser || isSystemAdminUser || isSuperUser,
-          isMatch: (p: string) => p === "/admin/monthly-ratings",
-        },
-        {
-          label: "Thẩm định HĐ TĐ-KT Trường",
-          to: "/council/appraisal-dashboard",
-          icon: Gavel,
-          show: isUniversityAdminUser || isCouncilMemberUser || isSuperUser,
-          isMatch: (p: string) => p === "/council/appraisal-dashboard",
-        },
-        {
-          label: "Ban hành Quyết định khen thưởng",
-          to: "/council/decision-issuance",
-          icon: Award,
-          show: isUniversityAdminUser || isSuperUser,
-          isMatch: (p: string) => p === "/council/decision-issuance",
-        },
-        {
-          label: "Bỏ phiếu kín CSTĐCS",
-          to: "/council/voting-room",
-          icon: Vote,
-          show: isCouncilMemberUser || isUniversityAdminUser || isSuperUser,
-          isMatch: (p: string) => p === "/council/voting-room",
-        },
-        {
-          label: "Danh hiệu Cấp cao & Thâm niên",
-          to: "/council/advanced-awards",
-          icon: Medal,
-          show: isCouncilMemberUser || isUniversityAdminUser || isSuperUser,
-          isMatch: (p: string) => p === "/council/advanced-awards",
+          show: isFacultyAdminUser || isFacultySecretaryUser || isPartyCellReviewer || isSuperUser,
+          children: [
+            {
+              label: "Duyệt hồ sơ nhân sự (01/02)",
+              to: "/unit/staff-evaluations",
+              icon: Users,
+              isMatch: (p: string) => p === "/unit/staff-evaluations" || p === "/unit/dossier" || p === "/unit/dossiers",
+            },
+            {
+              label: "Đánh giá & Bình xét đơn vị",
+              to: "/unit/quality-evaluation",
+              icon: Award,
+              isMatch: (p: string) => p === "/unit/quality-evaluation" || p === "/unit/emulation-proposal",
+            },
+            {
+              label: "Nhập hộ hồ sơ nhân sự",
+              to: "/unit/proxy-evaluation",
+              icon: UserCheck,
+              isMatch: (p: string) => p === "/unit/proxy-evaluation",
+            },
+            ...(isPartyCellReviewer ? [{
+              label: "Nhận xét Chi bộ Đảng",
+              to: "/party/evaluation-reviews",
+              icon: ShieldCheck,
+              isMatch: (p: string) => p === "/party/evaluation-reviews",
+            }] : []),
+          ],
         },
       ].filter((i) => i.show),
     },
-    // 6. Quản trị hệ thống: Quản lý người dùng, Quản lý đơn vị, Cấu hình hệ thống (Backup restore)
     {
-      label: "Quản trị Hệ thống",
+      label: "Hội đồng & Cấp Trường",
       items: [
         {
-          label: "Quản lý người dùng",
-          to: "/users",
-          icon: Users,
-          show: isSystemAdminUser,
-          isMatch: (p: string) => p === "/users",
-        },
-        {
-          label: "Quản lý đơn vị (Khoa)",
-          to: "/departments",
-          icon: Building2,
-          show: isSystemAdminUser,
-          isMatch: (p: string) => p === "/departments",
-        },
-        {
-          label: "Sao lưu và nhật ký",
-          to: "/system-backup",
-          icon: Database,
-          show: isSystemAdminUser,
-          isMatch: (p: string) => p === "/system-backup",
-        },
-        {
-          label: "Nhật ký kiểm toán",
-          to: "/admin/audit-logs",
-          icon: ShieldCheck,
-          show: isSystemAdminUser || isUniversityAdminUser || isSuperUser,
-          isMatch: (p: string) => p === "/admin/audit-logs" || p === "/audit-logs",
+          label: "HĐ Thi đua - Khen thưởng",
+          icon: Landmark,
+          show: isCouncilMemberUser || isUniversityAdminUser || isSuperUser,
+          children: [
+            {
+              label: "Thẩm định hồ sơ toàn trường",
+              to: "/council/appraisal-dashboard",
+              icon: Gavel,
+              isMatch: (p: string) => p === "/council/appraisal-dashboard",
+            },
+            {
+              label: "Bỏ phiếu kín điện tử",
+              to: "/council/voting-room",
+              icon: Vote,
+              isMatch: (p: string) => p === "/council/voting-room",
+            },
+            {
+              label: "Ban hành Quyết định khen thưởng",
+              to: "/council/decision-issuance",
+              icon: Award,
+              isMatch: (p: string) => p === "/council/decision-issuance",
+            },
+            {
+              label: "Danh hiệu Cấp cao & Thâm niên",
+              to: "/council/advanced-awards",
+              icon: Medal,
+              isMatch: (p: string) => p === "/council/advanced-awards",
+            },
+            ...(isUniversityAdminUser || isSystemAdminUser ? [
+              {
+                label: "Quản lý đợt thi đua",
+                to: "/admin/evaluation-periods",
+                icon: CalendarRange,
+                isMatch: (p: string) => p === "/admin/evaluation-periods",
+              },
+              {
+                label: "Nạp điểm tháng (Excel)",
+                to: "/admin/monthly-ratings",
+                icon: FileSpreadsheet,
+                isMatch: (p: string) => p === "/admin/monthly-ratings",
+              },
+            ] : []),
+          ],
         },
       ].filter((i) => i.show),
     },
-    // 6. Thông tin cá nhân
-    {
-      label: "Thông tin cá nhân",
-      items: [
-        {
-          label: "Hồ sơ cá nhân",
-          to: "/profile",
-          icon: UserCircle,
-          show: true,
-          isMatch: (p: string) => p === "/profile",
-        },
-        {
-          label: "Đổi mật khẩu",
-          to: "/change-password",
-          icon: KeyRound,
-          show: true,
-          isMatch: (p: string) => p === "/change-password",
-        },
-      ],
-    },
-  ].filter((g) => g.items.length > 0);
+    ...commonSystemGroups,
+  ];
+
+  // Select groups based on active module and filter out empty groups
+  const navGroups: NavGroup[] = (activeModule === "INNOVATION" ? innovationGroups : evaluationGroups)
+    .filter((g) => g.items.length > 0);
 
   return (
     <>
@@ -788,6 +852,73 @@ export function Sidebar({
                 <span className="h-1.5 w-1.5 rounded-full bg-[#21409A] shrink-0" />
                 <span className="truncate">{roleNames}</span>
               </span>
+            </div>
+          )}
+
+          {/* Module Switcher: Toggle between Sáng kiến (INNOVATION) and Đánh giá & TĐKT (EVALUATION) */}
+          {!isDesktopCollapsed ? (
+            <div className="px-3 pt-2.5 pb-2 shrink-0 border-b border-slate-100 bg-slate-50/50">
+              <div className="grid grid-cols-2 p-1 bg-slate-200/70 rounded-xl border border-slate-200/80 text-xs font-medium text-slate-600 shadow-inner">
+                <button
+                  type="button"
+                  id="tab-module-innovation"
+                  onClick={() => handleSwitchModule("INNOVATION")}
+                  className={cn(
+                    "flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg transition-all duration-200 cursor-pointer select-none",
+                    activeModule === "INNOVATION"
+                      ? "bg-white text-[#21409A] shadow-xs font-bold ring-1 ring-black/5"
+                      : "text-slate-500 hover:text-slate-900 hover:bg-slate-100/60"
+                  )}
+                >
+                  <Lightbulb className={cn("h-3.5 w-3.5 shrink-0", activeModule === "INNOVATION" ? "text-amber-500" : "text-slate-400")} />
+                  <span className="truncate">Sáng kiến</span>
+                </button>
+                <button
+                  type="button"
+                  id="tab-module-evaluation"
+                  onClick={() => handleSwitchModule("EVALUATION")}
+                  className={cn(
+                    "flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg transition-all duration-200 cursor-pointer select-none",
+                    activeModule === "EVALUATION"
+                      ? "bg-white text-[#21409A] shadow-xs font-bold ring-1 ring-black/5"
+                      : "text-slate-500 hover:text-slate-900 hover:bg-slate-100/60"
+                  )}
+                >
+                  <Award className={cn("h-3.5 w-3.5 shrink-0", activeModule === "EVALUATION" ? "text-[#21409A]" : "text-slate-400")} />
+                  <span className="truncate">Đánh giá</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="px-2 pt-2.5 pb-2 shrink-0 border-b border-slate-100 flex flex-col items-center gap-1.5 bg-slate-50/50">
+              <button
+                type="button"
+                id="tab-module-innovation-mini"
+                title="Phân hệ Sáng kiến"
+                onClick={() => handleSwitchModule("INNOVATION")}
+                className={cn(
+                  "flex h-9 w-9 items-center justify-center rounded-xl transition-all duration-150 cursor-pointer",
+                  activeModule === "INNOVATION"
+                    ? "bg-[#21409A] text-white shadow-xs font-bold"
+                    : "text-slate-400 hover:bg-slate-200/60 hover:text-slate-700"
+                )}
+              >
+                <Lightbulb className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                id="tab-module-evaluation-mini"
+                title="Phân hệ Đánh giá & Thi đua"
+                onClick={() => handleSwitchModule("EVALUATION")}
+                className={cn(
+                  "flex h-9 w-9 items-center justify-center rounded-xl transition-all duration-150 cursor-pointer",
+                  activeModule === "EVALUATION"
+                    ? "bg-[#21409A] text-white shadow-xs font-bold"
+                    : "text-slate-400 hover:bg-slate-200/60 hover:text-slate-700"
+                )}
+              >
+                <Award className="h-4 w-4" />
+              </button>
             </div>
           )}
 
