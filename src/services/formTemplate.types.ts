@@ -6,6 +6,9 @@ export const MARKER_FIELD_TYPES = [
   "select", "radio", "checkbox", "signature", "table", "image", "file",
 ] as const;
 export type MarkerFieldType = typeof MARKER_FIELD_TYPES[number];
+export interface FieldTextStyle { fontSizePt?:12|13; lineSpacing?:number }
+/** Frontend source operation, materialized as w:pPr in the compiled DOCX. */
+export interface SignatureSlotSpacing { heightPt:number; beforePt:number; afterPt:number }
 
 export interface FieldSchema {
   name: string;
@@ -19,7 +22,10 @@ export interface FieldSchema {
   pattern?: string;
   format?: string;
   signature?: { widthPt?: number; align?: "left" | "center" | "right" };
+  textStyle?: FieldTextStyle;
   confidence: number;
+  smartType?: string;
+  userFieldKey?: string;
 }
 
 export type TemplateEngineVersion = "v1" | "v2";

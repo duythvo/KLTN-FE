@@ -37,6 +37,7 @@ import {
 import { generateSampleSignatureBlob } from "@/features/formTemplates/utils/signatureUtils";
 import type { TemplateFieldResponse } from "@/services/templateField.types";
 import { toast } from "sonner";
+import { TemplateEngineDialog } from "./TemplateEngineDialog";
 
 // ── Interactive Multi-Row Table Input Component with Excel Download & Import ─────────────
 
@@ -318,7 +319,11 @@ interface TemplateTestFormDialogProps {
   onClose: () => void;
 }
 
-export function TemplateTestFormDialog({
+export function TemplateTestFormDialog(props: TemplateTestFormDialogProps) {
+  return <TemplateEngineDialog {...props} kind="form" legacy={<LegacyTemplateTestFormDialog {...props} />} />;
+}
+
+function LegacyTemplateTestFormDialog({
   templateId,
   templateName,
   isOpen,

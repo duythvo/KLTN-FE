@@ -18,7 +18,7 @@ export function MarkerDocxPreview({ file, selected, onSelect }: Props) {
     doc.body.replaceChildren(container);
     const controls = doc.createElement("style");
     // Only marker decorations. Document typography/table widths come from docx-preview.
-    controls.textContent = "mark[data-field]{background:#fff0b3;color:inherit;cursor:pointer;outline-offset:2px}mark[data-selected]{outline:2px solid #21409A}";
+    controls.textContent = "mark[data-field]{background:#dbeafe;color:inherit;cursor:pointer;outline-offset:2px}mark[data-kind=signature]{background:#bbf7d0}mark[data-kind=check]{background:#fff0b3}mark[data-selected]{outline:2px solid #21409A}";
     doc.head.appendChild(controls);
     setBusy(true); setError("");
     void file.arrayBuffer().then(bytes => renderAsync(bytes, container, undefined, { ignoreWidth: false, ignoreHeight: false, ignoreFonts: false, breakPages: true, ignoreLastRenderedPageBreak: false, renderHeaders: true, renderFooters: true })).then(() => {
@@ -34,7 +34,7 @@ export function MarkerDocxPreview({ file, selected, onSelect }: Props) {
         const fragment = doc.createDocumentFragment(); let offset = 0;
         for (const marker of markers) {
           fragment.append(value.slice(offset, marker.from));
-          const mark = doc.createElement("mark"); mark.dataset.field = marker.name; mark.textContent = marker.raw; mark.tabIndex = 0;
+          const mark = doc.createElement("mark"); mark.dataset.field = marker.name; mark.dataset.kind = marker.kind; mark.textContent = marker.raw; mark.tabIndex = 0;
           mark.setAttribute("role", "button"); mark.setAttribute("aria-label", `Biến ${marker.name}`);
           mark.onclick = () => onSelectRef.current?.(marker.name);
           mark.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelectRef.current?.(marker.name); } };

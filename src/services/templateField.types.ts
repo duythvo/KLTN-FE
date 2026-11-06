@@ -128,3 +128,4 @@ export interface LabInspection {
   cachedWordPages: number;
   paginationNotice: string;
 }
+export type { FieldTextStyle, SignatureSlotSpacing } from "./formTemplate.types";

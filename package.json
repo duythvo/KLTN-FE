@@ -11,6 +11,10 @@
     "test:admin": "node scripts/admin-smoke.mjs",
     "test:docx": "vitest run --config vitest.config.ts",
     "test:docx:browser": "node tests/docx-scan/browser.mjs",
+    "test:docx:review": "node tests/docx-scan/review.browser.mjs",
+    "test:docx:form": "node tests/docx-scan/form.browser.mjs",
+    "test:docx:visual": "node tests/docx-scan/visual.browser.mjs",
+    "test:docx:digitization": "node tests/docx-scan/digitization.browser.mjs",
     "fixtures:docx:backend": "node tests/docx-scan/export-backend-fixtures.mjs",
     "fixtures:docx": "node tests/docx-scan/create-fixtures.mjs"
   },

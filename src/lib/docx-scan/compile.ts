@@ -1,20 +1,24 @@
 import type { FieldCandidate, LoadedDocx, SourceBinding } from "./types";
-import { W, atPath, descendants, insertInEmptyParagraph, isW, loadDocx, paragraphText, replaceRange } from "./xml";
+import { W, atPath, descendants, elementPath, insertInEmptyParagraph, isW, loadDocx, paragraphText, replaceRange } from "./xml";
 import { FIELD_NAME, markerFor } from "./markers";
 import { scanLoadedDocx } from "./scan";
+import { paragraphHandwriting, uncoveredHandwriting } from "./handwriting";
+import { applySlotProperties } from "./signatureSlots";
 
 interface Edit { binding: SourceBinding; value: string; fieldId: string }
-const samePath = (a: SourceBinding, b: SourceBinding) => a.part === b.part && a.paragraphPath.join("/") === b.paragraphPath.join("/");
+const samePath = (a: Pick<SourceBinding,"part"|"paragraphPath">, b: Pick<SourceBinding,"part"|"paragraphPath">) => a.part === b.part && a.paragraphPath.join("/") === b.paragraphPath.join("/");
 const rank = (binding: SourceBinding) => binding.markerKind === "tableStart" ? 0 : binding.markerKind === "tableEnd" ? 2 : 1;
 
 function markerBinding(candidate: FieldCandidate, b: SourceBinding): SourceBinding {
   if (candidate.field.type === "signature" || candidate.field.type === "image") return { ...b, markerKind: "signature", column: undefined };
   if (b.markerKind === "signature") return { ...b, markerKind: "value" };
+  if (b.markerKind === "date" && candidate.field.type !== "date") return { ...b, markerKind: "value", datePart: undefined };
+  if (b.markerKind === "check" && !["checkbox", "radio", "select"].includes(candidate.field.type)) return { ...b, markerKind: "value", option: undefined };
   return b;
 }
 
 /** Compiles from source bytes on every call. The original ZIP and its XML DOM are never mutated. */
-export async function compileDocx(source: LoadedDocx, confirmedFields: FieldCandidate[]): Promise<Blob> {
+export async function compileDocx(source: LoadedDocx, confirmedFields: FieldCandidate[], options: { cleanHandwriting?:boolean } = {}): Promise<Blob> {
   const names = new Set<string>();
   const ids = new Set<string>();
   const edits: Edit[] = [];
@@ -59,6 +63,13 @@ export async function compileDocx(source: LoadedDocx, confirmedFields: FieldCand
       if (!edits.some(e => samePath(e.binding, b) && e.binding.from === b.from && e.binding.to === b.to)) edits.push({ binding: b, value: "", fieldId: original.id });
     }
   }
+  if(options.cleanHandwriting)for(const [part,doc]of source.docs)for(const p of descendants(doc.documentElement,"p")) {
+    const path=elementPath(p);
+    const reference={part,paragraphPath:path};
+    const occupied=edits.filter(e=>samePath(e.binding,reference)&&!e.binding.placement).map(e=>e.binding);
+    const text=paragraphText(p).text;
+    for(const range of uncoveredHandwriting(paragraphHandwriting(p),occupied))edits.push({fieldId:"cleanup",value:"",binding:{part,paragraphPath:path,...range,expectedText:text.slice(range.from,range.to)}});
+  }
   const working = await loadDocx(await source.zip.generateAsync({ type: "uint8array" }));
   const groups = new Map<string, Edit[]>();
   const targets = new Map<string, Element>();
@@ -94,6 +105,13 @@ export async function compileDocx(source: LoadedDocx, confirmedFields: FieldCand
     let p = target;
     if (placement === "afterParagraph") {
       p = target.ownerDocument.createElementNS(W, "w:p");
+      const properties = Array.from(target.children).find(e => isW(e, "pPr"));
+      if (properties) {
+        const copied = properties.cloneNode(true) as Element;
+        // A new slot inherits layout, but must not introduce a section/page boundary or a list item.
+        for (const child of Array.from(copied.children)) if (["sectPr", "numPr", "outlineLvl"].some(tag => isW(child, tag))) child.remove();
+        p.appendChild(copied);
+      }
       target.parentNode!.insertBefore(p, target.nextSibling);
     }
     const paragraphEdits = placement === "afterParagraph"
@@ -111,6 +129,7 @@ export async function compileDocx(source: LoadedDocx, confirmedFields: FieldCand
       if (!content.segments.length && b.from === 0 && b.to === 0) insertInEmptyParagraph(p, value);
       else replaceRange(content.segments, b.from, b.to, value);
     }
+    const slot=group.find(e=>e.binding.slot)?.binding.slot;if(slot)applySlotProperties(p,slot);
     changedParts.add(part);
   }
   for (const part of changedParts) working.zip.file(part, new XMLSerializer().serializeToString(working.docs.get(part)!));

@@ -2,6 +2,18 @@ import type { FieldCandidate, LoadedDocx } from "./types";
 import type { FieldSchema } from "../../services/formTemplate.types";
 import { descendants, elementPath, paragraphText, isW } from "./xml";
 import { slug, uniqueName } from "./markers";
+import { newFieldFormatting } from "./formatting";
+import { selectionLabel } from "./visual";
+
+/** New uploads may normalize inferred keys; persisted/explicit marker names remain authoritative. */
+export function prepareNewCandidates(fields:FieldCandidate[]):FieldCandidate[] {
+  const used=new Set(fields.filter(f=>f.detector==="marker").map(f=>f.field.name));
+  return fields.map(f=>{
+    const label=f.detector==="marker"?f.field.label:selectionLabel(f.field.label);
+    const name=f.detector==="marker"?f.field.name:uniqueName(slug(label),used);
+    return {...f,field:newFieldFormatting({...f.field,label,name})};
+  });
+}
 
 export interface DocumentSlot { id: string; part: string; path: number[]; text: string; label: string; drawingPath?: number[]; offset?: number }
 export function documentSlots(source: LoadedDocx): DocumentSlot[] {
@@ -37,7 +49,7 @@ export function candidateAtSlot(source: LoadedDocx, slot: DocumentSlot, label: s
   if(slot.drawingPath&&!image)throw new Error("Vị trí ảnh chỉ nhận kiểu ảnh hoặc chữ ký.");
   const offset=slot.offset??slot.text.length;
   return { id: crypto.randomUUID(), sourceHash: source.sourceHash, context: slot.label, detector: type === "signature" ? "signature" : "labelCell", requiresConfirmation: false,
-    field: { name, label, type, confidence: 1 }, bindings: [{ part: slot.part, paragraphPath: slot.path, from: offset, to: offset, expectedText: "",removeDrawingPath:slot.drawingPath,
+    field: newFieldFormatting({ name, label, type, confidence: 1 }), bindings: [{ part: slot.part, paragraphPath: slot.path, from: offset, to: offset, expectedText: "",removeDrawingPath:slot.drawingPath,
       markerKind: image ? "signature" : "value", ...(after ? { placement: "afterParagraph" as const } : {}) }] };
 }
 export function mergeCandidates(target: FieldCandidate, other: FieldCandidate): FieldCandidate {

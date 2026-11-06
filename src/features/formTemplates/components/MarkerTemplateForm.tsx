@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import type { FieldSchema } from "@/services/formTemplate.types";
 import type { MarkerFormValues } from "../markerFormValidation";
-import { isRecord, markerFormSchema, valueIssues } from "../markerFormValidation";
+import { formatVietnameseDecimal, isRecord, markerFormSchema, valueIssues } from "../markerFormValidation";
 import { spreadsheetRows, tableWorkbook } from "../markerTableSpreadsheet";
 import { formTemplateApi } from "../api";
 import { Button } from "@/components/ui/button";
@@ -41,7 +41,7 @@ function ValueInput({ field, value, path, onChange }: FieldProps) {
   if (field.type === "radio" || field.type === "checkbox" && field.options) return <fieldset className="flex flex-wrap gap-4" aria-label={field.label}>{field.options?.map(option => <label key={option} className="flex items-center gap-2"><input type={field.type === "radio" ? "radio" : "checkbox"} name={path} value={option} checked={field.type === "radio" ? text === option : Array.isArray(value) && value.includes(option)} onChange={e => onChange(field.type === "radio" ? option : e.target.checked ? [...(Array.isArray(value) ? value : []), option] : (Array.isArray(value) ? value : []).filter(v => v !== option))} />{option}</label>)}</fieldset>;
   if (field.type === "checkbox") return <input id={path} type="checkbox" checked={value === true} onChange={e => onChange(e.target.checked)} />;
   const type = field.type === "date" ? "date" : field.type === "number" || field.type === "currency" ? "number" : field.type === "email" ? "email" : field.type === "tel" ? "tel" : "text";
-  return <div><input id={path} className={inputClass} type={type} step="any" inputMode={field.type === "idNumber" ? "numeric" : undefined} value={text} onChange={e => onChange(e.target.value)} />{field.type === "currency" && text && Number.isFinite(Number(text)) && <p className="mt-1 text-sm text-slate-600">{new Intl.NumberFormat("vi-VN", {maximumFractionDigits:20}).format(Number(text))}</p>}</div>;
+  return <div><input id={path} className={inputClass} type={type} step="any" inputMode={field.type === "idNumber" ? "numeric" : undefined} value={text} onChange={e => onChange(e.target.value)} />{field.type === "currency" && text && Number.isFinite(Number(text)) && <p className="mt-1 text-sm text-slate-600">{formatVietnameseDecimal(text)}</p>}</div>;
 }
 function TableInput({ field, value, path, onChange }: FieldProps) {
   const [error, setError] = useState("");

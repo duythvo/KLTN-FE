@@ -285,6 +285,14 @@ export function RoundTemplatesTab({
     }
   }, [selectedRoundId]);
 
+  // Tự động tải lại danh sách mẫu khi vào tab hoặc thay đổi viewMode
+  useEffect(() => {
+    void refetchLibrary();
+    if (selectedRoundId) {
+      void refetchRoundTemplates();
+    }
+  }, [viewMode, selectedRoundId]);
+
   // Queries
   const { rounds, isLoading: loadingRounds } = useInnovationRounds({ size: 100 });
   const draftRounds = useMemo(
@@ -335,7 +343,15 @@ export function RoundTemplatesTab({
     if (!clearFieldsConfirmTemplate) return;
     setIsClearingFields(true);
     try {
-      await formTemplateApi.clearAllRunFields(clearFieldsConfirmTemplate.id);
+      if (clearFieldsConfirmTemplate.engineVersion === "v2") {
+        try {
+          await formTemplateApi.clearAllRunFields(clearFieldsConfirmTemplate.id);
+        } catch {
+          await formTemplateApi.delete(clearFieldsConfirmTemplate.id);
+        }
+      } else {
+        await formTemplateApi.clearAllRunFields(clearFieldsConfirmTemplate.id);
+      }
       queryClient.invalidateQueries({ queryKey: ["run-fields"] });
       queryClient.invalidateQueries({ queryKey: ["preview-runs"] });
       queryClient.invalidateQueries({ queryKey: ["form-templates"] });
@@ -832,9 +848,20 @@ export function RoundTemplatesTab({
             <div className="space-y-3">
               {STANDARD_TEMPLATE_TYPES.map((std) => {
                 const theme = STANDARD_TEMPLATE_CONFIG[std.code] || STANDARD_TEMPLATE_CONFIG.MAU_1;
-                const matchedInLib = libraryTemplates.find(
-                  (lt) => lt.templateType === std.code || lt.name.includes(std.code)
-                );
+                const matchedInLib = libraryTemplates.find((lt) => {
+                  const tType = (lt.templateType || "").trim().toUpperCase();
+                  const sCode = std.code.trim().toUpperCase();
+                  const sNum = std.code.replace("MAU_", "").trim();
+                  const nameLower = lt.name.toLowerCase();
+                  return (
+                    tType === sCode ||
+                    tType === `MAU_${sNum}` ||
+                    tType === `MAU${sNum}` ||
+                    nameLower.includes(`mẫu ${sNum}`) ||
+                    nameLower.includes(`mau_${sNum}`) ||
+                    nameLower.includes(std.name.toLowerCase())
+                  );
+                });
                 const IconComp = theme.icon || FileText;
                 // 3 thông tin Ngày, Số trường, và Dành cho đối tượng nào lấy hoàn toàn từ biểu mẫu do người dùng tạo ra
                 const targetAudience = matchedInLib?.targetAudience || std.defaultTargetAudience;

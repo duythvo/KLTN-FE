@@ -12,6 +12,7 @@ export function markerTemplateMultipart(metadata: MarkerTemplateSaveRequest, ori
 }
 
 export const markerTemplateApi = {
+  savedInput: (id: string, documentId: string) => apiClient.get<ApiResponse<{templateId: string; version: TemplateVersionInfo; values: Record<string, unknown>}>>(`/api/form-templates/${id}/marker-documents/${documentId}/input`),
   upgrade: (id: string, metadata: MarkerTemplateSaveRequest, original: File, compiled: Blob, ignoredLegacy: string[]) => {
     const body=markerTemplateMultipart(metadata,original,compiled);body.append("confirmed","true");ignoredLegacy.forEach(name=>body.append("ignoredLegacy",name));
     return apiClient.post<ApiResponse<MarkerTemplateUploadResponse>>(`/api/form-templates/${id}/marker-upgrade`,body);

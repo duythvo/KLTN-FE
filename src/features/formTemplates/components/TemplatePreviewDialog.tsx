@@ -17,6 +17,7 @@ import {
   Tag,
 } from "lucide-react";
 import { TemplateTestFormDialog } from "./TemplateTestFormDialog";
+import { TemplateEngineDialog } from "./TemplateEngineDialog";
 import type { TemplateFieldResponse } from "@/services/templateField.types";
 
 interface TemplatePreviewDialogProps {
@@ -25,7 +26,11 @@ interface TemplatePreviewDialogProps {
   onClose: () => void;
 }
 
-export function TemplatePreviewDialog({
+export function TemplatePreviewDialog(props: TemplatePreviewDialogProps) {
+  return <TemplateEngineDialog {...props} kind="preview" legacy={<LegacyTemplatePreviewDialog {...props} />} />;
+}
+
+function LegacyTemplatePreviewDialog({
   templateId,
   isOpen,
   onClose,
