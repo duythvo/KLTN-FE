@@ -31,8 +31,8 @@ try {
   await page.getByLabel('File Word',{exact:true}).setInputFiles('fixtures/docx/source/mau02.docx');
   await page.getByRole('heading',{name:/Duyệt biến \(2\)/}).waitFor();
   const frame=page.frameLocator('iframe[title="Bản xem trước Word"]');
-  await frame.locator('mark[data-field]').first().waitFor();
-  assert.equal(await frame.locator('mark[data-field]').count(),2);
+  await frame.locator('[data-field]').first().waitFor();
+  assert.equal(await frame.locator('[data-field]').count(),2);
   const style=await frame.locator('table').first().evaluate(e=>({layout:getComputedStyle(e).tableLayout,width:e.getBoundingClientRect().width}));
   assert.ok(style.width>0);
   await page.getByLabel(/Tôi đã duyệt/).check();await page.getByRole('button',{name:'Lưu template',exact:true}).click();
@@ -42,7 +42,7 @@ try {
   assert.ok(original.equals(await readFile('fixtures/docx/source/mau02.docx')),'original upload bytes must be unchanged');
   assert.equal(metadata.fields.filter(f=>f.type==='signature').length,2);
   await page.reload();await page.getByRole('heading',{name:/Duyệt biến \(2\)/}).waitFor();
-  assert.equal(await page.locator('input[aria-label^="Tên biến"]').count(),2);
+  assert.equal(await page.getByRole('list',{name:'Danh sách biến',exact:true}).locator('li').count(),2);
   await mkdir('artifacts/docx-scan',{recursive:true});await page.screenshot({path:'artifacts/docx-scan/review.png',fullPage:true});
   assert.deepEqual(errors,[]);console.log('PASS review: real Word upload, isolated preview, save, immutable original and reload.');
 }finally{await browser?.close();await server.close();}

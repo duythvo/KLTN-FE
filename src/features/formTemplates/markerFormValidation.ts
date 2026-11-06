@@ -4,7 +4,13 @@ import type { FieldSchema } from "@/services/formTemplate.types";
 export type MarkerFormValues = Record<string, unknown>;
 export interface ValueIssue { path: (string | number)[]; message: string }
 export const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
-const empty = (value: unknown) => value == null || value === "" || Array.isArray(value) && value.length === 0;
+const empty = (value: unknown) => value == null || typeof value === "string" && value.trim() === "" || Array.isArray(value) && value.length === 0;
+export function formatVietnameseDecimal(value: string): string {
+  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value);
+  if (!match) return value;
+  const [, sign, integer, fraction] = match;
+  return sign + new Intl.NumberFormat("vi-VN").format(BigInt(integer)) + (fraction ? "," + fraction : "");
+}
 export function valueIssues(fields: FieldSchema[], values: MarkerFormValues, prefix: (string | number)[] = []): ValueIssue[] {
   const issues: ValueIssue[] = [];
   for (const field of fields) {

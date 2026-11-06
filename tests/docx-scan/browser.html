@@ -1,1 +1,1 @@
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>DOCX scanner browser test</title></head><body><script type="module">import * as scanner from '/src/lib/docx-scan/index.ts'; window.docxScanner = scanner;</script></body></html>
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>DOCX scanner browser test</title></head><body><script type="module">import * as scanner from '/src/lib/docx-scan/index.ts'; import {renderAsync} from 'docx-preview'; window.docxScanner = scanner; window.renderDocx = renderAsync;</script></body></html>

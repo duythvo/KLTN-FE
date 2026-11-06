@@ -126,7 +126,8 @@ describe("golden fixtures", async () => {
 describe("compiler guards and layout", () => {
   it("places both signature markers in their own cells without moving captions", async () => {
     const scan = await scanDocx(await bytes("two-signatures"));
-    const output = await loadDocx(await compileDocx(scan.source, scan.candidates));
+    const compiled = await compileDocx(scan.source, scan.candidates);
+    const output = await loadDocx(compiled);
     const cells = descendants(output.docs.get("word/document.xml")!.documentElement, "tc");
     expect(cells[0].textContent).toContain("Người lập{{sig:nguoi_lap}}");
     expect(cells[1].textContent).toContain("Xác nhận{{sig:xac_nhan}}");
@@ -184,16 +185,23 @@ describe("local research forms", () => {
     expect(scan.candidates.map(c => ({ name: c.field.name, type: c.field.type, detector: c.detector }))).toEqual(golden);
     const signatureCount = scan.candidates.filter(c => c.field.type === "signature").length;
     expect(signatureCount).toBeGreaterThan(0);
-    const output = await loadDocx(await compileDocx(scan.source, scan.candidates));
+    const compiled = await compileDocx(scan.source, scan.candidates);
+    const output = await loadDocx(compiled);
     for (const tag of ["tblPr", "tblGrid", "tcPr", "sectPr", "pPr", "rPr"]) {
       const before = descendants(scan.source.docs.get("word/document.xml")!.documentElement, tag).map(el => new XMLSerializer().serializeToString(el));
-      const after = descendants(output.docs.get("word/document.xml")!.documentElement, tag).map(el => new XMLSerializer().serializeToString(el));
+      const insertedNames = new Set(scan.candidates.filter(c => c.bindings.some(b => b.placement === "afterParagraph")).map(c => c.field.name));
+      const after = descendants(output.docs.get("word/document.xml")!.documentElement, tag).filter(el => {
+        let paragraph: Element | null = el.parentElement;
+        while (paragraph && paragraph.localName !== "p") paragraph = paragraph.parentElement;
+        const marker = paragraph ? /^\{\{sig:([^}]+)\}\}$/.exec(paragraphText(paragraph).text) : null;
+        return !marker || !insertedNames.has(marker[1]);
+      }).map(el => new XMLSerializer().serializeToString(el));
       expect(after, tag).toEqual(before);
     }
-    const markers = (await scanDocx(await compileDocx(scan.source, scan.candidates))).candidates.filter(c => c.detector === "marker");
+    const markers = (await scanDocx(compiled)).candidates.filter(c => c.detector === "marker");
     expect(markers.map(c => c.field.name).sort()).toEqual(scan.candidates.map(c => c.field.name).sort());
     await mkdir("artifacts/docx-scan", { recursive: true });
-    await writeFile(`artifacts/docx-scan/${name}.docx`, new Uint8Array(await (await compileDocx(scan.source, scan.candidates)).arrayBuffer()));
+    await writeFile(`artifacts/docx-scan/${name}.docx`, new Uint8Array(await compiled.arrayBuffer()));
     await writeFile(`artifacts/docx-scan/${name}.scan.json`, JSON.stringify(scan.candidates.map(c => ({name:c.field.name,type:c.field.type,detector:c.detector,context:c.context})),null,2));
     await writeFile(`artifacts/docx-scan/${name}.fields.json`, JSON.stringify(scan.candidates.map(c => c.field), null, 2));
   });

@@ -25,3 +25,14 @@ describe("typed marker forms", () => {
     expect(()=>spreadsheetRows(schema,[["wrong"],["x"]])).toThrow("thiếu cột");
   });
 });
+
+describe("precise display and required whitespace", () => {
+  it("formats large decimal strings without losing digits", async () => {
+    const {formatVietnameseDecimal} = await import("../../src/features/formTemplates/markerFormValidation");
+    expect(formatVietnameseDecimal("9007199254740993.50")).toBe("9.007.199.254.740.993,50");
+  });
+  it("rejects whitespace for required text", async () => {
+    const {valueIssues} = await import("../../src/features/formTemplates/markerFormValidation");
+    expect(valueIssues([{name:"name",label:"Name",type:"text",required:true,confidence:1}], {name:"   "})).toHaveLength(1);
+  });
+});

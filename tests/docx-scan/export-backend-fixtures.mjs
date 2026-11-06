@@ -7,7 +7,11 @@ const backend = new URL('../../../KLTN-BE/src/test/resources/docx-marker/', impo
 for (const file of (await readdir(output)).filter(n => n.endsWith('.docx'))) {
   const name = file.slice(0, -5);
   let original = new URL(file, source);
-  try { await access(original); } catch { original = new URL('source/' + file, source); }
+  try { await access(original); } catch {
+    original = new URL('source/' + file, source);
+    try { await access(original); } catch { continue; } // Browser-generated outputs are not source fixtures.
+  }
+  await access(new URL(name + '.fields.json', output));
   const destination = new URL(name + '/', backend);
   await mkdir(destination, { recursive: true });
   await cp(original, new URL('original.docx', destination));

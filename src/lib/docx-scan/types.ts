@@ -1,5 +1,5 @@
 import type JSZip from "jszip";
-import type { FieldSchema } from "../../services/formTemplate.types";
+import type { FieldSchema, SignatureSlotSpacing } from "../../services/formTemplate.types";
 
 export type DocxInput = Blob | ArrayBuffer | Uint8Array;
 export interface LoadedDocx {
@@ -27,6 +27,7 @@ export interface SourceBinding {
   expectedText: string;
   /** An inferred signature gets its own paragraph; never append an image to its caption. */
   placement?: "afterParagraph";
+  slot?: SignatureSlotSpacing;
   /** Only set after a user explicitly selects an existing image for replacement. */
   removeDrawingPath?: number[];
   markerKind?: "value" | "signature" | "check" | "date" | "tableStart" | "tableEnd";
@@ -36,7 +37,7 @@ export interface SourceBinding {
 }
 
 export type Detector = "marker" | "contentControl" | "legacyForm" | "date" | "leader"
-  | "checkbox" | "labelCell" | "table" | "signature";
+  | "checkbox" | "labelCell" | "table" | "signature" | "selection";
 
 export interface FieldCandidate {
   id: string;
