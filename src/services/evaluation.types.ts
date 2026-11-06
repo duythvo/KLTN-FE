@@ -274,6 +274,7 @@ export interface EmulationDossierRequestDto {
   exceptionExplanationText?: string;
   exceptionAttachmentUrl?: string;
   scannedProposalUrl?: string;
+  scannedQualityMinutesUrl?: string;
   scannedMinutesUrl?: string;
 }
 
@@ -300,6 +301,7 @@ export interface EmulationDossierResponseDto {
   exceptionExplanationText?: string;
   exceptionAttachmentUrl?: string;
   scannedProposalUrl?: string;
+  scannedQualityMinutesUrl?: string;
   scannedMinutesUrl?: string;
   councilNote?: string;
   nominations: EmulationNominationDto[];
@@ -382,6 +384,7 @@ export interface DepartmentAppraisalItemDto {
   exceptionExplanationText?: string;
   exceptionAttachmentUrl?: string;
   scannedProposalUrl?: string;
+  scannedQualityMinutesUrl?: string;
   scannedMinutesUrl?: string;
   councilReview?: CouncilReviewResponseDto;
   nominations: EmulationNominationDto[];
@@ -632,4 +635,23 @@ export interface AdvancedAwardCheckResultDto {
   eligibleCstdToanQuoc: boolean;
   cstdToanQuocReason?: string;
   seniorityResult?: SeniorityCalculationResultDto;
+}
+
+export type CvFormType = "VIEN_CHUC" | "NGUOI_LAO_DONG";
+
+export interface PersonalCvDto {
+  id?: string;
+  evaluationId?: string;
+  userId?: string;
+  academicYear?: string;
+  cvType: CvFormType;
+  currentPosition?: string;
+  currentAcademicRank?: string;
+  currentDegree?: string;
+  salaryGrade?: string;
+  familyCircumstance?: string;
+  healthStatus?: string;
+  assetsAndIncome?: string;
+  foreignRelations?: string;
+  updatedAt?: string;
 }

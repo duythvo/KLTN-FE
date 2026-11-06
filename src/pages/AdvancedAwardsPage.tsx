@@ -12,6 +12,7 @@ import {
   Trash2,
   Download,
   Flame,
+  Building2,
 } from "lucide-react";
 import { evaluationApi } from "@/features/evaluation/api";
 import type {
@@ -44,7 +45,7 @@ export default function AdvancedAwardsPage() {
   const [academicYear, setAcademicYear] = useState<string>("2026-2027");
   const [loading, setLoading] = useState(false);
   const [seeding, setSeeding] = useState(false);
-  const [activeTab, setActiveTab] = useState<"awards" | "seniority">("awards");
+  const [activeTab, setActiveTab] = useState<"awards" | "seniority" | "collective">("awards");
 
   const [awardResult, setAwardResult] = useState<AdvancedAwardCheckResultDto | null>(null);
   const [servicePeriods, setServicePeriods] = useState<ServicePeriodDto[]>([]);
@@ -148,12 +149,30 @@ export default function AdvancedAwardsPage() {
     }
   };
 
-  // Fake download template word
+  const TEMPLATE_FILE_MAP: Record<string, string> = {
+    "Mẫu 07": "/templates/7 Bao cao thanh tich danh hieu CSTDBCT.docx",
+    "Mẫu 08": "/templates/8 Bao cao thanh tich danh hieu CSTD toan quoc.docx",
+    "Mẫu 09": "/templates/9 Bao cao thanh tich bang khen BCT_ca nhan.docx",
+    "Mẫu 10": "/templates/10 Bao cao thanh tich_BK BCT_tap the.docx",
+    "Mẫu 11": "/templates/11 Bao cao thanh tich_Bang khen Thu tuongChinhphu_ca nhan.docx",
+    "Mẫu 12": "/templates/12 Bao cao thanh tich_Bang khen Thu tuongChinhPhu_tap the.docx",
+    "Mẫu 13": "/templates/13 Ban tom tat thanh tich Ky niem chuong VSN PT nganh CT.docx",
+    "Mẫu 15": "/templates/15 Ban tom tat thanh tich Ky niem chuong VSN Giao duc.docx",
+    "Mẫu 04": "/templates/4 Bao cao thanh tich_tap the Lao Dong Tien tien.docx",
+    "Mẫu 05": "/templates/5 Bao cao thanh tich_tap the Lao Dong Xuat sac.docx",
+    "Mẫu 06": "/templates/6 Bao cao thanh tich danh hieu CSTD Co So.docx",
+  };
+
+  // Real download template word
   const handleDownloadTemplate = (templateName: string, fileName: string) => {
-    toast.info(`Đang tạo và tải biểu mẫu ${templateName} cho cán bộ...`);
-    setTimeout(() => {
-      toast.success(`Đã xuất thành công biểu mẫu: ${fileName}`);
-    }, 1200);
+    const fileUrl = TEMPLATE_FILE_MAP[templateName] || `/templates/${fileName}`;
+    const link = document.createElement("a");
+    link.href = fileUrl;
+    link.setAttribute("download", fileName);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast.success(`Đã tải về máy tính biểu mẫu: ${fileName}`);
   };
 
   const seniority = awardResult?.seniorityResult;
@@ -276,6 +295,20 @@ export default function AdvancedAwardsPage() {
               {seniority.roundedYears} năm
             </Badge>
           )}
+        </Button>
+
+        <Button
+          variant={activeTab === "collective" ? "default" : "outline"}
+          size="sm"
+          onClick={() => setActiveTab("collective")}
+          className={`gap-1.5 font-semibold ${
+            activeTab === "collective"
+              ? "bg-[#21409A] hover:bg-[#1a3478] text-white"
+              : "text-slate-600 border-slate-200"
+          }`}
+        >
+          <Building2 className="h-4 w-4" />
+          Danh hiệu Cấp cao Tập thể (Mẫu 10, 12)
         </Button>
       </div>
 
@@ -889,6 +922,221 @@ export default function AdvancedAwardsPage() {
                 </tbody>
               </table>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: COLLECTIVE ADVANCED AWARDS EVALUATION (TẬP THỂ) */}
+      {activeTab === "collective" && (
+        <div className="space-y-6">
+          <div className="p-4 bg-gradient-to-r from-blue-50/60 to-indigo-50/40 border border-blue-200 rounded-xl flex items-start justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <Building2 className="h-5 w-5 text-[#21409A]" />
+                <h2 className="text-base font-bold text-slate-800">
+                  Thẩm Định Danh Hiệu Khen Thưởng Cấp Cao Cho Tập Thể Đơn Vị (Khoa / Phòng / Trường)
+                </h2>
+              </div>
+              <p className="text-xs text-slate-600 mt-1 max-w-3xl leading-relaxed">
+                Áp dụng quy chuẩn theo Điều 74 &amp; 75 Luật Thi đua, Khen thưởng 2022 và Công văn 882/ĐHCN-TCHC.
+                Hội đồng Thi đua - Khen thưởng Trường thẩm định chuỗi thành tích liên tục của tập thể trước khi trình Bộ Công Thương và Ban Thi đua - Khen thưởng Trung ương.
+              </p>
+            </div>
+            <Badge className="bg-[#21409A] text-white shrink-0">Hội Đồng Cấp Trường</Badge>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {/* 1. Bằng khen Bộ trưởng Bộ Công Thương cho Tập thể (Mẫu 10) */}
+            <Card className="border border-slate-200 shadow-2xs hover:shadow-xs transition-shadow">
+              <CardContent className="p-5 space-y-4">
+                <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
+                  <div>
+                    <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                      MẪU 10 - TẬP THỂ
+                    </span>
+                    <h3 className="font-bold text-slate-800 text-sm mt-1.5 flex items-center gap-1.5">
+                      <Award className="h-4 w-4 text-amber-600" />
+                      Bằng khen Bộ trưởng Bộ Công Thương (Tập thể)
+                    </h3>
+                  </div>
+                  <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 font-semibold text-xs">
+                    ĐỦ ĐIỀU KIỆN XÉT
+                  </Badge>
+                </div>
+
+                <div className="space-y-2 text-xs text-slate-600">
+                  <div className="flex items-start gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <span><strong>02 năm liên tục</strong> đạt danh hiệu Tập thể Lao động xuất sắc (Năm 2025-2026 và 2026-2027).</span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <span>Hoàn thành 100% kế hoạch đào tạo, NCKH và hợp tác doanh nghiệp của đơn vị.</span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <span>Nội bộ đoàn kết, không có cá nhân nào trong đơn vị bị kỷ luật từ mức Khiển trách trở lên.</span>
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+                  <span className="text-[11px] text-slate-500 italic">Căn cứ Khoản 1 Điều 74 Luật TĐKT</span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleDownloadTemplate("Mẫu 10", "10_Bao_cao_thanh_tich_BK_BCT_tap_the.docx")}
+                    className="text-xs h-8 gap-1.5 text-amber-800 border-amber-300 hover:bg-amber-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Tải Mẫu 10 (Word)
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* 2. Bằng khen Thủ tướng Chính phủ cho Tập thể (Mẫu 12) */}
+            <Card className="border border-slate-200 shadow-2xs hover:shadow-xs transition-shadow">
+              <CardContent className="p-5 space-y-4">
+                <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
+                  <div>
+                    <span className="text-[10px] font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded border border-red-200">
+                      MẪU 12 - TẬP THỂ
+                    </span>
+                    <h3 className="font-bold text-slate-800 text-sm mt-1.5 flex items-center gap-1.5">
+                      <Award className="h-4 w-4 text-red-600" />
+                      Bằng khen Thủ tướng Chính phủ (Tập thể)
+                    </h3>
+                  </div>
+                  <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-300 font-semibold text-xs">
+                    CHỜ ĐỐI SOÁT 5 NĂM
+                  </Badge>
+                </div>
+
+                <div className="space-y-2 text-xs text-slate-600">
+                  <div className="flex items-start gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <span>Đã từng được tặng Bằng khen của Bộ Công Thương hoặc Bằng khen cấp Tỉnh.</span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <span><strong>05 năm tiếp theo liên tục</strong> được công nhận danh hiệu Tập thể Lao động xuất sắc.</span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <span>Có thành tích xuất sắc trong công tác nghiên cứu, chuyển giao công nghệ và kiểm định quốc tế (AUN-QA / ABET).</span>
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+                  <span className="text-[11px] text-slate-500 italic">Căn cứ Điều 73 Luật TĐKT</span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleDownloadTemplate("Mẫu 12", "12_Bao_cao_thanh_tich_Bang_khen_Thu_tuong_tap_the.docx")}
+                    className="text-xs h-8 gap-1.5 text-red-800 border-red-300 hover:bg-red-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Tải Mẫu 12 (Word)
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* 3. Cờ thi đua của Bộ Công Thương (Tập thể dẫn đầu khối) */}
+            <Card className="border border-slate-200 shadow-2xs hover:shadow-xs transition-shadow">
+              <CardContent className="p-5 space-y-4">
+                <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
+                  <div>
+                    <span className="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200">
+                      CỜ THI ĐUA - BỘ CÔNG THƯƠNG
+                    </span>
+                    <h3 className="font-bold text-slate-800 text-sm mt-1.5 flex items-center gap-1.5">
+                      <Sparkles className="h-4 w-4 text-purple-600" />
+                      Cờ Thi Đua Của Bộ Công Thương
+                    </h3>
+                  </div>
+                  <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-300 font-semibold text-xs">
+                    KHỐI BÌNH BẦU
+                  </Badge>
+                </div>
+
+                <div className="space-y-2 text-xs text-slate-600">
+                  <div className="flex items-start gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <span>Hoàn thành vượt mức các chỉ tiêu thi đua và nhiệm vụ được giao trong năm học.</span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <span>Là tập thể tiêu biểu xuất sắc dẫn đầu khối thi đua các Khoa đào tạo của Nhà trường.</span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <span>Có nhân tố mới, mô hình mới để các tập thể khác trong toàn trường học tập.</span>
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+                  <span className="text-[11px] text-slate-500 italic">Căn cứ Điều 26 Luật TĐKT</span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleDownloadTemplate("Mẫu 05", "05_Bao_cao_thanh_tich_tap_the_Lao_Dong_Xuat_Sac.docx")}
+                    className="text-xs h-8 gap-1.5 text-purple-800 border-purple-300 hover:bg-purple-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Tải Hồ Sơ Cờ Thi Đua (Word)
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* 4. Tập thể Lao động Xuất sắc (Cấp Bộ / Trường công nhận) */}
+            <Card className="border border-slate-200 shadow-2xs hover:shadow-xs transition-shadow">
+              <CardContent className="p-5 space-y-4">
+                <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
+                  <div>
+                    <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                      MẪU 05 - TẬP THỂ
+                    </span>
+                    <h3 className="font-bold text-slate-800 text-sm mt-1.5 flex items-center gap-1.5">
+                      <Award className="h-4 w-4 text-blue-600" />
+                      Tập thể Lao động Xuất sắc
+                    </h3>
+                  </div>
+                  <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 font-semibold text-xs">
+                    DANH HIỆU NỀN TẢNG
+                  </Badge>
+                </div>
+
+                <div className="space-y-2 text-xs text-slate-600">
+                  <div className="flex items-start gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <span>100% cán bộ, viên chức trong tập thể hoàn thành nhiệm vụ được giao.</span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <span>Có từ 70% trở lên đạt danh hiệu Lao động tiên tiến.</span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <span>Có ít nhất 01 cá nhân đạt danh hiệu Chiến sĩ thi đua cơ sở.</span>
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+                  <span className="text-[11px] text-slate-500 italic">Căn cứ Điều 27 Luật TĐKT &amp; CV 882</span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleDownloadTemplate("Mẫu 05", "05_Bao_cao_thanh_tich_tap_the_Lao_Dong_Xuat_Sac.docx")}
+                    className="text-xs h-8 gap-1.5 text-blue-800 border-blue-300 hover:bg-blue-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Tải Mẫu 05 (Word)
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
           </div>
         </div>
       )}

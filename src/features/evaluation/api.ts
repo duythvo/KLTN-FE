@@ -31,6 +31,7 @@ import type {
   HistoricalAwardDto,
   SeniorityCalculationResultDto,
   AdvancedAwardCheckResultDto,
+  PersonalCvDto,
 } from "@/services/evaluation.types";
 
 export interface ApiResponse<T> {
@@ -518,6 +519,23 @@ export const evaluationApi = {
     const params = academicYear ? `?academicYear=${academicYear}` : "";
     const res = await apiClient.post<ApiResponse<AdvancedAwardCheckResultDto>>(
       `/api/ees/v1/advanced-awards/${userId}/seed${params}`
+    );
+    return res.data.result;
+  },
+
+  // Personal CV Supplementary
+  getPersonalCv: async (academicYear?: string): Promise<PersonalCvDto> => {
+    const params = academicYear ? `?academicYear=${academicYear}` : "";
+    const res = await apiClient.get<ApiResponse<PersonalCvDto>>(
+      `/api/ees/v1/personal-cv${params}`
+    );
+    return res.data.result;
+  },
+
+  savePersonalCv: async (data: PersonalCvDto): Promise<PersonalCvDto> => {
+    const res = await apiClient.post<ApiResponse<PersonalCvDto>>(
+      "/api/ees/v1/personal-cv",
+      data
     );
     return res.data.result;
   },

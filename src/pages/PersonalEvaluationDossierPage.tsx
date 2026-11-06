@@ -8,7 +8,9 @@ import {
   Award,
   Info,
   AlertTriangle,
+  Download,
 } from "lucide-react";
+import { exportDocxWithData } from "@/lib/docxExportHelper";
 import { evaluationApi } from "@/features/evaluation/api";
 import type {
   PeriodResponseDto,
@@ -257,6 +259,74 @@ export default function PersonalEvaluationDossierPage() {
       }
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleExportFilledDocx = async () => {
+    try {
+      const isNld =
+        formType === "MAU_02_NGUOI_LAO_DONG" || formType === "MAU_06_NGUOI_LAO_DONG";
+      const templatePath = isNld
+        ? "/templates/02.MauNguoiLaodong_template.docx"
+        : "/templates/01.MauVienChuc_template.docx";
+
+      const ratingLabelMap: Record<string, string> = {
+        HOAN_THANH_XUAT_SAC_NHIEM_VU: "Hoàn thành xuất sắc nhiệm vụ",
+        HOAN_THANH_TOT_NHIEM_VU: "Hoàn thành tốt nhiệm vụ",
+        HOAN_THANH_NHIEM_VU: "Hoàn thành nhiệm vụ",
+        KHONG_HOAN_THANH_NHIEM_VU: "Không hoàn thành nhiệm vụ",
+      };
+
+      const selfRatingLabel = selfRating ? (ratingLabelMap[selfRating] || selfRating) : "Hoàn thành tốt nhiệm vụ";
+
+      const combinedStrengths = [
+        strengths ? `1. Ưu điểm nổi bật:\n${strengths}` : "",
+        weaknesses ? `2. Tồn tại, hạn chế:\n${weaknesses}` : "",
+        remedies ? `3. Phương hướng khắc phục:\n${remedies}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+
+      const now = new Date(dossier?.submittedAt || Date.now());
+      const signDay = String(now.getDate()).padStart(2, "0");
+      const signMonth = String(now.getMonth() + 1).padStart(2, "0");
+      const signYear = String(now.getFullYear());
+
+      const isManager = Boolean(dossier?.isManager);
+      const positionLabel = isNld
+        ? "Nhân viên / Người lao động"
+        : isManager
+        ? "Cán bộ quản lý / Trưởng đơn vị"
+        : "Giảng viên";
+
+      const dataToMerge: Record<string, unknown> = {
+        academicYear: selectedPeriod?.academicYear || "2026-2027",
+        fullName: (dossier?.fullName || "TS. Lê Quản Trị Khoa").toUpperCase(),
+        position: positionLabel,
+        departmentName: dossier?.departmentName || "Khoa Công nghệ Thông tin",
+        politicalIdeology: politicalIdeology || "Chấp hành tốt đường lối của Đảng, chính sách pháp luật của Nhà nước.",
+        ethicsLifestyle: ethicsLifestyle || "Giữ gìn phẩm chất đạo đức nhà giáo, lối sống lành mạnh, trung thực.",
+        workStyle: workStyle || "Có tinh thần trách nhiệm, tác phong làm việc khoa học, đúng giờ.",
+        disciplineSense: disciplineSense || "Chấp hành tốt kỷ luật lao động và nội quy quy chế của Nhà trường.",
+        taskPerformance: taskPerformance || "Hoàn thành đầy đủ khối lượng giảng dạy và chỉ tiêu nghiên cứu khoa học được giao.",
+        serviceAttitude: serviceAttitude || "Tận tình, chu đáo, đúng chuẩn mực văn hóa ứng xử sư phạm.",
+        unitOperationResult: isManager ? (unitOperationResult || "Đơn vị hoàn thành kế hoạch năm.") : "Không áp dụng (Không giữ chức vụ quản lý)",
+        leadershipCapacity: isManager ? (leadershipCapacity || "Lãnh đạo, điều hành đơn vị đạt chỉ tiêu.") : "Không áp dụng (Không giữ chức vụ quản lý)",
+        solidarityCapacity: isManager ? (solidarityCapacity || "Đoàn kết nội bộ vững mạnh.") : "Không áp dụng (Không giữ chức vụ quản lý)",
+        strengthsWeaknessesRemedies: combinedStrengths || "Hoàn thành tốt mọi nhiệm vụ được giao.",
+        selfRating: selfRatingLabel,
+        signDay,
+        signMonth,
+        signYear,
+      };
+
+      const outPrefix = isNld ? "02_Phieu_danh_gia_NLD" : "01_Phieu_danh_gia_VC";
+      const outFileName = `${outPrefix}_${dossier?.personalId || "can_bo"}.docx`;
+
+      await exportDocxWithData(templatePath, dataToMerge, outFileName);
+      toast.success(`Đã xuất file Word ${isNld ? "Mẫu 02" : "Mẫu 01"} điền sẵn dữ liệu sạch đẹp thành công!`);
+    } catch (err) {
+      toast.error("Không thể xuất file Word: " + (err instanceof Error ? err.message : "Lỗi"));
     }
   };
 
@@ -764,6 +834,36 @@ export default function PersonalEvaluationDossierPage() {
               </CardContent>
             </Card>
           )}
+
+          {/* Document Export Buttons */}
+          <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs">
+            <div className="flex items-center gap-2 text-xs text-slate-700">
+              <Download className="h-4 w-4 text-[#21409A]" />
+              <span className="font-semibold">Xuất hồ sơ đánh giá cá nhân (Microsoft Word):</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <a
+                href={
+                  formType === "MAU_02_NGUOI_LAO_DONG"
+                    ? "/templates/02.MauNguoiLaodong.docx"
+                    : "/templates/01.MauVienChuc.docx"
+                }
+                download
+                className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg inline-flex items-center gap-1.5 transition-colors shadow-2xs"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Tải Biểu Mẫu Gốc (Word Trắng)
+              </a>
+              <Button
+                type="button"
+                onClick={handleExportFilledDocx}
+                className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs px-3 py-1.5 h-auto rounded-lg flex items-center gap-1.5 shadow-2xs font-semibold"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Xuất Mẫu {formType === "MAU_02_NGUOI_LAO_DONG" ? "02" : "01"} Điền Sẵn Dữ Liệu (Word)
+              </Button>
+            </div>
+          </div>
 
           {/* Action Buttons */}
           {!isReadOnly && (

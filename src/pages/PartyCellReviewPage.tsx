@@ -22,10 +22,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 
+const PARTY_CELLS = [
+  { id: "pc-cntt-001", name: "Chi bộ 1 - Khoa CNTT" },
+  { id: "pc-tchc-002", name: "Chi bộ 2 - Khối Phòng ban Quản lý" },
+  { id: "pc-qtkd-003", name: "Chi bộ 3 - Khoa Quản trị kinh doanh" },
+];
+
 export default function PartyCellReviewPage() {
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>("");
-  const [partyCellId, setPartyCellId] = useState<string>("CHI_BO_1");
+  const [partyCellId, setPartyCellId] = useState<string>("pc-cntt-001");
   const [evaluations, setEvaluations] = useState<PersonalEvaluationResponseDto[]>([]);
   const [selectedEval, setSelectedEval] = useState<PersonalEvaluationResponseDto | null>(null);
   const [loading, setLoading] = useState(false);
@@ -159,12 +165,18 @@ export default function PartyCellReviewPage() {
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             <Label className="text-sm font-medium">Chi bộ:</Label>
-            <Input
-              value={partyCellId}
-              onChange={(e) => setPartyCellId(e.target.value)}
-              className="w-[140px] h-9"
-              placeholder="CHI_BO_1"
-            />
+            <Select value={partyCellId} onValueChange={setPartyCellId}>
+              <SelectTrigger className="w-[210px] h-9">
+                <SelectValue placeholder="Chọn Chi bộ..." />
+              </SelectTrigger>
+              <SelectContent>
+                {PARTY_CELLS.map((cell) => (
+                  <SelectItem key={cell.id} value={cell.id}>
+                    {cell.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="flex items-center gap-2">
@@ -205,8 +217,13 @@ export default function PartyCellReviewPage() {
             </CardHeader>
             <CardContent className="p-0">
               {evaluations.length === 0 ? (
-                <div className="p-6 text-center text-sm text-muted-foreground">
-                  {loading ? "Đang tải dữ liệu..." : "Không có cán bộ quản lý nào cần nhận xét trong đợt này."}
+                <div className="p-6 text-center text-sm text-muted-foreground space-y-1.5">
+                  <p className="font-medium text-slate-700">
+                    {loading ? "Đang tải dữ liệu..." : "Chưa có hồ sơ của cán bộ quản lý nào cần nhận xét."}
+                  </p>
+                  <p className="text-xs text-slate-400">
+                    (Cán bộ quản lý là Đảng viên như Trưởng khoa qtv_khoa cần nộp hồ sơ tự đánh giá Mẫu 01 trước để chuyển sang Chi bộ nhận xét).
+                  </p>
                 </div>
               ) : (
                 <div className="divide-y max-h-[600px] overflow-y-auto">

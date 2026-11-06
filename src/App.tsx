@@ -41,6 +41,7 @@ const EvaluationPeriodsPage          = lazy(() => import("@/pages/EvaluationPeri
 const MonthlyRatingsImportPage       = lazy(() => import("@/pages/MonthlyRatingsImportPage"));
 const MyEligibilityPage              = lazy(() => import("@/pages/MyEligibilityPage"));
 const PersonalEvaluationDossierPage  = lazy(() => import("@/pages/PersonalEvaluationDossierPage"));
+const CvSupplementPage              = lazy(() => import("@/pages/CvSupplementPage"));
 const ProxyEvaluationPage            = lazy(() => import("@/pages/ProxyEvaluationPage"));
 const PartyCellReviewPage            = lazy(() => import("@/pages/PartyCellReviewPage"));
 const UnitStaffEvaluationsPage      = lazy(() => import("@/pages/UnitStaffEvaluationsPage"));
@@ -146,6 +147,7 @@ function App() {
               {/* Staff evaluation pages */}
               <Route path="/evaluation/my-eligibility" element={<MyEligibilityPage />} />
               <Route path="/evaluation/my-dossier" element={<PersonalEvaluationDossierPage />} />
+              <Route path="/evaluation/cv-supplement" element={<CvSupplementPage />} />
 
               {/* Unit level evaluation pages */}
               <Route

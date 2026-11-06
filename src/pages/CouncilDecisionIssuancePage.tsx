@@ -46,6 +46,27 @@ import {
 } from "@/components/ui/table";
 import { toast } from "sonner";
 
+function formatAwardTitle(title?: string) {
+  if (!title) return "—";
+  switch (title.toUpperCase()) {
+    case "TITLE_LDTT_CN":
+      return "Lao động tiên tiến (Cá nhân)";
+    case "TITLE_CSTDCS":
+    case "TITLE_CSTĐCS":
+      return "Chiến sĩ thi đua cơ sở";
+    case "TITLE_LDTT_TT":
+      return "Tập thể Lao động tiên tiến";
+    case "TITLE_LDXS_TT":
+      return "Tập thể Lao động xuất sắc";
+    case "TITLE_BK_BCT_TT":
+      return "Bằng khen Bộ Công Thương (Tập thể)";
+    case "TITLE_BK_TTCP_TT":
+      return "Bằng khen Thủ tướng Chính phủ (Tập thể)";
+    default:
+      return title;
+  }
+}
+
 export default function CouncilDecisionIssuancePage() {
   const navigate = useNavigate();
 
@@ -571,7 +592,7 @@ export default function CouncilDecisionIssuancePage() {
                                     : "bg-blue-50 text-blue-800 border-blue-200"
                                 }`}
                               >
-                                {n.awardTitle}
+                                {formatAwardTitle(n.awardTitle)}
                               </Badge>
                             </TableCell>
                             <TableCell className="text-slate-600 max-w-[250px] truncate" title={n.note}>

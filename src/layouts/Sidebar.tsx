@@ -572,6 +572,13 @@ export function Sidebar({
           isMatch: (p: string) => p === "/evaluation/my-dossier",
         },
         {
+          label: "Bổ sung lý lịch (Mẫu 09/10)",
+          to: "/evaluation/cv-supplement",
+          icon: UserCheck,
+          show: isStaffUser || isSuperUser,
+          isMatch: (p: string) => p === "/evaluation/cv-supplement",
+        },
+        {
           label: "Điều kiện thi đua của tôi",
           to: "/evaluation/my-eligibility",
           icon: Award,

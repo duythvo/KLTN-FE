@@ -62,7 +62,7 @@ function formatAnnualRating(rating?: string) {
     case "KHONG_HOAN_THANH_NHIEM_VU":
       return "Không hoàn thành nhiệm vụ";
     default:
-      return "Chưa có xếp loại năm";
+      return "Chưa có xếp loại năm (chờ đánh giá)";
   }
 }
 
