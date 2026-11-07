@@ -83,10 +83,35 @@ export function atPath(doc: XMLDocument, path: number[]): Element {
   return el;
 }
 
-/** Offsets use UTF-16, like RegExp.index and DOM text offsets. Never merge runs. */
+/** Offsets use UTF-16, like RegExp.index and DOM text offsets.
+ * Preserves typography <w:rPr> by cleanly splitting runs into independent token runs.
+ */
 export function replaceRange(segments: TextSegment[], from: number, to: number, value: string): void {
   const length = segments.at(-1)?.end ?? 0;
   if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < from || to > length) throw new Error("Khoảng thay thế OpenXML không hợp lệ.");
+
+  const doc = segments[0]?.element.ownerDocument;
+  if (!doc) throw new Error("Không có node văn bản tại vị trí chèn.");
+
+  const getParentRun = (el: Element): Element | null => {
+    let p: Element | null = el.parentElement;
+    while (p && !isW(p, "r")) p = p.parentElement;
+    return p;
+  };
+
+  const createFormattedRun = (sourceRun: Element | null, textVal: string): Element => {
+    const newRun = doc.createElementNS(W, "w:r");
+    if (sourceRun && isW(sourceRun, "r")) {
+      const rPr = child(sourceRun, "rPr");
+      if (rPr) newRun.appendChild(rPr.cloneNode(true));
+    }
+    const t = doc.createElementNS(W, "w:t");
+    t.textContent = textVal;
+    t.setAttributeNS(XML, "xml:space", "preserve");
+    newRun.appendChild(t);
+    return newRun;
+  };
+
   if (from === to) {
     const seg = segments.find(s => s.kind === "text" && s.start <= from && s.end >= from);
     if (!seg) {
@@ -98,27 +123,54 @@ export function replaceRange(segments: TextSegment[], from: number, to: number, 
       boundary.element.parentNode!.insertBefore(text, boundary.start === from ? boundary.element : boundary.element.nextSibling);
       return;
     }
-    seg.element.textContent = seg.text.slice(0, from - seg.start) + value + seg.text.slice(from - seg.start);
-    seg.element.setAttributeNS(XML, "xml:space", "preserve");
+
+    const parentRun = getParentRun(seg.element);
+    const prefix = seg.text.slice(0, from - seg.start);
+    const suffix = seg.text.slice(from - seg.start);
+
+    if (parentRun && parentRun.parentNode) {
+      seg.element.textContent = prefix;
+      seg.element.setAttributeNS(XML, "xml:space", "preserve");
+      const tokenRun = createFormattedRun(parentRun, value);
+      const suffixRun = createFormattedRun(parentRun, suffix);
+      parentRun.parentNode.insertBefore(suffixRun, parentRun.nextSibling);
+      parentRun.parentNode.insertBefore(tokenRun, suffixRun);
+    } else {
+      seg.element.textContent = prefix + value + suffix;
+      seg.element.setAttributeNS(XML, "xml:space", "preserve");
+    }
     return;
   }
+
   const affected = segments.filter(s => s.end > from && s.start < to);
   const first = affected[0];
   if (!first) throw new Error("Không tìm thấy đoạn cần thay thế.");
-  let target = first.element;
-  if (first.kind !== "text") {
-    target = first.element.ownerDocument.createElementNS(W, "w:t");
-    first.element.parentNode?.insertBefore(target, first.element);
+
+  const parentRun = getParentRun(first.element);
+  const prefix = first.text.slice(0, Math.max(0, from - first.start));
+  const last = affected[affected.length - 1];
+  const suffix = last.kind === "text" ? last.text.slice(Math.min(last.text.length, to - last.start)) : "";
+
+  first.element.textContent = prefix;
+  first.element.setAttributeNS(XML, "xml:space", "preserve");
+
+  if (parentRun && parentRun.parentNode) {
+    const tokenRun = createFormattedRun(parentRun, value);
+    let nextAnchor: Node | null = parentRun.nextSibling;
+    if (suffix.length > 0) {
+      const suffixRun = createFormattedRun(getParentRun(last.element) ?? parentRun, suffix);
+      parentRun.parentNode.insertBefore(suffixRun, nextAnchor);
+      nextAnchor = suffixRun;
+    }
+    parentRun.parentNode.insertBefore(tokenRun, nextAnchor);
+  } else {
+    first.element.textContent = prefix + value + suffix;
   }
-  for (const seg of affected) {
-    const prefix = seg.text.slice(0, Math.max(0, from - seg.start));
-    const suffix = seg.text.slice(Math.min(seg.text.length, to - seg.start));
-    if (seg === first) target.textContent = prefix + value + (seg.kind === "text" ? suffix : "");
-    else if (seg.kind === "text") seg.element.textContent = prefix + suffix;
-    if (seg.kind === "text") seg.element.setAttributeNS(XML, "xml:space", "preserve");
-    else seg.element.remove();
+
+  for (let i = 1; i < affected.length; i++) {
+    const seg = affected[i];
+    seg.element.remove();
   }
-  target.setAttributeNS(XML, "xml:space", "preserve");
 }
 
 export function insertInEmptyParagraph(p: Element, value: string): void {
@@ -129,6 +181,47 @@ export function insertInEmptyParagraph(p: Element, value: string): void {
   text.textContent = value;
   run.appendChild(text);
   p.appendChild(run);
+}
+
+export function isTableParagraph(p: Element): boolean {
+  for (let parent = p.parentElement; parent; parent = parent.parentElement) {
+    if (parent.namespaceURI === W && parent.localName === "tc") return true;
+  }
+  return false;
+}
+
+export function detectSignatureAlignment(anchor: Element): "left" | "center" | "right" {
+  if (isTableParagraph(anchor)) return "center";
+  const pPr = child(anchor, "pPr");
+  const jc = attr(child(pPr, "jc"), "val");
+  if (jc === "right") return "right";
+
+  const ind = child(pPr, "ind");
+  const left = Number(attr(ind, "left") || attr(ind, "w:left") || 0);
+  const firstLine = Number(attr(ind, "firstLine") || attr(ind, "w:firstLine") || 0);
+  if (left >= 2880 || firstLine >= 2880) return "right";
+
+  const text = paragraphText(anchor).text;
+  const leading = text.match(/^[\s\u00A0\t]+/)?.[0] || "";
+  if (leading.length >= 15 || leading.includes("\t")) return "right";
+
+  let prev = anchor.previousElementSibling;
+  for (let i = 0; i < 3 && prev; i++) {
+    if (isW(prev, "p")) {
+      const prevText = paragraphText(prev).text;
+      const prevLeading = prevText.match(/^[\s\u00A0\t]+/)?.[0] || "";
+      const prevJc = attr(child(child(prev, "pPr"), "jc"), "val");
+      const prevInd = child(child(prev, "pPr"), "ind");
+      const prevLeft = Number(attr(prevInd, "left") || attr(prevInd, "w:left") || 0);
+      if (prevJc === "right" || prevLeft >= 2880 || prevLeading.length >= 15 || prevLeading.includes("\t")) {
+        return "right";
+      }
+    }
+    prev = prev.previousElementSibling;
+  }
+
+  if (jc === "center") return "center";
+  return "center";
 }
 
 export async function loadDocx(input: DocxInput): Promise<LoadedDocx> {

@@ -12,9 +12,14 @@ const badgeSelector = "[data-field-id]";
 function renderedText(p: HTMLElement): string {
   let value = "";
   const walk = (node: Node) => {
-    if (node.nodeType === 3) value += (node.textContent ?? "").replaceAll("\u2003", "\t");
-    else if (node.nodeType === 1 && (node as Element).tagName === "BR") value += "\n";
-    else for (const child of Array.from(node.childNodes)) walk(child);
+    if (node.nodeType === 3) {
+      value += (node.textContent ?? "").replaceAll("\u2003", "\t").replaceAll("\u00A0", " ");
+    } else if (node.nodeType === 1) {
+      const el = node as Element;
+      if (el.tagName === "BR") value += "\n";
+      else if (el.tagName === "svg" || el.tagName === "SVG") return;
+      else for (const child of Array.from(node.childNodes)) walk(child);
+    }
   };
   walk(p); return value;
 }
@@ -26,7 +31,14 @@ export function identifyParagraphs(container: HTMLElement, identities: Map<strin
     const source = identities.get(bookmark.id);
     const p = bookmark.closest("p");
     if (!source || !p || p.dataset.xmlKey) continue;
-    if (renderedText(p) !== source.text) { p.dataset.mappingUnavailable = "true"; continue; }
+    const rText = renderedText(p);
+    const sText = source.text;
+    const rNorm = rText.replaceAll("\u00A0", " ").trim();
+    const sNorm = sText.replaceAll("\u00A0", " ").trim();
+    if (rText !== sText && rNorm !== sNorm) {
+      p.dataset.mappingUnavailable = "true";
+      continue;
+    }
     p.dataset.xmlKey = paragraphKey(source.part, source.path);
     p.contentEditable = "true";
     p.spellcheck = false;
@@ -90,17 +102,38 @@ export function decorateParagraphs(mapped: MappedParagraph[], fields: FieldCandi
       const range=entry.element.ownerDocument.createRange();range.setStart(...start);range.setEnd(...end);range.deleteContents();
       if (edit.occurrence && !["tableStart","tableEnd"].includes(edit.occurrence.binding.markerKind??"")) range.insertNode(badge(entry.element.ownerDocument, edit.occurrence, handlers));
     }
-    const ownSlot=occurrences.find(o=>o.binding.slot&&!o.binding.placement);if(ownSlot)slotFrame(entry.element,ownSlot.binding);
+    const rightSide = isRightSide(entry.element, entry.text);
+    const ownSlot=occurrences.find(o=>o.binding.slot&&!o.binding.placement);
+    if(ownSlot) slotFrame(entry.element,ownSlot.binding,ownSlot.field.signature?.align,rightSide);
     for (const occurrence of occurrences.filter(o=>o.binding.placement==="afterParagraph")) {
       const p=entry.element.cloneNode(false) as HTMLElement;p.dataset.virtualSlot="true";
-      slotFrame(p,occurrence.binding);
+      slotFrame(p,occurrence.binding,occurrence.field.signature?.align,rightSide);
       p.append(badge(p.ownerDocument,occurrence,handlers));entry.element.after(p);
     }
   }
 }
-function slotFrame(p:HTMLElement,binding:FieldCandidate["bindings"][number]) {
+
+function isRightSide(element: HTMLElement, text: string): boolean {
+  if (element.closest("td, th")) return false;
+  if (element.style.textAlign === "right") return true;
+  const leading = text.match(/^[\s\u00A0\t]+/)?.[0] || "";
+  if (leading.length >= 15 || leading.includes("\t")) return true;
+  let prev = element.previousElementSibling as HTMLElement | null;
+  for (let i = 0; i < 3 && prev; i++) {
+    if (prev.style.textAlign === "right") return true;
+    const prevText = prev.textContent || "";
+    const prevLeading = prevText.match(/^[\s\u00A0\t]+/)?.[0] || "";
+    if (prevLeading.length >= 15 || prevLeading.includes("\t")) return true;
+    prev = prev.previousElementSibling as HTMLElement | null;
+  }
+  return false;
+}
+
+function slotFrame(p:HTMLElement,binding:FieldCandidate["bindings"][number],align?:"left"|"center"|"right",isRightFallback=false) {
   if(!binding.slot)return;
   p.dataset.signatureSlot="true";p.classList.add("kltn-signature-slot");
+  const effectiveAlign = align ?? (isRightFallback ? "right" : "center");
+  p.dataset.align = effectiveAlign;
   p.style.minHeight=`${binding.slot.heightPt}pt`;p.style.marginTop=`${binding.slot.beforePt}pt`;p.style.marginBottom=`${binding.slot.afterPt}pt`;
 }
 

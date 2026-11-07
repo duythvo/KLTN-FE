@@ -79,6 +79,12 @@ const decorations = `
 .kltn-remove{flex:none;border:0;background:transparent;color:inherit;padding:0 2px;margin-left:2px;cursor:pointer;opacity:0.6;font:inherit;font-size:13px;line-height:1}
 .kltn-remove:hover{opacity:1;color:#dc2626}
 .kltn-signature-slot{box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:1.5px dashed #10b981;background:#f0fdf4;border-radius:4px}
+.kltn-signature-slot[data-align=right]{margin-left:auto !important;width:50% !important;justify-content:center !important}
+.kltn-signature-slot[data-align=left]{margin-right:auto !important;width:50% !important;justify-content:center !important}
+td .kltn-signature-slot[data-align=right],
+th .kltn-signature-slot[data-align=right],
+td .kltn-signature-slot[data-align=left],
+th .kltn-signature-slot[data-align=left]{margin-left:0 !important;margin-right:0 !important;width:100% !important}
 .kltn-table-action-bar{display:flex;justify-content:flex-end;margin-bottom:4px}
 .kltn-scan-table-btn{display:inline-flex;align-items:center;gap:4px;background:#eff6ff;color:#21409A;border:1px solid #93c5fd;border-radius:4px;padding:3px 8px;font-size:11px;font-weight:600;cursor:pointer;transition:all .15s;box-shadow:0 1px 2px rgba(0,0,0,.05)}
 .kltn-scan-table-btn:hover{background:#21409A;color:#ffffff}

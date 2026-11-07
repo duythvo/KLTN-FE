@@ -127,9 +127,22 @@ export async function compileDocx(source: LoadedDocx, confirmedFields: FieldCand
     for (const { binding: b, value } of combined.sort((a, b) => b.binding.from - a.binding.from || b.binding.to - a.binding.to)) {
       const content = paragraphText(p);
       if (!content.segments.length && b.from === 0 && b.to === 0) insertInEmptyParagraph(p, value);
-      else replaceRange(content.segments, b.from, b.to, value);
+      else {
+        replaceRange(content.segments, b.from, b.to, value);
+        // Sau khi chèn biến, nếu trong đoạn có thẻ <w:tab/> đi kèm mốc leader="dot",
+        // hoặc các dải ký tự chấm thô '........' theo sau biến, tiến hành dọn sạch để không bị lem nhem
+        const trailingTabs = descendants(p, "tab");
+        for (const tab of trailingTabs) {
+          tab.remove();
+        }
+      }
     }
-    const slot=group.find(e=>e.binding.slot)?.binding.slot;if(slot)applySlotProperties(p,slot);
+    const slotEdit = group.find(e => e.binding.slot);
+    if (slotEdit?.binding.slot) {
+      const candidate = confirmedFields.find(c => c.id === slotEdit.fieldId || c.field.name === slotEdit.fieldId);
+      const align = candidate?.field.signature?.align ?? "center";
+      applySlotProperties(p, slotEdit.binding.slot, align);
+    }
     changedParts.add(part);
   }
   for (const part of changedParts) working.zip.file(part, new XMLSerializer().serializeToString(working.docs.get(part)!));

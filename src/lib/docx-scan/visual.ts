@@ -1,5 +1,5 @@
 import type { FieldCandidate, LoadedDocx, SourceBinding } from "./types";
-import { atPath, descendants, elementPath, isW, loadDocx, paragraphText, W } from "./xml";
+import { atPath, descendants, detectSignatureAlignment, elementPath, isW, loadDocx, paragraphText, W } from "./xml";
 import { FIELD_NAME, slug, uniqueName } from "./markers";
 import { inferType } from "./infer";
 
@@ -70,17 +70,54 @@ export function moveOccurrence(source: LoadedDocx, fields: FieldCandidate[], occ
   const old = candidate?.bindings[occurrence.bindingIndex];
   if (!candidate || !old) throw new Error("Biến đã thay đổi; vui lòng chọn lại.");
   if (candidate.field.type === "table") throw new Error("Biến bảng cần giữ các marker trong hàng mẫu. Chọn lại cấu trúc bảng thay vì kéo riêng một marker.");
-  const next = pointBinding(source, point);
-  const targetText = paragraphText(atPath(source.docs.get(point.part)!,point.paragraphPath)).text.replace(/\{\{[^{}]+\}\}/g, "").trim();
-  // An inline image moved into existing text must inherit that paragraph's alignment.
-  // Centering a former signature slot must not center an administrative heading too.
-  const preserveParagraph = ["image","signature"].includes(candidate.field.type) && targetText.length > 0 && !point.placement;
+
+  // VỚI CHỮ KÝ / ẢNH:
+  // Tuyệt đối không cho phép inline vào giữa dòng chữ!
+  // Luôn bắt buộc chuyển thành afterParagraph để sinh một đoạn văn chứa chữ ký độc lập nằm dưới dòng chữ.
+  const isSigOrImg = ["signature", "image"].includes(candidate.field.type);
+  let effectivePoint = { ...point };
+  let anchorForSig: Element | null = null;
+  if (isSigOrImg) {
+    let anchor = atPath(source.docs.get(point.part)!, point.paragraphPath);
+    // Nếu kéo thả vào dòng tiêu đề (ví dụ Tác giả), tự động kiểm tra dòng kế tiếp có phải (Ký và ghi rõ họ tên)
+    const isInstructionText = (t: string) => /k[ýy]|ghi_r[õo]|h[ọo]_t[êe]n|[đd][óo]ng_d[ấa]u/i.test(slug(t));
+    if (anchor.nextElementSibling && isW(anchor.nextElementSibling, "p")) {
+      const nextText = paragraphText(anchor.nextElementSibling).text;
+      if (isInstructionText(nextText)) {
+        anchor = anchor.nextElementSibling;
+      }
+    }
+    anchorForSig = anchor;
+    const targetText = paragraphText(anchor).text;
+    effectivePoint = {
+      ...point,
+      paragraphPath: elementPath(anchor),
+      offset: targetText.length,
+      placement: "afterParagraph"
+    };
+  }
+
+  const detectedAlign = anchorForSig ? detectSignatureAlignment(anchorForSig) : undefined;
+  const next = pointBinding(source, effectivePoint);
+  const targetText = paragraphText(atPath(source.docs.get(effectivePoint.part)!, effectivePoint.paragraphPath)).text.replace(/\{\{[^{}]+\}\}/g, "").trim();
+  const preserveParagraph = isSigOrImg && targetText.length > 0 && !effectivePoint.placement;
+
   for (const f of fields) for (const [index, b] of f.bindings.entries()) {
-    if (f.id === candidate.id && index === occurrence.bindingIndex || b.placement !== next.placement) continue;
+    // Khi đang di chuyển chính biến này (cùng fieldId và cùng bindingIndex), bỏ qua kiểm tra va chạm để không bị kẹt cứng!
+    if (f.id === candidate.id && index === occurrence.bindingIndex) continue;
+    if (b.placement !== next.placement) continue;
     if (paragraphKey(b.part, b.paragraphPath) === paragraphKey(next.part, next.paragraphPath)
       && (next.from > b.from && next.from < b.to || b.from === b.to && b.from === next.from))
       throw new Error("Vị trí thả đang thuộc một biến khác. Hãy thả cạnh biến hoặc sang đoạn/ô khác.");
   }
-  return fields.map(f => f.id === candidate.id ? { ...f, field: preserveParagraph ? {...f.field,signature:{...f.field.signature,align:undefined}} : f.field, requiresConfirmation: false, bindings: f.bindings.map((b, index) => index === occurrence.bindingIndex
-    ? { ...next, markerKind: b.markerKind, option: b.option, datePart: b.datePart } : b) } : f);
+
+  return fields.map(f => f.id === candidate.id ? {
+    ...f,
+    field: isSigOrImg && detectedAlign
+      ? { ...f.field, signature: { ...(f.field.signature ?? { widthPt: 90 }), align: detectedAlign } }
+      : (preserveParagraph ? { ...f.field, signature: { ...f.field.signature, align: undefined } } : f.field),
+    requiresConfirmation: false,
+    bindings: f.bindings.map((b, index) => index === occurrence.bindingIndex
+      ? { ...next, markerKind: b.markerKind, option: b.option, datePart: b.datePart, slot: isSigOrImg ? { heightPt: 40, beforePt: 4, afterPt: 4 } : b.slot } : b)
+  } : f);
 }
