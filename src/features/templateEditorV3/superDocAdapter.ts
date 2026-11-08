@@ -156,8 +156,9 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     await this.doc.images.setName({ imageId, name: key });
     if (floating) {
       ensure(await this.doc.images.convertToFloating({ imageId }), "Không chuyển được sang ảnh nổi");
-      // Keep the frame next to its paragraph instead of jumping to the page corner.
-      await this.doc.images.setPosition({ imageId, position: { hRelativeFrom: "column", vRelativeFrom: "paragraph", alignH: "left", marginOffset: { horizontal: 0, top: 0 } } });
+      // Keep the frame next to its paragraph instead of jumping to the page corner. Offset only: an alignment
+      // together with an offset is exported as <wp:align> + <wp:posOffset>, which Word refuses to open.
+      await this.doc.images.setPosition({ imageId, position: { hRelativeFrom: "column", vRelativeFrom: "paragraph", marginOffset: { horizontal: 0, top: 0 } } });
       if (wrap !== "Inline") await this.setImageWrap(imageId, wrap);
     }
   }

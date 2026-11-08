@@ -8,6 +8,7 @@ import { createServer } from "vite";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { assertOpensInWord } from "../acceptance/wordCheck.mjs";
 
 const FIX = "tests/v3-fixtures";
 const OUT = `${FIX}/out`;
@@ -239,7 +240,8 @@ try {
   const names = metadata.fields.map((f) => f.name).sort();
   assert.deepEqual(names, ["bang_2", "chu_ky", "chuc_vu_chuc_danh", "ho_va_ten"]);
   assert.deepEqual(metadata.fields.find((f) => f.name === "bang_2").columns.map((c) => c.name), ["stt", "ho_va_ten", "nam_sinh", "que_quan"]);
-  log("Lưu: metadata v3 với 4 biến");
+  assertOpensInWord(`${OUT}/compiled.docx`);
+  log("Lưu: metadata v3 với 4 biến, file mẫu mở được bằng MS Word");
 
   // 7. Reopen saved template
   await lineWith("Dòng thêm bằng bàn phím").waitFor();

@@ -10,6 +10,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import JSZip from "jszip";
+import { assertOpensInWord } from "../acceptance/wordCheck.mjs";
 
 const FIX = "tests/v3-fixtures";
 const OUT = `${FIX}/out`;
@@ -115,7 +116,8 @@ try {
   const xml = await documentXml(generated);
   assert.ok(!xml.includes('w:val="kltn:'), "tài liệu xuất bản không còn content control");
   assert.ok((xml.match(/Nguyễn Văn A/g) ?? []).length >= 2, "bảng 2 dòng mẫu");
-  log("Tạo & tải Word, hiển thị lại bằng trình xem Word");
+  assertOpensInWord(`${OUT}/form-preview.docx`, `${OUT}/form-generated.docx`);
+  log("Tạo & tải Word, hiển thị lại bằng trình xem Word; MS Word mở được bản xem trước và bản tải về");
   assert.deepEqual(errors, [], "không có lỗi JS");
   console.log("V3 FORM BROWSER TEST: PASS");
 } finally {

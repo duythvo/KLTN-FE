@@ -4,7 +4,7 @@
 // Nothing touches the shared dev database: the datasource is overridden on the command line, files go to the
 // separate MinIO bucket "kltn-acceptance" of the local MinIO (docker-compose of KLTN-BE).
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, openSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
 
 const BE = process.env.KLTN_BE || "../KLTN-BE";
@@ -37,22 +37,25 @@ async function up() {
   if (!existsSync(`${BE}/target/classes/fit/iuh/KltnBeApplication.class`)) execFileSync(process.platform === "win32" ? "mvnw.cmd" : "./mvnw", ["-q", "-o", "compile"], { cwd: BE, stdio: "inherit", shell: process.platform === "win32" });
   if (!existsSync(`${BE}/target/cp.txt`)) execFileSync(process.platform === "win32" ? "mvnw.cmd" : "./mvnw", ["-q", "-o", "dependency:build-classpath", "-Dmdep.outputFile=target/cp.txt"], { cwd: BE, stdio: "inherit", shell: process.platform === "win32" });
   const cp = [`${BE}/target/classes`, readFileSync(`${BE}/target/cp.txt`, "utf8").trim()].join(path.delimiter);
-  const log = openSync(`${OUT}/backend.log`, "w");
-  const child = spawn("java", ["-cp", cp, "fit.iuh.KltnBeApplication",
+  rmSync(`${OUT}/backend.log`, { force: true });
+  const child = spawn("java", ["-cp", cp, `-Dlogging.file.name=${OUT}/backend.log`, "fit.iuh.KltnBeApplication",
     "--server.port=8099",
     "--spring.datasource.url=jdbc:postgresql://localhost:55432/kltn", "--spring.datasource.username=kltn", "--spring.datasource.password=kltn",
     "--minio.bucket-name=kltn-acceptance", "--migration.minio.enabled=false", "--spring.jpa.show-sql=false",
-    "--app.cors.allowed-origins=http://localhost:5199,http://127.0.0.1:5199"], { detached: true, stdio: ["ignore", log, log] });
+    "--app.cors.allowed-origins=http://localhost:5199,http://127.0.0.1:5199"], { detached: true, stdio: "ignore", windowsHide: true });
   child.unref();
   writeFileSync(PID, String(child.pid));
+  let exited = null;
+  child.on("exit", (code) => { exited = code; });
+  // ready = the seeded demo account can log in (roles and users are created on startup)
   await waitFor(async () => {
-    const text = readFileSync(`${OUT}/backend.log`, "utf8");
-    if (text.includes("APPLICATION FAILED") || text.includes("Application run failed")) {
-      console.error("KLTN-BE không khởi động được, xem tests/acceptance/out/backend.log");
+    if (exited !== null) {
+      console.error(`KLTN-BE dừng với mã ${exited}, xem ${OUT}/backend.log`);
       process.exit(1);
     }
-    return text.includes("Started KltnBeApplication");
-  }, "KLTN-BE", 180);
+    const res = await fetch(`${API}/auth/token`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ personalId: "superadmin", password: "password123" }) });
+    return res.ok;
+  }, "KLTN-BE", 240);
   console.log(`• KLTN-BE (DB tạm, bucket kltn-acceptance): ${API}  log: ${OUT}/backend.log`);
 }
 

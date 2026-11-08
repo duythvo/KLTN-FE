@@ -8,6 +8,7 @@ import { chromium } from "playwright";
 import { createServer } from "vite";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import JSZip from "jszip";
+import { assertOpensInWord } from "./wordCheck.mjs";
 
 const API = process.env.ACCEPTANCE_API || "http://localhost:8099";
 const OUT = "tests/acceptance/out";
@@ -162,7 +163,10 @@ try {
     const names = saved.version.fieldsV2Json.map((f) => f.name);
     assert.ok(names.includes("ho_va_ten") && names.includes("chu_ky"), names.join(","));
     assert.equal(saved.version.fieldsV2Json.find((f) => f.name === "ho_va_ten").smartType, "user_data");
-    note(`id ${templateId}, ${names.length} biến: ${names.join(", ")}`);
+    const compiled = await fetch(`${API}/api/form-templates/${templateId}/marker-versions/${saved.version.id}/compiled`, { headers: auth });
+    await writeFile(`${OUT}/06-template.docx`, Buffer.from(await compiled.arrayBuffer()));
+    assertOpensInWord(`${OUT}/06-template.docx`);
+    note(`id ${templateId}, ${names.length} biến: ${names.join(", ")}; file mẫu mở được bằng MS Word`);
   });
 
   await step("NT-07", "Mở lại biểu mẫu đã lưu", "Biến được giữ nguyên trong file Word", async () => {
@@ -202,7 +206,8 @@ try {
     assert.ok(xml.includes(me.fullName), "giá trị trong file Word");
     assert.ok(!xml.includes('w:val="kltn:'), "file xuất không còn content control");
     assert.ok(!xml.includes("[ho_va_ten]"), "không còn placeholder");
-    note(`tải về ${file.suggestedFilename()} (${Math.round(docx.length / 1024)} KB)`);
+    assertOpensInWord(`${OUT}/09-generated.docx`);
+    note(`tải về ${file.suggestedFilename()} (${Math.round(docx.length / 1024)} KB), MS Word mở được`);
   });
 
   await step("NT-10", "Nâng cấp biểu mẫu v2 cũ lên v3", "Phase 6 – migration v2 → v3", async (note) => {

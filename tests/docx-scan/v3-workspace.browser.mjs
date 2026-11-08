@@ -9,6 +9,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
+import { assertOpensInWord } from "../acceptance/wordCheck.mjs";
 
 const FIX = "tests/v3-fixtures";
 const OUT = `${FIX}/out`;
@@ -166,7 +167,8 @@ try {
   await viewer.getByText("Nguyễn Văn A").first().waitFor();
   assert.ok(!(await viewer.innerText()).includes("[tac_gia_sang_kien]"), "chữ ký đã được thay");
   assert.ok(await viewer.locator(".superdoc-page img").count() > 0, "chữ ký mẫu hiện trong bản xem trước");
-  log("Điền thử mẫu đã nâng cấp: bảng, ngày, chữ ký đúng chỗ trong bản Word");
+  assertOpensInWord(`${OUT}/upgraded.docx`, `${OUT}/ws-filled.docx`);
+  log("Điền thử mẫu đã nâng cấp: bảng, ngày, chữ ký đúng chỗ; MS Word mở được");
 
   // 5. Back to the list: activate, then create a new template from a Word file
   await page.goto(base + "/templates-v3");
