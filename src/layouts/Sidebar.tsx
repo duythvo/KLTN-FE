@@ -26,6 +26,7 @@ import {
   ChevronDown,
   HelpCircle,
   X,
+  Layers,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import iuhLogo from "@/assets/1. Logo chính thức/Logo chính thức.png";
@@ -663,6 +664,21 @@ export function Sidebar({
 
   // 2. EVALUATION & EMULATION (Đánh giá & Thi đua Khen thưởng) Module Groups
   const evaluationGroups: NavGroup[] = [
+    {
+      label: "Tổng quan & Tiến độ",
+      items: [
+        {
+          label: "Lộ trình quy trình theo giai đoạn",
+          to: "/evaluation/workflow",
+          icon: Layers,
+          show: true,
+          isMatch: (p: string) =>
+            p === "/evaluation/workflow" ||
+            p === "/evaluation/stages" ||
+            p === "/evaluation/process",
+        },
+      ],
+    },
     {
       label: "Đánh giá Cá nhân",
       items: [

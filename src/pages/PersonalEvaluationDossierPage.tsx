@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   FileText,
   Save,
@@ -9,6 +10,8 @@ import {
   Info,
   AlertTriangle,
   Download,
+  Layers,
+  ArrowRight,
 } from "lucide-react";
 import { exportDocxWithData } from "@/lib/docxExportHelper";
 import { evaluationApi } from "@/features/evaluation/api";
@@ -27,9 +30,9 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import EvaluationWorkflowTracker from "@/components/evaluation/EvaluationWorkflowTracker";
 
 export default function PersonalEvaluationDossierPage() {
+  const navigate = useNavigate();
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>("");
   const [dossier, setDossier] = useState<PersonalEvaluationResponseDto | null>(null);
@@ -393,12 +396,38 @@ export default function PersonalEvaluationDossierPage() {
         </div>
       </div>
 
-      {/* Workflow Lifecycle Stepper */}
-      <EvaluationWorkflowTracker
-        period={selectedPeriod}
-        role="STAFF"
-        userDossierStatus={dossier?.status}
-      />
+      {/* Lộ trình Giai đoạn Banner & Chuyển trang Hub */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-xl border border-blue-200 bg-linear-to-r from-blue-50/90 via-indigo-50/60 to-purple-50/40 shadow-2xs">
+        <div className="flex items-center gap-3">
+          <span className="p-2 bg-[#21409A] text-white rounded-lg shadow-2xs">
+            <Layers className="h-4 w-4" />
+          </span>
+          <div>
+            <div className="flex items-center gap-2">
+              <Badge className="bg-blue-600 hover:bg-blue-600 text-white text-[10px] px-1.5 py-0 font-bold">
+                Giai đoạn 1
+              </Badge>
+              <span className="text-xs font-bold text-slate-900">
+                Đang ở Giai đoạn: Cá nhân Tự đánh giá & Kê khai Mẫu 01/02
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-600 mt-0.5">
+              Hạn chót nộp hồ sơ cá nhân: {selectedPeriod?.personalDeadline ? new Date(selectedPeriod.personalDeadline).toLocaleDateString("vi-VN") : "10/07"}. Bạn đang ở trang kê khai trực tiếp của Giai đoạn 1.
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => navigate("/evaluation/workflow")}
+            className="h-8 text-xs font-semibold border-blue-300 text-[#21409A] hover:bg-blue-100/60 shadow-2xs"
+          >
+            Xem lộ trình 5 giai đoạn
+            <ArrowRight className="h-3.5 w-3.5 ml-1.5" />
+          </Button>
+        </div>
+      </div>
 
       {loading ? (
         <div className="py-16 text-center text-slate-500">Đang tải hồ sơ tự đánh giá...</div>

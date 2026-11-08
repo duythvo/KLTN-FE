@@ -40,6 +40,7 @@ const CouncilScoringPage       = lazy(() => import("@/pages/CouncilScoringPage")
 const CouncilEvaluationsPage   = lazy(() => import("@/pages/CouncilEvaluationsPage"));
 
 // Evaluation & Emulation (EES Phase 1, 2, 3, 4, 5) feature pages
+const EvaluationWorkflowPage         = lazy(() => import("@/pages/EvaluationWorkflowPage"));
 const EvaluationPeriodsPage          = lazy(() => import("@/pages/EvaluationPeriodsPage"));
 const MonthlyRatingsImportPage       = lazy(() => import("@/pages/MonthlyRatingsImportPage"));
 const MyEligibilityPage              = lazy(() => import("@/pages/MyEligibilityPage"));
@@ -144,6 +145,11 @@ function App() {
               {/* Friendly aliases for URL direct entry according to Manual Test */}
               <Route path="/admin/periods" element={<Navigate to="/admin/evaluation-periods" replace />} />
               <Route path="/audit-logs" element={<Navigate to="/admin/audit-logs" replace />} />
+
+              {/* Evaluation workflow hub & stages */}
+              <Route path="/evaluation/workflow" element={<EvaluationWorkflowPage />} />
+              <Route path="/evaluation/stages" element={<Navigate to="/evaluation/workflow" replace />} />
+              <Route path="/evaluation/process" element={<Navigate to="/evaluation/workflow" replace />} />
 
               {/* Staff evaluation pages */}
               <Route path="/evaluation/my-eligibility" element={<MyEligibilityPage />} />

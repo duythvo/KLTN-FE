@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import {
   Building2,
   Award,
@@ -24,10 +24,10 @@ import {
   ChevronDown,
   ChevronUp,
   FileSpreadsheet,
+  Layers,
 } from "lucide-react";
 import { exportDocxWithData } from "@/lib/docxExportHelper";
 import { exportMau04BangTongHopExcel, exportMau03TongHopKhenThuongExcel } from "@/lib/excelExportHelper";
-import EvaluationWorkflowTracker from "@/components/evaluation/EvaluationWorkflowTracker";
 import { evaluationApi } from "@/features/evaluation/api";
 import { departmentApi } from "@/features/departments/api";
 import { userApi } from "@/features/users/api";
@@ -199,6 +199,7 @@ function AttachmentUploader({
 }
 
 export default function UnitEvaluationProposalMasterPage() {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = searchParams.get("tab") || "quality";
 
@@ -1137,17 +1138,38 @@ export default function UnitEvaluationProposalMasterPage() {
         </div>
       </div>
 
-      {/* 4-Stage Lifecycle Stepper UI */}
-      <EvaluationWorkflowTracker
-        period={selectedPeriod}
-        role="UNIT_MANAGER"
-        unitDossierStatus={dossier?.status}
-        onActionClick={(actionKey) => {
-          if (actionKey === "MEETING_KIT") {
-            handleExportMeetingKit();
-          }
-        }}
-      />
+      {/* Lộ trình Giai đoạn Banner & Chuyển trang Hub */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-xl border border-blue-200 bg-linear-to-r from-blue-50/90 via-indigo-50/60 to-purple-50/40 shadow-2xs">
+        <div className="flex items-center gap-3">
+          <span className="p-2 bg-[#21409A] text-white rounded-lg shadow-2xs">
+            <Layers className="h-4 w-4" />
+          </span>
+          <div>
+            <div className="flex items-center gap-2">
+              <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white text-[10px] px-1.5 py-0 font-bold">
+                Giai đoạn 3
+              </Badge>
+              <span className="text-xs font-bold text-slate-900">
+                Đang ở Giai đoạn: Họp Đơn vị & Lập Tờ trình Thi đua
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-600 mt-0.5">
+              Hạn chót nộp hồ sơ cấp Trường: {selectedPeriod?.unitDeadline ? new Date(selectedPeriod.unitDeadline).toLocaleDateString("vi-VN") : "20/07"} 16:00. Bạn đang ở trang thực hiện nghiệp vụ của Giai đoạn 3.
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => navigate("/evaluation/workflow")}
+            className="h-8 text-xs font-semibold border-blue-300 text-[#21409A] hover:bg-blue-100/60 shadow-2xs"
+          >
+            Xem toàn bộ 5 giai đoạn
+            <ArrowRight className="h-3.5 w-3.5 ml-1.5" />
+          </Button>
+        </div>
+      </div>
 
       {/* Bộ công cụ Họp Đánh Giá Offline & Xuất Biểu Mẫu Chuẩn */}
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 p-3.5 bg-gradient-to-r from-blue-50/80 via-indigo-50/60 to-purple-50/50 border border-blue-200/80 rounded-xl shadow-xs">
