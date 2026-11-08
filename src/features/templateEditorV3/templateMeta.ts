@@ -30,3 +30,19 @@ export interface V3UploadState {
   templateType?: string;
   targetAudience?: string;
 }
+
+const SAVED_KEY = "kltn.templates-v3.saved";
+
+/** The editor remembers the template it just saved so the page it returns to can highlight it. */
+export function rememberSavedTemplate(id: string) {
+  try { sessionStorage.setItem(SAVED_KEY, id); } catch { /* storage unavailable: no highlight */ }
+}
+
+/** The template saved last (null when none). Pure read: safe in a useState initializer under StrictMode. */
+export function peekSavedTemplate(): string | null {
+  try { return sessionStorage.getItem(SAVED_KEY); } catch { return null; }
+}
+
+export function forgetSavedTemplate() {
+  try { sessionStorage.removeItem(SAVED_KEY); } catch { /* storage unavailable */ }
+}

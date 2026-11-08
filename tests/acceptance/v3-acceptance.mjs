@@ -154,10 +154,13 @@ try {
     await shot("05-editor");
   });
 
-  await step("NT-06", "Kiểm tra và lưu biểu mẫu (KLTN-BE kiểm tra biến ↔ Word 1-1)", "Lưu docx + schema vào MinIO/Postgres", async (note) => {
+  await step("NT-06", "Lưu biểu mẫu → quay về danh sách đã tải lại (KLTN-BE kiểm tra biến ↔ Word 1-1)", "Lưu docx + schema; redirect trang trước", async (note) => {
     await page.getByRole("button", { name: "Lưu mẫu" }).click();
-    await page.waitForURL(/\/templates-v3\/[0-9a-f-]{36}$/);
-    templateId = page.url().split("/").pop();
+    await page.waitForURL(/\/templates-v3$/);
+    const savedRow = page.locator("[data-just-saved]");
+    await savedRow.waitFor();
+    assert.ok((await savedRow.innerText()).includes(NEW_NAME), "dòng vừa lưu là biểu mẫu mới");
+    templateId = await savedRow.getAttribute("data-template-row");
     const saved = await api(`/api/form-templates/${templateId}`, { headers: auth });
     assert.equal(saved.engineVersion, "v3");
     const names = saved.version.fieldsV2Json.map((f) => f.name);
@@ -170,7 +173,8 @@ try {
   });
 
   await step("NT-07", "Mở lại biểu mẫu đã lưu", "Biến được giữ nguyên trong file Word", async () => {
-    await page.reload();
+    await page.locator(`[data-template-row="${templateId}"]`).getByRole("button", { name: "Soạn thảo" }).click();
+    await page.waitForURL(`**/templates-v3/${templateId}`);
     await lineWith("Họ và tên").waitFor();
     await panel.getByText("[ho_va_ten]", { exact: true }).waitFor();
     await page.waitForFunction(() => !(document.querySelector('[aria-label="Danh sách biến"]')?.textContent ?? "").includes("chưa đặt"));

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -11,7 +11,7 @@ import { formTemplateApi } from "@/features/formTemplates/api";
 import { markerTemplateApi } from "@/features/formTemplates/markerApi";
 import { innovationRoundApi } from "@/features/innovationRounds/api";
 import type { FormTemplateListResponse, V3UpgradeResponse } from "@/services/formTemplate.types";
-import { AUDIENCES, TEMPLATE_TYPES, templateTypeLabel, v3Routes, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
+import { AUDIENCES, forgetSavedTemplate, peekSavedTemplate, TEMPLATE_TYPES, templateTypeLabel, v3Routes, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
 
 type Tab = "v3" | "upgrade";
 const input = "w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm focus:outline-2 focus:outline-[#21409A]";
@@ -30,6 +30,9 @@ const errorMessage = (e: unknown, fallback: string) => {
 export default function TemplateV3WorkspacePage() {
   const navigate = useNavigate();
   const cache = useQueryClient();
+  /** template the editor just saved (highlighted once when coming back) */
+  const [justSaved] = useState(peekSavedTemplate);
+  useEffect(() => forgetSavedTemplate(), []);
   const [tab, setTab] = useState<Tab>("v3");
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState("all");
@@ -38,6 +41,9 @@ export default function TemplateV3WorkspacePage() {
   const [deleting, setDeleting] = useState<FormTemplateListResponse | null>(null);
 
   const templates = useQuery({ queryKey: ["templates-v3", "all"], queryFn: async () => (await formTemplateApi.getAll()).data.result });
+  // Coming back from the editor: always load the list again (the template was just saved or upgraded).
+  const { refetch } = templates;
+  useEffect(() => { void refetch(); }, [refetch]);
   const rounds = useQuery({ queryKey: ["templates-v3", "rounds"], queryFn: async () => (await innovationRoundApi.getAll({ page: 0, size: 100 })).data.result.content });
 
   const activate = useMutation({
@@ -109,9 +115,11 @@ export default function TemplateV3WorkspacePage() {
             </thead>
             <tbody>
               {shown.map((t) => (
-                <tr key={t.id} className="border-t border-slate-100 align-top hover:bg-slate-50/60" data-template-row={t.id}>
+                <tr key={t.id} data-template-row={t.id} data-just-saved={t.id === justSaved || undefined}
+                  ref={t.id === justSaved ? (row) => row?.scrollIntoView({ block: "center" }) : undefined}
+                  className={`border-t border-slate-100 align-top ${t.id === justSaved ? "bg-emerald-50 ring-2 ring-inset ring-emerald-300" : "hover:bg-slate-50/60"}`}>
                   <td className="px-3 py-2.5">
-                    <div className="font-medium text-slate-900">{t.name}</div>
+                    <div className="font-medium text-slate-900">{t.name}{t.id === justSaved && <span className="ml-2 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">Vừa lưu</span>}</div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                       <span className={`rounded px-1.5 py-0.5 font-semibold ${t.engineVersion === "v3" ? "bg-blue-100 text-[#21409A]" : t.engineVersion === "v2" ? "bg-amber-100 text-amber-800" : "bg-slate-200 text-slate-700"}`}>{(t.engineVersion ?? "v1").toUpperCase()}</span>
                       <span className="truncate">{t.originalFileName}</span>

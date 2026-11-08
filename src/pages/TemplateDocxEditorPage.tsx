@@ -10,7 +10,7 @@ import { TemplateVersionHistory } from "@/features/formTemplates/components/Temp
 import { DeleteMarkerTemplate } from "@/features/formTemplates/components/DeleteMarkerTemplate";
 import { TemplateDocxEditor } from "@/features/templateEditorV3/TemplateDocxEditor";
 import type { FieldSchema, MarkerTemplateSaveRequest } from "@/services/formTemplate.types";
-import { AUDIENCES, TEMPLATE_TYPES, V3_BASE, v3Routes, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
+import { AUDIENCES, rememberSavedTemplate, TEMPLATE_TYPES, V3_BASE, v3Routes, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
 
 /**
  * Engine v3 template editor: the uploaded Word file is edited as Word (SuperDoc), variables are content controls.
@@ -95,7 +95,10 @@ export default function TemplateDocxEditorPage() {
       await cache.invalidateQueries();
       setDirty(false);
       toast.success("Đã lưu biểu mẫu.");
-      if (!id) navigate(inWorkspace ? v3Routes.edit(response.data.result.id) : `/templates/${response.data.result.id}/visual-editor`, { replace: true });
+      rememberSavedTemplate(response.data.result.id);
+      // Back to the page the editor was opened from (workspace list, "Cấu hình biểu mẫu" tab…); it reloads its list.
+      if ((window.history.state?.idx ?? 0) > 0) navigate(-1);
+      else navigate(listPath, { replace: true });
     } catch (e) {
       const problem = e as { response?: { data?: { message?: string; result?: string[] } } };
       throw new Error(problem.response?.data?.message || (e instanceof Error ? e.message : "Không lưu được template."), { cause: e });

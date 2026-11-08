@@ -234,7 +234,8 @@ try {
 
   // 6. Save
   await page.getByRole("button", { name: "Lưu mẫu" }).click();
-  await page.waitForURL("**/templates/v3-test/visual-editor");
+  // saved → back to the page the editor came from (no history here: the template list of the rounds page)
+  await page.waitForURL("**/innovation-rounds?tab=templates");
   assert.equal(metadata.engineVersion, "v3");
   assert.equal(metadata.schemaVersion, 2);
   const names = metadata.fields.map((f) => f.name).sort();
@@ -244,6 +245,7 @@ try {
   log("Lưu: metadata v3 với 4 biến, file mẫu mở được bằng MS Word");
 
   // 7. Reopen saved template
+  await page.goto(base + "/templates/v3-test/visual-editor");
   await lineWith("Dòng thêm bằng bàn phím").waitFor();
   await page.locator("aside").getByText("[ho_va_ten]").waitFor();
   await page.waitForTimeout(1500);

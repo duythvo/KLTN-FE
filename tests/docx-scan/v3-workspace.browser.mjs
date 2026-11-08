@@ -45,7 +45,7 @@ const templates = [
   { id: "v1-c", name: "Mẫu cũ chưa marker", engineVersion: "v1", status: "ACTIVE", fieldCount: 5, originalFileName: "cu.docx", templateType: "MAU_2", targetAudience: "Đơn vị/Khoa/Viện", createdAt: "2026-09-01T08:00:00Z", innovationRoundId: "r1", innovationRoundName: "Đợt sáng kiến 2026" },
 ];
 let upgraded = null; // { docx, fields }
-const calls = { dryRun: 0, upgrade: 0, activate: 0, deleted: [] };
+const calls = { dryRun: 0, upgrade: 0, activate: 0, deleted: [], list: 0, saved: null };
 
 const server = await createServer({ server: { host: "127.0.0.1", port: 0 }, logLevel: "error" });
 let browser;
@@ -60,7 +60,14 @@ try {
       const json = (o) => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify({ code: 1000, result: o })); };
       const body = async () => { const c = []; for await (const x of req) c.push(x); return JSON.parse(Buffer.concat(c).toString("utf8")); };
       const p = url.pathname;
-      if (p === "/api/form-templates/all") return json(templates);
+      if (p === "/api/form-templates/all") { calls.list++; return json(templates); }
+      if (p === "/api/form-templates/v2-b/marker-versions" && req.method === "POST") {
+        const c = []; for await (const x of req) c.push(x);
+        const form = await new Request(url, { method: "POST", headers: req.headers, body: Buffer.concat(c) }).formData();
+        calls.saved = JSON.parse(await form.get("metadata").text());
+        upgraded = { docx: Buffer.from(await form.get("compiled").arrayBuffer()), fields: calls.saved.fields };
+        return json({ id: "v2-b", name: calls.saved.name, status: "DRAFT", version: { id: "ver-2", versionNumber: 3, engineVersion: "v3", schemaVersion: 2 } });
+      }
       if (p === "/api/innovation-rounds") return json({ content: [{ id: "r1", name: "Đợt sáng kiến 2026" }], pageNumber: 0, pageSize: 100, totalElements: 1, totalPages: 1, hasNext: false, hasPrevious: false });
       if (p === "/api/form-templates/v3-a/activate") { calls.activate++; templates[0].status = "ACTIVE"; return json(null); }
       if (req.method === "DELETE" && p.startsWith("/api/form-templates/")) {
@@ -157,8 +164,18 @@ try {
   await page.screenshot({ path: `${OUT}/workspace-upgraded.png` });
   log("Nâng cấp mau01 v2 → v3 (chạy thử, chuyển thật), mở trong trình soạn thảo Word với đủ 3 biến");
 
+  // 3b. Save → back to the list it came from, which loads again and highlights the template
+  const listCallsBefore = calls.list;
+  await page.getByRole("button", { name: "Lưu mẫu" }).click();
+  await page.waitForURL(/\/templates-v3$/);
+  await page.locator('[data-template-row="v2-b"][data-just-saved]').waitFor();
+  assert.ok(calls.list > listCallsBefore, "danh sách được tải lại sau khi lưu");
+  assert.equal(calls.saved.engineVersion, "v3");
+  assert.ok(await page.locator('[data-template-row="v2-b"]').getByText("Vừa lưu").isVisible());
+  log("Lưu mẫu → quay về danh sách, danh sách tải lại, dòng vừa lưu được đánh dấu");
+
   // 4. Try out the upgraded template: form + Word preview filled by the real backend
-  await page.getByRole("button", { name: "Điền thử" }).click();
+  await page.locator('[data-template-row="v2-b"]').getByRole("button", { name: "Điền thử" }).click();
   await page.waitForURL(/\/templates-v3\/v2-b\/fill$/);
   await page.getByRole("button", { name: "Điền dữ liệu mẫu" }).click();
   await page.getByRole("button", { name: "Xem trước bản Word" }).click();
