@@ -6,10 +6,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   Clock,
-  Building2,
-  FileText,
   Search,
-  Award,
 } from "lucide-react";
 import { evaluationApi } from "@/features/evaluation/api";
 import { departmentApi } from "@/features/departments/api";
@@ -196,7 +193,7 @@ export default function UnitStaffEvaluationsPage() {
   const countDraft = evaluations.filter((e) => e.status === "DRAFT").length;
   const countReturned = evaluations.filter((e) => e.status === "RETURNED").length;
   const countReviewed = evaluations.filter(
-    (e) => e.status === "UNIT_REVIEWED" || e.status === "FINAL_APPROVED" || e.status === "APPROVED"
+    (e) => e.status === "UNIT_REVIEWED" || e.status === "FINAL_APPROVED"
   ).length;
 
   const filteredEvals = evaluations.filter((e) => {
@@ -215,7 +212,7 @@ export default function UnitStaffEvaluationsPage() {
       return e.status === "RETURNED";
     }
     if (statusFilter === "REVIEWED") {
-      return e.status === "UNIT_REVIEWED" || e.status === "FINAL_APPROVED" || e.status === "APPROVED";
+      return e.status === "UNIT_REVIEWED" || e.status === "FINAL_APPROVED";
     }
     if (statusFilter === "DRAFT") {
       return e.status === "DRAFT";

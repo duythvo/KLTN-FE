@@ -8,16 +8,13 @@ import {
   Save,
   Send,
   AlertTriangle,
-  Upload,
   Users,
   CheckCircle2,
   AlertCircle,
   UploadCloud,
   X,
   Link2,
-  Calendar,
   CheckSquare,
-  HelpCircle,
   ArrowRight,
   Download,
   Sparkles,
@@ -26,7 +23,6 @@ import {
   History,
   ChevronDown,
   ChevronUp,
-  FileSpreadsheet,
 } from "lucide-react";
 import { exportDocxWithData } from "@/lib/docxExportHelper";
 import { evaluationApi } from "@/features/evaluation/api";
@@ -208,7 +204,10 @@ export default function UnitEvaluationProposalMasterPage() {
   const [departments, setDepartments] = useState<DepartmentResponse[]>([]);
   const [selectedDeptId, setSelectedDeptId] = useState<string>("");
 
-  const [unitEval, setUnitEval] = useState<UnitEvaluationResponseDto | null>(null);
+  const currentDept = departments.find((d) => d.id === selectedDeptId);
+  const selectedPeriod = periods.find((p) => p.id === selectedPeriodId);
+
+  const [, setUnitEval] = useState<UnitEvaluationResponseDto | null>(null);
   const [dossier, setDossier] = useState<EmulationDossierResponseDto | null>(null);
   const [precheck, setPrecheck] = useState<UnitPrecheckSummaryDto | null>(null);
   const [saving, setSaving] = useState(false);
@@ -729,7 +728,7 @@ export default function UnitEvaluationProposalMasterPage() {
               ],
       };
 
-      await exportDocxWithData(templatePath, outputFileName, dataToMerge);
+      await exportDocxWithData(templatePath, dataToMerge, outputFileName);
       toast.success(
         `Đã xuất thành công Báo cáo thành tích tập thể (${isLdxs ? "Mẫu 05 - LĐXS" : "Mẫu 04 - LĐTT"})!`
       );
@@ -759,7 +758,7 @@ export default function UnitEvaluationProposalMasterPage() {
             : unitTitleProposed === "TITLE_LDTT_TT"
             ? "Tập thể Lao động Tiên tiến"
             : "Không đề xuất",
-        ldttCount: eligibleLdttCount || 0,
+        ldttCount: totalEligibleLdtt || 0,
         cstdcsCount: cstdcsNominatedCount || 0,
         bkBoTapThe: unitTitleProposed === "TITLE_LDXS_TT" ? (currentDept?.departmentName || "Khoa Công nghệ Thông tin") : "Không",
         bkBoCaNhan: "Theo danh sách kèm theo",
@@ -769,7 +768,7 @@ export default function UnitEvaluationProposalMasterPage() {
       await exportDocxWithData(
         "/templates/1 To Trinh_template.docx",
         dataToMerge,
-        `01_ToTrinh_ThiDua_${currentDept?.departmentId || "DonVi"}.docx`
+        `01_ToTrinh_ThiDua_${currentDept?.departmentCode || "DonVi"}.docx`
       );
       toast.success("Xuất file Word Tờ trình số 01 tự động điền dữ liệu thành công!");
     } catch (err: unknown) {

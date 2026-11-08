@@ -16,16 +16,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
 import {
   UserCheck,
   FileText,
   Download,
   Save,
   ShieldCheck,
-  CheckCircle2,
-  Calendar,
-  Building,
   Lock,
   Sparkles,
 } from "lucide-react";

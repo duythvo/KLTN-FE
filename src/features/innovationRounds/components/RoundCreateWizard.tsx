@@ -33,7 +33,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { WordMiniEditor } from "./WordMiniEditor";
-import { RoundPhaseEditor, type PhaseItemState } from "./RoundPhaseEditor";
+import { RoundPhaseEditor, defaultPhaseName, type PhaseItemState } from "./RoundPhaseEditor";
 import {
   useCreateInnovationRound,
   useUpdateInnovationRound,
@@ -210,7 +210,7 @@ const PHASE_NAMES: Record<PhaseType, string> = {
   SUBMISSION: "Tiếp nhận hồ sơ sáng kiến", SCORING: "Chấm điểm sáng kiến", ANNOUNCEMENT: "Công bố kết quả",
 };
 const createInitialPhases = (): PhaseItemState[] => (["SUBMISSION", "SCORING", "ANNOUNCEMENT"] as const).map((type, index) => ({
-  id: `phase-${index + 1}`, name: PHASE_NAMES[type], phaseType: type, reviewCouncilLevel: "KHOA",
+  id: `phase-${index + 1}`, name: defaultPhaseName(type, "KHOA"), phaseType: type, reviewCouncilLevel: "KHOA",
   startDate: "", endDate: "", description: "", isDeadline: type === "SUBMISSION", allowLateSubmission: false,
 }));
 
@@ -605,11 +605,13 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       toast.error("Chưa có ngày trống ở vị trí này. Hãy điều chỉnh thời gian giai đoạn trước và sau.");
       return;
     }
+    const newLevel: ReviewCouncilLevel =
+        phases.some(p => p.phaseType === "SCORING" && p.reviewCouncilLevel === "KHOA") ? "TRUONG" : "KHOA";
     const newPhase: PhaseItemState = {
         id: `phase-${Date.now()}`,
-        name: PHASE_NAMES[defaultType],
+        name: defaultPhaseName(defaultType, newLevel),
         phaseType: defaultType,
-        reviewCouncilLevel: phases.some(p => p.phaseType === "SCORING" && p.reviewCouncilLevel === "KHOA") ? "TRUONG" : "KHOA",
+        reviewCouncilLevel: newLevel,
         startDate: newStart,
         endDate: upperBound,
         description: "",

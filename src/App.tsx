@@ -49,8 +49,6 @@ const ProxyEvaluationPage            = lazy(() => import("@/pages/ProxyEvaluatio
 const PartyCellReviewPage            = lazy(() => import("@/pages/PartyCellReviewPage"));
 const UnitStaffEvaluationsPage      = lazy(() => import("@/pages/UnitStaffEvaluationsPage"));
 const UnitEvaluationProposalMasterPage = lazy(() => import("@/pages/UnitEvaluationProposalMasterPage"));
-const UnitQualityEvaluationPage      = lazy(() => import("@/pages/UnitQualityEvaluationPage"));
-const UnitEmulationProposalPage      = lazy(() => import("@/pages/UnitEmulationProposalPage"));
 const CouncilAppraisalDashboardPage  = lazy(() => import("@/pages/CouncilAppraisalDashboardPage"));
 const CouncilDecisionIssuancePage    = lazy(() => import("@/pages/CouncilDecisionIssuancePage"));
 const AuditLogsPage                  = lazy(() => import("@/pages/AuditLogsPage"));

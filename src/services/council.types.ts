@@ -24,6 +24,8 @@ export interface CouncilResponse {
   code?: string;
   name: string;
   finishAt?: string;
+  startDate?: string;
+  endDate?: string;
   reviewCouncilLevel: ReviewCouncilLevel;
   status?: "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | string;
   departmentId?: string;
@@ -95,6 +97,8 @@ export interface CouncilCreateRequest {
   code?: string;
   name: string;
   finishAt?: string;
+  startDate?: string;
+  endDate?: string;
   level?: ReviewCouncilLevel;
   reviewCouncilLevel?: ReviewCouncilLevel;
   departmentId?: string;
@@ -109,6 +113,8 @@ export interface CouncilCreateRequest {
 export interface CouncilUpdateRequest {
   name: string;
   finishAt?: string;
+  startDate?: string;
+  endDate?: string;
 }
 
 export interface CouncilAssignRequest {

@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo } from "react";
-import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { NavLink, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
   Vote,
@@ -26,8 +26,6 @@ import {
   ChevronDown,
   HelpCircle,
   X,
-  Sparkles,
-  Layers,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import iuhLogo from "@/assets/1. Logo chính thức/Logo chính thức.png";
@@ -392,7 +390,9 @@ export function Sidebar({
   const isSuperUser = isAdmin(user) || user?.roles?.some(r => r.name === "ADMIN" || r.name === "QUAN_TRI_VIEN_HE_THONG");
   const isFacultyAdminUser = isDeptAdmin(user) || isDeptHead(user) || isSuperUser;
   const isUniversityAdminUser = isUniversityAdmin(user) || isSuperUser;
-  const isCouncilMemberUser = canScore(user) || isCouncilMember(user) || isSuperUser;
+  const isEvaluationCouncilUser = canScore(user) || isCouncilMember(user) || isSuperUser;
+  // Bất kỳ người dùng hệ thống nào cũng có thể được phân công làm thành viên hội đồng sáng kiến
+  const isInnovationCouncilUser = Boolean(user);
   const isStaffUser = canCreateInnovation(user) || isStaff(user) || isSuperUser;
   const isSystemAdminUser = isAdmin(user) || isSuperUser;
   const isFacultySecretaryUser = isFacultyAdminUser || user?.roles?.some(r => r.name === "THU_KY" || r.name === "QUAN_TRI_VIEN_KHOA");
@@ -529,17 +529,17 @@ export function Sidebar({
       label: "Hội đồng Sáng kiến",
       items: [
         {
-          label: "Chấm điểm & nhận xét",
+          label: "Hội đồng của tôi",
           to: "/council/scoring",
           icon: ClipboardCheck,
-          show: isCouncilMemberUser,
+          show: isInnovationCouncilUser,
           isMatch: (p: string) => p === "/council/scoring" || (p.startsWith("/councils/") && !p.startsWith("/faculty/") && !p.startsWith("/university/")),
         },
         {
           label: "Kết quả đánh giá",
           to: "/council/evaluations",
           icon: Award,
-          show: isCouncilMemberUser,
+          show: isInnovationCouncilUser,
           isMatch: (p: string) => p === "/council/evaluations",
         },
       ].filter((i) => i.show),
@@ -733,7 +733,7 @@ export function Sidebar({
         {
           label: "HĐ Thi đua - Khen thưởng",
           icon: Landmark,
-          show: isCouncilMemberUser || isUniversityAdminUser || isSuperUser,
+          show: isEvaluationCouncilUser || isUniversityAdminUser || isSuperUser,
           children: [
             {
               label: "Thẩm định hồ sơ toàn trường",
