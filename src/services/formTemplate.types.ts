@@ -192,6 +192,17 @@ export interface FormTemplateListResponse {
   fieldCount: number;
   createdAt: string;
   createdBy?: string;
+  innovationRoundId?: string | null;
+  innovationRoundName?: string | null;
+}
+
+/** Result of POST /api/form-templates/{id}/v3-upgrade ("Nâng cấp lên v3"); version is null for a dry run. */
+export interface V3UpgradeResponse {
+  templateId: string;
+  convertedMarkers: number;
+  fieldCount: number;
+  warnings: string[];
+  version: TemplateVersionInfo | null;
 }
 
 export interface FormTemplateUploadResponse {

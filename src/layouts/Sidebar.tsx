@@ -428,6 +428,7 @@ export function Sidebar({
       location.pathname.startsWith("/innovations") ||
       location.pathname.startsWith("/faculty/") ||
       location.pathname.startsWith("/innovation-rounds") ||
+      location.pathname.startsWith("/templates") ||
       location.pathname.startsWith("/university/") ||
       location.pathname === "/council/scoring" ||
       location.pathname === "/council/evaluations"
@@ -626,9 +627,16 @@ export function Sidebar({
               to: "/innovation-rounds?tab=templates",
               icon: FileSpreadsheet,
               isMatch: (p: string, s: string) =>
-                p === "/innovation-rounds/templates" || (p === "/innovation-rounds" && s.includes("tab=templates")) || p.startsWith("/templates"),
+                p === "/innovation-rounds/templates" || (p === "/innovation-rounds" && s.includes("tab=templates")) || (p.startsWith("/templates") && !p.startsWith("/templates-v3")),
             },
           ],
+        },
+        {
+          label: "Biểu mẫu Word v3",
+          to: "/templates-v3",
+          icon: FileText,
+          show: isUniversityAdminUser,
+          isMatch: (p: string) => p.startsWith("/templates-v3"),
         },
         {
           label: "Hội đồng Trường",

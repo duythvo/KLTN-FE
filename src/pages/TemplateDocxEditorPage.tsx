@@ -10,27 +10,12 @@ import { TemplateVersionHistory } from "@/features/formTemplates/components/Temp
 import { DeleteMarkerTemplate } from "@/features/formTemplates/components/DeleteMarkerTemplate";
 import { TemplateDocxEditor } from "@/features/templateEditorV3/TemplateDocxEditor";
 import type { FieldSchema, MarkerTemplateSaveRequest } from "@/services/formTemplate.types";
-
-interface UploadState {
-  file?: File;
-  name?: string;
-  innovationRoundId?: string;
-  templateType?: string;
-  targetAudience?: string;
-}
-
-const TEMPLATE_TYPES = [
-  { value: "MAU_1", label: "Mẫu 1 - Đề nghị xét công nhận sáng kiến" },
-  { value: "MAU_2", label: "Mẫu 2 - Báo cáo mô tả sáng kiến" },
-  { value: "MAU_3", label: "Mẫu 3 - Biên bản họp đơn vị đánh giá sáng kiến" },
-  { value: "MAU_4", label: "Mẫu 4 - Tổng hợp đề nghị công nhận sáng kiến" },
-  { value: "MAU_5", label: "Mẫu 5 - Tổng hợp có chấm điểm" },
-];
-const AUDIENCES = ["Viên chức/Người lao động", "Đơn vị/Khoa/Viện"];
+import { AUDIENCES, TEMPLATE_TYPES, V3_BASE, v3Routes, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
 
 /**
  * Engine v3 template editor: the uploaded Word file is edited as Word (SuperDoc), variables are content controls.
- * Route: /templates/new (upload state) and /templates/:id/visual-editor for v3 templates.
+ * Routes: /templates-v3/new and /templates-v3/:id (menu "Biểu mẫu Word v3"); the older /templates/new and
+ * /templates/:id/visual-editor entry points still open it for v3 templates.
  */
 export default function TemplateDocxEditorPage() {
   const { id } = useParams();
@@ -38,7 +23,9 @@ export default function TemplateDocxEditorPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const cache = useQueryClient();
-  const state = (location.state ?? {}) as UploadState;
+  const state = (location.state ?? {}) as V3UploadState;
+  const inWorkspace = location.pathname.startsWith(V3_BASE);
+  const listPath = inWorkspace ? v3Routes.list : "/innovation-rounds?tab=templates";
 
   const [original, setOriginal] = useState<File | null>(state.file ?? null);
   const [working, setWorking] = useState<File | null>(state.file ?? null);
@@ -108,7 +95,7 @@ export default function TemplateDocxEditorPage() {
       await cache.invalidateQueries();
       setDirty(false);
       toast.success("Đã lưu biểu mẫu.");
-      if (!id) navigate(`/templates/${response.data.result.id}/visual-editor`, { replace: true });
+      if (!id) navigate(inWorkspace ? v3Routes.edit(response.data.result.id) : `/templates/${response.data.result.id}/visual-editor`, { replace: true });
     } catch (e) {
       const problem = e as { response?: { data?: { message?: string; result?: string[] } } };
       throw new Error(problem.response?.data?.message || (e instanceof Error ? e.message : "Không lưu được template."), { cause: e });
@@ -137,9 +124,9 @@ export default function TemplateDocxEditorPage() {
           </select>
           {dirty && <span className="rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs text-amber-800">Chưa lưu</span>}
           <div className="ml-auto flex gap-2">
-            {id && <DeleteMarkerTemplate id={id} name={name} disabled={saving} onDeleted={() => navigate("/innovation-rounds?tab=templates")} />}
-            {id && <Button size="sm" variant="outline" onClick={() => navigate(`/templates/${id}/test-form`)}>Điền thử</Button>}
-            <Button size="sm" variant="outline" onClick={() => navigate("/innovation-rounds?tab=templates")}><X className="size-4 text-rose-600" />Đóng</Button>
+            {id && <DeleteMarkerTemplate id={id} name={name} disabled={saving} onDeleted={() => navigate(listPath)} />}
+            {id && <Button size="sm" variant="outline" onClick={() => navigate(inWorkspace ? v3Routes.fill(id) : `/templates/${id}/test-form`)}>Điền thử</Button>}
+            <Button size="sm" variant="outline" onClick={() => navigate(listPath)}><X className="size-4 text-rose-600" />Đóng</Button>
           </div>
         </div>
       </div>

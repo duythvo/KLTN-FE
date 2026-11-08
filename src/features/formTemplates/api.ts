@@ -46,6 +46,10 @@ export const formTemplateApi = {
       { params: { isLibrary } }
     ),
 
+  /** GET /api/form-templates/all — every template (library and rounds) with its engine version */
+  getAll: () =>
+    apiClient.get<ApiFormTemplateListResponse>("/api/form-templates/all"),
+
   getLibraryTemplates: () =>
     apiClient.get<ApiFormTemplateListResponse>("/api/form-templates/library"),
 
