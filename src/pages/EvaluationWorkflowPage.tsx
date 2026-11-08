@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Calendar,
@@ -15,6 +15,8 @@ import {
   Gavel,
   Layers,
   Sparkles,
+  Lock,
+  Info,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +29,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { evaluationApi } from "@/features/evaluation/api";
+import { useAuth } from "@/context/AuthContext";
+import {
+  isAdmin,
+  isDeptAdmin,
+  isDeptHead,
+  isCouncilMember,
+  isUniversityAdmin,
+} from "@/lib/roleUtils";
 import type { PeriodResponseDto } from "@/services/evaluation.types";
 
 export type WorkflowStageId =
@@ -75,11 +85,38 @@ interface WorkflowStageConfig {
 
 export default function EvaluationWorkflowPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>("");
   const [activeStageId, setActiveStageId] = useState<WorkflowStageId>("STAGE_1_INDIVIDUAL");
-  const [perspective, setPerspective] = useState<UserPerspective>("ALL");
+
+  // Determine user's evaluation role capabilities
+  const isSuper = isAdmin(user);
+  const isUnitManager =
+    isDeptHead(user) ||
+    isDeptAdmin(user) ||
+    user?.roles?.some((r) => r.name === "THU_KY" || r.name === "QUAN_TRI_VIEN_KHOA");
+  const isPartyMember = user?.roles?.some(
+    (r) => r.name === "BI_THU_CHI_BO" || r.name === "CHI_UY_VIEN"
+  );
+  const isCouncil = isCouncilMember(user) || isUniversityAdmin(user);
+
+  // Set default role perspective based on user's highest role
+  const defaultPerspective: UserPerspective = useMemo(() => {
+    if (isSuper) return "ALL";
+    if (isUnitManager) return "UNIT";
+    if (isPartyMember) return "PARTY";
+    if (isCouncil) return "COUNCIL";
+    return "STAFF";
+  }, [isSuper, isUnitManager, isPartyMember, isCouncil]);
+
+  const [perspective, setPerspective] = useState<UserPerspective>(defaultPerspective);
+
+  // Sync perspective when user auth loads
+  useEffect(() => {
+    setPerspective(defaultPerspective);
+  }, [defaultPerspective]);
 
   // Load periods
   useEffect(() => {
@@ -150,7 +187,7 @@ export default function EvaluationWorkflowPage() {
       tasks: [
         {
           id: "task_1_1",
-          title: "Kiểm tra điều kiện thi đua (Thâm niên, Đánh giá tháng, Kỷ luật)",
+          title: "Kiểm tra điều kiện thi đua (Thâm niên ≥ 11 tháng, Đánh giá tháng ≥ 11 loại A, Kỷ luật)",
           role: "STAFF",
           roleLabel: "Viên chức cá nhân",
           desc: "Kiểm tra xem bản thân có đủ điều kiện đăng ký danh hiệu Lao động Tiên tiến (≥ 11 tháng công tác, ≥ 11 tháng loại A, không vi phạm kỷ luật) và Chiến sĩ thi đua cơ sở.",
@@ -268,7 +305,7 @@ export default function EvaluationWorkflowPage() {
         },
         {
           id: "task_2_3",
-          title: "Xem lại hồ sơ tự đánh giá và bổ sung minh chứng nếu được yêu cầu",
+          title: "Xem lại hồ sơ tự đánh giá và phản hồi của Chi bộ / Khoa",
           role: "STAFF",
           roleLabel: "Viên chức cá nhân",
           desc: "Kiểm tra phản hồi từ Khoa/Chi bộ, tải file Word đã điền sẵn để lưu trữ hoặc bổ sung tài liệu nếu có sai sót.",
@@ -299,7 +336,7 @@ export default function EvaluationWorkflowPage() {
       step: 3,
       title: "Giai đoạn 3",
       subtitle: "Họp Đơn vị & Lập Tờ trình Thi đua",
-      objective: "Hội đồng Đơn vị tổ chức họp bình xét, bỏ phiếu kín các danh hiệu thi đua (khống chế ≤ 20% CSTĐCS), xuất trọn bộ văn bản (Mẫu 06, 07, 04, 03) và scan nộp cấp Trường.",
+      objective: "Hội đồng Đơn vị tổ chức họp bình xét trực tiếp, biểu quyết các danh hiệu thi đua (khống chế trần ≤ 15% CSTĐCS trên số lượng LĐTT), xuất trọn bộ văn bản (Mẫu 06, 07, 04, 03) và scan nộp cấp Trường.",
       participants: "Trưởng đơn vị (Chủ trì), Toàn thể Viên chức trong đơn vị, Thư ký ghi biên bản",
       dateRange: () => "Từ 15/07 đến 20/07",
       deadlineText: (p) => p?.unitDeadline ? `Hạn chót: ${new Date(p.unitDeadline).toLocaleDateString("vi-VN")} 16:00` : "Hạn chót: 20/07 16:00",
@@ -308,52 +345,52 @@ export default function EvaluationWorkflowPage() {
       tasks: [
         {
           id: "task_3_1",
-          title: "Tải Offline Meeting Kit (Phiếu biểu quyết kín & Danh sách họp in sẵn)",
+          title: "Tổ chức cuộc họp trực tiếp tại Đơn vị / Khoa để bình xét thi đua",
           role: "UNIT",
-          roleLabel: "Thư ký cuộc họp",
-          desc: "Tải tài liệu họp offline dành cho thư ký không mang laptop: in sẵn danh sách viên chức kèm các cột biểu quyết tín nhiệm.",
-          forms: ["Phiếu biểu quyết kín", "Danh sách in sẵn"],
-          actionLabel: "Vào trang Đơn vị để tải Meeting Kit",
-          actionPath: "/unit/quality-evaluation",
+          roleLabel: "Ban Chủ nhiệm Khoa",
+          desc: "Triệu tập toàn thể viên chức họp trực tiếp tại đơn vị để nhận xét, đóng góp ý kiến, tiến hành bỏ phiếu hoặc biểu quyết công khai/kín.",
+          forms: ["Biên bản họp", "Phiếu biểu quyết"],
+          actionLabel: "Vào trang Đánh giá & Họp đơn vị",
+          actionPath: "/unit/quality-evaluation?tab=meeting",
           isPrimary: true,
         },
         {
           id: "task_3_2",
-          title: "Nhập kết quả họp, tỷ lệ phiếu bầu & Tự động kiểm tra trần 20% CSTĐCS",
+          title: "Nhập kết quả họp, tỷ lệ phiếu bầu & Tự động kiểm tra trần 15% CSTĐCS",
           role: "UNIT",
-          roleLabel: "Ban Chủ nhiệm Khoa",
-          desc: "Sử dụng tính năng 1-Click 'Đồng ý toàn bộ mức tự nhận' hoặc điều chỉnh mức xếp loại, kiểm tra danh sách Lao động Tiên tiến và giới hạn 20% Chiến sĩ thi đua cơ sở.",
-          forms: ["Bảng phân loại chất lượng đơn vị"],
+          roleLabel: "Ban Chủ nhiệm Khoa & Thư ký",
+          desc: "Sử dụng tính năng 1-Click 'Đồng ý toàn bộ mức tự nhận' hoặc điều chỉnh mức xếp loại, kiểm tra danh sách Lao động Tiên tiến và giới hạn trần 15% Chiến sĩ thi đua cơ sở (đơn vị dưới 7 LĐTT thì chỉ tiêu = 0).",
+          forms: ["Mẫu 06 (Đánh giá VC)", "Mẫu 07 (Bình xét TĐ)"],
           actionLabel: "Bình xét & Đánh giá đơn vị",
           actionPath: "/unit/quality-evaluation",
           isPrimary: true,
         },
         {
           id: "task_3_3",
-          title: "Xuất khẩu bộ văn bản họp (Mẫu 06, Mẫu 07, Mẫu 04 Excel, Mẫu 03 Excel)",
+          title: "Xuất khẩu bộ văn bản chính thức (Mẫu 06, Mẫu 07, Mẫu 04 Excel, Mẫu 03 Excel)",
           role: "UNIT",
           roleLabel: "Trưởng khoa & Thư ký",
-          desc: "Tải toàn bộ file Word và Excel đã tự động điền đầy đủ dữ liệu, sẵn sàng in lấy chữ ký của Trưởng đơn vị và Chủ tịch Công đoàn.",
+          desc: "Tải toàn bộ file Word và Excel đã tự động điền đầy đủ dữ liệu sau cuộc họp trực tiếp, sẵn sàng in lấy chữ ký của Trưởng đơn vị và Chủ tịch Công đoàn bộ phận.",
           forms: ["Mẫu 06 Word", "Mẫu 07 Word", "Mẫu 04 Excel", "Mẫu 03 Excel"],
           actionLabel: "Xuất file Mẫu 06, 07, 04, 03",
           actionPath: "/unit/quality-evaluation",
         },
         {
           id: "task_3_4",
-          title: "Scan bộ hồ sơ đã ký đóng dấu và Nộp chính thức lên cấp Trường",
+          title: "Ký số / Scan bộ hồ sơ Tờ trình Mẫu 08 và Nộp chính thức lên cấp Trường",
           role: "UNIT",
           roleLabel: "Trưởng đơn vị",
-          desc: "Đính kèm file PDF scan Tờ trình + Biên bản họp + Bảng tổng hợp để hoàn tất nộp hồ sơ trước 16:00 ngày 20/07.",
-          forms: ["PDF Scan Hồ sơ đơn vị"],
+          desc: "Đính kèm file PDF scan Tờ trình (Mẫu 08) + Biên bản họp + Bảng tổng hợp để hoàn tất nộp hồ sơ trước 16:00 ngày 20/07.",
+          forms: ["PDF Scan Hồ sơ đơn vị", "Mẫu 08 Tờ trình"],
           actionLabel: "Nộp hồ sơ cấp Trường",
-          actionPath: "/unit/quality-evaluation",
+          actionPath: "/unit/quality-evaluation?tab=emulation",
         },
         {
           id: "task_3_5",
-          title: "Tham gia cuộc họp bình xét tại Đơn vị và bỏ phiếu kín",
+          title: "Tham gia cuộc họp trực tiếp tại Đơn vị và thực hiện quyền biểu quyết",
           role: "STAFF",
           roleLabel: "Toàn thể Viên chức",
-          desc: "Dự họp tổng kết năm học của khoa/bộ môn, đóng góp ý kiến nhận xét đồng nghiệp và thực hiện quyền biểu quyết.",
+          desc: "Dự họp trực tiếp tổng kết năm học của khoa/bộ môn, đóng góp ý kiến nhận xét đồng nghiệp và thực hiện quyền biểu quyết theo quy chế dân chủ.",
           forms: ["Phiếu biểu quyết"],
           actionLabel: "Theo dõi kết quả bình xét của tôi",
           actionPath: "/evaluation/my-dossier",
@@ -365,14 +402,14 @@ export default function EvaluationWorkflowPage() {
           name: "Biên bản họp đánh giá, xếp loại chất lượng viên chức cấp đơn vị",
           type: "Word",
           creator: "Thư ký ghi biên bản",
-          note: "Ghi nhận tiến trình họp, ý kiến đóng góp và kết luận của Trưởng đơn vị.",
+          note: "Ghi nhận tiến trình họp trực tiếp, ý kiến đóng góp và kết luận của Trưởng đơn vị.",
         },
         {
           code: "Mẫu 07",
           name: "Biên bản họp bình xét thi đua, khen thưởng cấp đơn vị",
           type: "Word",
           creator: "Thư ký ghi biên bản",
-          note: "Thể hiện kết quả kiểm phiếu biểu quyết cho các danh hiệu LĐTT, CSTĐCS, Tập thể LĐTT.",
+          note: "Thể hiện kết quả biểu quyết cho các danh hiệu LĐTT, CSTĐCS (trần ≤ 15%), Tập thể LĐTT.",
         },
         {
           code: "Mẫu 04",
@@ -402,7 +439,7 @@ export default function EvaluationWorkflowPage() {
       step: 4,
       title: "Giai đoạn 4",
       subtitle: "Hội đồng Trường Thẩm định & Bỏ phiếu",
-      objective: "Thường trực Hội đồng TĐ-KT Trường (Phòng TCHC) thẩm định hồ sơ toàn trường; Tổ chức họp Hội đồng và bỏ phiếu tín nhiệm điện tử.",
+      objective: "Thường trực HĐ TĐ-KT Trường (Phòng TCHC) thẩm định hồ sơ các khoa, kiểm soát trần 15% của từng đơn vị và áp dụng trần 20% CSTĐCS toàn trường; Tổ chức họp Hội đồng và bỏ phiếu tín nhiệm điện tử.",
       participants: "Thường trực HĐ TĐ-KT Trường, Các thành viên Hội đồng Trường, Ban Giám hiệu",
       dateRange: () => "Từ 21/07 đến 31/07",
       deadlineText: () => "Dự kiến: 31/07",
@@ -411,10 +448,10 @@ export default function EvaluationWorkflowPage() {
       tasks: [
         {
           id: "task_4_1",
-          title: "Thẩm định hồ sơ và kiểm tra tỷ lệ thi đua của toàn bộ các đơn vị",
+          title: "Thẩm định hồ sơ toàn trường & Kiểm soát trần 20% CSTĐCS toàn trường",
           role: "COUNCIL",
           roleLabel: "Hội đồng Trường (TCHC)",
-          desc: "Kiểm tra tính chính xác của Mẫu 04 & Mẫu 03, đối soát điều kiện thâm niên, kiểm tra trần 20% CSTĐCS và xử lý các trường hợp quá hạn.",
+          desc: "Kiểm tra tính chính xác của Mẫu 04 & Mẫu 03, đối soát điều kiện thâm niên, kiểm soát trần 15% từng đơn vị và áp dụng trần khống chế 20% CSTĐCS toàn trường.",
           forms: ["Bảng đối soát dữ liệu toàn trường"],
           actionLabel: "Thẩm định hồ sơ toàn trường",
           actionPath: "/council/appraisal-dashboard",
@@ -565,7 +602,7 @@ export default function EvaluationWorkflowPage() {
             Lộ trình Quy trình Đánh giá & Thi đua
           </h1>
           <p className="text-sm text-slate-600 mt-1">
-            Theo dõi chi tiết 5 giai đoạn chuẩn hóa, nắm rõ công việc cần thực hiện và chuyển nhanh đến trang tác nghiệp.
+            Theo dõi chi tiết 5 giai đoạn chuẩn hóa, nắm rõ công việc của bạn và chuyển nhanh đến trang tác nghiệp.
           </p>
         </div>
 
@@ -638,10 +675,10 @@ export default function EvaluationWorkflowPage() {
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
             <Calendar className="h-4 w-4 text-[#21409A]" />
-            Lộ trình 5 Giai đoạn (Click để xem chi tiết từng giai đoạn)
+            Lộ trình 5 Giai đoạn
           </h3>
           <span className="text-xs text-slate-500">
-            Giai đoạn được chọn: <strong>{selectedStage.title}</strong>
+            Đang xem: <strong>{selectedStage.title} - {selectedStage.subtitle}</strong>
           </span>
         </div>
 
@@ -650,17 +687,27 @@ export default function EvaluationWorkflowPage() {
             const status = getStageStatus(st.id);
             const isSelected = st.id === activeStageId;
             const isCurrent = st.id === currentRealStage;
+            const isUpcoming = status === "UPCOMING";
             const Icon = st.icon;
 
             return (
               <button
                 key={st.id}
                 type="button"
-                onClick={() => setActiveStageId(st.id)}
+                disabled={isUpcoming}
+                onClick={() => {
+                  if (!isUpcoming) {
+                    setActiveStageId(st.id);
+                  }
+                }}
                 className={`text-left p-3.5 rounded-xl border transition-all relative flex flex-col justify-between ${
-                  isSelected
+                  isUpcoming
+                    ? "opacity-45 bg-slate-100/80 border-slate-200 text-slate-400 cursor-not-allowed select-none shadow-none pointer-events-none"
+                    : isCurrent
+                    ? "border-2 border-[#21409A] bg-blue-50/90 shadow-md ring-2 ring-blue-500/20"
+                    : isSelected
                     ? "ring-2 ring-[#21409A] border-blue-600 bg-blue-50/70 shadow-sm"
-                    : "bg-white hover:bg-slate-50/80 border-slate-200 shadow-2xs hover:border-blue-300"
+                    : "bg-white hover:bg-slate-50 border-slate-200 shadow-2xs hover:border-blue-300"
                 }`}
               >
                 {/* Active Stage Indicator Dot */}
@@ -675,7 +722,11 @@ export default function EvaluationWorkflowPage() {
                   <div className="flex items-center justify-between">
                     <span
                       className={`text-[11px] font-bold uppercase tracking-wider ${
-                        isSelected ? "text-[#21409A]" : "text-slate-500"
+                        isUpcoming
+                          ? "text-slate-400"
+                          : isCurrent || isSelected
+                          ? "text-[#21409A]"
+                          : "text-slate-500"
                       }`}
                     >
                       {st.title}
@@ -686,38 +737,47 @@ export default function EvaluationWorkflowPage() {
                         Đã qua
                       </span>
                     ) : isCurrent ? (
-                      <Badge className="bg-blue-600 hover:bg-blue-600 text-[10px] h-5 px-1.5">
+                      <Badge className="bg-[#21409A] hover:bg-[#21409A] text-[10px] h-5 px-1.5 font-bold animate-pulse">
                         Hiện tại
                       </Badge>
                     ) : (
-                      <span className="text-slate-400 text-[11px]">Sắp tới</span>
+                      <span className="inline-flex items-center gap-1 text-slate-400 text-[11px]">
+                        <Lock className="h-3 w-3" />
+                        Chưa mở
+                      </span>
                     )}
                   </div>
 
                   <div className="flex items-start gap-2.5">
                     <div
                       className={`p-2 rounded-lg shrink-0 mt-0.5 ${
-                        isSelected
+                        isUpcoming
+                          ? "bg-slate-200/80 text-slate-400"
+                          : isCurrent
+                          ? "bg-[#21409A] text-white shadow-xs"
+                          : isSelected
                           ? "bg-[#21409A] text-white"
                           : status === "COMPLETED"
                           ? "bg-emerald-100 text-emerald-800"
-                          : isCurrent
-                          ? "bg-blue-100 text-blue-800"
                           : "bg-slate-100 text-slate-500"
                       }`}
                     >
                       <Icon className="h-4 w-4" />
                     </div>
                     <div>
-                      <strong className="block text-xs font-bold text-slate-900 leading-snug">
+                      <strong className={`block text-xs font-bold leading-snug ${
+                        isUpcoming ? "text-slate-400" : "text-slate-900"
+                      }`}>
                         {st.subtitle}
                       </strong>
                     </div>
                   </div>
                 </div>
 
-                <div className="mt-3 pt-2 border-t border-slate-200/80 text-[11px] text-slate-500 font-medium">
-                  {st.deadlineText(selectedPeriod)}
+                <div className={`mt-3 pt-2 border-t text-[11px] font-medium ${
+                  isUpcoming ? "border-slate-200 text-slate-400" : "border-slate-200/80 text-slate-500"
+                }`}>
+                  {isUpcoming ? "Chưa đến thời gian" : st.deadlineText(selectedPeriod)}
                 </div>
               </button>
             );
@@ -726,52 +786,69 @@ export default function EvaluationWorkflowPage() {
       </div>
 
       {/* ─── Perspective Filter (Góc nhìn vai trò) ────────────────────────────── */}
+      {/* If user is manager/council/admin, allow switching roles. If regular staff, show clear role badge. */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-bold text-slate-700">Lọc nhiệm vụ theo vai trò:</span>
+          <span className="text-xs font-bold text-slate-700">Nhiệm vụ hiển thị cho:</span>
+          {!isSuper && !isUnitManager && !isPartyMember && !isCouncil && (
+            <Badge className="bg-blue-100 text-blue-800 border-blue-200 text-xs">
+              👤 Viên chức / Giảng viên cá nhân
+            </Badge>
+          )}
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button
-            size="sm"
-            variant={perspective === "ALL" ? "default" : "outline"}
-            onClick={() => setPerspective("ALL")}
-            className={`h-8 text-xs ${perspective === "ALL" ? "bg-[#21409A]" : ""}`}
-          >
-            Tất cả vai trò ({selectedStage.tasks.length})
-          </Button>
-          <Button
-            size="sm"
-            variant={perspective === "STAFF" ? "default" : "outline"}
-            onClick={() => setPerspective("STAFF")}
-            className={`h-8 text-xs ${perspective === "STAFF" ? "bg-[#21409A]" : ""}`}
-          >
-            👤 Viên chức cá nhân
-          </Button>
-          <Button
-            size="sm"
-            variant={perspective === "UNIT" ? "default" : "outline"}
-            onClick={() => setPerspective("UNIT")}
-            className={`h-8 text-xs ${perspective === "UNIT" ? "bg-[#21409A]" : ""}`}
-          >
-            🏢 Cấp Khoa / Đơn vị
-          </Button>
-          <Button
-            size="sm"
-            variant={perspective === "PARTY" ? "default" : "outline"}
-            onClick={() => setPerspective("PARTY")}
-            className={`h-8 text-xs ${perspective === "PARTY" ? "bg-[#21409A]" : ""}`}
-          >
-            🚩 Chi bộ Đảng
-          </Button>
-          <Button
-            size="sm"
-            variant={perspective === "COUNCIL" ? "default" : "outline"}
-            onClick={() => setPerspective("COUNCIL")}
-            className={`h-8 text-xs ${perspective === "COUNCIL" ? "bg-[#21409A]" : ""}`}
-          >
-            🏛️ Hội đồng Trường
-          </Button>
-        </div>
+
+        {(isSuper || isUnitManager || isPartyMember || isCouncil) && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {isSuper && (
+              <Button
+                size="sm"
+                variant={perspective === "ALL" ? "default" : "outline"}
+                onClick={() => setPerspective("ALL")}
+                className={`h-8 text-xs ${perspective === "ALL" ? "bg-[#21409A]" : ""}`}
+              >
+                Tất cả vai trò ({selectedStage.tasks.length})
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant={perspective === "STAFF" ? "default" : "outline"}
+              onClick={() => setPerspective("STAFF")}
+              className={`h-8 text-xs ${perspective === "STAFF" ? "bg-[#21409A]" : ""}`}
+            >
+              👤 Viên chức cá nhân
+            </Button>
+            {(isSuper || isUnitManager) && (
+              <Button
+                size="sm"
+                variant={perspective === "UNIT" ? "default" : "outline"}
+                onClick={() => setPerspective("UNIT")}
+                className={`h-8 text-xs ${perspective === "UNIT" ? "bg-[#21409A]" : ""}`}
+              >
+                🏢 Cấp Khoa / Đơn vị
+              </Button>
+            )}
+            {(isSuper || isPartyMember) && (
+              <Button
+                size="sm"
+                variant={perspective === "PARTY" ? "default" : "outline"}
+                onClick={() => setPerspective("PARTY")}
+                className={`h-8 text-xs ${perspective === "PARTY" ? "bg-[#21409A]" : ""}`}
+              >
+                🚩 Chi bộ Đảng
+              </Button>
+            )}
+            {(isSuper || isCouncil) && (
+              <Button
+                size="sm"
+                variant={perspective === "COUNCIL" ? "default" : "outline"}
+                onClick={() => setPerspective("COUNCIL")}
+                className={`h-8 text-xs ${perspective === "COUNCIL" ? "bg-[#21409A]" : ""}`}
+              >
+                🏛️ Hội đồng Trường
+              </Button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* ─── Stage Detailed View ──────────────────────────────────────────────── */}
@@ -781,7 +858,7 @@ export default function EvaluationWorkflowPage() {
           <div className="flex items-center justify-between">
             <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <CheckCircle2 className="h-5 w-5 text-[#21409A]" />
-              Nhiệm vụ cần thực hiện trong {selectedStage.title}: {selectedStage.subtitle}
+              Nhiệm vụ của bạn trong {selectedStage.title}: {selectedStage.subtitle}
             </h3>
             <Badge variant="outline" className="text-xs border-slate-300">
               {filteredTasks.length} nhiệm vụ
@@ -790,18 +867,30 @@ export default function EvaluationWorkflowPage() {
 
           {filteredTasks.length === 0 ? (
             <Card className="border-dashed border-slate-300 bg-slate-50/50">
-              <CardContent className="p-8 text-center text-slate-500 text-sm">
-                Không có nhiệm vụ nào thuộc vai trò đã chọn trong {selectedStage.title}.
-                <div className="mt-2">
-                  <Button
-                    size="sm"
-                    variant="link"
-                    onClick={() => setPerspective("ALL")}
-                    className="text-[#21409A] font-semibold"
-                  >
-                    Xem tất cả vai trò
-                  </Button>
-                </div>
+              <CardContent className="p-8 text-center text-slate-500 text-sm space-y-2">
+                <Info className="h-8 w-8 text-slate-400 mx-auto" />
+                <p className="font-medium text-slate-700">
+                  Giai đoạn này không yêu cầu vai trò của bạn thực hiện thao tác trực tiếp.
+                </p>
+                <p className="text-xs text-slate-500 max-w-md mx-auto">
+                  {selectedStage.id === "STAGE_4_COUNCIL_APPRAISAL"
+                    ? "Hội đồng Thi đua - Khen thưởng Trường và Thường trực TCHC đang thực hiện thẩm định và tổ chức bỏ phiếu tín nhiệm. Bạn vui lòng theo dõi thông báo tiến độ từ Nhà trường."
+                    : selectedStage.id === "STAGE_5_DECISION_ARCHIVE"
+                    ? "Phòng TCHC đang trình Hiệu trưởng ký ban hành Quyết định chính thức. Kết quả sẽ được lưu vào hồ sơ nhân sự của bạn."
+                    : "Bạn có thể kiểm tra lại các hồ sơ đã nộp ở các giai đoạn trước."}
+                </p>
+                {isSuper && (
+                  <div className="pt-2">
+                    <Button
+                      size="sm"
+                      variant="link"
+                      onClick={() => setPerspective("ALL")}
+                      className="text-[#21409A] font-semibold"
+                    >
+                      Xem tất cả vai trò
+                    </Button>
+                  </div>
+                )}
               </CardContent>
             </Card>
           ) : (

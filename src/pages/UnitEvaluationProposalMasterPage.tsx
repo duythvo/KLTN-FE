@@ -1036,35 +1036,6 @@ export default function UnitEvaluationProposalMasterPage() {
     toast.success("Xuất file Excel Mẫu 03 - Danh sách đề nghị khen thưởng thành công!");
   };
 
-  const handleExportMeetingKit = async () => {
-    try {
-      const cstdcsList = nominations
-        .filter(
-          (n) =>
-            n.awardTitle?.toUpperCase() === "TITLE_CSTĐCS" ||
-            n.awardTitle?.toUpperCase() === "TITLE_CSTDCS"
-        )
-        .map((n, i) => `${i + 1}. ${n.userFullName} (${n.personalId})`)
-        .join("\n");
-
-      await exportDocxWithData(
-        "/templates/Mau phieu binh xet danh hieu thi dua.docx",
-        {
-          departmentName: currentDept?.departmentName || "Khoa Công nghệ Thông tin",
-          academicYear: selectedPeriod?.academicYear || "2026 - 2027",
-          cstdcsCandidates: cstdcsList || "Theo danh sách đề cử của Đơn vị",
-        },
-        `MauPhieuBinhXet_Offline_${currentDept?.departmentName || "DonVi"}.docx`
-      );
-
-      handleExportMau04Excel();
-      toast.success("Đã tải trọn bộ Meeting Kit (Phiếu bình xét Word & Bảng tổng hợp Excel)!");
-    } catch (err: unknown) {
-      console.error(err);
-      toast.error("Không thể tải Meeting Kit. Vui lòng thử lại!");
-    }
-  };
-
   const handleAgreeWithAllSelfRatings = () => {
     setNominations((prev) =>
       prev.map((n) => ({
@@ -1171,18 +1142,18 @@ export default function UnitEvaluationProposalMasterPage() {
         </div>
       </div>
 
-      {/* Bộ công cụ Họp Đánh Giá Offline & Xuất Biểu Mẫu Chuẩn */}
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 p-3.5 bg-gradient-to-r from-blue-50/80 via-indigo-50/60 to-purple-50/50 border border-blue-200/80 rounded-xl shadow-xs">
+      {/* Xuất Báo Cáo & Biểu Mẫu Chuẩn */}
+      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 p-3.5 bg-linear-to-r from-blue-50/80 via-indigo-50/60 to-purple-50/50 border border-blue-200/80 rounded-xl shadow-2xs">
         <div className="flex items-center gap-2.5">
           <div className="p-2 bg-[#21409A] text-white rounded-lg shrink-0">
             <Sparkles className="h-4 w-4" />
           </div>
           <div>
             <h4 className="text-xs font-bold text-slate-900">
-              Bộ công cụ Họp Đánh Giá Offline & Xuất Biểu Mẫu Chuẩn (NĐ 90 & CV 882)
+              Xuất Báo Cáo & Biểu Mẫu Tổng Hợp Đơn Vị (NĐ 90 & CV 882)
             </h4>
             <p className="text-[11px] text-slate-500">
-              Tải trước phiếu bầu in giấy cho cuộc họp offline, hoặc xuất trọn bộ hồ sơ (Word & Excel Mẫu 03, 04) sau họp
+              Xuất trọn bộ hồ sơ sau phiên họp trực tiếp tại đơn vị (Word & Excel Mẫu 03, 04) để trình ký và nộp cấp Trường
             </p>
           </div>
         </div>
@@ -1191,31 +1162,21 @@ export default function UnitEvaluationProposalMasterPage() {
           <Button
             size="sm"
             variant="outline"
-            className="h-8 text-xs bg-white border-blue-300 text-blue-700 hover:bg-blue-50 font-medium"
-            onClick={handleExportMeetingKit}
-          >
-            <Download className="h-3.5 w-3.5 mr-1 text-blue-600" />
-            Tải Meeting Kit (Phiếu Bầu + Mẫu 04)
-          </Button>
-
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-8 text-xs bg-white border-emerald-300 text-emerald-700 hover:bg-emerald-50 font-medium"
+            className="h-8 text-xs bg-white border-emerald-300 text-emerald-700 hover:bg-emerald-50 font-medium shadow-2xs"
             onClick={handleExportMau04Excel}
           >
             <FileSpreadsheet className="h-3.5 w-3.5 mr-1 text-emerald-600" />
-            Xuất Excel Mẫu 04
+            Xuất Excel Mẫu 04 (Đánh giá VC)
           </Button>
 
           <Button
             size="sm"
             variant="outline"
-            className="h-8 text-xs bg-white border-indigo-300 text-indigo-700 hover:bg-indigo-50 font-medium"
+            className="h-8 text-xs bg-white border-indigo-300 text-indigo-700 hover:bg-indigo-50 font-medium shadow-2xs"
             onClick={handleExportMau03Excel}
           >
             <FileSpreadsheet className="h-3.5 w-3.5 mr-1 text-indigo-600" />
-            Xuất Excel Mẫu 03
+            Xuất Excel Mẫu 03 (Đề nghị Khen thưởng)
           </Button>
         </div>
       </div>
