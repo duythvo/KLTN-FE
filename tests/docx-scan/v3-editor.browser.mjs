@@ -110,6 +110,38 @@ try {
   await page.waitForTimeout(1500);
   log("SuperDoc đã hiển thị tài liệu");
 
+  // Drop targets: every painted line of the body and of text boxes accepts the caret (no "selection-target-unsupported")
+  const rejected = await page.evaluate(async () => {
+    const { textPointAt } = await import("/src/features/templateEditorV3/hitTest.ts");
+    const sd = window.__kltnSuperdoc;
+    const bad = [];
+    for (const line of document.querySelectorAll(".superdoc-line")) {
+      const story = line.closest("[data-layout-story]")?.getAttribute("data-layout-story") ?? "body";
+      if (!/^(body|textbox:)/.test(story)) continue; // header / footer are not drop targets
+      line.scrollIntoView({ block: "center" });
+      await new Promise((r) => requestAnimationFrame(r));
+      const b = line.getBoundingClientRect();
+      for (const x of [b.left + 3, b.left + b.width / 2, b.right - 3]) {
+        const hit = textPointAt(x, b.top + b.height / 2);
+        if (!hit) { bad.push(`${line.textContent.slice(0, 30)}: không xác định`); continue; }
+        const p = { kind: "text", blockId: hit.blockId, offset: hit.offset, story: hit.story };
+        const r = await sd.activeEditor.authoring.setSelectionTarget({ target: { kind: "selection", start: p, end: p } });
+        if (!r.ok) bad.push(`${line.textContent.slice(0, 30)} @${Math.round(x - b.left)}: ${r.reason}`);
+      }
+    }
+    return bad;
+  });
+  assert.deepEqual(rejected, [], "mọi vị trí thả trong thân văn bản đều hợp lệ");
+  log("Mọi dòng (đầu dòng, giữa, cuối; danh sách, dòng trống, ô bảng) nhận được vị trí thả biến");
+
+  // Backend unreachable: a clear message instead of "Network Error"
+  await page.route("**/test-api/api/form-templates/v3/analyze", (route) => route.abort("connectionrefused"));
+  await page.getByRole("button", { name: "Quét bảng" }).click();
+  await page.getByText(/Không kết nối được máy chủ KLTN-BE/).first().waitFor();
+  await page.unroute("**/test-api/api/form-templates/v3/analyze");
+  await page.waitForFunction(() => ![...document.querySelectorAll("[role=status]")].some((e) => /^Đang/.test(e.textContent ?? "")));
+  log("Backend không chạy: báo 'Không kết nối được máy chủ KLTN-BE' thay vì Network Error");
+
   // 1. Table scan (first, because the mocked apply returns a scan of the pristine source)
   await page.getByRole("button", { name: "Quét bảng" }).click();
   await page.getByText("Bảng dữ liệu (1)").waitFor();

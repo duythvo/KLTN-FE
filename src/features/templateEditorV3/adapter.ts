@@ -82,7 +82,7 @@ export interface DocxEditorAdapter {
   setImageSize(imageId: string, widthPx: number, heightPx: number): Promise<void>;
   moveImageToCaret(imageId: string): Promise<void>;
   /** Puts the caret at a paragraph text offset (point found by hit-testing the painted page, see hitTest.ts). */
-  setCaret(point: { blockId: string; offset: number }): Promise<void>;
+  setCaret(point: { blockId: string; offset: number; story?: { kind: "story"; storyType: string; textboxId?: string } }): Promise<void>;
   /** Offset of a floating picture from its anchor (column / paragraph), in CSS px at zoom 1. */
   imageOffset(imageId: string): Promise<{ horizontal: number; top: number }>;
   /** Moves a floating picture: offset only (an alignment plus an offset is a file Word cannot open). */

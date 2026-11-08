@@ -5,6 +5,7 @@ import type { SuperDoc } from "superdoc";
 import { toast } from "sonner";
 import { CheckCircle2, ImageIcon, ListChecks, MousePointerClick, PenLine, SquareCheck, Table2, Type, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiClient } from "@/lib/axios";
 import type { FieldSchema, V3TextWrap } from "@/services/formTemplate.types";
 import { FIELD_NAME, uniqueName, variableKey } from "@/lib/docx-scan/markers";
 import { parseTag, type DocxEditorAdapter, type InsertMode, type PlacedImage, type PlacedVariable } from "./adapter";
@@ -29,6 +30,19 @@ type SweepMode = "variable" | "choice" | "off";
 /** Swept text made only of a leader ("........") is replaced by the variable; a label keeps its text. */
 const LEADER_ONLY = /^[\s.…_]+$/;
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+const isNetworkError = (e: unknown) => {
+  const err = e as { code?: string; message?: string; response?: unknown } | null;
+  return !!err && !err.response && (err.code === "ERR_NETWORK" || err.message === "Network Error");
+};
+const serverDown = () => `Không kết nối được máy chủ KLTN-BE (${apiClient.defaults.baseURL ?? "backend"}). Hãy bật backend rồi thử lại.`;
+
+/** Message shown for a failed action: the server's own message, or a plain explanation when it cannot be reached. */
+function describeError(e: unknown): string {
+  if (isNetworkError(e)) return serverDown();
+  const message = (e as { response?: { data?: { message?: string } } })?.response?.data?.message;
+  return message || (e instanceof Error ? e.message : String(e));
+}
 const PX_PER_PT = 96 / 72;
 
 export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirty }: TemplateDocxEditorProps) {
@@ -88,7 +102,7 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
       await refresh();
     } catch (e) {
       console.warn(label, e);
-      toast.error(e instanceof Error ? e.message : String(e));
+      toast.error(describeError(e));
     } finally {
       setBusy(null);
     }
@@ -307,6 +321,11 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
       toast.info("Thả biến vào trong dòng chữ hoặc ô bảng (giữ Alt khi thả để đặt tự do).");
       return;
     }
+    if (point.story.storyType !== "body") {
+      // SuperDoc only moves content controls inside the document body
+      toast.info("Chưa đưa được biến vào text box có sẵn trong file. Giữ Alt khi thả để đặt biến thành ô nổi riêng tại chỗ đó.");
+      return;
+    }
     void run("Đang di chuyển biến…", async () => {
       await adapter.current!.setCaret(point);
       await adapter.current!.moveVariableToCaret(source.id);
@@ -396,8 +415,8 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
       const analysis = await v3TemplateApi.analyze(await adapter.current!.exportDocx());
       issues.push(...analysis.problems);
       for (const t of analysis.tables) if (t.dataTable && !t.scanned) issues.push(`Bảng ${t.index + 1} có viền nhưng chưa quét biến (bỏ qua nếu là bảng tĩnh).`);
-    } catch {
-      issues.push("Không kiểm tra được cấu trúc bảng (máy chủ không phản hồi).");
+    } catch (e) {
+      issues.push(isNetworkError(e) ? serverDown() : `Không kiểm tra được cấu trúc bảng: ${describeError(e)}`);
     }
     return issues;
   };
@@ -407,7 +426,8 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
     const blocking = issues.filter((i) => !i.includes("bỏ qua nếu"));
     if (blocking.length) {
       setReport(issues);
-      throw new Error("Chưa thể lưu. Xem danh sách cần xử lý ở cột bên phải.");
+      setCollapsed(false);
+      throw new Error(`Chưa thể lưu: ${blocking[0]}${blocking.length > 1 ? ` (và ${blocking.length - 1} vấn đề khác, xem cột bên phải)` : ""}`);
     }
     await onSave(fields.map((f) => (f.type === "select" ? f : { ...f, options: isChoiceType(f.type) ? f.options : undefined, optionKeys: isChoiceType(f.type) ? f.optionKeys : undefined })), await adapter.current!.exportDocx());
   });

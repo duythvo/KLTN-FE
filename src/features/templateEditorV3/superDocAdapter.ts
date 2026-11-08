@@ -266,8 +266,8 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     ensure(await this.doc.images.setSize({ imageId, size: { width: widthPx, height: heightPx, unit: "px" } }), "Không đổi được kích thước");
   }
 
-  async setCaret({ blockId, offset }: { blockId: string; offset: number }) {
-    const point = { kind: "text", blockId, offset, story: { kind: "story", storyType: "body" } };
+  async setCaret({ blockId, offset, story }: { blockId: string; offset: number; story?: { kind: "story"; storyType: string; textboxId?: string } }) {
+    const point = { kind: "text", blockId, offset, story: story ?? { kind: "story", storyType: "body" } };
     const authoring = (this.superdoc as unknown as { activeEditor?: { authoring?: { setSelectionTarget(i: { target: unknown; focus?: boolean }): Promise<{ ok: boolean; reason?: string }> } } }).activeEditor?.authoring;
     if (!authoring) throw new Error("Trình soạn thảo chưa sẵn sàng.");
     const res = await authoring.setSelectionTarget({ target: { kind: "selection", start: point, end: point }, focus: true });
