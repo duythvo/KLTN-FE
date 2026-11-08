@@ -7,7 +7,7 @@ import {
   CheckCircle2, Crosshair, ImageIcon, ListChecks, Move, PenLine, Table2, Trash2, Variable, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { FieldSchema, MarkerFieldType, V3WrapType } from "@/services/formTemplate.types";
+import type { FieldSchema, MarkerFieldType, V3TextWrap, V3WrapType } from "@/services/formTemplate.types";
 import { FIELD_NAME, uniqueName, variableKey } from "@/lib/docx-scan/markers";
 import type { DocxEditorAdapter, InsertMode, PlacedImage, PlacedVariable } from "./adapter";
 import { SuperDocAdapter } from "./superDocAdapter";
@@ -34,6 +34,13 @@ const WRAP_OPTIONS: { value: V3WrapType; label: string }[] = [
   { value: "TopAndBottom", label: "Trên và dưới" },
   { value: "None", label: "Trước/sau chữ (không bao)" },
 ];
+const TEXT_WRAP_OPTIONS: { value: V3TextWrap; label: string }[] = [
+  { value: "Inline", label: "Cùng dòng với chữ" },
+  { value: "Square", label: "Ô nổi – bao quanh (vuông)" },
+  { value: "TopAndBottom", label: "Ô nổi – trên và dưới" },
+  { value: "None", label: "Ô nổi – trước chữ" },
+  { value: "Behind", label: "Ô nổi – sau chữ" },
+];
 const PX_PER_PT = 96 / 72;
 
 export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirty }: TemplateDocxEditorProps) {
@@ -51,6 +58,8 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
   const [tableEdits, setTableEdits] = useState<Record<number, { key: string; columns: { gridStart: number; key: string; label: string }[] }>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [report, setReport] = useState<string[] | null>(null);
+  /** last layout chosen per floating text variable (the text box itself lives in the DOCX) */
+  const [textWraps, setTextWraps] = useState<Record<string, V3TextWrap>>({});
   const refreshTimer = useRef<number | undefined>(undefined);
 
   const refresh = useCallback(async () => {
@@ -199,9 +208,36 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
     setSelected(newName);
   });
 
+  /** Reloads the editor with a document transformed by the backend (table scan, floating text box). */
+  const reloadWith = (blob: Blob) => {
+    setDocFile(new File([blob], docFile.name, { type: blob.type }));
+    setReady(false);
+    setDocKey((k) => k + 1);
+  };
+
+  const isFloating = (name: string) => placed.some((p) => p.key === name && p.kind === "scalar" && p.floating);
+
+  /** Text variable → floating text box (dragged freely, wraps like a picture) or back into the line. */
+  const setTextLayout = (name: string, wrap: V3TextWrap, widthPt?: number) => run("Đang đổi bố cục…", async () => {
+    const mine = placed.filter((p) => p.key === name && p.kind === "scalar");
+    const target = mine.find((p) => p.floating) ?? mine[0];
+    if (!target) throw new Error("Biến chưa được đặt trong văn bản.");
+    if (wrap === "Inline" && !target.floating) return;
+    const geometry = target.floating ? null : adapter.current!.measureVariable(target.id);
+    const blob = await v3TemplateApi.floatVariable(await adapter.current!.exportDocx(), {
+      key: name, controlId: target.id, mode: wrap === "Inline" ? "inline" : "floating",
+      wrap: wrap === "Inline" ? undefined : wrap,
+      widthPt: widthPt ?? geometry?.widthPt, heightPt: geometry?.heightPt,
+      offsetXPt: geometry?.offsetXPt, offsetYPt: geometry?.offsetYPt,
+    });
+    setTextWraps((prev) => ({ ...prev, [name]: wrap }));
+    reloadWith(blob);
+  }, wrap === "Inline" ? "Biến đã về cùng dòng với chữ" : "Biến đã thành ô nổi: kéo khung trên trang để đặt vị trí tự do");
+
   const startMove = (name: string) => {
     const f = fields.find((x) => x.name === name);
     if (!f) return;
+    if (!isPictureType(f.type) && isFloating(name)) return toast.info("Biến đang là ô nổi: kéo khung trực tiếp trên trang để di chuyển.");
     if (isPictureType(f.type)) {
       const img = imageOf(name);
       if (!img) return toast.error("Không tìm thấy khung ảnh của biến này.");
@@ -251,9 +287,7 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
       updates.push(tableField(t, t.scanned ? t.tableKey : edit.key, edit.columns, fields.find((f) => f.name === t.tableKey)));
     }
     setFields((prev) => [...prev.filter((f) => !updates.some((u) => u.name === f.name)), ...updates]);
-    setDocFile(new File([blob], docFile.name, { type: blob.type }));
-    setReady(false);
-    setDocKey((k) => k + 1);
+    reloadWith(blob);
     setTables(null);
   }, "Đã tạo biến cho bảng. Tài liệu được tải lại.");
 
@@ -393,6 +427,8 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
             key={selectedField.name}
             field={selectedField}
             image={imageOf(selectedField.name)}
+            textWrap={isFloating(selectedField.name) ? textWraps[selectedField.name] ?? "Square" : "Inline"}
+            onTextLayout={(wrap, widthPt) => setTextLayout(selectedField.name, wrap, widthPt)}
             busy={!!busy}
             onChange={(patch) => updateField(selectedField.name, patch)}
             onRename={(n) => renameField(selectedField.name, n)}
@@ -463,14 +499,17 @@ function SweepPopover({ sweep, fields, busy, onChange, onClose, onCreate, onCrea
 
 // ==================================================================== field inspector
 
-function FieldInspector({ field, image, busy, onChange, onRename, onDelete, onMove, onPlaceAgain, onWrap, onResize }: {
-  field: FieldSchema; image?: PlacedImage; busy: boolean;
+function FieldInspector({ field, image, textWrap, busy, onChange, onRename, onDelete, onMove, onPlaceAgain, onWrap, onResize, onTextLayout }: {
+  field: FieldSchema; image?: PlacedImage; textWrap: V3TextWrap; busy: boolean;
+  onTextLayout: (wrap: V3TextWrap, widthPt?: number) => void;
   onChange: (patch: Partial<FieldSchema>) => void; onRename: (name: string) => void; onDelete: () => void; onMove: () => void;
   onPlaceAgain: () => void; onWrap: (imageId: string, wrap: V3WrapType) => void; onResize: (imageId: string, widthPt: number, heightPt: number) => void;
 }) {
   const [name, setName] = useState(field.name);
   const [size, setSize] = useState({ w: Math.round((image?.widthPx ?? 200) / PX_PER_PT), h: Math.round((image?.heightPx ?? 80) / PX_PER_PT) });
   const picture = isPictureType(field.type);
+  const [boxWidth, setBoxWidth] = useState(120);
+  const textLike = !picture && !isChoiceType(field.type) && field.type !== "table";
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-3 text-sm">
       <h3 className="mb-2 font-semibold text-slate-800">Cấu hình biến</h3>
@@ -537,6 +576,25 @@ function FieldInspector({ field, image, busy, onChange, onRename, onDelete, onMo
             <Button size="sm" variant="outline" disabled={busy} onClick={() => onResize(image.imageId, size.w, size.h)}>Áp dụng</Button>
           </div>
           <p className="text-slate-500">Có thể kéo các góc khung trực tiếp trên trang để đổi kích thước. Ảnh người dùng tải lên sẽ được co vừa khung.</p>
+        </div>
+      )}
+      {textLike && (
+        <div className="mb-2 space-y-2 text-xs text-slate-600">
+          <label className="block">Bố cục với chữ
+            <select className="mt-1 w-full rounded border border-slate-300 p-1.5" value={textWrap} disabled={busy}
+              onChange={(e) => onTextLayout(e.target.value as V3TextWrap)} data-text-wrap>
+              {TEXT_WRAP_OPTIONS.map((w) => <option key={w.value} value={w.value}>{w.label}</option>)}
+            </select>
+          </label>
+          {textWrap !== "Inline" && (
+            <>
+              <div className="flex items-end gap-1">
+                <label className="flex-1">Rộng ô (pt)<input type="number" min={20} max={500} className="mt-1 w-full rounded border border-slate-300 p-1" value={boxWidth} onChange={(e) => setBoxWidth(Number(e.target.value))} /></label>
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => onTextLayout(textWrap, boxWidth)}>Áp dụng</Button>
+              </div>
+              <p className="text-slate-500">Kéo khung trên trang để đặt biến ở vị trí bất kỳ. Ô tự cao thêm khi nội dung điền vào dài.</p>
+            </>
+          )}
         </div>
       )}
       {field.type !== "table" && (

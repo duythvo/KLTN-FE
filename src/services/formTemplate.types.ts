@@ -31,6 +31,8 @@ export interface FieldSchema {
 /** Engine v3: how a variable sits on the page (stored client-side only; the DOCX is the source of truth). */
 export type V3Placement = "inline" | "floating";
 export type V3WrapType = "Inline" | "Square" | "Tight" | "Through" | "TopAndBottom" | "None";
+/** Layout of a text variable: inline in the line, or a floating text box (Behind = behind the text). */
+export type V3TextWrap = "Inline" | "Square" | "TopAndBottom" | "None" | "Behind";
 
 export type TemplateEngineVersion = "v1" | "v2" | "v3";
 

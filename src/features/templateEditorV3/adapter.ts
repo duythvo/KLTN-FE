@@ -26,6 +26,16 @@ export interface PlacedVariable {
   alias?: string;
   controlType: string;
   text?: string;
+  /** the control lives in a floating text box (dragged freely on the page) */
+  floating?: boolean;
+}
+
+/** Where a variable is drawn, in points relative to its page (x) and paragraph (y). */
+export interface VariableGeometry {
+  widthPt: number;
+  heightPt: number;
+  offsetXPt: number;
+  offsetYPt: number;
 }
 
 export interface EditorSelection {
@@ -58,6 +68,8 @@ export interface DocxEditorAdapter {
   /** Moves the variable to the current caret (same line or another line). */
   moveVariableToCaret(id: string): Promise<void>;
   revealVariable(id: string): void;
+  /** On-page geometry of a variable, used to open its floating text box where the text was. */
+  measureVariable(id: string): VariableGeometry | null;
   listImages(): Promise<PlacedImage[]>;
   setImageWrap(imageId: string, wrap: V3WrapType): Promise<void>;
   /** The picture's wp:docPr name links the frame to its variable key. */

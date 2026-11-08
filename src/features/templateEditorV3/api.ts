@@ -47,6 +47,18 @@ export interface V3ColumnSpec {
 const asFile = (docx: Blob) =>
   docx instanceof File ? docx : new File([docx], "template.docx", { type: docx.type || "application/octet-stream" });
 
+/** Mirrors KLTN-BE FloatingFieldTransformer.FloatSpec. */
+export interface V3FloatSpec {
+  key: string;
+  controlId?: string;
+  mode: "floating" | "inline";
+  widthPt?: number;
+  heightPt?: number;
+  wrap?: "Square" | "TopAndBottom" | "None" | "Behind";
+  offsetXPt?: number;
+  offsetYPt?: number;
+}
+
 export const v3TemplateApi = {
   analyze: async (docx: Blob) => {
     const body = new FormData();
@@ -59,6 +71,14 @@ export const v3TemplateApi = {
     body.append("file", asFile(docx));
     body.append("spec", new Blob([JSON.stringify({ tableKey, columns })], { type: "application/json" }));
     const res = await apiClient.post<Blob>(`/api/form-templates/v3/tables/${index}/apply`, body, { responseType: "blob" });
+    return res.data;
+  },
+  /** Moves a text variable into a floating text box (or back inline); returns the updated document. */
+  floatVariable: async (docx: Blob, spec: V3FloatSpec) => {
+    const body = new FormData();
+    body.append("file", asFile(docx));
+    body.append("spec", new Blob([JSON.stringify(spec)], { type: "application/json" }));
+    const res = await apiClient.post<Blob>("/api/form-templates/v3/floating", body, { responseType: "blob" });
     return res.data;
   },
 };

@@ -1,6 +1,6 @@
 import type { SuperDoc } from "superdoc";
 import type { V3WrapType } from "@/services/formTemplate.types";
-import { parseTag, TAG_PREFIX, type DocxEditorAdapter, type InsertMode, type PlacedImage, type PlacedVariable } from "./adapter";
+import { parseTag, TAG_PREFIX, type DocxEditorAdapter, type InsertMode, type PlacedImage, type PlacedVariable, type VariableGeometry } from "./adapter";
 
 type DocApi = NonNullable<ReturnType<SuperDoc["getDocumentApi"]>>;
 type CreateControlInput = Parameters<DocApi["create"]["contentControl"]>[0];
@@ -171,6 +171,7 @@ export class SuperDocAdapter implements DocxEditorAdapter {
       out.push({
         id: c.id, tag: c.properties.tag as string, ...parsed,
         alias: c.properties?.alias, controlType: c.controlType, text: c.text,
+        floating: (c.target as { story?: { storyType?: string } }).story?.storyType === "textbox",
       });
     }
     return out;
@@ -207,6 +208,23 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     const el = document.querySelector<HTMLElement>(`[data-sdt-id="${CSS.escape(id)}"]`);
     el?.scrollIntoView({ behavior: "smooth", block: "center" });
     el?.animate?.([{ outlineColor: "#f59e0b", outlineWidth: "3px" }, { outlineColor: "transparent", outlineWidth: "0px" }], { duration: 1200 });
+  }
+
+  measureVariable(id: string): VariableGeometry | null {
+    const el = document.querySelector<HTMLElement>(`.superdoc-structured-content-inline[data-sdt-id="${CSS.escape(id)}"]`);
+    const fragment = el?.closest<HTMLElement>(".superdoc-fragment");
+    const page = el?.closest<HTMLElement>(".superdoc-page");
+    if (!el || !fragment || !page) return null;
+    const box = el.getBoundingClientRect();
+    const pageBox = page.getBoundingClientRect();
+    const scale = pageBox.width / (page.offsetWidth || pageBox.width) || 1;
+    const toPt = (px: number) => Math.round((px / scale) * 0.75 * 10) / 10;
+    return {
+      widthPt: Math.max(60, toPt(box.width) + 12),
+      heightPt: Math.max(14, toPt(box.height) + 2),
+      offsetXPt: toPt(box.left - pageBox.left),
+      offsetYPt: toPt(box.top - fragment.getBoundingClientRect().top),
+    };
   }
 
   async listImages(): Promise<PlacedImage[]> {

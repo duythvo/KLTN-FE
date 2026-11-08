@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 
 const FIX = "tests/v3-fixtures";
 const OUT = `${FIX}/out`;
@@ -14,6 +16,16 @@ const source = await readFile(`${FIX}/source.docx`);
 const tableApplied = await readFile(`${FIX}/table-applied.docx`);
 const analysis = JSON.parse(await readFile(`${FIX}/analysis.json`, "utf8"));
 
+// Floating text boxes are built by the real backend class (KLTN-BE must be compiled: mvn compile).
+const BE_CLASSES = process.env.KLTN_BE_CLASSES || "../KLTN-BE/target/classes";
+const floatViaBackend = async (docx, spec) => {
+  await writeFile(`${OUT}/float-in.docx`, docx);
+  const v = (x) => (x === undefined || x === null ? "-" : String(x));
+  execFileSync("java", ["-cp", BE_CLASSES, `${FIX}/FloatCli.java`, `${OUT}/float-in.docx`, `${OUT}/float-out.docx`,
+    spec.key, v(spec.controlId), v(spec.mode), v(spec.wrap), v(spec.widthPt), v(spec.heightPt), v(spec.offsetXPt), v(spec.offsetYPt)], { stdio: "inherit" });
+  return readFile(`${OUT}/float-out.docx`);
+};
+let floatSpec = null;
 let scanned = false;
 let metadata = null;
 let compiled = null;
@@ -48,6 +60,13 @@ try {
         scanned = true;
         res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
         return res.end(tableApplied);
+      }
+      if (url.pathname === "/api/form-templates/v3/floating") {
+        const form = await body();
+        floatSpec = JSON.parse(await form.get("spec").text());
+        const out = await floatViaBackend(Buffer.from(await form.get("file").arrayBuffer()), floatSpec);
+        res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+        return res.end(out);
       }
       if (url.pathname === "/api/form-templates/marker" && req.method === "POST") {
         const form = await body();
@@ -148,6 +167,38 @@ try {
   const movedLine = await visibleLine('[data-sdt-tag="kltn:chuc_vu_chuc_danh"]');
   assert.ok(movedLine.includes("Đơn vị công tác"), `biến phải nằm trên dòng 'Đơn vị công tác', thực tế: ${movedLine}`);
   log("Di chuyển biến sang dòng khác");
+
+  // 3b. [ho_va_ten] → floating text box, then drag it freely
+  if (existsSync(BE_CLASSES)) {
+    await page.locator("aside").getByText("[ho_va_ten]").click();
+    /** Box relative to its page (the editor reloads and scrolls back to the top after a backend transform). */
+    const onPage = (locator) => locator.first().evaluate((e) => {
+      const r = e.getBoundingClientRect(), p = e.closest(".superdoc-page").getBoundingClientRect();
+      return { x: r.left - p.left, y: r.top - p.top };
+    });
+    const inlineBox = await onPage(page.locator('.superdoc-structured-content-inline[data-sdt-tag="kltn:ho_va_ten"]'));
+    await page.locator("[data-text-wrap]").selectOption("Square");
+    const shape = page.locator(".superdoc-textbox-shape").filter({ has: page.locator('[data-sdt-tag="kltn:ho_va_ten"]') });
+    await shape.waitFor();
+    assert.equal(floatSpec.mode, "floating");
+    assert.ok(floatSpec.offsetXPt > 30, `ô nổi mở tại vị trí cũ của biến (x=${floatSpec.offsetXPt}pt)`);
+    await page.waitForTimeout(1200);
+    const placedAt = await onPage(page.locator('.superdoc-structured-content-inline[data-sdt-tag="kltn:ho_va_ten"]'));
+    assert.ok(Math.abs(placedAt.x - inlineBox.x) < 12 && Math.abs(placedAt.y - inlineBox.y) < 12, `ô nổi mở đúng chỗ cũ: ${JSON.stringify({ placedAt, inlineBox })}`);
+    await shape.scrollIntoViewIfNeeded();
+    const before = await shape.boundingBox();
+    assert.equal(await page.locator("[data-text-wrap]").inputValue(), "Square");
+    await page.mouse.move(before.x + 3, before.y + 3);
+    await page.mouse.down();
+    await page.mouse.move(before.x + 123, before.y + 43, { steps: 15 });
+    await page.mouse.up();
+    await page.waitForTimeout(800);
+    const after = await shape.boundingBox();
+    assert.ok(Math.abs(after.x - before.x - 120) < 6 && Math.abs(after.y - before.y - 40) < 6, `kéo ô nổi: ${JSON.stringify({ before, after })}`);
+    log("Biến [ho_va_ten] thành ô nổi (wrap vuông) và kéo tự do");
+  } else {
+    log(`BỎ QUA ô nổi: chưa có ${BE_CLASSES} (chạy mvn compile trong KLTN-BE)`);
+  }
 
   // 4. Signature frame at the caret (end of "Họ và tên" line)
   const sigLine = await boxOf("I. KẾT QUẢ");
