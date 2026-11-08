@@ -258,6 +258,29 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     ensure(await this.doc.images.setSize({ imageId, size: { width: widthPx, height: heightPx, unit: "px" } }), "Không đổi được kích thước");
   }
 
+  async setCaret({ blockId, offset }: { blockId: string; offset: number }) {
+    const point = { kind: "text", blockId, offset, story: { kind: "story", storyType: "body" } };
+    const authoring = (this.superdoc as unknown as { activeEditor?: { authoring?: { setSelectionTarget(i: { target: unknown; focus?: boolean }): Promise<{ ok: boolean; reason?: string }> } } }).activeEditor?.authoring;
+    if (!authoring) throw new Error("Trình soạn thảo chưa sẵn sàng.");
+    const res = await authoring.setSelectionTarget({ target: { kind: "selection", start: point, end: point }, focus: true });
+    if (!res.ok) throw new Error(`Không đặt được vị trí thả (${res.reason ?? "?"}).`);
+    this.captured = null;
+  }
+
+  async imageOffset(imageId: string) {
+    const image = (await this.doc.images.list({})).items.find((i) => i.sdImageId === imageId);
+    return { horizontal: image?.properties.marginOffset?.horizontal ?? 0, top: image?.properties.marginOffset?.top ?? 0 };
+  }
+
+  async setImageOffset(imageId: string, horizontal: number, top: number) {
+    const image = (await this.doc.images.list({})).items.find((i) => i.sdImageId === imageId);
+    const anchor = image?.properties.anchorData;
+    ensure(await this.doc.images.setPosition({ imageId, position: {
+      hRelativeFrom: anchor?.hRelativeFrom ?? "column", vRelativeFrom: anchor?.vRelativeFrom ?? "paragraph",
+      marginOffset: { horizontal: Math.round(horizontal), top: Math.round(top) },
+    } }), "Không di chuyển được khung ảnh");
+  }
+
   async moveImageToCaret(imageId: string) {
     const dest = await this.caretParagraph();
     ensure(await this.doc.images.move({ imageId, to: { kind: "inParagraph", ...dest } } as MoveImageInput), "Không di chuyển được ảnh");

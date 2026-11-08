@@ -1,18 +1,19 @@
 /**
  * Right-hand column of the v3 template editor (same workflow as the v1 "Danh sách thuộc tính" panel):
- *   1. "Tạo biến" — appears when text is swept in the document
- *   2. "Chỉnh sửa biến" — the selected variable (picked from the list or by clicking its badge in the page)
+ *   1. "Chỉnh sửa biến" — the selected variable: a swept text becomes a variable at once and opens here;
+ *      it is also opened by clicking its badge in the page or the list
+ *   2. "Quét ô lựa chọn" — while the sweep mode adds ☐ options
  *   3. the list of variables, searchable and filterable by group
  */
 import { useMemo, useState, type ReactNode } from "react";
 import {
-  Crosshair, List, LocateFixed, MousePointerClick, Move, PanelRightClose, PanelRightOpen, Pencil, Search, Sparkles, Table2, Trash2, X,
+  Crosshair, Hand, List, LocateFixed, PanelRightClose, PanelRightOpen, Pencil, Search, Sparkles, SquareCheck, Table2, Trash2, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { FieldSchema, MarkerFieldType, V3TextWrap, V3WrapType } from "@/services/formTemplate.types";
 import { fieldBadge, TEXT_WRAP_OPTIONS, WRAP_OPTIONS } from "./panelOptions";
 import { MarkerFieldConfiguration } from "@/features/formTemplates/components/MarkerFieldConfiguration";
-import type { InsertMode, PlacedImage, PlacedVariable } from "./adapter";
+import type { PlacedImage, PlacedVariable } from "./adapter";
 import type { V3TableAnalysis } from "./api";
 import { COLUMN_TYPES, isChoiceType, isPictureType, TEXT_TYPES, TYPE_LABELS } from "./fields";
 import { INNOVATION_KEYS, SOURCE_LABELS, sourceLabel, typeForSource, USER_KEYS, type SmartType } from "./sources";
@@ -43,7 +44,11 @@ function Card({ title, icon, tone = "slate", onClose, children, ...rest }: {
  * "Loại field" grouped like v1 (Trường cơ bản / Trường thông minh) plus the attribute picker of a smart source.
  * Choosing a source fixes the type it needs (current date → date, user e-mail → email…).
  */
-export function TypeSourceFields({ field, onChange, types = TEXT_TYPES }: { field: FieldSchema; onChange: (patch: Partial<FieldSchema>) => void; types?: MarkerFieldType[] }) {
+export function TypeSourceFields({ field, onChange, types = TEXT_TYPES, pictures = false }: {
+  field: FieldSchema; onChange: (patch: Partial<FieldSchema>) => void; types?: MarkerFieldType[];
+  /** offer "Chữ ký" / "Hình ảnh": the variable is replaced by a frame at the same place */
+  pictures?: boolean;
+}) {
   const value = field.smartType ? `smart:${field.smartType}` : field.type;
   const pick = (v: string) => {
     if (!v.startsWith("smart:")) return onChange({ type: v as MarkerFieldType, smartType: undefined, userFieldKey: undefined });
@@ -59,6 +64,12 @@ export function TypeSourceFields({ field, onChange, types = TEXT_TYPES }: { fiel
           <optgroup label="Trường cơ bản (người điền nhập)">
             {types.map((t) => <option key={t} value={t}>{TYPE_LABELS[t]}</option>)}
           </optgroup>
+          {pictures && (
+            <optgroup label="Chữ ký / Ảnh (khung kéo thả trên trang)">
+              <option value="signature">{TYPE_LABELS.signature}</option>
+              <option value="image">{TYPE_LABELS.image}</option>
+            </optgroup>
+          )}
           <optgroup label="Trường thông minh (tự điền sẵn)">
             {(Object.keys(SOURCE_LABELS) as SmartType[]).map((s) => <option key={s} value={`smart:${s}`}>{SOURCE_LABELS[s]}</option>)}
           </optgroup>
@@ -81,64 +92,30 @@ export function TypeSourceFields({ field, onChange, types = TEXT_TYPES }: { fiel
   );
 }
 
-// ==================================================================== 1. create from sweep
+// ==================================================================== sweep mode "Ô lựa chọn ☐"
 
-export interface Sweep { text: string; draft: FieldSchema; mode: InsertMode; choiceTarget: string }
-
-export function SweepCard({ sweep, fields, busy, onChange, onClose, onCreate, onCreateChoice, onAddChoice }: {
-  sweep: Sweep; fields: FieldSchema[]; busy: boolean;
-  onChange: (s: Sweep) => void; onClose: () => void; onCreate: () => void; onCreateChoice: () => void; onAddChoice: () => void;
+/** While sweeping adds ☐ options: which group the next option goes into. */
+export function ChoiceSweepCard({ groups, value, onChange, onClose }: {
+  groups: FieldSchema[]; value: string; onChange: (group: string) => void; onClose: () => void;
 }) {
-  const choices = fields.filter((f) => isChoiceType(f.type));
-  const set = (patch: Partial<FieldSchema>) => onChange({ ...sweep, draft: { ...sweep.draft, ...patch } });
   return (
-    <Card title={<>Tạo biến từ “{sweep.text.slice(0, 40)}”</>} icon={<MousePointerClick className="size-4 text-amber-600" />} tone="amber" onClose={onClose} data-sweep-panel>
-      <label className={label}>Nhãn hiển thị trên form
-        <input className={input} value={sweep.draft.label} onChange={(e) => set({ label: e.target.value })} />
+    <Card title="Quét để thêm ô lựa chọn ☐" icon={<SquareCheck className="size-4 text-violet-600" />} tone="amber" onClose={onClose} data-choice-sweep>
+      <p className="text-xs text-slate-600">Quét chữ của từng lựa chọn (ví dụ “Nam”, “Nữ”): mỗi lần quét thêm một ô ☐ ngay trước chữ đó.</p>
+      <label className={label}>Thêm vào nhóm
+        <select aria-label="Nhóm lựa chọn" className={input} value={value} onChange={(e) => onChange(e.target.value)}>
+          <option value="">+ Tạo nhóm mới ở lần quét tiếp theo</option>
+          {groups.map((g) => <option key={g.name} value={g.name}>{g.label} [{g.name}] · {(g.options ?? []).length} lựa chọn</option>)}
+        </select>
       </label>
-      <label className={label}>Mã biến (trong Word)
-        <input className={`${input} font-mono text-blue-800`} value={sweep.draft.name} onChange={(e) => set({ name: e.target.value.trim() })} />
-      </label>
-      <TypeSourceFields field={sweep.draft} onChange={set} />
-      <fieldset className="text-xs text-slate-700">
-        <legend className="mb-1 font-medium">Vị trí đặt biến</legend>
-        <div className="grid grid-cols-2 gap-1 rounded-md bg-slate-100 p-1">
-          {([["after", "Sau nhãn (sau dấu :)"], ["replace", "Thay chỗ đã chọn"]] as const).map(([mode, text]) => (
-            <label key={mode} className={`flex cursor-pointer items-center justify-center gap-1 rounded px-2 py-1 ${sweep.mode === mode ? "bg-white font-semibold text-[#21409A] shadow-sm" : ""}`}>
-              <input type="radio" className="sr-only" checked={sweep.mode === mode} onChange={() => onChange({ ...sweep, mode })} />{text}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <label className="flex items-center gap-2 text-xs text-slate-700">
-        <input type="checkbox" checked={!!sweep.draft.required} onChange={(e) => set({ required: e.target.checked })} />Bắt buộc nhập
-      </label>
-      <Button size="sm" className="w-full bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={busy} onMouseDown={(e) => e.preventDefault()} onClick={onCreate}>
-        Tạo biến [{sweep.draft.name}]
-      </Button>
-      <details className="rounded-md border border-violet-200 bg-violet-50/50 p-2 text-xs text-slate-700">
-        <summary className="cursor-pointer font-medium text-violet-800">Hoặc dùng chữ đã chọn làm một lựa chọn ☐</summary>
-        <div className="mt-2 space-y-1">
-          {choices.length > 0 && (
-            <div className="flex gap-1">
-              <select aria-label="Nhóm lựa chọn" className="min-w-0 flex-1 rounded border border-slate-300 p-1" value={sweep.choiceTarget} onChange={(e) => onChange({ ...sweep, choiceTarget: e.target.value })}>
-                {choices.map((c) => <option key={c.name} value={c.name}>{c.label} [{c.name}]</option>)}
-              </select>
-              <Button size="sm" variant="outline" disabled={busy} onMouseDown={(e) => e.preventDefault()} onClick={onAddChoice}>Thêm vào nhóm</Button>
-            </div>
-          )}
-          <Button size="sm" variant="outline" className="w-full" disabled={busy} onMouseDown={(e) => e.preventDefault()} onClick={onCreateChoice}>Tạo nhóm lựa chọn mới</Button>
-        </div>
-      </details>
     </Card>
   );
 }
 
 // ==================================================================== 2. edit the selected variable
 
-export function FieldEditor({ field, image, occurrences, textWrap, busy, onChange, onRename, onDelete, onMove, onPlaceAgain, onReveal, onWrap, onResize, onTextLayout, onClose }: {
+export function FieldEditor({ field, image, occurrences, textWrap, busy, onChange, onRename, onDelete, onPlaceAgain, onReveal, onWrap, onResize, onTextLayout, onClose }: {
   field: FieldSchema; image?: PlacedImage; occurrences: PlacedVariable[]; textWrap: V3TextWrap; busy: boolean;
-  onChange: (patch: Partial<FieldSchema>) => void; onRename: (name: string) => void; onDelete: () => void; onMove: () => void;
+  onChange: (patch: Partial<FieldSchema>) => void; onRename: (name: string) => void; onDelete: () => void;
   onPlaceAgain: () => void; onReveal: (id: string) => void; onWrap: (imageId: string, wrap: V3WrapType) => void;
   onResize: (imageId: string, widthPt: number, heightPt: number) => void; onTextLayout: (wrap: V3TextWrap, widthPt?: number) => void; onClose: () => void;
 }) {
@@ -163,7 +140,7 @@ export function FieldEditor({ field, image, occurrences, textWrap, busy, onChang
           </div>
         </label>
       )}
-      {textLike && <TypeSourceFields field={field} onChange={onChange} />}
+      {textLike && <TypeSourceFields field={field} onChange={onChange} pictures />}
       {isChoiceType(field.type) && (
         <label className={label}>Cách chọn
           <select className={input} value={field.type} onChange={(e) => onChange({ type: e.target.value as MarkerFieldType })}>
@@ -264,8 +241,14 @@ export function FieldEditor({ field, image, occurrences, textWrap, busy, onChang
         </div>
       )}
 
+      {field.type !== "table" && (
+        <p className="flex items-start gap-1.5 rounded-md bg-blue-50 px-2 py-1.5 text-xs text-[#21409A]" data-drag-hint>
+          <Hand className="mt-0.5 size-3.5 shrink-0" />
+          {picture ? "Kéo khung trên trang để đặt vị trí; kéo góc để đổi kích thước."
+            : "Kéo badge trên trang để di chuyển sang chỗ khác trong dòng hoặc ô bảng; giữ Alt khi thả để đặt tự do (ô nổi)."}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-        {field.type !== "table" && <Button size="sm" variant="outline" disabled={busy} onClick={onMove}><Move className="size-4" />Di chuyển</Button>}
         {textLike && (
           <Button size="sm" variant="outline" disabled={busy} onMouseDown={(e) => e.preventDefault()} onClick={onPlaceAgain}><Crosshair className="size-4" />Đặt thêm vị trí</Button>
         )}

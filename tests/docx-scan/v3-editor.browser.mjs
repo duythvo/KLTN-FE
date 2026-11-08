@@ -121,14 +121,15 @@ try {
   assert.ok(await page.locator('[data-sdt-tag="kltn:bang_2.ho_va_ten"]').count() > 0, "ô cột ho_va_ten được vẽ trong bảng");
   log("Quét bảng: bang_2 với 4 cột");
 
-  // 2. Sweep "Họ và tên" in the body paragraph → variable
-  const sweep = async (text, chars) => {
+  // 2. Sweep "Họ và tên" → the variable is created at once (no confirmation), configured on the right
+  const sweep = async (text, chars = text.length) => {
     const box = await page.evaluate(({ text, chars }) => {
       const runs = [...document.querySelectorAll(".superdoc-text-run")].filter((e) => !e.closest("[data-sdt-tag]"));
-      const el = runs.find((e) => e.textContent.startsWith(text));
-      const node = el.firstChild;
+      const el = runs.find((e) => e.textContent.includes(text));
+      el.scrollIntoView({ block: "center" });
+      const node = el.firstChild, at = node.data.indexOf(text);
       const range = document.createRange();
-      range.setStart(node, 0); range.setEnd(node, chars);
+      range.setStart(node, at); range.setEnd(node, at + chars);
       const r = range.getBoundingClientRect();
       return { x: r.left, y: r.top + r.height / 2, w: r.width };
     }, { text, chars });
@@ -136,47 +137,77 @@ try {
     await page.mouse.down();
     await page.mouse.move(box.x + box.w - 1, box.y, { steps: 10 });
     await page.mouse.up();
-    await page.locator("[data-sweep-panel]").waitFor();
   };
-  await sweep("Họ và tên", "Họ và tên".length);
-  assert.equal(await page.locator("[data-sweep-panel] input").nth(1).inputValue(), "ho_va_ten");
-  // "Họ và tên" is recognised as a smart field: prefilled from the user's profile
-  assert.equal(await page.locator("[data-sweep-panel]").getByLabel("Loại field").inputValue(), "smart:user_data");
-  assert.equal(await page.locator("[data-sweep-panel]").getByLabel("Thông tin lấy tự động").inputValue(), "fullName");
-  await page.locator("[data-sweep-panel]").getByRole("button", { name: /^Tạo biến/ }).click();
-  await page.locator("aside").getByText("[ho_va_ten]").waitFor();
+  /** Waits until the editor finished the change it is applying ("Đang …" status). */
+  const idle = async () => {
+    await page.waitForTimeout(250);
+    await page.waitForFunction(() => ![...document.querySelectorAll("[role=status]")].some((e) => /^Đang/.test(e.textContent ?? "")), null, { timeout: 60000 });
+  };
+  const editor = page.locator("[data-field-editor]");
+  const panelList = page.getByRole("list", { name: "Danh sách biến" });
+  await sweep("Họ và tên");
   const badge = page.locator('[data-sdt-tag="kltn:ho_va_ten"]').first();
   await badge.waitFor();
+  await editor.waitFor();
+  await idle();
+  assert.equal(await editor.getByLabel("Nhãn trên form").inputValue(), "Họ và tên");
+  // "Họ và tên" is recognised as a smart field: prefilled from the user's profile
+  assert.equal(await editor.getByLabel("Loại field").inputValue(), "smart:user_data");
+  assert.equal(await editor.getByLabel("Thông tin lấy tự động").inputValue(), "fullName");
   const bg = await badge.evaluate((e) => getComputedStyle(e).backgroundColor);
   assert.equal(bg, "rgb(255, 228, 230)", "badge trường thông minh (dữ liệu người dùng) màu hồng");
   const hoTenLine = await visibleLine('[data-sdt-tag="kltn:ho_va_ten"]');
   assert.ok(hoTenLine.startsWith("Họ và tên: [ho_va_ten]"), `biến phải đứng sau dấu hai chấm: ${hoTenLine}`);
-  log("Quét chuột 'Họ và tên' → [ho_va_ten], tự nhận nguồn Dữ liệu người dùng · Họ và tên");
+  log("Quét chuột 'Họ và tên' → tạo ngay [ho_va_ten] (không cần xác nhận), nguồn Dữ liệu người dùng · Họ và tên");
 
-  await sweep("Chức vụ, chức danh", "Chức vụ, chức danh".length);
-  await page.locator("[data-sweep-panel]").getByRole("button", { name: /^Tạo biến/ }).click();
-  await page.locator("aside").getByText("[chuc_vu_chuc_danh]").waitFor();
+  await sweep("Chức vụ, chức danh");
+  await page.locator('[data-sdt-tag="kltn:chuc_vu_chuc_danh"]').first().waitFor();
+  await idle();
   const chucVuLine = await visibleLine('[data-sdt-tag="kltn:chuc_vu_chuc_danh"]');
   assert.ok(chucVuLine.includes(": [chuc_vu_chuc_danh]") && !chucVuLine.includes("....."), `biến thay dòng chấm: ${chucVuLine}`);
   log("Quét 'Chức vụ, chức danh' → [chuc_vu_chuc_danh] thay dòng chấm");
+
+  // undo from the toast, and sweeping with the sweep mode off creates nothing
+  await sweep("Đạo đức, lối sống");
+  await page.locator('[data-sdt-tag^="kltn:dao_duc"]').first().waitFor();
+  await idle();
+  await page.getByRole("button", { name: "Hoàn tác" }).last().click();
+  await idle();
+  await page.waitForFunction(() => !document.querySelector('[data-sdt-tag^="kltn:dao_duc"]'));
+  assert.ok(await lineWith("Đạo đức, lối sống").count(), "hoàn tác giữ nguyên chữ gốc");
+  await page.getByRole("radio", { name: /Tắt/ }).click();
+  const countBefore = await panelList.locator("li").count();
+  await sweep("Chính trị tư tưởng");
+  await page.waitForTimeout(1200);
+  assert.equal(await panelList.locator("li").count(), countBefore, "chế độ 'Tắt' chỉ chọn chữ, không tạo biến");
+  await page.getByRole("radio", { name: /Tạo biến/ }).click();
+  log("Hoàn tác biến vừa tạo; chế độ quét 'Tắt' để sửa chữ không tạo biến");
+
   // clicking a badge in the page opens it in the right-hand column
   await page.locator('[data-sdt-tag="kltn:chuc_vu_chuc_danh"]').first().click();
-  await page.locator("[data-field-editor]").waitFor();
-  assert.equal(await page.locator("[data-field-editor]").getByLabel("Nhãn trên form").inputValue(), "Chức vụ, chức danh");
-  assert.equal(await page.locator("[data-field-editor]").getByLabel("Loại field").inputValue(), "text");
+  await page.waitForFunction(() => document.querySelector('[data-field-editor] input[aria-label="Nhãn trên form"]')?.value === "Chức vụ, chức danh");
+  assert.equal(await editor.getByLabel("Loại field").inputValue(), "text");
   log("Bấm vào badge trong trang → cột phải mở 'Chỉnh sửa biến'");
 
-  // 3. Move [chuc_vu_chuc_danh] to the "Đơn vị công tác" line
-  await page.locator("aside").getByText("[chuc_vu_chuc_danh]").click();
-  await page.getByRole("button", { name: "Di chuyển" }).click();
-  const target = await boxOf("Đơn vị công tác");
-  await page.mouse.click(target.x + 4, target.y + target.height / 2);
-  await page.getByRole("button", { name: "Đặt tại đây" }).click();
-  await page.getByRole("button", { name: "Đặt tại đây" }).waitFor({ state: "detached" });
-  await page.waitForTimeout(800);
+  // 3. Drag [chuc_vu_chuc_danh] onto the "Đơn vị công tác:" line
+  const chucVu = page.locator('.superdoc-structured-content-inline[data-sdt-tag="kltn:chuc_vu_chuc_danh"]').first();
+  await chucVu.scrollIntoViewIfNeeded();
+  const from = await chucVu.boundingBox();
+  const dropAt = await page.evaluate(() => {
+    const el = [...document.querySelectorAll(".superdoc-text-run")].find((e) => !e.closest("[data-sdt-tag]") && e.textContent.includes("Đơn vị công tác:"));
+    const at = el.firstChild.data.indexOf("Đơn vị công tác:") + "Đơn vị công tác:".length;
+    const r = document.createRange(); r.setStart(el.firstChild, at - 1); r.setEnd(el.firstChild, at);
+    const b = r.getBoundingClientRect(); return { x: b.right - 1, y: b.top + b.height / 2 };
+  });
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(dropAt.x, dropAt.y, { steps: 15 });
+  await page.mouse.up();
+  await idle();
+  await page.waitForTimeout(600);
   const movedLine = await visibleLine('[data-sdt-tag="kltn:chuc_vu_chuc_danh"]');
-  assert.ok(movedLine.includes("Đơn vị công tác"), `biến phải nằm trên dòng 'Đơn vị công tác', thực tế: ${movedLine}`);
-  log("Di chuyển biến sang dòng khác");
+  assert.ok(movedLine.includes("Đơn vị công tác:[chuc_vu_chuc_danh]") || movedLine.includes("Đơn vị công tác: [chuc_vu_chuc_danh]"), `kéo thả biến sang dòng khác: ${movedLine}`);
+  log("Kéo thả badge [chuc_vu_chuc_danh] sang dòng 'Đơn vị công tác'");
 
   // 3b. [ho_va_ten] → floating text box, then drag it freely
   if (existsSync(BE_CLASSES)) {
@@ -206,20 +237,61 @@ try {
     const after = await shape.boundingBox();
     assert.ok(Math.abs(after.x - before.x - 120) < 6 && Math.abs(after.y - before.y - 40) < 6, `kéo ô nổi: ${JSON.stringify({ before, after })}`);
     log("Biến [ho_va_ten] thành ô nổi (wrap vuông) và kéo tự do");
+
+    // Alt held on release: [chuc_vu_chuc_danh] becomes a floating box exactly where it was dropped
+    const cv = page.locator('.superdoc-structured-content-inline[data-sdt-tag="kltn:chuc_vu_chuc_danh"]').first();
+    await cv.scrollIntoViewIfNeeded();
+    const cvFrom = await onPage(cv);
+    const cvBox = await cv.boundingBox();
+    await page.mouse.move(cvBox.x + 5, cvBox.y + cvBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(cvBox.x + 25, cvBox.y + cvBox.height / 2 + 5, { steps: 3 });
+    await page.keyboard.down("Alt");
+    await page.mouse.move(cvBox.x + 205, cvBox.y + cvBox.height / 2 + 30, { steps: 12 });
+    await page.mouse.up();
+    await page.keyboard.up("Alt");
+    const cvShape = page.locator(".superdoc-textbox-shape").filter({ has: page.locator('[data-sdt-tag="kltn:chuc_vu_chuc_danh"]') });
+    await cvShape.waitFor({ timeout: 60000 });
+    await idle();
+    await page.waitForTimeout(1200);
+    const cvAt = await onPage(cvShape);
+    assert.ok(Math.abs(cvAt.x - (cvFrom.x + 200)) < 8 && Math.abs(cvAt.y - (cvFrom.y + 30)) < 8, `Alt+thả: ô nổi đặt đúng chỗ thả ${JSON.stringify({ cvFrom, cvAt })}`);
+    log("Giữ Alt khi thả badge [chuc_vu_chuc_danh] → ô nổi đúng chỗ thả (+200, +30)");
   } else {
     log(`BỎ QUA ô nổi: chưa có ${BE_CLASSES} (chạy mvn compile trong KLTN-BE)`);
   }
 
-  // 4. Signature frame at the caret (end of "Họ và tên" line)
+  // 4. Signature frame at the caret (toolbar)
   const sigLine = await boxOf("I. KẾT QUẢ");
   await page.mouse.click(sigLine.x + 2, sigLine.y + sigLine.height / 2);
   await page.getByRole("button", { name: "Ô chữ ký" }).click();
-  await page.locator("aside code").getByText("[chu_ky]", { exact: true }).waitFor();
-  assert.equal(await page.locator("aside code").getByText("[chu_ky]", { exact: true }).count(), 1, "ô chữ ký chỉ có một biến");
-  await page.waitForTimeout(800);
-  await page.getByLabel("Bố cục với chữ").selectOption("TopAndBottom");
-  await page.waitForTimeout(800);
+  await panelList.getByText("[chu_ky]", { exact: true }).waitFor();
+  assert.equal(await panelList.getByText("[chu_ky]", { exact: true }).count(), 1, "ô chữ ký chỉ có một biến");
+  await idle();
+  await editor.getByLabel("Bố cục với chữ").selectOption("TopAndBottom");
+  await idle();
   log("Chèn ô chữ ký nổi, đổi wrap TopAndBottom");
+
+  // 4b. Sweep a text, then "Loại field" = Chữ ký → a signature frame at that place, dragged freely on the page
+  await sweep("Tác phong, lề lối làm việc");
+  await page.locator('[data-sdt-tag="kltn:tac_phong_le_loi"]').first().waitFor();
+  await idle();
+  await editor.getByLabel("Loại field").selectOption("signature");
+  const frame = page.locator('.superdoc-page img[alt="Chữ ký [tac_phong_le_loi]"]');
+  await frame.waitFor();
+  await idle();
+  assert.equal(await page.locator('.superdoc-structured-content-inline[data-sdt-tag="kltn:tac_phong_le_loi"]').filter({ hasText: "[tac_phong_le_loi]" }).count(), 0, "chữ [tac_phong_le_loi] được thay bằng khung");
+  await frame.scrollIntoViewIfNeeded();
+  const f0 = await frame.boundingBox();
+  await page.mouse.move(f0.x + f0.width / 2, f0.y + f0.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(f0.x + f0.width / 2 + 120, f0.y + f0.height / 2 + 40, { steps: 15 });
+  await page.mouse.up();
+  await idle();
+  await page.waitForTimeout(500);
+  const f1 = await frame.boundingBox();
+  assert.ok(Math.abs(f1.x - f0.x - 120) < 3 && Math.abs(f1.y - f0.y - 40) < 3, `kéo khung chữ ký: ${JSON.stringify({ f0, f1 })}`);
+  log("Quét chữ → đổi Loại field = Chữ ký → khung chữ ký tại chỗ, kéo thả tự do (+120, +40)");
 
   // 5. Word-like editing: Enter + typing
   const line = await boxOf("Mẫu số 01");
@@ -239,10 +311,11 @@ try {
   assert.equal(metadata.engineVersion, "v3");
   assert.equal(metadata.schemaVersion, 2);
   const names = metadata.fields.map((f) => f.name).sort();
-  assert.deepEqual(names, ["bang_2", "chu_ky", "chuc_vu_chuc_danh", "ho_va_ten"]);
+  assert.deepEqual(names, ["bang_2", "chu_ky", "chuc_vu_chuc_danh", "ho_va_ten", "tac_phong_le_loi"]);
+  assert.equal(metadata.fields.find((f) => f.name === "tac_phong_le_loi").type, "signature");
   assert.deepEqual(metadata.fields.find((f) => f.name === "bang_2").columns.map((c) => c.name), ["stt", "ho_va_ten", "nam_sinh", "que_quan"]);
   assertOpensInWord(`${OUT}/compiled.docx`);
-  log("Lưu: metadata v3 với 4 biến, file mẫu mở được bằng MS Word");
+  log("Lưu: metadata v3 với 5 biến, file mẫu mở được bằng MS Word");
 
   // 7. Reopen saved template
   await page.goto(base + "/templates/v3-test/visual-editor");

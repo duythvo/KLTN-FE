@@ -109,7 +109,7 @@ try {
     note(`cột: ${cols.map((t) => t.split(".")[1]).join(", ")}`);
   });
 
-  await step("NT-04", "Quét chữ tạo biến, gợi ý nguồn dữ liệu, cấu hình ở cột phải", "Biến hiện cạnh dòng chữ + cấu hình cột phải", async (note) => {
+  await step("NT-04", "Quét chữ tạo biến, gợi ý nguồn dữ liệu, cấu hình ở cột phải", "Quét là tạo biến ngay cạnh dòng chữ + cấu hình cột phải", async (note) => {
     const box = await page.evaluate((text) => {
       const runs = [...document.querySelectorAll(".superdoc-text-run")].filter((e) => !e.closest("[data-sdt-tag]"));
       const el = runs.find((e) => e.textContent.startsWith(text));
@@ -123,12 +123,11 @@ try {
     await page.mouse.down();
     await page.mouse.move(box.x + box.w - 1, box.y, { steps: 10 });
     await page.mouse.up();
-    const sweep = page.locator("[data-sweep-panel]");
-    await sweep.waitFor();
-    assert.equal(await sweep.getByLabel("Loại field").inputValue(), "smart:user_data");
-    await sweep.getByRole("button", { name: /^Tạo biến/ }).click();
+    // created at once, no confirmation; configured in the right-hand column
     await page.locator('[data-sdt-tag="kltn:ho_va_ten"]').first().waitFor();
-    await page.locator("[data-field-editor]").waitFor();
+    const editorCard = page.locator("[data-field-editor]");
+    await editorCard.waitFor();
+    assert.equal(await editorCard.getByLabel("Loại field").inputValue(), "smart:user_data");
     await settle();
     const line = await page.locator('[data-sdt-tag="kltn:ho_va_ten"]').evaluateAll((els) => {
       for (const e of els) {
@@ -140,7 +139,7 @@ try {
       return els.map((e) => e.outerHTML.slice(0, 120)).join(" | ");
     });
     assert.match(line, /Họ và tên:\s*\[ho_va_ten\]/);
-    note("“Họ và tên: [ho_va_ten]”, nguồn: Dữ liệu người dùng · Họ và tên");
+    note("tạo ngay “Họ và tên: [ho_va_ten]”, nguồn: Dữ liệu người dùng · Họ và tên");
   });
 
   await step("NT-05", "Chèn ô chữ ký nổi", "Biến chữ ký/ảnh có khung, wrap", async () => {

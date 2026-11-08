@@ -3,15 +3,17 @@ import { SuperDocEditor } from "@superdoc-dev/react";
 import "@superdoc-dev/react/style.css";
 import type { SuperDoc } from "superdoc";
 import { toast } from "sonner";
-import { CheckCircle2, ImageIcon, ListChecks, Move, PenLine, Table2, X } from "lucide-react";
+import { CheckCircle2, ImageIcon, ListChecks, MousePointerClick, PenLine, SquareCheck, Table2, Type, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { FieldSchema, V3TextWrap } from "@/services/formTemplate.types";
 import { FIELD_NAME, uniqueName, variableKey } from "@/lib/docx-scan/markers";
-import type { DocxEditorAdapter, PlacedImage, PlacedVariable } from "./adapter";
+import { parseTag, type DocxEditorAdapter, type InsertMode, type PlacedImage, type PlacedVariable } from "./adapter";
 import { SuperDocAdapter } from "./superDocAdapter";
 import { v3TemplateApi, type V3TableAnalysis } from "./api";
 import { badgeCss, cleanLabel, isChoiceType, isPictureType, reconcile, suggestField, tableField } from "./fields";
-import { FieldEditor, FieldList, PanelFrame, SweepCard, TablePanel, type Sweep, type TableEdits } from "./VariablePanel";
+import { ChoiceSweepCard, FieldEditor, FieldList, PanelFrame, TablePanel, type TableEdits } from "./VariablePanel";
+import { textPointAt } from "./hitTest";
+import { useVariableDrag, type DragSource, type DropEvent } from "./useVariableDrag";
 import { suggestSource, typeForSource, type SmartType } from "./sources";
 
 export interface TemplateDocxEditorProps {
@@ -22,7 +24,11 @@ export interface TemplateDocxEditorProps {
   onDirty?: () => void;
 }
 
-type Moving = { kind: "variable"; id: string; name: string } | { kind: "image"; imageId: string; name: string };
+/** What sweeping (selecting text with the mouse) does: create a variable, add a ☐ option, or nothing (plain editing). */
+type SweepMode = "variable" | "choice" | "off";
+/** Swept text made only of a leader ("........") is replaced by the variable; a label keeps its text. */
+const LEADER_ONLY = /^[\s.…_]+$/;
+const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const PX_PER_PT = 96 / 72;
 
 export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirty }: TemplateDocxEditorProps) {
@@ -34,8 +40,9 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
   const [images, setImages] = useState<PlacedImage[]>([]);
   const [fields, setFields] = useState<FieldSchema[]>(initialFields ?? []);
   const [selected, setSelected] = useState<string | null>(null);
-  const [sweep, setSweep] = useState<Sweep | null>(null);
-  const [moving, setMoving] = useState<Moving | null>(null);
+  const [sweepMode, setSweepMode] = useState<SweepMode>("variable");
+  /** option group the next swept ☐ goes into ("" = start a new group) */
+  const [choiceGroup, setChoiceGroup] = useState("");
   const [tables, setTables] = useState<V3TableAnalysis[] | null>(null);
   const [tableEdits, setTableEdits] = useState<TableEdits>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -44,6 +51,7 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
   const [textWraps, setTextWraps] = useState<Record<string, V3TextWrap>>({});
   const [collapsed, setCollapsed] = useState(false);
   const refreshTimer = useRef<number | undefined>(undefined);
+  const docArea = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(async () => {
     const a = adapter.current;
@@ -104,7 +112,6 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
 
   const selectField = (name: string, reveal = true) => {
     setSelected(name);
-    setSweep(null);
     setCollapsed(false);
     if (!reveal) return;
     const f = fields.find((x) => x.name === name);
@@ -112,71 +119,74 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
     if (first) adapter.current?.revealVariable(first.id);
   };
 
+  /** Latest actions for callbacks that outlive a render (the "Hoàn tác" button of a toast). */
+  const actions = useRef<{ deleteField: (name: string) => Promise<void> }>(null!);
+
+  /** Sweep = variable created at once (text by default, data source guessed from the label), configured on the right. */
+  const createFromSelection = (text: string) => {
+    const leader = LEADER_ONLY.test(text);
+    const draft = leader ? { name: uniqueName("bien_moi", new Set(names)), label: "Biến mới", type: "text" as const, confidence: 1 } : suggestField(text, names);
+    const source = leader ? null : suggestSource(draft.label);
+    if (source?.smartType) Object.assign(draft, source, { type: typeForSource(source.smartType as SmartType, source.userFieldKey, draft.type) });
+    const mode: InsertMode = leader ? "replace" : "after";
+    return run("Đang tạo biến…", async () => {
+      await adapter.current!.insertVariable({ key: draft.name, label: draft.label, mode, controlType: draft.type === "date" ? "date" : "text" });
+      upsertField(draft);
+      setSelected(draft.name);
+      setCollapsed(false);
+      toast.success(`Đã tạo biến [${draft.name}]`, {
+        description: "Đổi kiểu dữ liệu, nguồn dữ liệu ở cột bên phải · kéo badge để di chuyển",
+        action: { label: "Hoàn tác", onClick: () => void actions.current.deleteField(draft.name) },
+      });
+    });
+  };
+
+  /** Sweep in "Ô lựa chọn" mode: the swept text becomes one ☐ option of the current group (a new group first). */
+  const addOptionFromSelection = (text: string) => run("Đang thêm lựa chọn…", async () => {
+    const optionLabel = cleanLabel(text) || text;
+    const group = fields.find((f) => f.name === choiceGroup && isChoiceType(f.type));
+    if (!group) {
+      const name = uniqueName(variableKey(`lua chon ${optionLabel}`), new Set(names));
+      const optionKey = variableKey(optionLabel);
+      await adapter.current!.insertOption({ key: name, label: "Lựa chọn", optionKey, optionLabel });
+      upsertField({ name, label: "Lựa chọn", type: "radio", options: [optionLabel], optionKeys: [optionKey], confidence: 1 });
+      setChoiceGroup(name);
+      setSelected(name);
+      toast.success(`Đã tạo nhóm lựa chọn [${name}]`, { description: "Quét tiếp các lựa chọn khác để thêm vào nhóm này." });
+      return;
+    }
+    const optionKey = uniqueName(variableKey(optionLabel), new Set(group.optionKeys ?? []));
+    await adapter.current!.insertOption({ key: group.name, label: group.label, optionKey, optionLabel });
+    setFields((prev) => prev.map((x) => (x.name !== group.name || (x.optionKeys ?? []).includes(optionKey) ? x
+      : { ...x, options: [...(x.options ?? []), optionLabel], optionKeys: [...(x.optionKeys ?? []), optionKey] })));
+    setSelected(group.name);
+  });
+
   const onDocumentMouseUp = (e: React.MouseEvent) => {
     const a = adapter.current;
-    if (!a) return;
+    if (!a || dragGesture.current || busy) return;
     const badge = (e.target as HTMLElement).closest<HTMLElement>('[data-sdt-tag^="kltn:"]');
     window.setTimeout(async () => {
       const sel = await a.getSelection().catch(() => null);
-      if (!sel || sel.empty || moving || sel.text.length > 300) {
-        // A plain click on a variable badge opens it in the right-hand column.
-        if (!moving && badge?.dataset.sdtTag) {
+      if (!sel || sel.empty) {
+        // a click on a variable that cannot be dragged (table cell, row) still opens it on the right
+        if (badge?.dataset.sdtTag) {
           const key = keyOfTag(badge.dataset.sdtTag);
           if (fields.some((f) => f.name === key)) selectField(key, false);
         }
         return;
       }
-      const draft = suggestField(sel.text, names);
-      const source = suggestSource(draft.label);
-      if (source?.smartType) {
-        Object.assign(draft, source, { type: typeForSource(source.smartType as SmartType, source.userFieldKey, draft.type) });
-      }
-      const firstChoice = fields.find((f) => isChoiceType(f.type))?.name ?? "";
-      setSweep({ text: sel.text, draft, mode: "after", choiceTarget: firstChoice });
-      setSelected(null);
-      setCollapsed(false);
+      if (sweepMode === "off" || badge || sel.text.length > 300 || sel.text.includes("\n")) return;
+      if (sweepMode === "choice") void addOptionFromSelection(sel.text);
+      else void createFromSelection(sel.text);
     }, 30);
   };
-
-  const createFromSweep = () => run("Đang tạo biến…", async () => {
-    if (!sweep) return;
-    const f = sweep.draft;
-    if (!FIELD_NAME.test(f.name)) throw new Error("Tên biến chỉ gồm chữ không dấu, số và dấu gạch dưới.");
-    if (names.has(f.name)) throw new Error(`Biến ${f.name} đã tồn tại. Dùng nút "Đặt thêm vị trí" nếu muốn lặp lại biến.`);
-    await adapter.current!.insertVariable({ key: f.name, label: f.label, mode: sweep.mode, controlType: f.type === "date" ? "date" : "text" });
-    upsertField(f);
-    setSelected(f.name);
-    setSweep(null);
-  }, `Đã tạo biến [${sweep?.draft.name}]`);
 
   const addAgain = (name: string) => run("Đang đặt biến…", async () => {
     const f = fields.find((x) => x.name === name);
     if (!f) return;
     await adapter.current!.insertVariable({ key: f.name, label: f.label, mode: "caret", controlType: f.type === "date" ? "date" : "text" });
   }, `Đã đặt thêm [${name}] tại con trỏ`);
-
-  const createChoiceGroup = () => run("Đang tạo nhóm lựa chọn…", async () => {
-    if (!sweep) return;
-    const optionLabel = cleanLabel(sweep.text) || sweep.text;
-    const name = uniqueName(variableKey(`lua chon ${optionLabel}`), new Set(names));
-    const optionKey = variableKey(optionLabel);
-    await adapter.current!.insertOption({ key: name, label: "Lựa chọn", optionKey, optionLabel });
-    upsertField({ name, label: "Lựa chọn", type: "radio", options: [optionLabel], optionKeys: [optionKey], confidence: 1 });
-    setSelected(name);
-    setSweep(null);
-  }, "Đã tạo nhóm lựa chọn. Quét tiếp các lựa chọn còn lại và thêm vào nhóm này.");
-
-  const addChoiceOption = () => run("Đang thêm lựa chọn…", async () => {
-    if (!sweep || !sweep.choiceTarget) return;
-    const field = fields.find((f) => f.name === sweep.choiceTarget);
-    if (!field) return;
-    const optionLabel = cleanLabel(sweep.text) || sweep.text;
-    const optionKey = uniqueName(variableKey(optionLabel), new Set(field.optionKeys ?? []));
-    await adapter.current!.insertOption({ key: field.name, label: field.label, optionKey, optionLabel });
-    setFields((prev) => prev.map((x) => (x.name !== field.name || (x.optionKeys ?? []).includes(optionKey) ? x
-      : { ...x, options: [...(x.options ?? []), optionLabel], optionKeys: [...(x.optionKeys ?? []), optionKey] })));
-    setSweep(null);
-  }, "Đã thêm lựa chọn");
 
   // ---------------------------------------------------------------- pictures
 
@@ -201,6 +211,7 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
     setFields((prev) => prev.filter((x) => x.name !== name));
     if (selected === name) setSelected(null);
   }, `Đã xoá biến [${name}]`);
+  useEffect(() => { actions.current = { deleteField }; });
 
   const renameField = (oldName: string, newName: string) => run("Đang đổi tên…", async () => {
     if (!FIELD_NAME.test(newName)) throw new Error("Tên biến chỉ gồm chữ không dấu, số và dấu gạch dưới.");
@@ -219,7 +230,8 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
 
   /** Reloads the editor with a document transformed by the backend (table scan, floating text box). */
   const reloadWith = (blob: Blob) => {
-    setDocFile(new File([blob], docFile.name, { type: blob.type }));
+    // Always a .docx MIME type: SuperDoc does not open a File whose type is empty (a response without Content-Type)
+    setDocFile(new File([blob], docFile.name, { type: DOCX_MIME }));
     setReady(false);
     setDocKey((k) => k + 1);
   };
@@ -227,7 +239,7 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
   const isFloating = (name: string) => placed.some((p) => p.key === name && p.kind === "scalar" && p.floating);
 
   /** Text variable → floating text box (dragged freely, wraps like a picture) or back into the line. */
-  const setTextLayout = (name: string, wrap: V3TextWrap, widthPt?: number) => run("Đang đổi bố cục…", async () => {
+  const setTextLayout = (name: string, wrap: V3TextWrap, widthPt?: number, at?: { offsetXPt: number; offsetYPt: number }) => run("Đang đổi bố cục…", async () => {
     const mine = placed.filter((p) => p.key === name && p.kind === "scalar");
     const target = mine.find((p) => p.floating) ?? mine[0];
     if (!target) throw new Error("Biến chưa được đặt trong văn bản.");
@@ -238,34 +250,99 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
       wrap: wrap === "Inline" ? undefined : wrap,
       // A placeholder like [ho_va_ten] is far narrower than a real name: open the box at a usable width.
       widthPt: widthPt ?? (geometry ? Math.max(geometry.widthPt, 150) : undefined), heightPt: geometry?.heightPt,
-      offsetXPt: geometry?.offsetXPt, offsetYPt: geometry?.offsetYPt,
+      offsetXPt: at?.offsetXPt ?? geometry?.offsetXPt, offsetYPt: at?.offsetYPt ?? geometry?.offsetYPt,
     });
     setTextWraps((prev) => ({ ...prev, [name]: wrap }));
     reloadWith(blob);
   }, wrap === "Inline" ? "Biến đã về cùng dòng với chữ" : "Biến đã thành ô nổi: kéo khung trên trang để đặt vị trí tự do");
 
-  const startMove = (name: string) => {
-    const f = fields.find((x) => x.name === name);
-    if (!f) return;
-    if (!isPictureType(f.type) && isFloating(name)) return toast.info("Biến đang là ô nổi: kéo khung trực tiếp trên trang để di chuyển.");
-    if (isPictureType(f.type)) {
-      const img = imageOf(name);
-      if (!img) return toast.error("Không tìm thấy khung ảnh của biến này.");
-      setMoving({ kind: "image", imageId: img.imageId, name });
-    } else {
-      const p = placed.find((x) => x.key === name && x.kind === "scalar");
-      if (!p) return toast.error("Biến chưa được đặt trong văn bản.");
-      setMoving({ kind: "variable", id: p.id, name });
-    }
-    setSweep(null);
+  /** Painted element → draggable variable (table cells and rows stay in their table; text boxes drag natively). */
+  const sourceOf = (target: HTMLElement): DragSource | null => {
+    const img = target.closest<HTMLImageElement>(".superdoc-page img");
+    const pictureKey = img ? /\[([A-Za-z_][A-Za-z0-9_]*)\]\s*$/.exec(img.alt ?? "")?.[1] : undefined;
+    if (img && pictureKey && fields.some((f) => f.name === pictureKey && isPictureType(f.type))) return { kind: "picture", key: pictureKey, element: img };
+    const el = target.closest<HTMLElement>('.superdoc-structured-content-inline[data-sdt-tag^="kltn:"]');
+    if (!el || el.closest(".superdoc-textbox-shape") || !el.dataset.sdtId) return null;
+    const parsed = parseTag(el.dataset.sdtTag);
+    if (!parsed || (parsed.kind !== "scalar" && parsed.kind !== "option")) return null;
+    return { kind: "inline", id: el.dataset.sdtId, key: parsed.key, element: el };
   };
 
-  const dropHere = () => run("Đang di chuyển…", async () => {
-    if (!moving) return;
-    if (moving.kind === "variable") await adapter.current!.moveVariableToCaret(moving.id);
-    else await adapter.current!.moveImageToCaret(moving.imageId);
-    setMoving(null);
-  }, "Đã di chuyển biến");
+  const pageScale = (el: Element) => {
+    const page = el.closest<HTMLElement>(".superdoc-page");
+    return page ? page.getBoundingClientRect().width / (page.offsetWidth || 1) || 1 : 1;
+  };
+
+  const handleDrop = (ev: DropEvent) => {
+    const { source } = ev;
+    const scale = pageScale(source.element);
+    if (source.kind === "picture") {
+      const img = imageOf(source.key);
+      if (!img) return;
+      void run("Đang di chuyển khung…", async () => {
+        const current = await adapter.current!.imageOffset(img.imageId);
+        await adapter.current!.setImageOffset(img.imageId, current.horizontal + ev.dx / scale, current.top + ev.dy / scale);
+      });
+      return;
+    }
+    if (ev.alt) {
+      // Alt on release: the variable becomes a floating box placed where it was dropped
+      const geometry = adapter.current!.measureVariable(source.id);
+      const page = source.element.closest(".superdoc-page");
+      if (!geometry || !page) return;
+      const toPt = (px: number) => Math.round((px / scale) * 0.75 * 10) / 10;
+      const left = ev.x - ev.grabX, top = ev.y - ev.grabY;
+      void setTextLayout(source.key, "Square", undefined, {
+        offsetXPt: toPt(left - page.getBoundingClientRect().left),
+        offsetYPt: geometry.offsetYPt + toPt(top - source.element.getBoundingClientRect().top),
+      });
+      return;
+    }
+    if (source.element.contains(document.elementFromPoint(ev.x, ev.y))) return; // dropped onto itself
+    const point = textPointAt(ev.x, ev.y);
+    if (!point) {
+      toast.info("Thả biến vào trong dòng chữ hoặc ô bảng (giữ Alt khi thả để đặt tự do).");
+      return;
+    }
+    void run("Đang di chuyển biến…", async () => {
+      await adapter.current!.setCaret(point);
+      await adapter.current!.moveVariableToCaret(source.id);
+    });
+  };
+
+  const dragGesture = useVariableDrag(docArea, {
+    enabled: ready && !busy,
+    sourceOf,
+    onClick: (source) => selectField(source.key, false),
+    onDrop: handleDrop,
+  });
+
+  /** Text variable → signature/image frame at the same place (floating, dragged on the page). */
+  const convertToPicture = (f: FieldSchema, type: "signature" | "image") => run("Đang tạo khung…", async () => {
+    const mine = placed.filter((p) => p.key === f.name && p.kind === "scalar");
+    if (!mine.length) throw new Error("Biến chưa được đặt trong văn bản.");
+    if (mine.some((p) => p.floating)) throw new Error("Chuyển biến về \"Cùng dòng với chữ\" trước khi đổi sang chữ ký/ảnh.");
+    const badge = document.querySelector(`.superdoc-structured-content-inline[data-sdt-id="${CSS.escape(mine[0].id)}"]`);
+    const box = badge?.getBoundingClientRect();
+    const point = box ? textPointAt(box.left + 1, box.top + box.height / 2) : null;
+    if (!point) throw new Error("Không xác định được vị trí của biến trên trang.");
+    for (const p of mine) await adapter.current!.deleteVariable(p.id);
+    await adapter.current!.setCaret(point);
+    const widthPt = type === "signature" ? 150 : 120, heightPt = type === "signature" ? 60 : 120;
+    const label = type === "signature" ? "Chữ ký" : "Hình ảnh";
+    await adapter.current!.insertPictureVariable({ key: f.name, label: `${label} [${f.name}]`, widthPt, heightPt, floating: true, wrap: "Square" });
+    upsertField({ ...f, type, smartType: undefined, userFieldKey: undefined, pattern: undefined, format: undefined, signature: { widthPt } });
+    setSelected(f.name);
+  }, `Đã đổi thành khung ${type === "signature" ? "chữ ký" : "ảnh"}: kéo khung trên trang để đặt vị trí`);
+
+  const changeField = (name: string, patch: Partial<FieldSchema>) => {
+    const f = fields.find((x) => x.name === name);
+    if (f && patch.type && isPictureType(patch.type) && !isPictureType(f.type)) {
+      void convertToPicture(f, patch.type as "signature" | "image");
+      return;
+    }
+    updateField(name, patch);
+  };
 
   // ---------------------------------------------------------------- tables
 
@@ -341,7 +418,16 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
       <style>{css}</style>
       <section className="relative flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2">
-          <span className="text-xs text-slate-500">Quét chuột lên chữ để tạo biến · bấm vào biến để cấu hình ở cột bên phải.</span>
+          <div role="radiogroup" aria-label="Chế độ quét" className="flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs" data-sweep-mode={sweepMode}>
+            <span className="px-1.5 text-slate-500">Quét chữ:</span>
+            {([["variable", "Tạo biến", MousePointerClick], ["choice", "Ô lựa chọn ☐", SquareCheck], ["off", "Tắt (sửa chữ)", Type]] as const).map(([mode, text, Icon]) => (
+              <button key={mode} type="button" role="radio" aria-checked={sweepMode === mode} onMouseDown={(e) => e.preventDefault()}
+                onClick={() => { setSweepMode(mode); if (mode === "choice") setChoiceGroup(""); }}
+                className={`flex items-center gap-1 rounded-md px-2 py-1 ${sweepMode === mode ? "bg-white font-semibold text-[#21409A] shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>
+                <Icon className="size-3.5" />{text}
+              </button>
+            ))}
+          </div>
           <div className="ml-auto flex flex-wrap gap-2">
             <Button size="sm" variant="outline" disabled={!ready || !!busy} onMouseDown={(e) => e.preventDefault()} onClick={() => insertPicture("signature")}><PenLine className="size-4 text-emerald-600" />Ô chữ ký</Button>
             <Button size="sm" variant="outline" disabled={!ready || !!busy} onMouseDown={(e) => e.preventDefault()} onClick={() => insertPicture("image")}><ImageIcon className="size-4 text-teal-600" />Ô ảnh</Button>
@@ -352,21 +438,15 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
             </Button>
           </div>
         </div>
-        {moving && (
-          <div role="status" className="flex flex-wrap items-center gap-2 border-b border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-            <Move className="size-4" />Đang di chuyển <b>[{moving.name}]</b>: bấm vào vị trí mới trong văn bản (cùng dòng hoặc dòng khác), rồi bấm
-            <Button size="sm" onMouseDown={(e) => e.preventDefault()} onClick={dropHere} disabled={!!busy}>Đặt tại đây</Button>
-            <Button size="sm" variant="ghost" onClick={() => setMoving(null)}>Huỷ</Button>
-          </div>
-        )}
         {busy && <div role="status" className="absolute right-3 top-14 z-20 rounded bg-slate-900/80 px-3 py-1 text-xs text-white">{busy}</div>}
-        <div className="min-h-0 flex-1 overflow-auto" onMouseUp={onDocumentMouseUp}>
+        <div ref={docArea} className="min-h-0 flex-1 overflow-auto" onMouseUp={onDocumentMouseUp}>
           <SuperDocEditor
             key={docKey}
             document={docFile}
             documentMode="editing"
             onReady={({ superdoc }) => {
               adapter.current = new SuperDocAdapter(superdoc as unknown as SuperDoc);
+              if (import.meta.env.DEV) (window as unknown as { __kltnSuperdoc?: unknown }).__kltnSuperdoc = superdoc; // tests / debugging
               setReady(true);
               void refresh();
             }}
@@ -388,16 +468,15 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
           </div>
         )}
 
-        {sweep && !moving && (
-          <SweepCard sweep={sweep} fields={fields} busy={!!busy} onChange={setSweep} onClose={() => setSweep(null)}
-            onCreate={createFromSweep} onCreateChoice={createChoiceGroup} onAddChoice={addChoiceOption} />
+        {sweepMode === "choice" && (
+          <ChoiceSweepCard groups={fields.filter((f) => isChoiceType(f.type))} value={choiceGroup} onChange={setChoiceGroup} onClose={() => setSweepMode("variable")} />
         )}
 
         {tables && (
           <TablePanel tables={tables} edits={tableEdits} busy={!!busy} onEdit={setTableEdits} onApply={applyTables} onClose={() => setTables(null)} />
         )}
 
-        {selectedField && !sweep && (
+        {selectedField && (
           <FieldEditor
             key={selectedField.name}
             field={selectedField}
@@ -406,10 +485,9 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
             textWrap={isFloating(selectedField.name) ? textWraps[selectedField.name] ?? "Square" : "Inline"}
             onTextLayout={(wrap, widthPt) => setTextLayout(selectedField.name, wrap, widthPt)}
             busy={!!busy}
-            onChange={(patch) => updateField(selectedField.name, patch)}
+            onChange={(patch) => changeField(selectedField.name, patch)}
             onRename={(n) => renameField(selectedField.name, n)}
             onDelete={() => deleteField(selectedField.name)}
-            onMove={() => startMove(selectedField.name)}
             onPlaceAgain={() => addAgain(selectedField.name)}
             onReveal={(id) => adapter.current?.revealVariable(id)}
             onClose={() => setSelected(null)}
