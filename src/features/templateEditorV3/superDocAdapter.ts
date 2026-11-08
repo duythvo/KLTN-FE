@@ -83,6 +83,14 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     return this.superdoc.export({ exportType: ["docx"], triggerDownload: false });
   }
 
+  async replaceDocument(file: File) {
+    const editor = (this.superdoc as unknown as { activeEditor?: { replaceFile?: (f: File) => Promise<{ state?: string } | undefined> } }).activeEditor;
+    if (!editor?.replaceFile) return false;
+    const result = await editor.replaceFile(file);
+    this.captured = null;
+    return !result?.state || result.state === "editing-ready";
+  }
+
   async getSelection() {
     const sel = await this.doc.selection.current({ includeText: true });
     this.captured = sel.selectionTarget ?? null;

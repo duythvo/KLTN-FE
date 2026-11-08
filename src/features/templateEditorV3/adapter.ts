@@ -56,6 +56,11 @@ export type InsertMode = "after" | "replace" | "caret";
 
 export interface DocxEditorAdapter {
   exportDocx(): Promise<Blob>;
+  /**
+   * Swaps the document inside the running editor (after a backend transform). Much faster than mounting a new
+   * editor (workers and layout stay alive). Resolves false when the editor cannot do it; the caller remounts.
+   */
+  replaceDocument(file: File): Promise<boolean>;
   getSelection(): Promise<EditorSelection | null>;
   insertVariable(input: { key: string; label: string; mode: InsertMode; controlType?: "text" | "date" | "richText" }): Promise<void>;
   /** Checkbox control placed right before the swept option label (radio/checkbox groups). */

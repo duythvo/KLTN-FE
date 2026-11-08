@@ -41,6 +41,12 @@ export default function TemplateV3WorkspacePage() {
   const [deleting, setDeleting] = useState<FormTemplateListResponse | null>(null);
 
   const templates = useQuery({ queryKey: ["templates-v3", "all"], queryFn: async () => (await formTemplateApi.getAll()).data.result });
+  // Open the editor faster: fetch its code (SuperDoc) while the list is being read.
+  useEffect(() => {
+    const warm = () => { void import("./TemplateDocxEditorPage"); };
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
+    if (idle) idle(warm); else window.setTimeout(warm, 1500);
+  }, []);
   // Coming back from the editor: always load the list again (the template was just saved or upgraded).
   const { refetch } = templates;
   useEffect(() => { void refetch(); }, [refetch]);

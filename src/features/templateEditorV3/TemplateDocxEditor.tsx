@@ -229,9 +229,12 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
   });
 
   /** Reloads the editor with a document transformed by the backend (table scan, floating text box). */
-  const reloadWith = (blob: Blob) => {
+  const reloadWith = async (blob: Blob) => {
     // Always a .docx MIME type: SuperDoc does not open a File whose type is empty (a response without Content-Type)
-    setDocFile(new File([blob], docFile.name, { type: DOCX_MIME }));
+    const next = new File([blob], docFile.name, { type: DOCX_MIME });
+    // Swap the document in the running editor (< 1 s); remount only when that is not possible (~4 s + layout).
+    if (await adapter.current?.replaceDocument(next).catch((e) => { console.warn("replaceFile", e); return false; })) return;
+    setDocFile(next);
     setReady(false);
     setDocKey((k) => k + 1);
   };
@@ -253,7 +256,7 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
       offsetXPt: at?.offsetXPt ?? geometry?.offsetXPt, offsetYPt: at?.offsetYPt ?? geometry?.offsetYPt,
     });
     setTextWraps((prev) => ({ ...prev, [name]: wrap }));
-    reloadWith(blob);
+    await reloadWith(blob);
   }, wrap === "Inline" ? "Biến đã về cùng dòng với chữ" : "Biến đã thành ô nổi: kéo khung trên trang để đặt vị trí tự do");
 
   /** Painted element → draggable variable (table cells and rows stay in their table; text boxes drag natively). */
@@ -374,7 +377,7 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
       updates.push(tableField(t, t.scanned ? t.tableKey : edit.key, edit.columns, fields.find((f) => f.name === t.tableKey)));
     }
     setFields((prev) => [...prev.filter((f) => !updates.some((u) => u.name === f.name)), ...updates]);
-    reloadWith(blob);
+    await reloadWith(blob);
     setTables(null);
   }, "Đã tạo biến cho bảng. Tài liệu được tải lại.");
 
@@ -438,6 +441,13 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
             </Button>
           </div>
         </div>
+        {!ready && (
+          <div role="status" aria-live="polite" data-editor-loading className="absolute inset-x-0 top-12 z-20 flex justify-center">
+            <span className="mt-16 flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 shadow">
+              <span className="size-4 animate-spin rounded-full border-2 border-[#21409A] border-t-transparent" />Đang mở file Word…
+            </span>
+          </div>
+        )}
         {busy && <div role="status" className="absolute right-3 top-14 z-20 rounded bg-slate-900/80 px-3 py-1 text-xs text-white">{busy}</div>}
         <div ref={docArea} className="min-h-0 flex-1 overflow-auto" onMouseUp={onDocumentMouseUp}>
           <SuperDocEditor
