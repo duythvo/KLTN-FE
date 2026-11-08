@@ -104,10 +104,10 @@ export function decorateParagraphs(mapped: MappedParagraph[], fields: FieldCandi
     }
     const rightSide = isRightSide(entry.element, entry.text);
     const ownSlot=occurrences.find(o=>o.binding.slot&&!o.binding.placement);
-    if(ownSlot) slotFrame(entry.element,ownSlot.binding,ownSlot.field.signature?.align,rightSide);
+    if(ownSlot) slotFrame(entry.element,ownSlot.binding,(ownSlot.field as any).signature?.align,rightSide);
     for (const occurrence of occurrences.filter(o=>o.binding.placement==="afterParagraph")) {
       const p=entry.element.cloneNode(false) as HTMLElement;p.dataset.virtualSlot="true";
-      slotFrame(p,occurrence.binding,occurrence.field.signature?.align,rightSide);
+      slotFrame(p,occurrence.binding,(occurrence.field as any).signature?.align,rightSide);
       p.append(badge(p.ownerDocument,occurrence,handlers));entry.element.after(p);
     }
   }

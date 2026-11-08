@@ -13,7 +13,7 @@ const textNamespaces = new Set([W,
 
 export function isW(el: Element, name: string): boolean { return el.namespaceURI === W && el.localName === name; }
 export function attr(el: Element | null | undefined, name: string): string { return el?.getAttributeNS(W, name) ?? ""; }
-export function child(el: Element, name: string): Element | undefined { return Array.from(el.children).find(e => isW(e, name)); }
+export function child(el: Element | null | undefined, name: string): Element | undefined { if (!el) return undefined; return Array.from(el.children).find(e => isW(e, name)); }
 
 function alternateBranch(el: Element): Element | undefined {
   return Array.from(el.children).find(e => e.namespaceURI === MC && e.localName === "Choice"

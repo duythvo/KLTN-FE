@@ -27,6 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import EvaluationWorkflowTracker from "@/components/evaluation/EvaluationWorkflowTracker";
 
 export default function PersonalEvaluationDossierPage() {
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
@@ -90,8 +91,15 @@ export default function PersonalEvaluationDossierPage() {
             ? "MAU_02_NGUOI_LAO_DONG"
             : "MAU_01_VIEN_CHUC";
         setFormType(normalizedForm);
-        setSelfRating(data.selfRating || "HOAN_THANH_TOT_NHIEM_VU");
-        setRegisteredTitles(data.registeredTitles || ["TITLE_LDTT_CN"]);
+
+        let initialRating = data.selfRating || "HOAN_THANH_TOT_NHIEM_VU";
+        if (data.hasActiveDiscipline && initialRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU") {
+          initialRating = "HOAN_THANH_TOT_NHIEM_VU";
+        }
+        setSelfRating(initialRating);
+
+        const canEmulate = Boolean(data.isEligibleForEmulation && !data.isUnderSixMonths && !data.hasActiveDiscipline);
+        setRegisteredTitles(canEmulate ? (data.registeredTitles || ["TITLE_LDTT_CN"]) : []);
         setStrengths(data.strengths || "");
         setWeaknesses(data.weaknesses || "");
         setRemedies(data.remedies || "");
@@ -185,13 +193,16 @@ export default function PersonalEvaluationDossierPage() {
 
   const handleSaveDraft = async () => {
     if (!selectedPeriodId) return;
+    const canEmulate = Boolean(dossier?.isEligibleForEmulation && !dossier?.isUnderSixMonths && !dossier?.hasActiveDiscipline);
+    const finalTitles = canEmulate ? registeredTitles : [];
+
     setSaving(true);
     try {
       const req: PersonalEvaluationRequestDto = {
         periodId: selectedPeriodId,
         formType,
         selfRating,
-        registeredTitles,
+        registeredTitles: finalTitles,
         strengths,
         weaknesses,
         remedies,
@@ -230,13 +241,16 @@ export default function PersonalEvaluationDossierPage() {
     );
     if (!confirm) return;
 
+    const canEmulate = Boolean(dossier?.isEligibleForEmulation && !dossier?.isUnderSixMonths && !dossier?.hasActiveDiscipline);
+    const finalTitles = canEmulate ? registeredTitles : [];
+
     setSaving(true);
     try {
       const req: PersonalEvaluationRequestDto = {
         periodId: selectedPeriodId,
         formType,
         selfRating,
-        registeredTitles,
+        registeredTitles: finalTitles,
         strengths,
         weaknesses,
         remedies,
@@ -378,6 +392,13 @@ export default function PersonalEvaluationDossierPage() {
           </Select>
         </div>
       </div>
+
+      {/* Workflow Lifecycle Stepper */}
+      <EvaluationWorkflowTracker
+        period={selectedPeriod}
+        role="STAFF"
+        userDossierStatus={dossier?.status}
+      />
 
       {loading ? (
         <div className="py-16 text-center text-slate-500">Đang tải hồ sơ tự đánh giá...</div>
@@ -708,99 +729,181 @@ export default function PersonalEvaluationDossierPage() {
               </div>
 
               {/* 2. Tự xếp loại chất lượng */}
-              <div className="pt-2 border-t">
-                <h4 className="text-sm font-bold text-slate-800 mb-2">
-                  2. Tự xếp loại chất lượng:
-                </h4>
+              <div className="pt-2 border-t space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-bold text-slate-800">
+                    2. Tự xếp loại chất lượng:
+                  </h4>
+                  {dossier.hasActiveDiscipline && (
+                    <Badge variant="destructive" className="text-xs bg-red-600 text-white">
+                      Có quyết định kỷ luật trong kỳ
+                    </Badge>
+                  )}
+                </div>
+
+                {dossier.hasActiveDiscipline && (
+                  <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-900 text-xs flex items-start gap-2.5 shadow-2xs">
+                    <AlertTriangle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
+                    <div>
+                      <strong className="text-red-800">Cảnh báo kỷ luật:</strong> {dossier.activeDisciplineReason || "Cá nhân có quyết định kỷ luật trong năm học."} Theo quy chế, không thể tự xếp loại Hoàn thành xuất sắc nhiệm vụ.
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {[
                     { value: "HOAN_THANH_XUAT_SAC_NHIEM_VU", label: "Hoàn thành xuất sắc nhiệm vụ", desc: "Đạt trọn vẹn các tiêu chí & có đổi mới sáng tạo" },
                     { value: "HOAN_THANH_TOT_NHIEM_VU", label: "Hoàn thành tốt nhiệm vụ", desc: "Hoàn thành tốt mọi nhiệm vụ được giao" },
                     { value: "HOAN_THANH_NHIEM_VU", label: "Hoàn thành nhiệm vụ", desc: "Đáp ứng định mức nhiệm vụ cơ bản" },
                     { value: "KHONG_HOAN_THANH_NHIEM_VU", label: "Không hoàn thành nhiệm vụ", desc: "Có tiêu chí không đạt hoặc bị kỷ luật" },
-                  ].map((item) => (
-                    <label
-                      key={item.value}
-                      className={`p-3.5 rounded-xl border flex flex-col cursor-pointer transition-all ${
-                        selfRating === item.value
-                          ? "border-[#21409A] bg-blue-50/50 ring-1 ring-[#21409A]/40 shadow-xs"
-                          : "border-slate-200 hover:bg-slate-50"
-                      } ${isReadOnly ? "opacity-80 cursor-not-allowed" : ""}`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="radio"
-                          name="selfRating"
-                          value={item.value}
-                          checked={selfRating === item.value}
-                          disabled={isReadOnly}
-                          onChange={(e) => setSelfRating(e.target.value as AnnualEvaluationRating)}
-                          className="h-4 w-4 text-[#21409A]"
-                        />
-                        <span className="font-semibold text-sm text-slate-800">{item.label}</span>
-                      </div>
-                      <span className="text-xs text-slate-500 mt-1 ml-6">{item.desc}</span>
-                    </label>
-                  ))}
+                  ].map((item) => {
+                    const isOptionDisabled = isReadOnly || (item.value === "HOAN_THANH_XUAT_SAC_NHIEM_VU" && Boolean(dossier.hasActiveDiscipline));
+                    return (
+                      <label
+                        key={item.value}
+                        className={`p-3.5 rounded-xl border flex flex-col transition-all ${
+                          selfRating === item.value
+                            ? "border-[#21409A] bg-blue-50/50 ring-1 ring-[#21409A]/40 shadow-xs"
+                            : "border-slate-200 hover:bg-slate-50"
+                        } ${isOptionDisabled ? "opacity-50 cursor-not-allowed bg-slate-100" : "cursor-pointer"}`}
+                      >
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="radio"
+                            name="selfRating"
+                            value={item.value}
+                            checked={selfRating === item.value}
+                            disabled={isOptionDisabled}
+                            onChange={(e) => setSelfRating(e.target.value as AnnualEvaluationRating)}
+                            className="h-4 w-4 text-[#21409A]"
+                          />
+                          <span className="font-semibold text-sm text-slate-800">{item.label}</span>
+                          {item.value === "HOAN_THANH_XUAT_SAC_NHIEM_VU" && dossier.hasActiveDiscipline && (
+                            <Badge variant="outline" className="text-[10px] text-red-600 border-red-300 ml-auto">
+                              Đã khóa
+                            </Badge>
+                          )}
+                        </div>
+                        <span className="text-xs text-slate-500 mt-1 ml-6">{item.desc}</span>
+                      </label>
+                    );
+                  })}
                 </div>
               </div>
 
               {/* 3. Đăng ký danh hiệu thi đua */}
-              <div className="pt-2 border-t">
-                <h4 className="text-sm font-bold text-slate-800 mb-2">
-                  3. Đăng ký danh hiệu thi đua:
-                </h4>
-                <div className="flex flex-col gap-3">
-                  <div className="flex flex-wrap gap-4">
-                    <label
-                      className={`p-3 rounded-xl border flex items-center gap-2.5 cursor-pointer ${
-                        registeredTitles.includes("TITLE_LDTT_CN")
-                          ? "border-blue-600 bg-blue-50/40 text-blue-900 font-medium"
-                          : "border-slate-200"
-                      } ${isReadOnly ? "opacity-80 cursor-not-allowed" : ""}`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={registeredTitles.includes("TITLE_LDTT_CN")}
-                        disabled={isReadOnly}
-                        onChange={() => handleTitleToggle("TITLE_LDTT_CN")}
-                        className="h-4 w-4 rounded text-blue-600"
-                      />
-                      <Award className="h-4 w-4 text-blue-600" />
-                      <span>Lao động tiên tiến (LĐTT)</span>
-                    </label>
-
-                    <label
-                      className={`p-3 rounded-xl border flex items-center gap-2.5 cursor-pointer ${
-                        registeredTitles.includes("TITLE_CSTDCS")
-                          ? "border-amber-600 bg-amber-50/40 text-amber-900 font-medium"
-                          : "border-slate-200"
-                      } ${isReadOnly ? "opacity-80 cursor-not-allowed" : ""}`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={registeredTitles.includes("TITLE_CSTDCS")}
-                        disabled={isReadOnly}
-                        onChange={() => handleTitleToggle("TITLE_CSTDCS")}
-                        className="h-4 w-4 rounded text-amber-600"
-                      />
-                      <Award className="h-4 w-4 text-amber-600" />
-                      <span>Chiến sĩ thi đua cơ sở (CSTĐCS)</span>
-                    </label>
-                  </div>
-
-                  {/* Warning Box Under Checkbox */}
-                  {registeredTitles.includes("TITLE_CSTDCS") &&
-                    eligibility &&
-                    (!eligibility.snapshot?.hasApprovedInnovation || !eligibility.cstdcsResult?.eligible) && (
-                      <div className="p-3 bg-amber-50 border border-amber-300 rounded-lg text-amber-900 text-xs flex items-start gap-2.5 shadow-xs max-w-xl animate-in fade-in duration-200">
-                        <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-                        <div>
-                          <strong className="text-amber-800">Cảnh báo:</strong> Bạn hiện chưa có sáng kiến được công nhận trong năm học này. Hội đồng đơn vị có thể bác bỏ đề xuất danh hiệu này.
-                        </div>
-                      </div>
-                    )}
+              <div className="pt-2 border-t space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-bold text-slate-800">
+                    3. Đăng ký danh hiệu thi đua:
+                  </h4>
+                  {dossier.workingMonths !== undefined && (
+                    <span className="text-xs text-slate-500 font-medium">
+                      Thời gian công tác: <strong className="text-slate-800">{dossier.workingMonths} tháng</strong>
+                    </span>
+                  )}
                 </div>
+
+                {/* Case 1: Làm việc dưới 6 tháng */}
+                {dossier.isUnderSixMonths ? (
+                  <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 flex items-start gap-3 shadow-2xs">
+                    <Info className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />
+                    <div>
+                      <strong className="block text-slate-900 font-semibold mb-0.5">
+                        Không thuộc đối tượng đăng ký danh hiệu thi đua
+                      </strong>
+                      <p className="text-slate-600 leading-relaxed">
+                        Thời gian làm việc thực tế trong năm học là <strong>{dossier.workingMonths ?? "< 6"} tháng</strong> (dưới 6 tháng theo quy định tại Luật Thi đua Khen thưởng & Nghị định 90/2020/NĐ-CP). Cán bộ chỉ thực hiện bản tự đánh giá hoàn thành nhiệm vụ và không tham gia bình xét danh hiệu thi đua cá nhân (LĐTT, CSTĐCS).
+                      </p>
+                    </div>
+                  </div>
+                ) : dossier.hasActiveDiscipline ? (
+                  /* Case 2: Bị kỷ luật */
+                  <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-xs text-red-800 flex items-start gap-3 shadow-2xs">
+                    <AlertTriangle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
+                    <div>
+                      <strong className="block text-red-900 font-semibold mb-0.5">
+                        Không thuộc diện xét tặng danh hiệu thi đua do có quyết định kỷ luật
+                      </strong>
+                      <p className="text-red-700 leading-relaxed">
+                        Hồ sơ ghi nhận quyết định kỷ luật: <strong>{dossier.activeDisciplineReason || "Kỷ luật trong năm học"}</strong>. Theo Điều 23 Luật Thi đua, Khen thưởng, cá nhân bị xử lý kỷ luật từ hình thức Khiển trách trở lên không thuộc diện bình xét danh hiệu Lao động tiên tiến và Chiến sĩ thi đua cơ sở.
+                      </p>
+                    </div>
+                  </div>
+                ) : !dossier.isEligibleForEmulation ? (
+                  /* Case 3: Không đủ điều kiện (chưa đủ 11 tháng công tác hoặc không đủ 11 tháng loại A / có tháng C/D) */
+                  <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 flex items-start gap-3 shadow-2xs">
+                    <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+                    <div>
+                      <strong className="block text-amber-950 font-semibold mb-0.5">
+                        Chưa đủ điều kiện đăng ký danh hiệu thi đua
+                      </strong>
+                      <p className="text-amber-800 leading-relaxed mb-2">
+                        {dossier.emulationIneligibleReason || "Cá nhân chưa đủ điều kiện tiêu chuẩn xét tặng danh hiệu thi đua theo quy định."}
+                      </p>
+                      <div className="flex flex-wrap gap-2 text-[11px] font-medium text-amber-900">
+                        <span className="px-2 py-0.5 bg-amber-100 rounded">Tháng A: {dossier.countMonthsA ?? 0}/11</span>
+                        <span className="px-2 py-0.5 bg-amber-100 rounded">Tháng B: {dossier.countMonthsB ?? 0}</span>
+                        <span className="px-2 py-0.5 bg-amber-100 rounded">Tháng C: {dossier.countMonthsC ?? 0}</span>
+                        <span className="px-2 py-0.5 bg-amber-100 rounded">Tháng D: {dossier.countMonthsD ?? 0}</span>
+                        <span className="px-2 py-0.5 bg-amber-100 rounded">Công tác: {dossier.workingMonths ?? 0}/11 tháng</span>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  /* Case 4: Đủ điều kiện bình thường */
+                  <div className="flex flex-col gap-3">
+                    <div className="flex flex-wrap gap-4">
+                      <label
+                        className={`p-3 rounded-xl border flex items-center gap-2.5 cursor-pointer ${
+                          registeredTitles.includes("TITLE_LDTT_CN")
+                            ? "border-blue-600 bg-blue-50/40 text-blue-900 font-medium"
+                            : "border-slate-200"
+                        } ${isReadOnly ? "opacity-80 cursor-not-allowed" : ""}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={registeredTitles.includes("TITLE_LDTT_CN")}
+                          disabled={isReadOnly}
+                          onChange={() => handleTitleToggle("TITLE_LDTT_CN")}
+                          className="h-4 w-4 rounded text-blue-600"
+                        />
+                        <Award className="h-4 w-4 text-blue-600" />
+                        <span>Lao động tiên tiến (LĐTT)</span>
+                      </label>
+
+                      <label
+                        className={`p-3 rounded-xl border flex items-center gap-2.5 cursor-pointer ${
+                          registeredTitles.includes("TITLE_CSTDCS")
+                            ? "border-amber-600 bg-amber-50/40 text-amber-900 font-medium"
+                            : "border-slate-200"
+                        } ${isReadOnly ? "opacity-80 cursor-not-allowed" : ""}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={registeredTitles.includes("TITLE_CSTDCS")}
+                          disabled={isReadOnly}
+                          onChange={() => handleTitleToggle("TITLE_CSTDCS")}
+                          className="h-4 w-4 rounded text-amber-600"
+                        />
+                        <Award className="h-4 w-4 text-amber-600" />
+                        <span>Chiến sĩ thi đua cơ sở (CSTĐCS)</span>
+                      </label>
+                    </div>
+
+                    {/* Warning Box Under Checkbox */}
+                    {registeredTitles.includes("TITLE_CSTDCS") &&
+                      eligibility &&
+                      (!eligibility.snapshot?.hasApprovedInnovation || !eligibility.cstdcsResult?.eligible) && (
+                        <div className="p-3 bg-amber-50 border border-amber-300 rounded-lg text-amber-900 text-xs flex items-start gap-2.5 shadow-xs max-w-xl animate-in fade-in duration-200">
+                          <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                          <div>
+                            <strong className="text-amber-800">Cảnh báo:</strong> Bạn hiện chưa có sáng kiến được công nhận trong năm học này. Hội đồng đơn vị có thể bác bỏ đề xuất danh hiệu này.
+                          </div>
+                        </div>
+                      )}
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>

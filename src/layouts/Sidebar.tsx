@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo } from "react";
-import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { NavLink, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
   Vote,
@@ -26,8 +26,6 @@ import {
   ChevronDown,
   HelpCircle,
   X,
-  Sparkles,
-  Layers,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import iuhLogo from "@/assets/1. Logo chính thức/Logo chính thức.png";

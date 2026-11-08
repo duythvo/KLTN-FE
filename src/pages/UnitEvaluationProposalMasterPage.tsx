@@ -8,16 +8,13 @@ import {
   Save,
   Send,
   AlertTriangle,
-  Upload,
   Users,
   CheckCircle2,
   AlertCircle,
   UploadCloud,
   X,
   Link2,
-  Calendar,
   CheckSquare,
-  HelpCircle,
   ArrowRight,
   Download,
   Sparkles,
@@ -29,6 +26,8 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { exportDocxWithData } from "@/lib/docxExportHelper";
+import { exportMau04BangTongHopExcel, exportMau03TongHopKhenThuongExcel } from "@/lib/excelExportHelper";
+import EvaluationWorkflowTracker from "@/components/evaluation/EvaluationWorkflowTracker";
 import { evaluationApi } from "@/features/evaluation/api";
 import { departmentApi } from "@/features/departments/api";
 import { userApi } from "@/features/users/api";
@@ -41,6 +40,7 @@ import type {
   EmulationNominationDto,
   UnitPrecheckSummaryDto,
   AnnualEvaluationRating,
+  PersonalEvaluationResponseDto,
 } from "@/services/evaluation.types";
 import type { DepartmentResponse } from "@/services/department.types";
 import { Button } from "@/components/ui/button";
@@ -208,6 +208,10 @@ export default function UnitEvaluationProposalMasterPage() {
   const [departments, setDepartments] = useState<DepartmentResponse[]>([]);
   const [selectedDeptId, setSelectedDeptId] = useState<string>("");
 
+  const currentDept = departments.find((d) => d.id === selectedDeptId);
+  const selectedPeriod = periods.find((p) => p.id === selectedPeriodId);
+  const [staffEvaluations, setStaffEvaluations] = useState<PersonalEvaluationResponseDto[]>([]);
+
   const [unitEval, setUnitEval] = useState<UnitEvaluationResponseDto | null>(null);
   const [dossier, setDossier] = useState<EmulationDossierResponseDto | null>(null);
   const [precheck, setPrecheck] = useState<UnitPrecheckSummaryDto | null>(null);
@@ -366,15 +370,17 @@ export default function UnitEvaluationProposalMasterPage() {
   const loadData = async (periodId: string, deptId: string) => {
     if (!periodId || !deptId) return;
     try {
-      const [evalData, dossierData, precheckData] = await Promise.all([
+      const [evalData, dossierData, precheckData, staffEvals] = await Promise.all([
         evaluationApi.getUnitEvaluation(periodId, deptId),
         evaluationApi.getEmulationDossier(periodId, deptId),
         evaluationApi.getUnitPrecheckSummary(periodId, deptId),
+        evaluationApi.getDepartmentEvaluations(periodId, deptId).catch(() => []),
       ]);
 
       setUnitEval(evalData);
       setDossier(dossierData);
       setPrecheck(precheckData);
+      setStaffEvaluations(staffEvals);
 
       // Điền Mẫu 06
       if (evalData.workReportSummary) {
@@ -445,7 +451,25 @@ export default function UnitEvaluationProposalMasterPage() {
       setProposalDate(dossierData.proposalDate ? dossierData.proposalDate.split("T")[0] : "");
       setUnitTitleProposed(dossierData.unitTitleProposed || "TITLE_LDXS_TT");
       setMeetingMinutesNumber(dossierData.meetingMinutesNumber || `.../BB-FIT`);
-      setNominations(dossierData.nominations || []);
+      if (dossierData.nominations && dossierData.nominations.length > 0) {
+        setNominations(dossierData.nominations);
+      } else if (staffEvals && staffEvals.length > 0) {
+        const derived: EmulationNominationDto[] = staffEvals.map((s) => ({
+          userId: s.userId,
+          personalId: s.personalId || "",
+          userFullName: s.fullName || "",
+          nominationType: "INDIVIDUAL",
+          awardTitle: s.registeredTitles?.[0] || "TITLE_LDTT_CN",
+          voteCount: s.selfRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU" ? 1 : 0,
+          voteTotal: 1,
+          votePercentage: 100,
+          isRecommended: s.isEligibleForEmulation ?? true,
+          note: s.selfRating || "",
+        }));
+        setNominations(derived);
+      } else {
+        setNominations([]);
+      }
 
       setHasExceptionExplanation(dossierData.hasExceptionExplanation || false);
       setExceptionExplanationText(dossierData.exceptionExplanationText || "");
@@ -729,7 +753,7 @@ export default function UnitEvaluationProposalMasterPage() {
               ],
       };
 
-      await exportDocxWithData(templatePath, outputFileName, dataToMerge);
+      await exportDocxWithData(templatePath, dataToMerge, outputFileName);
       toast.success(
         `Đã xuất thành công Báo cáo thành tích tập thể (${isLdxs ? "Mẫu 05 - LĐXS" : "Mẫu 04 - LĐTT"})!`
       );
@@ -759,7 +783,7 @@ export default function UnitEvaluationProposalMasterPage() {
             : unitTitleProposed === "TITLE_LDTT_TT"
             ? "Tập thể Lao động Tiên tiến"
             : "Không đề xuất",
-        ldttCount: eligibleLdttCount || 0,
+        ldttCount: totalEligibleLdtt || 0,
         cstdcsCount: cstdcsNominatedCount || 0,
         bkBoTapThe: unitTitleProposed === "TITLE_LDXS_TT" ? (currentDept?.departmentName || "Khoa Công nghệ Thông tin") : "Không",
         bkBoCaNhan: "Theo danh sách kèm theo",
@@ -769,13 +793,286 @@ export default function UnitEvaluationProposalMasterPage() {
       await exportDocxWithData(
         "/templates/1 To Trinh_template.docx",
         dataToMerge,
-        `01_ToTrinh_ThiDua_${currentDept?.departmentId || "DonVi"}.docx`
+        `01_ToTrinh_ThiDua_${currentDept?.departmentCode || "DonVi"}.docx`
       );
       toast.success("Xuất file Word Tờ trình số 01 tự động điền dữ liệu thành công!");
     } catch (err: unknown) {
       console.error("Lỗi xuất file Word Tờ trình:", err);
       toast.error("Không thể xuất file Word Tờ trình. Vui lòng thử lại!");
     }
+  };
+
+  const handleExportMauBienBanHop = async () => {
+    try {
+      const now = new Date(meetingDate || Date.now());
+      const signDay = String(now.getDate()).padStart(2, "0");
+      const signMonth = String(now.getMonth() + 1).padStart(2, "0");
+      const signYear = String(now.getFullYear());
+
+      const dataToMerge: Record<string, unknown> = {
+        departmentName: currentDept?.departmentName || "Khoa Công nghệ Thông tin",
+        academicYear: selectedPeriod?.academicYear || "2026 - 2027",
+        meetingDate: meetingDate || `${signDay}/${signMonth}/${signYear}`,
+        meetingLocation: meetingLocation || "Văn phòng Khoa",
+        totalStaffCount: totalStaffCount || precheck?.totalStaff || 0,
+        attendeeCount: attendeeCount || 0,
+        absentCount: absentCount || 0,
+        meetingChairman: meetingChairman || "Trưởng Đơn vị",
+        meetingSecretary: meetingSecretary || "Thư ký Đơn vị",
+        signDay,
+        signMonth,
+        signYear,
+      };
+
+      await exportDocxWithData(
+        "/templates/05. MauBienbanhop.docx",
+        dataToMerge,
+        `05_MauBienBanHop_${currentDept?.departmentName || "DonVi"}.docx`
+      );
+      toast.success("Xuất Mẫu số 05 (Biên bản họp đánh giá cá nhân) thành công!");
+    } catch (err: unknown) {
+      console.error(err);
+      toast.error("Không thể xuất Mẫu số 05. Vui lòng thử lại!");
+    }
+  };
+
+  const handleExportMauBienBanDanhGiaDonVi = async () => {
+    try {
+      const now = new Date(meetingDate || Date.now());
+      const signDay = String(now.getDate()).padStart(2, "0");
+      const signMonth = String(now.getMonth() + 1).padStart(2, "0");
+      const signYear = String(now.getFullYear());
+
+      const ratingText =
+        proposedRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU"
+          ? "Hoàn thành xuất sắc nhiệm vụ"
+          : proposedRating === "HOAN_THANH_TOT_NHIEM_VU"
+          ? "Hoàn thành tốt nhiệm vụ"
+          : "Hoàn thành nhiệm vụ";
+
+      const dataToMerge: Record<string, unknown> = {
+        departmentName: currentDept?.departmentName || "Khoa Công nghệ Thông tin",
+        academicYear: selectedPeriod?.academicYear || "2026 - 2027",
+        meetingDate: meetingDate || `${signDay}/${signMonth}/${signYear}`,
+        meetingLocation: meetingLocation || "Văn phòng Khoa",
+        attendeeCount: attendeeCount || 0,
+        meetingChairman: meetingChairman || "Trưởng Đơn vị",
+        meetingSecretary: meetingSecretary || "Thư ký Đơn vị",
+        voteRatioQuality: voteRatioQuality || 100,
+        proposedRating: ratingText,
+        signDay,
+        signMonth,
+        signYear,
+      };
+
+      await exportDocxWithData(
+        "/templates/08. MauBienbanhopdanhgiadonvi.docx",
+        dataToMerge,
+        `08_MauBienBanHopDanhGiaDonVi_${currentDept?.departmentName || "DonVi"}.docx`
+      );
+      toast.success("Xuất Mẫu số 08 (Biên bản họp đánh giá đơn vị) thành công!");
+    } catch (err: unknown) {
+      console.error(err);
+      toast.error("Không thể xuất Mẫu số 08. Vui lòng thử lại!");
+    }
+  };
+
+  const handleExportBienBanThiDuaDonVi = async () => {
+    try {
+      const now = new Date(meetingDate || Date.now());
+      const signDay = String(now.getDate()).padStart(2, "0");
+      const signMonth = String(now.getMonth() + 1).padStart(2, "0");
+      const signYear = String(now.getFullYear());
+
+      const dataToMerge: Record<string, unknown> = {
+        departmentName: currentDept?.departmentName || "Khoa Công nghệ Thông tin",
+        academicYear: selectedPeriod?.academicYear || "2026 - 2027",
+        meetingDate: meetingDate || `${signDay}/${signMonth}/${signYear}`,
+        meetingLocation: meetingLocation || "Văn phòng Khoa",
+        meetingChairman: meetingChairman || "Trưởng Đơn vị",
+        meetingSecretary: meetingSecretary || "Thư ký Đơn vị",
+        unitTitleProposed:
+          unitTitleProposed === "TITLE_LDXS_TT"
+            ? "Tập thể Lao động Xuất sắc"
+            : "Tập thể Lao động Tiên tiến",
+        ldttCount: totalEligibleLdtt,
+        cstdcsCount: cstdcsNominatedCount,
+        signDay,
+        signMonth,
+        signYear,
+      };
+
+      await exportDocxWithData(
+        "/templates/2 Bien ban hop thi dua don vi.docx",
+        dataToMerge,
+        `02_BienBanHopThiDua_${currentDept?.departmentName || "DonVi"}.docx`
+      );
+      toast.success("Xuất Biên bản họp bình xét thi đua số 02 thành công!");
+    } catch (err: unknown) {
+      console.error(err);
+      toast.error("Không thể xuất Biên bản họp thi đua số 02. Vui lòng thử lại!");
+    }
+  };
+
+  const handleExportMauBaoCaoCongTac = async () => {
+    try {
+      const now = new Date(proposalDate || Date.now());
+      const signDay = String(now.getDate()).padStart(2, "0");
+      const signMonth = String(now.getMonth() + 1).padStart(2, "0");
+      const signYear = String(now.getFullYear());
+
+      const dataToMerge: Record<string, unknown> = {
+        departmentName: currentDept?.departmentName || "Khoa Công nghệ Thông tin",
+        academicYear: selectedPeriod?.academicYear || "2026 - 2027",
+        reportKetQua1,
+        reportKetQua2,
+        reportKetQua3,
+        reportKetQua4,
+        reportTonTai,
+        reportNguyenNhan,
+        reportPhuongHuong,
+        proposedRating:
+          proposedRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU"
+            ? "Hoàn thành xuất sắc nhiệm vụ"
+            : "Hoàn thành tốt nhiệm vụ",
+        signDay,
+        signMonth,
+        signYear,
+      };
+
+      await exportDocxWithData(
+        "/templates/06.MauBaocao.docx",
+        dataToMerge,
+        `06_MauBaoCaoCongTac_${currentDept?.departmentName || "DonVi"}.docx`
+      );
+      toast.success("Xuất Mẫu số 06 (Báo cáo công tác tập thể) thành công!");
+    } catch (err: unknown) {
+      console.error(err);
+      toast.error("Không thể xuất Mẫu số 06. Vui lòng thử lại!");
+    }
+  };
+
+  const handleExportPhieuDanhGiaDonVi = async () => {
+    try {
+      const now = new Date(proposalDate || Date.now());
+      const signDay = String(now.getDate()).padStart(2, "0");
+      const signMonth = String(now.getMonth() + 1).padStart(2, "0");
+      const signYear = String(now.getFullYear());
+
+      const dataToMerge: Record<string, unknown> = {
+        departmentName: currentDept?.departmentName || "Khoa Công nghệ Thông tin",
+        academicYear: selectedPeriod?.academicYear || "2026 - 2027",
+        t1Score,
+        t2Score,
+        t3Score,
+        t4Score,
+        t5Score,
+        scoreTieuChi1,
+        t2VcScore,
+        t2NvScore,
+        scoreTieuChi2,
+        totalScore100,
+        proposedRating:
+          proposedRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU"
+            ? "Hoàn thành xuất sắc nhiệm vụ"
+            : "Hoàn thành tốt nhiệm vụ",
+        signDay,
+        signMonth,
+        signYear,
+      };
+
+      await exportDocxWithData(
+        "/templates/07.Phieudanhgiadonvi.docx",
+        dataToMerge,
+        `07_PhieuDanhGiaDonVi_${currentDept?.departmentName || "DonVi"}.docx`
+      );
+      toast.success("Xuất Mẫu số 07 (Phiếu tự chấm điểm đơn vị) thành công!");
+    } catch (err: unknown) {
+      console.error(err);
+      toast.error("Không thể xuất Mẫu số 07. Vui lòng thử lại!");
+    }
+  };
+
+  const handleExportMau04Excel = () => {
+    const staffRows = staffEvaluations.map((s, idx) => ({
+      stt: idx + 1,
+      personalId: s.personalId || "",
+      fullName: s.fullName || "",
+      departmentName: currentDept?.departmentName || "Khoa Công nghệ Thông tin",
+      position: "Viên chức / Giảng viên",
+      rating: s.selfRating || "HOAN_THANH_TOT_NHIEM_VU",
+      note: s.status === "FINAL_APPROVED" ? "Đã duyệt" : "",
+    }));
+
+    exportMau04BangTongHopExcel(
+      currentDept?.departmentName || "Khoa Công nghệ Thông tin",
+      selectedPeriod?.academicYear || "2026 - 2027",
+      staffRows
+    );
+    toast.success("Xuất file Excel Mẫu 04 - Bảng tổng hợp đánh giá thành công!");
+  };
+
+  const handleExportMau03Excel = () => {
+    const nomRows = nominations.map((n, idx) => ({
+      stt: idx + 1,
+      personalId: n.personalId || "",
+      fullName: n.userFullName || "",
+      isLdtt: !!n.awardTitle?.toUpperCase().includes("LDTT") && n.isRecommended,
+      isCstdcs:
+        (n.awardTitle?.toUpperCase() === "TITLE_CSTDCS" ||
+          n.awardTitle?.toUpperCase() === "TITLE_CSTĐCS") &&
+        n.isRecommended,
+      votePercentage: n.votePercentage || 100,
+      note: n.isRecommended ? "Đề nghị khen thưởng" : "",
+    }));
+
+    exportMau03TongHopKhenThuongExcel(
+      currentDept?.departmentName || "Khoa Công nghệ Thông tin",
+      selectedPeriod?.academicYear || "2026 - 2027",
+      nomRows,
+      unitTitleProposed
+    );
+    toast.success("Xuất file Excel Mẫu 03 - Danh sách đề nghị khen thưởng thành công!");
+  };
+
+  const handleExportMeetingKit = async () => {
+    try {
+      const cstdcsList = nominations
+        .filter(
+          (n) =>
+            n.awardTitle?.toUpperCase() === "TITLE_CSTĐCS" ||
+            n.awardTitle?.toUpperCase() === "TITLE_CSTDCS"
+        )
+        .map((n, i) => `${i + 1}. ${n.userFullName} (${n.personalId})`)
+        .join("\n");
+
+      await exportDocxWithData(
+        "/templates/Mau phieu binh xet danh hieu thi dua.docx",
+        {
+          departmentName: currentDept?.departmentName || "Khoa Công nghệ Thông tin",
+          academicYear: selectedPeriod?.academicYear || "2026 - 2027",
+          cstdcsCandidates: cstdcsList || "Theo danh sách đề cử của Đơn vị",
+        },
+        `MauPhieuBinhXet_Offline_${currentDept?.departmentName || "DonVi"}.docx`
+      );
+
+      handleExportMau04Excel();
+      toast.success("Đã tải trọn bộ Meeting Kit (Phiếu bình xét Word & Bảng tổng hợp Excel)!");
+    } catch (err: unknown) {
+      console.error(err);
+      toast.error("Không thể tải Meeting Kit. Vui lòng thử lại!");
+    }
+  };
+
+  const handleAgreeWithAllSelfRatings = () => {
+    setNominations((prev) =>
+      prev.map((n) => ({
+        ...n,
+        isRecommended: true,
+        votePercentage: 100,
+      }))
+    );
+    toast.success("Đã đồng ý toàn bộ mức tự nhận và đề xuất của cán bộ, viên chức!");
   };
 
   const isReadOnly = dossier?.status === "SUBMITTED" || dossier?.status === "COUNCIL_APPROVED";
@@ -794,6 +1091,14 @@ export default function UnitEvaluationProposalMasterPage() {
           <p className="text-muted-foreground mt-1 text-sm">
             Quy trình khép kín: Báo cáo Mẫu 06, Phiếu tự chấm điểm Mẫu 07 (100đ), Biên bản họp chung và Bình xét thi đua Mẫu 03
           </p>
+          <div className="text-xs text-muted-foreground mt-1 flex items-center gap-2">
+            <span>Mã đơn vị: <strong>{currentDept?.departmentCode || selectedDeptId}</strong></span>
+            <span>•</span>
+            <span>Trạng thái:</span>
+            <Badge variant="outline" className="text-[11px] font-semibold text-blue-700 bg-blue-50 border-blue-200">
+              {dossier?.status || unitEval?.status || "Bản nháp (DRAFT)"}
+            </Badge>
+          </div>
         </div>
 
         {/* Selectors */}
@@ -829,6 +1134,67 @@ export default function UnitEvaluationProposalMasterPage() {
               </SelectContent>
             </Select>
           </div>
+        </div>
+      </div>
+
+      {/* 4-Stage Lifecycle Stepper UI */}
+      <EvaluationWorkflowTracker
+        period={selectedPeriod}
+        role="UNIT_MANAGER"
+        unitDossierStatus={dossier?.status}
+        onActionClick={(actionKey) => {
+          if (actionKey === "MEETING_KIT") {
+            handleExportMeetingKit();
+          }
+        }}
+      />
+
+      {/* Bộ công cụ Họp Đánh Giá Offline & Xuất Biểu Mẫu Chuẩn */}
+      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 p-3.5 bg-gradient-to-r from-blue-50/80 via-indigo-50/60 to-purple-50/50 border border-blue-200/80 rounded-xl shadow-xs">
+        <div className="flex items-center gap-2.5">
+          <div className="p-2 bg-[#21409A] text-white rounded-lg shrink-0">
+            <Sparkles className="h-4 w-4" />
+          </div>
+          <div>
+            <h4 className="text-xs font-bold text-slate-900">
+              Bộ công cụ Họp Đánh Giá Offline & Xuất Biểu Mẫu Chuẩn (NĐ 90 & CV 882)
+            </h4>
+            <p className="text-[11px] text-slate-500">
+              Tải trước phiếu bầu in giấy cho cuộc họp offline, hoặc xuất trọn bộ hồ sơ (Word & Excel Mẫu 03, 04) sau họp
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 text-xs bg-white border-blue-300 text-blue-700 hover:bg-blue-50 font-medium"
+            onClick={handleExportMeetingKit}
+          >
+            <Download className="h-3.5 w-3.5 mr-1 text-blue-600" />
+            Tải Meeting Kit (Phiếu Bầu + Mẫu 04)
+          </Button>
+
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 text-xs bg-white border-emerald-300 text-emerald-700 hover:bg-emerald-50 font-medium"
+            onClick={handleExportMau04Excel}
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 mr-1 text-emerald-600" />
+            Xuất Excel Mẫu 04
+          </Button>
+
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 text-xs bg-white border-indigo-300 text-indigo-700 hover:bg-indigo-50 font-medium"
+            onClick={handleExportMau03Excel}
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 mr-1 text-indigo-600" />
+            Xuất Excel Mẫu 03
+          </Button>
         </div>
       </div>
 
@@ -908,7 +1274,7 @@ export default function UnitEvaluationProposalMasterPage() {
           {/* Mẫu 07: Phiếu tự đánh giá xếp loại đơn vị */}
           <Card>
             <CardHeader className="pb-3 border-b">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <div>
                   <CardTitle className="text-base flex items-center gap-2">
                     <CheckSquare className="h-5 w-5 text-primary" />
@@ -918,7 +1284,18 @@ export default function UnitEvaluationProposalMasterPage() {
                     Bộ tiêu chí chấm điểm chuẩn theo Quyết định 3122/QĐ-ĐHCN của Hiệu trưởng
                   </CardDescription>
                 </div>
-                <Badge variant="secondary" className="text-xs">Thang điểm 100</Badge>
+                <div className="flex items-center gap-2 self-start sm:self-auto">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleExportPhieuDanhGiaDonVi}
+                    className="h-8 text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200"
+                  >
+                    <Download className="h-3.5 w-3.5 mr-1 text-blue-600" />
+                    Xuất Mẫu 07 (Word)
+                  </Button>
+                  <Badge variant="secondary" className="text-xs">Thang điểm 100</Badge>
+                </div>
               </div>
             </CardHeader>
             <CardContent className="space-y-6 pt-5">
@@ -1155,14 +1532,25 @@ export default function UnitEvaluationProposalMasterPage() {
 
           {/* Mẫu 06: Báo cáo kết quả công tác của đơn vị */}
           <Card>
-            <CardHeader className="pb-3 border-b">
-              <CardTitle className="text-base flex items-center gap-2">
-                <FileText className="h-5 w-5 text-primary" />
-                Báo Cáo Kết Quả Công Tác Của Đơn Vị (Mẫu số 06)
-              </CardTitle>
-              <CardDescription>
-                Báo cáo chính thức tổng kết công tác năm học theo biểu mẫu ban hành của Nhà trường
-              </CardDescription>
+            <CardHeader className="pb-3 border-b flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <FileText className="h-5 w-5 text-primary" />
+                  Báo Cáo Kết Quả Công Tác Của Đơn Vị (Mẫu số 06)
+                </CardTitle>
+                <CardDescription>
+                  Báo cáo chính thức tổng kết công tác năm học theo biểu mẫu ban hành của Nhà trường
+                </CardDescription>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleExportMauBaoCaoCongTac}
+                className="h-8 text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200 self-start sm:self-auto"
+              >
+                <Download className="h-3.5 w-3.5 mr-1 text-indigo-600" />
+                Xuất Mẫu 06 (Word)
+              </Button>
             </CardHeader>
             <CardContent className="space-y-4 pt-5 text-xs">
               <div className="space-y-1.5">
@@ -1317,14 +1705,54 @@ export default function UnitEvaluationProposalMasterPage() {
         {/* ── BƯỚC 2: CUỘC HỌP TOÀN THỂ & BIÊN BẢN HỌP CHUNG (MẪU 08 & 02) ── */}
         <TabsContent value="meeting" className="space-y-6 pt-4">
           <Card>
-            <CardHeader className="pb-3 border-b">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Users className="h-5 w-5 text-primary" />
-                Thông Tin Cuộc Họp Tổng Kết Năm Học Của Đơn Vị (Mẫu số 08 & Biên bản 02)
-              </CardTitle>
-              <CardDescription>
-                Nhập thông tin 1 lần duy nhất cho cuộc họp tổng kết của đơn vị (dùng chung cho cả Đánh giá chất lượng và Thi đua khen thưởng)
-              </CardDescription>
+            <CardHeader className="pb-3 border-b flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+              <div>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Users className="h-5 w-5 text-primary" />
+                  Thông Tin Cuộc Họp Tổng Kết Năm Học Của Đơn Vị (Mẫu số 05, 08 & Biên bản 02)
+                </CardTitle>
+                <CardDescription>
+                  Nhập thông tin 1 lần duy nhất cho cuộc họp tổng kết của đơn vị (tự động điền cho tất cả biên bản và bảng tổng hợp)
+                </CardDescription>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleExportMauBienBanHop}
+                  className="h-8 text-xs bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-300"
+                >
+                  <Download className="h-3.5 w-3.5 mr-1 text-slate-600" />
+                  Xuất BB Mẫu 05
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleExportMauBienBanDanhGiaDonVi}
+                  className="h-8 text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200"
+                >
+                  <Download className="h-3.5 w-3.5 mr-1 text-blue-600" />
+                  Xuất BB Mẫu 08
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleExportBienBanThiDuaDonVi}
+                  className="h-8 text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200"
+                >
+                  <Download className="h-3.5 w-3.5 mr-1 text-indigo-600" />
+                  Xuất BB Thi Đua 02
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleExportMau04Excel}
+                  className="h-8 text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-300"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5 mr-1 text-emerald-600" />
+                  Xuất Excel Mẫu 04
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="space-y-6 pt-5">
               {/* Thông tin cuộc họp */}
@@ -2054,17 +2482,38 @@ export default function UnitEvaluationProposalMasterPage() {
 
           {/* 2. Bảng tổng hợp cá nhân Mẫu 03 */}
           <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
                 <CardTitle className="text-base flex items-center gap-2">
                   <FileCheck className="h-5 w-5 text-primary" />
                   2. Bảng Tổng Hợp Danh Sách Cá Nhân Đề Xuất (Mẫu 03)
                 </CardTitle>
+                <CardDescription>
+                  Kết quả bình xét và biểu quyết của cuộc họp Hội đồng Thi đua - Khen thưởng cấp đơn vị
+                </CardDescription>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleAgreeWithAllSelfRatings}
+                  disabled={isReadOnly || nominations.length === 0}
+                  className="h-8 text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300 font-medium"
+                >
+                  <CheckSquare className="h-3.5 w-3.5 mr-1 text-emerald-600" />
+                  Đồng ý toàn bộ mức tự nhận
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleExportMau03Excel}
+                  className="h-8 text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-indigo-300 font-medium"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5 mr-1 text-indigo-600" />
+                  Xuất Excel Mẫu 03
+                </Button>
                 <Badge variant="outline">{nominations.length} đề xuất</Badge>
               </div>
-              <CardDescription>
-                Kết quả bình xét và biểu quyết của cuộc họp Hội đồng Thi đua - Khen thưởng cấp đơn vị
-              </CardDescription>
             </CardHeader>
             <CardContent>
               <div className="overflow-x-auto">

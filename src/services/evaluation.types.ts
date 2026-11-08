@@ -162,6 +162,18 @@ export interface PersonalEvaluationResponseDto {
   createdAt: string;
   updatedAt: string;
   partyCellReview?: PartyCellReviewResponseDto;
+
+  // Điều kiện bình xét thi đua & Kỷ luật
+  workingMonths?: number;
+  isUnderSixMonths?: boolean;
+  hasActiveDiscipline?: boolean;
+  activeDisciplineReason?: string;
+  isEligibleForEmulation?: boolean;
+  emulationIneligibleReason?: string;
+  countMonthsA?: number;
+  countMonthsB?: number;
+  countMonthsC?: number;
+  countMonthsD?: number;
 }
 
 
