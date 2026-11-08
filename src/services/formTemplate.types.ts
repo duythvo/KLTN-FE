@@ -28,7 +28,18 @@ export interface FieldSchema {
   userFieldKey?: string;
 }
 
-export type TemplateEngineVersion = "v1" | "v2";
+/** Engine v3: how a variable sits on the page (stored client-side only; the DOCX is the source of truth). */
+export type V3Placement = "inline" | "floating";
+export type V3WrapType = "Inline" | "Square" | "Tight" | "Through" | "TopAndBottom" | "None";
+/** Layout of a text variable: inline in the line, or a floating text box (Behind = behind the text). */
+export type V3TextWrap = "Inline" | "Square" | "TopAndBottom" | "None" | "Behind";
+
+export type TemplateEngineVersion = "v1" | "v2" | "v3";
+
+/** v2 ({{marker}}) and v3 (Word content controls) both store original+compiled DOCX and a JSON field schema. */
+export function isCompiledEngine(engine?: TemplateEngineVersion | null): engine is "v2" | "v3" {
+  return engine === "v2" || engine === "v3";
+}
 
 export interface TemplateVersionInfo {
   id: string;
@@ -50,8 +61,9 @@ export interface MarkerTemplateSaveRequest {
   innovationRoundId?: string | null;
   templateType?: string;
   targetAudience?: string;
-  engineVersion: "v2";
-  schemaVersion: 1;
+  engineVersion: "v2" | "v3";
+  /** v2 → 1, v3 → 2 */
+  schemaVersion: 1 | 2;
   fields: FieldSchema[];
 }
 
@@ -180,6 +192,17 @@ export interface FormTemplateListResponse {
   fieldCount: number;
   createdAt: string;
   createdBy?: string;
+  innovationRoundId?: string | null;
+  innovationRoundName?: string | null;
+}
+
+/** Result of POST /api/form-templates/{id}/v3-upgrade ("Nâng cấp lên v3"); version is null for a dry run. */
+export interface V3UpgradeResponse {
+  templateId: string;
+  convertedMarkers: number;
+  fieldCount: number;
+  warnings: string[];
+  version: TemplateVersionInfo | null;
 }
 
 export interface FormTemplateUploadResponse {

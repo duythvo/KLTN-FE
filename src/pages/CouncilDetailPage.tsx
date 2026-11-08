@@ -76,6 +76,7 @@ export default function CouncilDetailPage() {
 
   // Council queries
   const { data: council, isLoading, isError, refetch: refetchCouncil } = useCouncil(id);
+  const members: CouncilMemberResponse[] = useMemo(() => council?.members ?? [], [council?.members]);
   const { data: operationWindow } = useInnovationOperationWindow(council?.roundId);
   const scoringAllowed = !!operationWindow && (council?.reviewCouncilLevel === "KHOA"
     ? operationWindow.khoaScoringAllowed : operationWindow.truongScoringAllowed);
@@ -114,17 +115,37 @@ export default function CouncilDetailPage() {
     scores: any[];
   }>({ open: false, innovationId: "", innovationName: "", loading: false, scores: [] });
 
-  // Users for adding members
-  const { users = [], isLoading: isLoadingUsers } = useUsers({ page: 0, size: 200 });
+  // Users for adding members - Chỉ lấy user đang hoạt động, không phải admin hệ thống và chưa thuộc hội đồng
+  const { users = [], isLoading: isLoadingUsers } = useUsers({ page: 0, size: 500 });
 
   const userOptions = useMemo(() => {
-    return (users || []).map((u) => ({
-      value: u.id,
-      label: u.fullName || u.email || u.personalId || "Chưa đặt tên",
-      sublabel: [u.personalId, u.email, u.departmentName].filter(Boolean).join(" • "),
-      badge: u.departmentName || undefined,
-    }));
-  }, [users]);
+    return (users || [])
+      .filter((u) => u.isActive !== false)
+      .filter(
+        (u) =>
+          !u.roles?.some(
+            (r) => r.name === "ADMIN" || r.name === "QUAN_TRI_VIEN_HE_THONG"
+          )
+      )
+      .filter((u) => !members.some((m) => m.userId === u.id))
+      // HĐ cấp Khoa chỉ nhận thành viên cùng khoa (backend kiểm tra COUNCIL_MEMBER_DEPARTMENT_MISMATCH)
+      .filter(
+        (u) =>
+          council?.reviewCouncilLevel !== "KHOA" ||
+          !council?.departmentName ||
+          !u.departmentName ||
+          u.departmentName === council.departmentName
+      )
+      .map((u) => ({
+        value: u.id,
+        label: u.fullName || u.email || u.personalId || "Chưa đặt tên",
+        sublabel: [u.personalId, u.email, u.departmentName].filter(Boolean).join(" • "),
+        badge: u.departmentName || undefined,
+      }));
+  }, [users, members, council?.reviewCouncilLevel, council?.departmentName]);
+
+  // Kiểm tra thành viên hiện tại có thuộc hội đồng này không để hiển thị quyền chấm điểm
+  const isMemberOfCouncil = members.some((m) => m.userId === user?.id) || isCouncilMember(user);
 
   if (isLoading) {
     return (
@@ -146,7 +167,6 @@ export default function CouncilDetailPage() {
 
   const isCompleted = council.status === "COMPLETED";
   const innovations: CouncilInnovationResponse[] = innovationsData?.content ?? [];
-  const members: CouncilMemberResponse[] = council.members ?? [];
 
   // Chair member
   const chairMember = members.find((m) => m.role === "CHU_TICH");
@@ -686,7 +706,7 @@ export default function CouncilDetailPage() {
                                 <Eye className="mr-1 h-3.5 w-3.5" />
                                 Xem
                               </Button>
-                              {!isCompleted && council.status !== "CANCELLED" && isCouncilMember(user) && (
+                              {!isCompleted && council.status !== "CANCELLED" && isMemberOfCouncil && (
                                 <Button
                                   size="sm"
                                   disabled={!scoringAllowed}
@@ -735,11 +755,13 @@ export default function CouncilDetailPage() {
               <p className="text-2xl font-bold text-amber-600 mt-1">{unscoredInnovations}</p>
             </Card>
             <Card className="border border-slate-200 bg-white p-4">
-              <span className="text-xs text-slate-500 font-medium">Ngày kết thúc đánh giá</span>
+              <span className="text-xs text-slate-500 font-medium">Thời gian làm việc</span>
               <p className="text-sm font-bold text-slate-900 mt-2">
-                {council.finishAt
+                {council.startDate && council.endDate
+                  ? `${format(new Date(council.startDate), "dd/MM/yyyy", { locale: vi })} – ${format(new Date(council.endDate), "dd/MM/yyyy", { locale: vi })}`
+                  : council.finishAt
                   ? format(new Date(council.finishAt), "dd/MM/yyyy", { locale: vi })
-                  : "Chưa quy định hạn"}
+                  : "Chưa quy định"}
               </p>
             </Card>
           </div>

@@ -1,0 +1,185 @@
+# Nghiệm thu: Trình soạn thảo biểu mẫu Word v3
+
+Phạm vi: menu **Biểu mẫu Word v3** (`/templates-v3`). Gồm soạn biểu mẫu trực tiếp trên file Word, biến dạng content control `kltn:<mã>`, điền form, xuất Word và nâng cấp biểu mẫu v2 cũ.
+Nhánh: `feat/template-editor-v3` (KLTN-FE, KLTN-BE).
+
+---
+
+## 1. Cách chạy nghiệm thu
+
+### 1.1. Nghiệm thu tự động trên ứng dụng thật
+
+Bộ test đi qua trang đăng nhập thật, menu thật và KLTN-BE thật (Spring Boot, Postgres, MinIO), không giả lập API.
+
+```bash
+# Yêu cầu: Docker đang chạy MinIO + Redis (docker compose của KLTN-BE), KLTN-BE đã mvn compile
+npm run acceptance:v3:up      # Postgres tạm (docker, cổng 55432) + KLTN-BE cổng 8099
+npm run acceptance:v3         # 12 bước NT-01…NT-12 → tests/acceptance/out/report.md + ảnh + file .docx
+npm run acceptance:v3:down    # dừng KLTN-BE nghiệm thu, xoá Postgres tạm
+```
+
+Môi trường nghiệm thu **không đụng DB dùng chung** (Neon):
+
+- datasource được ghi đè sang Postgres tạm;
+- file lưu vào bucket MinIO riêng `kltn-acceptance`;
+- đăng nhập bằng tài khoản demo `superadmin / password123` mà `AdminUserInitializer` tạo sẵn.
+
+### 1.2. Bộ test tự động khác
+
+| Lệnh | Nội dung |
+|---|---|
+| `npm run test:v3:editor` | Editor: quét bảng; quét chữ tạo biến ngay, nhận nguồn dữ liệu; hoàn tác; chế độ quét "Tắt"; bấm badge; kéo thả badge sang dòng khác; Alt+thả thành ô nổi đúng chỗ; ô nổi kéo tự do; chữ ký; đổi kiểu sang Chữ ký rồi kéo khung; Enter/gõ chữ; lưu; mở lại |
+| `npm run test:v3:form` | Form điền: tự điền từ hồ sơ, dữ liệu mẫu, xem trước Word, tạo và tải Word (dùng SdtFillService thật) |
+| `npm run test:v3:workspace` | Trang v3: danh sách, lọc, xoá, kích hoạt, nâng cấp mau01 v2 → v3 (bộ chuyển thật), điền thử, tạo mới |
+| `npx vitest run tests/docx-scan/v3-sources.test.ts` | Nguồn dữ liệu "Trường thông minh" (năm học, ngày, hồ sơ) |
+| KLTN-BE `mvnw test -Dtest='OoxmlRepairTest,MarkerToSdtMigratorTest,MarkerTemplate*Test,Sdt*Test,FloatingFieldTransformerTest,DocxFill*Test'` | 83 test: validator, fill, bảng, ô nổi, nâng cấp 12 mẫu v2 thật, sửa file Word lỗi, lưu trữ (H2) |
+
+Các bộ test browser dùng Chrome của Playwright, hoặc Edge của máy khi đặt `BROWSER_CHANNEL=msedge`.
+
+**Kiểm tra "mở được bằng Microsoft Word".** Mọi file .docx mà các bộ test tạo ra (file mẫu đã lưu, bản xem trước, bản tải về, mẫu nâng cấp) đều được mở bằng chính MS Word chạy ẩn (`tests/acceptance/wordCheck.mjs`). Máy không có Word thì bước này tự bỏ qua.
+
+---
+
+## 2. Kết quả chạy ngày 08/11/2026 (sau đợt sửa lỗi A–E)
+
+| Bộ test | Kết quả |
+|---|---|
+| Nghiệm thu trên ứng dụng thật (NT-01…NT-12), kèm mở bằng MS Word | **12/12 đạt** |
+| e2e editor / form / workspace, kèm mở bằng MS Word | **Đạt / Đạt / Đạt** |
+| Vitest v3 | **6/6 đạt** |
+| KLTN-BE (form, SDT, nâng cấp, sửa file, lưu trữ) | **83 đạt**, 2 bỏ qua (SdtCrossCheckTest cần file đầu ra của e2e) |
+
+### 2.1. Các lỗi đã sửa trong đợt này
+
+| # | Lỗi người dùng báo | Nguyên nhân | Cách sửa | Kiểm chứng |
+|---|---|---|---|---|
+| 4 | Word báo "Word experienced an error trying to open the file" | Khung chữ ký nổi được ghi cả `wp:align` lẫn `wp:posOffset`; chuẩn Word chỉ cho phép một trong hai | Editor chỉ ghi offset. KLTN-BE có thêm `OoxmlRepair` chạy khi lưu, khi tạo file và khi tải mẫu, nên **các mẫu đã lưu trước đó cũng tự khỏi** | File bạn tải về và file của mọi bộ test đều mở được bằng MS Word |
+| 5 | Lưu mẫu xong không quay về trang trước | — | Lưu xong quay lại trang đã mở editor; danh sách tải lại trong `useEffect` và tô xanh dòng "Vừa lưu" | NT-06, test workspace |
+| 1 | Phải bấm xác nhận mới tạo biến; di chuyển phải trỏ rồi bấm | — | Quét chữ là **tạo biến ngay** (kiểu text, tự gợi ý nguồn dữ liệu), có nút **Hoàn tác** và công tắc "Quét chữ: Tạo biến / Ô lựa chọn ☐ / Tắt (sửa chữ)". **Kéo thả badge** để di chuyển; **giữ Alt khi thả** thì thành ô nổi đúng chỗ thả | Test editor |
+| 2 | Chọn kiểu Chữ ký phải đặt con trỏ rồi bấm nút | — | "Loại field" có nhóm *Chữ ký / Ảnh*: chọn là biến đổi ngay thành khung chữ ký tại chỗ; **kéo khung để đặt vị trí** (editor tự xử lý kéo vì SuperDoc không kéo được ảnh nằm trong content control) | Test editor (kéo đúng +120/+40 px) |
+| 3 | Tải file và thao tác chậm | Chạy dev: Vite biến đổi worker 23 MB của SuperDoc thành khoảng 100 MB. Mỗi lần quét bảng hay tạo ô nổi đều dựng lại cả editor | Dev phục vụ worker nguyên bản. Nạp lại bằng `replaceFile` trong editor đang chạy. Tải trước code editor. Hiện "Đang mở file Word…" | Bảng đo dưới đây |
+
+### 2.2. Tốc độ (file mẫu 36 KB, Edge, máy phát triển)
+
+| Thao tác | Dev trước | Dev sau | Production sau |
+|---|---|---|---|
+| Mở file Word → hiện trang | 13–25 giây | **~7 giây** | **~4 giây** (~3,5 giây khi đã có bộ đệm) |
+| Quét bảng / ô nổi (nạp lại file) | 9–15 giây | **1,8 giây** | **1,4 giây** |
+| Quét chữ → biến hiện trên trang | ~1,5 giây | ~0,85 giây | ~0,83 giây |
+| Một phím gõ | — | ~0,15 giây | nhanh hơn dev |
+
+Phần ~3,5 giây còn lại khi mở file là thời gian SuperDoc khởi tạo worker và dàn trang. Muốn giảm tiếp phải sửa bên trong SuperDoc. Số liệu ở **bản build** (`npm run build`) phản ánh tốc độ người dùng thật; `npm run dev` luôn chậm hơn.
+
+Chi tiết từng bước nghiệm thu tự động:
+
+| Mã | Bước | Yêu cầu được kiểm | Kết quả |
+|---|---|---|---|
+| NT-01 | Đăng nhập, mở menu "Biểu mẫu Word v3" | Trang v3 riêng có trong menu | Đạt |
+| NT-02 | Tạo biểu mẫu mới từ file Word | Tải .docx, mở trình soạn thảo Word | Đạt |
+| NT-03 | Quét bảng | Chỉ bảng có viền ngoài đủ; header lá làm cột (`stt, ho_va_ten, nam_sinh, que_quan`); bảng quốc hiệu bị bỏ qua | Đạt |
+| NT-04 | Quét chữ "Họ và tên" | Biến được **tạo ngay** cạnh nhãn (`Họ và tên: [ho_va_ten]`); cột phải mở cấu hình; tự gợi ý nguồn "Dữ liệu người dùng · Họ và tên" | Đạt |
+| NT-05 | Chèn ô chữ ký | Khung chữ ký nổi có bao chữ | Đạt |
+| NT-06 | Lưu | KLTN-BE đối chiếu biến ↔ content control 1-1, lưu vào MinIO/Postgres; **quay về danh sách đã tải lại**; file mẫu mở được bằng MS Word | Đạt |
+| NT-07 | Mở lại | Biến còn nguyên trong file Word, không có biến "chưa đặt" | Đạt |
+| NT-08 | Kích hoạt từ danh sách | Vòng đời biểu mẫu Nháp → Đang dùng | Đạt |
+| NT-09 | Điền thử | Họ tên tự điền từ hồ sơ; xem trước bản Word; tạo và tải .docx; file xuất không còn content control hay placeholder; **MS Word mở được** | Đạt |
+| NT-10 | Nâng cấp mẫu v2 → v3 | Chạy thử: 13 marker → biến Word, 3 trường giữ cấu hình; mở editor; "Kiểm tra" không lỗi; bản v2 còn trong lịch sử | Đạt |
+| NT-11 | Mẫu đã nâng cấp điền ra Word | Bảng và ngày tách phần ("08 tháng 11 năm 2026") điền như v2 | Đạt |
+| NT-12 | Màn hình cũ | Tab "Cấu hình biểu mẫu" và đường dẫn `/templates/:id/visual-editor` vẫn chạy | Đạt |
+
+---
+
+## 3. Danh sách kiểm tra thủ công
+
+Đây là những điểm máy không tự đánh giá được, người nghiệm thu đánh dấu.
+
+**Độ trung thực với Word.** Mở file .docx tải về (NT-09) bằng **Microsoft Word** và so với file gốc.
+
+- [ ] Lề trang, font Times New Roman, cỡ chữ và giãn dòng giữ như file gốc
+- [ ] Số trang bằng bản gốc (khi giá trị điền có độ dài tương đương)
+- [ ] Bảng quốc hiệu và khối ký không viền giữ nguyên, không bị kẻ thêm viền
+- [ ] Bảng dữ liệu có đủ số dòng đã nhập; dòng mẫu không còn trống thừa
+- [ ] Chữ ký nằm đúng khung đã đặt, đúng chế độ bao chữ, đúng tỉ lệ ảnh
+- [ ] Ô đánh dấu ☐/☒ hiển thị đúng lựa chọn
+- [ ] Word mở file không báo lỗi hay "nội dung không đọc được"
+
+**Soạn thảo (giống Word).**
+
+- [ ] Enter, Backspace, Space, Tab, Shift+Tab (thụt lề và danh sách) hoạt động như Word
+- [ ] Undo / Redo, in đậm / nghiêng / gạch chân, căn lề
+- [ ] Kéo khung chữ ký đến chỗ bất kỳ, kéo góc để đổi kích thước; đổi "Bố cục với chữ" (vuông, sát, trên-dưới, trước/sau chữ)
+- [ ] Kéo thả badge biến sang chỗ khác trong dòng, sang dòng khác, vào ô bảng
+- [ ] Giữ Alt khi thả badge: biến thành ô nổi đúng chỗ thả; ô nổi kéo tự do; chuyển lại "Cùng dòng với chữ"
+- [ ] "Đặt thêm vị trí" (một biến xuất hiện nhiều chỗ)
+- [ ] Chế độ "Quét chữ: Ô lựa chọn ☐": quét từng lựa chọn để tạo nhóm ☐ (chọn một hoặc chọn nhiều)
+- [ ] Chế độ "Quét chữ: Tắt (sửa chữ)": bôi đen để in đậm/sửa chữ mà không tạo biến
+
+**Cột cấu hình bên phải.**
+
+- [ ] Quét chữ thì biến được tạo ngay và "Chỉnh sửa biến" mở ở cột phải; tên biến dài được rút gọn ≤ 4 từ; quét dòng chấm "......" thì biến thay luôn dòng chấm
+- [ ] Nút "Hoàn tác" trên thông báo gỡ biến vừa tạo, chữ gốc còn nguyên
+- [ ] "Loại field" = Chữ ký / Hình ảnh: biến chữ đổi thành khung tại cùng vị trí
+- [ ] Lưu mẫu xong quay về trang trước, danh sách tải lại và dòng vừa lưu được đánh dấu "Vừa lưu"
+- [ ] Bấm badge trong trang thì mở "Chỉnh sửa biến" đúng biến đó
+- [ ] Loại field: Trường cơ bản / Trường thông minh (người dùng, sáng kiến, năm học, ngày hiện tại)
+- [ ] Tìm kiếm và lọc theo nhóm trong "Danh sách thuộc tính"; thu gọn hoặc mở cột
+- [ ] Màu badge: chữ xanh dương, lựa chọn tím, chữ ký/ảnh xanh lá, bảng xanh lục lam, người dùng hồng, sáng kiến vàng, tự động xanh ngọc
+
+**Form điền.**
+
+- [ ] Trường thông minh tự điền (họ tên, đơn vị, email, SĐT, mã cán bộ, tên sáng kiến, năm học, ngày) và vẫn sửa được
+- [ ] Kiểm tra dữ liệu: số điện thoại, email, CCCD, trường bắt buộc
+- [ ] Bảng: thêm dòng, nhập và xuất Excel
+- [ ] Chữ ký: vẽ tay hoặc tải ảnh
+- [ ] Điền biểu mẫu từ màn hình sáng kiến (DynamicForm) tự lấy tên sáng kiến
+
+**Nâng cấp dữ liệu cũ.**
+
+- [ ] Nâng cấp từng biểu mẫu v2 thật đang dùng; "Điền thử" ra file giống bản v2
+- [ ] Biểu mẫu v1 (chưa có marker): "Tạo lại trên v3" mở hộp tạo mới với tên, loại và đợt điền sẵn
+
+---
+
+## 4. Hạn chế đã biết
+
+- **Biểu mẫu v1 không nâng cấp tự động được** vì chưa có marker. Phải tải lại file Word gốc lên v3 và quét lại; nút "Tạo lại trên v3" điền sẵn thông tin.
+- **Phần dự phòng VML của text box** (`mc:Fallback`, dành cho Word 2007) không được chuyển đổi, giống cách v2 đọc file. Word 2010 trở lên luôn dùng phần chính.
+- **Tạo text box hoặc ô nổi** phải đi qua KLTN-BE (`/v3/floating`), sau đó editor nạp lại tài liệu (khoảng 1,5 giây). SuperDoc chưa có API tạo text box.
+- **Mở file mất khoảng 3,5–4 giây ở bản build.** Đây là thời gian SuperDoc khởi tạo worker và dàn trang, không giảm thêm được từ phía ứng dụng.
+- **Giấy phép.**
+  - SuperDoc (`superdoc@2.29.0`) dùng giấy phép AGPL, đã được chấp nhận.
+  - **Lưu ý:** phần lõi xử lý docx là gói phụ thuộc `@superdoc/docx-engine`, ghi rõ *"Proprietary software… DOCX Engine Proprietary License Agreement"* và cấm dịch ngược. Cần đọc điều khoản giấy phép này trước khi triển khai hoặc phát hành.
+- **Xuất PDF** chưa thuộc phạm vi v3.
+
+---
+
+## 5. Sau khi nghiệm thu đạt: dọn phần cũ
+
+Chỉ làm khi đã đánh dấu đủ mục 3 và không còn biểu mẫu v2 đang dùng mà chưa nâng cấp.
+
+**KLTN-FE: có thể xoá**
+
+- `src/features/formTemplates/components/VisualTemplateEditor.tsx` (editor v1, khoảng 618 KB) và các thành phần chỉ nó dùng
+- Editor quét v2: `TemplateScanPage`, `TemplateScanReview`, `VisualDocxCanvas`, `TemplateUpgradePage` (nâng cấp v1 → v2)
+- `src/lib/docx-scan/*` **trừ** `markers.ts` và `infer.ts`, vì v3 vẫn dùng hai file này
+- Các route `/templates/new-v2`, `/templates/:id/upgrade`; trỏ `/templates/:id/visual-editor` về `/templates-v3/:id`
+- Tab "Cấu hình biểu mẫu" trong Quản lý đợt chuyển sang trỏ tới trang v3
+
+**KLTN-FE: phải giữ**
+
+- `docxtemplater`, `pizzip`: vẫn được `src/lib/docxExportHelper.ts` dùng ở các trang Đánh giá (CvSupplement, PersonalEvaluationDossier, UnitEvaluationProposalMaster)
+- `docx-preview`, `mammoth`: kiểm tra lại nơi dùng trước khi gỡ
+
+**KLTN-BE: có thể xoá sau khi không còn bản v1 nào được điền**
+
+- `util/DocxGenerator.java` (khoảng 4200 dòng), `DocxPlaceholderScanner`, `DocxTextIndexer`, `DocxVisualEditor` và các API v1 tương ứng
+- Engine v2 (`service/form/marker/DocxFillService`) phải giữ đến khi mọi tài liệu đã tạo bằng v2 không còn cần tạo lại
+
+---
+
+## 6. Xác nhận nghiệm thu
+
+| | Họ tên | Ngày | Ý kiến | Ký |
+|---|---|---|---|---|
+| Người nghiệm thu | | | ☐ Đạt ☐ Đạt có điều kiện ☐ Không đạt | |
+| Người thực hiện | | | | |

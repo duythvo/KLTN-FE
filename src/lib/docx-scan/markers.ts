@@ -9,6 +9,16 @@ export function slug(label: string): string {
   const safe = !name ? "field" : /^\d/.test(name) ? `field_${name}` : name;
   return safe.slice(0, 64).replace(/_+$/, "");
 }
+/**
+ * Engine v3 variable key: accent-free, snake_case, at most `maxWords` words.
+ * "Biến này dài quá trời đấy" → "bien_nay_dai_qua". Mirrors KLTN-BE VariableKeys.slug.
+ */
+export function variableKey(label: string, maxWords = 4): string {
+  const words = label.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐ]/g, "d")
+    .toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).slice(0, Math.max(1, maxWords));
+  const key = words.join("_") || "bien";
+  return /^\d/.test(key) ? `field_${key}` : key;
+}
 export function uniqueName(base: string, used: Set<string>): string {
   let name = base;
   let suffix = 2;

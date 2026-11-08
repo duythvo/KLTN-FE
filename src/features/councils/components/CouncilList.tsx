@@ -185,10 +185,12 @@ export function CouncilList({
                   </p>
                 )}
 
-                {council.finishAt && (
+                {(council.startDate || council.endDate || council.finishAt) && (
                   <p className="flex items-center gap-1.5 text-xs text-gray-500">
                     <CalendarCheck className="h-3.5 w-3.5" />
-                    Hạn: {format(new Date(council.finishAt), "dd/MM/yyyy", { locale: vi })}
+                    {council.startDate && council.endDate
+                      ? `${format(new Date(council.startDate), "dd/MM/yyyy", { locale: vi })} – ${format(new Date(council.endDate), "dd/MM/yyyy", { locale: vi })}`
+                      : `Hạn: ${format(new Date(council.endDate || council.finishAt!), "dd/MM/yyyy", { locale: vi })}`}
                   </p>
                 )}
 

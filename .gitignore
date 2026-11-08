@@ -28,3 +28,6 @@ dist-ssr
 .env.*
 
 /artifacts/
+
+# Phase 7 acceptance run output (screenshots, generated docx, report)
+tests/acceptance/out/
