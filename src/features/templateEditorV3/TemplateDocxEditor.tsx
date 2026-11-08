@@ -3,18 +3,16 @@ import { SuperDocEditor } from "@superdoc-dev/react";
 import "@superdoc-dev/react/style.css";
 import type { SuperDoc } from "superdoc";
 import { toast } from "sonner";
-import {
-  CheckCircle2, Crosshair, ImageIcon, ListChecks, Move, PenLine, Table2, Trash2, Variable, X,
-} from "lucide-react";
+import { CheckCircle2, ImageIcon, ListChecks, Move, PenLine, Table2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { FieldSchema, MarkerFieldType, V3TextWrap, V3WrapType } from "@/services/formTemplate.types";
+import type { FieldSchema, V3TextWrap } from "@/services/formTemplate.types";
 import { FIELD_NAME, uniqueName, variableKey } from "@/lib/docx-scan/markers";
-import type { DocxEditorAdapter, InsertMode, PlacedImage, PlacedVariable } from "./adapter";
+import type { DocxEditorAdapter, PlacedImage, PlacedVariable } from "./adapter";
 import { SuperDocAdapter } from "./superDocAdapter";
 import { v3TemplateApi, type V3TableAnalysis } from "./api";
-import {
-  badgeCss, cleanLabel, COLUMN_TYPES, isChoiceType, isPictureType, reconcile, suggestField, tableField, TEXT_TYPES, TYPE_LABELS,
-} from "./fields";
+import { badgeCss, cleanLabel, isChoiceType, isPictureType, reconcile, suggestField, tableField } from "./fields";
+import { FieldEditor, FieldList, PanelFrame, SweepCard, TablePanel, type Sweep, type TableEdits } from "./VariablePanel";
+import { suggestSource, typeForSource, type SmartType } from "./sources";
 
 export interface TemplateDocxEditorProps {
   file: File;
@@ -24,23 +22,7 @@ export interface TemplateDocxEditorProps {
   onDirty?: () => void;
 }
 
-interface Sweep { text: string; x: number; y: number; draft: FieldSchema; mode: InsertMode; choiceTarget: string }
 type Moving = { kind: "variable"; id: string; name: string } | { kind: "image"; imageId: string; name: string };
-
-const WRAP_OPTIONS: { value: V3WrapType; label: string }[] = [
-  { value: "Inline", label: "Cùng dòng với chữ" },
-  { value: "Square", label: "Bao quanh (vuông)" },
-  { value: "Tight", label: "Bao sát" },
-  { value: "TopAndBottom", label: "Trên và dưới" },
-  { value: "None", label: "Trước/sau chữ (không bao)" },
-];
-const TEXT_WRAP_OPTIONS: { value: V3TextWrap; label: string }[] = [
-  { value: "Inline", label: "Cùng dòng với chữ" },
-  { value: "Square", label: "Ô nổi – bao quanh (vuông)" },
-  { value: "TopAndBottom", label: "Ô nổi – trên và dưới" },
-  { value: "None", label: "Ô nổi – trước chữ" },
-  { value: "Behind", label: "Ô nổi – sau chữ" },
-];
 const PX_PER_PT = 96 / 72;
 
 export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirty }: TemplateDocxEditorProps) {
@@ -55,11 +37,12 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
   const [sweep, setSweep] = useState<Sweep | null>(null);
   const [moving, setMoving] = useState<Moving | null>(null);
   const [tables, setTables] = useState<V3TableAnalysis[] | null>(null);
-  const [tableEdits, setTableEdits] = useState<Record<number, { key: string; columns: { gridStart: number; key: string; label: string }[] }>>({});
+  const [tableEdits, setTableEdits] = useState<TableEdits>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [report, setReport] = useState<string[] | null>(null);
   /** last layout chosen per floating text variable (the text box itself lives in the DOCX) */
   const [textWraps, setTextWraps] = useState<Record<string, V3TextWrap>>({});
+  const [collapsed, setCollapsed] = useState(false);
   const refreshTimer = useRef<number | undefined>(undefined);
 
   const refresh = useCallback(async () => {
@@ -113,19 +96,45 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
 
   // ---------------------------------------------------------------- sweep → variable
 
+  /** Variable key of a painted content control: kltn:key, kltn:key:option, kltn:table.col, kltn:table:tableKey. */
+  const keyOfTag = (tag: string) => {
+    const rest = tag.slice(5);
+    return rest.startsWith("table:") ? rest.slice(6) : rest.split(":")[0].split(".")[0];
+  };
+
+  const selectField = (name: string, reveal = true) => {
+    setSelected(name);
+    setSweep(null);
+    setCollapsed(false);
+    if (!reveal) return;
+    const f = fields.find((x) => x.name === name);
+    const first = placed.find((p) => (f?.type === "table" ? p.tableKey === name : p.key === name));
+    if (first) adapter.current?.revealVariable(first.id);
+  };
+
   const onDocumentMouseUp = (e: React.MouseEvent) => {
     const a = adapter.current;
-    if (!a || (e.target as HTMLElement).closest(".kltn-v3-popover")) return;
-    const { clientX, clientY } = e;
+    if (!a) return;
+    const badge = (e.target as HTMLElement).closest<HTMLElement>('[data-sdt-tag^="kltn:"]');
     window.setTimeout(async () => {
       const sel = await a.getSelection().catch(() => null);
       if (!sel || sel.empty || moving || sel.text.length > 300) {
-        if (!moving) setSweep(null);
+        // A plain click on a variable badge opens it in the right-hand column.
+        if (!moving && badge?.dataset.sdtTag) {
+          const key = keyOfTag(badge.dataset.sdtTag);
+          if (fields.some((f) => f.name === key)) selectField(key, false);
+        }
         return;
       }
       const draft = suggestField(sel.text, names);
+      const source = suggestSource(draft.label);
+      if (source?.smartType) {
+        Object.assign(draft, source, { type: typeForSource(source.smartType as SmartType, source.userFieldKey, draft.type) });
+      }
       const firstChoice = fields.find((f) => isChoiceType(f.type))?.name ?? "";
-      setSweep({ text: sel.text, x: clientX, y: clientY, draft, mode: "after", choiceTarget: firstChoice });
+      setSweep({ text: sel.text, draft, mode: "after", choiceTarget: firstChoice });
+      setSelected(null);
+      setCollapsed(false);
     }, 30);
   };
 
@@ -325,24 +334,19 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
 
   // ---------------------------------------------------------------- render
 
-  const grouped = {
-    text: fields.filter((f) => !isPictureType(f.type) && !isChoiceType(f.type) && f.type !== "table"),
-    choice: fields.filter((f) => isChoiceType(f.type)),
-    picture: fields.filter((f) => isPictureType(f.type)),
-    table: fields.filter((f) => f.type === "table"),
-  };
+  const occurrences = (name: string) => placed.filter((p) => p.key === name && (p.kind === "scalar" || p.kind === "option"));
 
   return (
-    <div className="kltn-v3-editor grid h-[calc(100vh-170px)] min-h-[640px] grid-cols-1 gap-3 lg:grid-cols-[1fr_380px]">
+    <div className={`kltn-v3-editor grid h-[calc(100vh-170px)] min-h-[640px] grid-cols-1 gap-3 ${collapsed ? "lg:grid-cols-[1fr_48px]" : "lg:grid-cols-[1fr_400px]"}`}>
       <style>{css}</style>
       <section className="relative flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2">
-          <span className="text-xs text-slate-500">Quét chuột lên chữ để tạo biến.</span>
+          <span className="text-xs text-slate-500">Quét chuột lên chữ để tạo biến · bấm vào biến để cấu hình ở cột bên phải.</span>
           <div className="ml-auto flex flex-wrap gap-2">
             <Button size="sm" variant="outline" disabled={!ready || !!busy} onMouseDown={(e) => e.preventDefault()} onClick={() => insertPicture("signature")}><PenLine className="size-4 text-emerald-600" />Ô chữ ký</Button>
             <Button size="sm" variant="outline" disabled={!ready || !!busy} onMouseDown={(e) => e.preventDefault()} onClick={() => insertPicture("image")}><ImageIcon className="size-4 text-teal-600" />Ô ảnh</Button>
             <Button size="sm" variant="outline" disabled={!ready || !!busy} onClick={scanTables}><Table2 className="size-4 text-cyan-700" />Quét bảng</Button>
-            <Button size="sm" variant="outline" disabled={!ready || !!busy} onClick={() => void check().then(setReport)}><ListChecks className="size-4" />Kiểm tra</Button>
+            <Button size="sm" variant="outline" disabled={!ready || !!busy} onClick={() => void check().then((r) => { setReport(r); setCollapsed(false); })}><ListChecks className="size-4" />Kiểm tra</Button>
             <Button size="sm" className="bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={!ready || !!busy || saving} onClick={save} data-save-template>
               <CheckCircle2 className="size-4" />{saving ? "Đang lưu…" : "Lưu mẫu"}
             </Button>
@@ -370,64 +374,35 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
             onException={(e) => console.warn("SuperDoc", e)}
           />
         </div>
-        {sweep && !moving && (
-          <SweepPopover sweep={sweep} fields={fields} busy={!!busy} onChange={setSweep} onClose={() => setSweep(null)}
-            onCreate={createFromSweep} onCreateChoice={createChoiceGroup} onAddChoice={addChoiceOption} />
-        )}
       </section>
 
-      <aside className="flex min-h-0 flex-col gap-3 overflow-auto">
+      <PanelFrame count={fields.length} collapsed={collapsed} onCollapse={() => setCollapsed((c) => !c)}>
         {report && (
           <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm">
-            <div className="mb-1 flex items-center justify-between font-semibold text-amber-900">Kết quả kiểm tra<button onClick={() => setReport(null)}><X className="size-4" /></button></div>
-            {report.length ? <ul className="list-disc space-y-1 pl-5 text-amber-900">{report.map((r) => <li key={r}>{r}</li>)}</ul> : <p className="text-emerald-700">Không phát hiện vấn đề. Có thể lưu.</p>}
+            <div className="mb-1 flex items-center justify-between font-semibold text-amber-900">
+              Kết quả kiểm tra<button type="button" aria-label="Đóng" onClick={() => setReport(null)}><X className="size-4" /></button>
+            </div>
+            {report.length
+              ? <ul className="list-disc space-y-1 pl-5 text-amber-900">{report.map((r) => <li key={r}>{r}</li>)}</ul>
+              : <p className="text-emerald-700">Không phát hiện vấn đề. Có thể lưu.</p>}
           </div>
+        )}
+
+        {sweep && !moving && (
+          <SweepCard sweep={sweep} fields={fields} busy={!!busy} onChange={setSweep} onClose={() => setSweep(null)}
+            onCreate={createFromSweep} onCreateChoice={createChoiceGroup} onAddChoice={addChoiceOption} />
         )}
 
         {tables && (
           <TablePanel tables={tables} edits={tableEdits} busy={!!busy} onEdit={setTableEdits} onApply={applyTables} onClose={() => setTables(null)} />
         )}
 
-        <div className="rounded-xl border border-slate-200 bg-white p-3">
-          <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-800"><Variable className="size-4 text-[#21409A]" />Biến ({fields.length})</h3>
-          {!fields.length && <p className="text-xs text-slate-500">Quét chuột lên một đoạn chữ như "Họ và tên" để tạo biến đầu tiên.</p>}
-          {(["text", "choice", "picture", "table"] as const).map((group) => grouped[group].length > 0 && (
-            <div key={group} className="mb-2">
-              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                {{ text: "Văn bản", choice: "Lựa chọn", picture: "Chữ ký / Ảnh", table: "Bảng" }[group]}
-              </p>
-              <ul className="space-y-1">
-                {grouped[group].map((f) => {
-                  const count = placed.filter((p) => (f.type === "table" ? p.kind === "table" && p.tableKey === f.name : p.key === f.name && p.kind !== "column")).length;
-                  return (
-                    <li key={f.name}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelected(f.name);
-                          const first = placed.find((p) => (f.type === "table" ? p.tableKey === f.name : p.key === f.name));
-                          if (first) adapter.current?.revealVariable(first.id);
-                        }}
-                        className={`flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left text-xs ${selected === f.name ? "border-amber-400 bg-amber-50" : "border-slate-200 hover:bg-slate-50"}`}
-                      >
-                        <code className={`rounded px-1 font-semibold ${isPictureType(f.type) ? "bg-emerald-100 text-emerald-800" : isChoiceType(f.type) ? "bg-violet-100 text-violet-800" : f.type === "table" ? "bg-cyan-100 text-cyan-800" : "bg-blue-100 text-blue-800"}`}>[{f.name}]</code>
-                        <span className="truncate text-slate-600">{f.label}</span>
-                        <span className="ml-auto shrink-0 text-[10px] text-slate-400">{TYPE_LABELS[f.type]}</span>
-                        {count === 0 && <span className="shrink-0 rounded bg-rose-100 px-1 text-[10px] text-rose-700">chưa đặt</span>}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </div>
-
-        {selectedField && (
-          <FieldInspector
+        {selectedField && !sweep && (
+          <FieldEditor
             key={selectedField.name}
             field={selectedField}
             image={imageOf(selectedField.name)}
+            occurrences={occurrences(selectedField.name)}
             textWrap={isFloating(selectedField.name) ? textWraps[selectedField.name] ?? "Square" : "Inline"}
             onTextLayout={(wrap, widthPt) => setTextLayout(selectedField.name, wrap, widthPt)}
             busy={!!busy}
@@ -436,6 +411,8 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
             onDelete={() => deleteField(selectedField.name)}
             onMove={() => startMove(selectedField.name)}
             onPlaceAgain={() => addAgain(selectedField.name)}
+            onReveal={(id) => adapter.current?.revealVariable(id)}
+            onClose={() => setSelected(null)}
             onWrap={(imageId, wrap) => run("Đang đổi bố cục…", () => adapter.current!.setImageWrap(imageId, wrap))}
             onResize={(imageId, wPt, hPt) => run("Đang đổi kích thước…", async () => {
               await adapter.current!.setImageSize(imageId, Math.round(wPt * PX_PER_PT), Math.round(hPt * PX_PER_PT));
@@ -443,231 +420,9 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
             })}
           />
         )}
-      </aside>
-    </div>
-  );
-}
 
-// ==================================================================== sweep popover
-
-function SweepPopover({ sweep, fields, busy, onChange, onClose, onCreate, onCreateChoice, onAddChoice }: {
-  sweep: Sweep; fields: FieldSchema[]; busy: boolean;
-  onChange: (s: Sweep) => void; onClose: () => void; onCreate: () => void; onCreateChoice: () => void; onAddChoice: () => void;
-}) {
-  const choices = fields.filter((f) => isChoiceType(f.type));
-  const set = (patch: Partial<FieldSchema>) => onChange({ ...sweep, draft: { ...sweep.draft, ...patch } });
-  const left = Math.min(sweep.x + 8, window.innerWidth - 340);
-  const top = Math.min(sweep.y + 12, window.innerHeight - 380);
-  return (
-    <div className="kltn-v3-popover fixed z-50 w-[320px] rounded-xl border border-slate-200 bg-white p-3 text-sm shadow-xl" style={{ left, top }}>
-      <div className="mb-2 flex items-center justify-between">
-        <span className="truncate font-semibold text-slate-800">“{sweep.text.slice(0, 40)}”</span>
-        <button type="button" onClick={onClose} aria-label="Đóng"><X className="size-4 text-slate-400" /></button>
-      </div>
-      <label className="mb-2 block text-xs text-slate-600">Nhãn hiển thị trên form
-        <input className="mt-1 w-full rounded border border-slate-300 p-1.5" value={sweep.draft.label} onChange={(e) => set({ label: e.target.value })} />
-      </label>
-      <label className="mb-2 block text-xs text-slate-600">Tên biến
-        <input className="mt-1 w-full rounded border border-slate-300 p-1.5 font-mono text-blue-800" value={sweep.draft.name} onChange={(e) => set({ name: e.target.value.trim() })} />
-      </label>
-      <label className="mb-2 block text-xs text-slate-600">Kiểu dữ liệu
-        <select className="mt-1 w-full rounded border border-slate-300 p-1.5" value={sweep.draft.type} onChange={(e) => set({ type: e.target.value as MarkerFieldType })}>
-          {TEXT_TYPES.map((t) => <option key={t} value={t}>{TYPE_LABELS[t]}</option>)}
-        </select>
-      </label>
-      <div className="mb-3 flex gap-3 text-xs text-slate-700">
-        <label className="flex items-center gap-1"><input type="radio" checked={sweep.mode === "after"} onChange={() => onChange({ ...sweep, mode: "after" })} />Đặt sau nhãn</label>
-        <label className="flex items-center gap-1"><input type="radio" checked={sweep.mode === "replace"} onChange={() => onChange({ ...sweep, mode: "replace" })} />Thay chỗ đã chọn</label>
-      </div>
-      <Button size="sm" className="w-full bg-[#21409A] text-white" disabled={busy} onMouseDown={(e) => e.preventDefault()} onClick={onCreate}>
-        Tạo biến [{sweep.draft.name}]
-      </Button>
-      <div className="mt-3 border-t border-slate-100 pt-2 text-xs text-slate-600">
-        <p className="mb-1 font-medium">Hoặc dùng chữ đã chọn làm một lựa chọn (☐):</p>
-        {choices.length > 0 && (
-          <div className="mb-1 flex gap-1">
-            <select className="flex-1 rounded border border-slate-300 p-1" value={sweep.choiceTarget} onChange={(e) => onChange({ ...sweep, choiceTarget: e.target.value })}>
-              {choices.map((c) => <option key={c.name} value={c.name}>{c.label} [{c.name}]</option>)}
-            </select>
-            <Button size="sm" variant="outline" disabled={busy} onMouseDown={(e) => e.preventDefault()} onClick={onAddChoice}>Thêm vào nhóm</Button>
-          </div>
-        )}
-        <Button size="sm" variant="outline" className="w-full" disabled={busy} onMouseDown={(e) => e.preventDefault()} onClick={onCreateChoice}>Tạo nhóm lựa chọn mới</Button>
-      </div>
-    </div>
-  );
-}
-
-// ==================================================================== field inspector
-
-function FieldInspector({ field, image, textWrap, busy, onChange, onRename, onDelete, onMove, onPlaceAgain, onWrap, onResize, onTextLayout }: {
-  field: FieldSchema; image?: PlacedImage; textWrap: V3TextWrap; busy: boolean;
-  onTextLayout: (wrap: V3TextWrap, widthPt?: number) => void;
-  onChange: (patch: Partial<FieldSchema>) => void; onRename: (name: string) => void; onDelete: () => void; onMove: () => void;
-  onPlaceAgain: () => void; onWrap: (imageId: string, wrap: V3WrapType) => void; onResize: (imageId: string, widthPt: number, heightPt: number) => void;
-}) {
-  const [name, setName] = useState(field.name);
-  const [size, setSize] = useState({ w: Math.round((image?.widthPx ?? 200) / PX_PER_PT), h: Math.round((image?.heightPx ?? 80) / PX_PER_PT) });
-  const picture = isPictureType(field.type);
-  const [boxWidth, setBoxWidth] = useState(120);
-  const textLike = !picture && !isChoiceType(field.type) && field.type !== "table";
-  return (
-    <div className="rounded-xl border border-slate-200 bg-white p-3 text-sm">
-      <h3 className="mb-2 font-semibold text-slate-800">Cấu hình biến</h3>
-      <label className="mb-2 block text-xs text-slate-600">Nhãn trên form
-        <input className="mt-1 w-full rounded border border-slate-300 p-1.5" value={field.label} onChange={(e) => onChange({ label: e.target.value })} />
-      </label>
-      {field.type !== "table" && (
-        <label className="mb-2 block text-xs text-slate-600">Tên biến
-          <div className="mt-1 flex gap-1">
-            <input className="flex-1 rounded border border-slate-300 p-1.5 font-mono" value={name} onChange={(e) => setName(e.target.value.trim())} />
-            <Button size="sm" variant="outline" disabled={busy || name === field.name} onClick={() => onRename(name)}>Đổi</Button>
-          </div>
-        </label>
-      )}
-      {!picture && !isChoiceType(field.type) && field.type !== "table" && (
-        <label className="mb-2 block text-xs text-slate-600">Kiểu dữ liệu
-          <select className="mt-1 w-full rounded border border-slate-300 p-1.5" value={field.type} onChange={(e) => onChange({ type: e.target.value as MarkerFieldType })}>
-            {TEXT_TYPES.map((t) => <option key={t} value={t}>{TYPE_LABELS[t]}</option>)}
-          </select>
-        </label>
-      )}
-      {isChoiceType(field.type) && (
-        <label className="mb-2 block text-xs text-slate-600">Cách chọn
-          <select className="mt-1 w-full rounded border border-slate-300 p-1.5" value={field.type} onChange={(e) => onChange({ type: e.target.value as MarkerFieldType })}>
-            <option value="radio">Chỉ chọn một</option>
-            <option value="checkbox">Chọn nhiều</option>
-          </select>
-          <span className="mt-1 block text-slate-500">Lựa chọn: {(field.options ?? []).join(", ") || "—"}</span>
-        </label>
-      )}
-      {field.type === "select" && (
-        <label className="mb-2 block text-xs text-slate-600">Các lựa chọn (mỗi dòng một mục)
-          <textarea className="mt-1 h-20 w-full rounded border border-slate-300 p-1.5" value={(field.options ?? []).join("\n")}
-            onChange={(e) => { const options = e.target.value.split("\n").map((s) => s.trim()).filter(Boolean); onChange({ options, optionKeys: undefined }); }} />
-        </label>
-      )}
-      {field.type === "table" && (
-        <div className="mb-2 space-y-1 text-xs">
-          <p className="text-slate-600">Cột của bảng:</p>
-          {(field.columns ?? []).map((c, i) => (
-            <div key={c.name} className="flex items-center gap-1">
-              <code className="w-28 truncate rounded bg-cyan-50 px-1 text-cyan-800">{c.name}</code>
-              <input className="flex-1 rounded border border-slate-300 p-1" value={c.label}
-                onChange={(e) => onChange({ columns: field.columns!.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })} />
-              <select className="rounded border border-slate-300 p-1" value={c.type}
-                onChange={(e) => onChange({ columns: field.columns!.map((x, j) => (j === i ? { ...x, type: e.target.value as MarkerFieldType } : x)) })}>
-                {COLUMN_TYPES.map((t) => <option key={t} value={t}>{TYPE_LABELS[t]}</option>)}
-              </select>
-            </div>
-          ))}
-        </div>
-      )}
-      {picture && image && (
-        <div className="mb-2 space-y-2 text-xs text-slate-600">
-          <label className="block">Bố cục với chữ
-            <select className="mt-1 w-full rounded border border-slate-300 p-1.5" value={image.placement === "inline" ? "Inline" : image.wrap ?? "Square"}
-              onChange={(e) => onWrap(image.imageId, e.target.value as V3WrapType)} disabled={busy}>
-              {WRAP_OPTIONS.map((w) => <option key={w.value} value={w.value}>{w.label}</option>)}
-            </select>
-          </label>
-          <div className="flex items-end gap-1">
-            <label className="flex-1">Rộng (pt)<input type="number" min={20} max={500} className="mt-1 w-full rounded border border-slate-300 p-1" value={size.w} onChange={(e) => setSize({ ...size, w: Number(e.target.value) })} /></label>
-            <label className="flex-1">Cao (pt)<input type="number" min={10} max={500} className="mt-1 w-full rounded border border-slate-300 p-1" value={size.h} onChange={(e) => setSize({ ...size, h: Number(e.target.value) })} /></label>
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => onResize(image.imageId, size.w, size.h)}>Áp dụng</Button>
-          </div>
-          <p className="text-slate-500">Có thể kéo các góc khung trực tiếp trên trang để đổi kích thước. Ảnh người dùng tải lên sẽ được co vừa khung.</p>
-        </div>
-      )}
-      {textLike && (
-        <div className="mb-2 space-y-2 text-xs text-slate-600">
-          <label className="block">Bố cục với chữ
-            <select className="mt-1 w-full rounded border border-slate-300 p-1.5" value={textWrap} disabled={busy}
-              onChange={(e) => onTextLayout(e.target.value as V3TextWrap)} data-text-wrap>
-              {TEXT_WRAP_OPTIONS.map((w) => <option key={w.value} value={w.value}>{w.label}</option>)}
-            </select>
-          </label>
-          {textWrap !== "Inline" && (
-            <>
-              <div className="flex items-end gap-1">
-                <label className="flex-1">Rộng ô (pt)<input type="number" min={20} max={500} className="mt-1 w-full rounded border border-slate-300 p-1" value={boxWidth} onChange={(e) => setBoxWidth(Number(e.target.value))} /></label>
-                <Button size="sm" variant="outline" disabled={busy} onClick={() => onTextLayout(textWrap, boxWidth)}>Áp dụng</Button>
-              </div>
-              <p className="text-slate-500">Kéo khung trên trang để đặt biến ở vị trí bất kỳ. Ô tự cao thêm khi nội dung điền vào dài.</p>
-            </>
-          )}
-        </div>
-      )}
-      {field.type !== "table" && (
-        <label className="mb-2 flex items-center gap-2 text-xs text-slate-700">
-          <input type="checkbox" checked={!!field.required} onChange={(e) => onChange({ required: e.target.checked })} />Bắt buộc nhập
-        </label>
-      )}
-      {["text", "textarea", "tel", "email", "idNumber"].includes(field.type) && (
-        <label className="mb-2 block text-xs text-slate-600">Mẫu kiểm tra (regex, tuỳ chọn)
-          <input className="mt-1 w-full rounded border border-slate-300 p-1.5 font-mono" value={field.pattern ?? ""} onChange={(e) => onChange({ pattern: e.target.value || undefined })} />
-        </label>
-      )}
-      <div className="mt-3 flex flex-wrap gap-2">
-        {field.type !== "table" && <Button size="sm" variant="outline" disabled={busy} onClick={onMove}><Move className="size-4" />Di chuyển</Button>}
-        {!picture && !isChoiceType(field.type) && field.type !== "table" && (
-          <Button size="sm" variant="outline" disabled={busy} onMouseDown={(e) => e.preventDefault()} onClick={onPlaceAgain}><Crosshair className="size-4" />Đặt thêm vị trí</Button>
-        )}
-        <Button size="sm" variant="outline" className="text-rose-700" disabled={busy} onClick={onDelete}><Trash2 className="size-4" />Xoá</Button>
-      </div>
-    </div>
-  );
-}
-
-// ==================================================================== tables
-
-function TablePanel({ tables, edits, busy, onEdit, onApply, onClose }: {
-  tables: V3TableAnalysis[];
-  edits: Record<number, { key: string; columns: { gridStart: number; key: string; label: string }[] }>;
-  busy: boolean;
-  onEdit: (e: Record<number, { key: string; columns: { gridStart: number; key: string; label: string }[] }>) => void;
-  onApply: (indexes: number[]) => void;
-  onClose: () => void;
-}) {
-  const data = tables.filter((t) => t.dataTable);
-  const layout = tables.length - data.length;
-  return (
-    <div className="rounded-xl border border-cyan-200 bg-white p-3 text-sm">
-      <div className="mb-2 flex items-center justify-between">
-        <h3 className="flex items-center gap-2 font-semibold text-slate-800"><Table2 className="size-4 text-cyan-700" />Bảng dữ liệu ({data.length})</h3>
-        <button type="button" onClick={onClose} aria-label="Đóng"><X className="size-4 text-slate-400" /></button>
-      </div>
-      {layout > 0 && <p className="mb-2 text-xs text-slate-500">{layout} bảng không có viền ngoài đầy đủ (quốc hiệu, khối ký…) được bỏ qua.</p>}
-      {data.map((t) => {
-        const edit = edits[t.index];
-        if (!edit) return null;
-        const setEdit = (patch: Partial<typeof edit>) => onEdit({ ...edits, [t.index]: { ...edit, ...patch } });
-        return (
-          <div key={t.index} className="mb-3 rounded-lg border border-slate-200 p-2">
-            <div className="mb-1 flex items-center gap-2 text-xs">
-              <b>Bảng {t.index + 1}</b>
-              <span className="text-slate-500">{t.rowCount} dòng · header {t.headerRows} dòng · {t.columns.length} cột</span>
-              {t.scanned && <span className="rounded bg-emerald-100 px-1 text-emerald-700">đã quét</span>}
-            </div>
-            <label className="mb-1 block text-xs text-slate-600">Tên bảng
-              <input className="mt-0.5 w-full rounded border border-slate-300 p-1 font-mono" disabled={t.scanned} value={edit.key} onChange={(e) => setEdit({ key: e.target.value.trim() })} />
-            </label>
-            {edit.columns.map((c, i) => (
-              <div key={c.gridStart} className="mb-1 flex gap-1 text-xs">
-                <input className="w-1/2 rounded border border-slate-300 p-1" value={c.label}
-                  onChange={(e) => setEdit({ columns: edit.columns.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })} />
-                <input className="w-1/2 rounded border border-slate-300 p-1 font-mono text-cyan-800" value={c.key}
-                  onChange={(e) => setEdit({ columns: edit.columns.map((x, j) => (j === i ? { ...x, key: e.target.value.trim() } : x)) })} />
-              </div>
-            ))}
-            {t.warnings.map((w) => <p key={w} className="text-xs text-amber-700">⚠ {w}</p>)}
-            <Button size="sm" variant="outline" className="mt-1 w-full" disabled={busy} onClick={() => onApply([t.index])}>
-              {t.scanned ? "Quét lại bảng này" : "Tạo biến cho bảng này"}
-            </Button>
-          </div>
-        );
-      })}
-      {data.length > 1 && <Button size="sm" className="w-full" disabled={busy} onClick={() => onApply(data.map((t) => t.index))}>Quét tất cả bảng</Button>}
+        <FieldList fields={fields} placed={placed} selected={selected} onSelect={(n) => selectField(n)} onDelete={deleteField} />
+      </PanelFrame>
     </div>
   );
 }

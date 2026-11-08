@@ -45,6 +45,7 @@ try {
       const url = new URL(req.url, base);
       const json = (o) => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify({ code: 1000, result: o })); };
       const body = async () => { const c = []; for await (const x of req) c.push(x); return JSON.parse(Buffer.concat(c).toString("utf8")); };
+      if (url.pathname === "/users/my-info") return json({ id: "u1", personalId: "GV001", email: "ngoc@iuh.edu.vn", fullName: "Lê Thị Hồng Ngọc", phoneNumber: "0901234567", departmentName: "Khoa CNTT", noPassword: false, isActive: true, roles: [] });
       if (url.pathname === "/api/form-templates/v3-form") return json({ id: "v3-form", name: metadata.name, engineVersion: "v3", status: "PUBLISHED", fields: [], version });
       if (url.pathname === "/api/form-templates/v3-form/marker-preview") {
         const request = await body();
@@ -70,13 +71,18 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("**/templates/v3-form/test-form", (route) => route.fulfill({ contentType: "text/html", body: html }));
+  // signed in: smart fields are prefilled from the profile (/users/my-info)
+  await page.addInitScript(() => localStorage.setItem("kltn_token", "test.e30.sig"));
   await page.goto(base + "/templates/v3-form/test-form");
   await page.getByRole("button", { name: "Điền dữ liệu mẫu" }).waitFor();
   log("Mở form điền của template v3");
+  await page.waitForFunction(() => document.querySelector("#field-ho_va_ten")?.value === "Lê Thị Hồng Ngọc");
+  assert.ok(await page.getByText("Tự điền: Dữ liệu người dùng · Họ và tên").isVisible(), "nhãn trường thông minh");
+  log("Trường thông minh [ho_va_ten] tự điền họ tên từ hồ sơ người dùng");
 
   // 1. Sample data fills every field type with valid values
   await page.getByRole("button", { name: "Điền dữ liệu mẫu" }).click();
-  assert.equal(await page.locator("#field-ho_va_ten").inputValue(), "Nguyễn Văn A");
+  assert.equal(await page.locator("#field-ho_va_ten").inputValue(), "Lê Thị Hồng Ngọc", "dữ liệu mẫu không ghi đè giá trị đã tự điền");
   assert.equal(await page.locator("#field-chuc_vu_chuc_danh").inputValue(), "Giảng viên");
   assert.ok(await page.locator('img[alt="Ảnh đã chọn"]').count() >= 1, "chữ ký mẫu được vẽ");
   assert.equal(await page.locator("[id='field-bang_2.1.ho_va_ten']").inputValue(), "Nguyễn Văn A", "bảng có 2 dòng mẫu");

@@ -135,26 +135,35 @@ try {
     await page.mouse.down();
     await page.mouse.move(box.x + box.w - 1, box.y, { steps: 10 });
     await page.mouse.up();
-    await page.locator(".kltn-v3-popover").waitFor();
+    await page.locator("[data-sweep-panel]").waitFor();
   };
   await sweep("Họ và tên", "Họ và tên".length);
-  assert.equal(await page.locator(".kltn-v3-popover input").nth(1).inputValue(), "ho_va_ten");
-  await page.locator(".kltn-v3-popover").getByRole("button", { name: /^Tạo biến/ }).click();
+  assert.equal(await page.locator("[data-sweep-panel] input").nth(1).inputValue(), "ho_va_ten");
+  // "Họ và tên" is recognised as a smart field: prefilled from the user's profile
+  assert.equal(await page.locator("[data-sweep-panel]").getByLabel("Loại field").inputValue(), "smart:user_data");
+  assert.equal(await page.locator("[data-sweep-panel]").getByLabel("Thông tin lấy tự động").inputValue(), "fullName");
+  await page.locator("[data-sweep-panel]").getByRole("button", { name: /^Tạo biến/ }).click();
   await page.locator("aside").getByText("[ho_va_ten]").waitFor();
   const badge = page.locator('[data-sdt-tag="kltn:ho_va_ten"]').first();
   await badge.waitFor();
   const bg = await badge.evaluate((e) => getComputedStyle(e).backgroundColor);
-  assert.equal(bg, "rgb(224, 236, 255)", "badge biến màu xanh");
+  assert.equal(bg, "rgb(255, 228, 230)", "badge trường thông minh (dữ liệu người dùng) màu hồng");
   const hoTenLine = await visibleLine('[data-sdt-tag="kltn:ho_va_ten"]');
   assert.ok(hoTenLine.startsWith("Họ và tên: [ho_va_ten]"), `biến phải đứng sau dấu hai chấm: ${hoTenLine}`);
-  log("Quét chuột 'Họ và tên' → [ho_va_ten], badge xanh");
+  log("Quét chuột 'Họ và tên' → [ho_va_ten], tự nhận nguồn Dữ liệu người dùng · Họ và tên");
 
   await sweep("Chức vụ, chức danh", "Chức vụ, chức danh".length);
-  await page.locator(".kltn-v3-popover").getByRole("button", { name: /^Tạo biến/ }).click();
+  await page.locator("[data-sweep-panel]").getByRole("button", { name: /^Tạo biến/ }).click();
   await page.locator("aside").getByText("[chuc_vu_chuc_danh]").waitFor();
   const chucVuLine = await visibleLine('[data-sdt-tag="kltn:chuc_vu_chuc_danh"]');
   assert.ok(chucVuLine.includes(": [chuc_vu_chuc_danh]") && !chucVuLine.includes("....."), `biến thay dòng chấm: ${chucVuLine}`);
   log("Quét 'Chức vụ, chức danh' → [chuc_vu_chuc_danh] thay dòng chấm");
+  // clicking a badge in the page opens it in the right-hand column
+  await page.locator('[data-sdt-tag="kltn:chuc_vu_chuc_danh"]').first().click();
+  await page.locator("[data-field-editor]").waitFor();
+  assert.equal(await page.locator("[data-field-editor]").getByLabel("Nhãn trên form").inputValue(), "Chức vụ, chức danh");
+  assert.equal(await page.locator("[data-field-editor]").getByLabel("Loại field").inputValue(), "text");
+  log("Bấm vào badge trong trang → cột phải mở 'Chỉnh sửa biến'");
 
   // 3. Move [chuc_vu_chuc_danh] to the "Đơn vị công tác" line
   await page.locator("aside").getByText("[chuc_vu_chuc_danh]").click();

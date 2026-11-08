@@ -87,14 +87,20 @@ export function reconcile(fields: FieldSchema[], placed: PlacedVariable[]): Reco
   return { fields: next, unplaced: next.filter((f) => !present.has(f.name)).map((f) => f.name) };
 }
 
-const COLORS: Record<"text" | "choice" | "picture" | "table", { bg: string; border: string; fg: string }> = {
+const COLORS: Record<"text" | "choice" | "picture" | "table" | "user" | "innovation" | "auto", { bg: string; border: string; fg: string }> = {
   text: { bg: "#e0ecff", border: "#3b6fd8", fg: "#1d3f8f" },
+  user: { bg: "#ffe4e6", border: "#e11d48", fg: "#9f1239" },
+  innovation: { bg: "#fef3c7", border: "#d97706", fg: "#92400e" },
+  auto: { bg: "#ccfbf1", border: "#0d9488", fg: "#115e59" },
   choice: { bg: "#f1e8ff", border: "#8b5cf6", fg: "#5b21b6" },
   picture: { bg: "#dcfce7", border: "#10b981", fg: "#047857" },
   table: { bg: "#e0f2fe", border: "#0891b2", fg: "#155e75" },
 };
 
 function colorOf(f: FieldSchema) {
+  if (f.smartType === "user_data") return COLORS.user;
+  if (f.smartType === "innovation_data") return COLORS.innovation;
+  if (f.smartType) return COLORS.auto;
   if (isPictureType(f.type)) return COLORS.picture;
   if (isChoiceType(f.type) || f.type === "select") return COLORS.choice;
   return COLORS.text;

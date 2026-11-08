@@ -26,6 +26,9 @@ import { RepeatingTableField } from "./RepeatingTableField";
 import { Badge } from "@/components/ui/badge";
 import type { FormFieldResponse } from "@/services/formTemplate.types";
 import { MarkerTemplateForm } from "@/features/formTemplates/components/MarkerTemplateForm";
+import { useQuery } from "@tanstack/react-query";
+import { useOptionalAuth } from "@/context/AuthContext";
+import { innovationApi } from "@/features/innovations/api";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -109,6 +112,14 @@ export function DynamicForm({
   const { mutate: updateInstance, isPending: isUpdating } = useUpdateInstance();
   const { data: savedInstance } = useDocumentInstance(instanceId ?? "");
 
+  const user = useOptionalAuth()?.user;
+  const { data: innovationRes } = useQuery({
+    queryKey: ["innovation-workspace", innovationId],
+    queryFn: () => innovationApi.getById(innovationId),
+    enabled: !!innovationId,
+  });
+  const innovation = innovationRes?.data?.result;
+
   const [generatedDocId, setGeneratedDocId] = useState<string | null>(null);
   const [imageFiles, setImageFiles] = useState<Record<string, File | null>>({});
 
@@ -165,7 +176,7 @@ export function DynamicForm({
   }
 
   if (isCompiledEngine(template.engineVersion) && template.version) {
-    return <MarkerTemplateForm key={template.version.id} fields={template.version.fieldsV2Json ?? []} initialValues={defaultValues} onSubmit={values => new Promise<void>((resolve, reject) => {
+    return <MarkerTemplateForm key={template.version.id} fields={template.version.fieldsV2Json ?? []} initialValues={defaultValues} prefill={{ user, innovation }} onSubmit={values => new Promise<void>((resolve, reject) => {
       generateDocument({innovationId,formTemplateId:templateId,templateVersionId:template.version!.id,formData:values},{onSuccess:res=>{setGeneratedDocId(res.data.result);void downloadDocument(res.data.result,template.originalFileName);resolve();},onError:reject});
     })} />;
   }
