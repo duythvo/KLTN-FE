@@ -6,6 +6,8 @@ import { markerTemplateApi } from "../markerApi";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { MarkerDocxPreview } from "./MarkerDocxPreview";
 import MarkerTemplateFormPage from "@/pages/MarkerTemplateFormPage";
+import { lazy, Suspense } from "react";
+const DocxViewer = lazy(() => import("@/features/templateEditorV3/DocxViewer"));
 
 interface Props {
   templateId: string;
@@ -37,7 +39,9 @@ export function TemplateEngineDialog({ templateId, isOpen, onClose, kind, legacy
       {(detail.error || file.error) && <p role="alert">Không tải được template. Vui lòng đóng và mở lại.</p>}
       {isCompiledEngine(template?.engineVersion) && version && (kind === "form"
         ? <MarkerTemplateFormPage key={version.id} template={template} />
-        : <MarkerDocxPreview file={file.data ?? null} />)}
+        : template.engineVersion === "v3"
+          ? file.data && <Suspense fallback={<p role="status">Đang mở trình xem Word…</p>}><DocxViewer file={file.data} className="h-[75vh]" /></Suspense>
+          : <MarkerDocxPreview file={file.data ?? null} />)}
     </DialogContent>
   </Dialog>;
 }

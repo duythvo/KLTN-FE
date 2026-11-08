@@ -5,6 +5,7 @@ import type { MarkerFormValues } from "../markerFormValidation";
 import { formatVietnameseDecimal, isRecord, markerFormSchema, valueIssues } from "../markerFormValidation";
 import { spreadsheetRows, tableWorkbook } from "../markerTableSpreadsheet";
 import { formTemplateApi } from "../api";
+import { sampleSignature, sampleValues } from "../markerSampleValues";
 import { Button } from "@/components/ui/button";
 
 const inputClass = "w-full rounded border border-slate-300 bg-white p-2 focus:outline-2 focus:outline-[#21409A]";
@@ -53,14 +54,15 @@ function TableInput({ field, value, path, onChange }: FieldProps) {
     {error && <p role="alert" className="text-red-700">{error}</p>}
   </div>;
 }
-interface Props { fields: FieldSchema[]; initialValues?: MarkerFormValues; onChange?: (values: MarkerFormValues) => void; onSubmit: (values: MarkerFormValues) => Promise<void> }
-export function MarkerTemplateForm({ fields, initialValues = {}, onChange, onSubmit }: Props) {
+interface Props { fields: FieldSchema[]; initialValues?: MarkerFormValues; onChange?: (values: MarkerFormValues) => void; onSubmit: (values: MarkerFormValues) => Promise<void>; onPreview?: (values: MarkerFormValues) => void; previewing?: boolean }
+export function MarkerTemplateForm({ fields, initialValues = {}, onChange, onSubmit, onPreview, previewing }: Props) {
   const [values,setValues] = useState<MarkerFormValues>(initialValues);
   const [errors,setErrors] = useState<string[]>([]);
   const [busy,setBusy] = useState(false);
   const change = (name: string, value: unknown) => { const next={...values,[name]:value}; setValues(next); onChange?.(next); };
+  const fillSample = () => { const next=sampleValues(fields,values,sampleSignature()); setValues(next); onChange?.(next); setErrors([]); };
   return <form noValidate className="space-y-5" onSubmit={e => { e.preventDefault(); const parsed=markerFormSchema(fields).safeParse(values); if (!parsed.success) { setErrors(parsed.error.issues.map(i => i.message)); return; } setErrors([]); setBusy(true); void onSubmit(parsed.data).catch(e => setErrors([e instanceof Error ? e.message : "Không tạo được tài liệu."])).finally(() => setBusy(false)); }}>
     {errors.length > 0 && <div role="alert" tabIndex={-1} className="rounded border border-red-300 p-3 text-red-700"><ul className="list-disc pl-5">{errors.map((e,i) => <li key={i}>{e}</li>)}</ul></div>}
-    <fieldset disabled={busy} className="space-y-5">{fields.map(field => <section key={field.name} className="space-y-2 rounded border bg-white p-4" onBlur={() => { const issue=valueIssues([field],values); if (issue.length) setErrors(issue.map(i => i.message)); }}><label htmlFor={`field-${field.name}`} className="block font-medium">{field.label}{field.required ? " *" : ""}</label>{field.type === "table" ? <TableInput field={field} value={values[field.name]} path={`field-${field.name}`} onChange={v => change(field.name,v)} /> : <ValueInput field={field} value={values[field.name]} path={`field-${field.name}`} onChange={v => change(field.name,v)} />}</section>)}<Button type="submit" className="bg-[#21409A] text-white">{busy ? "Đang tạo tài liệu…" : "Tạo & tải Word"}</Button></fieldset>
+    <fieldset disabled={busy} className="min-w-0 space-y-5">{fields.map(field => <section key={field.name} className="space-y-2 rounded border bg-white p-4" onBlur={() => { const issue=valueIssues([field],values); if (issue.length) setErrors(issue.map(i => i.message)); }}><label htmlFor={`field-${field.name}`} className="block font-medium">{field.label}{field.required ? " *" : ""}</label>{field.type === "table" ? <TableInput field={field} value={values[field.name]} path={`field-${field.name}`} onChange={v => change(field.name,v)} /> : <ValueInput field={field} value={values[field.name]} path={`field-${field.name}`} onChange={v => change(field.name,v)} />}</section>)}<div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={fillSample}>Điền dữ liệu mẫu</Button>{onPreview && <Button type="button" variant="outline" disabled={previewing} onClick={() => onPreview(values)}>{previewing ? "Đang dựng bản xem trước…" : "Xem trước bản Word"}</Button>}<Button type="submit" className="bg-[#21409A] text-white">{busy ? "Đang tạo tài liệu…" : "Tạo & tải Word"}</Button></div></fieldset>
   </form>;
 }

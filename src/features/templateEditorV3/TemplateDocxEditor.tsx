@@ -227,7 +227,8 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
     const blob = await v3TemplateApi.floatVariable(await adapter.current!.exportDocx(), {
       key: name, controlId: target.id, mode: wrap === "Inline" ? "inline" : "floating",
       wrap: wrap === "Inline" ? undefined : wrap,
-      widthPt: widthPt ?? geometry?.widthPt, heightPt: geometry?.heightPt,
+      // A placeholder like [ho_va_ten] is far narrower than a real name: open the box at a usable width.
+      widthPt: widthPt ?? (geometry ? Math.max(geometry.widthPt, 150) : undefined), heightPt: geometry?.heightPt,
       offsetXPt: geometry?.offsetXPt, offsetYPt: geometry?.offsetYPt,
     });
     setTextWraps((prev) => ({ ...prev, [name]: wrap }));
