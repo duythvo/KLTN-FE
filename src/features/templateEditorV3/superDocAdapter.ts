@@ -1,0 +1,246 @@
+import type { SuperDoc } from "superdoc";
+import type { V3WrapType } from "@/services/formTemplate.types";
+import { parseTag, TAG_PREFIX, type DocxEditorAdapter, type InsertMode, type PlacedImage, type PlacedVariable } from "./adapter";
+
+type DocApi = NonNullable<ReturnType<SuperDoc["getDocumentApi"]>>;
+type CreateControlInput = Parameters<DocApi["create"]["contentControl"]>[0];
+type MoveControlInput = Parameters<DocApi["contentControls"]["move"]>[0];
+type MoveImageInput = Parameters<DocApi["images"]["move"]>[0];
+type ControlTarget = MoveControlInput["target"];
+type SelectionInfo = Awaited<ReturnType<DocApi["selection"]["current"]>>;
+type SelectionTarget = NonNullable<SelectionInfo["selectionTarget"]>;
+
+/** A mutation receipt: SuperDoc reports refusals as `{ success: false, failure }` instead of throwing. */
+function ensure<T>(result: T, action: string): T {
+  const r = result as { success?: boolean; failure?: { message?: string; code?: string } };
+  if (r && r.success === false) throw new Error(`${action}: ${r.failure?.message ?? r.failure?.code ?? "bị từ chối"}`);
+  return result;
+}
+
+/** Dashed placeholder frame drawn on a canvas, so the signature box is visible while designing. */
+function placeholderImage(label: string, widthPx: number, heightPx: number): string {
+  const canvas = document.createElement("canvas");
+  canvas.width = widthPx * 2;
+  canvas.height = heightPx * 2;
+  const g = canvas.getContext("2d");
+  if (!g) return "";
+  g.scale(2, 2);
+  g.fillStyle = "rgba(16, 185, 129, 0.08)";
+  g.fillRect(0, 0, widthPx, heightPx);
+  g.setLineDash([6, 4]);
+  g.strokeStyle = "#059669";
+  g.lineWidth = 1.5;
+  g.strokeRect(1, 1, widthPx - 2, heightPx - 2);
+  g.fillStyle = "#047857";
+  g.font = "600 12px 'Times New Roman', serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(label, widthPx / 2, heightPx / 2, widthPx - 12);
+  return canvas.toDataURL("image/png");
+}
+
+const PT_TO_PX = 96 / 72;
+
+/** Plain text of a document-API node (all `text` leaves in order). */
+function nodeText(node: unknown): string {
+  if (node == null) return "";
+  if (Array.isArray(node)) return node.map(nodeText).join("");
+  if (typeof node !== "object") return "";
+  const o = node as Record<string, unknown>;
+  if (typeof o.text === "string" && !("content" in o) && !("inlines" in o)) return o.text;
+  return Object.entries(o).filter(([k]) => k !== "address" && k !== "properties" && k !== "style").map(([, v]) => nodeText(v)).join("");
+}
+
+/**
+ * "Họ và tên" swept → put the variable after ": " and, when the label is followed by a dotted/underscore
+ * leader ("Họ và tên: ............"), let the variable replace the leader. Returns [start, end] offsets.
+ */
+export function placementAfterLabel(paragraphText: string, labelEnd: number): [number, number] {
+  const rest = paragraphText.slice(labelEnd);
+  const skip = /^[ \t\u00a0]*[:：]?[ \t\u00a0]*/.exec(rest)?.[0].length ?? 0;
+  const leader = /^[.…_]{3,}/.exec(rest.slice(skip))?.[0].length ?? 0;
+  return [labelEnd + skip, labelEnd + skip + leader];
+}
+
+export class SuperDocAdapter implements DocxEditorAdapter {
+  private readonly superdoc: SuperDoc;
+  /**
+   * Selection captured on the last mouse-up in the document. Typing a variable name in a popover moves the
+   * browser focus away from the editor, so inserts use this snapshot instead of the live selection.
+   */
+  private captured: SelectionTarget | null = null;
+  constructor(superdoc: SuperDoc) {
+    this.superdoc = superdoc;
+  }
+
+  private get doc(): DocApi {
+    const api = this.superdoc.getDocumentApi();
+    if (!api) throw new Error("Trình soạn thảo chưa sẵn sàng.");
+    return api;
+  }
+
+  async exportDocx(): Promise<Blob> {
+    return this.superdoc.export({ exportType: ["docx"], triggerDownload: false });
+  }
+
+  async getSelection() {
+    const sel = await this.doc.selection.current({ includeText: true });
+    this.captured = sel.selectionTarget ?? null;
+    const text = (sel.text ?? "").trim();
+    return { text, empty: !text };
+  }
+
+  /**
+   * Live selection when the editor still holds the caret (toolbar buttons keep focus via preventDefault),
+   * otherwise the snapshot taken on mouse-up (popover inputs steal focus).
+   */
+  private async currentTarget(preferLive: boolean): Promise<SelectionTarget | null> {
+    if (preferLive) {
+      const live = (await this.doc.selection.current({})).selectionTarget;
+      if (live) return live;
+    }
+    return this.captured ?? (await this.doc.selection.current({})).selectionTarget ?? null;
+  }
+
+  private async caretTarget(mode: InsertMode) {
+    // "caret" inserts come from toolbar/inspector buttons → live caret; sweep inserts → snapshot.
+    const target = await this.currentTarget(mode === "caret");
+    if (!target) throw new Error("Hãy đặt con trỏ hoặc quét chọn một đoạn văn bản trong tài liệu.");
+    if (mode === "replace") return target;
+    if (mode === "after" && target.end.kind === "text") {
+      const end = target.end;
+      try {
+        const result = await this.doc.getNodeById({ nodeId: end.blockId, nodeType: "paragraph", story: end.story } as Parameters<DocApi["getNodeById"]>[0]);
+        const text = nodeText(result.node);
+        if (text.length >= end.offset) {
+          const [from, to] = placementAfterLabel(text, end.offset);
+          return { ...target, start: { ...end, offset: from }, end: { ...end, offset: to } };
+        }
+      } catch {
+        /* fall back to right after the selection */
+      }
+    }
+    const point = mode === "after" ? target.end : target.start;
+    return { ...target, start: point, end: point };
+  }
+
+  async insertVariable({ key, label, mode, controlType = "text" }: { key: string; label: string; mode: InsertMode; controlType?: "text" | "date" | "richText" }) {
+    const at = await this.caretTarget(mode);
+    const input = { kind: "inline", controlType, tag: TAG_PREFIX + key, alias: label, at, content: `[${key}]` } as CreateControlInput;
+    ensure(await this.doc.create.contentControl(input), "Không tạo được biến");
+  }
+
+  async insertOption({ key, label, optionKey, optionLabel }: { key: string; label: string; optionKey: string; optionLabel: string }) {
+    // The option text already exists in the form ("☐ Nam"): put the checkbox right before the swept label.
+    const swept = await this.currentTarget(false);
+    if (!swept) throw new Error("Hãy quét chọn chữ của lựa chọn.");
+    const at = { ...swept, end: swept.start };
+    const input = { kind: "inline", controlType: "checkbox", tag: `${TAG_PREFIX}${key}:${optionKey}`, alias: `${label}: ${optionLabel}`, at, content: "☐" } as CreateControlInput;
+    ensure(await this.doc.create.contentControl(input), `Không tạo được ô chọn ${optionLabel}`);
+  }
+
+  async insertPictureVariable({ key, label, widthPt, heightPt, floating, wrap }: { key: string; label: string; widthPt: number; heightPt: number; floating: boolean; wrap: V3WrapType }) {
+    const at = await this.caretTarget("caret");
+    const created = ensure(await this.doc.create.contentControl({
+      kind: "inline", controlType: "richText", tag: TAG_PREFIX + key, alias: label, at, content: " ",
+    } as CreateControlInput), "Không tạo được ô ảnh");
+    const target = (created as { contentControl: ControlTarget }).contentControl;
+    const widthPx = Math.round(widthPt * PT_TO_PX), heightPx = Math.round(heightPt * PT_TO_PX);
+    const image = ensure(await this.doc.create.image({
+      src: placeholderImage(label, widthPx, heightPx),
+      alt: label,
+      size: { width: widthPx, height: heightPx, unit: "px" },
+      at: { kind: "inContentControl", target, replaceContent: true },
+    } as Parameters<DocApi["create"]["image"]>[0]), "Không chèn được khung ảnh");
+    const imageId = (image as { image: { nodeId: string } }).image.nodeId;
+    await this.doc.images.setName({ imageId, name: key });
+    if (floating) {
+      ensure(await this.doc.images.convertToFloating({ imageId }), "Không chuyển được sang ảnh nổi");
+      // Keep the frame next to its paragraph instead of jumping to the page corner.
+      await this.doc.images.setPosition({ imageId, position: { hRelativeFrom: "column", vRelativeFrom: "paragraph", alignH: "left", marginOffset: { horizontal: 0, top: 0 } } });
+      if (wrap !== "Inline") await this.setImageWrap(imageId, wrap);
+    }
+  }
+
+  async listVariables(): Promise<PlacedVariable[]> {
+    const res = await this.doc.contentControls.list();
+    const out: PlacedVariable[] = [];
+    for (const c of res.items) {
+      const parsed = parseTag(c.properties?.tag);
+      if (!parsed) continue;
+      out.push({
+        id: c.id, tag: c.properties.tag as string, ...parsed,
+        alias: c.properties?.alias, controlType: c.controlType, text: c.text,
+      });
+    }
+    return out;
+  }
+
+  private async targetOf(id: string): Promise<ControlTarget> {
+    const res = await this.doc.contentControls.list();
+    const found = res.items.find((c) => c.id === id);
+    if (!found) throw new Error("Không tìm thấy biến trong tài liệu (có thể đã bị xoá).");
+    return found.target;
+  }
+
+  async deleteVariable(id: string) {
+    ensure(await this.doc.contentControls.delete({ target: await this.targetOf(id) }), "Không xoá được biến");
+  }
+
+  async renameVariable(id: string, tag: string, alias: string) {
+    ensure(await this.doc.contentControls.patch({ target: await this.targetOf(id), tag, alias }), "Không đổi tên được biến");
+  }
+
+  private async caretParagraph() {
+    const point = (await this.currentTarget(true))?.start;
+    if (!point || point.kind !== "text") throw new Error("Hãy bấm vào vị trí mới trong văn bản trước.");
+    return { target: { kind: "block", nodeType: "paragraph", nodeId: point.blockId, story: point.story }, offset: point.offset };
+  }
+
+  async moveVariableToCaret(id: string) {
+    const target = await this.targetOf(id);
+    const dest = await this.caretParagraph();
+    ensure(await this.doc.contentControls.move({ target, destination: { kind: "inParagraph", ...dest } } as MoveControlInput), "Không di chuyển được biến");
+  }
+
+  revealVariable(id: string) {
+    const el = document.querySelector<HTMLElement>(`[data-sdt-id="${CSS.escape(id)}"]`);
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    el?.animate?.([{ outlineColor: "#f59e0b", outlineWidth: "3px" }, { outlineColor: "transparent", outlineWidth: "0px" }], { duration: 1200 });
+  }
+
+  async listImages(): Promise<PlacedImage[]> {
+    const res = await this.doc.images.list({});
+    return res.items.map((i) => ({
+      imageId: i.sdImageId,
+      name: i.properties.name,
+      placement: i.properties.placement,
+      wrap: i.properties.wrap?.type as V3WrapType | undefined,
+      widthPx: i.properties.size?.width,
+      heightPx: i.properties.size?.height,
+    }));
+  }
+
+  async setImageWrap(imageId: string, wrap: V3WrapType) {
+    if (wrap === "Inline") {
+      ensure(await this.doc.images.convertToInline({ imageId }), "Không chuyển được về nội dòng");
+      return;
+    }
+    const current = (await this.listImages()).find((i) => i.imageId === imageId);
+    if (current?.placement !== "floating") ensure(await this.doc.images.convertToFloating({ imageId }), "Không chuyển được sang ảnh nổi");
+    ensure(await this.doc.images.setWrapType({ imageId, type: wrap }), "Không đổi được chế độ bao quanh chữ");
+  }
+
+  async setImageName(imageId: string, name: string) {
+    ensure(await this.doc.images.setName({ imageId, name }), "Không đổi được tên khung ảnh");
+  }
+
+  async setImageSize(imageId: string, widthPx: number, heightPx: number) {
+    ensure(await this.doc.images.setSize({ imageId, size: { width: widthPx, height: heightPx, unit: "px" } }), "Không đổi được kích thước");
+  }
+
+  async moveImageToCaret(imageId: string) {
+    const dest = await this.caretParagraph();
+    ensure(await this.doc.images.move({ imageId, to: { kind: "inParagraph", ...dest } } as MoveImageInput), "Không di chuyển được ảnh");
+  }
+}

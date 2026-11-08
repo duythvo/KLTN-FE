@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { isCompiledEngine } from "@/services/formTemplate.types";
 import { useForm, FormProvider, Controller } from "react-hook-form";
 import { Loader2, Download, Save, FileUp, ImageIcon, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -163,7 +164,7 @@ export function DynamicForm({
     );
   }
 
-  if (template.engineVersion === "v2" && template.version) {
+  if (isCompiledEngine(template.engineVersion) && template.version) {
     return <MarkerTemplateForm key={template.version.id} fields={template.version.fieldsV2Json ?? []} initialValues={defaultValues} onSubmit={values => new Promise<void>((resolve, reject) => {
       generateDocument({innovationId,formTemplateId:templateId,templateVersionId:template.version!.id,formData:values},{onSuccess:res=>{setGeneratedDocId(res.data.result);void downloadDocument(res.data.result,template.originalFileName);resolve();},onError:reject});
     })} />;

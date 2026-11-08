@@ -28,7 +28,16 @@ export interface FieldSchema {
   userFieldKey?: string;
 }
 
-export type TemplateEngineVersion = "v1" | "v2";
+/** Engine v3: how a variable sits on the page (stored client-side only; the DOCX is the source of truth). */
+export type V3Placement = "inline" | "floating";
+export type V3WrapType = "Inline" | "Square" | "Tight" | "Through" | "TopAndBottom" | "None";
+
+export type TemplateEngineVersion = "v1" | "v2" | "v3";
+
+/** v2 ({{marker}}) and v3 (Word content controls) both store original+compiled DOCX and a JSON field schema. */
+export function isCompiledEngine(engine?: TemplateEngineVersion | null): engine is "v2" | "v3" {
+  return engine === "v2" || engine === "v3";
+}
 
 export interface TemplateVersionInfo {
   id: string;
@@ -50,8 +59,9 @@ export interface MarkerTemplateSaveRequest {
   innovationRoundId?: string | null;
   templateType?: string;
   targetAudience?: string;
-  engineVersion: "v2";
-  schemaVersion: 1;
+  engineVersion: "v2" | "v3";
+  /** v2 → 1, v3 → 2 */
+  schemaVersion: 1 | 2;
   fields: FieldSchema[];
 }
 

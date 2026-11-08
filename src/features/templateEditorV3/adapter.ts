@@ -1,0 +1,82 @@
+/**
+ * Engine-neutral contract between the v3 template editor UI and the DOCX editor engine.
+ * The current implementation wraps SuperDoc's Document API; another engine only needs a new adapter.
+ *
+ * Variable model in the DOCX (shared with KLTN-BE service/form/sdt):
+ *   kltn:<key>               scalar variable (text, date, select, signature, image…)
+ *   kltn:<key>:<option>      one checkbox of a checkbox/radio group
+ *   kltn:table:<tableKey>    prototype row of a data table
+ *   kltn:<tableKey>.<column> cell variable inside the prototype row
+ */
+import type { V3WrapType } from "@/services/formTemplate.types";
+
+export const TAG_PREFIX = "kltn:";
+export const TABLE_TAG_PREFIX = "kltn:table:";
+
+export type PlacedKind = "scalar" | "option" | "table" | "column";
+
+export interface PlacedVariable {
+  id: string;
+  tag: string;
+  kind: PlacedKind;
+  /** scalar/option key, or column key for "column" */
+  key: string;
+  option?: string;
+  tableKey?: string;
+  alias?: string;
+  controlType: string;
+  text?: string;
+}
+
+export interface EditorSelection {
+  text: string;
+  empty: boolean;
+}
+
+export interface PlacedImage {
+  imageId: string;
+  name?: string;
+  placement: "inline" | "floating";
+  wrap?: V3WrapType;
+  widthPx?: number;
+  heightPx?: number;
+}
+
+export type InsertMode = "after" | "replace" | "caret";
+
+export interface DocxEditorAdapter {
+  exportDocx(): Promise<Blob>;
+  getSelection(): Promise<EditorSelection | null>;
+  insertVariable(input: { key: string; label: string; mode: InsertMode; controlType?: "text" | "date" | "richText" }): Promise<void>;
+  /** Checkbox control placed right before the swept option label (radio/checkbox groups). */
+  insertOption(input: { key: string; label: string; optionKey: string; optionLabel: string }): Promise<void>;
+  /** Signature / image frame: rich-text control holding a placeholder picture. */
+  insertPictureVariable(input: { key: string; label: string; widthPt: number; heightPt: number; floating: boolean; wrap: V3WrapType }): Promise<void>;
+  listVariables(): Promise<PlacedVariable[]>;
+  deleteVariable(id: string): Promise<void>;
+  renameVariable(id: string, tag: string, alias: string): Promise<void>;
+  /** Moves the variable to the current caret (same line or another line). */
+  moveVariableToCaret(id: string): Promise<void>;
+  revealVariable(id: string): void;
+  listImages(): Promise<PlacedImage[]>;
+  setImageWrap(imageId: string, wrap: V3WrapType): Promise<void>;
+  /** The picture's wp:docPr name links the frame to its variable key. */
+  setImageName(imageId: string, name: string): Promise<void>;
+  setImageSize(imageId: string, widthPx: number, heightPx: number): Promise<void>;
+  moveImageToCaret(imageId: string): Promise<void>;
+}
+
+/** Parses a kltn tag. Returns null for foreign content controls (they are left untouched). */
+export function parseTag(tag: string | undefined | null): Pick<PlacedVariable, "kind" | "key" | "option" | "tableKey"> | null {
+  if (!tag || !tag.startsWith(TAG_PREFIX)) return null;
+  if (tag.startsWith(TABLE_TAG_PREFIX)) {
+    const tableKey = tag.slice(TABLE_TAG_PREFIX.length);
+    return { kind: "table", key: tableKey, tableKey };
+  }
+  const body = tag.slice(TAG_PREFIX.length);
+  const dot = body.indexOf(".");
+  if (dot > 0) return { kind: "column", tableKey: body.slice(0, dot), key: body.slice(dot + 1) };
+  const colon = body.indexOf(":");
+  if (colon > 0) return { kind: "option", key: body.slice(0, colon), option: body.slice(colon + 1) };
+  return { kind: "scalar", key: body };
+}

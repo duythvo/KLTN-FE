@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
+import { isCompiledEngine } from "@/services/formTemplate.types";
 import { useNavigate } from "react-router-dom";
 import {
   FileSpreadsheet,
@@ -343,7 +344,7 @@ export function RoundTemplatesTab({
     if (!clearFieldsConfirmTemplate) return;
     setIsClearingFields(true);
     try {
-      if (clearFieldsConfirmTemplate.engineVersion === "v2") {
+      if (isCompiledEngine(clearFieldsConfirmTemplate.engineVersion)) {
         try {
           await formTemplateApi.clearAllRunFields(clearFieldsConfirmTemplate.id);
         } catch {

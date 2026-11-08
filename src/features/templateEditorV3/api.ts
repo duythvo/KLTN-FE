@@ -1,0 +1,64 @@
+import { apiClient } from "@/lib/axios";
+import type { ApiResponse } from "@/services/auth.types";
+
+/** Mirrors KLTN-BE TableClassifier.TableAnalysis. */
+export interface V3TableColumn {
+  gridStart: number;
+  gridSpan: number;
+  label: string;
+  key: string;
+}
+export interface V3TableAnalysis {
+  index: number;
+  tableKey: string;
+  dataTable: boolean;
+  borderSource: string | null;
+  rowCount: number;
+  gridColumns: number;
+  headerRows: number;
+  templateRow: number | null;
+  columns: V3TableColumn[];
+  scanned: boolean;
+  warnings: string[];
+}
+export interface V3ControlView {
+  tag: string;
+  kind: "SCALAR" | "OPTION" | "TABLE" | "COLUMN";
+  key: string | null;
+  option: string | null;
+  tableKey: string | null;
+  column: string | null;
+  alias: string | null;
+  controlType: string;
+  scope: string;
+  part: string;
+}
+export interface V3Analysis {
+  tables: V3TableAnalysis[];
+  controls: V3ControlView[];
+  problems: string[];
+}
+export interface V3ColumnSpec {
+  gridStart: number;
+  key: string;
+  label: string;
+}
+
+const asFile = (docx: Blob) =>
+  docx instanceof File ? docx : new File([docx], "template.docx", { type: docx.type || "application/octet-stream" });
+
+export const v3TemplateApi = {
+  analyze: async (docx: Blob) => {
+    const body = new FormData();
+    body.append("file", asFile(docx));
+    return (await apiClient.post<ApiResponse<V3Analysis>>("/api/form-templates/v3/analyze", body)).data.result;
+  },
+  /** Turns the prototype row of table `index` into a repeating row with one variable per column. */
+  applyTable: async (docx: Blob, index: number, tableKey: string, columns: V3ColumnSpec[]) => {
+    const body = new FormData();
+    body.append("file", asFile(docx));
+    body.append("spec", new Blob([JSON.stringify({ tableKey, columns })], { type: "application/json" }));
+    const res = await apiClient.post<Blob>(`/api/form-templates/v3/tables/${index}/apply`, body, { responseType: "blob" });
+    return res.data;
+  },
+};

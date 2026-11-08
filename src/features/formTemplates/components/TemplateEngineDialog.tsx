@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { isCompiledEngine } from "@/services/formTemplate.types";
 import { useQuery } from "@tanstack/react-query";
 import { formTemplateApi } from "../api";
 import { markerTemplateApi } from "../markerApi";
@@ -25,7 +26,7 @@ export function TemplateEngineDialog({ templateId, isOpen, onClose, kind, legacy
   const file = useQuery({
     queryKey: ["marker-preview", templateId, version?.id],
     queryFn: async () => (await markerTemplateApi.download(templateId, version!.id, "compiled")).data,
-    enabled: isOpen && kind === "preview" && template?.engineVersion === "v2" && !!version,
+    enabled: isOpen && kind === "preview" && isCompiledEngine(template?.engineVersion) && !!version,
   });
   if (!isOpen) return null;
   if (template?.engineVersion === "v1") return legacy;
@@ -34,7 +35,7 @@ export function TemplateEngineDialog({ templateId, isOpen, onClose, kind, legacy
       <DialogHeader><DialogTitle>{kind === "preview" ? "Xem trước" : "Điền biểu mẫu"}: {template?.name}</DialogTitle></DialogHeader>
       {(detail.isPending || kind === "preview" && file.isPending) && <p role="status">Đang tải template…</p>}
       {(detail.error || file.error) && <p role="alert">Không tải được template. Vui lòng đóng và mở lại.</p>}
-      {template?.engineVersion === "v2" && version && (kind === "form"
+      {isCompiledEngine(template?.engineVersion) && version && (kind === "form"
         ? <MarkerTemplateFormPage key={version.id} template={template} />
         : <MarkerDocxPreview file={file.data ?? null} />)}
     </DialogContent>
