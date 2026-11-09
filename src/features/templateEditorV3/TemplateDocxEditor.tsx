@@ -14,6 +14,7 @@ import { v3TemplateApi, type V3TableAnalysis } from "./api";
 import { badgeCss, cleanLabel, isChoiceType, isPictureType, reconcile, suggestField, tableField } from "./fields";
 import { ChoiceSweepCard, FieldEditor, FieldList, PanelFrame, TablePanel, type TableEdits } from "./VariablePanel";
 import { textPointAt } from "./hitTest";
+import { SUPERDOC_UI_VI, translateSuperdocUi } from "./superdocVi";
 import { useVariableDrag, type DragSource, type DropEvent } from "./useVariableDrag";
 import { suggestSource, typeForSource, type SmartType } from "./sources";
 
@@ -127,6 +128,8 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
   }, [refresh]);
 
   useEffect(() => () => window.clearTimeout(refreshTimer.current), []);
+  // SuperDoc's toolbar, dropdowns and right-click menu in Vietnamese
+  useEffect(() => (ready && docArea.current ? translateSuperdocUi(docArea.current) : undefined), [ready]);
 
   const unplaced = useMemo(() => reconcile(fields, placed).unplaced, [fields, placed]);
   const names = useMemo(() => new Set(fields.map((f) => f.name)), [fields]);
@@ -319,6 +322,7 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
     const own = current.filter((p) => (f?.type === "table" ? p.tableKey === name : p.key === name && p.kind !== "column"));
     for (const p of own.filter((p) => p.kind !== "column")) await adapter.current!.deleteVariable(p.id);
     setFields((prev) => prev.filter((x) => x.name !== name));
+    reserved.current.delete(name); // "Hoàn tác" right after a sweep: the name is free again
     if (selected === name) setSelected(null);
   }, `Đã xoá biến [${name}]`);
   useEffect(() => { actions.current = { deleteField, createFromSelection, addOptionFromSelection }; });
@@ -595,6 +599,7 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
             document={docFile}
             documentMode="editing"
             modules={SUPERDOC_MODULES}
+            ui={SUPERDOC_UI_VI}
             onReady={({ superdoc }) => {
               adapter.current = new SuperDocAdapter(superdoc as unknown as SuperDoc);
               if (import.meta.env.DEV) (window as unknown as { __kltnSuperdoc?: unknown }).__kltnSuperdoc = superdoc; // tests / debugging

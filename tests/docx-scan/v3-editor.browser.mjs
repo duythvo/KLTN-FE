@@ -127,6 +127,51 @@ try {
   await page.waitForTimeout(800);
   log("Thanh công cụ vừa khung (1366 px, không cuộn ngang) và ghim trên trang khi cuộn");
 
+  // SuperDoc's toolbar, its dropdowns and the right-click menu are in Vietnamese (no English left but names)
+  const english = new Set();
+  const KEEP = /^(Arial|Courier New|Times New Roman|Inch|cam|Ctrl\+.+|([IVXivx]+\.\s?)+|\d.*|.*\d+%|1(Center|ChapterTitle|Content|Formula)|Colorful List - Accent 11)$/;
+  const collectEnglish = async () => {
+    const found = await page.evaluate(() => {
+      const out = [];
+      for (const root of document.querySelectorAll(".superdoc-toolbar-container, .sd-toolbar-dropdown-menu, .sd-font-combobox__listbox, .v2-context-menu")) {
+        for (const e of [root, ...root.querySelectorAll("*")]) {
+          if (e.closest(".superdoc-page")) continue;
+          for (const a of ["title", "aria-label", "placeholder"]) { const v = e.getAttribute(a); if (v) out.push(v); }
+          for (const n of e.childNodes) if (n.nodeType === 3 && n.data.trim()) out.push(n.data.trim());
+        }
+      }
+      return out;
+    });
+    for (const t of found) if (/[A-Za-z]{3,}/.test(t) && !/[à-ỹđ]/i.test(t) && !KEEP.test(t)) english.add(t);
+  };
+  await collectEnglish();
+  const toolbarButtons = page.locator(".kltn-v3-editor .superdoc-toolbar-container [role=button]");
+  for (let i = 0; i < await toolbarButtons.count(); i++) {
+    if (!(await toolbarButtons.nth(i).isVisible())) continue;
+    await toolbarButtons.nth(i).click({ timeout: 1500 }).catch(() => {});
+    await page.waitForTimeout(150);
+    await collectEnglish();
+    await page.keyboard.press("Escape");
+  }
+  for (const text of ["Họ và tên", "Quê quán"]) {
+    const b = await boxOf(text);
+    await page.mouse.click(b.x + 10, b.y + b.height / 2, { button: "right" });
+    await page.locator(".v2-context-menu").first().waitFor();
+    await page.waitForTimeout(300);
+    await collectEnglish();
+    await page.keyboard.press("Escape");
+  }
+  assert.deepEqual([...english], [], "thanh công cụ và menu chuột phải còn chữ tiếng Anh");
+  // "/" (typed in dates) does not open a menu
+  const slashAt = await boxOf("Họ và tên");
+  await page.mouse.click(slashAt.x + 2, slashAt.y + slashAt.height / 2);
+  await page.keyboard.type("/");
+  await page.waitForTimeout(400);
+  assert.equal(await page.locator(".v2-context-menu").count(), 0, "gõ '/' không mở menu");
+  await page.keyboard.press("Backspace");
+  await page.waitForTimeout(400);
+  log("Thanh công cụ, menu thả xuống và menu chuột phải hiển thị tiếng Việt; gõ '/' không mở menu");
+
   // Drop targets: every painted line of the body and of text boxes accepts the caret (no "selection-target-unsupported")
   const rejected = await page.evaluate(async () => {
     const { textPointAt } = await import("/src/features/templateEditorV3/hitTest.ts");
@@ -222,7 +267,7 @@ try {
   await sweep("Đạo đức, lối sống");
   await page.locator('[data-sdt-tag^="kltn:dao_duc"]').first().waitFor();
   await idle();
-  await page.getByRole("button", { name: "Hoàn tác" }).last().click();
+  await page.locator("[data-sonner-toast]").getByRole("button", { name: "Hoàn tác" }).last().click();
   await idle();
   await page.waitForFunction(() => !document.querySelector('[data-sdt-tag^="kltn:dao_duc"]'));
   assert.ok(await lineWith("Đạo đức, lối sống").count(), "hoàn tác giữ nguyên chữ gốc");
