@@ -98,13 +98,17 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
   const [collapsed, setCollapsed] = useState(false);
   const refreshTimer = useRef<number | undefined>(undefined);
   const lastSnapshot = useRef("");
+  /** Bumped by every refresh and every editor change: a refresh overtaken by a newer one (or by a change) is dropped. */
+  const refreshSeq = useRef(0);
   const docArea = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(async () => {
     const a = adapter.current;
     if (!a) return;
+    const seq = ++refreshSeq.current;
     try {
       const [vars, imgs] = await Promise.all([a.listVariables(), a.listImages()]);
+      if (seq !== refreshSeq.current) return; // stale: the document changed while it was being read
       // typing refreshes after every pause: re-render the panel and badge styles only when the variables changed
       const snapshot = JSON.stringify([vars, imgs]);
       if (snapshot === lastSnapshot.current) return;
@@ -133,6 +137,9 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
   const run = async (label: string, action: () => Promise<void>, success?: string, opts: { refresh?: boolean } = {}) => {
     if (!adapter.current) return;
     setBusy(label);
+    // a background refresh must not land in the middle of this change (it would bring back what the change removes)
+    window.clearTimeout(refreshTimer.current);
+    refreshSeq.current++;
     try {
       await action();
       onDirty?.();
@@ -236,18 +243,29 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
   };
 
   const pendingSweep = useRef<(() => void) | null>(null);
+  const pressAt = useRef({ x: 0, y: 0 });
 
   const onDocumentPointerUp = (e: React.PointerEvent) => {
     const a = adapter.current;
     if (!a || dragGesture.current || e.button !== 0) return;
     const badge = (e.target as HTMLElement).closest<HTMLElement>('[data-sdt-tag^="kltn:"]');
     const create = e.ctrlKey || e.metaKey;
-    // The selection is read a moment after the release (SuperDoc finishes it first) — or at once when the next
-    // press comes sooner, before that press replaces the selection.
-    const read = async () => {
+    // The selection is read a moment after the release (SuperDoc finishes it first; when it is late — busy editor,
+    // slower browser — a sweep is read again for up to ~0.5 s) or at once when the next press comes sooner, before
+    // that press replaces the selection.
+    const press = pressAt.current; // replaced by the next press: retries stop there (the selection is no longer ours)
+    const swept = Math.hypot(e.clientX - press.x, e.clientY - press.y) > 3;
+    let tries = 0;
+    let timer = 0;
+    const read = async (final = false) => {
       window.clearTimeout(timer);
       pendingSweep.current = null;
       const sel = await a.getSelection().catch(() => null);
+      if (swept && !final && (!sel || sel.empty) && ++tries < 12 && pressAt.current === press) {
+        pendingSweep.current = () => void read(true);
+        timer = window.setTimeout(() => void read(), 40);
+        return;
+      }
       if (!sel || sel.empty) {
         // a click on a variable that cannot be dragged (table cell, row) still opens it on the right
         if (badge?.dataset.sdtTag) {
@@ -266,13 +284,13 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
       else enqueueSweep(() => actions.current.createFromSelection(text, target));
     };
     pendingSweep.current?.();
-    const timer = window.setTimeout(read, 30);
-    pendingSweep.current = read;
+    timer = window.setTimeout(() => void read(), 30);
+    pendingSweep.current = () => void read(true);
   };
 
   /** Same variable once more, right after the original: the user drags the copy where the value repeats. */
   const duplicateField = (name: string) => run("Đang nhân bản…", async () => {
-    const mine = placed.filter((p) => p.key === name && p.kind === "scalar");
+    const mine = (await adapter.current!.listVariables()).filter((p) => p.key === name && p.kind === "scalar");
     const original = mine.find((p) => !p.floating) ?? mine[0];
     if (!original) throw new Error("Biến chưa được đặt trong văn bản.");
     await adapter.current!.duplicateVariable(original.id);
@@ -296,7 +314,9 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
 
   const deleteField = (name: string) => run("Đang xoá biến…", async () => {
     const f = fields.find((x) => x.name === name);
-    const own = placed.filter((p) => (f?.type === "table" ? p.tableKey === name : p.key === name && p.kind !== "column"));
+    // read the document itself: `placed` may not list a variable created a moment ago yet (background refresh)
+    const current = await adapter.current!.listVariables();
+    const own = current.filter((p) => (f?.type === "table" ? p.tableKey === name : p.key === name && p.kind !== "column"));
     for (const p of own.filter((p) => p.kind !== "column")) await adapter.current!.deleteVariable(p.id);
     setFields((prev) => prev.filter((x) => x.name !== name));
     if (selected === name) setSelected(null);
@@ -569,7 +589,7 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
           </div>
         )}
         {busy && <div role="status" className="absolute right-3 top-14 z-20 rounded bg-slate-900/80 px-3 py-1 text-xs text-white">{busy}</div>}
-        <div ref={docArea} className="min-h-0 flex-1 overflow-auto" onPointerUp={onDocumentPointerUp} onPointerDownCapture={() => pendingSweep.current?.()}>
+        <div ref={docArea} className="min-h-0 flex-1 overflow-auto" onPointerUp={onDocumentPointerUp} onPointerDownCapture={(e) => { pendingSweep.current?.(); pressAt.current = { x: e.clientX, y: e.clientY }; }}>
           <SuperDocEditor
             key={docKey}
             document={docFile}

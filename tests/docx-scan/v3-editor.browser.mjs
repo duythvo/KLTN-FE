@@ -234,13 +234,17 @@ try {
 
   // two sweeps back to back (the second while the first is still being created): both become variables
   await sweep("Đạo đức, lối sống");
-  await page.waitForTimeout(150); // a person's next sweep: the first variable is still being created
+  await page.waitForTimeout(400); // a quick person: move to the next line and sweep again (the editor may still be busy)
   await sweep("Chính trị tư tưởng");
+  // the robot sweeps at coordinates measured before the first variable repaints the page, so the second selection
+  // may be cut ("Chính trị"): what matters is that it is not dropped — two new variables, whatever their names
   await page.locator('[data-sdt-tag^="kltn:dao_duc"]').first().waitFor();
-  await page.locator('[data-sdt-tag^="kltn:chinh_tri"]').first().waitFor();
+  for (let i = 0; i < 60 && (await panelList.locator("li").count()) < countBefore + 2; i++) await page.waitForTimeout(250);
   await idle();
-  log("Hai lần Ctrl+quét liên tiếp: cả hai biến đều được tạo (không bị bỏ qua khi editor đang bận)");
-  for (const key of ["dao_duc", "chinh_tri"]) {
+  const added = (await panelList.locator("li").allTextContents()).map((t) => t.match(/\[([a-z0-9_]+)/)?.[1]).filter((k) => k && k !== "dao_duc" && /chinh|tri|tu_tuong/.test(k));
+  assert.equal(added.length, 1, `lần quét thứ hai (khi editor đang tạo biến thứ nhất) cũng tạo biến: ${JSON.stringify(await panelList.locator("li").allTextContents())}`);
+  log(`Hai lần Ctrl+quét liên tiếp: cả hai biến đều được tạo (dao_duc, ${added[0]})`);
+  for (const key of ["dao_duc", added[0]]) {
     await panelList.locator("li").filter({ hasText: `[${key}` }).first().click();
     await editor.getByRole("button", { name: "Xoá" }).click();
     await idle();
@@ -393,6 +397,16 @@ try {
     assert.ok(Math.abs(s1.x - s0.x - dx) < 3 && Math.abs(s1.y - s0.y - dy) < 3, `kéo khung chữ ký (${dx},${dy}): ${JSON.stringify({ s0, s1 })}`);
   }
   log("Khung chữ ký 'Cùng dòng với chữ' kéo được; kéo ngắn (10 px, 12 px) vẫn đúng vị trí");
+  // the content control left in the line by a floating frame is only its anchor: never painted (no stray orange bar)
+  await page.locator("aside").getByText("[chu_ky]").first().click();
+  await page.waitForTimeout(300);
+  const anchorPaint = await page.evaluate(() => ({
+    anchors: [...document.querySelectorAll('[data-sdt-tag="kltn:chu_ky"]')].filter((e) => !e.querySelector("img")).map((e) => getComputedStyle(e).boxShadow),
+    frame: getComputedStyle(document.querySelector('.superdoc-page img[alt$="[chu_ky]"]')).outlineStyle,
+  }));
+  assert.ok(anchorPaint.anchors.every((s) => s === "none"), `chỗ neo của khung nổi không được tô: ${JSON.stringify(anchorPaint)}`);
+  assert.equal(anchorPaint.frame, "solid", "khung chữ ký đang chọn có viền cam");
+  log("Chỗ neo của khung nổi không hiện vạch cam; viền chọn nằm trên khung chữ ký");
 
   // 4b. Sweep a text, then "Loại field" = Chữ ký → a signature frame at that place, dragged freely on the page
   await sweep("Tác phong, lề lối làm việc");

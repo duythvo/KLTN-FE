@@ -118,8 +118,15 @@ export function badgeCss(fields: FieldSchema[], selected?: string | null): strin
   const rules = fields.map((f) => {
     const c = f.type === "table" ? COLORS.table : colorOf(f);
     const sel = f.type === "table" ? `[data-sdt-tag^="kltn:${f.name}."]` : `[data-sdt-tag="kltn:${f.name}"],.kltn-v3-editor [data-sdt-tag^="kltn:${f.name}:"]`;
-    const ring = f.name === selected ? `,0 0 0 2px #f59e0b` : "";
-    return `.kltn-v3-editor ${sel}{background:${c.bg};color:${c.fg};box-shadow:inset 0 0 0 1px ${c.border}${ring};}`;
+    const isSelected = f.name === selected;
+    const ring = isSelected ? `,0 0 0 2px #f59e0b` : "";
+    const rule = `.kltn-v3-editor ${sel}{background:${c.bg};color:${c.fg};box-shadow:inset 0 0 0 1px ${c.border}${ring};}`;
+    if (!isPictureType(f.type)) return rule;
+    // A floating frame is painted apart from its content control: the control left in the line is only the anchor
+    // (zero width) and must stay invisible, else its ring shows as a stray bar. The frame itself carries the ring.
+    const anchor = `.kltn-v3-editor [data-sdt-tag="kltn:${f.name}"]:not(:has(img)){background:transparent;box-shadow:none;}`;
+    const frame = isSelected ? `.kltn-v3-editor .superdoc-page img[alt$="[${f.name}]"]{outline:2px solid #f59e0b;outline-offset:1px;}` : "";
+    return [rule, anchor, frame].join("\n");
   });
   return [base, ...rules].join("\n");
 }
