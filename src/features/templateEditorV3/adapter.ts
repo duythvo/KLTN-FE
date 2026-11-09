@@ -9,6 +9,7 @@
  *   kltn:<tableKey>.<column> cell variable inside the prototype row
  */
 import type { V3WrapType } from "@/services/formTemplate.types";
+import type { DateMatch } from "./datePatterns";
 
 export const TAG_PREFIX = "kltn:";
 export const TABLE_TAG_PREFIX = "kltn:table:";
@@ -56,6 +57,14 @@ export interface PlacedImage {
 
 export type InsertMode = "after" | "replace" | "caret";
 
+/** A paragraph of the body with its plain text (offsets are the editor's text offsets). */
+export interface ParagraphText {
+  blockId: string;
+  text: string;
+  /** engine-specific story of the paragraph */
+  story?: unknown;
+}
+
 export interface DocxEditorAdapter {
   exportDocx(): Promise<Blob>;
   /**
@@ -67,6 +76,15 @@ export interface DocxEditorAdapter {
   insertVariable(input: { key: string; label: string; mode: InsertMode; controlType?: "text" | "date" | "richText"; selection?: unknown }): Promise<void>;
   /** Checkbox control placed right before the swept option label (radio/checkbox groups). */
   insertOption(input: { key: string; label: string; optionKey: string; optionLabel: string; selection?: unknown }): Promise<void>;
+  /** The paragraph a selection lies in, and the selection's offsets in it (null across paragraphs). */
+  paragraphOf(selection?: unknown): Promise<(ParagraphText & { from: number; to: number }) | null>;
+  /** Paragraphs that may hold a date / school-year blank ("ngày", "tháng", "năm", "20…"). */
+  dateParagraphs(): Promise<ParagraphText[]>;
+  /**
+   * Date blanks → one date control per part with the same tag (w:dateFormat dd / MM / yyyy);
+   * school year → one text control over the whole blank. Placed from the end so offsets stay valid.
+   */
+  insertDateVariable(input: { key: string; label: string; paragraph: ParagraphText; match: DateMatch }): Promise<void>;
   /** Copy of a placed variable (same tag) right after it, to be dragged where the value repeats. */
   duplicateVariable(id: string): Promise<void>;
   /** Signature / image frame: rich-text control holding a placeholder picture. */

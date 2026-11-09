@@ -7,7 +7,7 @@
  */
 import { useMemo, useState, type ReactNode } from "react";
 import {
-  Copy, Hand, List, LocateFixed, PanelRightClose, PanelRightOpen, Pencil, Search, Sparkles, SquareCheck, Table2, Trash2, X,
+  CalendarDays, Copy, Hand, List, LocateFixed, PanelRightClose, PanelRightOpen, Pencil, Search, Sparkles, SquareCheck, Table2, Trash2, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { FieldSchema, MarkerFieldType, V3TextWrap, V3WrapType } from "@/services/formTemplate.types";
@@ -108,6 +108,53 @@ export function ChoiceSweepCard({ groups, value, onChange, onClose }: {
           {groups.map((g) => <option key={g.name} value={g.name}>{g.label} [{g.name}] · {(g.options ?? []).length} lựa chọn</option>)}
         </select>
       </label>
+    </Card>
+  );
+}
+
+/** One date / school-year blank found in the document, offered for creation. */
+export interface DateCandidate {
+  id: string;
+  /** the line as written ("TP.HCM, ngày ..... tháng ... năm 2025") */
+  context: string;
+  kind: "date" | "academicYear";
+  /** a printed year ("năm 2025", "Năm học 2024-2025") that becomes a variable too */
+  written: boolean;
+}
+
+export function DateScanCard({ candidates, busy, onCreate, onClose }: {
+  candidates: DateCandidate[]; busy: boolean; onCreate: (ids: string[]) => void; onClose: () => void;
+}) {
+  const [checked, setChecked] = useState(() => new Set(candidates.map((c) => c.id)));
+  const toggle = (id: string) => setChecked((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  return (
+    <Card title="Ngày tháng / năm học trong văn bản" icon={<CalendarDays className="size-4 text-[#21409A]" />} tone="blue" onClose={onClose} data-date-scan>
+      {candidates.length === 0 ? (
+        <p className="text-xs text-slate-600">Không còn dòng “ngày … tháng … năm …” hay “năm học 20… - 20…” nào chưa thành biến.</p>
+      ) : (
+        <>
+          <p className="text-xs text-slate-600">
+            Mỗi dòng ngày thành <b>một biến ngày</b>: ô ngày, tháng, năm điền riêng nhưng người dùng chỉ chọn một ngày trên form.
+            Năm in sẵn (vd “năm 2025”) cũng được thay để mẫu dùng được các năm sau.
+          </p>
+          <ul className="max-h-56 space-y-1 overflow-auto">
+            {candidates.map((c) => (
+              <li key={c.id}>
+                <label className="flex cursor-pointer items-start gap-2 rounded px-1 py-1 text-xs hover:bg-slate-50">
+                  <input type="checkbox" className="mt-0.5" checked={checked.has(c.id)} onChange={() => toggle(c.id)} />
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium text-slate-800" title={c.context}>{c.context}</span>
+                    <span className="text-slate-500">{c.kind === "date" ? "Biến ngày" : "Biến năm học"}{c.written ? " · thay năm in sẵn" : ""}</span>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          <Button size="sm" className="w-full bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={busy || checked.size === 0} onClick={() => onCreate([...checked])}>
+            Tạo {checked.size} biến
+          </Button>
+        </>
+      )}
     </Card>
   );
 }

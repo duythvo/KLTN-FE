@@ -295,6 +295,32 @@ try {
     await idle();
   }
 
+  // dates: a sweep on a "ngày … tháng … năm …" line makes ONE date variable, one control per blank (dd / MM / yyyy),
+  // the printed year "2025" included; blanks touching the words get spaces ("ngày ....tháng" → "ngày 05 tháng")
+  await sweep("ngày ....tháng");
+  await page.waitForFunction(() => document.querySelectorAll('.superdoc-structured-content-inline[data-sdt-tag="kltn:ngay_ky"]').length === 3, null, { timeout: 20000 });
+  await idle();
+  assert.match(await visibleLine('[data-sdt-tag="kltn:ngay_ky"]'), /ngày \[ngày\] tháng \[tháng\] năm \[năm\]/);
+  assert.equal(await editor.getByLabel("Loại field").inputValue(), "smart:current_date", "biến ngày lấy mặc định ngày hiện tại");
+  log("Ctrl+quét dòng 'ngày ....tháng....năm 2025' → một biến [ngay_ky], 3 ô ngày/tháng/năm (thay cả năm in sẵn)");
+  // "Ngày tháng": the other date lines and the printed school year of the title, created at once
+  await page.locator("[data-scan-dates]").click();
+  await idle();
+  const dateCard = page.locator("[data-date-scan]");
+  await dateCard.waitFor();
+  const dateItems = await dateCard.locator("li").allTextContents();
+  assert.equal(dateItems.length, 3, `ngày tháng tìm thấy: ${JSON.stringify(dateItems)}`);
+  assert.ok(dateItems.some((t) => t.includes("Năm học 2024-2025") && t.includes("Biến năm học")), "năm học in sẵn trong tiêu đề");
+  await dateCard.getByRole("button", { name: "Tạo 3 biến" }).click();
+  await idle();
+  await page.waitForFunction(() => ["ngay_ky_2", "ngay_ky_3"].every((k) => document.querySelectorAll(`.superdoc-structured-content-inline[data-sdt-tag="kltn:${k}"]`).length === 3)
+    && document.querySelectorAll('.superdoc-structured-content-inline[data-sdt-tag="kltn:nam_hoc"]').length === 1, null, { timeout: 20000 });
+  assert.match(await visibleLine('[data-sdt-tag="kltn:ngay_ky_3"]'), /ngày \[ngày\] tháng \[tháng\]/); // "năm [năm]" wraps to the next line
+  // the badge wraps to the next painted line: check the paragraph text itself
+  const titleText = await page.evaluate(async () => JSON.stringify((await window.__kltnSuperdoc.getDocumentApi().getNodeById({ nodeId: "00000009", nodeType: "paragraph" })).node));
+  assert.ok(titleText.includes("Năm học [nam_hoc]"), `tiêu đề: ${titleText}`);
+  log("Nút 'Ngày tháng' → 2 dòng ngày ký khác + năm học in sẵn trong tiêu đề thành biến");
+
   // clicking a badge in the page opens it in the right-hand column
   await page.locator('[data-sdt-tag="kltn:chuc_vu_chuc_danh"]').first().click();
   await page.waitForFunction(() => document.querySelector('[data-field-editor] input[aria-label="Nhãn trên form"]')?.value === "Chức vụ, chức danh");
@@ -494,11 +520,13 @@ try {
   assert.equal(metadata.engineVersion, "v3");
   assert.equal(metadata.schemaVersion, 2);
   const names = metadata.fields.map((f) => f.name).sort();
-  assert.deepEqual(names, ["bang_2", "chu_ky", "chuc_vu_chuc_danh", "ho_va_ten", "tac_phong_le_loi"]);
+  assert.deepEqual(names, ["bang_2", "chu_ky", "chuc_vu_chuc_danh", "ho_va_ten", "nam_hoc", "ngay_ky", "ngay_ky_2", "ngay_ky_3", "tac_phong_le_loi"]);
+  assert.deepEqual(metadata.fields.filter((f) => f.name.startsWith("ngay_ky")).map((f) => [f.type, f.smartType]), [["date", "current_date"], ["date", "current_date"], ["date", "current_date"]]);
+  assert.equal(metadata.fields.find((f) => f.name === "nam_hoc").smartType, "academic_year");
   assert.equal(metadata.fields.find((f) => f.name === "tac_phong_le_loi").type, "signature");
   assert.deepEqual(metadata.fields.find((f) => f.name === "bang_2").columns.map((c) => c.name), ["stt", "ho_va_ten", "nam_sinh", "que_quan"]);
   assertOpensInWord(`${OUT}/compiled.docx`);
-  log("Lưu: metadata v3 với 5 biến, file mẫu mở được bằng MS Word");
+  log("Lưu: metadata v3 với 9 biến (có 3 biến ngày, 1 năm học), file mẫu mở được bằng MS Word");
 
   // 7. Reopen saved template
   await page.goto(base + "/templates/v3-test/visual-editor");

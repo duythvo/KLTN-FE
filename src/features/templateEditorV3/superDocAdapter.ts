@@ -1,6 +1,7 @@
 import type { SuperDoc } from "superdoc";
 import type { V3WrapType } from "@/services/formTemplate.types";
-import { parseTag, TAG_PREFIX, type DocxEditorAdapter, type InsertMode, type PlacedImage, type PlacedVariable, type VariableGeometry } from "./adapter";
+import { parseTag, TAG_PREFIX, type DocxEditorAdapter, type InsertMode, type ParagraphText, type PlacedImage, type PlacedVariable, type VariableGeometry } from "./adapter";
+import type { DateMatch } from "./datePatterns";
 
 type DocApi = NonNullable<ReturnType<SuperDoc["getDocumentApi"]>>;
 type CreateControlInput = Parameters<DocApi["create"]["contentControl"]>[0];
@@ -136,6 +137,58 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     const at = await this.caretTarget(mode, selection);
     const input = { kind: "inline", controlType, tag: TAG_PREFIX + key, alias: label, at, content: `[${key}]` } as CreateControlInput;
     ensure(await this.doc.create.contentControl(input), "Không tạo được biến");
+  }
+
+  private async paragraphText(blockId: string, story?: unknown): Promise<string> {
+    const result = await this.doc.getNodeById({ nodeId: blockId, nodeType: "paragraph", story } as Parameters<DocApi["getNodeById"]>[0]);
+    return nodeText(result.node);
+  }
+
+  async paragraphOf(selection?: unknown) {
+    const target = (selection as SelectionTarget | undefined) ?? await this.currentTarget(false);
+    if (!target || target.start.kind !== "text" || target.end.kind !== "text" || target.start.blockId !== target.end.blockId) return null;
+    try {
+      const text = await this.paragraphText(target.start.blockId, target.start.story);
+      return { blockId: target.start.blockId, story: target.start.story, text, from: target.start.offset, to: target.end.offset };
+    } catch {
+      return null;
+    }
+  }
+
+  async dateParagraphs(): Promise<ParagraphText[]> {
+    const found = await this.doc.find({ select: { type: "text", pattern: "ngày|tháng|năm|(19|20)[ \u00a0]*[.…_]|[.…_]{2,}[ \u00a0]*[-–]", mode: "regex", caseSensitive: false }, limit: 1000 } as Parameters<DocApi["find"]>[0]);
+    const ids = [...new Set((found.items ?? []).map((i) => (i.address as { nodeId?: string }).nodeId).filter((id): id is string => !!id))];
+    const out: ParagraphText[] = [];
+    for (const blockId of ids) {
+      try { out.push({ blockId, text: await this.paragraphText(blockId) }); } catch { /* not a paragraph */ }
+    }
+    return out;
+  }
+
+  async insertDateVariable({ key, label, paragraph, match }: { key: string; label: string; paragraph: ParagraphText; match: DateMatch }) {
+    const story = (paragraph.story as SelectionTarget["start"] extends { story?: infer S } ? S : never) ?? { kind: "story", storyType: "body" };
+    const range = (start: number, end: number) => ({
+      kind: "selection",
+      start: { kind: "text", blockId: paragraph.blockId, offset: start, story },
+      end: { kind: "text", blockId: paragraph.blockId, offset: end, story },
+    });
+    if (match.kind === "academicYear") {
+      ensure(await this.doc.create.contentControl({ kind: "inline", controlType: "text", tag: TAG_PREFIX + key, alias: label, at: range(match.slot.start, match.slot.end), content: `[${key}]` } as CreateControlInput), "Không tạo được biến năm học");
+      return;
+    }
+    const shown: Record<string, string> = { dd: "ngày", MM: "tháng", yyyy: "năm" };
+    const space = (at: number) => this.doc.insert({ target: range(at, at), value: " " } as Parameters<DocApi["insert"]>[0]);
+    for (const slot of [...match.slots].sort((a, b) => b.start - a.start)) {
+      // "ngày ....tháng" → "ngày 05 tháng": the blank touched the words, the value must not
+      let { start, end } = slot;
+      if (end < paragraph.text.length && !/\s/u.test(paragraph.text[end])) ensure(await space(end), "Không chèn được khoảng trắng");
+      if (start > 0 && !/\s/u.test(paragraph.text[start - 1])) { ensure(await space(start), "Không chèn được khoảng trắng"); start += 1; end += 1; }
+      const created = ensure(await this.doc.create.contentControl({
+        kind: "inline", controlType: "date", tag: TAG_PREFIX + key, alias: `${label} (${shown[slot.part]})`, at: range(start, end), content: `[${shown[slot.part]}]`,
+      } as CreateControlInput), `Không tạo được phần ${shown[slot.part]} của biến ngày`);
+      const target = (created as { contentControl: ControlTarget }).contentControl;
+      ensure(await this.doc.contentControls.date.setDisplayFormat({ target, format: slot.part }), "Không đặt được định dạng ngày");
+    }
   }
 
   async insertOption({ key, label, optionKey, optionLabel, selection }: { key: string; label: string; optionKey: string; optionLabel: string; selection?: unknown }) {

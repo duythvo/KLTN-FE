@@ -3,7 +3,7 @@ import { SuperDocEditor } from "@superdoc-dev/react";
 import "@superdoc-dev/react/style.css";
 import type { SuperDoc } from "superdoc";
 import { toast } from "sonner";
-import { CheckCircle2, ImageIcon, ListChecks, MousePointerClick, PenLine, SquareCheck, Table2, X } from "lucide-react";
+import { CalendarDays, CheckCircle2, ImageIcon, ListChecks, MousePointerClick, PenLine, SquareCheck, Table2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { apiClient } from "@/lib/axios";
 import type { FieldSchema, V3TextWrap } from "@/services/formTemplate.types";
@@ -12,7 +12,9 @@ import { parseTag, type DocxEditorAdapter, type InsertMode, type PlacedImage, ty
 import { SuperDocAdapter } from "./superDocAdapter";
 import { v3TemplateApi, type V3TableAnalysis } from "./api";
 import { badgeCss, cleanLabel, isChoiceType, isPictureType, reconcile, suggestField, tableField } from "./fields";
-import { ChoiceSweepCard, FieldEditor, FieldList, PanelFrame, TablePanel, type TableEdits } from "./VariablePanel";
+import { ChoiceSweepCard, DateScanCard, FieldEditor, FieldList, PanelFrame, TablePanel, type DateCandidate, type TableEdits } from "./VariablePanel";
+import { findDatePatterns, patternAt, suggestedDateName, type DateMatch } from "./datePatterns";
+import type { ParagraphText } from "./adapter";
 import { textPointAt } from "./hitTest";
 import { SUPERDOC_UI_VI, translateSuperdocUi } from "./superdocVi";
 import { useVariableDrag, type DragSource, type DropEvent } from "./useVariableDrag";
@@ -90,6 +92,8 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
   const [sweepMode, setSweepMode] = useState<SweepMode>("variable");
   /** option group the next swept ☐ goes into ("" = start a new group) */
   const [choiceGroup, setChoiceGroup] = useState("");
+  /** "Ngày tháng" scan: blanks found in the document, waiting for the user to pick */
+  const [dates, setDates] = useState<{ candidates: DateCandidate[]; found: Map<string, { paragraph: ParagraphText; match: DateMatch }> } | null>(null);
   const [tables, setTables] = useState<V3TableAnalysis[] | null>(null);
   const [tableEdits, setTableEdits] = useState<TableEdits>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -193,8 +197,59 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
   useEffect(() => { for (const n of reserved.current) if (names.has(n)) reserved.current.delete(n); }, [names]);
   const takenNames = () => new Set([...names, ...reserved.current]);
 
+  /**
+   * A date line ("ngày … tháng … năm …") or school-year blank becomes one variable placed on each blank:
+   * date parts share the tag (dd / MM / yyyy), the form asks for one date, prefilled with today.
+   */
+  const createDateVariable = async (paragraph: ParagraphText, match: DateMatch) => {
+    const { base, label } = suggestedDateName(match);
+    const name = uniqueName(base, takenNames());
+    reserved.current.add(name);
+    await adapter.current!.insertDateVariable({ key: name, label, paragraph, match });
+    upsertField(match.kind === "date"
+      ? { name, label, type: "date", required: false, confidence: 1, smartType: "current_date" }
+      : { name, label, type: "text", required: false, confidence: 1, smartType: "academic_year" });
+    return name;
+  };
+
+  const scanDates = () => run("Đang tìm ngày tháng…", async () => {
+    const found = new Map<string, { paragraph: ParagraphText; match: DateMatch }>();
+    for (const paragraph of await adapter.current!.dateParagraphs())
+      for (const match of findDatePatterns(paragraph.text)) found.set(`${paragraph.blockId}:${match.start}`, { paragraph, match });
+    const candidates: DateCandidate[] = [...found].map(([id, { paragraph, match }]) => ({
+      id, kind: match.kind, context: paragraph.text.trim().replace(/\s+/g, " "),
+      written: match.kind === "date" ? match.slots.some((s) => s.written) : match.written,
+    }));
+    setDates({ candidates, found });
+    setCollapsed(false);
+  });
+
+  const createDates = (ids: string[]) => run("Đang tạo biến ngày…", async () => {
+    const chosen = ids.map((id) => dates?.found.get(id)).filter((x): x is { paragraph: ParagraphText; match: DateMatch } => !!x);
+    // several blanks in one paragraph: from the last one, so the offsets of the others stay valid
+    chosen.sort((a, b) => (a.paragraph.blockId === b.paragraph.blockId ? b.match.start - a.match.start : 0));
+    const names: string[] = [];
+    for (const { paragraph, match } of chosen) names.push(await createDateVariable(paragraph, match));
+    setDates(null);
+    toast.success(`Đã tạo ${names.length} biến ngày tháng: ${names.map((n) => `[${n}]`).join(", ")}`);
+  }, undefined, { refresh: false });
+
   /** Sweep = variable created at once (text by default, data source guessed from the label), configured on the right. */
-  const createFromSelection = (text: string, selection?: unknown) => {
+  const createFromSelection = async (text: string, selection?: unknown) => {
+    // a sweep anywhere on a date / school-year line takes the whole line
+    const paragraph = await adapter.current?.paragraphOf(selection).catch(() => null);
+    const match = paragraph ? patternAt(paragraph.text, paragraph.from, paragraph.to) : null;
+    if (paragraph && match) {
+      return run("Đang tạo biến ngày…", async () => {
+        const name = await createDateVariable(paragraph, match);
+        setSelected(name);
+        setCollapsed(false);
+        toast.success(`Đã tạo biến [${name}] cho “${match.text.trim()}”`, {
+          description: match.kind === "date" ? "Ngày, tháng, năm điền riêng từng ô; form chỉ hỏi một ngày (mặc định: ngày hiện tại)" : "Điền năm học hiện tại, vd 2026-2027",
+          action: { label: "Hoàn tác", onClick: () => void actions.current.deleteField(name) },
+        });
+      }, undefined, { refresh: false });
+    }
     const leader = LEADER_ONLY.test(text);
     const taken = takenNames();
     const draft = leader ? { name: uniqueName("bien_moi", taken), label: "Biến mới", type: "text" as const, confidence: 1 } : suggestField(text, taken);
@@ -579,6 +634,7 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
             <Button size="sm" variant="outline" disabled={!ready || !!busy} onMouseDown={(e) => e.preventDefault()} onClick={() => insertPicture("signature")}><PenLine className="size-4 text-emerald-600" />Ô chữ ký</Button>
             <Button size="sm" variant="outline" disabled={!ready || !!busy} onMouseDown={(e) => e.preventDefault()} onClick={() => insertPicture("image")}><ImageIcon className="size-4 text-teal-600" />Ô ảnh</Button>
             <Button size="sm" variant="outline" disabled={!ready || !!busy} onClick={scanTables}><Table2 className="size-4 text-cyan-700" />Quét bảng</Button>
+            <Button size="sm" variant="outline" disabled={!ready || !!busy} onClick={scanDates} data-scan-dates><CalendarDays className="size-4 text-[#21409A]" />Ngày tháng</Button>
             <Button size="sm" variant="outline" disabled={!ready || !!busy} onClick={() => void check().then((r) => { setReport(r); setCollapsed(false); })}><ListChecks className="size-4" />Kiểm tra</Button>
             <Button size="sm" className="bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={!ready || !!busy || saving} onClick={save} data-save-template>
               <CheckCircle2 className="size-4" />{saving ? "Đang lưu…" : "Lưu mẫu"}
@@ -626,6 +682,10 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
 
         {sweepMode === "choice" && (
           <ChoiceSweepCard groups={fields.filter((f) => isChoiceType(f.type))} value={choiceGroup} onChange={setChoiceGroup} onClose={() => setSweepMode("variable")} />
+        )}
+
+        {dates && (
+          <DateScanCard key={dates.candidates.map((c) => c.id).join()} candidates={dates.candidates} busy={!!busy} onCreate={createDates} onClose={() => setDates(null)} />
         )}
 
         {tables && (
