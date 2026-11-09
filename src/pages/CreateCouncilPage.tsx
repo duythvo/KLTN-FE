@@ -1,6 +1,7 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
+import { format } from "date-fns";
 import {
   ArrowLeft,
   Shield,
@@ -12,6 +13,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
+  Calendar,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +21,8 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useAuth } from "@/context/AuthContext";
-import { useInnovationRounds } from "@/features/innovationRounds/hooks/useInnovationRounds";
+import { isAdmin, isUniversityAdmin } from "@/lib/roleUtils";
+import { useInnovationRounds, useInnovationRoundDetail } from "@/features/innovationRounds/hooks/useInnovationRounds";
 import { useUsers } from "@/features/users/hooks/useUsers";
 import { useAllDepartments } from "@/features/departments/hooks/useDepartments";
 import {
@@ -37,6 +40,8 @@ import { cn } from "@/lib/utils";
 interface CouncilFormValues {
   code?: string;
   name: string;
+  startDate?: string;
+  endDate?: string;
   finishAt?: string;
 }
 
@@ -75,11 +80,25 @@ export default function CreateCouncilPage() {
   const { departments: departmentsList = [], isLoading: isLoadingDepts } =
     useAllDepartments();
 
-  // Auto-select department if faculty user
+  // Chi tiết đợt sáng kiến đang chọn để lấy các giai đoạn (phases)
+  const { data: roundDetail, isLoading: isLoadingRoundDetail } =
+    useInnovationRoundDetail(selectedRoundId);
+
+  // Giai đoạn chấm điểm tương ứng với cấp hội đồng hiện tại
+  const scoringPhase = useMemo(() => {
+    return roundDetail?.innovationPhases?.find(
+      (p) => p.phaseType === "SCORING" && p.reviewCouncilLevel === level
+    );
+  }, [roundDetail, level]);
+
+  // Auto-select department chỉ với người dùng cấp khoa. Admin/QLKH thuộc phòng ban (VD: Phòng TC-HC)
+  // nên KHÔNG tự gán đơn vị của họ làm khoa của hội đồng — đó là nguyên nhân lỗi "phải thuộc cùng khoa".
   useEffect(() => {
     if (
       !selectedDepartmentId &&
       level === "KHOA" &&
+      !isAdmin(user) &&
+      !isUniversityAdmin(user) &&
       user?.departmentName &&
       departmentsList.length > 0
     ) {
@@ -97,6 +116,24 @@ export default function CreateCouncilPage() {
   const { mutate: createUniv, isPending: isUnivPending } = useCreateUniversityCouncil();
   const isPending = isDeptPending || isUnivPending;
 
+  const toInputDate = (d?: string | Date) => {
+    if (!d) return "";
+    try {
+      return new Date(d).toISOString().slice(0, 10);
+    } catch {
+      return "";
+    }
+  };
+
+  const formatDisplayDate = (d?: string | Date) => {
+    if (!d) return "";
+    try {
+      return format(new Date(d), "dd/MM/yyyy");
+    } catch {
+      return "";
+    }
+  };
+
   const {
     register,
     handleSubmit,
@@ -107,11 +144,40 @@ export default function CreateCouncilPage() {
     defaultValues: {
       name: "",
       code: "",
+      startDate: "",
+      endDate: "",
       finishAt: "",
     },
   });
 
   const councilName = watch("name");
+  const formStartDate = watch("startDate");
+  const formEndDate = watch("endDate");
+
+  // Tự động điền ngày theo giai đoạn chấm của cấp đang chọn (Khoa/Trường).
+  // Khi đổi cấp hoặc đổi đợt → giai đoạn chấm đổi → ghi đè lại ngày; trong cùng một giai đoạn thì
+  // chỉ điền khi ô đang trống để không mất ngày người dùng đã chỉnh tay.
+  const appliedPhaseKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    const phaseKey = scoringPhase
+      ? `${selectedRoundId}|${level}|${scoringPhase.startDate}|${scoringPhase.endDate}`
+      : null;
+    const phaseChanged = phaseKey !== appliedPhaseKeyRef.current;
+    appliedPhaseKeyRef.current = phaseKey;
+    if (!scoringPhase) {
+      if (phaseChanged) {
+        setValue("startDate", "");
+        setValue("endDate", "");
+      }
+      return;
+    }
+    if (phaseChanged || !formStartDate) {
+      setValue("startDate", toInputDate(scoringPhase.startDate));
+    }
+    if (phaseChanged || !formEndDate) {
+      setValue("endDate", toInputDate(scoringPhase.endDate));
+    }
+  }, [scoringPhase, selectedRoundId, level, formStartDate, formEndDate, setValue]);
 
   // Format Round options for SearchableSelect
   const roundOptions = useMemo(() => {
@@ -144,20 +210,51 @@ export default function CreateCouncilPage() {
     }));
   }, [departmentsList]);
 
-  // Format User options for SearchableSelect
+  // Tên khoa của hội đồng (HĐ cấp Khoa chỉ nhận thành viên cùng khoa — backend cũng kiểm tra)
+  const selectedDepartmentName = useMemo(
+    () => departmentsList.find((d) => d.id === selectedDepartmentId)?.departmentName,
+    [departmentsList, selectedDepartmentId]
+  );
+  const isOutsideCouncilDepartment = (u?: { departmentName?: string }) =>
+    level === "KHOA" &&
+    !!selectedDepartmentName &&
+    !!u?.departmentName &&
+    u.departmentName !== selectedDepartmentName;
+
+  // User options: mọi user active (không cần role hội đồng), loại Admin hệ thống;
+  // HĐ cấp Khoa → chỉ hiện người thuộc khoa đã chọn.
   const userOptions = useMemo(() => {
-    return (users || []).map((u) => {
-      const details = [u.personalId, u.email, u.departmentName]
-        .filter(Boolean)
-        .join(" • ");
-      return {
-        value: u.id,
-        label: u.fullName || u.email || u.personalId || "Chưa đặt tên",
-        sublabel: details || undefined,
-        badge: u.departmentName || undefined,
-      };
-    });
-  }, [users]);
+    return (users || [])
+      .filter((u) => u.isActive !== false)
+      .filter((u) => !isOutsideCouncilDepartment(u))
+      .filter(
+        (u) =>
+          !u.roles?.some(
+            (r) => r.name === "ADMIN" || r.name === "QUAN_TRI_VIEN_HE_THONG"
+          )
+      )
+      .map((u) => {
+        const details = [u.personalId, u.email, u.departmentName]
+          .filter(Boolean)
+          .join(" • ");
+        return {
+          value: u.id,
+          label: u.fullName || u.email || u.personalId || "Chưa đặt tên",
+          sublabel: details || undefined,
+          badge: u.departmentName || undefined,
+        };
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [users, level, selectedDepartmentName]);
+
+  // Đổi khoa → bỏ chọn những người không còn thuộc khoa của hội đồng
+  useEffect(() => {
+    const outside = (id: string) => isOutsideCouncilDepartment(users.find((u) => u.id === id));
+    if (chairUserId && outside(chairUserId)) setChairUserId("");
+    if (secretaryUserId && outside(secretaryUserId)) setSecretaryUserId("");
+    setMemberUserIds((prev) => (prev.some((id) => id && outside(id)) ? prev.map((id) => (id && outside(id) ? "" : id)) : prev));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [level, selectedDepartmentName]);
 
   // Dynamic Members Helpers
   const addMemberRow = () => {
@@ -252,6 +349,45 @@ export default function CreateCouncilPage() {
       return;
     }
 
+    // Kiểm tra tính hợp lệ của thời gian làm việc so với giai đoạn chấm điểm
+    if (data.startDate && data.endDate && data.startDate > data.endDate) {
+      toast.error("Ngày bắt đầu không được sau ngày kết thúc làm việc");
+      return;
+    }
+
+    if (scoringPhase?.startDate && data.startDate) {
+      const phaseStartStr = toInputDate(scoringPhase.startDate);
+      if (data.startDate < phaseStartStr) {
+        toast.error(
+          `Ngày bắt đầu (${formatDisplayDate(data.startDate)}) không được trước giai đoạn chấm của đợt (${formatDisplayDate(scoringPhase.startDate)})`
+        );
+        return;
+      }
+    }
+
+    if (scoringPhase?.endDate && data.endDate) {
+      const phaseEndStr = toInputDate(scoringPhase.endDate);
+      if (data.endDate > phaseEndStr) {
+        toast.error(
+          `Ngày kết thúc (${formatDisplayDate(data.endDate)}) không được vượt quá giai đoạn chấm của đợt (${formatDisplayDate(scoringPhase.endDate)})`
+        );
+        return;
+      }
+    }
+
+    // HĐ cấp Khoa: báo rõ ai không cùng khoa thay vì để backend trả lỗi chung
+    const outsiders = [chairUserId, secretaryUserId, ...validMemberIds]
+      .map((id) => users.find((u) => u.id === id))
+      .filter((u) => isOutsideCouncilDepartment(u));
+    if (outsiders.length > 0) {
+      toast.error(
+        `Hội đồng ${selectedDepartmentName} chỉ nhận thành viên cùng khoa. Không hợp lệ: ${outsiders
+          .map((u) => `${u!.fullName} (${u!.departmentName})`)
+          .join(", ")}`
+      );
+      return;
+    }
+
     // Check for duplicate users in council
     const allSelectedIds = [chairUserId, secretaryUserId, ...validMemberIds];
     const uniqueIds = new Set(allSelectedIds);
@@ -266,12 +402,21 @@ export default function CreateCouncilPage() {
       ...validMemberIds.map((uId) => ({ userId: uId, role: "UY_VIEN" as const })),
     ];
 
+    const finalStartDate = data.startDate
+      ? new Date(`${data.startDate}T00:00:00.000Z`).toISOString()
+      : scoringPhase?.startDate;
+    const finalEndDate = data.endDate
+      ? new Date(`${data.endDate}T23:59:59.999Z`).toISOString()
+      : data.finishAt
+      ? new Date(`${data.finishAt}T23:59:59.999Z`).toISOString()
+      : scoringPhase?.endDate;
+
     const body: CouncilCreateRequest = {
       code: data.code?.trim() || undefined,
       name: data.name.trim(),
-      finishAt: data.finishAt
-        ? new Date(`${data.finishAt}T23:59:59.999Z`).toISOString()
-        : undefined,
+      startDate: finalStartDate,
+      endDate: finalEndDate,
+      finishAt: finalEndDate,
       level,
       reviewCouncilLevel: level,
       departmentId: level === "KHOA" ? selectedDepartmentId : undefined,
@@ -464,30 +609,85 @@ export default function CreateCouncilPage() {
                   )}
                 </div>
 
-                {/* Mã hội đồng & Hạn thẩm định */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Thông tin giai đoạn chấm của đợt */}
+                {scoringPhase ? (
+                  <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-3.5 flex items-start gap-3">
+                    <div className="p-1.5 rounded-lg bg-blue-100 text-[#21409A] shrink-0 mt-0.5">
+                      <Calendar className="h-4 w-4" />
+                    </div>
+                    <div className="space-y-0.5">
+                      <p className="text-xs font-bold text-[#21409A]">
+                        Giai đoạn chấm điểm {level === "KHOA" ? "Cấp Khoa" : "Cấp Trường"} của đợt:
+                      </p>
+                      <p className="text-xs text-slate-700">
+                        Từ ngày <strong className="text-slate-900">{formatDisplayDate(scoringPhase.startDate)}</strong> đến ngày{" "}
+                        <strong className="text-slate-900">{formatDisplayDate(scoringPhase.endDate)}</strong>
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Thời gian làm việc của hội đồng phải nằm trong khung thời gian giai đoạn này.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  selectedRoundId && !isLoadingRoundDetail && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 flex items-center gap-2 text-xs text-amber-800">
+                      <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
+                      <span>Đợt sáng kiến này chưa có cấu hình giai đoạn chấm cho cấp {level === "KHOA" ? "Khoa" : "Trường"}.</span>
+                    </div>
+                  )
+                )}
+
+                {/* Mã hội đồng, Ngày bắt đầu & Ngày kết thúc */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="space-y-1.5">
                     <Label htmlFor="council-code" className="text-xs font-semibold text-slate-700">
                       Mã hội đồng (tùy chọn)
                     </Label>
                     <Input
                       id="council-code"
-                      placeholder="Hệ thống tự sinh nếu để trống"
+                      placeholder="Tự sinh nếu để trống"
                       {...register("code")}
                       className="h-9 text-xs"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="finishAt" className="text-xs font-semibold text-slate-700">
-                      Hạn hoàn thành thẩm định
+                    <Label htmlFor="council-startDate" className="text-xs font-semibold text-slate-700">
+                      Ngày bắt đầu làm việc
                     </Label>
                     <Input
-                      id="finishAt"
+                      id="council-startDate"
                       type="date"
-                      {...register("finishAt")}
+                      min={scoringPhase?.startDate ? toInputDate(scoringPhase.startDate) : undefined}
+                      max={scoringPhase?.endDate ? toInputDate(scoringPhase.endDate) : undefined}
+                      {...register("startDate")}
                       className="h-9 text-xs"
                     />
+                    <p className="text-[10px] text-slate-500">
+                      {scoringPhase?.startDate ? `Từ: ${formatDisplayDate(scoringPhase.startDate)}` : "Mặc định từ ngày mở chấm"}
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="council-endDate" className="text-xs font-semibold text-slate-700">
+                      Ngày kết thúc làm việc <span className="text-red-500">*</span>
+                    </Label>
+                    <Input
+                      id="council-endDate"
+                      type="date"
+                      min={formStartDate || (scoringPhase?.startDate ? toInputDate(scoringPhase.startDate) : undefined)}
+                      max={scoringPhase?.endDate ? toInputDate(scoringPhase.endDate) : undefined}
+                      {...register("endDate", {
+                        required: "Vui lòng chọn ngày kết thúc làm việc của hội đồng",
+                      })}
+                      className="h-9 text-xs"
+                    />
+                    <p className="text-[10px] text-slate-500">
+                      {scoringPhase?.endDate ? `Đến: ${formatDisplayDate(scoringPhase.endDate)}` : "Hạn nộp kết quả"}
+                    </p>
+                    {errors.endDate && (
+                      <p className="text-xs text-red-500">{errors.endDate.message}</p>
+                    )}
                   </div>
                 </div>
               </CardContent>
@@ -691,6 +891,19 @@ export default function CreateCouncilPage() {
                     )}
                   </div>
                 </div>
+
+                {/* Working Dates Summary */}
+                {(formStartDate || formEndDate) && (
+                  <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-3 space-y-1 text-xs">
+                    <span className="text-[11px] text-[#21409A] font-semibold flex items-center gap-1">
+                      <Calendar className="h-3.5 w-3.5" /> Thời gian làm việc:
+                    </span>
+                    <span className="font-semibold text-slate-900 block text-xs">
+                      {formStartDate ? formatDisplayDate(formStartDate) : "Từ đầu đợt"} –{" "}
+                      {formEndDate ? formatDisplayDate(formEndDate) : "Chưa chọn"}
+                    </span>
+                  </div>
+                )}
 
                 {/* Personnel Breakdown */}
                 <div className="space-y-2 text-xs">

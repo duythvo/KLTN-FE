@@ -23,6 +23,22 @@ const phaseLabels: Record<PhaseType, string> = {
   SUBMISSION: "Nộp hồ sơ", SCORING: "Chấm điểm", ANNOUNCEMENT: "Công bố",
 };
 
+/** Tên mặc định theo loại + cấp hội đồng (giai đoạn chấm điểm tách rõ Khoa / Trường). */
+export function defaultPhaseName(type: PhaseType, level?: ReviewCouncilLevel): string {
+  if (type === "SUBMISSION") return "Tiếp nhận hồ sơ sáng kiến";
+  if (type === "ANNOUNCEMENT") return "Công bố kết quả";
+  return level === "TRUONG" ? "Chấm điểm sáng kiến cấp Trường" : "Chấm điểm sáng kiến cấp Khoa";
+}
+
+const AUTO_NAMES = new Set([
+  "Chấm điểm sáng kiến", // tên mặc định cũ
+  ...(["SUBMISSION", "SCORING", "ANNOUNCEMENT"] as const).flatMap(t =>
+    (["KHOA", "TRUONG"] as const).map(l => defaultPhaseName(t, l))),
+]);
+
+/** Tên rỗng hoặc vẫn là tên tự sinh → được phép tự đổi theo loại/cấp; tên người dùng tự gõ thì giữ nguyên. */
+export const isAutoPhaseName = (name: string) => !name.trim() || AUTO_NAMES.has(name.trim());
+
 interface Props {
   phases: PhaseItemState[];
   selectedIndex: number;
@@ -40,7 +56,16 @@ export function RoundPhaseEditor({ phases, selectedIndex, startDate, endDate, er
   const nextStart = phases[selectedIndex + 1]?.startDate;
   const minStart = [startDate, previousEnd ? format(addDays(new Date(previousEnd), 1), "yyyy-MM-dd") : ""].sort().at(-1) || undefined;
   const maxEnd = [endDate, nextStart ? format(addDays(new Date(nextStart), -1), "yyyy-MM-dd") : ""].filter(Boolean).sort()[0];
-  const update = (values: Partial<PhaseItemState>) => onChange(phases.map((p, i) => i === selectedIndex ? { ...p, ...values } : p));
+  const update = (values: Partial<PhaseItemState>) => onChange(phases.map((p, i) => {
+    if (i !== selectedIndex) return p;
+    const next = { ...p, ...values };
+    // Đổi loại / cấp hội đồng mà tên còn là tên tự sinh → đổi tên theo, tránh "Công bố kết quả" mang loại Chấm điểm
+    const typeOrLevelChanged = values.phaseType !== undefined || values.reviewCouncilLevel !== undefined;
+    if (typeOrLevelChanged && values.name === undefined && isAutoPhaseName(p.name)) {
+      next.name = defaultPhaseName(next.phaseType, next.reviewCouncilLevel);
+    }
+    return next;
+  }));
   return (
     <div className="space-y-5">
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(240px,1fr)_minmax(0,2fr)]">

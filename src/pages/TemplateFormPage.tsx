@@ -1,4 +1,5 @@
 import {lazy,Suspense} from "react";
+import {isCompiledEngine} from "@/services/formTemplate.types";
 import {useParams,useSearchParams} from "react-router-dom";
 import {useQuery} from "@tanstack/react-query";
 import {formTemplateApi} from "@/features/formTemplates/api";
@@ -14,5 +15,5 @@ export default function TemplateFormPage(){
   if(query.isPending)return <p role="status">Đang mở biểu mẫu…</p>;
   if(query.isError)return <p role="alert">Không mở được biểu mẫu. <button onClick={()=>void query.refetch()}>Thử lại</button></p>;
   const template=saved.data?{...query.data,version:saved.data.version}:query.data;
-  return template.engineVersion==="v2"?<MarkerTemplateFormPage key={`${template.version?.id}.${documentId??"draft"}`} template={template} savedValues={saved.data?.values}/>:<Suspense fallback={<p>Đang mở biểu mẫu cũ…</p>}><LegacyForm/></Suspense>;
+  return isCompiledEngine(template.engineVersion)?<MarkerTemplateFormPage key={`${template.version?.id}.${documentId??"draft"}`} template={template} savedValues={saved.data?.values}/>:<Suspense fallback={<p>Đang mở biểu mẫu cũ…</p>}><LegacyForm/></Suspense>;
 }

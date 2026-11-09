@@ -12,10 +12,10 @@ export default function CouncilScoringPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Chấm điểm & Nhận xét Sáng kiến
+              Hội đồng của tôi
             </h1>
-            <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 border border-amber-200">
-              Thành viên Hội đồng
+            <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-[#21409A] border border-blue-200">
+              Chấm điểm & Thẩm định
             </span>
           </div>
           <p className="mt-1 text-sm text-slate-500">
