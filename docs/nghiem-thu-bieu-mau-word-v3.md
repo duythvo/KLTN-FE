@@ -14,7 +14,7 @@ Bộ test đi qua trang đăng nhập thật, menu thật và KLTN-BE thật (Sp
 ```bash
 # Yêu cầu: Docker đang chạy MinIO + Redis (docker compose của KLTN-BE), KLTN-BE đã mvn compile
 npm run acceptance:v3:up      # Postgres tạm (docker, cổng 55432) + KLTN-BE cổng 8099
-npm run acceptance:v3         # 12 bước NT-01…NT-12 → tests/acceptance/out/report.md + ảnh + file .docx
+npm run acceptance:v3         # 13 bước NT-01…NT-12 (có NT-07b) → tests/acceptance/out/report.md + ảnh + file .docx
 npm run acceptance:v3:down    # dừng KLTN-BE nghiệm thu, xoá Postgres tạm
 ```
 
@@ -32,6 +32,7 @@ Môi trường nghiệm thu **không đụng DB dùng chung** (Neon):
 | `npm run test:v3:form` | Form điền: tự điền từ hồ sơ, dữ liệu mẫu, xem trước Word, tạo và tải Word (dùng SdtFillService thật) |
 | `npm run test:v3:workspace` | Trang v3: danh sách, lọc, xoá, kích hoạt, nâng cấp mau01 v2 → v3 (bộ chuyển thật), điền thử, tạo mới |
 | `npx vitest run tests/docx-scan/v3-sources.test.ts` | Nguồn dữ liệu "Trường thông minh" (năm học, ngày, hồ sơ) |
+| `npx vitest run tests/docx-scan/v3-dates.test.ts` | Nhận diện dòng "ngày … tháng … năm …", "tháng … năm …", năm học (trống hoặc in sẵn) |
 | KLTN-BE `mvnw test -Dtest='OoxmlRepairTest,MarkerToSdtMigratorTest,MarkerTemplate*Test,Sdt*Test,FloatingFieldTransformerTest,DocxFill*Test'` | 83 test: validator, fill, bảng, ô nổi, nâng cấp 12 mẫu v2 thật, sửa file Word lỗi, lưu trữ (H2) |
 
 Các bộ test browser dùng Chrome của Playwright, hoặc Edge của máy khi đặt `BROWSER_CHANNEL=msedge`.
@@ -71,6 +72,17 @@ Các bộ test browser dùng Chrome của Playwright, hoặc Edge của máy khi
 | 6 | Thanh công cụ quá dài, phải cuộn | Thanh của SuperDoc rộng 1205 px trong khung 952 px và cuộn theo trang | Thanh tự co theo khung (nút thừa vào menu ⋮) và **ghim trên trang** khi cuộn | Test editor ở 1366×768 |
 | 7 | Tối ưu tốc độ | Mỗi lần gõ phím, editor đọc lại danh sách biến và vẽ lại cả cột phải | Chỉ vẽ lại khi danh sách biến thật sự đổi; tạo biến không chờ đọc lại danh sách | Test editor |
 
+### 2.1c. Đợt listtask 09/11/2026 (mục 1–4; mục 5 phiếu chấm điểm tạm hoãn)
+
+| # | Yêu cầu | Cách làm | Kiểm chứng |
+|---|---|---|---|
+| 3 | Thanh công cụ, menu chuột phải bằng tiếng Việt | Dịch qua `ui.toolbar.strings` (đủ mọi khoá) và `contextMenu.menuProvider`; phần SuperDoc vẽ cứng (aria-label, tuỳ chọn trong menu thả xuống, tên màu, tên kiểu đoạn Word) dịch theo từ điển, không bao giờ đụng nội dung trang. Ẩn nút không dùng (theo dõi thay đổi, AI, chế độ tài liệu, hình mờ, mục lục) và mục menu đánh dấu trang / tham chiếu chéo / chú thích. Gõ "/" không mở menu | Test editor: thu mọi nhãn, tooltip, mục menu của thanh công cụ, menu thả xuống và menu chuột phải; còn chữ tiếng Anh (ngoài tên phông, phím tắt) là test hỏng |
+| 2 | Icon cho "Bố cục với chữ" | Nút hình minh hoạ (vạch xám là dòng chữ, khối xanh là khung) cho Cùng dòng / Bao quanh / Bao sát / Trên và dưới / Trước chữ / Sau chữ, kèm một câu giải thích; dùng được bằng phím mũi tên | Test editor (khung chữ ký, ô nổi) |
+| 1 | Quét thông minh "ngày … tháng … năm …", "20…. - 20….." | Ctrl+quét bất kỳ chỗ nào trên dòng ngày → **một biến ngày**, mỗi chỗ trống một ô (`dd`/`MM`/`yyyy`, cùng mã biến), kể cả năm in sẵn "2025"; tự thêm khoảng trắng khi dấu chấm dính chữ. Form chỉ hỏi **một ngày**, mặc định ngày hiện tại. Năm học (kể cả "Năm học 2024-2025" in sẵn) → biến năm học, mặc định năm học hiện tại. Nút **Ngày tháng** liệt kê mọi dòng còn lại để tạo một lần | Vitest (các biến thể dấu chấm, `…`, `___`, chữ hoa); test editor (3 dòng ngày ký + năm học của file mẫu); KLTN-BE điền ra "ngày 08 tháng 11 năm 2026" ở cả 3 dòng |
+| 4 | Upload/lưu chậm; cache, Redis, virtual thread, bất đồng bộ | KLTN-BE: upload hai file **song song** (virtual thread) **trước** khi mở transaction; transaction ngắn chỉ ghi metadata; lỗi DB thì xoá file vừa tải, không bao giờ có bản ghi trỏ tới file thiếu. Lưu lại biểu mẫu đã mở **không gửi lại file gốc** (gửi SHA-256; server kiểm tra trùng khớp phiên bản trước, dưới khoá dòng). File phiên bản có **ETag** + `Cache-Control: immutable` → mở lại không tải lại (304). Header **Server-Timing** và log cho từng chặng. Bật `spring.threads.virtual.enabled`, tắt `show-sql`, Redis xoá theo tiền tố bằng `SCAN`. FE: sau khi lưu chỉ đánh dấu dữ liệu cũ, không tải lại hàng loạt | JUnit (dùng lại file gốc; hash sai bị từ chối trước khi upload; DB lỗi không để file mồ côi; ETag); NT-07b |
+
+Đo trên môi trường nghiệm thu (Postgres + MinIO cùng máy), header `Server-Timing` của lần lưu lại: `read 8, validate 8, precheck 4, storage 26, db 18, total 64 ms`. Với DB Neon (Singapore), phần `db` và `precheck` cộng thêm khoảng 30–60 ms mỗi lượt đi về; xem số thật trong DevTools → Network → chọn request `marker-versions` → Timing.
+
 ### 2.2. Tốc độ (file mẫu 36 KB, Edge, máy phát triển)
 
 | Thao tác | Dev trước | Dev sau | Production sau |
@@ -93,6 +105,7 @@ Chi tiết từng bước nghiệm thu tự động:
 | NT-05 | Chèn ô chữ ký | Khung chữ ký nổi có bao chữ | Đạt |
 | NT-06 | Lưu | KLTN-BE đối chiếu biến ↔ content control 1-1, lưu vào MinIO/Postgres; **quay về danh sách đã tải lại**; file mẫu mở được bằng MS Word | Đạt |
 | NT-07 | Mở lại | Biến còn nguyên trong file Word, không có biến "chưa đặt" | Đạt |
+| NT-07b | Lưu lại | Không gửi lại file gốc (phiên bản mới dùng đúng file gốc cũ); có `Server-Timing`; tải file phiên bản kèm ETag → 304 | Đạt |
 | NT-08 | Kích hoạt từ danh sách | Vòng đời biểu mẫu Nháp → Đang dùng | Đạt |
 | NT-09 | Điền thử | Họ tên tự điền từ hồ sơ; xem trước bản Word; tạo và tải .docx; file xuất không còn content control hay placeholder; **MS Word mở được** | Đạt |
 | NT-10 | Nâng cấp mẫu v2 → v3 | Chạy thử: 13 marker → biến Word, 3 trường giữ cấu hình; mở editor; "Kiểm tra" không lỗi; bản v2 còn trong lịch sử | Đạt |
@@ -127,6 +140,11 @@ Chi tiết từng bước nghiệm thu tự động:
 - [ ] Bôi đen không giữ Ctrl: in đậm/sửa chữ bình thường, không tạo biến
 - [ ] Ctrl + quét nhanh nhiều nhãn liên tiếp: biến nào cũng được tạo
 - [ ] Màn hình laptop (1366 px): thanh công cụ không tràn, cuộn trang vẫn thấy thanh công cụ
+- [ ] Thanh công cụ, tooltip, các menu thả xuống và menu chuột phải đều tiếng Việt; gõ "05/03/2026" không bật menu
+- [ ] "Bố cục với chữ" hiện bằng hình; rê chuột/đọc câu giải thích hiểu được từng kiểu
+- [ ] Ctrl + quét một chỗ trên dòng "…, ngày ..... tháng ... năm 2025" → cả dòng thành một biến ngày (3 ô); điền form chọn một ngày → Word ra "ngày 05 tháng 03 năm 2026"
+- [ ] Nút "Ngày tháng" liệt kê các dòng ngày ký / năm học còn lại; bỏ tích dòng không muốn rồi tạo
+- [ ] Mở lại một biểu mẫu, sửa rồi lưu: nhanh hơn lần đầu (không tải lại file gốc); DevTools → Network → `marker-versions` → Timing hiện các chặng `storage`, `db`
 
 **Cột cấu hình bên phải.**
 
