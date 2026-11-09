@@ -7,7 +7,7 @@
  */
 import { useMemo, useState, type ReactNode } from "react";
 import {
-  Crosshair, Hand, List, LocateFixed, PanelRightClose, PanelRightOpen, Pencil, Search, Sparkles, SquareCheck, Table2, Trash2, X,
+  Copy, Hand, List, LocateFixed, PanelRightClose, PanelRightOpen, Pencil, Search, Sparkles, SquareCheck, Table2, Trash2, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { FieldSchema, MarkerFieldType, V3TextWrap, V3WrapType } from "@/services/formTemplate.types";
@@ -100,7 +100,7 @@ export function ChoiceSweepCard({ groups, value, onChange, onClose }: {
 }) {
   return (
     <Card title="Quét để thêm ô lựa chọn ☐" icon={<SquareCheck className="size-4 text-violet-600" />} tone="amber" onClose={onClose} data-choice-sweep>
-      <p className="text-xs text-slate-600">Quét chữ của từng lựa chọn (ví dụ “Nam”, “Nữ”): mỗi lần quét thêm một ô ☐ ngay trước chữ đó.</p>
+      <p className="text-xs text-slate-600">Giữ Ctrl và quét chữ của từng lựa chọn (ví dụ “Nam”, “Nữ”): mỗi lần quét thêm một ô ☐ ngay trước chữ đó.</p>
       <label className={label}>Thêm vào nhóm
         <select aria-label="Nhóm lựa chọn" className={input} value={value} onChange={(e) => onChange(e.target.value)}>
           <option value="">+ Tạo nhóm mới ở lần quét tiếp theo</option>
@@ -113,10 +113,10 @@ export function ChoiceSweepCard({ groups, value, onChange, onClose }: {
 
 // ==================================================================== 2. edit the selected variable
 
-export function FieldEditor({ field, image, occurrences, textWrap, busy, onChange, onRename, onDelete, onPlaceAgain, onReveal, onWrap, onResize, onTextLayout, onClose }: {
+export function FieldEditor({ field, image, occurrences, textWrap, busy, onChange, onRename, onDelete, onDuplicate, onReveal, onWrap, onResize, onTextLayout, onClose }: {
   field: FieldSchema; image?: PlacedImage; occurrences: PlacedVariable[]; textWrap: V3TextWrap; busy: boolean;
   onChange: (patch: Partial<FieldSchema>) => void; onRename: (name: string) => void; onDelete: () => void;
-  onPlaceAgain: () => void; onReveal: (id: string) => void; onWrap: (imageId: string, wrap: V3WrapType) => void;
+  onDuplicate: () => void; onReveal: (id: string) => void; onWrap: (imageId: string, wrap: V3WrapType) => void;
   onResize: (imageId: string, widthPt: number, heightPt: number) => void; onTextLayout: (wrap: V3TextWrap, widthPt?: number) => void; onClose: () => void;
 }) {
   const [name, setName] = useState(field.name);
@@ -250,7 +250,8 @@ export function FieldEditor({ field, image, occurrences, textWrap, busy, onChang
       )}
       <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
         {textLike && (
-          <Button size="sm" variant="outline" disabled={busy} onMouseDown={(e) => e.preventDefault()} onClick={onPlaceAgain}><Crosshair className="size-4" />Đặt thêm vị trí</Button>
+          <Button size="sm" variant="outline" disabled={busy || occurrences.length === 0} onMouseDown={(e) => e.preventDefault()} onClick={onDuplicate}
+            title="Thêm một bản của biến này ngay cạnh nó, rồi kéo tới chỗ khác: khi điền form, mọi bản nhận cùng giá trị"><Copy className="size-4" />Nhân bản</Button>
         )}
         <Button size="sm" variant="outline" className="ml-auto text-rose-700" disabled={busy} onClick={onDelete}><Trash2 className="size-4" />Xoá</Button>
       </div>
@@ -303,7 +304,7 @@ export function FieldList({ fields, placed, selected, onSelect, onDelete }: {
       </div>
       {!fields.length && (
         <p className="rounded-lg border border-dashed border-slate-300 p-3 text-xs text-slate-500">
-          Quét chuột lên một đoạn chữ trong văn bản (ví dụ "Họ và tên") để tạo biến đầu tiên. Dùng thanh công cụ để chèn ô chữ ký, ô ảnh hoặc quét bảng.
+          Giữ Ctrl và quét chuột lên một đoạn chữ trong văn bản (ví dụ "Họ và tên") để tạo biến đầu tiên. Bôi đen không giữ Ctrl là sửa chữ bình thường. Dùng thanh công cụ để chèn ô chữ ký, ô ảnh hoặc quét bảng.
         </p>
       )}
       <ul aria-label="Danh sách biến" className="space-y-1.5">

@@ -41,6 +41,8 @@ export interface VariableGeometry {
 export interface EditorSelection {
   text: string;
   empty: boolean;
+  /** Engine-specific snapshot of the selection: a queued sweep inserts where the user swept, not at the live caret. */
+  target?: unknown;
 }
 
 export interface PlacedImage {
@@ -62,9 +64,11 @@ export interface DocxEditorAdapter {
    */
   replaceDocument(file: File): Promise<boolean>;
   getSelection(): Promise<EditorSelection | null>;
-  insertVariable(input: { key: string; label: string; mode: InsertMode; controlType?: "text" | "date" | "richText" }): Promise<void>;
+  insertVariable(input: { key: string; label: string; mode: InsertMode; controlType?: "text" | "date" | "richText"; selection?: unknown }): Promise<void>;
   /** Checkbox control placed right before the swept option label (radio/checkbox groups). */
-  insertOption(input: { key: string; label: string; optionKey: string; optionLabel: string }): Promise<void>;
+  insertOption(input: { key: string; label: string; optionKey: string; optionLabel: string; selection?: unknown }): Promise<void>;
+  /** Copy of a placed variable (same tag) right after it, to be dragged where the value repeats. */
+  duplicateVariable(id: string): Promise<void>;
   /** Signature / image frame: rich-text control holding a placeholder picture. */
   insertPictureVariable(input: { key: string; label: string; widthPt: number; heightPt: number; floating: boolean; wrap: V3WrapType }): Promise<void>;
   listVariables(): Promise<PlacedVariable[]>;
@@ -87,6 +91,8 @@ export interface DocxEditorAdapter {
   imageOffset(imageId: string): Promise<{ horizontal: number; top: number }>;
   /** Moves a floating picture: offset only (an alignment plus an offset is a file Word cannot open). */
   setImageOffset(imageId: string, horizontal: number, top: number): Promise<void>;
+  /** Inline picture → floating at its anchor paragraph (offset 0), so it can be dragged anywhere. */
+  floatImage(imageId: string): Promise<void>;
 }
 
 /** Parses a kltn tag. Returns null for foreign content controls (they are left untouched). */

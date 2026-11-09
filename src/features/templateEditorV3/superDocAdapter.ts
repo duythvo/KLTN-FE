@@ -95,7 +95,7 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     const sel = await this.doc.selection.current({ includeText: true });
     this.captured = sel.selectionTarget ?? null;
     const text = (sel.text ?? "").trim();
-    return { text, empty: !text };
+    return { text, empty: !text, target: sel.selectionTarget ?? undefined };
   }
 
   /**
@@ -110,9 +110,9 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     return this.captured ?? (await this.doc.selection.current({})).selectionTarget ?? null;
   }
 
-  private async caretTarget(mode: InsertMode) {
-    // "caret" inserts come from toolbar/inspector buttons → live caret; sweep inserts → snapshot.
-    const target = await this.currentTarget(mode === "caret");
+  private async caretTarget(mode: InsertMode, selection?: unknown) {
+    // "caret" inserts come from toolbar/inspector buttons → live caret; sweep inserts → the swept selection.
+    const target = (selection as SelectionTarget | undefined) ?? await this.currentTarget(mode === "caret");
     if (!target) throw new Error("Hãy đặt con trỏ hoặc quét chọn một đoạn văn bản trong tài liệu.");
     if (mode === "replace") return target;
     if (mode === "after" && target.end.kind === "text") {
@@ -132,15 +132,15 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     return { ...target, start: point, end: point };
   }
 
-  async insertVariable({ key, label, mode, controlType = "text" }: { key: string; label: string; mode: InsertMode; controlType?: "text" | "date" | "richText" }) {
-    const at = await this.caretTarget(mode);
+  async insertVariable({ key, label, mode, controlType = "text", selection }: { key: string; label: string; mode: InsertMode; controlType?: "text" | "date" | "richText"; selection?: unknown }) {
+    const at = await this.caretTarget(mode, selection);
     const input = { kind: "inline", controlType, tag: TAG_PREFIX + key, alias: label, at, content: `[${key}]` } as CreateControlInput;
     ensure(await this.doc.create.contentControl(input), "Không tạo được biến");
   }
 
-  async insertOption({ key, label, optionKey, optionLabel }: { key: string; label: string; optionKey: string; optionLabel: string }) {
+  async insertOption({ key, label, optionKey, optionLabel, selection }: { key: string; label: string; optionKey: string; optionLabel: string; selection?: unknown }) {
     // The option text already exists in the form ("☐ Nam"): put the checkbox right before the swept label.
-    const swept = await this.currentTarget(false);
+    const swept = (selection as SelectionTarget | undefined) ?? await this.currentTarget(false);
     if (!swept) throw new Error("Hãy quét chọn chữ của lựa chọn.");
     const at = { ...swept, end: swept.start };
     const input = { kind: "inline", controlType: "checkbox", tag: `${TAG_PREFIX}${key}:${optionKey}`, alias: `${label}: ${optionLabel}`, at, content: "☐" } as CreateControlInput;
@@ -195,6 +195,13 @@ export class SuperDocAdapter implements DocxEditorAdapter {
 
   async deleteVariable(id: string) {
     ensure(await this.doc.contentControls.delete({ target: await this.targetOf(id) }), "Không xoá được biến");
+  }
+
+  async duplicateVariable(id: string) {
+    const target = await this.targetOf(id);
+    ensure(await this.doc.contentControls.copy({ target, destination: target }), "Không nhân bản được biến");
+    // a space between the original and its copy, so the two badges read as two variables (best effort)
+    try { await this.doc.contentControls.insertAfter({ target, content: " " }); } catch { /* badges stay side by side */ }
   }
 
   async renameVariable(id: string, tag: string, alias: string) {
@@ -287,6 +294,11 @@ export class SuperDocAdapter implements DocxEditorAdapter {
       hRelativeFrom: anchor?.hRelativeFrom ?? "column", vRelativeFrom: anchor?.vRelativeFrom ?? "paragraph",
       marginOffset: { horizontal: Math.round(horizontal), top: Math.round(top) },
     } }), "Không di chuyển được khung ảnh");
+  }
+
+  async floatImage(imageId: string) {
+    ensure(await this.doc.images.convertToFloating({ imageId }), "Không chuyển được sang ảnh nổi");
+    await this.doc.images.setPosition({ imageId, position: { hRelativeFrom: "column", vRelativeFrom: "paragraph", marginOffset: { horizontal: 0, top: 0 } } });
   }
 
   async moveImageToCaret(imageId: string) {

@@ -110,6 +110,23 @@ try {
   await page.waitForTimeout(1500);
   log("SuperDoc đã hiển thị tài liệu");
 
+  // the formatting toolbar fits the editor width and stays above the pages while scrolling
+  const toolbarState = async () => page.evaluate(() => {
+    const tb = document.querySelector(".kltn-v3-editor .superdoc-toolbar-container");
+    const area = tb.closest(".overflow-auto");
+    const t = tb.getBoundingClientRect(), a = area.getBoundingClientRect();
+    return { visible: t.top >= a.top - 1 && t.bottom <= a.bottom, fits: tb.scrollWidth <= tb.clientWidth + 1 && area.scrollWidth <= area.clientWidth + 1 };
+  });
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.waitForTimeout(800);
+  await page.evaluate(() => { document.querySelector(".kltn-v3-editor .superdoc-toolbar-container").closest(".overflow-auto").scrollTop = 900; });
+  await page.waitForTimeout(300);
+  assert.deepEqual(await toolbarState(), { visible: true, fits: true }, "thanh công cụ gọn trong khung và luôn hiện khi cuộn (màn hình 1366)");
+  await page.evaluate(() => { document.querySelector(".kltn-v3-editor .superdoc-toolbar-container").closest(".overflow-auto").scrollTop = 0; });
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.waitForTimeout(800);
+  log("Thanh công cụ vừa khung (1366 px, không cuộn ngang) và ghim trên trang khi cuộn");
+
   // Drop targets: every painted line of the body and of text boxes accepts the caret (no "selection-target-unsupported")
   const rejected = await page.evaluate(async () => {
     const { textPointAt } = await import("/src/features/templateEditorV3/hitTest.ts");
@@ -154,7 +171,7 @@ try {
   log("Quét bảng: bang_2 với 4 cột");
 
   // 2. Sweep "Họ và tên" → the variable is created at once (no confirmation), configured on the right
-  const sweep = async (text, chars = text.length) => {
+  const sweep = async (text, chars = text.length, { ctrl = true } = {}) => {
     const box = await page.evaluate(({ text, chars }) => {
       const runs = [...document.querySelectorAll(".superdoc-text-run")].filter((e) => !e.closest("[data-sdt-tag]"));
       const el = runs.find((e) => e.textContent.includes(text));
@@ -165,10 +182,12 @@ try {
       const r = range.getBoundingClientRect();
       return { x: r.left, y: r.top + r.height / 2, w: r.width };
     }, { text, chars });
+    if (ctrl) await page.keyboard.down("Control");
     await page.mouse.move(box.x + 1, box.y);
     await page.mouse.down();
     await page.mouse.move(box.x + box.w - 1, box.y, { steps: 10 });
     await page.mouse.up();
+    if (ctrl) await page.keyboard.up("Control");
   };
   /** Waits until the editor finished the change it is applying ("Đang …" status). */
   const idle = async () => {
@@ -207,19 +226,71 @@ try {
   await idle();
   await page.waitForFunction(() => !document.querySelector('[data-sdt-tag^="kltn:dao_duc"]'));
   assert.ok(await lineWith("Đạo đức, lối sống").count(), "hoàn tác giữ nguyên chữ gốc");
-  await page.getByRole("radio", { name: /Tắt/ }).click();
   const countBefore = await panelList.locator("li").count();
-  await sweep("Chính trị tư tưởng");
+  await sweep("Chính trị tư tưởng", undefined, { ctrl: false });
   await page.waitForTimeout(1200);
-  assert.equal(await panelList.locator("li").count(), countBefore, "chế độ 'Tắt' chỉ chọn chữ, không tạo biến");
-  await page.getByRole("radio", { name: /Tạo biến/ }).click();
-  log("Hoàn tác biến vừa tạo; chế độ quét 'Tắt' để sửa chữ không tạo biến");
+  assert.equal(await panelList.locator("li").count(), countBefore, "bôi đen không giữ Ctrl chỉ chọn chữ để sửa, không tạo biến");
+  log("Hoàn tác biến vừa tạo; bôi đen không giữ Ctrl là sửa chữ, không tạo biến");
+
+  // two sweeps back to back (the second while the first is still being created): both become variables
+  await sweep("Đạo đức, lối sống");
+  await page.waitForTimeout(150); // a person's next sweep: the first variable is still being created
+  await sweep("Chính trị tư tưởng");
+  await page.locator('[data-sdt-tag^="kltn:dao_duc"]').first().waitFor();
+  await page.locator('[data-sdt-tag^="kltn:chinh_tri"]').first().waitFor();
+  await idle();
+  log("Hai lần Ctrl+quét liên tiếp: cả hai biến đều được tạo (không bị bỏ qua khi editor đang bận)");
+  for (const key of ["dao_duc", "chinh_tri"]) {
+    await panelList.locator("li").filter({ hasText: `[${key}` }).first().click();
+    await editor.getByRole("button", { name: "Xoá" }).click();
+    await idle();
+  }
 
   // clicking a badge in the page opens it in the right-hand column
   await page.locator('[data-sdt-tag="kltn:chuc_vu_chuc_danh"]').first().click();
   await page.waitForFunction(() => document.querySelector('[data-field-editor] input[aria-label="Nhãn trên form"]')?.value === "Chức vụ, chức danh");
   assert.equal(await editor.getByLabel("Loại field").inputValue(), "text");
   log("Bấm vào badge trong trang → cột phải mở 'Chỉnh sửa biến'");
+
+  // "Nhân bản": the same variable once more right after it, ready to be dragged elsewhere
+  await page.locator("aside").getByText("[ho_va_ten]").first().click();
+  await editor.getByRole("button", { name: "Nhân bản" }).click();
+  await idle();
+  await page.waitForFunction(() => document.querySelectorAll('.superdoc-structured-content-inline[data-sdt-tag="kltn:ho_va_ten"]').length === 2);
+  assert.ok((await visibleLine('[data-sdt-tag="kltn:ho_va_ten"]')).includes("[ho_va_ten] [ho_va_ten]"), "bản sao nằm ngay cạnh biến gốc");
+  assert.equal(await page.locator("[data-field-editor]").getByText("Vị trí trong văn bản (2)").count(), 1);
+  // drag the copy to "Đơn vị công tác:" — the loupe shows the page under the pointer while dragging
+  const copy = page.locator('.superdoc-structured-content-inline[data-sdt-tag="kltn:ho_va_ten"]').nth(1);
+  const cb = await copy.boundingBox();
+  const unitAt = await page.evaluate(() => {
+    const el = [...document.querySelectorAll(".superdoc-text-run")].find((e) => !e.closest("[data-sdt-tag]") && e.textContent.includes("Đơn vị công tác:"));
+    const at = el.firstChild.data.indexOf("Đơn vị công tác:") + "Đơn vị công tác:".length;
+    const r = document.createRange(); r.setStart(el.firstChild, at - 1); r.setEnd(el.firstChild, at);
+    const b = r.getBoundingClientRect(); return { x: b.right - 1, y: b.top + b.height / 2 };
+  });
+  await page.mouse.move(cb.x + cb.width / 2, cb.y + cb.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(unitAt.x, unitAt.y, { steps: 12 });
+  const loupe = await page.evaluate(() => {
+    const l = document.querySelector("[data-variable-drag-loupe]");
+    return l && { shown: getComputedStyle(l).display !== "none", page: !!l.querySelector(".superdoc-page"), text: l.textContent.includes("Đơn vị công tác") };
+  });
+  assert.deepEqual(loupe, { shown: true, page: true, text: true }, "kính lúp hiện vùng trang dưới con trỏ khi kéo");
+  await page.mouse.up();
+  await idle();
+  await page.waitForTimeout(600);
+  assert.equal(await page.locator("[data-variable-drag-loupe]").count(), 0, "kính lúp biến mất khi thả");
+  const unitLine = await page.evaluate(() => [...document.querySelectorAll(".superdoc-line")].find((l) => l.textContent.includes("Đơn vị công tác"))?.textContent ?? "");
+  assert.ok(unitLine.includes("[ho_va_ten]"), `bản sao kéo sang dòng 'Đơn vị công tác': ${unitLine}`);
+  log("Nhân bản [ho_va_ten] → bản sao cạnh biến gốc, kéo sang dòng khác (có kính lúp khi kéo)");
+  // remove the copy again so the rest of the scenario is unchanged
+  await page.evaluate(async () => {
+    const api = window.__kltnSuperdoc.getDocumentApi();
+    const items = (await api.contentControls.list()).items.filter((c) => c.properties.tag === "kltn:ho_va_ten");
+    await api.contentControls.delete({ target: items[items.length - 1].target });
+  });
+  await idle();
+  await page.waitForTimeout(600);
 
   // 3. Drag [chuc_vu_chuc_danh] onto the "Đơn vị công tác:" line
   const chucVu = page.locator('.superdoc-structured-content-inline[data-sdt-tag="kltn:chuc_vu_chuc_danh"]').first();
@@ -303,6 +374,25 @@ try {
   await editor.getByLabel("Bố cục với chữ").selectOption("TopAndBottom");
   await idle();
   log("Chèn ô chữ ký nổi, đổi wrap TopAndBottom");
+
+  // a frame "Cùng dòng với chữ" is dragged too (it becomes free), and short drags land exactly
+  await editor.getByLabel("Bố cục với chữ").selectOption("Inline");
+  await idle();
+  const sigFrame = page.locator('.superdoc-page img[alt="Chữ ký [chu_ky]"]');
+  for (const [dx, dy] of [[60, 25], [10, 0], [0, -12], [-25, 8]]) {
+    await sigFrame.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(200);
+    const s0 = await sigFrame.boundingBox();
+    await page.mouse.move(s0.x + s0.width / 2, s0.y + s0.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(s0.x + s0.width / 2 + dx, s0.y + s0.height / 2 + dy, { steps: 6 });
+    await page.mouse.up();
+    await idle();
+    await page.waitForTimeout(300);
+    const s1 = await sigFrame.boundingBox();
+    assert.ok(Math.abs(s1.x - s0.x - dx) < 3 && Math.abs(s1.y - s0.y - dy) < 3, `kéo khung chữ ký (${dx},${dy}): ${JSON.stringify({ s0, s1 })}`);
+  }
+  log("Khung chữ ký 'Cùng dòng với chữ' kéo được; kéo ngắn (10 px, 12 px) vẫn đúng vị trí");
 
   // 4b. Sweep a text, then "Loại field" = Chữ ký → a signature frame at that place, dragged freely on the page
   await sweep("Tác phong, lề lối làm việc");

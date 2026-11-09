@@ -76,7 +76,7 @@ export default function TemplateV3WorkspacePage() {
         <div>
           <h1 className="flex items-center gap-2 text-xl font-semibold text-slate-900"><FileText className="size-5 text-[#21409A]" />Biểu mẫu Word v3</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-600">
-            Soạn biểu mẫu trực tiếp trên file Word: quét chữ để tạo biến, quét bảng, chèn ô chữ ký. File xuất ra giữ nguyên bố cục gốc.
+            Soạn biểu mẫu trực tiếp trên file Word: Ctrl + quét chữ để tạo biến, quét bảng, chèn ô chữ ký. File xuất ra giữ nguyên bố cục gốc.
             Biểu mẫu cũ (v1/v2) nâng cấp ở thẻ “Cần nâng cấp”.
           </p>
         </div>
@@ -208,7 +208,7 @@ function CreateDialog({ initial, rounds, onClose, onStart }: {
       <DialogContent className="sm:max-w-xl" data-create-dialog>
         <DialogHeader>
           <DialogTitle>Tạo biểu mẫu Word v3</DialogTitle>
-          <DialogDescription>Tải file Word gốc lên. Bước sau bạn quét chữ để tạo biến ngay trên trang Word.</DialogDescription>
+          <DialogDescription>Tải file Word gốc lên. Bước sau bạn giữ Ctrl và quét chữ để tạo biến ngay trên trang Word.</DialogDescription>
         </DialogHeader>
         <label className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed p-6 text-center ${file ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-blue-200 bg-blue-50/40 text-[#21409A]"}`}
           onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files[0]); }}>

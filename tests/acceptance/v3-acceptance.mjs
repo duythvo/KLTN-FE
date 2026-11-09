@@ -109,7 +109,7 @@ try {
     note(`cột: ${cols.map((t) => t.split(".")[1]).join(", ")}`);
   });
 
-  await step("NT-04", "Quét chữ tạo biến, gợi ý nguồn dữ liệu, cấu hình ở cột phải", "Quét là tạo biến ngay cạnh dòng chữ + cấu hình cột phải", async (note) => {
+  await step("NT-04", "Ctrl + quét chữ tạo biến, gợi ý nguồn dữ liệu, cấu hình ở cột phải", "Ctrl + quét là tạo biến ngay cạnh dòng chữ + cấu hình cột phải", async (note) => {
     const box = await page.evaluate((text) => {
       const runs = [...document.querySelectorAll(".superdoc-text-run")].filter((e) => !e.closest("[data-sdt-tag]"));
       const el = runs.find((e) => e.textContent.startsWith(text));
@@ -119,10 +119,12 @@ try {
       const r = range.getBoundingClientRect();
       return { x: r.left, y: r.top + r.height / 2, w: r.width };
     }, "Họ và tên");
+    await page.keyboard.down("Control"); // Ctrl + sweep creates a variable; a plain selection is text editing
     await page.mouse.move(box.x + 1, box.y);
     await page.mouse.down();
     await page.mouse.move(box.x + box.w - 1, box.y, { steps: 10 });
     await page.mouse.up();
+    await page.keyboard.up("Control");
     // created at once, no confirmation; configured in the right-hand column
     await page.locator('[data-sdt-tag="kltn:ho_va_ten"]').first().waitFor();
     const editorCard = page.locator("[data-field-editor]");

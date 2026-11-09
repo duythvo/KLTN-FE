@@ -28,7 +28,7 @@ Môi trường nghiệm thu **không đụng DB dùng chung** (Neon):
 
 | Lệnh | Nội dung |
 |---|---|
-| `npm run test:v3:editor` | Editor: quét bảng; quét chữ tạo biến ngay, nhận nguồn dữ liệu; hoàn tác; chế độ quét "Tắt"; bấm badge; kéo thả badge sang dòng khác; Alt+thả thành ô nổi đúng chỗ; ô nổi kéo tự do; chữ ký; đổi kiểu sang Chữ ký rồi kéo khung; Enter/gõ chữ; lưu; mở lại |
+| `npm run test:v3:editor` | Editor: quét bảng; thanh công cụ gọn và ghim khi cuộn (1366 px); Ctrl+quét chữ tạo biến ngay, nhận nguồn dữ liệu; hoàn tác; bôi đen không Ctrl không tạo biến; hai lần quét liên tiếp đều tạo biến; bấm badge; Nhân bản rồi kéo bản sao (có kính lúp); kéo thả badge sang dòng khác; Alt+thả thành ô nổi đúng chỗ; ô nổi kéo tự do; chữ ký; kéo khung chữ ký "Cùng dòng với chữ" và kéo ngắn 10–25 px đúng vị trí; đổi kiểu sang Chữ ký rồi kéo khung; Enter/gõ chữ; lưu; mở lại |
 | `npm run test:v3:form` | Form điền: tự điền từ hồ sơ, dữ liệu mẫu, xem trước Word, tạo và tải Word (dùng SdtFillService thật) |
 | `npm run test:v3:workspace` | Trang v3: danh sách, lọc, xoá, kích hoạt, nâng cấp mau01 v2 → v3 (bộ chuyển thật), điền thử, tạo mới |
 | `npx vitest run tests/docx-scan/v3-sources.test.ts` | Nguồn dữ liệu "Trường thông minh" (năm học, ngày, hồ sơ) |
@@ -59,6 +59,18 @@ Các bộ test browser dùng Chrome của Playwright, hoặc Edge của máy khi
 | 2 | Chọn kiểu Chữ ký phải đặt con trỏ rồi bấm nút | — | "Loại field" có nhóm *Chữ ký / Ảnh*: chọn là biến đổi ngay thành khung chữ ký tại chỗ; **kéo khung để đặt vị trí** (editor tự xử lý kéo vì SuperDoc không kéo được ảnh nằm trong content control) | Test editor (kéo đúng +120/+40 px) |
 | 3 | Tải file và thao tác chậm | Chạy dev: Vite biến đổi worker 23 MB của SuperDoc thành khoảng 100 MB. Mỗi lần quét bảng hay tạo ô nổi đều dựng lại cả editor | Dev phục vụ worker nguyên bản. Nạp lại bằng `replaceFile` trong editor đang chạy. Tải trước code editor. Hiện "Đang mở file Word…" | Bảng đo dưới đây |
 
+### 2.1b. Đợt sửa lỗi 09/11/2026
+
+| # | Người dùng báo | Nguyên nhân tìm được | Cách sửa | Kiểm chứng |
+|---|---|---|---|---|
+| 1 | Kéo khung chữ ký đoạn ngắn không tới chỗ mong muốn | Khung ở bố cục "Cùng dòng với chữ" không kéo được (editor bỏ qua lặng lẽ). Khung nổi kéo đúng trong mọi phép đo | Kéo khung "Cùng dòng" thì chuyển thành khung nổi rồi đặt đúng chỗ thả. Sau khi đặt, editor đo lại vị trí đã vẽ và chỉnh tới khi khớp (sai số < 1,5 px). Tự cuộn khi kéo sát mép trên/dưới | Test editor: kéo (60,25), (10,0), (0,−12), (−25,8) đều đúng ±3 px |
+| 2 | Quét chữ lúc được lúc không, phải chờ | Quét trong lúc editor đang tạo biến trước đó (~0,3–0,7 giây) bị bỏ qua không báo | Các lần quét xếp hàng, mỗi lần giữ vùng chọn của chính nó. Tạo biến không còn chờ đọc lại toàn bộ danh sách biến | Test editor: hai lần quét liên tiếp tạo đủ hai biến |
+| 3 | Muốn bôi đen để sửa chữ mà không tạo biến | — | **Ctrl (⌘ trên Mac) + quét chữ** mới tạo biến hoặc ô ☐. Bôi đen thường là sửa chữ. Bỏ công tắc "Tắt" | Test editor, NT-04 |
+| 4 | Một biến cần xuất hiện nhiều chỗ | — | Nút **Nhân bản** ở cột phải: thêm bản sao ngay cạnh biến gốc (cùng mã biến), kéo bản sao tới chỗ cần. Khi điền form, mọi bản nhận cùng giá trị. Thay cho nút "Đặt thêm vị trí" | Test editor |
+| 5 | Con trỏ che chỗ thả khi kéo biến | — | **Kính lúp** phía trên con trỏ khi kéo: phóng to 2× vùng trang dưới con trỏ, có vạch cam chỗ thả | Test editor |
+| 6 | Thanh công cụ quá dài, phải cuộn | Thanh của SuperDoc rộng 1205 px trong khung 952 px và cuộn theo trang | Thanh tự co theo khung (nút thừa vào menu ⋮) và **ghim trên trang** khi cuộn | Test editor ở 1366×768 |
+| 7 | Tối ưu tốc độ | Mỗi lần gõ phím, editor đọc lại danh sách biến và vẽ lại cả cột phải | Chỉ vẽ lại khi danh sách biến thật sự đổi; tạo biến không chờ đọc lại danh sách | Test editor |
+
 ### 2.2. Tốc độ (file mẫu 36 KB, Edge, máy phát triển)
 
 | Thao tác | Dev trước | Dev sau | Production sau |
@@ -77,7 +89,7 @@ Chi tiết từng bước nghiệm thu tự động:
 | NT-01 | Đăng nhập, mở menu "Biểu mẫu Word v3" | Trang v3 riêng có trong menu | Đạt |
 | NT-02 | Tạo biểu mẫu mới từ file Word | Tải .docx, mở trình soạn thảo Word | Đạt |
 | NT-03 | Quét bảng | Chỉ bảng có viền ngoài đủ; header lá làm cột (`stt, ho_va_ten, nam_sinh, que_quan`); bảng quốc hiệu bị bỏ qua | Đạt |
-| NT-04 | Quét chữ "Họ và tên" | Biến được **tạo ngay** cạnh nhãn (`Họ và tên: [ho_va_ten]`); cột phải mở cấu hình; tự gợi ý nguồn "Dữ liệu người dùng · Họ và tên" | Đạt |
+| NT-04 | Ctrl + quét chữ "Họ và tên" | Biến được **tạo ngay** cạnh nhãn (`Họ và tên: [ho_va_ten]`); cột phải mở cấu hình; tự gợi ý nguồn "Dữ liệu người dùng · Họ và tên" | Đạt |
 | NT-05 | Chèn ô chữ ký | Khung chữ ký nổi có bao chữ | Đạt |
 | NT-06 | Lưu | KLTN-BE đối chiếu biến ↔ content control 1-1, lưu vào MinIO/Postgres; **quay về danh sách đã tải lại**; file mẫu mở được bằng MS Word | Đạt |
 | NT-07 | Mở lại | Biến còn nguyên trong file Word, không có biến "chưa đặt" | Đạt |
@@ -107,16 +119,18 @@ Chi tiết từng bước nghiệm thu tự động:
 
 - [ ] Enter, Backspace, Space, Tab, Shift+Tab (thụt lề và danh sách) hoạt động như Word
 - [ ] Undo / Redo, in đậm / nghiêng / gạch chân, căn lề
-- [ ] Kéo khung chữ ký đến chỗ bất kỳ, kéo góc để đổi kích thước; đổi "Bố cục với chữ" (vuông, sát, trên-dưới, trước/sau chữ)
-- [ ] Kéo thả badge biến sang chỗ khác trong dòng, sang dòng khác, vào ô bảng
+- [ ] Kéo khung chữ ký đến chỗ bất kỳ (cả kéo ngắn vài mm, cả khung "Cùng dòng với chữ"), kéo góc để đổi kích thước; đổi "Bố cục với chữ" (vuông, sát, trên-dưới, trước/sau chữ)
+- [ ] Kéo thả badge biến sang chỗ khác trong dòng, sang dòng khác, vào ô bảng; kính lúp hiện vùng dưới con trỏ khi kéo; kéo sát mép dưới thì trang tự cuộn
 - [ ] Giữ Alt khi thả badge: biến thành ô nổi đúng chỗ thả; ô nổi kéo tự do; chuyển lại "Cùng dòng với chữ"
-- [ ] "Đặt thêm vị trí" (một biến xuất hiện nhiều chỗ)
-- [ ] Chế độ "Quét chữ: Ô lựa chọn ☐": quét từng lựa chọn để tạo nhóm ☐ (chọn một hoặc chọn nhiều)
-- [ ] Chế độ "Quét chữ: Tắt (sửa chữ)": bôi đen để in đậm/sửa chữ mà không tạo biến
+- [ ] "Nhân bản": bản sao hiện ngay cạnh biến, kéo tới chỗ khác; điền form thì mọi chỗ cùng giá trị
+- [ ] Chế độ "Ctrl + quét chữ: Ô lựa chọn ☐": Ctrl + quét từng lựa chọn để tạo nhóm ☐ (chọn một hoặc chọn nhiều)
+- [ ] Bôi đen không giữ Ctrl: in đậm/sửa chữ bình thường, không tạo biến
+- [ ] Ctrl + quét nhanh nhiều nhãn liên tiếp: biến nào cũng được tạo
+- [ ] Màn hình laptop (1366 px): thanh công cụ không tràn, cuộn trang vẫn thấy thanh công cụ
 
 **Cột cấu hình bên phải.**
 
-- [ ] Quét chữ thì biến được tạo ngay và "Chỉnh sửa biến" mở ở cột phải; tên biến dài được rút gọn ≤ 4 từ; quét dòng chấm "......" thì biến thay luôn dòng chấm
+- [ ] Ctrl + quét chữ thì biến được tạo ngay và "Chỉnh sửa biến" mở ở cột phải; tên biến dài được rút gọn ≤ 4 từ; quét dòng chấm "......" thì biến thay luôn dòng chấm
 - [ ] Nút "Hoàn tác" trên thông báo gỡ biến vừa tạo, chữ gốc còn nguyên
 - [ ] "Loại field" = Chữ ký / Hình ảnh: biến chữ đổi thành khung tại cùng vị trí
 - [ ] Lưu mẫu xong quay về trang trước, danh sách tải lại và dòng vừa lưu được đánh dấu "Vừa lưu"

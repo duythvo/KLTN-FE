@@ -3,7 +3,7 @@ import { SuperDocEditor } from "@superdoc-dev/react";
 import "@superdoc-dev/react/style.css";
 import type { SuperDoc } from "superdoc";
 import { toast } from "sonner";
-import { CheckCircle2, ImageIcon, ListChecks, MousePointerClick, PenLine, SquareCheck, Table2, Type, X } from "lucide-react";
+import { CheckCircle2, ImageIcon, ListChecks, MousePointerClick, PenLine, SquareCheck, Table2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { apiClient } from "@/lib/axios";
 import type { FieldSchema, V3TextWrap } from "@/services/formTemplate.types";
@@ -25,8 +25,40 @@ export interface TemplateDocxEditorProps {
   onDirty?: () => void;
 }
 
-/** What sweeping (selecting text with the mouse) does: create a variable, add a ☐ option, or nothing (plain editing). */
-type SweepMode = "variable" | "choice" | "off";
+/**
+ * What Ctrl + sweeping (selecting text with the mouse while holding Ctrl / ⌘) does: create a variable or add a ☐ option.
+ * A plain selection is left to text editing (bold, retype, delete…).
+ */
+type SweepMode = "variable" | "choice";
+/** SuperDoc options: a fixed reference (a new object would rebuild the editor) — the toolbar fits the editor width. */
+const SUPERDOC_MODULES = { toolbar: { responsiveToContainer: true } };
+/** Formatting toolbar pinned above the pages instead of scrolling away with them. */
+const EDITOR_CSS = `.kltn-v3-editor .superdoc-toolbar-container{position:sticky;top:0;z-index:30;background:#fff;border-bottom:1px solid #e2e8f0}`;
+
+/**
+ * Box of an element once the layout has repainted it: first it must leave `from` (the box before the change — the
+ * layout runs in a worker, a few frames later), then stay put for three frames. Null when the element is gone.
+ */
+async function settledBox(find: () => HTMLElement | null, from: DOMRect | null, timeoutMs = 2000): Promise<DOMRect | null> {
+  const frame = () => new Promise((r) => requestAnimationFrame(r));
+  const same = (a: DOMRect, b: DOMRect) => Math.abs(a.left - b.left) < 0.5 && Math.abs(a.top - b.top) < 0.5;
+  const until = performance.now() + timeoutMs;
+  while (from && performance.now() < until) {
+    await frame();
+    const box = find()?.getBoundingClientRect();
+    if (!box || !same(box, from)) break;
+  }
+  let last: DOMRect | null = null, stable = 0;
+  while (performance.now() < until) {
+    await frame();
+    const box = find()?.getBoundingClientRect() ?? null;
+    if (box && last && same(box, last)) {
+      if (++stable >= 3) return box;
+    } else stable = 0;
+    last = box;
+  }
+  return last;
+}
 /** Swept text made only of a leader ("........") is replaced by the variable; a label keeps its text. */
 const LEADER_ONLY = /^[\s.…_]+$/;
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -65,6 +97,7 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
   const [textWraps, setTextWraps] = useState<Record<string, V3TextWrap>>({});
   const [collapsed, setCollapsed] = useState(false);
   const refreshTimer = useRef<number | undefined>(undefined);
+  const lastSnapshot = useRef("");
   const docArea = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(async () => {
@@ -72,6 +105,10 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
     if (!a) return;
     try {
       const [vars, imgs] = await Promise.all([a.listVariables(), a.listImages()]);
+      // typing refreshes after every pause: re-render the panel and badge styles only when the variables changed
+      const snapshot = JSON.stringify([vars, imgs]);
+      if (snapshot === lastSnapshot.current) return;
+      lastSnapshot.current = snapshot;
       setPlaced(vars);
       setImages(imgs);
       setFields((prev) => reconcile(prev, vars).fields);
@@ -92,14 +129,16 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
   const selectedField = fields.find((f) => f.name === selected) ?? null;
   const css = useMemo(() => badgeCss(fields, selected), [fields, selected]);
 
-  const run = async (label: string, action: () => Promise<void>, success?: string) => {
+  /** Runs an editor change with a status label. `refresh: false` = the variable list updates in the background. */
+  const run = async (label: string, action: () => Promise<void>, success?: string, opts: { refresh?: boolean } = {}) => {
     if (!adapter.current) return;
     setBusy(label);
     try {
       await action();
       onDirty?.();
       if (success) toast.success(success);
-      await refresh();
+      if (opts.refresh === false) scheduleRefresh();
+      else await refresh();
     } catch (e) {
       console.warn(label, e);
       toast.error(describeError(e));
@@ -134,17 +173,27 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
   };
 
   /** Latest actions for callbacks that outlive a render (the "Hoàn tác" button of a toast). */
-  const actions = useRef<{ deleteField: (name: string) => Promise<void> }>(null!);
+  const actions = useRef<{
+    deleteField: (name: string) => Promise<void>;
+    createFromSelection: (text: string, selection?: unknown) => Promise<void>;
+    addOptionFromSelection: (text: string, selection?: unknown) => Promise<void>;
+  }>(null!);
+  /** Names given to variables whose creation has not reached `fields` yet (sweeps queued back to back). */
+  const reserved = useRef(new Set<string>());
+  useEffect(() => { for (const n of reserved.current) if (names.has(n)) reserved.current.delete(n); }, [names]);
+  const takenNames = () => new Set([...names, ...reserved.current]);
 
   /** Sweep = variable created at once (text by default, data source guessed from the label), configured on the right. */
-  const createFromSelection = (text: string) => {
+  const createFromSelection = (text: string, selection?: unknown) => {
     const leader = LEADER_ONLY.test(text);
-    const draft = leader ? { name: uniqueName("bien_moi", new Set(names)), label: "Biến mới", type: "text" as const, confidence: 1 } : suggestField(text, names);
+    const taken = takenNames();
+    const draft = leader ? { name: uniqueName("bien_moi", taken), label: "Biến mới", type: "text" as const, confidence: 1 } : suggestField(text, taken);
+    reserved.current.add(draft.name);
     const source = leader ? null : suggestSource(draft.label);
     if (source?.smartType) Object.assign(draft, source, { type: typeForSource(source.smartType as SmartType, source.userFieldKey, draft.type) });
     const mode: InsertMode = leader ? "replace" : "after";
     return run("Đang tạo biến…", async () => {
-      await adapter.current!.insertVariable({ key: draft.name, label: draft.label, mode, controlType: draft.type === "date" ? "date" : "text" });
+      await adapter.current!.insertVariable({ key: draft.name, label: draft.label, mode, controlType: draft.type === "date" ? "date" : "text", selection });
       upsertField(draft);
       setSelected(draft.name);
       setCollapsed(false);
@@ -152,17 +201,18 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
         description: "Đổi kiểu dữ liệu, nguồn dữ liệu ở cột bên phải · kéo badge để di chuyển",
         action: { label: "Hoàn tác", onClick: () => void actions.current.deleteField(draft.name) },
       });
-    });
+    }, undefined, { refresh: false });
   };
 
   /** Sweep in "Ô lựa chọn" mode: the swept text becomes one ☐ option of the current group (a new group first). */
-  const addOptionFromSelection = (text: string) => run("Đang thêm lựa chọn…", async () => {
+  const addOptionFromSelection = (text: string, selection?: unknown) => run("Đang thêm lựa chọn…", async () => {
     const optionLabel = cleanLabel(text) || text;
     const group = fields.find((f) => f.name === choiceGroup && isChoiceType(f.type));
     if (!group) {
-      const name = uniqueName(variableKey(`lua chon ${optionLabel}`), new Set(names));
+      const name = uniqueName(variableKey(`lua chon ${optionLabel}`), takenNames());
+      reserved.current.add(name);
       const optionKey = variableKey(optionLabel);
-      await adapter.current!.insertOption({ key: name, label: "Lựa chọn", optionKey, optionLabel });
+      await adapter.current!.insertOption({ key: name, label: "Lựa chọn", optionKey, optionLabel, selection });
       upsertField({ name, label: "Lựa chọn", type: "radio", options: [optionLabel], optionKeys: [optionKey], confidence: 1 });
       setChoiceGroup(name);
       setSelected(name);
@@ -170,17 +220,33 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
       return;
     }
     const optionKey = uniqueName(variableKey(optionLabel), new Set(group.optionKeys ?? []));
-    await adapter.current!.insertOption({ key: group.name, label: group.label, optionKey, optionLabel });
+    await adapter.current!.insertOption({ key: group.name, label: group.label, optionKey, optionLabel, selection });
     setFields((prev) => prev.map((x) => (x.name !== group.name || (x.optionKeys ?? []).includes(optionKey) ? x
       : { ...x, options: [...(x.options ?? []), optionLabel], optionKeys: [...(x.optionKeys ?? []), optionKey] })));
     setSelected(group.name);
-  });
+  }, undefined, { refresh: false });
 
-  const onDocumentMouseUp = (e: React.MouseEvent) => {
+  /**
+   * Sweeps run one after another: a sweep made while the previous variable is still being created is queued with
+   * its own selection, never dropped. Each job reads the latest component state through `actions`.
+   */
+  const sweepQueue = useRef<Promise<void>>(Promise.resolve());
+  const enqueueSweep = (job: () => Promise<void>) => {
+    sweepQueue.current = sweepQueue.current.then(job).catch((e) => console.warn("sweep", e));
+  };
+
+  const pendingSweep = useRef<(() => void) | null>(null);
+
+  const onDocumentPointerUp = (e: React.PointerEvent) => {
     const a = adapter.current;
-    if (!a || dragGesture.current || busy) return;
+    if (!a || dragGesture.current || e.button !== 0) return;
     const badge = (e.target as HTMLElement).closest<HTMLElement>('[data-sdt-tag^="kltn:"]');
-    window.setTimeout(async () => {
+    const create = e.ctrlKey || e.metaKey;
+    // The selection is read a moment after the release (SuperDoc finishes it first) — or at once when the next
+    // press comes sooner, before that press replaces the selection.
+    const read = async () => {
+      window.clearTimeout(timer);
+      pendingSweep.current = null;
       const sel = await a.getSelection().catch(() => null);
       if (!sel || sel.empty) {
         // a click on a variable that cannot be dragged (table cell, row) still opens it on the right
@@ -190,17 +256,27 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
         }
         return;
       }
-      if (sweepMode === "off" || badge || sel.text.length > 300 || sel.text.includes("\n")) return;
-      if (sweepMode === "choice") void addOptionFromSelection(sel.text);
-      else void createFromSelection(sel.text);
-    }, 30);
+      if (!create || badge) return; // plain selection: text editing
+      if (sel.text.length > 300 || sel.text.includes("\n")) {
+        toast.info("Chỉ quét một đoạn chữ ngắn trong một dòng để tạo biến.");
+        return;
+      }
+      const { text, target } = sel;
+      if (sweepMode === "choice") enqueueSweep(() => actions.current.addOptionFromSelection(text, target));
+      else enqueueSweep(() => actions.current.createFromSelection(text, target));
+    };
+    pendingSweep.current?.();
+    const timer = window.setTimeout(read, 30);
+    pendingSweep.current = read;
   };
 
-  const addAgain = (name: string) => run("Đang đặt biến…", async () => {
-    const f = fields.find((x) => x.name === name);
-    if (!f) return;
-    await adapter.current!.insertVariable({ key: f.name, label: f.label, mode: "caret", controlType: f.type === "date" ? "date" : "text" });
-  }, `Đã đặt thêm [${name}] tại con trỏ`);
+  /** Same variable once more, right after the original: the user drags the copy where the value repeats. */
+  const duplicateField = (name: string) => run("Đang nhân bản…", async () => {
+    const mine = placed.filter((p) => p.key === name && p.kind === "scalar");
+    const original = mine.find((p) => !p.floating) ?? mine[0];
+    if (!original) throw new Error("Biến chưa được đặt trong văn bản.");
+    await adapter.current!.duplicateVariable(original.id);
+  }, `Đã nhân bản [${name}] ngay cạnh biến gốc: kéo bản sao tới chỗ cần lặp lại`);
 
   // ---------------------------------------------------------------- pictures
 
@@ -225,7 +301,7 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
     setFields((prev) => prev.filter((x) => x.name !== name));
     if (selected === name) setSelected(null);
   }, `Đã xoá biến [${name}]`);
-  useEffect(() => { actions.current = { deleteField }; });
+  useEffect(() => { actions.current = { deleteField, createFromSelection, addOptionFromSelection }; });
 
   const renameField = (oldName: string, newName: string) => run("Đang đổi tên…", async () => {
     if (!FIELD_NAME.test(newName)) throw new Error("Tên biến chỉ gồm chữ không dấu, số và dấu gạch dưới.");
@@ -296,9 +372,33 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
     if (source.kind === "picture") {
       const img = imageOf(source.key);
       if (!img) return;
+      const frameOf = () => document.querySelector<HTMLElement>(`.superdoc-page img[alt$="[${CSS.escape(source.key)}]"]`);
+      const scroller = docArea.current!;
+      const before = source.element.getBoundingClientRect();
+      // where the frame must end up, in document coordinates (immune to scrolling while the change is applied)
+      const goal = { x: before.left + scroller.scrollLeft + ev.dx, y: before.top + scroller.scrollTop + ev.dy };
       void run("Đang di chuyển khung…", async () => {
-        const current = await adapter.current!.imageOffset(img.imageId);
-        await adapter.current!.setImageOffset(img.imageId, current.horizontal + ev.dx / scale, current.top + ev.dy / scale);
+        const a = adapter.current!;
+        const floating = img.placement === "floating";
+        let shown = frameOf()?.getBoundingClientRect() ?? null;
+        if (!floating) await a.floatImage(img.imageId); // a frame "Cùng dòng với chữ" is made free first
+        let offset = floating ? await a.imageOffset(img.imageId) : { horizontal: 0, top: 0 };
+        let error: { x: number; y: number } | null = floating ? { x: ev.dx / scale, y: ev.dy / scale } : null;
+        // Set the offset, look where the frame got painted and correct what the layout changed (text reflowing
+        // around the frame can move its anchor paragraph): a few rounds until it sits where it was dropped.
+        for (let round = 0; round < 4; round++) {
+          if (error) {
+            offset = { horizontal: offset.horizontal + error.x, top: offset.top + error.y };
+            await a.setImageOffset(img.imageId, offset.horizontal, offset.top);
+          }
+          // every change is waited for until painted (a frame made floating at offset 0 rarely lands where it was;
+          // if it does, the wait just times out)
+          const box = await settledBox(frameOf, shown, 1200);
+          if (!box) return;
+          shown = box;
+          error = { x: (goal.x - scroller.scrollLeft - box.left) / scale, y: (goal.y - scroller.scrollTop - box.top) / scale };
+          if (Math.abs(error.x) < 1.5 && Math.abs(error.y) < 1.5) return;
+        }
       });
       return;
     }
@@ -438,12 +538,12 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
 
   return (
     <div className={`kltn-v3-editor grid h-[calc(100vh-170px)] min-h-[640px] grid-cols-1 gap-3 ${collapsed ? "lg:grid-cols-[1fr_48px]" : "lg:grid-cols-[1fr_400px]"}`}>
-      <style>{css}</style>
+      <style>{EDITOR_CSS + css}</style>
       <section className="relative flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2">
           <div role="radiogroup" aria-label="Chế độ quét" className="flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs" data-sweep-mode={sweepMode}>
-            <span className="px-1.5 text-slate-500">Quét chữ:</span>
-            {([["variable", "Tạo biến", MousePointerClick], ["choice", "Ô lựa chọn ☐", SquareCheck], ["off", "Tắt (sửa chữ)", Type]] as const).map(([mode, text, Icon]) => (
+            <span className="px-1.5 text-slate-500" title="Bôi đen không giữ Ctrl là sửa chữ bình thường">Ctrl + quét chữ:</span>
+            {([["variable", "Tạo biến", MousePointerClick], ["choice", "Ô lựa chọn ☐", SquareCheck]] as const).map(([mode, text, Icon]) => (
               <button key={mode} type="button" role="radio" aria-checked={sweepMode === mode} onMouseDown={(e) => e.preventDefault()}
                 onClick={() => { setSweepMode(mode); if (mode === "choice") setChoiceGroup(""); }}
                 className={`flex items-center gap-1 rounded-md px-2 py-1 ${sweepMode === mode ? "bg-white font-semibold text-[#21409A] shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>
@@ -469,11 +569,12 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
           </div>
         )}
         {busy && <div role="status" className="absolute right-3 top-14 z-20 rounded bg-slate-900/80 px-3 py-1 text-xs text-white">{busy}</div>}
-        <div ref={docArea} className="min-h-0 flex-1 overflow-auto" onMouseUp={onDocumentMouseUp}>
+        <div ref={docArea} className="min-h-0 flex-1 overflow-auto" onPointerUp={onDocumentPointerUp} onPointerDownCapture={() => pendingSweep.current?.()}>
           <SuperDocEditor
             key={docKey}
             document={docFile}
             documentMode="editing"
+            modules={SUPERDOC_MODULES}
             onReady={({ superdoc }) => {
               adapter.current = new SuperDocAdapter(superdoc as unknown as SuperDoc);
               if (import.meta.env.DEV) (window as unknown as { __kltnSuperdoc?: unknown }).__kltnSuperdoc = superdoc; // tests / debugging
@@ -518,7 +619,7 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
             onChange={(patch) => changeField(selectedField.name, patch)}
             onRename={(n) => renameField(selectedField.name, n)}
             onDelete={() => deleteField(selectedField.name)}
-            onPlaceAgain={() => addAgain(selectedField.name)}
+            onDuplicate={() => duplicateField(selectedField.name)}
             onReveal={(id) => adapter.current?.revealVariable(id)}
             onClose={() => setSelected(null)}
             onWrap={(imageId, wrap) => run("Đang đổi bố cục…", () => adapter.current!.setImageWrap(imageId, wrap))}
