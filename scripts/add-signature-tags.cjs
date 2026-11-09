@@ -34,3 +34,4 @@ function addSignatureTag(filePath) {
 
 addSignatureTag('public/templates/01.MauVienChuc_template.docx');
 addSignatureTag('public/templates/02.MauNguoiLaodong_template.docx');
+
