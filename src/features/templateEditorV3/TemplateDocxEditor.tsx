@@ -40,7 +40,17 @@ type SweepMode = "variable" | "choice";
 /** SuperDoc options: a fixed reference (a new object would rebuild the editor) — the toolbar fits the editor width. */
 const SUPERDOC_MODULES = { toolbar: { responsiveToContainer: true } };
 /** Formatting toolbar pinned above the pages instead of scrolling away with them. */
-const EDITOR_CSS = `.kltn-v3-editor .superdoc-toolbar-container{position:sticky;top:0;z-index:30;background:#fff;border-bottom:1px solid #e2e8f0}`;
+/**
+ * Page and formatting toolbar as one sheet in the middle of the grey area (like Word / superdoc.dev): the pages are
+ * centred, the toolbar is exactly as wide as the page (--kltn-page-w, measured), sits on its top edge and stays
+ * there while scrolling. Collapsing the right-hand column widens the area: everything re-centres by itself.
+ */
+const EDITOR_CSS = `
+.kltn-v3-editor .superdoc{justify-content:center}
+.kltn-v3-editor .superdoc-toolbar-container{position:sticky;top:0;z-index:30;box-sizing:border-box;width:var(--kltn-page-w,816px);max-width:calc(100% - 24px);margin:16px auto 0;background:#fff;border:1px solid #e2e8f0;border-bottom-color:#edf1f6;border-radius:12px 12px 0 0;box-shadow:0 -1px 0 #fff,0 4px 10px -6px rgba(15,23,42,.18)}
+.kltn-v3-editor .superdoc-toolbar-container .button-group{justify-content:center}
+.kltn-v3-editor .superdoc-page{box-shadow:0 1px 3px rgba(15,23,42,.12)}
+`;
 
 /**
  * Box of an element once the layout has repainted it: first it must leave `from` (the box before the change — the
@@ -140,6 +150,24 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
   }, [refresh]);
 
   useEffect(() => () => window.clearTimeout(refreshTimer.current), []);
+  // the formatting toolbar takes the width of the page (zoom included)
+  useEffect(() => {
+    const area = docArea.current;
+    if (!ready || !area) return;
+    let last = 0;
+    const measure = () => {
+      const width = Math.round(area.querySelector<HTMLElement>(".superdoc-page")?.getBoundingClientRect().width ?? 0);
+      if (width && width !== last) { last = width; area.style.setProperty("--kltn-page-w", `${width}px`); }
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(area);
+    const layout = area.querySelector(".superdoc-layout");
+    if (layout) observer.observe(layout);
+    const timer = window.setInterval(measure, 1000); // zoom changes repaint the pages (new elements)
+    return () => { observer.disconnect(); window.clearInterval(timer); };
+  }, [ready, docKey]);
+
   // SuperDoc's toolbar, dropdowns and right-click menu in Vietnamese
   useEffect(() => (ready && docArea.current ? translateSuperdocUi(docArea.current) : undefined), [ready]);
 
@@ -645,7 +673,7 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
     <div className={`kltn-v3-editor grid h-[calc(100vh-170px)] min-h-[640px] grid-cols-1 gap-3 ${collapsed ? "lg:grid-cols-[1fr_48px]" : "lg:grid-cols-[1fr_400px]"}`}>
       <style>{EDITOR_CSS + css}</style>
       <section className="relative flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2">
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-b border-slate-200 bg-white px-3 py-2" data-editor-actions>
           <div role="radiogroup" aria-label="Chế độ quét" className="flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs" data-sweep-mode={sweepMode}>
             <span className="px-1.5 text-slate-500" title="Bôi đen không giữ Ctrl là sửa chữ bình thường">Ctrl + quét chữ:</span>
             {([["variable", "Tạo biến", MousePointerClick], ["choice", "Ô lựa chọn ☐", SquareCheck]] as const).map(([mode, text, Icon]) => (
@@ -656,7 +684,8 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
               </button>
             ))}
           </div>
-          <div className="ml-auto flex flex-wrap gap-2">
+          <span aria-hidden className="hidden h-6 w-px bg-slate-200 sm:block" />
+          <div className="flex flex-wrap justify-center gap-2">
             <Button size="sm" variant="outline" disabled={!ready || !!busy} onMouseDown={(e) => e.preventDefault()} onClick={() => insertPicture("signature")}><PenLine className="size-4 text-emerald-600" />Ô chữ ký</Button>
             <Button size="sm" variant="outline" disabled={!ready || !!busy} onMouseDown={(e) => e.preventDefault()} onClick={() => insertPicture("image")}><ImageIcon className="size-4 text-teal-600" />Ô ảnh</Button>
             <Button size="sm" variant="outline" disabled={!ready || !!busy} onClick={scanTables}><Table2 className="size-4 text-cyan-700" />Quét bảng</Button>
