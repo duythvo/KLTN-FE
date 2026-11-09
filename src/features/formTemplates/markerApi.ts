@@ -3,10 +3,11 @@ import type { ApiResponse } from "@/services/auth.types";
 import type { MarkerTemplateSaveRequest, MarkerTemplateUploadResponse, TemplateVersionInfo, V3UpgradeResponse } from "@/services/formTemplate.types";
 import type { DocumentGenerateResponse } from "@/services/templateField.types";
 
-export function markerTemplateMultipart(metadata: MarkerTemplateSaveRequest, original: File, compiled: Blob): FormData {
+/** `original` null: a new v3 version whose original is unchanged (metadata.originalSha256 names it, not uploaded again). */
+export function markerTemplateMultipart(metadata: MarkerTemplateSaveRequest, original: File | null, compiled: Blob): FormData {
   const data = new FormData();
   data.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
-  data.append("original", original);
+  if (original) data.append("original", original);
   data.append("compiled", compiled, "compiled.docx");
   return data;
 }
@@ -24,7 +25,7 @@ export const markerTemplateApi = {
     apiClient.post<Blob>(`/api/form-templates/${id}/marker-preview`, { versionId, values, missingPolicy: "blank" }, { responseType: "blob" }),
   create: (metadata: MarkerTemplateSaveRequest, original: File, compiled: Blob) =>
     apiClient.post<ApiResponse<MarkerTemplateUploadResponse>>("/api/form-templates/marker", markerTemplateMultipart(metadata, original, compiled)),
-  addVersion: (id: string, metadata: MarkerTemplateSaveRequest, original: File, compiled: Blob) =>
+  addVersion: (id: string, metadata: MarkerTemplateSaveRequest, original: File | null, compiled: Blob) =>
     apiClient.post<ApiResponse<MarkerTemplateUploadResponse>>(`/api/form-templates/${id}/marker-versions`, markerTemplateMultipart(metadata, original, compiled)),
   /** "Nâng cấp lên v3": v2 markers → Word content controls (dryRun only reports). */
   upgradeToV3: (id: string, dryRun: boolean) =>

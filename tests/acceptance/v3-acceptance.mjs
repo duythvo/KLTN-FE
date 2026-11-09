@@ -181,8 +181,32 @@ try {
     await page.waitForFunction(() => !(document.querySelector('[aria-label="Danh sách biến"]')?.textContent ?? "").includes("chưa đặt"));
   });
 
+  await step("NT-07b", "Lưu lại biểu mẫu đã mở: không tải lại file gốc; file phiên bản được trình duyệt giữ (ETag)", "Tốc độ lưu/mở; dữ liệu nhất quán", async (note) => {
+    const before = await api(`/api/form-templates/${templateId}`, { headers: auth });
+    const isSave = (r) => r.url().endsWith(`/api/form-templates/${templateId}/marker-versions`) && r.request().method() === "POST";
+    const response = page.waitForResponse(isSave);
+    await page.getByRole("button", { name: "Lưu mẫu" }).click();
+    const res = await response;
+    assert.equal(res.status(), 200);
+    const timing = res.headers()["server-timing"] ?? "";
+    assert.match(timing, /storage;dur=[\d.]+.*db;dur=[\d.]+.*total;dur=[\d.]+/, `Server-Timing: ${timing}`);
+    await page.waitForURL(/\/templates-v3$/);
+    const after = await api(`/api/form-templates/${templateId}`, { headers: auth });
+    assert.notEqual(after.version.id, before.version.id, "phiên bản mới");
+    // a sent original is always stored under a new key: the same key proves it was not uploaded again
+    assert.equal(after.version.originalFilePath, before.version.originalFilePath, "dùng lại đúng file gốc, không tải lên lần nữa");
+    assert.equal(after.version.originalSha256, before.version.originalSha256);
+    const url = `${API}/api/form-templates/${templateId}/marker-versions/${after.version.id}/compiled`;
+    const first = await fetch(url, { headers: auth });
+    const etag = first.headers.get("etag");
+    assert.ok(etag && /immutable/.test(first.headers.get("cache-control") ?? ""), `ETag ${etag}, ${first.headers.get("cache-control")}`);
+    const again = await fetch(url, { headers: { ...auth, "If-None-Match": etag } });
+    assert.equal(again.status, 304, "đã có bản trong bộ nhớ đệm → 304, không tải lại");
+    note(`Server-Timing: ${timing}; ETag → 304`);
+  });
+
   await step("NT-08", "Kích hoạt biểu mẫu từ danh sách", "Quản lý vòng đời biểu mẫu", async () => {
-    await page.getByRole("button", { name: "Đóng" }).click();
+    if (!/\/templates-v3$/.test(page.url())) await page.getByRole("button", { name: "Đóng" }).click();
     await page.waitForURL("**/templates-v3");
     const row = page.locator(`[data-template-row="${templateId}"]`);
     await row.waitFor();

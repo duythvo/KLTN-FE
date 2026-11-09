@@ -65,6 +65,8 @@ export interface MarkerTemplateSaveRequest {
   /** v2 → 1, v3 → 2 */
   schemaVersion: 1 | 2;
   fields: FieldSchema[];
+  /** SHA-256 (hex) of the original; with no "original" part the server reuses the previous version's original */
+  originalSha256?: string;
 }
 
 export interface MarkerTemplateUploadResponse {

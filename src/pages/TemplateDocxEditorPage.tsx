@@ -29,6 +29,8 @@ export default function TemplateDocxEditorPage() {
 
   const [original, setOriginal] = useState<File | null>(state.file ?? null);
   const [working, setWorking] = useState<File | null>(state.file ?? null);
+  /** SHA-256 of the original of the opened version: saving again does not upload it (cleared when another file is picked) */
+  const [storedOriginalSha, setStoredOriginalSha] = useState<string | null>(null);
   const [fields, setFields] = useState<FieldSchema[] | undefined>();
   const [name, setName] = useState(state.name ?? state.file?.name.replace(/\.docx$/i, "") ?? "");
   const [round] = useState<string | null>(state.innovationRoundId ?? params.get("roundId") ?? null);
@@ -55,6 +57,7 @@ export default function TemplateDocxEditorPage() {
       setTemplateType((detail.templateType || "MAU_1").toUpperCase());
       setAudience(detail.targetAudience || AUDIENCES[0]);
       setOriginal(new File([orig.data], detail.originalFileName || "template.docx"));
+      setStoredOriginalSha(version.originalSha256 ?? null);
       setWorking(new File([compiled.data], detail.originalFileName || "template.docx"));
       setFields(version.fieldsV2Json ?? []);
     })()
@@ -75,6 +78,7 @@ export default function TemplateDocxEditorPage() {
     if (!/\.docx$/i.test(f.name)) return toast.error("Chỉ hỗ trợ file Word .docx");
     setOriginal(f);
     setWorking(f);
+    setStoredOriginalSha(null);
     setFields([]);
     if (!name) setName(f.name.replace(/\.docx$/i, ""));
   };
@@ -82,17 +86,29 @@ export default function TemplateDocxEditorPage() {
   const save = async (schema: FieldSchema[], compiled: Blob) => {
     if (!original) throw new Error("Chưa có file Word.");
     if (!name.trim()) throw new Error("Vui lòng nhập tên template.");
-    if (original.size + compiled.size > 9.5 * 1024 * 1024) throw new Error("Tổng hai file vượt giới hạn upload 10 MB của hệ thống.");
+    // a new version of an opened template: the original is unchanged, only its hash is sent
+    const reuse = !!id && !!storedOriginalSha;
+    if ((reuse ? 0 : original.size) + compiled.size > 9.5 * 1024 * 1024) throw new Error("Tổng hai file vượt giới hạn upload 10 MB của hệ thống.");
     setSaving(true);
     try {
       const metadata: MarkerTemplateSaveRequest = {
         name: name.trim(), engineVersion: "v3", schemaVersion: 2, fields: schema,
         innovationRoundId: round || null, templateType, targetAudience: audience,
+        ...(reuse ? { originalSha256: storedOriginalSha! } : {}),
       };
-      const response = id
-        ? await markerTemplateApi.addVersion(id, metadata, original, compiled)
-        : await markerTemplateApi.create(metadata, original, compiled);
-      await cache.invalidateQueries();
+      const addVersion = async () => {
+        try {
+          return await markerTemplateApi.addVersion(id!, metadata, reuse ? null : original, compiled);
+        } catch (e) {
+          // someone saved another original meanwhile: send ours after all
+          const message = (e as { response?: { data?: { message?: string } } }).response?.data?.message ?? "";
+          if (!reuse || !message.includes("gửi lại file gốc")) throw e;
+          return markerTemplateApi.addVersion(id!, { ...metadata, originalSha256: undefined }, original, compiled);
+        }
+      };
+      const response = id ? await addVersion() : await markerTemplateApi.create(metadata, original, compiled);
+      // every cached list/detail is stale, but nothing is refetched now (pages refetch when shown)
+      await cache.invalidateQueries({ refetchType: "none" });
       setDirty(false);
       toast.success("Đã lưu biểu mẫu.");
       rememberSavedTemplate(response.data.result.id);
