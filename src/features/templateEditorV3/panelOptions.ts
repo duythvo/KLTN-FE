@@ -5,19 +5,22 @@ import {
 import type { FieldSchema, MarkerFieldType, V3TextWrap, V3WrapType } from "@/services/formTemplate.types";
 import { isChoiceType, isPictureType, TYPE_LABELS } from "./fields";
 
-export const WRAP_OPTIONS: { value: V3WrapType; label: string }[] = [
-  { value: "Inline", label: "Cùng dòng với chữ" },
-  { value: "Square", label: "Bao quanh (vuông)" },
-  { value: "Tight", label: "Bao sát" },
-  { value: "TopAndBottom", label: "Trên và dưới" },
-  { value: "None", label: "Trước/sau chữ (không bao)" },
+/** Pictogram of a "Bố cục với chữ" choice (see WrapPicker). */
+export type WrapLayout = "inline" | "square" | "tight" | "topBottom" | "front" | "behind";
+
+export const WRAP_OPTIONS: { value: V3WrapType; label: string; hint: string; layout: WrapLayout }[] = [
+  { value: "Inline", label: "Cùng dòng với chữ", layout: "inline", hint: "khung nằm trên dòng như một chữ cái lớn, chữ trước và sau dời theo khung" },
+  { value: "Square", label: "Chữ bao quanh", layout: "square", hint: "chữ chạy hai bên khung; kéo khung đi đâu chữ dạt ra đó" },
+  { value: "Tight", label: "Chữ bao sát", layout: "tight", hint: "chữ ôm sát mép khung" },
+  { value: "TopAndBottom", label: "Chữ trên và dưới", layout: "topBottom", hint: "khung chiếm trọn chiều ngang, chữ chỉ ở trên và dưới khung" },
+  { value: "None", label: "Trước chữ", layout: "front", hint: "khung nằm đè lên chữ, chữ không dời đi" },
 ];
-export const TEXT_WRAP_OPTIONS: { value: V3TextWrap; label: string }[] = [
-  { value: "Inline", label: "Cùng dòng với chữ" },
-  { value: "Square", label: "Ô nổi – bao quanh (vuông)" },
-  { value: "TopAndBottom", label: "Ô nổi – trên và dưới" },
-  { value: "None", label: "Ô nổi – trước chữ" },
-  { value: "Behind", label: "Ô nổi – sau chữ" },
+export const TEXT_WRAP_OPTIONS: { value: V3TextWrap; label: string; hint: string; layout: WrapLayout }[] = [
+  { value: "Inline", label: "Cùng dòng với chữ", layout: "inline", hint: "biến nằm trong dòng chữ như chữ bình thường" },
+  { value: "Square", label: "Ô nổi – chữ bao quanh", layout: "square", hint: "biến thành ô nổi kéo đi đâu cũng được, chữ chạy hai bên" },
+  { value: "TopAndBottom", label: "Ô nổi – chữ trên và dưới", layout: "topBottom", hint: "ô nổi chiếm trọn chiều ngang, chữ chỉ ở trên và dưới" },
+  { value: "None", label: "Ô nổi – trước chữ", layout: "front", hint: "ô nổi đè lên chữ, chữ không dời đi" },
+  { value: "Behind", label: "Ô nổi – sau chữ", layout: "behind", hint: "ô nổi nằm dưới chữ, chữ đè lên ô" },
 ];
 
 const TYPE_ICONS: Record<MarkerFieldType, typeof FileText> = {

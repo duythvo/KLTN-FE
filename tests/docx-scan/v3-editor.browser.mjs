@@ -370,7 +370,7 @@ try {
       return { x: r.left - p.left, y: r.top - p.top };
     });
     const inlineBox = await onPage(page.locator('.superdoc-structured-content-inline[data-sdt-tag="kltn:ho_va_ten"]'));
-    await page.locator("[data-text-wrap]").selectOption("Square");
+    await page.locator('[data-wrap-picker="text"] [data-wrap="Square"]').click();
     const shape = page.locator(".superdoc-textbox-shape").filter({ has: page.locator('[data-sdt-tag="kltn:ho_va_ten"]') });
     await shape.waitFor();
     assert.equal(floatSpec.mode, "floating");
@@ -380,7 +380,7 @@ try {
     assert.ok(Math.abs(placedAt.x - inlineBox.x) < 12 && Math.abs(placedAt.y - inlineBox.y) < 12, `ô nổi mở đúng chỗ cũ: ${JSON.stringify({ placedAt, inlineBox })}`);
     await shape.scrollIntoViewIfNeeded();
     const before = await shape.boundingBox();
-    assert.equal(await page.locator("[data-text-wrap]").inputValue(), "Square");
+    assert.equal(await page.locator('[data-wrap-picker="text"]').getAttribute("data-value"), "Square");
     await page.mouse.move(before.x + 3, before.y + 3);
     await page.mouse.down();
     await page.mouse.move(before.x + 123, before.y + 43, { steps: 15 });
@@ -420,13 +420,15 @@ try {
   await panelList.getByText("[chu_ky]", { exact: true }).waitFor();
   assert.equal(await panelList.getByText("[chu_ky]", { exact: true }).count(), 1, "ô chữ ký chỉ có một biến");
   await idle();
-  await editor.getByLabel("Bố cục với chữ").selectOption("TopAndBottom");
+  await editor.getByRole("radio", { name: "Chữ trên và dưới" }).click();
   await idle();
+  await editor.locator('[data-wrap-picker="picture"]').locator("..").screenshot({ path: `${OUT}/wrap-picker.png` });
   log("Chèn ô chữ ký nổi, đổi wrap TopAndBottom");
 
   // a frame "Cùng dòng với chữ" is dragged too (it becomes free), and short drags land exactly
-  await editor.getByLabel("Bố cục với chữ").selectOption("Inline");
+  await editor.getByRole("radio", { name: "Cùng dòng với chữ" }).click();
   await idle();
+  await page.waitForFunction(() => document.querySelector('[data-wrap-picker="picture"]')?.getAttribute("data-value") === "Inline");
   const sigFrame = page.locator('.superdoc-page img[alt="Chữ ký [chu_ky]"]');
   for (const [dx, dy] of [[60, 25], [10, 0], [0, -12], [-25, 8]]) {
     await sigFrame.scrollIntoViewIfNeeded();

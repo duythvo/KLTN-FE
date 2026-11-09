@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import type { FieldSchema, MarkerFieldType, V3TextWrap, V3WrapType } from "@/services/formTemplate.types";
 import { fieldBadge, TEXT_WRAP_OPTIONS, WRAP_OPTIONS } from "./panelOptions";
+import { WrapPicker } from "./WrapPicker";
 import { MarkerFieldConfiguration } from "@/features/formTemplates/components/MarkerFieldConfiguration";
 import type { PlacedImage, PlacedVariable } from "./adapter";
 import type { V3TableAnalysis } from "./api";
@@ -187,11 +188,10 @@ export function FieldEditor({ field, image, occurrences, textWrap, busy, onChang
 
       {picture && image && (
         <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/40 p-2 text-xs text-slate-700">
-          <label className="block font-medium">Bố cục với chữ
-            <select className={input} value={image.placement === "inline" ? "Inline" : image.wrap ?? "Square"} onChange={(e) => onWrap(image.imageId, e.target.value as V3WrapType)} disabled={busy}>
-              {WRAP_OPTIONS.map((w) => <option key={w.value} value={w.value}>{w.label}</option>)}
-            </select>
-          </label>
+          <div>
+            <p className="mb-1 font-medium">Bố cục với chữ</p>
+            <WrapPicker<V3WrapType> options={WRAP_OPTIONS} value={image.placement === "inline" ? "Inline" : image.wrap ?? "Square"} onChange={(w) => onWrap(image.imageId, w)} disabled={busy} testId="picture" />
+          </div>
           <div className="flex items-end gap-1">
             <label className="flex-1">Rộng (pt)<input type="number" min={20} max={500} className={input} value={size.w} onChange={(e) => setSize({ ...size, w: Number(e.target.value) })} /></label>
             <label className="flex-1">Cao (pt)<input type="number" min={10} max={500} className={input} value={size.h} onChange={(e) => setSize({ ...size, h: Number(e.target.value) })} /></label>
@@ -203,11 +203,10 @@ export function FieldEditor({ field, image, occurrences, textWrap, busy, onChang
 
       {textLike && (
         <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs text-slate-700">
-          <label className="block font-medium">Bố cục với chữ
-            <select className={input} value={textWrap} disabled={busy} onChange={(e) => onTextLayout(e.target.value as V3TextWrap)} data-text-wrap>
-              {TEXT_WRAP_OPTIONS.map((w) => <option key={w.value} value={w.value}>{w.label}</option>)}
-            </select>
-          </label>
+          <div>
+            <p className="mb-1 font-medium">Bố cục với chữ</p>
+            <WrapPicker<V3TextWrap> options={TEXT_WRAP_OPTIONS} value={textWrap} onChange={(w) => onTextLayout(w)} disabled={busy} testId="text" />
+          </div>
           {textWrap !== "Inline" && (
             <>
               <div className="flex items-end gap-1">
