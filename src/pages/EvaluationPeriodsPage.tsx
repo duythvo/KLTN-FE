@@ -1,13 +1,36 @@
-import { useState, useEffect } from "react";
-import { Plus, Calendar, Clock, AlertCircle, Lock, Unlock } from "lucide-react";
-import { evaluationApi } from "@/features/evaluation/api";
-import type { PeriodResponseDto, PeriodStatus } from "@/services/evaluation.types";
+import { useEffect, useState, useMemo } from "react";
+import {
+  Calendar,
+  Plus,
+  Lock,
+  Unlock,
+  Clock,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  DataTable,
+  DataTableToolbar,
+  type DataTableColumn,
+} from "@/components/common/DataTable";
+import { evaluationApi } from "@/features/evaluation/api";
+import type { PeriodResponseDto, PeriodStatus } from "@/services/evaluation.types";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/utils";
 
@@ -17,23 +40,29 @@ export default function EvaluationPeriodsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
+  // Pagination & filter state
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
+  const [keyword, setKeyword] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+
   // Form State
   const [formData, setFormData] = useState({
-    academicYear: "2026-2027",
-    name: "Đánh giá, phân loại viên chức và xét thi đua năm học 2026-2027",
-    startDate: "2027-06-01",
-    personalDeadline: "2027-07-10T17:00",
-    unitDeadline: "2027-07-20T16:00",
-    endDate: "2027-07-31T23:59",
+    academicYear: "2024-2025",
+    name: "Đợt Đánh giá & Phân loại Viên chức 2024-2025",
+    startDate: "",
+    personalDeadline: "",
+    unitDeadline: "",
+    endDate: "",
   });
 
   const loadPeriods = async () => {
     setLoading(true);
     try {
       const data = await evaluationApi.getPeriods();
-      setPeriods(data);
+      setPeriods(data || []);
     } catch (err: unknown) {
-      toast.error(getErrorMessage(err, "Không thể tải danh sách đợt đánh giá"));
+      toast.error(getErrorMessage(err, "Không thể tải danh sách đợt"));
     } finally {
       setLoading(false);
     }
@@ -45,8 +74,15 @@ export default function EvaluationPeriodsPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.academicYear || !formData.name) {
-      toast.error("Vui lòng điền đầy đủ năm học và tên đợt đánh giá");
+    if (
+      !formData.academicYear ||
+      !formData.name ||
+      !formData.startDate ||
+      !formData.personalDeadline ||
+      !formData.unitDeadline ||
+      !formData.endDate
+    ) {
+      toast.error("Vui lòng điền đầy đủ các mốc thời gian bắt buộc");
       return;
     }
 
@@ -65,7 +101,7 @@ export default function EvaluationPeriodsPage() {
         unitDeadline: new Date(formData.unitDeadline).toISOString(),
         endDate: new Date(formData.endDate).toISOString(),
       });
-      toast.success("Tạo đợt đánh giá mới thành công!");
+      toast.success("Tạo đợt đánh giá thành công");
       setDialogOpen(false);
       loadPeriods();
     } catch (err: unknown) {
@@ -79,14 +115,18 @@ export default function EvaluationPeriodsPage() {
     const nextStatus: PeriodStatus = period.status === "OPEN" ? "CLOSED" : "OPEN";
     const confirmMsg =
       nextStatus === "CLOSED"
-        ? `Bạn có chắc muốn ĐÓNG đợt đánh giá năm học ${period.academicYear}? Cán bộ sẽ không thể nộp hồ sơ mới.`
-        : `Bạn có muốn MỞ LẠI đợt đánh giá năm học ${period.academicYear}?`;
+        ? `Xác nhận đóng đợt đánh giá năm học ${period.academicYear}? Cán bộ sẽ không thể nộp hồ sơ mới.`
+        : `Xác nhận mở lại đợt đánh giá năm học ${period.academicYear}?`;
 
     if (!window.confirm(confirmMsg)) return;
 
     try {
       await evaluationApi.updatePeriodStatus(period.id, nextStatus);
-      toast.success(`Đã cập nhật trạng thái đợt đánh giá sang ${nextStatus}`);
+      toast.success(
+        nextStatus === "OPEN"
+          ? "Mở đợt đánh giá thành công"
+          : "Đóng đợt đánh giá thành công"
+      );
       loadPeriods();
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, "Không thể cập nhật trạng thái"));
@@ -106,6 +146,109 @@ export default function EvaluationPeriodsPage() {
     }
   };
 
+  // Filtered periods
+  const filteredPeriods = useMemo(() => {
+    return periods.filter((p) => {
+      const matchKeyword =
+        !keyword.trim() ||
+        p.name.toLowerCase().includes(keyword.toLowerCase()) ||
+        p.academicYear.toLowerCase().includes(keyword.toLowerCase());
+
+      const matchStatus = statusFilter === "ALL" || p.status === statusFilter;
+      return matchKeyword && matchStatus;
+    });
+  }, [periods, keyword, statusFilter]);
+
+  const pagedPeriods = useMemo(() => {
+    const start = page * pageSize;
+    return filteredPeriods.slice(start, start + pageSize);
+  }, [filteredPeriods, page, pageSize]);
+
+  const columns: DataTableColumn<PeriodResponseDto>[] = [
+    {
+      id: "academicYear",
+      header: "Năm học",
+      width: "120px",
+      cell: (p) => (
+        <span className="font-semibold text-[#21409A] whitespace-nowrap">
+          {p.academicYear}
+        </span>
+      ),
+    },
+    {
+      id: "name",
+      header: "Tên đợt đánh giá",
+      cell: (p) => (
+        <div className="space-y-0.5">
+          <div className="font-medium text-slate-900">{p.name}</div>
+          <div className="text-xs text-slate-500">
+            Thời gian: {new Date(p.startDate).toLocaleDateString("vi-VN")} -{" "}
+            {new Date(p.endDate).toLocaleDateString("vi-VN")}
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: "personalDeadline",
+      header: "Hạn nộp Cá nhân",
+      width: "180px",
+      cell: (p) => (
+        <div className="flex items-center gap-1.5 text-xs text-slate-700 whitespace-nowrap">
+          <Clock className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+          <span>{new Date(p.personalDeadline).toLocaleString("vi-VN")}</span>
+        </div>
+      ),
+    },
+    {
+      id: "unitDeadline",
+      header: "Hạn nộp Đơn vị",
+      width: "180px",
+      cell: (p) => (
+        <div className="flex items-center gap-1.5 text-xs text-slate-700 whitespace-nowrap">
+          <Clock className="h-3.5 w-3.5 text-red-600 shrink-0" />
+          <span>{new Date(p.unitDeadline).toLocaleString("vi-VN")}</span>
+        </div>
+      ),
+    },
+    {
+      id: "status",
+      header: "Trạng thái",
+      align: "center",
+      width: "140px",
+      cell: (p) => renderBadge(p.status),
+    },
+    {
+      id: "actions",
+      header: "Thao tác",
+      align: "right",
+      width: "120px",
+      cell: (p) => (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => handleToggleStatus(p)}
+          className={
+            p.status === "OPEN"
+              ? "text-slate-600 hover:text-red-700 hover:border-red-300 text-xs h-8"
+              : "text-emerald-700 hover:text-emerald-800 hover:border-emerald-300 text-xs h-8"
+          }
+        >
+          {p.status === "OPEN" ? (
+            <>
+              <Lock className="h-3.5 w-3.5 mr-1" /> Đóng đợt
+            </>
+          ) : (
+            <>
+              <Unlock className="h-3.5 w-3.5 mr-1" /> Mở lại
+            </>
+          )}
+        </Button>
+      ),
+    },
+  ];
+
+  const isFiltered = Boolean(keyword.trim()) || statusFilter !== "ALL";
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -115,208 +258,185 @@ export default function EvaluationPeriodsPage() {
             <Calendar className="h-6 w-6 text-[#21409A]" />
             Quản lý Đợt Đánh giá Thi đua
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Thiết lập đợt đánh giá, các mốc hạn chót nộp hồ sơ cá nhân (Mẫu 01/02) và cấp đơn vị (Mẫu 06/07) theo biểu mẫu IUH.
-          </p>
         </div>
         <Button
           onClick={() => setDialogOpen(true)}
-          className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-1.5 shadow-sm"
+          className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-1.5 shadow-xs"
         >
           <Plus className="h-4 w-4" />
           Tạo đợt đánh giá
         </Button>
       </div>
 
-      {/* List Card */}
-      <Card className="border border-slate-200 shadow-xs">
-        <CardHeader className="bg-slate-50/60 border-b border-slate-100">
-          <CardTitle className="text-base text-slate-800 font-semibold">Danh sách đợt đánh giá</CardTitle>
-          <CardDescription>Các đợt xét thi đua khen thưởng toàn trường</CardDescription>
-        </CardHeader>
-        <CardContent className="p-0">
-          {loading ? (
-            <div className="py-12 text-center text-slate-500">Đang tải danh sách...</div>
-          ) : periods.length === 0 ? (
-            <div className="py-12 text-center">
-              <AlertCircle className="h-8 w-8 text-slate-400 mx-auto mb-2" />
-              <p className="text-sm text-slate-600 font-medium">Chưa có đợt đánh giá nào được tạo</p>
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-3 text-[#21409A] border-[#21409A]/30"
-                onClick={() => setDialogOpen(true)}
+      {/* Unified DataTable */}
+      <DataTable
+        columns={columns}
+        data={pagedPeriods}
+        keyExtractor={(item) => item.id}
+        isLoading={loading}
+        loadingText="Đang tải danh sách đợt đánh giá..."
+        emptyIcon={Calendar}
+        emptyTitle="Chưa có đợt đánh giá nào"
+        emptyDescription="Bấm nút 'Tạo đợt đánh giá' để thiết lập đợt mới."
+        emptyAction={
+          <Button
+            variant="outline"
+            size="sm"
+            className="text-[#21409A] border-[#21409A]/30"
+            onClick={() => setDialogOpen(true)}
+          >
+            Tạo đợt đánh giá ngay
+          </Button>
+        }
+        toolbar={
+          <DataTableToolbar
+            searchPlaceholder="Tìm theo tên đợt hoặc năm học..."
+            searchValue={keyword}
+            onSearchChange={(val) => {
+              setKeyword(val);
+              setPage(0);
+            }}
+            filters={
+              <Select
+                value={statusFilter}
+                onValueChange={(val) => {
+                  setStatusFilter(val);
+                  setPage(0);
+                }}
               >
-                Tạo đợt đầu tiên ngay
-              </Button>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-slate-100/70 text-slate-700 font-semibold border-b border-slate-200">
-                  <tr>
-                    <th className="py-3 px-4">Năm học</th>
-                    <th className="py-3 px-4">Tên đợt đánh giá</th>
-                    <th className="py-3 px-4">Hạn nộp Cá nhân (Mẫu 01/02)</th>
-                    <th className="py-3 px-4">Hạn nộp Đơn vị (Mẫu 06/07)</th>
-                    <th className="py-3 px-4">Trạng thái</th>
-                    <th className="py-3 px-4 text-right">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-800">
-                  {periods.map((p) => (
-                    <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3 px-4 font-semibold text-[#21409A]">{p.academicYear}</td>
-                      <td className="py-3 px-4">
-                        <div className="font-medium text-slate-900">{p.name}</div>
-                        <div className="text-xs text-slate-500">
-                          Thời gian: {new Date(p.startDate).toLocaleDateString("vi-VN")} -{" "}
-                          {new Date(p.endDate).toLocaleDateString("vi-VN")}
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-1.5 text-slate-700">
-                          <Clock className="h-4 w-4 text-amber-600 shrink-0" />
-                          <span>{new Date(p.personalDeadline).toLocaleString("vi-VN")}</span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-1.5 text-slate-700">
-                          <Clock className="h-4 w-4 text-red-600 shrink-0" />
-                          <span>{new Date(p.unitDeadline).toLocaleString("vi-VN")}</span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">{renderBadge(p.status)}</td>
-                      <td className="py-3 px-4 text-right">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleToggleStatus(p)}
-                          className={
-                            p.status === "OPEN"
-                              ? "text-slate-600 hover:text-red-700 hover:border-red-300"
-                              : "text-emerald-700 hover:text-emerald-800 hover:border-emerald-300"
-                          }
-                        >
-                          {p.status === "OPEN" ? (
-                            <>
-                              <Lock className="h-3.5 w-3.5 mr-1" /> Đóng đợt
-                            </>
-                          ) : (
-                            <>
-                              <Unlock className="h-3.5 w-3.5 mr-1" /> Mở lại
-                            </>
-                          )}
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                <SelectTrigger className="h-9 w-[150px] text-xs bg-slate-50/50">
+                  <SelectValue placeholder="Trạng thái" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">Tất cả trạng thái</SelectItem>
+                  <SelectItem value="OPEN">Đang mở (OPEN)</SelectItem>
+                  <SelectItem value="CLOSED">Đã đóng (CLOSED)</SelectItem>
+                  <SelectItem value="ARCHIVED">Lưu trữ (ARCHIVED)</SelectItem>
+                </SelectContent>
+              </Select>
+            }
+            isFiltered={isFiltered}
+            onResetFilters={() => {
+              setKeyword("");
+              setStatusFilter("ALL");
+              setPage(0);
+            }}
+            onRefresh={loadPeriods}
+            isRefreshing={loading}
+          />
+        }
+        pagination={{
+          page,
+          pageSize,
+          totalElements: filteredPeriods.length,
+          totalPages: Math.ceil(filteredPeriods.length / pageSize),
+          onPageChange: setPage,
+          onPageSizeChange: (newPageSize) => {
+            setPageSize(newPageSize);
+            setPage(0);
+          },
+        }}
+      />
 
       {/* Modal Dialog Tạo đợt mới */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-[550px]">
           <form onSubmit={handleCreate}>
             <DialogHeader>
-              <DialogTitle className="text-lg font-bold text-slate-900">Tạo Đợt Đánh giá Thi đua mới</DialogTitle>
+              <DialogTitle className="text-lg font-bold text-slate-900">
+                Thiết lập Đợt Đánh giá Thi đua Mới
+              </DialogTitle>
             </DialogHeader>
 
-            <div className="grid gap-4 py-4">
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="academicYear" className="text-right text-sm">
-                  Năm học <span className="text-red-500">*</span>
-                </Label>
-                <Input
-                  id="academicYear"
-                  value={formData.academicYear}
-                  onChange={(e) => setFormData({ ...formData, academicYear: e.target.value })}
-                  placeholder="2026-2027"
-                  className="col-span-3"
-                  required
-                />
+            <div className="grid gap-4 py-4 text-sm">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="academicYear">Năm học</Label>
+                  <Input
+                    id="academicYear"
+                    placeholder="2024-2025"
+                    value={formData.academicYear}
+                    onChange={(e) => setFormData({ ...formData, academicYear: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="name">Tên đợt hiển thị</Label>
+                  <Input
+                    id="name"
+                    placeholder="Đợt Đánh giá Viên chức 2024-2025"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    required
+                  />
+                </div>
               </div>
 
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="name" className="text-right text-sm">
-                  Tên đợt <span className="text-red-500">*</span>
-                </Label>
-                <Input
-                  id="name"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="col-span-3"
-                  required
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="startDate">Ngày mở đợt</Label>
+                  <Input
+                    id="startDate"
+                    type="date"
+                    value={formData.startDate}
+                    onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="endDate">Ngày kết thúc toàn bộ</Label>
+                  <Input
+                    id="endDate"
+                    type="date"
+                    value={formData.endDate}
+                    onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
+                    required
+                  />
+                </div>
               </div>
 
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="startDate" className="text-right text-sm">
-                  Ngày bắt đầu
-                </Label>
-                <Input
-                  id="startDate"
-                  type="date"
-                  value={formData.startDate}
-                  onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
-                  className="col-span-3"
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="personalDeadline" className="text-right text-sm">
-                  Hạn nộp Cá nhân
-                </Label>
-                <Input
-                  id="personalDeadline"
-                  type="datetime-local"
-                  value={formData.personalDeadline}
-                  onChange={(e) => setFormData({ ...formData, personalDeadline: e.target.value })}
-                  className="col-span-3"
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="unitDeadline" className="text-right text-sm">
-                  Hạn nộp Đơn vị
-                </Label>
-                <Input
-                  id="unitDeadline"
-                  type="datetime-local"
-                  value={formData.unitDeadline}
-                  onChange={(e) => setFormData({ ...formData, unitDeadline: e.target.value })}
-                  className="col-span-3"
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="endDate" className="text-right text-sm">
-                  Ngày kết thúc
-                </Label>
-                <Input
-                  id="endDate"
-                  type="datetime-local"
-                  value={formData.endDate}
-                  onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
-                  className="col-span-3"
-                  required
-                />
+              <div className="border-t pt-3 space-y-3">
+                <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  Các mốc hạn chót (Deadlines)
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="personalDeadline">Hạn nộp Cá nhân (Mẫu 01/02)</Label>
+                  <Input
+                    id="personalDeadline"
+                    type="datetime-local"
+                    value={formData.personalDeadline}
+                    onChange={(e) => setFormData({ ...formData, personalDeadline: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="unitDeadline">Hạn nộp Cấp Đơn vị (Mẫu 06/07)</Label>
+                  <Input
+                    id="unitDeadline"
+                    type="datetime-local"
+                    value={formData.unitDeadline}
+                    onChange={(e) => setFormData({ ...formData, unitDeadline: e.target.value })}
+                    required
+                  />
+                </div>
               </div>
             </div>
 
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
-                Hủy bỏ
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDialogOpen(false)}
+                disabled={submitting}
+              >
+                Hủy
               </Button>
-              <Button type="submit" disabled={submitting} className="bg-[#21409A] hover:bg-[#1a347d] text-white">
-                {submitting ? "Đang lưu..." : "Lưu & Kích hoạt"}
+              <Button
+                type="submit"
+                className="bg-[#21409A] hover:bg-[#1a347d] text-white"
+                disabled={submitting}
+              >
+                {submitting ? "Đang tạo..." : "Xác nhận tạo đợt"}
               </Button>
             </DialogFooter>
           </form>

@@ -16,11 +16,19 @@ import {
   Check,
   Ban,
   Plus,
-  Sparkles,
+  Play,
   TrendingUp,
   BarChart2,
   Printer,
 } from "lucide-react";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { evaluationApi } from "@/features/evaluation/api";
 import type {
   VoteSessionResponseDto,
@@ -347,11 +355,8 @@ export default function VotingRoomPage() {
             </div>
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                Phòng bỏ phiếu kín điện tử & Kết quả kiểm phiếu (Phase 6)
+                Phòng bỏ phiếu kín điện tử
               </h1>
-              <p className="text-sm text-slate-500">
-                Bỏ phiếu kín tín nhiệm danh hiệu Chiến sĩ thi đua cơ sở theo Luật TĐ-KT & Điều 13 NĐ 98/2023/NĐ-CP (Tỷ lệ ≥ 84%)
-              </p>
             </div>
           </div>
         </div>
@@ -383,24 +388,16 @@ export default function VotingRoomPage() {
         </div>
       </div>
 
-      {/* Security & Physical Anonymity Notice (ADR-010) */}
+      {/* Security & Physical Anonymity Notice */}
       <div className="flex items-start gap-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 text-indigo-950 shadow-xs">
         <ShieldCheck className="h-5 w-5 shrink-0 text-[#21409A] mt-0.5" />
         <div className="text-xs sm:text-sm space-y-1">
           <div className="font-semibold text-indigo-900 flex items-center gap-2">
-            <span>Bảo mật ẩn danh cấp độ vật lý (Kiến trúc phân tách bảng ADR-010)</span>
-            <Badge className="bg-indigo-600 text-white text-[10px] px-1.5 py-0">Độc lập & Bí mật</Badge>
+            <span>Bảo mật thông tin phiếu bầu</span>
+            <Badge className="bg-indigo-600 text-white text-[10px] px-1.5 py-0">Bí mật</Badge>
           </div>
           <div className="text-indigo-800 leading-relaxed text-xs">
-            Hệ thống tách biệt hoàn toàn danh tính cử tri (bảng{" "}
-            <code className="bg-indigo-100 px-1 py-0.5 rounded text-indigo-900 font-mono">
-              ees_vote_participations
-            </code>
-            ) và nội dung phiếu bầu (bảng{" "}
-            <code className="bg-indigo-100 px-1 py-0.5 rounded text-indigo-900 font-mono">
-              ees_ballots
-            </code>
-            ). Phiếu bầu không lưu mã cử tri, xáo trộn ngẫu nhiên thứ tự khi ghi vào database để ngăn chặn timing-attack.
+            Hệ thống bảo đảm tính bảo mật và ẩn danh của cử tri. Phiếu bầu không lưu danh tính và được xáo trộn ngẫu nhiên.
           </div>
         </div>
       </div>
@@ -458,10 +455,10 @@ export default function VotingRoomPage() {
                 size="sm"
                 onClick={() => handleSimulateVotes(sessionDetail.id)}
                 disabled={simulating}
-                className="gap-1.5 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white shadow-xs"
+                className="gap-1.5 bg-[#21409A] hover:bg-[#1a3478] text-white shadow-xs"
               >
-                <Sparkles className={`h-4 w-4 ${simulating ? "animate-spin" : ""}`} />
-                {simulating ? "Đang kiểm phiếu..." : "⚡ Mô phỏng 15 phiếu & Xem kết quả"}
+                <Play className={`h-4 w-4 ${simulating ? "animate-spin" : ""}`} />
+                {simulating ? "Đang kiểm phiếu..." : "Mô phỏng 15 phiếu"}
               </Button>
             )}
 
@@ -526,8 +523,8 @@ export default function VotingRoomPage() {
                   onClick={handleQuickCreateSampleSession}
                   className="bg-[#21409A] hover:bg-[#1a3478] text-white gap-2 shadow-xs"
                 >
-                  <Sparkles className="h-4 w-4" />
-                  Khởi tạo phiên mẫu có sẵn kết quả kiểm phiếu
+                  <CheckCircle2 className="h-4 w-4" />
+                  Khởi tạo phiên mẫu có kết quả
                 </Button>
               )}
             </div>
@@ -829,56 +826,56 @@ export default function VotingRoomPage() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm text-slate-600">
-                <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase font-semibold text-slate-700">
-                  <tr>
-                    <th className="py-3 px-4 w-12 text-center">STT</th>
-                    <th className="py-3 px-4">Họ và tên ứng viên</th>
-                    <th className="py-3 px-4">Đơn vị (Khoa/Viện)</th>
-                    <th className="py-3 px-4 text-center">Danh hiệu đề xuất</th>
+              <Table>
+                <TableHeader className="bg-slate-50/80 border-b border-slate-200">
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="w-12 text-center text-xs font-semibold text-slate-700">STT</TableHead>
+                    <TableHead className="text-xs font-semibold text-slate-700">Họ và tên ứng viên</TableHead>
+                    <TableHead className="text-xs font-semibold text-slate-700">Đơn vị (Khoa/Viện)</TableHead>
+                    <TableHead className="text-center text-xs font-semibold text-slate-700">Danh hiệu đề xuất</TableHead>
                     {sessionDetail.status === "OPENED" && !sessionDetail.hasVoted ? (
-                      <th className="py-3 px-4 text-center min-w-[280px]">Ý kiến biểu quyết</th>
+                      <TableHead className="text-center min-w-[280px] text-xs font-semibold text-slate-700">Ý kiến biểu quyết</TableHead>
                     ) : (
                       <>
-                        <th className="py-3 px-4 text-center">Phiếu tán thành (Đạt)</th>
-                        <th className="py-3 px-4 text-center">Không tán thành</th>
-                        <th className="py-3 px-4 text-center">Tỷ lệ %</th>
-                        <th className="py-3 px-4 text-center">Kết luận</th>
+                        <TableHead className="text-center text-xs font-semibold text-slate-700">Phiếu tán thành (Đạt)</TableHead>
+                        <TableHead className="text-center text-xs font-semibold text-slate-700">Không tán thành</TableHead>
+                        <TableHead className="text-center text-xs font-semibold text-slate-700">Tỷ lệ %</TableHead>
+                        <TableHead className="text-center text-xs font-semibold text-slate-700">Kết luận</TableHead>
                       </>
                     )}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
+                  </TableRow>
+                </TableHeader>
+                <TableBody className="divide-y divide-slate-100">
                   {sessionDetail.candidates?.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="py-8 text-center text-slate-400">
+                    <TableRow>
+                      <TableCell colSpan={7} className="py-8 text-center text-slate-400 text-xs">
                         Chưa có ứng viên nào trong phiên bỏ phiếu này.
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ) : (
                     sessionDetail.candidates?.map((candidate, idx) => (
-                      <tr key={candidate.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="py-3.5 px-4 text-center font-medium text-slate-500">
+                      <TableRow key={candidate.id} className="hover:bg-slate-50/70 transition-colors">
+                        <TableCell className="text-center font-medium text-slate-500 text-xs">
                           {idx + 1}
-                        </td>
-                        <td className="py-3.5 px-4 font-semibold text-slate-900">
+                        </TableCell>
+                        <TableCell className="font-semibold text-slate-900 text-xs">
                           <div>{candidate.nomineeName}</div>
-                          <div className="text-xs text-slate-400 font-mono">Mã CB: {candidate.nomineeId}</div>
-                        </td>
-                        <td className="py-3.5 px-4 text-slate-600">
+                          <div className="text-[11px] text-slate-400 font-mono">Mã CB: {candidate.nomineeId}</div>
+                        </TableCell>
+                        <TableCell className="text-slate-600 text-xs">
                           <div className="flex items-center gap-1.5">
                             <Building className="h-3.5 w-3.5 text-slate-400" />
                             <span>{candidate.departmentName || "Khoa CNTT"}</span>
                           </div>
-                        </td>
-                        <td className="py-3.5 px-4 text-center">
+                        </TableCell>
+                        <TableCell className="text-center">
                           <Badge variant="outline" className="border-blue-200 bg-blue-50/50 text-[#21409A] text-xs">
                             Chiến sĩ thi đua cơ sở
                           </Badge>
-                        </td>
+                        </TableCell>
 
                         {sessionDetail.status === "OPENED" && !sessionDetail.hasVoted ? (
-                          <td className="py-3.5 px-4">
+                          <TableCell>
                             {candidate.isRecused ? (
                               <div className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium">
                                 <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
@@ -909,20 +906,20 @@ export default function VotingRoomPage() {
                                 </label>
                               </div>
                             )}
-                          </td>
+                          </TableCell>
                         ) : (
                           <>
-                            <td className="py-3.5 px-4 text-center font-bold text-emerald-700 font-mono">
+                            <TableCell className="text-center font-bold text-emerald-700 font-mono text-xs">
                               {candidate.agreeVotes !== null && candidate.agreeVotes !== undefined
                                 ? `${candidate.agreeVotes} / ${eligibleVoters}`
                                 : "—"}
-                            </td>
-                            <td className="py-3.5 px-4 text-center font-semibold text-rose-600 font-mono">
+                            </TableCell>
+                            <TableCell className="text-center font-semibold text-rose-600 font-mono text-xs">
                               {candidate.disagreeVotes !== null && candidate.disagreeVotes !== undefined
                                 ? `${candidate.disagreeVotes} phiếu`
                                 : "—"}
-                            </td>
-                            <td className="py-3.5 px-4 text-center font-bold font-mono">
+                            </TableCell>
+                            <TableCell className="text-center font-bold font-mono text-xs">
                               {candidate.voteRatio !== null && candidate.voteRatio !== undefined ? (
                                 <span
                                   className={
@@ -934,8 +931,8 @@ export default function VotingRoomPage() {
                               ) : (
                                 "—"
                               )}
-                            </td>
-                            <td className="py-3.5 px-4 text-center">
+                            </TableCell>
+                            <TableCell className="text-center">
                               {candidate.isPassed !== null && candidate.isPassed !== undefined ? (
                                 candidate.isPassed ? (
                                   <Badge className="bg-emerald-600 text-white text-xs gap-1 shadow-xs">
@@ -949,14 +946,14 @@ export default function VotingRoomPage() {
                               ) : (
                                 <span className="text-xs text-slate-400">Đang tiến hành</span>
                               )}
-                            </td>
+                            </TableCell>
                           </>
                         )}
-                      </tr>
+                      </TableRow>
                     ))
                   )}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
 
             {sessionDetail.status === "OPENED" && !sessionDetail.hasVoted && (
@@ -1153,36 +1150,36 @@ export default function VotingRoomPage() {
                   <p className="text-slate-400 italic">Không có ứng viên nào đạt tỷ lệ ≥ 84%.</p>
                 ) : (
                   <div className="rounded-lg border border-emerald-200 overflow-hidden">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-emerald-50 text-emerald-900 font-semibold border-b border-emerald-200">
-                        <tr>
-                          <th className="p-2">Họ tên</th>
-                          <th className="p-2">Đơn vị</th>
-                          <th className="p-2 text-center">Phiếu tán thành</th>
-                          <th className="p-2 text-center">Tỷ lệ %</th>
-                          <th className="p-2 text-center">Kết luận</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-emerald-100">
+                    <Table className="text-xs">
+                      <TableHeader className="bg-emerald-50 text-emerald-900 font-semibold border-b border-emerald-200">
+                        <TableRow className="hover:bg-transparent">
+                          <TableHead className="p-2 text-xs font-semibold text-emerald-900">Họ tên</TableHead>
+                          <TableHead className="p-2 text-xs font-semibold text-emerald-900">Đơn vị</TableHead>
+                          <TableHead className="p-2 text-center text-xs font-semibold text-emerald-900">Phiếu tán thành</TableHead>
+                          <TableHead className="p-2 text-center text-xs font-semibold text-emerald-900">Tỷ lệ %</TableHead>
+                          <TableHead className="p-2 text-center text-xs font-semibold text-emerald-900">Kết luận</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody className="divide-y divide-emerald-100">
                         {resultsSummary.passedCandidates?.map((c) => (
-                          <tr key={c.id}>
-                            <td className="p-2 font-medium">{c.nomineeName}</td>
-                            <td className="p-2 text-slate-600">{c.departmentName}</td>
-                            <td className="p-2 text-center font-bold font-mono text-emerald-700">
+                          <TableRow key={c.id} className="hover:bg-emerald-50/50">
+                            <TableCell className="p-2 font-medium">{c.nomineeName}</TableCell>
+                            <TableCell className="p-2 text-slate-600">{c.departmentName}</TableCell>
+                            <TableCell className="p-2 text-center font-bold font-mono text-emerald-700">
                               {c.agreeVotes} / {resultsSummary.totalEligibleVoters}
-                            </td>
-                            <td className="p-2 text-center font-bold text-emerald-700 font-mono">
+                            </TableCell>
+                            <TableCell className="p-2 text-center font-bold text-emerald-700 font-mono">
                               {c.voteRatio}%
-                            </td>
-                            <td className="p-2 text-center">
+                            </TableCell>
+                            <TableCell className="p-2 text-center">
                               <Badge className="bg-emerald-600 text-white text-[10px] px-1.5 py-0">
                                 ĐẠT CSTĐCS
                               </Badge>
-                            </td>
-                          </tr>
+                            </TableCell>
+                          </TableRow>
                         ))}
-                      </tbody>
-                    </table>
+                      </TableBody>
+                    </Table>
                   </div>
                 )}
               </div>
@@ -1195,34 +1192,34 @@ export default function VotingRoomPage() {
                     Danh sách ứng viên không đạt tỷ lệ ({resultsSummary.failedCandidatesCount} người):
                   </div>
                   <div className="rounded-lg border border-slate-200 overflow-hidden">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-50 text-slate-700 font-semibold border-b border-slate-200">
-                        <tr>
-                          <th className="p-2">Họ tên</th>
-                          <th className="p-2">Đơn vị</th>
-                          <th className="p-2 text-center">Phiếu tán thành</th>
-                          <th className="p-2 text-center">Tỷ lệ %</th>
-                          <th className="p-2 text-center">Ghi chú</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
+                    <Table className="text-xs">
+                      <TableHeader className="bg-slate-50 text-slate-700 font-semibold border-b border-slate-200">
+                        <TableRow className="hover:bg-transparent">
+                          <TableHead className="p-2 text-xs font-semibold text-slate-700">Họ tên</TableHead>
+                          <TableHead className="p-2 text-xs font-semibold text-slate-700">Đơn vị</TableHead>
+                          <TableHead className="p-2 text-center text-xs font-semibold text-slate-700">Phiếu tán thành</TableHead>
+                          <TableHead className="p-2 text-center text-xs font-semibold text-slate-700">Tỷ lệ %</TableHead>
+                          <TableHead className="p-2 text-center text-xs font-semibold text-slate-700">Ghi chú</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody className="divide-y divide-slate-100">
                         {resultsSummary.failedCandidates?.map((c) => (
-                          <tr key={c.id}>
-                            <td className="p-2">{c.nomineeName}</td>
-                            <td className="p-2 text-slate-500">{c.departmentName}</td>
-                            <td className="p-2 text-center font-mono">
+                          <TableRow key={c.id} className="hover:bg-slate-50/70">
+                            <TableCell className="p-2">{c.nomineeName}</TableCell>
+                            <TableCell className="p-2 text-slate-500">{c.departmentName}</TableCell>
+                            <TableCell className="p-2 text-center font-mono">
                               {c.agreeVotes} / {resultsSummary.totalEligibleVoters}
-                            </td>
-                            <td className="p-2 text-center font-mono text-slate-600">
+                            </TableCell>
+                            <TableCell className="p-2 text-center font-mono text-slate-600">
                               {c.voteRatio}%
-                            </td>
-                            <td className="p-2 text-center text-slate-400">
+                            </TableCell>
+                            <TableCell className="p-2 text-center text-slate-400">
                               Dưới chuẩn 84%
-                            </td>
-                          </tr>
+                            </TableCell>
+                          </TableRow>
                         ))}
-                      </tbody>
-                    </table>
+                      </TableBody>
+                    </Table>
                   </div>
                 </div>
               )}

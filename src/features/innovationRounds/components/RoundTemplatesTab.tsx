@@ -840,9 +840,6 @@ export function RoundTemplatesTab({
                   <BookOpen className="h-4 w-4 text-[#21409A]" />
                   Danh mục 5 Biểu mẫu chuẩn theo quy định IUH
                 </h3>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  Các mẫu chuẩn ban hành theo Quy định hoạt động sáng kiến IUH (Mẫu 1 đến Mẫu 5). Quản trị viên có thể cấu hình biến hoặc tải lên bản cập nhật.
-                </p>
               </div>
             </div>
 
@@ -1016,9 +1013,6 @@ export function RoundTemplatesTab({
                   <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
                   Toàn bộ biểu mẫu trong Thư viện hệ thống ({filteredLibraryTemplates.length})
                 </h3>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  Các mẫu đã được lưu vào thư viện, sẵn sàng để tái sử dụng và tùy biến cho các đợt sáng kiến khác nhau
-                </p>
               </div>
             </div>
 
@@ -1175,7 +1169,7 @@ export function RoundTemplatesTab({
                   Danh sách biểu mẫu đã gán cho đợt ({templates.length})
                 </h3>
                 <p className="mt-0.5 text-xs text-gray-500">
-                  {activeRound ? `Đợt: "${activeRound.name}"` : "Vui lòng chọn đợt sáng kiến ở trên"} — Mỗi biểu mẫu có thể được tùy biến biến riêng cho đợt này
+                  {activeRound ? `Đợt: ${activeRound.name}` : "Vui lòng chọn đợt"}
                 </p>
               </div>
             </div>

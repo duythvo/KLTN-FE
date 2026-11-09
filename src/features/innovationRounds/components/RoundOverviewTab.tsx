@@ -445,9 +445,6 @@ export function RoundOverviewTab({
             <p className="text-xs sm:text-sm font-semibold text-gray-800">
               Chưa có giai đoạn nào trong đợt sáng kiến này
             </p>
-            <p className="text-[11px] text-gray-500 mt-0.5 max-w-md">
-              Đợt sáng kiến cần có các giai đoạn như tiếp nhận hồ sơ, chấm điểm và công bố kết quả.
-            </p>
             {selectedRound && (
               <Button
                 variant="outline"

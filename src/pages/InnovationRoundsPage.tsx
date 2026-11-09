@@ -13,7 +13,6 @@ import { RoundCreateWizard } from "@/features/innovationRounds/components/RoundC
 import { RoundTemplatesTab } from "@/features/innovationRounds/components/RoundTemplatesTab";
 import { RoundDetailModal } from "@/features/innovationRounds/components/RoundDetailModal";
 import type { InnovationRoundResponse } from "@/services/innovationRound.types";
-import { Badge } from "@/components/ui/badge";
 
 export type RoundTabId = "overview" | "list" | "create" | "templates";
 
@@ -178,21 +177,10 @@ export default function InnovationRoundsPage() {
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#21409A]/10 text-[#21409A]">
               <ActiveIcon className="h-3.5 w-3.5" />
             </div>
-            <div className="flex items-baseline gap-2">
-              <h1 className="text-base sm:text-lg font-bold tracking-tight text-gray-900">
-                {currentMeta.title}
-              </h1>
-              <p className="hidden sm:inline-block text-[11px] text-gray-500">
-                — {currentMeta.subtitle}
-              </p>
-            </div>
+            <h1 className="text-base sm:text-lg font-bold tracking-tight text-gray-900">
+              {currentMeta.title}
+            </h1>
           </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Badge variant="outline" className="border-blue-200 bg-blue-50 text-[#21409A] font-medium text-[11px] py-0.5">
-            Đại học Công nghiệp TP.HCM (IUH)
-          </Badge>
         </div>
       </div>
 

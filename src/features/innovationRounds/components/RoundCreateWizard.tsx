@@ -839,11 +839,6 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                 }
               </span>
             </div>
-            <p className="text-[11px] text-gray-500 mt-0.5">
-              {isEditMode
-                ? "Cập nhật thông tin đợt, quyết định pháp lý, tiêu chuẩn đánh giá và các giai đoạn thực tế"
-                : "Thiết lập thông tin đợt, quyết định pháp lý, thang điểm 100 và các giai đoạn"}
-            </p>
           </div>
 
           {/* Quick Actions (Draft + Next) */}
@@ -1315,9 +1310,6 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                     <FileCheck2 className="h-5 w-5 text-purple-600" />
                     B. Thang điểm đánh giá sáng kiến (Chuẩn 100 điểm)
                   </h3>
-                  <p className="mt-1 text-xs text-gray-500">
-                    Bao gồm 2 cấp độ tiêu chí. Điều chỉnh điểm số các tiêu chí sao cho tổng điểm đạt đúng 100 điểm.
-                  </p>
                 </div>
 
                 {/* Score Counter Pill */}
@@ -1715,11 +1707,6 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                   <Layers className="h-5 w-5 text-[#21409A]" />
                   Bước 3: Thiết lập các giai đoạn & dòng thời gian
                 </h3>
-                <p className="mt-1 text-xs text-gray-500">
-                  Thời gian giai đoạn phải nằm trong khung thời gian của đợt sáng kiến (
-                  {startDate ? format(new Date(startDate), "dd/MM/yyyy") : "?"} đến{" "}
-                  {endDate ? format(new Date(endDate), "dd/MM/yyyy") : "?"}).
-                </p>
               </div>
 
             </div>
@@ -1783,9 +1770,6 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                 <h3 className="text-base font-bold text-gray-900">
                   Bước 4: Xem lại & Xác nhận thông tin đợt sáng kiến
                 </h3>
-                <p className="text-xs text-gray-500">
-                  Kiểm tra toàn bộ nội dung đã cấu hình trước khi xuất bản hoặc lưu nháp.
-                </p>
               </div>
             </div>
 

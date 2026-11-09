@@ -5,7 +5,7 @@ import {
   XCircle,
   AlertTriangle,
   Clock,
-  Sparkles,
+  Calculator,
   User,
   RefreshCw,
   Plus,
@@ -14,6 +14,14 @@ import {
   Flame,
   Building2,
 } from "lucide-react";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { evaluationApi } from "@/features/evaluation/api";
 import type {
   AdvancedAwardCheckResultDto,
@@ -188,11 +196,8 @@ export default function AdvancedAwardsPage() {
             </div>
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                Thẩm định Danh hiệu Cấp cao & Thâm niên Kỷ niệm chương (Phase 7)
+                Thẩm định Danh hiệu Cấp cao & Thâm niên
               </h1>
-              <p className="text-sm text-slate-500">
-                Tự động kiểm tra chuỗi thành tích 3-5 năm (CV 882) và Thuật toán Interval Union tính thâm niên thực tế
-              </p>
             </div>
           </div>
         </div>
@@ -203,10 +208,10 @@ export default function AdvancedAwardsPage() {
               size="sm"
               onClick={handleSeedData}
               disabled={seeding}
-              className="bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-800 hover:to-indigo-800 text-white gap-1.5 shadow-xs"
+              className="bg-[#21409A] hover:bg-[#1a3478] text-white gap-1.5 shadow-xs"
             >
-              <Sparkles className={`h-4 w-4 ${seeding ? "animate-spin" : ""}`} />
-              {seeding ? "Đang nạp dữ liệu..." : "⚡ Nạp hồ sơ mẫu (16 năm & 5 năm CSTĐ)"}
+              <Calculator className={`h-4 w-4 ${seeding ? "animate-spin" : ""}`} />
+              {seeding ? "Đang nạp..." : "Nạp dữ liệu mẫu"}
             </Button>
           )}
           <Button
@@ -580,37 +585,37 @@ export default function AdvancedAwardsPage() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm text-slate-600">
-                <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase font-semibold text-slate-700">
-                  <tr>
-                    <th className="py-3 px-4 w-12 text-center">STT</th>
-                    <th className="py-3 px-4">Năm học</th>
-                    <th className="py-3 px-4">Danh hiệu thi đua</th>
-                    <th className="py-3 px-4">Số quyết định</th>
-                    <th className="py-3 px-4">Cơ quan ban hành</th>
-                    <th className="py-3 px-4">Sáng kiến đính kèm</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
+              <Table>
+                <TableHeader className="bg-slate-50/80 border-b border-slate-200">
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="w-12 text-center text-xs font-semibold text-slate-700">STT</TableHead>
+                    <TableHead className="text-xs font-semibold text-slate-700">Năm học</TableHead>
+                    <TableHead className="text-xs font-semibold text-slate-700">Danh hiệu thi đua</TableHead>
+                    <TableHead className="text-xs font-semibold text-slate-700">Số quyết định</TableHead>
+                    <TableHead className="text-xs font-semibold text-slate-700">Cơ quan ban hành</TableHead>
+                    <TableHead className="text-xs font-semibold text-slate-700">Sáng kiến đính kèm</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody className="divide-y divide-slate-100">
                   {historicalAwards.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="py-8 text-center text-slate-400">
-                        Chưa có dữ liệu lịch sử khen thưởng của cán bộ này. Bấm nút [⚡ Nạp hồ sơ mẫu] để kiểm thử.
-                      </td>
-                    </tr>
+                    <TableRow>
+                      <TableCell colSpan={6} className="py-8 text-center text-slate-400 text-xs">
+                        Chưa có dữ liệu lịch sử khen thưởng của cán bộ này. Bấm nút [Nạp dữ liệu mẫu] để kiểm thử.
+                      </TableCell>
+                    </TableRow>
                   ) : (
                     historicalAwards.map((a, idx) => (
-                      <tr key={a.id || idx} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="py-3 px-4 text-center font-medium text-slate-500">{idx + 1}</td>
-                        <td className="py-3 px-4 font-bold text-slate-900 font-mono">{a.academicYear}</td>
-                        <td className="py-3 px-4">
+                      <TableRow key={a.id || idx} className="hover:bg-slate-50/70 transition-colors">
+                        <TableCell className="text-center font-medium text-slate-500 text-xs">{idx + 1}</TableCell>
+                        <TableCell className="font-bold text-slate-900 font-mono text-xs">{a.academicYear}</TableCell>
+                        <TableCell>
                           <Badge className="bg-blue-600 text-white text-xs">
                             {a.awardType}
                           </Badge>
-                        </td>
-                        <td className="py-3 px-4 font-mono text-xs">{a.decisionNumber || "—"}</td>
-                        <td className="py-3 px-4 text-xs text-slate-600">{a.awardedBy || "Trường ĐHCN TP.HCM"}</td>
-                        <td className="py-3 px-4 text-xs">
+                        </TableCell>
+                        <TableCell className="font-mono text-xs text-slate-700">{a.decisionNumber || "—"}</TableCell>
+                        <TableCell className="text-xs text-slate-600">{a.awardedBy || "Trường ĐHCN TP.HCM"}</TableCell>
+                        <TableCell className="text-xs">
                           {a.hasInitiative ? (
                             <div>
                               <span className="font-semibold text-emerald-700">[{a.initiativeLevel || "Cấp Trường"}]</span>{" "}
@@ -619,12 +624,12 @@ export default function AdvancedAwardsPage() {
                           ) : (
                             <span className="text-slate-400">Không có</span>
                           )}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))
                   )}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </div>
         </div>
@@ -843,55 +848,55 @@ export default function AdvancedAwardsPage() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm text-slate-600">
-                <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase font-semibold text-slate-700">
-                  <tr>
-                    <th className="py-3 px-4 w-12 text-center">STT</th>
-                    <th className="py-3 px-4">Cơ quan / Đơn vị</th>
-                    <th className="py-3 px-4">Chức danh / Vị trí</th>
-                    <th className="py-3 px-4">Thời gian bắt đầu</th>
-                    <th className="py-3 px-4">Thời gian kết thúc</th>
-                    <th className="py-3 px-4 text-center">Loại giai đoạn</th>
-                    <th className="py-3 px-4 text-center">Tính thâm niên</th>
-                    {isCouncilAdmin && <th className="py-3 px-4 text-center w-16">Thao tác</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
+              <Table>
+                <TableHeader className="bg-slate-50/80 border-b border-slate-200">
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="w-12 text-center text-xs font-semibold text-slate-700">STT</TableHead>
+                    <TableHead className="text-xs font-semibold text-slate-700">Cơ quan / Đơn vị</TableHead>
+                    <TableHead className="text-xs font-semibold text-slate-700">Chức danh / Vị trí</TableHead>
+                    <TableHead className="text-xs font-semibold text-slate-700">Thời gian bắt đầu</TableHead>
+                    <TableHead className="text-xs font-semibold text-slate-700">Thời gian kết thúc</TableHead>
+                    <TableHead className="text-center text-xs font-semibold text-slate-700">Loại giai đoạn</TableHead>
+                    <TableHead className="text-center text-xs font-semibold text-slate-700">Tính thâm niên</TableHead>
+                    {isCouncilAdmin && <TableHead className="text-center w-16 text-xs font-semibold text-slate-700">Thao tác</TableHead>}
+                  </TableRow>
+                </TableHeader>
+                <TableBody className="divide-y divide-slate-100">
                   {servicePeriods.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="py-8 text-center text-slate-400">
-                        Chưa có dữ liệu quá trình công tác. Bấm nút [⚡ Nạp hồ sơ mẫu] để kiểm thử.
-                      </td>
-                    </tr>
+                    <TableRow>
+                      <TableCell colSpan={8} className="py-8 text-center text-slate-400 text-xs">
+                        Chưa có dữ liệu quá trình công tác. Bấm nút [Nạp dữ liệu mẫu] để kiểm thử.
+                      </TableCell>
+                    </TableRow>
                   ) : (
                     servicePeriods.map((p, idx) => {
                       const isDeducted =
                         p.periodType === "UNPAID_LEAVE" || p.periodType === "DISCIPLINARY_SUSPENSION";
                       return (
-                        <tr key={p.id || idx} className="hover:bg-slate-50/70 transition-colors">
-                          <td className="py-3 px-4 text-center font-medium text-slate-500">{idx + 1}</td>
-                          <td className="py-3 px-4 font-semibold text-slate-800">
+                        <TableRow key={p.id || idx} className="hover:bg-slate-50/70 transition-colors">
+                          <TableCell className="text-center font-medium text-slate-500 text-xs">{idx + 1}</TableCell>
+                          <TableCell className="font-semibold text-slate-800 text-xs">
                             <div>{p.organizationName}</div>
                             {p.departmentName && (
-                              <div className="text-xs text-slate-400 font-normal">{p.departmentName}</div>
+                              <div className="text-[11px] text-slate-400 font-normal">{p.departmentName}</div>
                             )}
-                          </td>
-                          <td className="py-3 px-4 text-xs">{p.positionTitle || "Cán bộ"}</td>
-                          <td className="py-3 px-4 font-mono text-xs">{p.startDate}</td>
-                          <td className="py-3 px-4 font-mono text-xs">{p.endDate || "Nay"}</td>
-                          <td className="py-3 px-4 text-center">
+                          </TableCell>
+                          <TableCell className="text-xs text-slate-700">{p.positionTitle || "Cán bộ"}</TableCell>
+                          <TableCell className="font-mono text-xs text-slate-600">{p.startDate}</TableCell>
+                          <TableCell className="font-mono text-xs text-slate-600">{p.endDate || "Nay"}</TableCell>
+                          <TableCell className="text-center">
                             <Badge
                               variant="outline"
                               className={
                                 isDeducted
-                                  ? "border-rose-300 text-rose-700 bg-rose-50"
-                                  : "border-blue-300 text-blue-700 bg-blue-50"
+                                  ? "border-rose-300 text-rose-700 bg-rose-50 text-xs"
+                                  : "border-blue-300 text-blue-700 bg-blue-50 text-xs"
                               }
                             >
                               {p.periodType}
                             </Badge>
-                          </td>
-                          <td className="py-3 px-4 text-center">
+                          </TableCell>
+                          <TableCell className="text-center">
                             {isDeducted ? (
                               <span className="text-rose-600 font-semibold text-xs flex items-center justify-center gap-1">
                                 <XCircle className="h-3.5 w-3.5" /> Giảm trừ
@@ -901,9 +906,9 @@ export default function AdvancedAwardsPage() {
                                 <CheckCircle2 className="h-3.5 w-3.5" /> Cộng tích lũy
                               </span>
                             )}
-                          </td>
+                          </TableCell>
                           {isCouncilAdmin && (
-                            <td className="py-3 px-4 text-center">
+                            <TableCell className="text-center">
                               {p.id && (
                                 <button
                                   onClick={() => handleDeletePeriod(p.id!)}
@@ -913,14 +918,14 @@ export default function AdvancedAwardsPage() {
                                   <Trash2 className="h-4 w-4" />
                                 </button>
                               )}
-                            </td>
+                            </TableCell>
                           )}
-                        </tr>
+                        </TableRow>
                       );
                     })
                   )}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </div>
         </div>
@@ -1051,7 +1056,7 @@ export default function AdvancedAwardsPage() {
                       CỜ THI ĐUA - BỘ CÔNG THƯƠNG
                     </span>
                     <h3 className="font-bold text-slate-800 text-sm mt-1.5 flex items-center gap-1.5">
-                      <Sparkles className="h-4 w-4 text-purple-600" />
+                      <Award className="h-4 w-4 text-[#21409A]" />
                       Cờ Thi Đua Của Bộ Công Thương
                     </h3>
                   </div>

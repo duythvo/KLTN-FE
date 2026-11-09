@@ -3,7 +3,7 @@ import { UploadCloud, FileSpreadsheet, CheckCircle, AlertTriangle, AlertCircle, 
 import { evaluationApi } from "@/features/evaluation/api";
 import type { PeriodResponseDto, MonthlyRatingImportResultDto, MonthlyRatingResponseDto } from "@/services/evaluation.types";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
@@ -119,9 +119,6 @@ export default function MonthlyRatingsImportPage() {
           <FileSpreadsheet className="h-6 w-6 text-[#21409A]" />
           Nạp Dữ liệu Xếp loại Hàng tháng từ Excel
         </h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Hỗ trợ biểu mẫu Excel dạng ma trận 12 tháng hoặc danh sách theo dòng từ Phòng TC-HC.
-        </p>
       </div>
 
       {/* Select Period & Upload Area */}
@@ -130,7 +127,6 @@ export default function MonthlyRatingsImportPage() {
         <Card className="md:col-span-1 border border-slate-200">
           <CardHeader>
             <CardTitle className="text-base text-slate-800">1. Chọn đợt & Tải file</CardTitle>
-            <CardDescription>Chọn đợt đánh giá cần nạp dữ liệu</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
@@ -191,7 +187,6 @@ export default function MonthlyRatingsImportPage() {
         <Card className="md:col-span-2 border border-slate-200">
           <CardHeader>
             <CardTitle className="text-base text-slate-800">2. Kết quả đối soát & Nhật ký nạp</CardTitle>
-            <CardDescription>Báo cáo tính hợp lệ của từng dòng dữ liệu</CardDescription>
           </CardHeader>
           <CardContent>
             {!importResult ? (
@@ -259,7 +254,6 @@ export default function MonthlyRatingsImportPage() {
         <CardHeader className="flex flex-row items-center justify-between pb-3">
           <div>
             <CardTitle className="text-base text-slate-800 font-semibold">Dữ liệu xếp loại tháng hiện có trong đợt</CardTitle>
-            <CardDescription>Danh sách các bản ghi điểm tháng đã được nạp vào hệ thống</CardDescription>
           </div>
           <Button
             variant="outline"

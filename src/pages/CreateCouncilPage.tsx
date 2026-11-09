@@ -18,7 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin, isUniversityAdmin } from "@/lib/roleUtils";
@@ -479,9 +479,6 @@ export default function CreateCouncilPage() {
                   <Building2 className="h-4 w-4 text-[#21409A]" />
                   1. Thông tin Chung & Phạm vi Hội đồng
                 </CardTitle>
-                <CardDescription className="text-xs text-slate-500">
-                  Xác định cấp thẩm định, đợt sáng kiến áp dụng và thông tin nhận diện hội đồng.
-                </CardDescription>
               </CardHeader>
               <CardContent className="pt-5 space-y-4">
                 {/* Cấp Hội đồng: Selector */}
@@ -700,9 +697,6 @@ export default function CreateCouncilPage() {
                   <Users className="h-4 w-4 text-[#21409A]" />
                   2. Cơ cấu Nhân sự Hội đồng Thẩm định
                 </CardTitle>
-                <CardDescription className="text-xs text-slate-500">
-                  Chỉ định Chủ tịch, Thư ký và các Ủy viên thẩm định. Tìm kiếm nhanh theo họ tên, email, mã nhân sự.
-                </CardDescription>
               </CardHeader>
               <CardContent className="pt-5 space-y-4">
                 {/* Chủ tịch hội đồng */}

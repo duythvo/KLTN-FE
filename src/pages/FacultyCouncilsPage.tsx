@@ -37,24 +37,16 @@ export default function FacultyCouncilsPage() {
       {/* ── Page Header ── */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Quản lý Hội đồng Khoa
-            </h1>
-            <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-[#21409A] border border-blue-200">
-              Cấp Khoa
-            </span>
-          </div>
-          <p className="mt-1 text-sm text-slate-500">
-            Quản lý việc thành lập Hội đồng thẩm định cấp Khoa, phân công sáng kiến và tổng hợp kết quả đánh giá
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Quản lý Hội đồng Khoa
+          </h1>
         </div>
         <Button
           onClick={() => navigate("/councils/create?level=KHOA")}
           className="bg-[#21409A] hover:bg-[#1b347d] text-white shadow-xs text-xs gap-1.5 shrink-0 cursor-pointer"
         >
           <Plus className="h-4 w-4" />
-          Thành lập hội đồng Khoa
+          Tạo hội đồng
         </Button>
       </div>
 

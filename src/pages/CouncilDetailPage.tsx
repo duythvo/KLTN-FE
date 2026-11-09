@@ -47,6 +47,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  DataTable,
+  DataTableToolbar,
+} from "@/components/common/DataTable";
+import {
   useCouncil,
   useCouncilInnovations,
   useAssignInnovations,
@@ -115,6 +119,30 @@ export default function CouncilDetailPage() {
     scores: any[];
   }>({ open: false, innovationId: "", innovationName: "", loading: false, scores: [] });
 
+  const [innPage, setInnPage] = useState(0);
+  const [innPageSize, setInnPageSize] = useState(10);
+  const [innSearch, setInnSearch] = useState("");
+
+  const rawInnovations: CouncilInnovationResponse[] = useMemo(
+    () => innovationsData?.content ?? [],
+    [innovationsData]
+  );
+
+  const filteredInnovations = useMemo(() => {
+    if (!innSearch.trim()) return rawInnovations;
+    const q = innSearch.toLowerCase();
+    return rawInnovations.filter(
+      (item) =>
+        item.innovationName?.toLowerCase().includes(q) ||
+        item.authorName?.toLowerCase().includes(q)
+    );
+  }, [rawInnovations, innSearch]);
+
+  const pagedInnovations = useMemo(() => {
+    const start = innPage * innPageSize;
+    return filteredInnovations.slice(start, start + innPageSize);
+  }, [filteredInnovations, innPage, innPageSize]);
+
   // Users for adding members - Chỉ lấy user đang hoạt động, không phải admin hệ thống và chưa thuộc hội đồng
   const { users = [], isLoading: isLoadingUsers } = useUsers({ page: 0, size: 500 });
 
@@ -166,7 +194,7 @@ export default function CouncilDetailPage() {
   }
 
   const isCompleted = council.status === "COMPLETED";
-  const innovations: CouncilInnovationResponse[] = innovationsData?.content ?? [];
+  const innovations = rawInnovations;
 
   // Chair member
   const chairMember = members.find((m) => m.role === "CHU_TICH");
@@ -331,10 +359,6 @@ export default function CouncilDetailPage() {
                 </Badge>
               )}
             </div>
-            <p className="mt-0.5 text-xs text-slate-500">
-              {council.reviewCouncilLevel === "KHOA" ? "Hội đồng Cấp Khoa" : "Hội đồng Cấp Trường"} •{" "}
-              {council.departmentName || "Khoa Công nghệ thông tin"}
-            </p>
           </div>
         </div>
 
@@ -524,9 +548,6 @@ export default function CouncilDetailPage() {
                   <Users className="h-4 w-4 text-[#21409A]" />
                   1.2 Danh sách Thành viên Hội đồng ({members.length})
                 </CardTitle>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Tối thiểu 3 thành viên: 1 Chủ tịch, 1 Thư ký, 1 Ủy viên
-                </p>
               </div>
 
               {canManage && !isCompleted && (
@@ -611,129 +632,162 @@ export default function CouncilDetailPage() {
         {/* MỤC 1.3 SÁNG KIẾN CÓ CHẤM ĐIỂM                                      */}
         {/* ══════════════════════════════════════════════════════════════════ */}
         <TabsContent value="innovations" className="space-y-4 mt-0">
-          <Card className="border border-slate-200 bg-white shadow-xs">
-            <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
-              <div>
-                <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-[#21409A]" />
-                  1.3 Danh sách Sáng kiến cần Thẩm định ({totalInnovations})
-                </CardTitle>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Dành cho các sáng kiến đăng ký có chấm điểm thi đua
-                </p>
-              </div>
-
-              {canManage && !isCompleted && (
-                <Button
-                  size="sm"
-                  onClick={() => setShowAssignModal(true)}
-                  className="bg-[#21409A] hover:bg-[#21409A]/90 text-white text-xs gap-1.5"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Phân công thêm sáng kiến
-                </Button>
-              )}
-            </CardHeader>
-
-            <CardContent className="p-0">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-slate-50/80 hover:bg-slate-50/80">
-                    <TableHead className="w-12 text-center text-xs font-semibold text-slate-700">STT</TableHead>
-                    <TableHead className="text-xs font-semibold text-slate-700">Tên sáng kiến</TableHead>
-                    <TableHead className="text-xs font-semibold text-slate-700">Tác giả chính</TableHead>
-                    <TableHead className="text-xs font-semibold text-slate-700">Trạng thái của sáng kiến</TableHead>
-                    <TableHead className="text-center text-xs font-semibold text-slate-700">Tiến độ chấm</TableHead>
-                    <TableHead className="text-center text-xs font-semibold text-slate-700">Điểm trung bình</TableHead>
-                    <TableHead className="text-right text-xs font-semibold text-slate-700 pr-4">Thao tác</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {isInnovationsLoading ? (
-                    Array.from({ length: 4 }).map((_, i) => (
-                      <TableRow key={i}>
-                        <TableCell colSpan={7} className="py-4 text-center">
-                          <div className="h-4 w-full animate-pulse rounded bg-slate-100" />
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  ) : innovations.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={7} className="py-12 text-center text-slate-400 text-sm">
-                        Chưa có sáng kiến nào được phân công vào hội đồng này
-                      </TableCell>
-                    </TableRow>
+          <DataTable
+            columns={[
+              {
+                id: "stt",
+                header: "STT",
+                width: "50px",
+                align: "center",
+                cell: (_, idx) => (
+                  <span className="text-xs font-medium text-slate-500">
+                    {innPage * innPageSize + idx + 1}
+                  </span>
+                ),
+              },
+              {
+                id: "innovationName",
+                header: "Tên sáng kiến",
+                cell: (item) => (
+                  <span className="font-semibold text-slate-900 text-xs max-w-sm line-clamp-2">
+                    {item.innovationName}
+                  </span>
+                ),
+              },
+              {
+                id: "authorName",
+                header: "Tác giả chính",
+                width: "160px",
+                cell: (item) => (
+                  <span className="text-xs text-slate-700 truncate block">
+                    {item.authorName || "Giảng viên hướng dẫn"}
+                  </span>
+                ),
+              },
+              {
+                id: "status",
+                header: "Trạng thái sáng kiến",
+                width: "140px",
+                cell: (item) => (
+                  <Badge variant="outline" className="text-[11px] bg-slate-50">
+                    {item.status}
+                  </Badge>
+                ),
+              },
+              {
+                id: "scoreCount",
+                header: "Tiến độ chấm",
+                align: "center",
+                width: "160px",
+                cell: (item) => (
+                  <span className="text-xs">
+                    <span className="font-bold text-[#21409A]">{item.scoreCount ?? 0}</span> / {members.length} thành viên
+                  </span>
+                ),
+              },
+              {
+                id: "averageScore",
+                header: "Điểm trung bình",
+                align: "center",
+                width: "130px",
+                cell: (item) => {
+                  const avg = item.averageScore ?? item.avgScore ?? 0;
+                  return avg > 0 ? (
+                    <span className={`font-bold text-xs ${avg >= 80 ? "text-emerald-600" : "text-amber-600"}`}>
+                      {avg.toFixed(1)} đ
+                    </span>
                   ) : (
-                    innovations.map((item, idx) => {
-                      const avg = item.averageScore ?? item.avgScore ?? 0;
-                      const targetInnId = item.innovationId || item.id;
-                      return (
-                        <TableRow key={item.id} className="hover:bg-slate-50/60">
-                          <TableCell className="text-center text-xs font-medium text-slate-500">
-                            {idx + 1}
-                          </TableCell>
-                          <TableCell className="font-semibold text-slate-900 text-sm max-w-xs">
-                            {item.innovationName}
-                          </TableCell>
-                          <TableCell className="text-xs text-slate-600">
-                            {item.authorName || "Giảng viên hướng dẫn"}
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className="text-[11px] bg-slate-50">
-                              {item.status}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-center text-xs">
-                            <span className="font-bold text-[#21409A]">{item.scoreCount ?? 0}</span> / {members.length} thành viên
-                          </TableCell>
-                          <TableCell className="text-center text-xs">
-                            {avg > 0 ? (
-                              <span className={`font-bold ${avg >= 80 ? "text-emerald-600" : "text-amber-600"}`}>
-                                {avg.toFixed(1)} đ
-                              </span>
-                            ) : (
-                              <span className="text-slate-400">—</span>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-right pr-4">
-                            <div className="flex items-center justify-end gap-1.5">
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => navigate(`/innovations/${targetInnId}`)}
-                                className="h-7 text-xs text-[#21409A] hover:bg-blue-50"
-                              >
-                                <Eye className="mr-1 h-3.5 w-3.5" />
-                                Xem
-                              </Button>
-                              {!isCompleted && council.status !== "CANCELLED" && isMemberOfCouncil && (
-                                <Button
-                                  size="sm"
-                                  disabled={!scoringAllowed}
-                                  title={scoringAllowed ? "Chấm điểm sáng kiến" : "Chưa đến hoặc đã hết giai đoạn chấm điểm của cấp hội đồng"}
-                                  onClick={() =>
-                                    setScoreModalState({
-                                      open: true,
-                                      innovationId: targetInnId,
-                                      innovationName: item.innovationName,
-                                    })
-                                  }
-                                  className="h-7 text-xs bg-[#21409A] text-white hover:bg-[#21409A]/90"
-                                >
-                                  <Award className="mr-1 h-3.5 w-3.5" />
-                                  Chấm
-                                </Button>
-                              )}
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })
-                  )}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
+                    <span className="text-slate-400 text-xs">—</span>
+                  );
+                },
+              },
+              {
+                id: "actions",
+                header: "Thao tác",
+                align: "right",
+                width: "140px",
+                cell: (item) => {
+                  const targetInnId = item.innovationId || item.id;
+                  return (
+                    <div className="flex items-center justify-end gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => navigate(`/innovations/${targetInnId}`)}
+                        className="h-7 text-xs text-[#21409A] hover:bg-blue-50"
+                      >
+                        <Eye className="mr-1 h-3.5 w-3.5" />
+                        Xem
+                      </Button>
+                      {!isCompleted && council.status !== "CANCELLED" && isMemberOfCouncil && (
+                        <Button
+                          size="sm"
+                          disabled={!scoringAllowed}
+                          title={scoringAllowed ? "Chấm điểm sáng kiến" : "Chưa đến hoặc đã hết giai đoạn chấm điểm của cấp hội đồng"}
+                          onClick={() =>
+                            setScoreModalState({
+                              open: true,
+                              innovationId: targetInnId,
+                              innovationName: item.innovationName,
+                            })
+                          }
+                          className="h-7 text-xs bg-[#21409A] text-white hover:bg-[#21409A]/90"
+                        >
+                          <Award className="mr-1 h-3.5 w-3.5" />
+                          Chấm
+                        </Button>
+                      )}
+                    </div>
+                  );
+                },
+              },
+            ]}
+            data={pagedInnovations}
+            keyExtractor={(item) => item.id}
+            isLoading={isInnovationsLoading}
+            loadingText="Đang tải danh sách sáng kiến phân công..."
+            emptyIcon={FileText}
+            emptyTitle="Chưa có sáng kiến nào được phân công"
+            emptyDescription="Bấm nút 'Phân công thêm sáng kiến' để bắt đầu giao việc cho hội đồng."
+            toolbar={
+              <DataTableToolbar
+                searchPlaceholder="Tìm theo tên sáng kiến hoặc tác giả..."
+                searchValue={innSearch}
+                onSearchChange={(val) => {
+                  setInnSearch(val);
+                  setInnPage(0);
+                }}
+                isFiltered={Boolean(innSearch.trim())}
+                onResetFilters={() => {
+                  setInnSearch("");
+                  setInnPage(0);
+                }}
+                actions={
+                  canManage && !isCompleted ? (
+                    <Button
+                      size="sm"
+                      onClick={() => setShowAssignModal(true)}
+                      className="bg-[#21409A] hover:bg-[#21409A]/90 text-white text-xs gap-1.5"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Phân công thêm sáng kiến
+                    </Button>
+                  ) : null
+                }
+              />
+            }
+            pagination={{
+              page: innPage,
+              pageSize: innPageSize,
+              totalElements: filteredInnovations.length,
+              totalPages: Math.ceil(filteredInnovations.length / innPageSize),
+              onPageChange: setInnPage,
+              onPageSizeChange: (newPageSize) => {
+                setInnPageSize(newPageSize);
+                setInnPage(0);
+              },
+            }}
+          />
         </TabsContent>
 
         {/* ══════════════════════════════════════════════════════════════════ */}
@@ -774,9 +828,6 @@ export default function CouncilDetailPage() {
                   <Award className="h-4 w-4 text-[#21409A]" />
                   Bảng tổng hợp Kết quả Thẩm định Sáng kiến
                 </CardTitle>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Nhấn "Chi tiết" để xem bảng điểm, quyết định, nhận xét và vi phạm của từng thành viên
-                </p>
               </div>
             </CardHeader>
 

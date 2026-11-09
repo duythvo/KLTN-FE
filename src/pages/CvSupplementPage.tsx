@@ -240,9 +240,6 @@ export const CvSupplementPage: React.FC = () => {
             <UserCheck className="h-6 w-6 text-[#21409A]" />
             Phiếu Bổ Sung Lý Lịch Định Kỳ
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Kê khai bổ sung lý lịch hàng năm theo Mẫu số 09 (Viên chức) & Mẫu số 10 (Người lao động) của Trường Đại học Công nghiệp TP.HCM.
-          </p>
         </div>
 
         <div className="flex items-center gap-3">

@@ -1,22 +1,18 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   ShieldCheck,
-  Search,
-  RefreshCw,
   FileJson,
   Eye,
   CheckCircle2,
   XCircle,
   Clock,
   User,
-  AlertTriangle,
   Copy,
   Check,
 } from "lucide-react";
 import { evaluationApi } from "@/features/evaluation/api";
 import type { AuditLogDto } from "@/services/evaluation.types";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import {
   Select,
@@ -33,50 +29,64 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  DataTable,
+  DataTableToolbar,
+  type DataTableColumn,
+} from "@/components/common/DataTable";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/utils";
 
 export default function AuditLogsPage() {
   const [logs, setLogs] = useState<AuditLogDto[]>([]);
   const [loading, setLoading] = useState(false);
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(15);
+  const [totalElements, setTotalElements] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+
   const [actionFilter, setActionFilter] = useState<string>("ALL");
   const [actorSearch, setActorSearch] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [selectedLog, setSelectedLog] = useState<AuditLogDto | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const fetchLogs = async () => {
+  const fetchLogs = useCallback(async () => {
     setLoading(true);
     try {
       const res = await evaluationApi.getAuditLogs({
         actionType: actionFilter === "ALL" ? undefined : actionFilter,
         actorId: actorSearch.trim() || undefined,
         status: statusFilter === "ALL" ? undefined : statusFilter,
-        page: 0,
-        size: 50,
+        page,
+        size: pageSize,
       });
       setLogs(res?.content || []);
+      setTotalElements(res?.totalElements || 0);
+      setTotalPages(res?.totalPages || 0);
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, "Không thể tải nhật ký kiểm toán"));
     } finally {
       setLoading(false);
     }
-  };
+  }, [actionFilter, actorSearch, statusFilter, page, pageSize]);
 
   useEffect(() => {
     fetchLogs();
-  }, [actionFilter, statusFilter]);
+  }, [fetchLogs]);
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    fetchLogs();
+  const handleResetFilters = () => {
+    setActorSearch("");
+    setActionFilter("ALL");
+    setStatusFilter("ALL");
+    setPage(0);
   };
 
   const handleCopyJson = () => {
     if (!selectedLog?.detailsJson) return;
     navigator.clipboard.writeText(selectedLog.detailsJson);
     setCopied(true);
-    toast.success("Đã sao chép chi tiết JSON vào clipboard");
+    toast.success("Đã sao chép chi tiết JSON");
     setTimeout(() => setCopied(false), 2000);
   };
 
@@ -109,188 +119,202 @@ export default function AuditLogsPage() {
     }
   };
 
+  const columns: DataTableColumn<AuditLogDto>[] = [
+    {
+      id: "createdAt",
+      header: "Thời gian",
+      width: "160px",
+      cell: (log) => (
+        <span className="text-xs font-mono text-slate-500 whitespace-nowrap">
+          {log.createdAt ? new Date(log.createdAt).toLocaleString("vi-VN") : "—"}
+        </span>
+      ),
+    },
+    {
+      id: "actorId",
+      header: "Tài khoản (Actor)",
+      width: "180px",
+      cell: (log) => (
+        <div className="flex items-center gap-1.5 font-medium text-slate-900">
+          <User className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+          <span className="truncate">{log.actorId}</span>
+        </div>
+      ),
+    },
+    {
+      id: "actorRole",
+      header: "Vai trò",
+      width: "140px",
+      cell: (log) => (
+        <Badge variant="outline" className="text-xs font-medium text-slate-600">
+          {log.actorRole || "—"}
+        </Badge>
+      ),
+    },
+    {
+      id: "actionType",
+      header: "Hành động",
+      width: "200px",
+      cell: (log) => (
+        <span
+          className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold border ${getActionBadgeColor(
+            log.actionType
+          )}`}
+        >
+          {log.actionType}
+        </span>
+      ),
+    },
+    {
+      id: "targetEntity",
+      header: "Tài nguyên tác động",
+      cell: (log) => (
+        <span
+          className="text-xs font-mono text-slate-600 truncate max-w-[220px] block"
+          title={`${log.targetEntityType}:${log.targetEntityId}`}
+        >
+          {log.targetEntityType
+            ? `${log.targetEntityType}:${log.targetEntityId?.substring(0, 10)}...`
+            : "—"}
+        </span>
+      ),
+    },
+    {
+      id: "status",
+      header: "Trạng thái",
+      align: "center",
+      width: "120px",
+      cell: (log) =>
+        log.status === "SUCCESS" ? (
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+            <CheckCircle2 className="h-3 w-3" />
+            SUCCESS
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">
+            <XCircle className="h-3 w-3" />
+            FAILED
+          </span>
+        ),
+    },
+    {
+      id: "actions",
+      header: "Chi tiết",
+      align: "right",
+      width: "110px",
+      cell: (log) => (
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => setSelectedLog(log)}
+          className="h-8 text-xs gap-1 text-[#21409A] hover:bg-blue-50"
+        >
+          <Eye className="h-3.5 w-3.5" />
+          Xem JSON
+        </Button>
+      ),
+    },
+  ];
+
+  const isFiltered =
+    Boolean(actorSearch.trim()) ||
+    actionFilter !== "ALL" ||
+    statusFilter !== "ALL";
+
   return (
     <div className="space-y-6">
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-5">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="p-2 bg-blue-100 text-[#21409A] rounded-lg">
-              <ShieldCheck className="h-6 w-6" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                Nhật ký kiểm toán hệ thống (Audit Logs)
-              </h1>
-              <p className="text-sm text-slate-500">
-                Giám sát và truy vết các hành động quản trị, import dữ liệu và xét duyệt theo NĐ 13/2023/NĐ-CP
-              </p>
-            </div>
+        <div className="flex items-center gap-2">
+          <div className="p-2 bg-blue-100 text-[#21409A] rounded-lg">
+            <ShieldCheck className="h-6 w-6" />
           </div>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={fetchLogs}
-          disabled={loading}
-          className="gap-2 self-start sm:self-auto"
-        >
-          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-          Làm mới
-        </Button>
-      </div>
-
-      {/* Security notice alert banner */}
-      <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50/70 p-4 text-amber-900">
-        <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600 mt-0.5" />
-        <div className="text-xs sm:text-sm">
-          <span className="font-semibold">Tuân thủ an toàn & bảo mật thông tin:</span>{" "}
-          Nhật ký hệ thống được bảo vệ và tuyệt đối không hiển thị mật khẩu, số định danh CCCD hoặc dữ liệu PII dạng rõ.
-          Mọi truy vấn và trích xuất dữ liệu đều được ghi lại.
-        </div>
-      </div>
-
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-        <form onSubmit={handleSearchSubmit} className="flex-1 flex gap-2">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <Input
-              placeholder="Tìm theo mã tài khoản / Actor (vd: admin, 010003002)..."
-              value={actorSearch}
-              onChange={(e) => setActorSearch(e.target.value)}
-              className="pl-9 h-9"
-            />
-          </div>
-          <Button type="submit" size="sm" variant="secondary" className="gap-1">
-            Tìm
-          </Button>
-        </form>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-slate-500 whitespace-nowrap">Hành động:</span>
-            <Select value={actionFilter} onValueChange={setActionFilter}>
-              <SelectTrigger className="h-9 w-[200px] text-xs">
-                <SelectValue placeholder="Chọn hành động" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">Tất cả hành động</SelectItem>
-                <SelectItem value="IMPORT_MONTHLY_RATINGS">IMPORT_MONTHLY_RATINGS (Nạp Excel)</SelectItem>
-                <SelectItem value="SUBMIT_EMULATION_DOSSIER">SUBMIT_EMULATION_DOSSIER (Nộp hồ sơ)</SelectItem>
-                <SelectItem value="CREATE_PERIOD">CREATE_PERIOD (Tạo đợt)</SelectItem>
-                <SelectItem value="UPDATE_PERIOD_STATUS">UPDATE_PERIOD_STATUS (Đổi trạng thái)</SelectItem>
-                <SelectItem value="COUNCIL_APPRAISAL">COUNCIL_APPRAISAL (Thẩm định)</SelectItem>
-                <SelectItem value="COUNCIL_DECISION">COUNCIL_DECISION (Quyết định)</SelectItem>
-                <SelectItem value="VIEW_SENSITIVE_PII">VIEW_SENSITIVE_PII</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-slate-500 whitespace-nowrap">Trạng thái:</span>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-9 w-[130px] text-xs">
-                <SelectValue placeholder="Trạng thái" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">Tất cả</SelectItem>
-                <SelectItem value="SUCCESS">SUCCESS</SelectItem>
-                <SelectItem value="FAILED">FAILED</SelectItem>
-              </SelectContent>
-            </Select>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              Nhật ký kiểm toán
+            </h1>
           </div>
         </div>
       </div>
 
-      {/* Logs Table */}
-      <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-slate-600">
-            <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase font-semibold text-slate-700">
-              <tr>
-                <th className="py-3 px-4">Thời gian</th>
-                <th className="py-3 px-4">Tài khoản (Actor)</th>
-                <th className="py-3 px-4">Vai trò</th>
-                <th className="py-3 px-4">Hành động</th>
-                <th className="py-3 px-4">Tài nguyên tác động</th>
-                <th className="py-3 px-4 text-center">Trạng thái</th>
-                <th className="py-3 px-4 text-center">Chi tiết (JSON)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400">
-                    <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-[#21409A]" />
-                    Đang tải danh sách nhật ký kiểm toán...
-                  </td>
-                </tr>
-              ) : logs.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400">
-                    <Clock className="h-8 w-8 mx-auto mb-2 text-slate-300" />
-                    Không tìm thấy bản ghi nhật ký kiểm toán nào phù hợp với bộ lọc.
-                  </td>
-                </tr>
-              ) : (
-                logs.map((log) => (
-                  <tr key={log.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3 px-4 whitespace-nowrap text-xs text-slate-500 font-mono">
-                      {log.createdAt ? new Date(log.createdAt).toISOString() : "—"}
-                    </td>
-                    <td className="py-3 px-4 font-medium text-slate-900 flex items-center gap-1.5">
-                      <User className="h-3.5 w-3.5 text-slate-400" />
-                      <span>{log.actorId}</span>
-                    </td>
-                    <td className="py-3 px-4">
-                      <Badge variant="outline" className="text-xs font-medium text-slate-600">
-                        {log.actorRole || "—"}
-                      </Badge>
-                    </td>
-                    <td className="py-3 px-4">
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold border ${getActionBadgeColor(
-                          log.actionType
-                        )}`}
-                      >
-                        {log.actionType}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-xs font-mono text-slate-600 truncate max-w-[200px]" title={`${log.targetEntityType}:${log.targetEntityId}`}>
-                      {log.targetEntityType ? `${log.targetEntityType}:${log.targetEntityId?.substring(0, 8)}...` : "—"}
-                    </td>
-                    <td className="py-3 px-4 text-center whitespace-nowrap">
-                      {log.status === "SUCCESS" ? (
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                          <CheckCircle2 className="h-3 w-3" />
-                          SUCCESS
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">
-                          <XCircle className="h-3 w-3" />
-                          FAILED
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-center">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setSelectedLog(log)}
-                        className="h-7 text-xs gap-1 text-[#21409A] hover:bg-blue-50"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        Xem JSON
-                      </Button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      {/* Unified DataTable */}
+      <DataTable
+        columns={columns}
+        data={logs}
+        keyExtractor={(item) => item.id}
+        isLoading={loading}
+        loadingText="Đang tải danh sách nhật ký kiểm toán..."
+        emptyIcon={Clock}
+        emptyTitle="Không tìm thấy bản ghi nhật ký kiểm toán"
+        emptyDescription="Không có dữ liệu phù hợp với điều kiện tìm kiếm và bộ lọc hiện tại."
+        toolbar={
+          <DataTableToolbar
+            searchPlaceholder="Tìm theo mã tài khoản (Actor ID)..."
+            searchValue={actorSearch}
+            onSearchChange={(val) => {
+              setActorSearch(val);
+              setPage(0);
+            }}
+            filters={
+              <>
+                <Select
+                  value={actionFilter}
+                  onValueChange={(val) => {
+                    setActionFilter(val);
+                    setPage(0);
+                  }}
+                >
+                  <SelectTrigger className="h-9 w-[190px] text-xs bg-slate-50/50">
+                    <SelectValue placeholder="Chọn hành động" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">Tất cả hành động</SelectItem>
+                    <SelectItem value="IMPORT_MONTHLY_RATINGS">IMPORT_MONTHLY_RATINGS</SelectItem>
+                    <SelectItem value="SUBMIT_EMULATION_DOSSIER">SUBMIT_EMULATION_DOSSIER</SelectItem>
+                    <SelectItem value="CREATE_PERIOD">CREATE_PERIOD</SelectItem>
+                    <SelectItem value="UPDATE_PERIOD_STATUS">UPDATE_PERIOD_STATUS</SelectItem>
+                    <SelectItem value="COUNCIL_APPRAISAL">COUNCIL_APPRAISAL</SelectItem>
+                    <SelectItem value="COUNCIL_DECISION">COUNCIL_DECISION</SelectItem>
+                    <SelectItem value="VIEW_SENSITIVE_PII">VIEW_SENSITIVE_PII</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Select
+                  value={statusFilter}
+                  onValueChange={(val) => {
+                    setStatusFilter(val);
+                    setPage(0);
+                  }}
+                >
+                  <SelectTrigger className="h-9 w-[130px] text-xs bg-slate-50/50">
+                    <SelectValue placeholder="Trạng thái" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">Tất cả trạng thái</SelectItem>
+                    <SelectItem value="SUCCESS">SUCCESS</SelectItem>
+                    <SelectItem value="FAILED">FAILED</SelectItem>
+                  </SelectContent>
+                </Select>
+              </>
+            }
+            isFiltered={isFiltered}
+            onResetFilters={handleResetFilters}
+            onRefresh={fetchLogs}
+            isRefreshing={loading}
+          />
+        }
+        pagination={{
+          page,
+          pageSize,
+          totalElements,
+          totalPages,
+          onPageChange: setPage,
+          onPageSizeChange: (newPageSize) => {
+            setPageSize(newPageSize);
+            setPage(0);
+          },
+        }}
+      />
 
       {/* JSON Details Dialog Modal */}
       <Dialog open={!!selectedLog} onOpenChange={(open) => !open && setSelectedLog(null)}>
@@ -298,7 +322,7 @@ export default function AuditLogsPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base text-slate-900">
               <FileJson className="h-5 w-5 text-[#21409A]" />
-              Chi tiết nhật ký kiểm toán (Audit Metadata)
+              Chi tiết nhật ký kiểm toán
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-500">
               ID: {selectedLog?.id} | Hành động: {selectedLog?.actionType}
@@ -317,7 +341,9 @@ export default function AuditLogsPage() {
               </div>
               <div>
                 <span className="text-slate-400">Target:</span>{" "}
-                <span className="font-semibold text-slate-700">{selectedLog?.targetEntityType}:{selectedLog?.targetEntityId}</span>
+                <span className="font-semibold text-slate-700 truncate block">
+                  {selectedLog?.targetEntityType}:{selectedLog?.targetEntityId}
+                </span>
               </div>
               <div>
                 <span className="text-slate-400">IP Address:</span>{" "}

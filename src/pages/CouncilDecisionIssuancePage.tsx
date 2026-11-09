@@ -201,12 +201,9 @@ export default function CouncilDecisionIssuancePage() {
           <div className="flex items-center gap-2">
             <FileCheck2 className="h-7 w-7 text-[#21409A]" />
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Ban hành Quyết định Khen thưởng & Công bố Kết quả
+              Ban hành Quyết định Khen thưởng
             </h1>
           </div>
-          <p className="text-sm text-slate-500 mt-1">
-            Chức năng dành cho Phòng TC-HC & Hội đồng Thi đua: Ký ban hành quyết định công nhận danh hiệu năm học
-          </p>
         </div>
 
         <div className="flex items-center gap-3">
@@ -217,7 +214,7 @@ export default function CouncilDecisionIssuancePage() {
             className="gap-1.5"
           >
             <ArrowLeft className="h-4 w-4" />
-            <span>Trở về Thẩm định</span>
+            <span>Quay lại</span>
           </Button>
 
           <Select value={selectedPeriodId} onValueChange={setSelectedPeriodId}>

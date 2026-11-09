@@ -18,12 +18,13 @@ import type {
 } from "@/services/evaluation.types";
 import type { DepartmentResponse } from "@/services/department.types";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { DataTable } from "@/components/common/DataTable";
 import {
   Dialog,
   DialogContent,
@@ -42,6 +43,8 @@ export default function UnitStaffEvaluationsPage() {
 
   const [evaluations, setEvaluations] = useState<PersonalEvaluationResponseDto[]>([]);
   const [loading, setLoading] = useState(false);
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
   const [searchKeyword, setSearchKeyword] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("PENDING"); // PENDING | RETURNED | REVIEWED | DRAFT | ALL
 
@@ -231,9 +234,6 @@ export default function UnitStaffEvaluationsPage() {
               Duyệt Hồ Sơ Tự Đánh Giá Cá Nhân (Mẫu 01 / Mẫu 02)
             </h1>
           </div>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Thẩm tra nội dung tự đánh giá của cán bộ, giảng viên trong đơn vị; phê duyệt hoặc trả về yêu cầu sửa
-          </p>
         </div>
 
         {/* Filters */}
@@ -324,164 +324,190 @@ export default function UnitStaffEvaluationsPage() {
         </Card>
       </div>
 
-      {/* Main Table Card */}
-      <Card className="border shadow-xs">
-        <CardHeader className="pb-3 border-b bg-slate-50/50">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <CardTitle className="text-base font-bold text-slate-800">
+      {/* Main Table */}
+      <DataTable
+        columns={[
+          {
+            id: "staff",
+            header: "Cán bộ",
+            cell: (item) => (
+              <div className="space-y-0.5">
+                <div className="font-semibold text-slate-800">{item.fullName}</div>
+                <div className="text-xs font-mono text-slate-400">{item.personalId}</div>
+                <div className="flex gap-1.5 mt-1">
+                  {item.isManager && (
+                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-purple-100 text-purple-700 font-medium">
+                      Quản lý
+                    </span>
+                  )}
+                  {item.isPartyMember && (
+                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-rose-100 text-rose-700 font-medium">
+                      Đảng viên
+                    </span>
+                  )}
+                </div>
+              </div>
+            ),
+          },
+          {
+            id: "formType",
+            header: "Biểu mẫu",
+            width: "120px",
+            cell: (item) => (
+              <span className="text-xs font-medium text-slate-700 whitespace-nowrap">
+                {item.formType === "MAU_02_NGUOI_LAO_DONG" ? "Mẫu 02 (NLĐ)" : "Mẫu 01 (VC)"}
+              </span>
+            ),
+          },
+          {
+            id: "selfRating",
+            header: "Tự xếp loại",
+            width: "150px",
+            cell: (item) => (
+              <span className="text-xs font-medium text-slate-800">
+                {formatRatingText(item.selfRating)}
+              </span>
+            ),
+          },
+          {
+            id: "registeredTitles",
+            header: "Danh hiệu đăng ký",
+            cell: (item) => (
+              <div className="flex flex-wrap gap-1">
+                {item.registeredTitles?.map((t) => (
+                  <Badge
+                    key={t}
+                    variant="outline"
+                    className={
+                      t.includes("CSTDCS") || t.includes("CSTĐCS")
+                        ? "border-amber-400 text-amber-700 bg-amber-50"
+                        : "border-blue-300 text-blue-700 bg-blue-50"
+                    }
+                  >
+                    {t.includes("CSTDCS") || t.includes("CSTĐCS") ? "CSTĐCS" : "LĐTT"}
+                  </Badge>
+                ))}
+              </div>
+            ),
+          },
+          {
+            id: "status",
+            header: "Trạng thái",
+            align: "center",
+            width: "160px",
+            cell: (item) => (
+              <div>
+                <div className="inline-block">{renderStatusBadge(item.status)}</div>
+                {item.status === "RETURNED" && item.returnReason && (
+                  <div className="text-[11px] text-rose-600 mt-1 max-w-xs truncate" title={item.returnReason}>
+                    Lý do: {item.returnReason}
+                  </div>
+                )}
+              </div>
+            ),
+          },
+          {
+            id: "actions",
+            header: "Thao tác",
+            align: "right",
+            width: "170px",
+            cell: (item) => (
+              <div className="flex items-center justify-end gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 text-xs flex items-center gap-1"
+                  onClick={() => setViewingEval(item)}
+                >
+                  <Eye className="h-3.5 w-3.5 text-blue-600" />
+                  Xem hồ sơ
+                </Button>
+
+                {(item.status === "SUBMITTED" || item.status === "PARTY_REVIEWED") && (
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    className="h-8 text-xs flex items-center gap-1"
+                    onClick={() => {
+                      setReturningEval(item);
+                      setReturnReason("");
+                    }}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Trả về
+                  </Button>
+                )}
+              </div>
+            ),
+          },
+        ]}
+        data={filteredEvals.slice(page * pageSize, (page + 1) * pageSize)}
+        keyExtractor={(item) => item.id}
+        isLoading={loading}
+        loadingText="Đang tải danh sách hồ sơ đơn vị..."
+        emptyTitle="Không có hồ sơ đánh giá nào trong đợt này"
+        emptyDescription="Thử chọn bộ lọc khác hoặc kiểm tra lại đợt đánh giá đã chọn."
+        toolbar={
+          <div className="p-4 space-y-3 bg-white border-b border-slate-100">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <h3 className="text-sm font-bold text-slate-800">
                 Danh Sách Hồ Sơ Đánh Giá Cán Bộ - Giảng Viên
-              </CardTitle>
-              <CardDescription>
-                Bấm "Xem hồ sơ" để kiểm tra toàn bộ tiêu chí Phần I & Phần II hoặc bấm "Trả về" nếu kê khai sai
-              </CardDescription>
+              </h3>
+              <div className="relative w-full sm:w-64">
+                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
+                <Input
+                  placeholder="Tìm mã hoặc tên cán bộ..."
+                  className="pl-9 h-9 text-xs"
+                  value={searchKeyword}
+                  onChange={(e) => {
+                    setSearchKeyword(e.target.value);
+                    setPage(0);
+                  }}
+                />
+              </div>
             </div>
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
-              <Input
-                placeholder="Tìm mã hoặc tên cán bộ..."
-                className="pl-9 h-9 text-xs"
-                value={searchKeyword}
-                onChange={(e) => setSearchKeyword(e.target.value)}
-              />
+
+            {/* Quick Filter Tabs */}
+            <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
+              {[
+                { id: "PENDING", label: `Chờ duyệt (${countPending})` },
+                { id: "RETURNED", label: `Bị trả về (${countReturned})` },
+                { id: "REVIEWED", label: `Khoa đã bình xét (${countReviewed})` },
+                { id: "DRAFT", label: `Bản nháp (${countDraft})` },
+                { id: "ALL", label: `Tất cả (${countTotal})` },
+              ].map((tab) => (
+                <Button
+                  key={tab.id}
+                  variant={statusFilter === tab.id ? "default" : "outline"}
+                  size="sm"
+                  className={`h-7 text-xs px-2.5 ${
+                    statusFilter === tab.id
+                      ? "bg-[#21409A] hover:bg-[#1a347d] text-white shadow-2xs font-semibold"
+                      : "text-slate-600 bg-white"
+                  }`}
+                  onClick={() => {
+                    setStatusFilter(tab.id);
+                    setPage(0);
+                  }}
+                >
+                  {tab.label}
+                </Button>
+              ))}
             </div>
           </div>
-
-          {/* Quick Filter Tabs */}
-          <div className="flex flex-wrap gap-1.5 pt-3 border-t mt-3">
-            {[
-              { id: "PENDING", label: `Chờ duyệt (${countPending})` },
-              { id: "RETURNED", label: `Bị trả về (${countReturned})` },
-              { id: "REVIEWED", label: `Khoa đã bình xét (${countReviewed})` },
-              { id: "DRAFT", label: `Bản nháp (${countDraft})` },
-              { id: "ALL", label: `Tất cả (${countTotal})` },
-            ].map((tab) => (
-              <Button
-                key={tab.id}
-                variant={statusFilter === tab.id ? "default" : "outline"}
-                size="sm"
-                className={`h-7 text-xs px-2.5 ${
-                  statusFilter === tab.id
-                    ? "bg-[#21409A] hover:bg-[#1a347d] text-white shadow-2xs font-semibold"
-                    : "text-slate-600 bg-white"
-                }`}
-                onClick={() => setStatusFilter(tab.id)}
-              >
-                {tab.label}
-              </Button>
-            ))}
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          {loading ? (
-            <div className="py-16 text-center text-slate-400">Đang tải danh sách hồ sơ đơn vị...</div>
-          ) : filteredEvals.length === 0 ? (
-            <div className="py-16 text-center text-slate-400">
-              Không có hồ sơ đánh giá nào trong đợt này.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b text-left text-xs font-semibold text-slate-500 bg-slate-50/30">
-                    <th className="py-3 px-4">Cán bộ</th>
-                    <th className="py-3 px-4">Biểu mẫu</th>
-                    <th className="py-3 px-4">Tự xếp loại</th>
-                    <th className="py-3 px-4">Danh hiệu đăng ký</th>
-                    <th className="py-3 px-4 text-center">Trạng thái</th>
-                    <th className="py-3 px-4 text-right">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredEvals.map((item) => (
-                    <tr key={item.id} className="hover:bg-slate-50/60 transition-colors">
-                      <td className="py-3 px-4">
-                        <div className="font-semibold text-slate-800">{item.fullName}</div>
-                        <div className="text-xs font-mono text-slate-400">{item.personalId}</div>
-                        <div className="flex gap-1.5 mt-1">
-                          {item.isManager && (
-                            <span className="px-1.5 py-0.2 rounded text-[10px] bg-purple-100 text-purple-700 font-medium">
-                              Quản lý
-                            </span>
-                          )}
-                          {item.isPartyMember && (
-                            <span className="px-1.5 py-0.2 rounded text-[10px] bg-rose-100 text-rose-700 font-medium">
-                              Đảng viên
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className="text-xs font-medium text-slate-700">
-                          {item.formType === "MAU_02_NGUOI_LAO_DONG" ? "Mẫu 02 (NLĐ)" : "Mẫu 01 (VC)"}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className="text-xs font-medium text-slate-800">
-                          {formatRatingText(item.selfRating)}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex flex-wrap gap-1">
-                          {item.registeredTitles?.map((t) => (
-                            <Badge
-                              key={t}
-                              variant="outline"
-                              className={
-                                t.includes("CSTDCS") || t.includes("CSTĐCS")
-                                  ? "border-amber-400 text-amber-700 bg-amber-50"
-                                  : "border-blue-300 text-blue-700 bg-blue-50"
-                              }
-                            >
-                              {t.includes("CSTDCS") || t.includes("CSTĐCS") ? "CSTĐCS" : "LĐTT"}
-                            </Badge>
-                          ))}
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        <div className="inline-block">{renderStatusBadge(item.status)}</div>
-                        {item.status === "RETURNED" && item.returnReason && (
-                          <div className="text-[11px] text-rose-600 mt-1 max-w-xs truncate" title={item.returnReason}>
-                            Lý do: {item.returnReason}
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-8 text-xs flex items-center gap-1"
-                            onClick={() => setViewingEval(item)}
-                          >
-                            <Eye className="h-3.5 w-3.5 text-blue-600" />
-                            Xem hồ sơ
-                          </Button>
-
-                          {(item.status === "SUBMITTED" || item.status === "PARTY_REVIEWED") && (
-                            <Button
-                              variant="destructive"
-                              size="sm"
-                              className="h-8 text-xs flex items-center gap-1"
-                              onClick={() => {
-                                setReturningEval(item);
-                                setReturnReason("");
-                              }}
-                            >
-                              <RotateCcw className="h-3.5 w-3.5" />
-                              Trả về
-                            </Button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+        }
+        pagination={{
+          page,
+          pageSize,
+          totalElements: filteredEvals.length,
+          totalPages: Math.ceil(filteredEvals.length / pageSize),
+          onPageChange: setPage,
+          onPageSizeChange: (newPageSize) => {
+            setPageSize(newPageSize);
+            setPage(0);
+          },
+        }}
+      />
 
       {/* DIALOG XEM CHI TIẾT HỒ SƠ */}
       {viewingEval && (

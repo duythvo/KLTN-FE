@@ -375,9 +375,6 @@ export default function PersonalEvaluationDossierPage() {
             <FileText className="h-6 w-6 text-[#21409A]" />
             Kê khai & Tự đánh giá Cá nhân
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Phiếu tự đánh giá, xếp loại chất lượng viên chức (Mẫu 01) và người lao động (Mẫu 02) theo biểu mẫu IUH.
-          </p>
         </div>
 
         <div className="w-64">
@@ -477,7 +474,6 @@ export default function PersonalEvaluationDossierPage() {
                 <CardTitle className="text-base text-slate-800 font-bold">1. Thông tin Hành chính Viên chức</CardTitle>
                 <div>{renderStatusBadge(dossier.status)}</div>
               </div>
-              <CardDescription>Dữ liệu nhân sự được đồng bộ tự động từ hệ thống</CardDescription>
             </CardHeader>
             <CardContent className="pt-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
               <div>

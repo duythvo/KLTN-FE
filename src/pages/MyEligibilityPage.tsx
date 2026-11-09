@@ -197,9 +197,6 @@ export default function MyEligibilityPage() {
             <Award className="h-6 w-6 text-[#21409A]" />
             Tra cứu Sơ bộ Điều kiện Thi đua Cá nhân
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Động cơ quy tắc tự động đối soát điều kiện xét danh hiệu Lao động tiên tiến và Chiến sĩ thi đua cơ sở theo CV 882.
-          </p>
         </div>
 
         <div className="flex items-center gap-2">

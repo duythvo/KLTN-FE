@@ -315,9 +315,6 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
             <h1 className="text-xl font-bold text-slate-900">
               {isNew ? "Đăng ký Sáng kiến Mới" : innovationName || "Hồ sơ Sáng kiến"}
             </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Quy chuẩn biên soạn 6 khung cơ bản & 4 thẻ biểu mẫu hành chính A4
-            </p>
           </div>
         </div>
 
@@ -703,9 +700,6 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
                   <FileSpreadsheet className="h-4 w-4 text-[#21409A]" />
                   Biên soạn Biểu mẫu Sáng kiến (Chuẩn dọc A4)
                 </CardTitle>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Thiết kế theo chiều dọc xuyên suốt, chuẩn thể thức văn bản hành chính
-                </p>
               </div>
 
               {/* Toggle 2 Form Templates */}
@@ -959,9 +953,6 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
                   <FileText className="h-4 w-4 text-[#21409A]" />
                   Tài liệu biểu mẫu đã tạo & lưu trữ ({generatedDocs.length} tệp)
                 </CardTitle>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Tải về máy định dạng Word (.docx) hoặc PDF, hoặc xem trực tiếp trên nền web
-                </p>
               </div>
             </CardHeader>
 
@@ -1032,9 +1023,6 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
                   <MessageSquare className="h-4 w-4 text-[#21409A]" />
                   Nhận xét & Đánh giá từ Hội đồng Thẩm định ({reviews.length} lượt)
                 </CardTitle>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Ý kiến chuyên môn, điểm số và kết luận thẩm định từ các thành viên hội đồng
-                </p>
               </div>
 
               {reviews.length > 0 && (

@@ -273,9 +273,6 @@ export default function CouncilAppraisalDashboardPage() {
               Thẩm định Hồ sơ Thi đua Cấp Toàn trường
             </h1>
           </div>
-          <p className="text-sm text-slate-500 mt-1">
-            Thường trực Hội đồng TĐ-KT Thẩm định cuốn chiếu hồ sơ đơn vị, kiểm soát trần 15% & trần 20% CSTĐCS toàn trường
-          </p>
         </div>
 
         <div className="flex items-center gap-3">

@@ -7,19 +7,15 @@ import {
   CheckCircle2,
   XCircle,
   AlertCircle,
-  RefreshCw,
   Loader2,
-  Search,
   Eye,
   Edit,
   Trash2,
   FileSpreadsheet,
   Plus,
-  Filter,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -39,7 +35,11 @@ import {
   useInnovationRounds,
   useDeleteInnovationRound,
 } from "../hooks/useInnovationRounds";
-import { Pagination } from "@/components/common/Pagination";
+import {
+  DataTable,
+  DataTableToolbar,
+  type DataTableColumn,
+} from "@/components/common/DataTable";
 import type {
   InnovationRoundResponse,
   InnovationRoundStatus,
@@ -144,290 +144,252 @@ export function RoundListTab({
     });
   };
 
-  return (
-    <div className="flex-1 min-h-0 flex flex-col">
-      {/* ── Filter & Search Toolbar (Sticky Top) ── */}
-      <div className="shrink-0 mb-2.5 flex flex-col gap-2.5 rounded-xl border border-gray-200 bg-white p-2.5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
-          {/* Search Box */}
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
-            <Input
-              value={searchKeyword}
-              onChange={(e) => setSearchKeyword(e.target.value)}
-              placeholder="Tìm kiếm theo tên đợt, năm học, mô tả..."
-              className="h-8 pl-8.5 bg-gray-50/70 border-gray-200 text-xs"
-            />
-          </div>
-
-          {/* Status Filter */}
-          <div className="w-full sm:w-44">
-            <Select
-              value={statusFilter}
-              onValueChange={(val) => {
-                setStatusFilter(val);
-                setPage(0);
-              }}
-            >
-              <SelectTrigger className="h-8 bg-gray-50/70 border-gray-200 text-xs">
-                <Filter className="mr-1.5 h-3 w-3 text-gray-400" />
-                <SelectValue placeholder="Trạng thái" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">Tất cả trạng thái</SelectItem>
-                <SelectItem value="OPEN">Đang mở</SelectItem>
-                <SelectItem value="DRAFT">Bản nháp</SelectItem>
-                <SelectItem value="ACTIVE">Đang hoạt động</SelectItem>
-                <SelectItem value="COMPLETED">Hoàn thành</SelectItem>
-                <SelectItem value="INACTIVE">Không hoạt động</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+  const columns: DataTableColumn<InnovationRoundResponse>[] = [
+    {
+      id: "name",
+      header: "Đợt sáng kiến",
+      cell: (round) => (
+        <div className="flex flex-col">
+          <span
+            onClick={() => onViewDetail(round.id)}
+            className="font-semibold text-slate-900 hover:text-[#21409A] transition-colors cursor-pointer text-xs"
+          >
+            {round.name}
+          </span>
+          {round.description && (
+            <span className="line-clamp-1 text-xs text-slate-400 mt-0.5">
+              {round.description}
+            </span>
+          )}
         </div>
-
-        {/* Action Buttons */}
-        <div className="flex items-center gap-2 shrink-0">
+      ),
+    },
+    {
+      id: "academicYear",
+      header: "Năm học",
+      width: "120px",
+      cell: (round) =>
+        round.acedamicYear || round.academicYear ? (
+          <Badge variant="outline" className="font-medium bg-slate-50 text-xs">
+            {round.acedamicYear || round.academicYear}
+          </Badge>
+        ) : (
+          <span className="text-slate-400 text-xs">—</span>
+        ),
+    },
+    {
+      id: "timeRange",
+      header: "Thời gian",
+      width: "210px",
+      cell: (round) => (
+        <div className="flex items-center gap-1.5 text-xs text-slate-700 whitespace-nowrap">
+          <CalendarRange className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+          <span>
+            {round.startDate
+              ? format(new Date(round.startDate), "dd/MM/yyyy", { locale: vi })
+              : "?"}
+            {" — "}
+            {round.endDate
+              ? format(new Date(round.endDate), "dd/MM/yyyy", { locale: vi })
+              : "?"}
+          </span>
+        </div>
+      ),
+    },
+    {
+      id: "phases",
+      header: "Giai đoạn",
+      width: "110px",
+      cell: (round) => (
+        <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 whitespace-nowrap">
+          <span className="font-semibold text-[#21409A]">
+            {round.phaseCount ?? 4}
+          </span>{" "}
+          giai đoạn
+        </span>
+      ),
+    },
+    {
+      id: "criteria",
+      header: "Tiêu chí",
+      width: "120px",
+      cell: (round) => (
+        <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 whitespace-nowrap">
+          <span className="font-semibold text-purple-700">
+            {round.criteriaCount ?? 3}
+          </span>{" "}
+          tiêu chí (100đ)
+        </span>
+      ),
+    },
+    {
+      id: "status",
+      header: "Trạng thái",
+      align: "center",
+      width: "150px",
+      cell: (round) => {
+        const cfg =
+          STATUS_CONFIG[round.innovationRoundStatus] ?? STATUS_CONFIG.INACTIVE;
+        return (
+          <Badge
+            variant="outline"
+            className={`inline-flex items-center gap-1 border px-2.5 py-0.5 text-xs font-semibold ${cfg.className}`}
+          >
+            {cfg.icon}
+            {cfg.label}
+          </Badge>
+        );
+      },
+    },
+    {
+      id: "actions",
+      header: "Thao tác",
+      align: "right",
+      width: "200px",
+      cell: (round) => (
+        <div className="flex items-center justify-end gap-1">
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            className="h-8 px-2.5 text-xs text-gray-600 hover:text-gray-900 border border-gray-200"
-            title="Làm mới dữ liệu"
+            onClick={() => onViewDetail(round.id)}
+            className="h-8 gap-1 text-xs text-[#21409A] hover:bg-blue-50 font-medium whitespace-nowrap"
+            title="Xem tổng quan đợt"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin text-[#21409A]" : ""}`} />
-            <span className="hidden sm:inline-block ml-1">Làm mới</span>
+            <Eye className="h-3.5 w-3.5" />
+            Xem
           </Button>
 
           <Button
+            variant="ghost"
             size="sm"
-            onClick={onCreateNew}
-            className="h-8 px-3 text-xs bg-[#21409A] hover:bg-[#21409A]/90 text-white shadow-2xs font-medium gap-1"
+            onClick={() => onConfigureTemplates(round.id)}
+            className="h-8 gap-1 text-xs text-indigo-700 hover:bg-indigo-50 font-medium whitespace-nowrap"
+            title="Cấu hình biểu mẫu cho đợt này"
           >
-            <Plus className="h-3.5 w-3.5" />
-            Tạo đợt mới
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            Biểu mẫu
+          </Button>
+
+          {onEditRound && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={round.innovationRoundStatus !== "DRAFT"}
+              onClick={() => {
+                if (round.innovationRoundStatus === "DRAFT") {
+                  onEditRound(round);
+                } else {
+                  toast.error("Đợt sáng kiến đã kích hoạt/mở, không thể chỉnh sửa!");
+                }
+              }}
+              className={`h-8 w-8 p-0 ${
+                round.innovationRoundStatus === "DRAFT"
+                  ? "text-slate-600 hover:text-slate-900"
+                  : "text-slate-300 cursor-not-allowed hover:bg-transparent"
+              }`}
+              title={
+                round.innovationRoundStatus === "DRAFT"
+                  ? "Chỉnh sửa thông tin đợt (Bản nháp)"
+                  : "Chỉ đợt sáng kiến ở trạng thái Bản nháp mới được phép chỉnh sửa"
+              }
+            >
+              <Edit className="h-3.5 w-3.5" />
+            </Button>
+          )}
+
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setRoundToDelete(round)}
+            className="h-8 w-8 p-0 text-red-600 hover:bg-red-50 hover:text-red-700 transition-colors"
+            title="Xóa đợt sáng kiến"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
           </Button>
         </div>
-      </div>
+      ),
+    },
+  ];
 
-      {/* ── Table Card (Scroll Table Viewport with Sticky Header & Pinned Pagination) ── */}
-      <div className="flex-1 min-h-0 flex flex-col rounded-xl border border-gray-200 bg-white shadow-xs overflow-hidden">
-        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-auto">
-          <table className="w-full text-left text-sm text-gray-600">
-            <thead className="sticky top-0 z-10 border-b border-gray-200 bg-gray-50/95 backdrop-blur-xs text-xs font-semibold uppercase tracking-wider text-gray-500 shadow-2xs">
-              <tr>
-                <th scope="col" className="px-4 py-3">Đợt sáng kiến</th>
-                <th scope="col" className="px-3 py-3">Năm học</th>
-                <th scope="col" className="px-3 py-3">Thời gian</th>
-                <th scope="col" className="px-3 py-3">Giai đoạn</th>
-                <th scope="col" className="px-3 py-3">Tiêu chí</th>
-                <th scope="col" className="px-3 py-3">Trạng thái</th>
-                <th scope="col" className="px-4 py-3 text-right">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {isLoading ? (
-                Array.from({ length: 5 }).map((_, i) => (
-                  <tr key={i} className="animate-pulse">
-                    <td colSpan={7} className="px-5 py-6">
-                      <div className="h-4 w-full rounded bg-gray-100" />
-                    </td>
-                  </tr>
-                ))
-              ) : rounds.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-5 py-12 text-center">
-                    <div className="flex flex-col items-center justify-center gap-2">
-                      <CalendarRange className="h-10 w-10 text-gray-300" />
-                      <p className="text-sm font-medium text-gray-500">
-                        Không tìm thấy đợt sáng kiến nào
-                      </p>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={onCreateNew}
-                        className="mt-2 text-xs text-[#21409A]"
-                      >
-                        <Plus className="mr-1.5 h-3.5 w-3.5" />
-                        Tạo đợt sáng kiến đầu tiên
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                rounds.map((round) => {
-                  const cfg =
-                    STATUS_CONFIG[round.innovationRoundStatus] ?? STATUS_CONFIG.INACTIVE;
-
-                  return (
-                    <tr
-                      key={round.id}
-                      className="hover:bg-blue-50/30 transition-colors group"
-                    >
-                      {/* Đợt sáng kiến */}
-                      <td className="px-5 py-4">
-                        <div className="flex flex-col">
-                          <span
-                            onClick={() => onViewDetail(round.id)}
-                            className="font-semibold text-gray-900 group-hover:text-[#21409A] transition-colors cursor-pointer"
-                          >
-                            {round.name}
-                          </span>
-                          {round.description && (
-                            <span className="line-clamp-1 text-xs text-gray-400 mt-0.5">
-                              {round.description}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Năm học */}
-                      <td className="px-4 py-4 whitespace-nowrap">
-                        {round.acedamicYear || round.academicYear ? (
-                          <Badge variant="outline" className="font-medium bg-gray-50">
-                            {round.acedamicYear || round.academicYear}
-                          </Badge>
-                        ) : (
-                          <span className="text-gray-400 text-xs">—</span>
-                        )}
-                      </td>
-
-                      {/* Thời gian */}
-                      <td className="px-4 py-4 whitespace-nowrap">
-                        <div className="flex items-center gap-1.5 text-xs text-gray-700">
-                          <CalendarRange className="h-3.5 w-3.5 text-gray-400" />
-                          <span>
-                            {round.startDate
-                              ? format(new Date(round.startDate), "dd/MM/yyyy", { locale: vi })
-                              : "?"}
-                            {" — "}
-                            {round.endDate
-                              ? format(new Date(round.endDate), "dd/MM/yyyy", { locale: vi })
-                              : "?"}
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* Giai đoạn */}
-                      <td className="px-4 py-4 whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-700">
-                          <span className="font-semibold text-[#21409A]">
-                            {round.phaseCount ?? 4}
-                          </span>{" "}
-                          giai đoạn
-                        </span>
-                      </td>
-
-                      {/* Tiêu chí */}
-                      <td className="px-4 py-4 whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-700">
-                          <span className="font-semibold text-purple-700">
-                            {round.criteriaCount ?? 3}
-                          </span>{" "}
-                          tiêu chí (100đ)
-                        </span>
-                      </td>
-
-                      {/* Trạng thái */}
-                      <td className="px-4 py-4 whitespace-nowrap">
-                        <Badge
-                          variant="outline"
-                          className={`inline-flex items-center gap-1 border px-2.5 py-0.5 text-xs font-semibold ${cfg.className}`}
-                        >
-                          {cfg.icon}
-                          {cfg.label}
-                        </Badge>
-                      </td>
-
-                      {/* Thao tác */}
-                      <td className="px-5 py-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1">
-                          {/* Xem chi tiết */}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => onViewDetail(round.id)}
-                            className="h-8 gap-1 text-xs text-[#21409A] hover:bg-[#21409A]/10 font-medium whitespace-nowrap shrink-0"
-                            title="Xem tổng quan đợt"
-                          >
-                            <Eye className="h-3.5 w-3.5" />
-                            Xem
-                          </Button>
-
-                          {/* Cấu hình biểu mẫu */}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => onConfigureTemplates(round.id)}
-                            className="h-8 gap-1 text-xs text-indigo-700 hover:bg-indigo-50 font-medium whitespace-nowrap shrink-0"
-                            title="Cấu hình biểu mẫu cho đợt này"
-                          >
-                            <FileSpreadsheet className="h-3.5 w-3.5" />
-                            Biểu mẫu
-                          </Button>
-
-                          {/* Chỉnh sửa - Chỉ cho phép khi trạng thái là DRAFT */}
-                          {onEditRound && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              disabled={round.innovationRoundStatus !== "DRAFT"}
-                              onClick={() => {
-                                if (round.innovationRoundStatus === "DRAFT") {
-                                  onEditRound(round);
-                                } else {
-                                  toast.error("Đợt sáng kiến đã kích hoạt/mở, không thể chỉnh sửa!");
-                                }
-                              }}
-                              className={`h-8 w-8 p-0 ${
-                                round.innovationRoundStatus === "DRAFT"
-                                  ? "text-gray-600 hover:text-gray-900"
-                                  : "text-gray-300 cursor-not-allowed hover:bg-transparent"
-                              }`}
-                              title={
-                                round.innovationRoundStatus === "DRAFT"
-                                  ? "Chỉnh sửa thông tin đợt (Bản nháp)"
-                                  : "Chỉ đợt sáng kiến ở trạng thái Bản nháp mới được phép chỉnh sửa"
-                              }
-                            >
-                              <Edit className="h-3.5 w-3.5" />
-                            </Button>
-                          )}
-
-                          {/* Xóa đợt sáng kiến */}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setRoundToDelete(round)}
-                            className="h-8 w-8 p-0 text-red-600 hover:bg-red-50 hover:text-red-700 transition-colors"
-                            title="Xóa đợt sáng kiến"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* ── Pagination Footer (Pinned at bottom of table card) ── */}
-        <div className="shrink-0 border-t border-gray-100 bg-white px-4 py-2.5">
-          <Pagination
-            page={page}
-            pageSize={pageSize}
-            totalElements={totalElements}
-            totalPages={totalPages}
-            onPageChange={setPage}
-            onPageSizeChange={setPageSize}
-            pageSizeOptions={[5, 10, 20, 50]}
-            disabled={isLoading}
+  return (
+    <div className="flex-1 min-h-0 flex flex-col">
+      <DataTable
+        columns={columns}
+        data={rounds}
+        keyExtractor={(item) => item.id}
+        isLoading={isLoading}
+        loadingText="Đang tải danh sách đợt sáng kiến..."
+        emptyIcon={CalendarRange}
+        emptyTitle="Không tìm thấy đợt sáng kiến nào"
+        emptyDescription="Thử tìm kiếm với từ khóa khác hoặc bấm 'Tạo đợt mới'."
+        emptyAction={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onCreateNew}
+            className="text-xs text-[#21409A]"
+          >
+            <Plus className="mr-1.5 h-3.5 w-3.5" />
+            Tạo đợt sáng kiến đầu tiên
+          </Button>
+        }
+        toolbar={
+          <DataTableToolbar
+            searchPlaceholder="Tìm kiếm theo tên đợt, năm học, mô tả..."
+            searchValue={searchKeyword}
+            onSearchChange={setSearchKeyword}
+            filters={
+              <Select
+                value={statusFilter}
+                onValueChange={(val) => {
+                  setStatusFilter(val);
+                  setPage(0);
+                }}
+              >
+                <SelectTrigger className="h-9 w-44 bg-slate-50/50 text-xs">
+                  <SelectValue placeholder="Trạng thái" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">Tất cả trạng thái</SelectItem>
+                  <SelectItem value="OPEN">Đang mở</SelectItem>
+                  <SelectItem value="DRAFT">Bản nháp</SelectItem>
+                  <SelectItem value="ACTIVE">Đang hoạt động</SelectItem>
+                  <SelectItem value="COMPLETED">Hoàn thành</SelectItem>
+                  <SelectItem value="INACTIVE">Không hoạt động</SelectItem>
+                </SelectContent>
+              </Select>
+            }
+            isFiltered={Boolean(searchKeyword.trim()) || statusFilter !== "ALL"}
+            onResetFilters={() => {
+              setSearchKeyword("");
+              setStatusFilter("ALL");
+              setPage(0);
+            }}
+            onRefresh={() => refetch()}
+            isRefreshing={isFetching}
+            actions={
+              <Button
+                size="sm"
+                onClick={onCreateNew}
+                className="h-9 px-3 text-xs bg-[#21409A] hover:bg-[#21409A]/90 text-white shadow-2xs font-medium gap-1"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Tạo đợt mới
+              </Button>
+            }
           />
-        </div>
-      </div>
+        }
+        pagination={{
+          page,
+          pageSize,
+          totalElements,
+          totalPages,
+          onPageChange: setPage,
+          onPageSizeChange: setPageSize,
+          pageSizeOptions: [5, 10, 20, 50],
+          disabled: isLoading,
+        }}
+      />
 
       {/* ── Deletion Confirmation Modal ── */}
       <Dialog
