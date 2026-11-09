@@ -17,10 +17,22 @@ import {
   Sparkles,
   Lock,
   Info,
+  FastForward,
+  Settings2,
+  PlayCircle,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
 import {
   Select,
   SelectContent,
@@ -139,6 +151,10 @@ export default function EvaluationWorkflowPage() {
     if (!period) return "STAGE_1_INDIVIDUAL";
     if (period.status === "CLOSED") return "STAGE_5_DECISION_ARCHIVE";
 
+    if (period.activeStage) {
+      return period.activeStage as WorkflowStageId;
+    }
+
     const now = new Date();
     const personalDeadline = period.personalDeadline ? new Date(period.personalDeadline) : null;
     const unitDeadline = period.unitDeadline ? new Date(period.unitDeadline) : null;
@@ -163,6 +179,63 @@ export default function EvaluationWorkflowPage() {
   };
 
   const currentRealStage = computeCurrentStage(selectedPeriod);
+
+  // Stage Control for Admin / Period Creator
+  const canManageStages =
+    isSuper ||
+    isCouncil ||
+    user?.roles?.some((r) => r.name === "ADMIN_TCHC" || r.name === "QUAN_TRI_VIEN_HE_THONG");
+
+  const [stageControlModalOpen, setStageControlModalOpen] = useState(false);
+  const [stageActionLoading, setStageActionLoading] = useState(false);
+
+  const reloadPeriods = async () => {
+    try {
+      const data = await evaluationApi.getPeriods();
+      setPeriods(data || []);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleFastEndStage = async (stage: string, title: string) => {
+    if (!selectedPeriodId) return;
+    if (!window.confirm(`Bạn có chắc chắn muốn ${title}? Mốc thời hạn sẽ được chốt ngay và hệ thống chuyển tiếp sang giai đoạn kế tiếp.`)) {
+      return;
+    }
+    setStageActionLoading(true);
+    try {
+      await evaluationApi.endStageEarly(selectedPeriodId, {
+        stage,
+        action: "END_STAGE",
+      });
+      toast.success(`Đã hoàn tất: ${title}!`);
+      await reloadPeriods();
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, "Không thể chuyển giai đoạn"));
+    } finally {
+      setStageActionLoading(false);
+    }
+  };
+
+  const handleCustomStageAction = async (stage: string, action: "END_STAGE" | "REOPEN_STAGE" | "FAST_FORWARD", targetStage?: string) => {
+    if (!selectedPeriodId) return;
+    setStageActionLoading(true);
+    try {
+      await evaluationApi.endStageEarly(selectedPeriodId, {
+        stage,
+        action,
+        targetStage,
+      });
+      toast.success("Cập nhật giai đoạn thành công!");
+      setStageControlModalOpen(false);
+      await reloadPeriods();
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, "Không thể cập nhật giai đoạn"));
+    } finally {
+      setStageActionLoading(false);
+    }
+  };
 
   // Set default selected stage to current active stage when period changes
   useEffect(() => {
@@ -661,6 +734,90 @@ export default function EvaluationWorkflowPage() {
         </CardContent>
       </Card>
 
+      {/* ─── Admin Fast-Forward / Stage Control Bar ─────────────────────────────── */}
+      {canManageStages && selectedPeriod && (
+        <Card className="border border-blue-200 bg-linear-to-r from-blue-50 via-indigo-50/60 to-white shadow-xs">
+          <CardContent className="p-3.5 sm:p-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="h-9 w-9 rounded-lg bg-[#21409A]/10 text-[#21409A] flex items-center justify-center shrink-0">
+                  <FastForward className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#21409A]">
+                      Điều Phối Giai Đoạn Đợt Đánh Giá
+                    </span>
+                    <Badge variant="outline" className="bg-white text-xs border-blue-300 font-semibold text-blue-900">
+                      Đang ở: {stages.find((s) => s.id === currentRealStage)?.title}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Người tạo đợt có thể kết thúc giai đoạn này sớm hơn dự kiến để chuyển tiếp ngay sang giai đoạn sau (hoặc mở lại phục vụ kiểm thử).
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {currentRealStage === "STAGE_1_INDIVIDUAL" && (
+                  <Button
+                    size="sm"
+                    disabled={stageActionLoading}
+                    onClick={() => handleFastEndStage("STAGE_1_INDIVIDUAL", "Kết thúc sớm Giai đoạn 1: Cá nhân kê khai")}
+                    className="bg-[#21409A] hover:bg-[#1a347d] text-white text-xs shadow-xs"
+                  >
+                    ⚡ Kết thúc sớm GĐ 1 (Chuyển sang Chi bộ & Đơn vị)
+                  </Button>
+                )}
+
+                {currentRealStage === "STAGE_2_PARTY_REVIEW" && (
+                  <Button
+                    size="sm"
+                    disabled={stageActionLoading}
+                    onClick={() => handleFastEndStage("STAGE_2_PARTY_REVIEW", "Hoàn tất Giai đoạn 2: Chi bộ nhận xét")}
+                    className="bg-purple-700 hover:bg-purple-800 text-white text-xs shadow-xs"
+                  >
+                    ⚡ Hoàn tất GĐ 2 (Chuyển sang Đơn vị họp & bỏ phiếu)
+                  </Button>
+                )}
+
+                {currentRealStage === "STAGE_3_UNIT_MEETING" && (
+                  <Button
+                    size="sm"
+                    disabled={stageActionLoading}
+                    onClick={() => handleFastEndStage("STAGE_3_UNIT_MEETING", "Kết thúc sớm Giai đoạn 3: Đơn vị họp & Tờ trình")}
+                    className="bg-amber-600 hover:bg-amber-700 text-white text-xs shadow-xs"
+                  >
+                    ⚡ Kết thúc sớm GĐ 3 (Chuyển sang Hội đồng trường)
+                  </Button>
+                )}
+
+                {currentRealStage === "STAGE_4_COUNCIL_APPRAISAL" && (
+                  <Button
+                    size="sm"
+                    disabled={stageActionLoading}
+                    onClick={() => handleFastEndStage("STAGE_4_COUNCIL_APPRAISAL", "Hoàn tất thẩm định & ban hành quyết định")}
+                    className="bg-slate-800 hover:bg-slate-900 text-white text-xs shadow-xs"
+                  >
+                    ⚡ Hoàn tất thẩm định (Đóng đợt đánh giá)
+                  </Button>
+                )}
+
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setStageControlModalOpen(true)}
+                  className="text-xs border-blue-300 text-blue-900 bg-white hover:bg-blue-50"
+                >
+                  <Settings2 className="h-3.5 w-3.5 mr-1" />
+                  Tùy chỉnh / Mở lại (Test)
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* ─── 5-Stage Stepper Navigation ──────────────────────────────────────── */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
@@ -1039,6 +1196,95 @@ export default function EvaluationWorkflowPage() {
           </Card>
         </div>
       </div>
+
+      {/* Modal Tùy chỉnh giai đoạn / Testing helper */}
+      <Dialog open={stageControlModalOpen} onOpenChange={setStageControlModalOpen}>
+        <DialogContent className="sm:max-w-[550px]">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <FastForward className="h-5 w-5 text-[#21409A]" />
+              Tùy Chỉnh Giai Đoạn Đợt Đánh Giá (Testing)
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-lg text-xs space-y-1">
+              <div className="font-semibold text-blue-900">
+                Đợt: {selectedPeriod?.name}
+              </div>
+              <div className="text-slate-600">
+                Giai đoạn hiện hành: <strong>{stages.find((s) => s.id === currentRealStage)?.subtitle}</strong>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <span className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
+                Chuyển nhanh đến giai đoạn bất kỳ (Fast-forward)
+              </span>
+              <div className="grid grid-cols-1 gap-2">
+                {stages.map((st) => (
+                  <Button
+                    key={st.id}
+                    variant="outline"
+                    size="sm"
+                    disabled={stageActionLoading}
+                    onClick={() => handleCustomStageAction(st.id, "FAST_FORWARD", st.id)}
+                    className={`justify-between text-xs h-8 ${
+                      st.id === currentRealStage
+                        ? "border-blue-500 bg-blue-50/50 text-[#21409A] font-bold"
+                        : "hover:bg-slate-50 text-slate-700"
+                    }`}
+                  >
+                    <span>{st.step}. {st.subtitle}</span>
+                    <span className="text-[11px] text-slate-400">
+                      {st.id === currentRealStage ? "Đang chọn" : "Nhảy tới ➔"}
+                    </span>
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-lg space-y-2">
+              <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                <PlayCircle className="h-4 w-4 text-amber-600" />
+                Mở lại giai đoạn trước để tiếp tục nộp (Testing)
+              </span>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={stageActionLoading}
+                  onClick={() => handleCustomStageAction("STAGE_1_INDIVIDUAL", "REOPEN_STAGE")}
+                  className="text-xs bg-white text-blue-700 border-blue-300 hover:bg-blue-50 h-7"
+                >
+                  🔄 Mở lại GĐ 1 (Gia hạn 7 ngày Cá nhân)
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={stageActionLoading}
+                  onClick={() => handleCustomStageAction("STAGE_3_UNIT_MEETING", "REOPEN_STAGE")}
+                  className="text-xs bg-white text-amber-700 border-amber-300 hover:bg-amber-50 h-7"
+                >
+                  🔄 Mở lại GĐ 3 (Gia hạn 7 ngày Đơn vị)
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setStageControlModalOpen(false)}
+              disabled={stageActionLoading}
+            >
+              Đóng
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

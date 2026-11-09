@@ -175,9 +175,9 @@ export default function PersonalEvaluationDossierPage() {
   }, [selectedPeriodId]);
 
   const selectedPeriod = periods.find((p) => p.id === selectedPeriodId);
-  const isPersonalDeadlinePassed = selectedPeriod?.personalDeadline
-    ? new Date() > new Date(selectedPeriod.personalDeadline)
-    : false;
+  const isPersonalDeadlinePassed =
+    (selectedPeriod?.personalDeadline ? new Date() > new Date(selectedPeriod.personalDeadline) : false) ||
+    (selectedPeriod?.activeStage ? selectedPeriod.activeStage !== "STAGE_1_INDIVIDUAL" : false);
   const isPeriodClosed = selectedPeriod?.status === "CLOSED";
 
   const isReadOnly =

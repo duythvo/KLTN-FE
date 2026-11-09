@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, Calendar, Clock, AlertCircle, Lock, Unlock } from "lucide-react";
+import { Plus, Calendar, Clock, AlertCircle, Lock, Unlock, FastForward, PlayCircle, Settings2, Sparkles, CheckCircle2 } from "lucide-react";
 import { evaluationApi } from "@/features/evaluation/api";
 import type { PeriodResponseDto, PeriodStatus } from "@/services/evaluation.types";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,92 @@ export default function EvaluationPeriodsPage() {
   const [loading, setLoading] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  // Stage Control State
+  const [stageDialogOpen, setStageDialogOpen] = useState(false);
+  const [selectedPeriodForStage, setSelectedPeriodForStage] = useState<PeriodResponseDto | null>(null);
+  const [executingStageAction, setExecutingStageAction] = useState(false);
+  const [editDeadlinesMode, setEditDeadlinesMode] = useState(false);
+  const [editDeadlinesData, setEditDeadlinesData] = useState({
+    personalDeadline: "",
+    unitDeadline: "",
+    endDate: "",
+  });
+
+  const getStageInfo = (p: PeriodResponseDto) => {
+    if (p.status === "CLOSED") {
+      return { label: "GĐ 5: Hoàn tất & Đã đóng", color: "bg-slate-100 text-slate-700 border-slate-300" };
+    }
+    const stage = p.activeStage || "STAGE_1_INDIVIDUAL";
+    switch (stage) {
+      case "STAGE_1_INDIVIDUAL":
+        return { label: "GĐ 1: Cá nhân kê khai", color: "bg-blue-100 text-blue-800 border-blue-300" };
+      case "STAGE_2_PARTY_REVIEW":
+        return { label: "GĐ 2: Chi bộ nhận xét", color: "bg-purple-100 text-purple-800 border-purple-300" };
+      case "STAGE_3_UNIT_MEETING":
+        return { label: "GĐ 3: Đơn vị bình xét", color: "bg-amber-100 text-amber-800 border-amber-300" };
+      case "STAGE_4_COUNCIL_APPRAISAL":
+        return { label: "GĐ 4: Hội đồng trường", color: "bg-indigo-100 text-indigo-800 border-indigo-300" };
+      case "STAGE_5_DECISION_ARCHIVE":
+        return { label: "GĐ 5: Hoàn tất", color: "bg-emerald-100 text-emerald-800 border-emerald-300" };
+      default:
+        return { label: stage, color: "bg-slate-100 text-slate-800 border-slate-200" };
+    }
+  };
+
+  const handleOpenStageDialog = (p: PeriodResponseDto) => {
+    setSelectedPeriodForStage(p);
+    const toInputFormat = (dStr?: string) => {
+      if (!dStr) return "";
+      const d = new Date(dStr);
+      return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    };
+    setEditDeadlinesData({
+      personalDeadline: toInputFormat(p.personalDeadline),
+      unitDeadline: toInputFormat(p.unitDeadline),
+      endDate: toInputFormat(p.endDate),
+    });
+    setEditDeadlinesMode(false);
+    setStageDialogOpen(true);
+  };
+
+  const handleExecuteStageAction = async (stage: string, action = "END_STAGE", note = "") => {
+    if (!selectedPeriodForStage) return;
+    setExecutingStageAction(true);
+    try {
+      await evaluationApi.endStageEarly(selectedPeriodForStage.id, {
+        stage,
+        action: action as any,
+        note,
+      });
+      toast.success("Đã cập nhật giai đoạn đợt đánh giá thành công!");
+      setStageDialogOpen(false);
+      loadPeriods();
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, "Không thể cập nhật giai đoạn"));
+    } finally {
+      setExecutingStageAction(false);
+    }
+  };
+
+  const handleSaveDeadlines = async () => {
+    if (!selectedPeriodForStage) return;
+    setExecutingStageAction(true);
+    try {
+      await evaluationApi.updatePeriod(selectedPeriodForStage.id, {
+        personalDeadline: editDeadlinesData.personalDeadline ? new Date(editDeadlinesData.personalDeadline).toISOString() : undefined,
+        unitDeadline: editDeadlinesData.unitDeadline ? new Date(editDeadlinesData.unitDeadline).toISOString() : undefined,
+        endDate: editDeadlinesData.endDate ? new Date(editDeadlinesData.endDate).toISOString() : undefined,
+      });
+      toast.success("Đã cập nhật các mốc thời gian thành công!");
+      setStageDialogOpen(false);
+      loadPeriods();
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, "Không thể lưu mốc thời gian"));
+    } finally {
+      setExecutingStageAction(false);
+    }
+  };
 
   // Form State
   const [formData, setFormData] = useState({
@@ -157,6 +243,7 @@ export default function EvaluationPeriodsPage() {
                   <tr>
                     <th className="py-3 px-4">Năm học</th>
                     <th className="py-3 px-4">Tên đợt đánh giá</th>
+                    <th className="py-3 px-4">Giai đoạn hiện tại</th>
                     <th className="py-3 px-4">Hạn nộp Cá nhân (Mẫu 01/02)</th>
                     <th className="py-3 px-4">Hạn nộp Đơn vị (Mẫu 06/07)</th>
                     <th className="py-3 px-4">Trạng thái</th>
@@ -164,53 +251,73 @@ export default function EvaluationPeriodsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-800">
-                  {periods.map((p) => (
-                    <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3 px-4 font-semibold text-[#21409A]">{p.academicYear}</td>
-                      <td className="py-3 px-4">
-                        <div className="font-medium text-slate-900">{p.name}</div>
-                        <div className="text-xs text-slate-500">
-                          Thời gian: {new Date(p.startDate).toLocaleDateString("vi-VN")} -{" "}
-                          {new Date(p.endDate).toLocaleDateString("vi-VN")}
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-1.5 text-slate-700">
-                          <Clock className="h-4 w-4 text-amber-600 shrink-0" />
-                          <span>{new Date(p.personalDeadline).toLocaleString("vi-VN")}</span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-1.5 text-slate-700">
-                          <Clock className="h-4 w-4 text-red-600 shrink-0" />
-                          <span>{new Date(p.unitDeadline).toLocaleString("vi-VN")}</span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">{renderBadge(p.status)}</td>
-                      <td className="py-3 px-4 text-right">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleToggleStatus(p)}
-                          className={
-                            p.status === "OPEN"
-                              ? "text-slate-600 hover:text-red-700 hover:border-red-300"
-                              : "text-emerald-700 hover:text-emerald-800 hover:border-emerald-300"
-                          }
-                        >
-                          {p.status === "OPEN" ? (
-                            <>
-                              <Lock className="h-3.5 w-3.5 mr-1" /> Đóng đợt
-                            </>
-                          ) : (
-                            <>
-                              <Unlock className="h-3.5 w-3.5 mr-1" /> Mở lại
-                            </>
-                          )}
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
+                  {periods.map((p) => {
+                    const stageInfo = getStageInfo(p);
+                    return (
+                      <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="py-3 px-4 font-semibold text-[#21409A]">{p.academicYear}</td>
+                        <td className="py-3 px-4">
+                          <div className="font-medium text-slate-900">{p.name}</div>
+                          <div className="text-xs text-slate-500">
+                            Thời gian: {new Date(p.startDate).toLocaleDateString("vi-VN")} -{" "}
+                            {new Date(p.endDate).toLocaleDateString("vi-VN")}
+                          </div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <Badge variant="outline" className={`${stageInfo.color} font-medium`}>
+                            {stageInfo.label}
+                          </Badge>
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="flex items-center gap-1.5 text-slate-700">
+                            <Clock className="h-4 w-4 text-amber-600 shrink-0" />
+                            <span>{new Date(p.personalDeadline).toLocaleString("vi-VN")}</span>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="flex items-center gap-1.5 text-slate-700">
+                            <Clock className="h-4 w-4 text-red-600 shrink-0" />
+                            <span>{new Date(p.unitDeadline).toLocaleString("vi-VN")}</span>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4">{renderBadge(p.status)}</td>
+                        <td className="py-3 px-4 text-right">
+                          <div className="flex items-center justify-end gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleOpenStageDialog(p)}
+                              className="text-blue-700 border-blue-300 hover:bg-blue-50 font-medium"
+                              title="Điều phối giai đoạn / Kết thúc sớm / Sửa hạn chót"
+                            >
+                              <FastForward className="h-3.5 w-3.5 mr-1 text-[#21409A]" />
+                              Giai đoạn & Mốc
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleToggleStatus(p)}
+                              className={
+                                p.status === "OPEN"
+                                  ? "text-slate-600 hover:text-red-700 hover:border-red-300"
+                                  : "text-emerald-700 hover:text-emerald-800 hover:border-emerald-300"
+                              }
+                            >
+                              {p.status === "OPEN" ? (
+                                <>
+                                  <Lock className="h-3.5 w-3.5 mr-1" /> Đóng
+                                </>
+                              ) : (
+                                <>
+                                  <Unlock className="h-3.5 w-3.5 mr-1" /> Mở
+                                </>
+                              )}
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -320,6 +427,256 @@ export default function EvaluationPeriodsPage() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Dialog Quản lý & Điều phối Giai đoạn (Kết thúc sớm / Fast-forward / Mở lại phục vụ test) */}
+      <Dialog open={stageDialogOpen} onOpenChange={setStageDialogOpen}>
+        <DialogContent className="sm:max-w-[620px]">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <FastForward className="h-5 w-5 text-[#21409A]" />
+              Điều Phối & Kết Thúc Giai Đoạn Sớm
+            </DialogTitle>
+          </DialogHeader>
+
+          {selectedPeriodForStage && (
+            <div className="space-y-4 py-2">
+              {/* Thẻ tóm tắt trạng thái đợt */}
+              <div className="p-3.5 bg-blue-50/70 border border-blue-200 rounded-lg text-sm space-y-1.5">
+                <div className="font-semibold text-blue-950 flex items-center justify-between">
+                  <span>{selectedPeriodForStage.name}</span>
+                  <Badge variant="outline" className={`${getStageInfo(selectedPeriodForStage).color} font-bold`}>
+                    {getStageInfo(selectedPeriodForStage).label}
+                  </Badge>
+                </div>
+                <div className="text-xs text-slate-600 flex flex-wrap gap-x-4 gap-y-1 pt-1">
+                  <span>
+                    <strong>Hạn Cá nhân:</strong>{" "}
+                    {new Date(selectedPeriodForStage.personalDeadline).toLocaleString("vi-VN")}
+                  </span>
+                  <span>
+                    <strong>Hạn Đơn vị:</strong>{" "}
+                    {new Date(selectedPeriodForStage.unitDeadline).toLocaleString("vi-VN")}
+                  </span>
+                  <span>
+                    <strong>Hạn Chung:</strong>{" "}
+                    {new Date(selectedPeriodForStage.endDate).toLocaleString("vi-VN")}
+                  </span>
+                </div>
+              </div>
+
+              {/* Nút chuyển đổi chế độ Thao tác nhanh / Chỉnh sửa mốc thủ công */}
+              <div className="flex items-center justify-between border-b pb-2">
+                <span className="text-xs font-semibold text-slate-700 uppercase tracking-wide">
+                  {editDeadlinesMode ? "Chỉnh sửa mốc thời gian thủ công" : "Thao tác kết thúc giai đoạn nhanh"}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setEditDeadlinesMode(!editDeadlinesMode)}
+                  className="text-xs text-[#21409A] hover:bg-blue-50 h-7"
+                >
+                  <Settings2 className="h-3.5 w-3.5 mr-1" />
+                  {editDeadlinesMode ? "Quay lại nút hành động nhanh" : "Sửa chi tiết ngày giờ..."}
+                </Button>
+              </div>
+
+              {!editDeadlinesMode ? (
+                <div className="space-y-3">
+                  <p className="text-xs text-slate-500">
+                    Chọn hành động để chốt hạn ngay lập tức và chuyển sang giai đoạn tiếp theo (hoặc mở lại phục vụ kiểm thử):
+                  </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {/* Kết thúc Giai đoạn 1 */}
+                    <div className="p-3 border rounded-lg hover:border-blue-400 bg-white transition-all space-y-1.5">
+                      <div className="font-semibold text-xs text-slate-900 flex items-center gap-1.5">
+                        <Sparkles className="h-3.5 w-3.5 text-blue-600" />
+                        Giai đoạn 1: Cá nhân tự khai
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        Chốt hạn nộp cá nhân (Mẫu 01/02) ngay bây giờ, chuyển sang Giai đoạn Chi bộ & Đơn vị.
+                      </p>
+                      <Button
+                        size="sm"
+                        disabled={executingStageAction}
+                        onClick={() => handleExecuteStageAction("STAGE_1_INDIVIDUAL", "END_STAGE", "Kết thúc sớm GĐ 1")}
+                        className="w-full bg-[#21409A] hover:bg-[#1a347d] text-white text-xs h-7"
+                      >
+                        ⚡ Kết thúc GĐ 1 sớm
+                      </Button>
+                    </div>
+
+                    {/* Kết thúc Giai đoạn 2 */}
+                    <div className="p-3 border rounded-lg hover:border-purple-400 bg-white transition-all space-y-1.5">
+                      <div className="font-semibold text-xs text-slate-900 flex items-center gap-1.5">
+                        <Sparkles className="h-3.5 w-3.5 text-purple-600" />
+                        Giai đoạn 2: Chi bộ nhận xét
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        Chi bộ đã hoàn tất nhận xét đảng viên, chuyển sang Giai đoạn Đơn vị họp & bỏ phiếu.
+                      </p>
+                      <Button
+                        size="sm"
+                        disabled={executingStageAction}
+                        onClick={() => handleExecuteStageAction("STAGE_2_PARTY_REVIEW", "END_STAGE", "Kết thúc sớm GĐ 2")}
+                        className="w-full bg-purple-700 hover:bg-purple-800 text-white text-xs h-7"
+                      >
+                        ⚡ Hoàn tất GĐ 2
+                      </Button>
+                    </div>
+
+                    {/* Kết thúc Giai đoạn 3 */}
+                    <div className="p-3 border rounded-lg hover:border-amber-400 bg-white transition-all space-y-1.5">
+                      <div className="font-semibold text-xs text-slate-900 flex items-center gap-1.5">
+                        <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+                        Giai đoạn 3: Đơn vị họp & Tờ trình
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        Chốt nộp hồ sơ cấp đơn vị (Mẫu 04/05/06/07/08), chuyển lên Hội đồng Trường thẩm định.
+                      </p>
+                      <Button
+                        size="sm"
+                        disabled={executingStageAction}
+                        onClick={() => handleExecuteStageAction("STAGE_3_UNIT_MEETING", "END_STAGE", "Kết thúc sớm GĐ 3")}
+                        className="w-full bg-amber-600 hover:bg-amber-700 text-white text-xs h-7"
+                      >
+                        ⚡ Kết thúc GĐ 3 sớm
+                      </Button>
+                    </div>
+
+                    {/* Kết thúc Đợt đánh giá */}
+                    <div className="p-3 border rounded-lg hover:border-slate-400 bg-white transition-all space-y-1.5">
+                      <div className="font-semibold text-xs text-slate-900 flex items-center gap-1.5">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                        Giai đoạn 4: Hội đồng trường
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        Hội đồng đã thẩm định xong & ra quyết định khen thưởng, chính thức đóng đợt đánh giá.
+                      </p>
+                      <Button
+                        size="sm"
+                        disabled={executingStageAction}
+                        onClick={() => handleExecuteStageAction("STAGE_4_COUNCIL_APPRAISAL", "END_STAGE", "Kết thúc sớm đợt")}
+                        className="w-full bg-slate-800 hover:bg-slate-900 text-white text-xs h-7"
+                      >
+                        ⚡ Hoàn tất & Đóng đợt
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Nhóm nút phục vụ kiểm thử (Test Helpers) */}
+                  <div className="p-3 bg-amber-50/60 border border-amber-200/80 rounded-lg space-y-2">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
+                      <PlayCircle className="h-4 w-4 text-amber-600" />
+                      Tiện ích hỗ trợ Kiểm thử (Testing Helpers)
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={executingStageAction}
+                        onClick={() => handleExecuteStageAction("STAGE_1_INDIVIDUAL", "REOPEN_STAGE", "Mở lại GĐ 1 phục vụ test")}
+                        className="text-xs bg-white text-blue-700 border-blue-300 hover:bg-blue-50 h-7"
+                      >
+                        🔄 Mở lại GĐ 1 (Gia hạn 7 ngày nộp cá nhân)
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={executingStageAction}
+                        onClick={() => handleExecuteStageAction("STAGE_3_UNIT_MEETING", "REOPEN_STAGE", "Mở lại GĐ 3 phục vụ test")}
+                        className="text-xs bg-white text-amber-700 border-amber-300 hover:bg-amber-50 h-7"
+                      >
+                        🔄 Mở lại GĐ 3 (Gia hạn 7 ngày nộp đơn vị)
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="editPersonalDl" className="text-xs font-semibold">
+                      Hạn nộp Cá nhân (Mẫu 01/02)
+                    </Label>
+                    <Input
+                      id="editPersonalDl"
+                      type="datetime-local"
+                      value={editDeadlinesData.personalDeadline}
+                      onChange={(e) =>
+                        setEditDeadlinesData({ ...editDeadlinesData, personalDeadline: e.target.value })
+                      }
+                      className="text-xs"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="editUnitDl" className="text-xs font-semibold">
+                      Hạn nộp Đơn vị (Mẫu 04/05/06/07/08 & Tờ trình)
+                    </Label>
+                    <Input
+                      id="editUnitDl"
+                      type="datetime-local"
+                      value={editDeadlinesData.unitDeadline}
+                      onChange={(e) =>
+                        setEditDeadlinesData({ ...editDeadlinesData, unitDeadline: e.target.value })
+                      }
+                      className="text-xs"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="editEndDl" className="text-xs font-semibold">
+                      Ngày kết thúc đợt (Hội đồng trường)
+                    </Label>
+                    <Input
+                      id="editEndDl"
+                      type="datetime-local"
+                      value={editDeadlinesData.endDate}
+                      onChange={(e) =>
+                        setEditDeadlinesData({ ...editDeadlinesData, endDate: e.target.value })
+                      }
+                      className="text-xs"
+                    />
+                  </div>
+
+                  <div className="pt-2 flex justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setEditDeadlinesMode(false)}
+                      disabled={executingStageAction}
+                    >
+                      Quay lại
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleSaveDeadlines}
+                      disabled={executingStageAction}
+                      className="bg-[#21409A] hover:bg-[#1a347d] text-white"
+                    >
+                      {executingStageAction ? "Đang lưu..." : "Lưu mốc thời gian"}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setStageDialogOpen(false)}
+              disabled={executingStageAction}
+            >
+              Đóng
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

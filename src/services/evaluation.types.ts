@@ -31,7 +31,25 @@ export interface PeriodResponseDto {
   unitDeadline: string;
   endDate: string;
   status: PeriodStatus;
+  activeStage?: string;
   createdAt: string;
+}
+
+export interface EndStageEarlyRequestDto {
+  stage?: string;
+  action?: "END_STAGE" | "REOPEN_STAGE" | "FAST_FORWARD";
+  targetStage?: string;
+  note?: string;
+}
+
+export interface UpdatePeriodRequestDto {
+  name?: string;
+  startDate?: string;
+  personalDeadline?: string;
+  unitDeadline?: string;
+  endDate?: string;
+  status?: PeriodStatus;
+  activeStage?: string;
 }
 
 export interface CreatePeriodRequest {

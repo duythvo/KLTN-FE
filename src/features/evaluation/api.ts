@@ -2,6 +2,8 @@ import { apiClient } from "@/lib/axios";
 import type {
   PeriodResponseDto,
   CreatePeriodRequest,
+  EndStageEarlyRequestDto,
+  UpdatePeriodRequestDto,
   PeriodStatus,
   MonthlyRatingImportResultDto,
   MonthlyRatingResponseDto,
@@ -60,6 +62,22 @@ export const evaluationApi = {
   updatePeriodStatus: async (periodId: string, status: PeriodStatus): Promise<PeriodResponseDto> => {
     const res = await apiClient.patch<ApiResponse<PeriodResponseDto>>(
       `/api/ees/v1/periods/${periodId}/status?status=${status}`
+    );
+    return res.data.result;
+  },
+
+  endStageEarly: async (periodId: string, data?: EndStageEarlyRequestDto): Promise<PeriodResponseDto> => {
+    const res = await apiClient.post<ApiResponse<PeriodResponseDto>>(
+      `/api/ees/v1/periods/${periodId}/end-stage-early`,
+      data || {}
+    );
+    return res.data.result;
+  },
+
+  updatePeriod: async (periodId: string, data: UpdatePeriodRequestDto): Promise<PeriodResponseDto> => {
+    const res = await apiClient.put<ApiResponse<PeriodResponseDto>>(
+      `/api/ees/v1/periods/${periodId}`,
+      data
     );
     return res.data.result;
   },
