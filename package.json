@@ -47,6 +47,7 @@
     "date-fns": "^4.4.0",
     "docx-preview": "^0.4.0",
     "docxtemplater": "^3.71.1",
+    "docxtemplater-image-module-free": "^1.1.1",
     "file-saver": "^2.0.5",
     "jszip": "^3.10.2",
     "lucide-react": "^1.23.0",

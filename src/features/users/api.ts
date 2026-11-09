@@ -37,4 +37,8 @@ export const userApi = {
   /** GET /users/my-info */
   getMyInfo: () =>
     apiClient.get<ApiResponse<UserResponse>>("/users/my-info"),
+
+  /** PUT /users/my-signature */
+  updateMySignature: (signatureUrl: string) =>
+    apiClient.put<ApiResponse<UserResponse>>("/users/my-signature", { signatureUrl }),
 };

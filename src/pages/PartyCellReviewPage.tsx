@@ -5,7 +5,13 @@ import {
   Send,
   RotateCcw,
   UserCheck,
+  Download,
+  FileSignature,
+  Pen,
+  CheckCircle2,
 } from "lucide-react";
+import { exportDocxWithData } from "@/lib/docxExportHelper";
+import SignatureCaptureModal from "@/components/common/SignatureCaptureModal";
 import { evaluationApi } from "@/features/evaluation/api";
 import type {
   PeriodResponseDto,
@@ -22,6 +28,8 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 
 const PARTY_CELLS = [
+  { id: "ALL", name: "Tất cả Chi bộ" },
+  { id: "CB_CNTT", name: "Chi bộ Khoa CNTT" },
   { id: "pc-cntt-001", name: "Chi bộ 1 - Khoa CNTT" },
   { id: "pc-tchc-002", name: "Chi bộ 2 - Khối Phòng ban Quản lý" },
   { id: "pc-qtkd-003", name: "Chi bộ 3 - Khoa Quản trị kinh doanh" },
@@ -30,7 +38,7 @@ const PARTY_CELLS = [
 export default function PartyCellReviewPage() {
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>("");
-  const [partyCellId, setPartyCellId] = useState<string>("pc-cntt-001");
+  const [partyCellId, setPartyCellId] = useState<string>("ALL");
   const [evaluations, setEvaluations] = useState<PersonalEvaluationResponseDto[]>([]);
   const [selectedEval, setSelectedEval] = useState<PersonalEvaluationResponseDto | null>(null);
   const [loading, setLoading] = useState(false);
@@ -41,6 +49,10 @@ export default function PartyCellReviewPage() {
   const [leadershipAssessment, setLeadershipAssessment] = useState("");
   const [suggestedRating, setSuggestedRating] =
     useState<AnnualEvaluationRating>("HOAN_THANH_TOT_NHIEM_VU");
+
+  // Secretary Signature
+  const [secretarySignature, setSecretarySignature] = useState<string>("");
+  const [openSigModal, setOpenSigModal] = useState<boolean>(false);
 
   // Return Dialog state
   const [returnReason, setReturnReason] = useState("");
@@ -89,10 +101,52 @@ export default function PartyCellReviewPage() {
       setPoliticalMoralAssessment(ev.partyCellReview.politicalMoralAssessment || "");
       setLeadershipAssessment(ev.partyCellReview.leadershipAssessment || "");
       setSuggestedRating(ev.partyCellReview.suggestedRating || "HOAN_THANH_TOT_NHIEM_VU");
+      setSecretarySignature(ev.partyCellReview.signatureUrl || "");
     } else {
       setPoliticalMoralAssessment("");
       setLeadershipAssessment("");
       setSuggestedRating(ev.selfRating || "HOAN_THANH_TOT_NHIEM_VU");
+    }
+  };
+
+  const handleExportMau03Docx = async () => {
+    if (!selectedEval) return;
+    try {
+      const now = new Date();
+      const signDay = String(now.getDate()).padStart(2, "0");
+      const signMonth = String(now.getMonth() + 1).padStart(2, "0");
+      const signYear = String(now.getFullYear());
+
+      const ratingLabelMap: Record<string, string> = {
+        HOAN_THANH_XUAT_SAC_NHIEM_VU: "Hoàn thành xuất sắc nhiệm vụ",
+        HOAN_THANH_TOT_NHIEM_VU: "Hoàn thành tốt nhiệm vụ",
+        HOAN_THANH_NHIEM_VU: "Hoàn thành nhiệm vụ",
+        KHONG_HOAN_THANH_NHIEM_VU: "Không hoàn thành nhiệm vụ",
+      };
+
+      const dataToMerge: Record<string, unknown> = {
+        partyCellName: "Khoa Công nghệ Thông tin",
+        fullName: (selectedEval.fullName || "").toUpperCase(),
+        position: selectedEval.isManager ? "Trưởng đơn vị / Cán bộ quản lý" : "Giảng viên",
+        departmentName: selectedEval.departmentName || "Khoa Công nghệ Thông tin",
+        politicalMoralAssessment: politicalMoralAssessment || "Tư tưởng chính trị vững vàng, kiên định, chấp hành nghiêm túc chủ trương của Đảng.",
+        leadershipAssessment: leadershipAssessment || "Có tinh thần trách nhiệm, năng lực lãnh đạo và đoàn kết nội bộ tốt.",
+        suggestedRating: ratingLabelMap[suggestedRating] || suggestedRating,
+        signDay,
+        signMonth,
+        signYear,
+        secretarySignature: secretarySignature || selectedEval.partyCellReview?.signatureUrl || "",
+        secretaryName: "Đ/c Lê Văn Bí Thư",
+      };
+
+      await exportDocxWithData(
+        "/templates/03.Nhanxetcuacapuychibodoivoivienchucquanlyladangvien_template.docx",
+        dataToMerge,
+        `03_Nhan_xet_chi_bo_${selectedEval.personalId || "dang_vien"}.docx`
+      );
+      toast.success("Đã xuất file Word Mẫu 03 có chữ ký Bí thư Chi bộ thành công!");
+    } catch (e: any) {
+      toast.error("Lỗi xuất Mẫu 03 Word: " + (e?.message || e));
     }
   };
 
@@ -103,6 +157,12 @@ export default function PartyCellReviewPage() {
       return;
     }
 
+    if (!secretarySignature) {
+      toast.info("Vui lòng thực hiện ký tên của Bí thư Chi bộ trước khi gửi nhận xét.");
+      setOpenSigModal(true);
+      return;
+    }
+
     setSubmitting(true);
     try {
       const req: PartyCellReviewRequestDto = {
@@ -110,9 +170,10 @@ export default function PartyCellReviewPage() {
         politicalMoralAssessment: politicalMoralAssessment.trim(),
         leadershipAssessment: leadershipAssessment.trim(),
         suggestedRating,
+        signatureUrl: secretarySignature,
       };
       await evaluationApi.submitPartyCellReview(req);
-      toast.success("Đã gửi nhận xét của Cấp ủy Chi bộ thành công!");
+      toast.success("Đã ký nhận xét và gửi hồ sơ Đảng viên lên cấp Đơn vị thành công!");
       await loadPartyEvaluations();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Lỗi gửi nhận xét Chi bộ";
@@ -398,6 +459,59 @@ export default function PartyCellReviewPage() {
                     />
                   </div>
 
+                  {/* Chữ ký Bí thư Chi bộ */}
+                  <div className="p-3 bg-red-50/50 border border-red-200 rounded-lg space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs font-semibold text-red-950 flex items-center gap-1.5">
+                        <FileSignature className="w-4 h-4 text-red-600" />
+                        Chữ ký Bí thư Chi bộ (Đóng dấu Mẫu 03 tự động)
+                      </Label>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setOpenSigModal(true)}
+                        className="text-xs h-7 border-red-300 text-red-700 hover:bg-red-100 flex items-center gap-1"
+                      >
+                        <Pen className="w-3.5 h-3.5" />
+                        {secretarySignature ? "Đổi chữ ký" : "Ký xác nhận"}
+                      </Button>
+                    </div>
+                    {secretarySignature ? (
+                      <div className="flex items-center gap-3">
+                        <div className="bg-white p-2 rounded border border-red-100 shadow-xs max-h-16 flex items-center">
+                          <img src={secretarySignature} alt="Chữ ký Bí thư" className="max-h-12 object-contain" />
+                        </div>
+                        <span className="text-xs text-emerald-700 font-medium flex items-center gap-1">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                          Chữ ký đã sẵn sàng đóng dấu Mẫu 03
+                        </span>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-muted-foreground italic">
+                        Bí thư Chi bộ vui lòng ký tên để đóng dấu vào Mẫu 03 khi gửi nhận xét.
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Document export */}
+                  <div className="p-3 bg-slate-50 border rounded-lg flex items-center justify-between">
+                    <span className="text-xs text-slate-700 font-medium flex items-center gap-1.5">
+                      <Download className="w-4 h-4 text-primary" />
+                      Xuất văn bản Mẫu 03 nhận xét đảng viên (Word):
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleExportMau03Docx}
+                      className="text-xs h-7 bg-white text-slate-800 border-slate-300 hover:bg-slate-100 font-semibold flex items-center gap-1"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Xuất Mẫu 03 (Word)
+                    </Button>
+                  </div>
+
                   {/* Return dialog toggle */}
                   {isReturning ? (
                     <div className="p-4 bg-amber-50 border border-amber-300 rounded-lg space-y-3">
@@ -447,14 +561,26 @@ export default function PartyCellReviewPage() {
                     <Button
                       onClick={handleSubmitReview}
                       disabled={submitting}
-                      className="gap-2 bg-red-600 hover:bg-red-700 text-white"
+                      className="gap-2 bg-red-600 hover:bg-red-700 text-white font-bold"
                     >
                       <Send className="h-4 w-4" />
-                      Gửi Nhận Xét Chi Bộ
+                      Ký và Gửi Nhận Xét Chi Bộ Lên Đơn Vị
                     </Button>
                   </div>
                 </CardContent>
               </Card>
+
+              <SignatureCaptureModal
+                open={openSigModal}
+                onOpenChange={setOpenSigModal}
+                initialSignatureUrl={secretarySignature || undefined}
+                title="Ký xác nhận Bí thư Chi bộ"
+                description="Ký xác nhận của Cấp ủy Chi bộ để đóng dấu vào Mẫu 03 đối với viên chức quản lý là Đảng viên."
+                onConfirm={(newSig) => {
+                  setSecretarySignature(newSig);
+                  toast.success("Đã ghi nhận chữ ký Bí thư Chi bộ!");
+                }}
+              />
             </>
           ) : (
             <Card className="p-12 text-center text-muted-foreground">

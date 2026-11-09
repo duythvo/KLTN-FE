@@ -109,6 +109,8 @@ export interface PersonalEvaluationRequestDto {
   weaknesses?: string;
   remedies?: string;
   criteriaScoresJson?: string;
+  signatureUrl?: string;
+  cstdcsReportJson?: string;
   isProxy?: boolean;
   proxyTargetUserId?: string;
   proxySignatureScanUrl?: string;
@@ -123,6 +125,7 @@ export interface PartyCellReviewResponseDto {
   politicalMoralAssessment: string;
   leadershipAssessment: string;
   suggestedRating: AnnualEvaluationRating;
+  signatureUrl?: string;
   reviewedAt: string;
 }
 
@@ -131,6 +134,7 @@ export interface PartyCellReviewRequestDto {
   politicalMoralAssessment: string;
   leadershipAssessment: string;
   suggestedRating: AnnualEvaluationRating;
+  signatureUrl?: string;
 }
 
 export interface PersonalEvaluationResponseDto {
@@ -150,6 +154,9 @@ export interface PersonalEvaluationResponseDto {
   weaknesses?: string;
   remedies?: string;
   criteriaScoresJson?: string;
+  signatureUrl?: string;
+  signedAt?: string;
+  cstdcsReportJson?: string;
   isProxy?: boolean;
   proxyUserId?: string;
   proxyUserName?: string;
