@@ -1482,6 +1482,32 @@ export default function UnitEvaluationProposalMasterPage() {
             </CardContent>
           </Card>
 
+          {/* Đính kèm Biên bản họp đánh giá cá nhân (Mẫu 05 Scan) */}
+          <div className="p-4 bg-blue-50/60 border border-blue-200 rounded-xl space-y-3 shadow-2xs">
+            <div className="flex items-center justify-between">
+              <div className="font-bold text-sm text-blue-900 flex items-center gap-2">
+                <UploadCloud className="w-5 h-5 text-blue-600" />
+                Đính kèm Biên bản họp đánh giá cá nhân (Mẫu 05 có chữ ký của Trưởng đơn vị & Thư ký)
+              </div>
+              {scannedIndividualMinutesUrl ? (
+                <Badge className="bg-emerald-600 text-white text-[11px]">Đã đính kèm file scan</Badge>
+              ) : (
+                <Badge variant="outline" className="text-amber-700 border-amber-300 bg-amber-50 text-[11px]">Chưa đính kèm</Badge>
+              )}
+            </div>
+            <p className="text-xs text-blue-800/80">
+              Sau khi cuộc họp đánh giá cá nhân kết thúc, Thư ký hoặc Trưởng đơn vị tải lên bản scan Biên bản họp Mẫu 05 (kèm chữ ký xác nhận) để lưu vào hồ sơ minh chứng.
+            </p>
+            <AttachmentUploader
+              label="Bản scan Biên bản họp đánh giá cá nhân (Mẫu 05)"
+              value={scannedIndividualMinutesUrl}
+              onChange={setScannedIndividualMinutesUrl}
+              disabled={isReadOnly}
+              placeholder="https://storage.iuh.edu.vn/dossiers/2026-2027/bien_ban_hop_mau05_signed.pdf"
+              helpText="Hỗ trợ các định dạng file PDF, DOCX, PNG, JPG (tối đa 20MB)."
+            />
+          </div>
+
           {/* Chuyển sang Bước 2 */}
           <div className="flex justify-end pt-2">
             <Button

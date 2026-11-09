@@ -12,7 +12,10 @@ import {
   Download,
   Layers,
   ArrowRight,
+  FileSignature,
+  Pen,
 } from "lucide-react";
+import SignatureCaptureModal from "@/components/common/SignatureCaptureModal";
 import { exportDocxWithData } from "@/lib/docxExportHelper";
 import { evaluationApi } from "@/features/evaluation/api";
 import type {
@@ -59,6 +62,19 @@ export default function PersonalEvaluationDossierPage() {
   const [unitOperationResult, setUnitOperationResult] = useState<string>("");
   const [leadershipCapacity, setLeadershipCapacity] = useState<string>("");
   const [solidarityCapacity, setSolidarityCapacity] = useState<string>("");
+
+  // Chữ ký cá nhân & Báo cáo CSTĐCS
+  const [signatureUrl, setSignatureUrl] = useState<string>("");
+  const [openSigModal, setOpenSigModal] = useState<boolean>(false);
+  const [cstdcsReport, setCstdcsReport] = useState<{
+    initiativeName: string;
+    decisionNumber: string;
+    initiativeSummary: string;
+  }>({
+    initiativeName: "",
+    decisionNumber: "",
+    initiativeSummary: "",
+  });
 
   useEffect(() => {
     evaluationApi
@@ -121,6 +137,18 @@ export default function PersonalEvaluationDossierPage() {
             setSolidarityCapacity(parsed.solidarityCapacity || "");
           } catch (e) {
             console.warn("Lỗi parse criteriaScoresJson:", e);
+          }
+        }
+
+        if (data.signatureUrl) {
+          setSignatureUrl(data.signatureUrl);
+        }
+        if (data.cstdcsReportJson) {
+          try {
+            const parsed = typeof data.cstdcsReportJson === "string" ? JSON.parse(data.cstdcsReportJson) : data.cstdcsReportJson;
+            setCstdcsReport((prev) => ({ ...prev, ...parsed }));
+          } catch (e) {
+            console.warn("Lỗi parse cstdcsReportJson:", e);
           }
         }
       } else {
@@ -210,6 +238,8 @@ export default function PersonalEvaluationDossierPage() {
         weaknesses,
         remedies,
         criteriaScoresJson: getCriteriaScoresJson(),
+        signatureUrl: signatureUrl || undefined,
+        cstdcsReportJson: JSON.stringify(cstdcsReport),
         isProxy: false,
       };
       const res = await evaluationApi.saveDraft(req);
@@ -239,6 +269,12 @@ export default function PersonalEvaluationDossierPage() {
       return;
     }
 
+    if (!signatureUrl) {
+      toast.info("Vui lòng thực hiện ký tên trước khi nộp hồ sơ chính thức.");
+      setOpenSigModal(true);
+      return;
+    }
+
     const confirm = window.confirm(
       "Sau khi nộp chính thức, hồ sơ sẽ chuyển sang trạng thái đã nộp và không thể chỉnh sửa trừ khi được cấp thẩm quyền trả về. Bạn có chắc chắn muốn nộp?"
     );
@@ -258,11 +294,17 @@ export default function PersonalEvaluationDossierPage() {
         weaknesses,
         remedies,
         criteriaScoresJson: getCriteriaScoresJson(),
+        signatureUrl: signatureUrl || undefined,
+        cstdcsReportJson: JSON.stringify(cstdcsReport),
         isProxy: false,
       };
       const res = await evaluationApi.submitEvaluation(req);
       setDossier(res);
-      toast.success("Nộp hồ sơ tự đánh giá cá nhân thành công!");
+      if (dossier?.isPartyMember) {
+        toast.success("Nộp hồ sơ thành công! Hồ sơ của bạn (Đảng viên) đã được gửi đến Bí thư Chi bộ xem xét và ký xác nhận Mẫu 03.");
+      } else {
+        toast.success("Nộp hồ sơ tự đánh giá cá nhân thành công!");
+      }
     } catch (err: unknown) {
       const anyErr = err as { response?: { data?: { code?: number; message?: string } }; message?: string };
       const backendMessage = anyErr?.response?.data?.message || (err instanceof Error ? err.message : "");
@@ -335,6 +377,7 @@ export default function PersonalEvaluationDossierPage() {
         signDay,
         signMonth,
         signYear,
+        signatureImage: signatureUrl || dossier?.signatureUrl || "",
       };
 
       const outPrefix = isNld ? "02_Phieu_danh_gia_NLD" : "01_Phieu_danh_gia_VC";
@@ -344,6 +387,44 @@ export default function PersonalEvaluationDossierPage() {
       toast.success(`Đã xuất file Word ${isNld ? "Mẫu 02" : "Mẫu 01"} điền sẵn dữ liệu sạch đẹp thành công!`);
     } catch (err) {
       toast.error("Không thể xuất file Word: " + (err instanceof Error ? err.message : "Lỗi"));
+    }
+  };
+
+  const handleExportCstdcsDocx = async () => {
+    try {
+      const now = new Date(dossier?.submittedAt || Date.now());
+      const signDay = String(now.getDate()).padStart(2, "0");
+      const signMonth = String(now.getMonth() + 1).padStart(2, "0");
+      const signYear = String(now.getFullYear());
+
+      const dataToMerge: Record<string, unknown> = {
+        fullName: (dossier?.fullName || "TS. Nguyễn Văn A").toUpperCase(),
+        departmentName: dossier?.departmentName || "Khoa Công nghệ Thông tin",
+        position: dossier?.isManager ? "Trưởng đơn vị / Cán bộ quản lý" : "Giảng viên",
+        birthDate: "...",
+        gender: "Nam/Nữ",
+        ethnicity: "Kinh",
+        homeTown: "...",
+        residence: "...",
+        educationLevel: "Đại học",
+        degree: "Tiến sĩ",
+        initiativeName: cstdcsReport.initiativeName || "Sáng kiến đổi mới phương pháp giảng dạy và ứng dụng công nghệ thông tin",
+        decisionNumber: cstdcsReport.decisionNumber || "Số ... /QĐ-ĐHCN",
+        initiativeSummary: cstdcsReport.initiativeSummary || "Sáng kiến đã được áp dụng hiệu quả vào công tác đào tạo và nghiên cứu khoa học của Khoa và Nhà trường.",
+        signDay,
+        signMonth,
+        signYear,
+        signatureImage: signatureUrl || dossier?.signatureUrl || "",
+      };
+
+      await exportDocxWithData(
+        "/templates/6 Bao cao thanh tich danh hieu CSTD Co So_template.docx",
+        dataToMerge,
+        `06_Bao_cao_CSTDCS_${dossier?.personalId || "can_bo"}.docx`
+      );
+      toast.success("Đã xuất file Word Báo cáo thành tích CSTĐCS thành công!");
+    } catch (err) {
+      toast.error("Không thể xuất file Word CSTĐCS: " + (err instanceof Error ? err.message : "Lỗi"));
     }
   };
 
@@ -927,6 +1008,60 @@ export default function PersonalEvaluationDossierPage() {
                           </div>
                         </div>
                       )}
+                    {/* Form Báo cáo CSTĐCS nếu tự khai CSTĐCS */}
+                    {registeredTitles.includes("TITLE_CSTDCS") && (
+                      <div className="mt-4 p-4 bg-amber-50/60 border border-amber-300 rounded-xl space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div className="font-bold text-sm text-amber-900 flex items-center gap-2">
+                            <Award className="h-4 w-4 text-amber-600" />
+                            Kê khai Báo cáo thành tích Chiến sĩ thi đua cơ sở (Mẫu 06)
+                          </div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={handleExportCstdcsDocx}
+                            className="text-xs h-7 bg-white text-amber-900 border-amber-300 hover:bg-amber-100 flex items-center gap-1 font-semibold"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            Xuất Báo cáo CSTĐCS (Word)
+                          </Button>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          <div>
+                            <Label className="text-xs font-semibold text-slate-700">Tên sáng kiến / Đề tài NCKH:</Label>
+                            <input
+                              value={cstdcsReport.initiativeName}
+                              onChange={(e) => setCstdcsReport({ ...cstdcsReport, initiativeName: e.target.value })}
+                              placeholder="Ví dụ: Đổi mới phương pháp giảng dạy..."
+                              disabled={isReadOnly}
+                              className="w-full mt-1 px-3 py-1.5 border border-slate-300 rounded-md text-xs bg-white"
+                            />
+                          </div>
+                          <div>
+                            <Label className="text-xs font-semibold text-slate-700">Số quyết định / Giấy công nhận sáng kiến:</Label>
+                            <input
+                              value={cstdcsReport.decisionNumber}
+                              onChange={(e) => setCstdcsReport({ ...cstdcsReport, decisionNumber: e.target.value })}
+                              placeholder="Ví dụ: Số 123/QĐ-ĐHCN ngày 15/05/2025"
+                              disabled={isReadOnly}
+                              className="w-full mt-1 px-3 py-1.5 border border-slate-300 rounded-md text-xs bg-white"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <Label className="text-xs font-semibold text-slate-700">Tóm tắt hiệu quả áp dụng & đóng góp cho Nhà trường:</Label>
+                          <Textarea
+                            rows={2}
+                            value={cstdcsReport.initiativeSummary}
+                            onChange={(e) => setCstdcsReport({ ...cstdcsReport, initiativeSummary: e.target.value })}
+                            placeholder="Nêu rõ giá trị làm lợi, phạm vi ảnh hưởng và hiệu quả đào tạo..."
+                            disabled={isReadOnly}
+                            className="mt-1 text-xs bg-white"
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -963,6 +1098,78 @@ export default function PersonalEvaluationDossierPage() {
             </Card>
           )}
 
+          {/* Chữ ký cá nhân xác nhận */}
+          <Card className="border border-blue-200 bg-blue-50/20 shadow-xs">
+            <CardHeader className="border-b border-blue-100 pb-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-sm text-blue-900 font-bold flex items-center gap-2">
+                  <FileSignature className="h-4 w-4 text-[#21409A]" />
+                  Chữ ký cá nhân xác nhận (Đóng dấu biểu mẫu Word tự động)
+                </CardTitle>
+                {!isReadOnly && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setOpenSigModal(true)}
+                    className="text-xs h-7 border-blue-300 text-blue-800 hover:bg-blue-100 flex items-center gap-1 font-semibold"
+                  >
+                    <Pen className="w-3.5 h-3.5" />
+                    {signatureUrl ? "Thay đổi chữ ký" : "Ký tên điện tử"}
+                  </Button>
+                )}
+              </div>
+              <CardDescription>
+                Ảnh chữ ký này sẽ được chèn tự động vào đúng vị trí chữ ký trong Mẫu 01/02 và Báo cáo CSTĐCS
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="pt-3">
+              {signatureUrl ? (
+                <div className="flex items-center gap-4">
+                  <div className="p-2 bg-white border border-slate-200 rounded-lg shadow-xs max-h-20 flex items-center justify-center">
+                    <img src={signatureUrl} alt="Chữ ký cá nhân" className="max-h-16 object-contain" />
+                  </div>
+                  <div className="space-y-0.5 text-xs text-slate-600">
+                    <div className="flex items-center gap-1.5 text-emerald-700 font-semibold">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                      Chữ ký số đã sẵn sàng
+                    </div>
+                    <p className="text-slate-500">
+                      Người ký: <strong>{dossier.fullName}</strong> ({dossier.personalId})
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900 flex items-center justify-between">
+                  <span>Chưa có chữ ký. Bạn vui lòng ký tên trực tiếp trên giao diện để hoàn tất nộp hồ sơ.</span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setOpenSigModal(true)}
+                    className="text-xs h-7 bg-[#21409A] text-white hover:bg-[#1a347d]"
+                  >
+                    Ký ngay
+                  </Button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Alert đặc biệt cho Đảng viên */}
+          {dossier.isPartyMember && (
+            <div className="p-4 bg-rose-50 border border-rose-300 rounded-xl flex items-start gap-3 shadow-xs">
+              <Award className="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
+              <div className="text-xs text-rose-900 space-y-1">
+                <strong className="block text-sm font-bold text-rose-800">
+                  Quy trình dành cho Cán bộ / Viên chức là Đảng viên:
+                </strong>
+                <p>
+                  Theo quy định của Đảng ủy Trường và CV 882/ĐHCN-TCHC, sau khi Đồng chí nhấn nút <strong>"Ký và Nộp hồ sơ"</strong>, bản tự kê khai sẽ được chuyển tự động đến <strong>Bí thư Chi bộ</strong> để họp Chi bộ nhận xét và ký xác nhận trên <strong>Mẫu 03</strong> trước khi chuyển lên cấp Đơn vị (Khoa).
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Document Export Buttons */}
           <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs">
             <div className="flex items-center gap-2 text-xs text-slate-700">
@@ -988,7 +1195,7 @@ export default function PersonalEvaluationDossierPage() {
                 className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs px-3 py-1.5 h-auto rounded-lg flex items-center gap-1.5 shadow-2xs font-semibold"
               >
                 <Download className="h-3.5 w-3.5" />
-                Xuất Mẫu {formType === "MAU_02_NGUOI_LAO_DONG" ? "02" : "01"} Điền Sẵn Dữ Liệu (Word)
+                Xuất Mẫu {formType === "MAU_02_NGUOI_LAO_DONG" ? "02" : "01"} Điền Sẵn & Ký Tên (Word)
               </Button>
             </div>
           </div>
@@ -1008,13 +1215,23 @@ export default function PersonalEvaluationDossierPage() {
               <Button
                 disabled={saving}
                 onClick={handleSubmit}
-                className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-1.5 shadow-sm"
+                className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-1.5 shadow-sm font-bold"
               >
                 <Send className="h-4 w-4" />
-                Nộp hồ sơ tự đánh giá
+                Ký và Nộp hồ sơ tự đánh giá
               </Button>
             </div>
           )}
+
+          <SignatureCaptureModal
+            open={openSigModal}
+            onOpenChange={setOpenSigModal}
+            initialSignatureUrl={signatureUrl || undefined}
+            onConfirm={(newSig) => {
+              setSignatureUrl(newSig);
+              toast.success("Đã ghi nhận chữ ký cá nhân!");
+            }}
+          />
         </div>
       )}
     </div>

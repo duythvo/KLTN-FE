@@ -1,13 +1,45 @@
 import PizZip from "pizzip";
 import Docxtemplater from "docxtemplater";
+// @ts-ignore
+import ImageModule from "docxtemplater-image-module-free";
 import { saveAs } from "file-saver";
+
+function base64ToUint8Array(base64: string): Uint8Array {
+  const cleanBase64 = base64.replace(/^data:image\/\w+;base64,/, "");
+  const binaryString = window.atob(cleanBase64);
+  const len = binaryString.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binaryString.charCodeAt(i);
+  }
+  return bytes;
+}
+
+export async function convertImageUrlToDataUrl(url: string): Promise<string> {
+  if (!url) return "";
+  if (url.startsWith("data:image")) return url;
+  try {
+    const res = await fetch(url);
+    const blob = await res.blob();
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result as string);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  } catch (e) {
+    console.warn("Could not convert image URL to data URL:", url, e);
+    return "";
+  }
+}
 
 /**
  * Utility hàm điền dữ liệu tự động vào file mẫu DOCX và tải về máy tính người dùng.
+ * Hỗ trợ chèn ảnh chữ ký điện tử trực tiếp vào khối chữ ký.
  * Bảo tồn 100% định dạng, căn lề, viền bảng và font Times New Roman theo thể thức NĐ 30/2020.
  *
- * @param templateUrl Đường dẫn URL tới file template docx (ví dụ: '/templates/01.MauVienChuc.docx')
- * @param data Đối tượng chứa các biến { key: value } tương ứng với placeholder {key} trong Word
+ * @param templateUrl Đường dẫn URL tới file template docx (ví dụ: '/templates/01.MauVienChuc_template.docx')
+ * @param data Đối tượng chứa các biến { key: value } tương ứng với placeholder {key} hoặc {%key} trong Word
  * @param outputFileName Tên file Word kết xuất khi tải về máy tính (ví dụ: '01_Phieu_danh_gia_NguyenVanA.docx')
  */
 export async function exportDocxWithData(
@@ -22,12 +54,39 @@ export async function exportDocxWithData(
     }
     const content = await response.arrayBuffer();
     const zip = new PizZip(content);
+
+    // Xử lý các trường ảnh chữ ký nếu là URL thì fetch sang Base64
+    const resolvedData: Record<string, unknown> = { ...data };
+    for (const key of Object.keys(resolvedData)) {
+      const val = resolvedData[key];
+      if (typeof val === "string" && (key.toLowerCase().includes("signature") || key.toLowerCase().includes("photo"))) {
+        if (val.startsWith("http://") || val.startsWith("https://") || val.startsWith("/api/")) {
+          resolvedData[key] = await convertImageUrlToDataUrl(val);
+        }
+      }
+    }
+
+    const imageOpts = {
+      centered: false,
+      getImage: (tagValue: string) => {
+        if (!tagValue) return null;
+        if (typeof tagValue === "string" && tagValue.startsWith("data:image")) {
+          return base64ToUint8Array(tagValue);
+        }
+        return tagValue;
+      },
+      getSize: () => [150, 60],
+    };
+
+    const imageModule = new ImageModule(imageOpts);
+
     const doc = new Docxtemplater(zip, {
       paragraphLoop: true,
       linebreaks: true,
+      modules: [imageModule],
     });
 
-    doc.render(data);
+    doc.render(resolvedData);
 
     const outBlob = doc.getZip().generate({
       type: "blob",
@@ -41,4 +100,3 @@ export async function exportDocxWithData(
     throw err;
   }
 }
-
