@@ -21,7 +21,11 @@ import { useVariableDrag, type DragSource, type DropEvent } from "./useVariableD
 import { suggestSource, typeForSource, type SmartType } from "./sources";
 
 export interface TemplateDocxEditorProps {
-  file: File;
+  /**
+   * null: SuperDoc starts on an empty document (the "Tạo biểu mẫu" dialog is shown over it); the Word file given
+   * later is swapped into the running editor (~1 s) instead of starting a new one (~5 s).
+   */
+  file: File | null;
   initialFields?: FieldSchema[];
   saving?: boolean;
   onSave: (fields: FieldSchema[], compiled: Blob) => Promise<void>;
@@ -81,8 +85,12 @@ function describeError(e: unknown): string {
 const PX_PER_PT = 96 / 72;
 
 export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirty }: TemplateDocxEditorProps) {
-  const [docFile, setDocFile] = useState(file);
+  const [docFile, setDocFile] = useState<File | null>(file);
   const [docKey, setDocKey] = useState(0);
+  /** the Word file shown in the editor (null: still the empty start-up document) */
+  const shown = useRef<File | null>(file);
+  /** a file is being swapped into the running editor */
+  const [opening, setOpening] = useState(false);
   const adapter = useRef<DocxEditorAdapter | null>(null);
   const [ready, setReady] = useState(false);
   const [placed, setPlaced] = useState<PlacedVariable[]>([]);
@@ -400,13 +408,31 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
   /** Reloads the editor with a document transformed by the backend (table scan, floating text box). */
   const reloadWith = async (blob: Blob) => {
     // Always a .docx MIME type: SuperDoc does not open a File whose type is empty (a response without Content-Type)
-    const next = new File([blob], docFile.name, { type: DOCX_MIME });
+    const next = new File([blob], shown.current?.name ?? docFile?.name ?? "template.docx", { type: DOCX_MIME });
     // Swap the document in the running editor (< 1 s); remount only when that is not possible (~4 s + layout).
     if (await adapter.current?.replaceDocument(next).catch((e) => { console.warn("replaceFile", e); return false; })) return;
     setDocFile(next);
     setReady(false);
     setDocKey((k) => k + 1);
   };
+
+  // the Word file arrives while the editor already runs (started behind the "Tạo biểu mẫu" dialog): swap it in
+  useEffect(() => {
+    if (!file || file === shown.current || !ready) return;
+    shown.current = file;
+    setOpening(true);
+    void (async () => {
+      const next = file.type ? file : new File([file], file.name, { type: DOCX_MIME });
+      if (await adapter.current?.replaceDocument(next).catch((e) => { console.warn("replaceFile", e); return false; })) {
+        await refresh();
+      } else {
+        setDocFile(next);
+        setReady(false);
+        setDocKey((k) => k + 1);
+      }
+      setOpening(false);
+    })();
+  }, [file, ready, refresh]);
 
   const isFloating = (name: string) => placed.some((p) => p.key === name && p.kind === "scalar" && p.floating);
 
@@ -641,7 +667,7 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
             </Button>
           </div>
         </div>
-        {!ready && (
+        {(!ready || opening) && (
           <div role="status" aria-live="polite" data-editor-loading className="absolute inset-x-0 top-12 z-20 flex justify-center">
             <span className="mt-16 flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 shadow">
               <span className="size-4 animate-spin rounded-full border-2 border-[#21409A] border-t-transparent" />Đang mở file Word…
@@ -652,7 +678,7 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
         <div ref={docArea} className="min-h-0 flex-1 overflow-auto" onPointerUp={onDocumentPointerUp} onPointerDownCapture={(e) => { pendingSweep.current?.(); pressAt.current = { x: e.clientX, y: e.clientY }; }}>
           <SuperDocEditor
             key={docKey}
-            document={docFile}
+            document={docFile ?? undefined}
             documentMode="editing"
             modules={SUPERDOC_MODULES}
             ui={SUPERDOC_UI_VI}
@@ -662,7 +688,7 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
               setReady(true);
               void refresh();
             }}
-            onEditorUpdate={() => { scheduleRefresh(); onDirty?.(); }}
+            onEditorUpdate={() => { scheduleRefresh(); if (shown.current) onDirty?.(); }}
             onException={(e) => console.warn("SuperDoc", e)}
           />
         </div>

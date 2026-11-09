@@ -96,7 +96,10 @@ try {
   await page.route("**/templates/*/visual-editor", (route) => route.fulfill({ contentType: "text/html", body: html }));
 
   await page.goto(base + "/tests/fixtures/v3-editor.html");
-  await page.locator('input[type="file"]').setInputFiles({ name: "mau.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: source });
+  // a new template: the "Tạo biểu mẫu" dialog is shown over the editor, which already starts behind it
+  const createDialog = page.locator("[data-create-dialog]");
+  await createDialog.getByLabel("File Word").setInputFiles({ name: "mau.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: source });
+  await createDialog.getByRole("button", { name: "Mở trình soạn thảo" }).click();
   /** Visible text of the line holding `selector` (hidden alias labels removed). */
   const visibleLine = (selector) => page.locator(selector).first().evaluate((e) => {
     const line = e.closest(".superdoc-line")?.cloneNode(true);

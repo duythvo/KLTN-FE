@@ -11,7 +11,7 @@ import { formTemplateApi } from "@/features/formTemplates/api";
 import { markerTemplateApi } from "@/features/formTemplates/markerApi";
 import { innovationRoundApi } from "@/features/innovationRounds/api";
 import type { FormTemplateListResponse, V3UpgradeResponse } from "@/services/formTemplate.types";
-import { AUDIENCES, forgetSavedTemplate, peekSavedTemplate, TEMPLATE_TYPES, templateTypeLabel, v3Routes, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
+import { forgetSavedTemplate, peekSavedTemplate, templateTypeLabel, v3Routes, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
 
 type Tab = "v3" | "upgrade";
 const input = "w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm focus:outline-2 focus:outline-[#21409A]";
@@ -36,7 +36,8 @@ export default function TemplateV3WorkspacePage() {
   const [tab, setTab] = useState<Tab>("v3");
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState("all");
-  const [creating, setCreating] = useState<Partial<V3UploadState> | null>(null);
+  /** "Tạo biểu mẫu mới": the editor page opens at once and starts SuperDoc while the dialog is being filled in */
+  const create = (initial: Partial<V3UploadState> = {}) => navigate(v3Routes.create, { state: initial });
   const [upgrading, setUpgrading] = useState<FormTemplateListResponse | null>(null);
   const [deleting, setDeleting] = useState<FormTemplateListResponse | null>(null);
 
@@ -80,7 +81,7 @@ export default function TemplateV3WorkspacePage() {
             Biểu mẫu cũ (v1/v2) nâng cấp ở thẻ “Cần nâng cấp”.
           </p>
         </div>
-        <Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" onClick={() => setCreating({})}><Plus className="size-4" />Tạo biểu mẫu mới</Button>
+        <Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" onClick={() => create()}><Plus className="size-4" />Tạo biểu mẫu mới</Button>
       </header>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -108,7 +109,7 @@ export default function TemplateV3WorkspacePage() {
       {templates.isError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{errorMessage(templates.error, "Không tải được danh sách biểu mẫu.")}</p>}
       {templates.isSuccess && !shown.length && (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-          {tab === "v3" ? <>Chưa có biểu mẫu v3 nào. <button className="font-medium text-[#21409A] underline" onClick={() => setCreating({})}>Tải file Word lên</button> để bắt đầu.</>
+          {tab === "v3" ? <>Chưa có biểu mẫu v3 nào. <button className="font-medium text-[#21409A] underline" onClick={() => create()}>Tải file Word lên</button> để bắt đầu.</>
             : "Không còn biểu mẫu cũ cần nâng cấp."}
         </div>
       )}
@@ -153,7 +154,7 @@ export default function TemplateV3WorkspacePage() {
                       ) : t.engineVersion === "v2" ? (
                         <Button size="sm" className="bg-amber-600 text-white hover:bg-amber-700" onClick={() => setUpgrading(t)}><ArrowUpCircle className="size-4" />Nâng cấp lên v3</Button>
                       ) : (
-                        <Button size="sm" variant="outline" onClick={() => setCreating({ name: t.name, templateType: t.templateType, targetAudience: t.targetAudience, innovationRoundId: t.innovationRoundId ?? null })}>
+                        <Button size="sm" variant="outline" onClick={() => create({ name: t.name, templateType: t.templateType, targetAudience: t.targetAudience, innovationRoundId: t.innovationRoundId ?? null })}>
                           <FileUp className="size-4" />Tạo lại trên v3
                         </Button>
                       )}
@@ -167,8 +168,6 @@ export default function TemplateV3WorkspacePage() {
         </div>
       )}
 
-      {creating && <CreateDialog initial={creating} rounds={rounds.data ?? []} onClose={() => setCreating(null)}
-        onStart={(state) => navigate(v3Routes.create, { state })} />}
       {upgrading && <UpgradeDialog template={upgrading} onClose={() => setUpgrading(null)}
         onDone={async (id) => { setUpgrading(null); await cache.invalidateQueries(); navigate(v3Routes.edit(id)); }} />}
       <Dialog open={!!deleting} onOpenChange={(open) => { if (!open && !remove.isPending) setDeleting(null); }}>
@@ -184,70 +183,6 @@ export default function TemplateV3WorkspacePage() {
         </DialogContent>
       </Dialog>
     </main>
-  );
-}
-
-function CreateDialog({ initial, rounds, onClose, onStart }: {
-  initial: Partial<V3UploadState>; rounds: { id: string; name: string }[]; onClose: () => void; onStart: (state: V3UploadState) => void;
-}) {
-  const [file, setFile] = useState<File | null>(null);
-  const [name, setName] = useState(initial.name ?? "");
-  const [round, setRound] = useState(initial.innovationRoundId ?? "");
-  const [type, setType] = useState((initial.templateType ?? "MAU_1").toUpperCase());
-  const [audience, setAudience] = useState(initial.targetAudience ?? AUDIENCES[0]);
-  const [error, setError] = useState("");
-  const pick = (f?: File) => {
-    if (!f) return;
-    if (!/\.docx$/i.test(f.name)) return setError("Chỉ hỗ trợ file Word .docx (file .doc cần mở bằng Word và lưu lại dạng .docx).");
-    setError("");
-    setFile(f);
-    if (!name.trim()) setName(f.name.replace(/\.docx$/i, ""));
-  };
-  return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="sm:max-w-xl" data-create-dialog>
-        <DialogHeader>
-          <DialogTitle>Tạo biểu mẫu Word v3</DialogTitle>
-          <DialogDescription>Tải file Word gốc lên. Bước sau bạn giữ Ctrl và quét chữ để tạo biến ngay trên trang Word.</DialogDescription>
-        </DialogHeader>
-        <label className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed p-6 text-center ${file ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-blue-200 bg-blue-50/40 text-[#21409A]"}`}
-          onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files[0]); }}>
-          <FileUp className="size-6" />
-          <span className="font-medium">{file ? file.name : "Chọn hoặc kéo thả file Word (.docx)"}</span>
-          {file && <span className="text-xs">{Math.round(file.size / 1024)} KB · bấm để chọn file khác</span>}
-          <input aria-label="File Word" type="file" accept=".docx" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
-        </label>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="text-sm font-medium text-slate-700 sm:col-span-2">Tên biểu mẫu
-            <input className={`${input} mt-1`} value={name} onChange={(e) => setName(e.target.value)} placeholder="VD: Mẫu 1 - Đơn đề nghị công nhận sáng kiến" />
-          </label>
-          <label className="text-sm font-medium text-slate-700">Phạm vi
-            <select className={`${input} mt-1`} value={round} onChange={(e) => setRound(e.target.value)}>
-              <option value="">Thư viện mẫu (dùng chung)</option>
-              {rounds.map((r) => <option key={r.id} value={r.id}>Đợt: {r.name}</option>)}
-            </select>
-          </label>
-          <label className="text-sm font-medium text-slate-700">Đối tượng
-            <select className={`${input} mt-1`} value={audience} onChange={(e) => setAudience(e.target.value)}>
-              {AUDIENCES.map((a) => <option key={a}>{a}</option>)}
-            </select>
-          </label>
-          <label className="text-sm font-medium text-slate-700 sm:col-span-2">Loại mẫu
-            <select className={`${input} mt-1`} value={type} onChange={(e) => setType(e.target.value)}>
-              {TEMPLATE_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-            </select>
-          </label>
-        </div>
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Huỷ</Button>
-          <Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={!file || !name.trim()}
-            onClick={() => file && onStart({ file, name: name.trim(), innovationRoundId: round || null, templateType: type, targetAudience: audience })}>
-            <FilePenLine className="size-4" />Mở trình soạn thảo
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 

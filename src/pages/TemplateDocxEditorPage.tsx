@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
-import { FileText, Upload, X } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { FileText, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { formTemplateApi } from "@/features/formTemplates/api";
@@ -9,6 +9,8 @@ import { markerTemplateApi } from "@/features/formTemplates/markerApi";
 import { TemplateVersionHistory } from "@/features/formTemplates/components/TemplateVersionHistory";
 import { DeleteMarkerTemplate } from "@/features/formTemplates/components/DeleteMarkerTemplate";
 import { TemplateDocxEditor } from "@/features/templateEditorV3/TemplateDocxEditor";
+import { CreateTemplateDialog } from "@/features/templateEditorV3/CreateTemplateDialog";
+import { innovationRoundApi } from "@/features/innovationRounds/api";
 import type { FieldSchema, MarkerTemplateSaveRequest } from "@/services/formTemplate.types";
 import { AUDIENCES, rememberSavedTemplate, TEMPLATE_TYPES, V3_BASE, v3Routes, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
 
@@ -33,7 +35,13 @@ export default function TemplateDocxEditorPage() {
   const [storedOriginalSha, setStoredOriginalSha] = useState<string | null>(null);
   const [fields, setFields] = useState<FieldSchema[] | undefined>();
   const [name, setName] = useState(state.name ?? state.file?.name.replace(/\.docx$/i, "") ?? "");
-  const [round] = useState<string | null>(state.innovationRoundId ?? params.get("roundId") ?? null);
+  const [round, setRound] = useState<string | null>(state.innovationRoundId ?? params.get("roundId") ?? null);
+  // a new template without a file: the "Tạo biểu mẫu" dialog, with the editor starting behind it
+  const creating = !id && !original;
+  const rounds = useQuery({
+    queryKey: ["templates-v3", "rounds"], enabled: creating,
+    queryFn: async () => (await innovationRoundApi.getAll({ page: 0, size: 100 })).data.result.content,
+  });
   const [templateType, setTemplateType] = useState((state.templateType ?? "MAU_1").toUpperCase());
   const [audience, setAudience] = useState(state.targetAudience ?? AUDIENCES[0]);
   const [loading, setLoading] = useState(!!id);
@@ -153,17 +161,25 @@ export default function TemplateDocxEditorPage() {
       {loading && <p role="status" className="text-sm text-slate-600">Đang mở template…</p>}
       {error && <p role="alert" className="rounded border border-red-300 bg-white p-3 text-red-700">{error}</p>}
 
-      {!loading && !working && !error && (
-        <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-blue-200 bg-blue-50/40 p-10 text-[#21409A]">
-          <Upload className="size-6" />
-          <span className="font-medium">Chọn file Word (.docx) để bắt đầu soạn biểu mẫu</span>
-          <input type="file" accept=".docx" className="hidden" onChange={(e) => pickFile(e.target.files?.[0])} />
-        </label>
+      {creating && (
+        <CreateTemplateDialog
+          initial={{ name: state.name, innovationRoundId: round, templateType: state.templateType, targetAudience: state.targetAudience }}
+          rounds={rounds.data ?? []}
+          onClose={() => navigate(listPath)}
+          onStart={(start) => {
+            pickFile(start.file);
+            if (start.name) setName(start.name);
+            setRound(start.innovationRoundId ?? null);
+            if (start.templateType) setTemplateType(start.templateType);
+            if (start.targetAudience) setAudience(start.targetAudience);
+          }}
+        />
       )}
 
-      {working && !loading && (
+      {(working || creating) && !loading && !error && (
         <TemplateDocxEditor
-          key={`${working.name}.${working.size}.${working.lastModified}`}
+          // a new template keeps the editor it started behind the dialog; an opened one is mounted with its file
+          key={id && working ? `${working.name}.${working.size}.${working.lastModified}` : "editor"}
           file={working}
           initialFields={fields}
           saving={saving}
