@@ -112,9 +112,13 @@ function colorOf(f: FieldSchema) {
 
 /** Badge styling for variables painted by SuperDoc (inline SDT spans carry data-sdt-tag). */
 export function badgeCss(fields: FieldSchema[], selected?: string | null): string {
+  // Last base rule: in a line made taller by an inline picture SuperDoc puts the text in an inline-block pushed to
+  // the bottom of the line while the wrapper stays on the baseline strut, so painting the wrapper showed an empty
+  // box above the variable. There only the text run inside carries the badge.
   const base = `.kltn-v3-editor [data-sdt-tag^="kltn:"]{border-radius:3px;box-shadow:inset 0 0 0 1px ${COLORS.text.border};background:${COLORS.text.bg};color:${COLORS.text.fg};}
 .kltn-v3-editor .superdoc-structured-content-inline[data-sdt-tag^="kltn:"] .superdoc-text-run{word-break:break-all;}
-.kltn-v3-editor .superdoc-structured-content-inline[data-sdt-tag^="kltn:"] .superdoc-structured-content-inline__label{display:none;}`;
+.kltn-v3-editor .superdoc-structured-content-inline[data-sdt-tag^="kltn:"] .superdoc-structured-content-inline__label{display:none;}
+.kltn-v3-editor .superdoc-structured-content-inline[data-sdt-tag^="kltn:"]:has(> .superdoc-inline-text-group){background:transparent;box-shadow:none;}`;
   const rules = fields.map((f) => {
     const c = f.type === "table" ? COLORS.table : colorOf(f);
     const sel = f.type === "table" ? `[data-sdt-tag^="kltn:${f.name}."]` : `[data-sdt-tag="kltn:${f.name}"],.kltn-v3-editor [data-sdt-tag^="kltn:${f.name}:"]`;
