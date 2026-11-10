@@ -330,7 +330,12 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     const point = { kind: "text", blockId, offset, story: story ?? { kind: "story", storyType: "body" } };
     const authoring = (this.superdoc as unknown as { activeEditor?: { authoring?: { setSelectionTarget(i: { target: unknown; focus?: boolean }): Promise<{ ok: boolean; reason?: string }> } } }).activeEditor?.authoring;
     if (!authoring) throw new Error("Trình soạn thảo chưa sẵn sàng.");
-    const res = await authoring.setSelectionTarget({ target: { kind: "selection", start: point, end: point }, focus: true });
+    // "host-not-ready" is transient (the page is briefly busy, e.g. while the draft is exported): try again shortly
+    let res = await authoring.setSelectionTarget({ target: { kind: "selection", start: point, end: point }, focus: true });
+    for (let attempt = 0; !res.ok && res.reason === "host-not-ready" && attempt < 30; attempt++) {
+      await new Promise((r) => setTimeout(r, 50));
+      res = await authoring.setSelectionTarget({ target: { kind: "selection", start: point, end: point }, focus: true });
+    }
     if (!res.ok) throw new Error(`Không đặt được vị trí thả (${res.reason ?? "?"}).`);
     this.captured = null;
   }

@@ -1,11 +1,10 @@
-import {lazy,Suspense} from "react";
-import {isCompiledEngine} from "@/services/formTemplate.types";
+import {isV3Engine} from "@/services/formTemplate.types";
+import {LegacyTemplateNotice} from "@/features/templateEditorV3/LegacyTemplateNotice";
 import {useParams,useSearchParams} from "react-router-dom";
 import {useQuery} from "@tanstack/react-query";
 import {formTemplateApi} from "@/features/formTemplates/api";
 import MarkerTemplateFormPage from "./MarkerTemplateFormPage";
 import {markerTemplateApi} from "@/features/formTemplates/markerApi";
-const LegacyForm=lazy(()=>import("./TemplateTestFormPage"));
 export default function TemplateFormPage(){
   const {id=""}=useParams();const query=useQuery({queryKey:["template-form",id],queryFn:async()=>(await formTemplateApi.getById(id)).data.result});
   const [params]=useSearchParams();const documentId=params.get("documentId");
@@ -15,5 +14,5 @@ export default function TemplateFormPage(){
   if(query.isPending)return <p role="status">Đang mở biểu mẫu…</p>;
   if(query.isError)return <p role="alert">Không mở được biểu mẫu. <button onClick={()=>void query.refetch()}>Thử lại</button></p>;
   const template=saved.data?{...query.data,version:saved.data.version}:query.data;
-  return isCompiledEngine(template.engineVersion)?<MarkerTemplateFormPage key={`${template.version?.id}.${documentId??"draft"}`} template={template} savedValues={saved.data?.values}/>:<Suspense fallback={<p>Đang mở biểu mẫu cũ…</p>}><LegacyForm/></Suspense>;
+  return isV3Engine(template.engineVersion)?<MarkerTemplateFormPage key={`${template.version?.id}.${documentId??"draft"}`} template={template} savedValues={saved.data?.values}/>:<LegacyTemplateNotice template={template}/>;
 }

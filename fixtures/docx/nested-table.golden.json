@@ -1,7 +1,0 @@
-[
-  {
-    "name": "email",
-    "type": "email",
-    "detector": "labelCell"
-  }
-]

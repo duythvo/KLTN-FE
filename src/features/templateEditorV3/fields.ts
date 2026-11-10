@@ -1,5 +1,4 @@
-import { inferType } from "@/lib/docx-scan/infer";
-import { uniqueName, variableKey } from "@/lib/docx-scan/markers";
+import { inferType, uniqueName, variableKey } from "@/lib/variableNames";
 import type { FieldSchema, MarkerFieldType } from "@/services/formTemplate.types";
 import type { PlacedVariable } from "./adapter";
 import type { V3TableAnalysis } from "./api";

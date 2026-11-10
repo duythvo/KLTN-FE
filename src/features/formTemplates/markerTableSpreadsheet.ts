@@ -1,6 +1,6 @@
 import * as XLSX from "xlsx";
 import type { FieldSchema } from "@/services/formTemplate.types";
-import { slug } from "@/lib/docx-scan";
+import { slug } from "@/lib/variableNames";
 import { isRecord } from "./markerFormValidation";
 
 export function tableWorkbook(field: FieldSchema, rows: unknown[]) {

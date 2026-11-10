@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { variableKey } from "../../src/lib/docx-scan/markers";
+import { variableKey } from "../../src/lib/variableNames";
 import { parseTag } from "../../src/features/templateEditorV3/adapter";
 import { placementAfterLabel } from "../../src/features/templateEditorV3/superDocAdapter";
 import { badgeCss, cleanLabel, reconcile, suggestField } from "../../src/features/templateEditorV3/fields";

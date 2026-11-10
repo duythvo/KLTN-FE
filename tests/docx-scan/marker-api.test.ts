@@ -5,7 +5,7 @@ import type { MarkerTemplateSaveRequest } from "../../src/services/formTemplate.
 
 vi.mock("../../src/lib/axios", () => ({ apiClient: { post: vi.fn(), get: vi.fn() } }));
 const metadata: MarkerTemplateSaveRequest = {
-  name: "Template", engineVersion: "v2", schemaVersion: 1,
+  name: "Template", engineVersion: "v3", schemaVersion: 2,
   fields: [{ name: "signer", label: "Tác giả", type: "signature", confidence: 1 }],
 };
 const original = new File([new Uint8Array([1, 2, 3])], "original.docx");

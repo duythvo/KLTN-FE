@@ -1,5 +1,4 @@
 import { useState, useMemo, useEffect } from "react";
-import { isCompiledEngine } from "@/services/formTemplate.types";
 import { useNavigate } from "react-router-dom";
 import {
   FileSpreadsheet,
@@ -28,7 +27,7 @@ import {
   Calendar,
   ClipboardCheck,
   ListChecks,
-  ArrowUpCircle,
+  FileUp,
 } from "lucide-react";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
@@ -53,7 +52,7 @@ import {
 } from "@/components/ui/dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { AUDIENCES, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
-import { UpgradeDialog } from "@/features/templateEditorV3/UpgradeDialog";
+import { recreateState } from "@/features/templateEditorV3/templateMeta";
 import { useInnovationRounds } from "../hooks/useInnovationRounds";
 import {
   useFormTemplates,
@@ -259,13 +258,13 @@ export const STANDARD_TEMPLATE_CONFIG: Record<
 /** Same list as the v3 editor's "Đối tượng". */
 export const TARGET_AUDIENCE_OPTIONS = AUDIENCES;
 
-/** Engine of a template: v3 (Word editor) or an older one that must be upgraded. */
+/** Engine of a template: v3 (Word editor), or a removed one (v1/v2) whose template is made again on v3. */
 function EngineBadge({ engine }: { engine?: string | null }) {
   const v = (engine || "v1").toLowerCase();
   return (
     <span
       data-engine={v}
-      title={v === "v3" ? "Biểu mẫu Word v3" : "Định dạng cũ: nâng cấp lên v3 để cấu hình biến"}
+      title={v === "v3" ? "Biểu mẫu Word v3" : "Định dạng cũ, không còn được hỗ trợ: tạo lại trên v3"}
       className={cn(
         "ml-2 inline-block rounded px-1.5 py-0.5 align-middle text-[10px] font-semibold",
         v === "v3" ? "bg-blue-100 text-[#21409A]" : v === "v2" ? "bg-amber-100 text-amber-800" : "bg-slate-200 text-slate-700"
@@ -341,8 +340,6 @@ export function RoundTemplatesTab({
   // Modals state
   const [showLibraryModal, setShowLibraryModal] = useState(false);
   const [showInheritModal, setShowInheritModal] = useState(false);
-  /** v2 template being upgraded to v3 */
-  const [upgrading, setUpgrading] = useState<FormTemplateListResponse | null>(null);
   const [previewTemplateId, setPreviewTemplateId] = useState<string | null>(null);
   const [testFormTemplate, setTestFormTemplate] = useState<{ id: string; name: string } | null>(null);
 
@@ -359,17 +356,8 @@ export function RoundTemplatesTab({
     if (!clearFieldsConfirmTemplate) return;
     setIsClearingFields(true);
     try {
-      if (isCompiledEngine(clearFieldsConfirmTemplate.engineVersion)) {
-        try {
-          await formTemplateApi.clearAllRunFields(clearFieldsConfirmTemplate.id);
-        } catch {
-          await formTemplateApi.delete(clearFieldsConfirmTemplate.id);
-        }
-      } else {
-        await formTemplateApi.clearAllRunFields(clearFieldsConfirmTemplate.id);
-      }
-      queryClient.invalidateQueries({ queryKey: ["run-fields"] });
-      queryClient.invalidateQueries({ queryKey: ["preview-runs"] });
+      // the variables live in the Word file: clearing them = removing the template, a new file is uploaded after
+      await formTemplateApi.delete(clearFieldsConfirmTemplate.id);
       queryClient.invalidateQueries({ queryKey: ["form-templates"] });
       queryClient.invalidateQueries({ queryKey: ["form-templates-library"] });
       await Promise.all([refetchLibrary(), refetchRoundTemplates()]);
@@ -442,23 +430,15 @@ export function RoundTemplatesTab({
   };
 
   /**
-   * Variables are configured in the v3 editor (Word file + content controls). An older template is upgraded first
-   * (v2: its {{markers}} become variables) or made again on v3 from a Word file (v1: no markers to convert).
-   * In a round that is no longer a draft the template is only looked at.
+   * Variables are configured in the v3 editor (Word file + content controls). A template of a removed engine (v1/v2)
+   * is made again on v3 from its Word file. In a round that is no longer a draft the template is only looked at.
    */
   const configureTemplate = (tpl: FormTemplateListResponse, readOnly = false) => {
     if (tpl.engineVersion === "v3" || readOnly) navigate(`/templates/${tpl.id}/visual-editor`);
-    else if (tpl.engineVersion === "v2") setUpgrading(tpl);
-    else {
-      const state: V3UploadState = {
-        name: tpl.name, templateType: tpl.templateType ?? undefined, targetAudience: tpl.targetAudience ?? undefined,
-        innovationRoundId: tpl.innovationRoundId ?? null,
-      };
-      navigate("/templates/new", { state });
-    }
+    else navigate("/templates/new", { state: recreateState(tpl) });
   };
   const configureLabel = (tpl: FormTemplateListResponse, v3Label: string, readOnly = false) =>
-    tpl.engineVersion === "v3" || readOnly ? v3Label : tpl.engineVersion === "v2" ? "Nâng cấp lên v3" : "Tạo lại trên v3";
+    tpl.engineVersion === "v3" || readOnly ? v3Label : "Tạo lại trên v3";
 
   // Handle clone a template into current round
   const handleCloneTemplateToActiveRound = (sourceTemplateId: string, templateName: string) => {
@@ -928,7 +908,7 @@ export function RoundTemplatesTab({
                             className="h-8.5 px-3 text-xs text-[#21409A] border-blue-200 hover:bg-blue-50 font-medium gap-1.5 whitespace-nowrap shrink-0 shadow-2xs cursor-pointer"
                             title="Mở trình soạn thảo Word v3 để thêm/sửa biến"
                           >
-                            {matchedInLib.engineVersion === "v3" ? <Edit className="h-3.5 w-3.5 shrink-0" /> : <ArrowUpCircle className="h-3.5 w-3.5 shrink-0" />}
+                            {matchedInLib.engineVersion === "v3" ? <Edit className="h-3.5 w-3.5 shrink-0" /> : <FileUp className="h-3.5 w-3.5 shrink-0" />}
                             {configureLabel(matchedInLib, "Cấu hình biến")}
                           </Button>
 
@@ -1092,7 +1072,7 @@ export function RoundTemplatesTab({
                           onClick={() => configureTemplate(tpl)}
                           className="h-7.5 px-2.5 text-xs text-[#21409A] border-blue-200 hover:bg-blue-50 font-medium gap-1 whitespace-nowrap shrink-0"
                         >
-                          {tpl.engineVersion === "v3" ? <Edit className="h-3 w-3 shrink-0" /> : <ArrowUpCircle className="h-3 w-3 shrink-0" />}
+                          {tpl.engineVersion === "v3" ? <Edit className="h-3 w-3 shrink-0" /> : <FileUp className="h-3 w-3 shrink-0" />}
                           {configureLabel(tpl, "Cấu hình biến")}
                         </Button>
 
@@ -1360,7 +1340,7 @@ export function RoundTemplatesTab({
                             className="h-7.5 gap-1 text-xs text-[#21409A] border-blue-200 hover:bg-blue-50 font-medium whitespace-nowrap shrink-0"
                             title="Tùy biến các biến cho riêng đợt này"
                           >
-                            {tpl.engineVersion === "v3" || !isDraftRound ? <Edit className="h-3 w-3 shrink-0" /> : <ArrowUpCircle className="h-3 w-3 shrink-0" />}
+                            {tpl.engineVersion === "v3" || !isDraftRound ? <Edit className="h-3 w-3 shrink-0" /> : <FileUp className="h-3 w-3 shrink-0" />}
                             {configureLabel(tpl, isDraftRound ? "Tùy biến biến" : "Xem biến", !isDraftRound)}
                           </Button>
 
@@ -1914,18 +1894,6 @@ export function RoundTemplatesTab({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {upgrading && (
-        <UpgradeDialog
-          template={upgrading}
-          onClose={() => setUpgrading(null)}
-          onDone={async (id) => {
-            setUpgrading(null);
-            await queryClient.invalidateQueries({ refetchType: "none" }); // pages refetch when shown
-            navigate(`/templates/${id}/visual-editor`);
-          }}
-        />
-      )}
 
       {/* ── Confirm Clear All Fields Dialog ── */}
       <Dialog

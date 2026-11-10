@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowUpCircle, CheckCircle2, FilePenLine, FileText, FileUp, Library, Loader2, PlayCircle, Plus, RefreshCw, Search, Trash2,
+  CheckCircle2, FilePenLine, FileText, FileUp, Library, Loader2, PlayCircle, Plus, RefreshCw, Search, Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,14 +10,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { formTemplateApi } from "@/features/formTemplates/api";
 import { innovationRoundApi } from "@/features/innovationRounds/api";
 import type { FormTemplateListResponse } from "@/services/formTemplate.types";
-import { UpgradeDialog } from "@/features/templateEditorV3/UpgradeDialog";
+import { recreateState } from "@/features/templateEditorV3/templateMeta";
 import { errorMessage, forgetSavedTemplate, peekSavedTemplate, templateTypeLabel, v3Routes, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
 
-type Tab = "v3" | "upgrade";
+type Tab = "v3" | "legacy";
 const input = "w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm focus:outline-2 focus:outline-[#21409A]";
 
 /**
- * "Biểu mẫu Word v3": one place to create, edit, try out, activate and upgrade templates edited as real Word files.
+ * "Biểu mẫu Word v3": one place to create, edit, try out and activate templates edited as real Word files.
  * The v1/v2 screens stay available until the v3 workflow is accepted.
  */
 export default function TemplateV3WorkspacePage() {
@@ -31,7 +31,6 @@ export default function TemplateV3WorkspacePage() {
   const [scope, setScope] = useState("all");
   /** "Tạo biểu mẫu mới": the editor page opens at once and starts SuperDoc while the dialog is being filled in */
   const create = (initial: Partial<V3UploadState> = {}) => navigate(v3Routes.create, { state: initial });
-  const [upgrading, setUpgrading] = useState<FormTemplateListResponse | null>(null);
   const [deleting, setDeleting] = useState<FormTemplateListResponse | null>(null);
 
   const templates = useQuery({ queryKey: ["templates-v3", "all"], queryFn: async () => (await formTemplateApi.getAll()).data.result });
@@ -41,7 +40,7 @@ export default function TemplateV3WorkspacePage() {
     const idle = (window as Window & { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
     if (idle) idle(warm); else window.setTimeout(warm, 1500);
   }, []);
-  // Coming back from the editor: always load the list again (the template was just saved or upgraded).
+  // Coming back from the editor: always load the list again (the template was just saved).
   const { refetch } = templates;
   useEffect(() => { void refetch(); }, [refetch]);
   const rounds = useQuery({ queryKey: ["templates-v3", "rounds"], queryFn: async () => (await innovationRoundApi.getAll({ page: 0, size: 100 })).data.result.content });
@@ -58,7 +57,7 @@ export default function TemplateV3WorkspacePage() {
   });
 
   const all = useMemo(() => templates.data ?? [], [templates.data]);
-  const counts = { v3: all.filter((t) => t.engineVersion === "v3").length, upgrade: all.filter((t) => t.engineVersion !== "v3").length };
+  const counts = { v3: all.filter((t) => t.engineVersion === "v3").length, legacy: all.filter((t) => t.engineVersion !== "v3").length };
   const q = query.trim().toLowerCase();
   const shown = all.filter((t) => (tab === "v3" ? t.engineVersion === "v3" : t.engineVersion !== "v3"))
     .filter((t) => scope === "all" || (scope === "library" ? !t.innovationRoundId : t.innovationRoundId === scope))
@@ -71,7 +70,7 @@ export default function TemplateV3WorkspacePage() {
           <h1 className="flex items-center gap-2 text-xl font-semibold text-slate-900"><FileText className="size-5 text-[#21409A]" />Biểu mẫu Word v3</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-600">
             Soạn biểu mẫu trực tiếp trên file Word: Ctrl + quét chữ để tạo biến, quét bảng, chèn ô chữ ký. File xuất ra giữ nguyên bố cục gốc.
-            Biểu mẫu cũ (v1/v2) nâng cấp ở thẻ “Cần nâng cấp”.
+            Biểu mẫu định dạng cũ (v1/v2) không còn được hỗ trợ: tạo lại trên v3 từ file Word (thẻ “Định dạng cũ”).
           </p>
         </div>
         <Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" onClick={() => create()}><Plus className="size-4" />Tạo biểu mẫu mới</Button>
@@ -79,7 +78,7 @@ export default function TemplateV3WorkspacePage() {
 
       <div className="flex flex-wrap items-center gap-2">
         <div role="tablist" className="flex rounded-lg border border-slate-200 bg-white p-1">
-          {([["v3", "Biểu mẫu v3"], ["upgrade", "Cần nâng cấp (v1/v2)"]] as const).map(([value, label]) => (
+          {([["v3", "Biểu mẫu v3"], ["legacy", "Định dạng cũ (v1/v2)"]] as const).map(([value, label]) => (
             <button key={value} role="tab" aria-selected={tab === value} onClick={() => setTab(value)}
               className={`rounded-md px-3 py-1.5 text-sm ${tab === value ? "bg-[#21409A] font-semibold text-white" : "text-slate-600 hover:bg-slate-100"}`}>
               {label} <span className="ml-1 opacity-80">{counts[value]}</span>
@@ -103,7 +102,7 @@ export default function TemplateV3WorkspacePage() {
       {templates.isSuccess && !shown.length && (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
           {tab === "v3" ? <>Chưa có biểu mẫu v3 nào. <button className="font-medium text-[#21409A] underline" onClick={() => create()}>Tải file Word lên</button> để bắt đầu.</>
-            : "Không còn biểu mẫu cũ cần nâng cấp."}
+            : "Không còn biểu mẫu định dạng cũ."}
         </div>
       )}
 
@@ -144,10 +143,8 @@ export default function TemplateV3WorkspacePage() {
                             <Button size="sm" variant="outline" className="text-emerald-700" disabled={activate.isPending} onClick={() => activate.mutate(t.id)}><CheckCircle2 className="size-4" />Kích hoạt</Button>
                           )}
                         </>
-                      ) : t.engineVersion === "v2" ? (
-                        <Button size="sm" className="bg-amber-600 text-white hover:bg-amber-700" onClick={() => setUpgrading(t)}><ArrowUpCircle className="size-4" />Nâng cấp lên v3</Button>
                       ) : (
-                        <Button size="sm" variant="outline" onClick={() => create({ name: t.name, templateType: t.templateType, targetAudience: t.targetAudience, innovationRoundId: t.innovationRoundId ?? null })}>
+                        <Button size="sm" variant="outline" onClick={() => create(recreateState(t))}>
                           <FileUp className="size-4" />Tạo lại trên v3
                         </Button>
                       )}
@@ -161,8 +158,6 @@ export default function TemplateV3WorkspacePage() {
         </div>
       )}
 
-      {upgrading && <UpgradeDialog template={upgrading} onClose={() => setUpgrading(null)}
-        onDone={async (id) => { setUpgrading(null); await cache.invalidateQueries({ refetchType: "none" }); navigate(v3Routes.edit(id)); }} />}
       <Dialog open={!!deleting} onOpenChange={(open) => { if (!open && !remove.isPending) setDeleting(null); }}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>

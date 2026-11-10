@@ -4,7 +4,7 @@
  * The person filling the form can still change the prefilled value.
  */
 import type { FieldSchema, MarkerFieldType } from "@/services/formTemplate.types";
-import { variableKey } from "@/lib/docx-scan/markers";
+import { variableKey } from "@/lib/variableNames";
 
 export type SmartType = "user_data" | "innovation_data" | "academic_year" | "current_date";
 

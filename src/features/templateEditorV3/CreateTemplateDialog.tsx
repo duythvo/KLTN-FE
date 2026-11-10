@@ -48,6 +48,8 @@ export function CreateTemplateDialog({ initial, rounds, onClose, onStart }: {
             <select className={`${input} mt-1`} value={round} onChange={(e) => setRound(e.target.value)}>
               <option value="">Thư viện mẫu (dùng chung)</option>
               {rounds.map((r) => <option key={r.id} value={r.id}>Đợt: {r.name}</option>)}
+              {/* the round it was opened for, while the list of rounds is still loading */}
+              {round && !rounds.some((r) => r.id === round) && <option value={round}>Đợt đã chọn…</option>}
             </select>
           </label>
           <label className="text-sm font-medium text-slate-700">Đối tượng

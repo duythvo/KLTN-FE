@@ -24,9 +24,7 @@ const CreateCouncilPage       = lazy(() => import("@/pages/CreateCouncilPage"));
 const CouncilDetailPage       = lazy(() => import("@/pages/CouncilDetailPage"));
 const InnovationRoundsPage    = lazy(() => import("@/pages/InnovationRoundsPage"));
 const TemplateFieldEditor     = lazy(() => import("@/pages/TemplateEditorPage"));
-const TemplateScanPage        = lazy(() => import("@/pages/TemplateScanPage"));
 const TemplateDocxEditorPage  = lazy(() => import("@/pages/TemplateDocxEditorPage"));
-const TemplateUpgradePage     = lazy(() => import("@/pages/TemplateUpgradePage"));
 const TemplateTestFormPage    = lazy(() => import("@/pages/TemplateFormPage"));
 const TemplateV3WorkspacePage = lazy(() => import("@/pages/TemplateV3WorkspacePage"));
 const UsersPage               = lazy(() => import("@/pages/UsersPage"));
@@ -247,8 +245,6 @@ function App() {
               <Route path="/templates" element={<Navigate to="/innovation-rounds?tab=templates" replace />} />
               <Route path="/templates/:id/visual-editor" element={<TemplateFieldEditor />} />
               <Route path="/templates/new" element={<TemplateDocxEditorPage />} />
-              <Route path="/templates/new-v2" element={<TemplateScanPage />} />
-              <Route path="/templates/:id/upgrade" element={<TemplateUpgradePage />} />
               <Route path="/templates/:id/test-form" element={<TemplateTestFormPage />} />
               <Route path="/templates/:id/form" element={<TemplateTestFormPage />} />
               {/* Biểu mẫu Word v3 (SuperDoc editor, content controls) */}

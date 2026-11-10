@@ -190,7 +190,12 @@ try {
         const hit = textPointAt(x, b.top + b.height / 2);
         if (!hit) { bad.push(`${line.textContent.slice(0, 30)}: không xác định`); continue; }
         const p = { kind: "text", blockId: hit.blockId, offset: hit.offset, story: hit.story };
-        const r = await sd.activeEditor.authoring.setSelectionTarget({ target: { kind: "selection", start: p, end: p } });
+        let r = await sd.activeEditor.authoring.setSelectionTarget({ target: { kind: "selection", start: p, end: p } });
+        // transient: the page is briefly busy (draft export); the app retries the same way (SuperDocAdapter.setCaret)
+        for (let i = 0; !r.ok && r.reason === "host-not-ready" && i < 30; i++) {
+          await new Promise((res) => setTimeout(res, 50));
+          r = await sd.activeEditor.authoring.setSelectionTarget({ target: { kind: "selection", start: p, end: p } });
+        }
         if (!r.ok) bad.push(`${line.textContent.slice(0, 30)} @${Math.round(x - b.left)}: ${r.reason}`);
       }
     }

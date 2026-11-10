@@ -1,3 +1,5 @@
+import type { FormTemplateDetailResponse, FormTemplateListResponse } from "@/services/formTemplate.types";
+
 /** Shared metadata of v3 templates (loại mẫu, đối tượng) and the routes of the "Biểu mẫu Word v3" workspace. */
 
 export const TEMPLATE_TYPES = [
@@ -59,3 +61,10 @@ export const errorMessage = (e: unknown, fallback: string) => {
   const detail = Array.isArray(result) ? `: ${result.join("; ")}` : "";
   return (r.response?.data?.message || (e instanceof Error ? e.message : fallback)) + detail;
 };
+
+export type OldTemplate = Pick<FormTemplateDetailResponse | FormTemplateListResponse, "name" | "templateType" | "targetAudience" | "innovationRoundId" | "engineVersion">;
+
+/** State of "Tạo lại trên v3" for a template of a removed engine: the v3 editor opens with its name, type, audience and round. */
+export function recreateState(t: OldTemplate): V3UploadState {
+  return { name: t.name, templateType: t.templateType ?? undefined, targetAudience: t.targetAudience ?? undefined, innovationRoundId: t.innovationRoundId ?? null };
+}

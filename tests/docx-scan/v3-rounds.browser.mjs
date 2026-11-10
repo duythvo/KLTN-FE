@@ -1,8 +1,8 @@
 // Browser test: the "Cấu hình biểu mẫu" tab of the innovation rounds uses the v3 Word editor.
 //  - "Tải lên file Word" / "Tải mẫu mới" open the v3 editor with its "Tạo biểu mẫu" dialog filled in (type, name,
 //    audience, round) — the editor starts behind it;
-//  - every template shows its engine; v3 → "Cấu hình biến" opens the v3 editor, v2 → "Nâng cấp lên v3" (dry run
-//    report first), v1 → "Tạo lại trên v3" (the dialog with the template's name).
+//  - every template shows its engine; v3 → "Cấu hình biến" opens the v3 editor; a template of a removed engine
+//    (v1/v2) → "Tạo lại trên v3" (the dialog with the template's name, type, audience and round).
 // Run: node tests/docx-scan/v3-rounds.browser.mjs   (BROWSER_CHANNEL=msedge to use the system Edge)
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
@@ -19,7 +19,6 @@ const library = [
 ];
 const roundTemplates = [tpl("r-v2", "Mẫu 1 của đợt", "MAU_1", "v2", { innovationRoundId: "r1", isLibraryTemplate: false })];
 const rounds = [{ id: "r1", name: "Đợt sáng kiến 2026", innovationRoundStatus: "DRAFT" }];
-const upgradeCalls = [];
 
 const server = await createServer({ server: { host: "127.0.0.1", port: 0 }, logLevel: "error" });
 let browser;
@@ -35,11 +34,8 @@ try {
       return json({ content: rounds, totalElements: 1, totalPages: 1, hasNext: false, page: 0, size: 100 });
     if (url.pathname === "/api/form-templates/library" || url.pathname === "/api/form-templates/all") return json(library);
     if (url.pathname === "/api/form-templates") return json(url.searchParams.get("innovationRoundId") === "r1" ? roundTemplates : []);
-    const upgrade = url.pathname.match(/^\/api\/form-templates\/([^/]+)\/v3-upgrade$/);
-    if (upgrade) {
-      upgradeCalls.push(`${upgrade[1]} dryRun=${url.searchParams.get("dryRun")}`);
-      return json({ templateId: upgrade[1], convertedMarkers: 7, fieldCount: 5, warnings: [], version: { versionNumber: 2 } });
-    }
+    const detail = library.find((t) => url.pathname === `/api/form-templates/${t.id}`);
+    if (detail) return json(detail);
     res.statusCode = 404; res.end("{}");
   });
   server.middlewares.stack.unshift(server.middlewares.stack.pop());
@@ -58,10 +54,11 @@ try {
   await row("Mẫu 2 - Báo cáo mô tả sáng kiến").waitFor();
   assert.equal(await row("Mẫu 2 - Báo cáo mô tả sáng kiến").locator("[data-engine]").textContent(), "V3");
   await row("Mẫu 2 - Báo cáo mô tả sáng kiến").getByRole("button", { name: "Cấu hình biến", exact: true }).waitFor();
-  await row("Mẫu 3 - Biên bản họp đơn vị").getByRole("button", { name: "Nâng cấp lên v3", exact: true }).waitFor();
+  await row("Mẫu 3 - Biên bản họp đơn vị").getByRole("button", { name: "Tạo lại trên v3", exact: true }).waitFor();
   await row("Mẫu 4 - Tổng hợp đề nghị").getByRole("button", { name: "Tạo lại trên v3", exact: true }).waitFor();
   await page.screenshot({ path: "tests/v3-fixtures/out/rounds-library.png", fullPage: false });
-  log("Danh mục mẫu chuẩn: nhãn V3/V2/V1; v3 → Cấu hình biến, v2 → Nâng cấp lên v3, v1 → Tạo lại trên v3");
+  assert.equal(await page.getByRole("button", { name: /Nâng cấp/ }).count(), 0, "không còn nâng cấp v2");
+  log("Danh mục mẫu chuẩn: nhãn V3/V2/V1; v3 → Cấu hình biến, v1/v2 → Tạo lại trên v3");
 
   // "Tải lên file Word" on a standard template without file: the v3 editor + its dialog, filled in
   await row("Mẫu 5 - Tổng hợp có chấm điểm").getByRole("button", { name: "Tải lên file Word" }).click();
@@ -83,18 +80,15 @@ try {
   assert.equal(await dialog.getByLabel("Loại mẫu").inputValue(), "MAU_4");
   log("Mẫu v1 → Tạo lại trên v3: hộp tạo biểu mẫu với tên và loại của mẫu cũ");
 
-  // v2 → "Nâng cấp lên v3": dry run report, then upgrade and open the v3 editor
+  // v2 → "Tạo lại trên v3" as well (its {{markers}} cannot be converted any more)
   await page.goto(base + "/innovation-rounds");
-  await row("Mẫu 3 - Biên bản họp đơn vị").getByRole("button", { name: "Nâng cấp lên v3", exact: true }).click();
-  const upgrade = page.locator("[data-upgrade-dialog]");
-  await upgrade.locator("[data-upgrade-report]").waitFor();
-  assert.match(await upgrade.textContent(), /7 marker sẽ thành biến Word/);
-  await upgrade.getByRole("button", { name: /Nâng cấp & mở trình soạn thảo/ }).click();
-  await page.waitForURL(/\/templates\/t-v2\/visual-editor$/);
-  assert.deepEqual(upgradeCalls, ["t-v2 dryRun=true", "t-v2 dryRun=false"]);
-  log("Mẫu v2 → Nâng cấp lên v3: chạy thử (7 marker), nâng cấp rồi mở trình soạn thảo của mẫu");
+  await row("Mẫu 3 - Biên bản họp đơn vị").getByRole("button", { name: "Tạo lại trên v3", exact: true }).click();
+  await dialog.waitFor();
+  assert.equal(await dialog.getByLabel("Tên biểu mẫu").inputValue(), "Mẫu 3 - Biên bản họp đơn vị");
+  assert.equal(await dialog.getByLabel("Đối tượng").inputValue(), "Đơn vị/Khoa/Viện");
+  log("Mẫu v2 → Tạo lại trên v3");
 
-  // ---- a draft round: "Tải mẫu riêng cho đợt này" keeps the round; its v2 template can be upgraded
+  // ---- a draft round: "Tải mẫu riêng cho đợt này" keeps the round; its v2 template is made again on v3
   await page.goto(base + "/innovation-rounds?round=r1");
   await page.getByRole("heading", { name: "Mẫu 1 của đợt" }).waitFor();
   await page.getByRole("button", { name: "Tải mẫu riêng cho đợt này (.docx)" }).click();
@@ -102,9 +96,20 @@ try {
   assert.equal(await dialog.getByLabel("Phạm vi").inputValue(), "r1");
   log("Đợt bản nháp → Tải mẫu riêng cho đợt này: hộp tạo biểu mẫu gắn sẵn đợt");
   await page.goto(base + "/innovation-rounds?round=r1");
-  await page.getByRole("button", { name: "Nâng cấp lên v3", exact: true }).first().click();
-  await page.locator("[data-upgrade-dialog] [data-upgrade-report]").waitFor();
-  log("Mẫu v2 của đợt → Nâng cấp lên v3");
+  await page.getByRole("button", { name: "Tạo lại trên v3", exact: true }).first().click();
+  await dialog.waitFor();
+  assert.equal(await dialog.getByLabel("Phạm vi").inputValue(), "r1");
+  log("Mẫu v2 của đợt → Tạo lại trên v3 (gắn sẵn đợt)");
+
+  // a template of a removed engine opened directly (old link): a notice, and "Tạo lại trên v3"
+  await page.goto(base + "/templates/t-v1/visual-editor");
+  const notice = page.locator("[data-legacy-template]");
+  await notice.waitFor();
+  assert.match(await notice.innerText(), /không còn được hỗ trợ/);
+  await notice.getByRole("button", { name: "Tạo lại trên v3" }).click();
+  await dialog.waitFor();
+  assert.equal(await dialog.getByLabel("Tên biểu mẫu").inputValue(), "Mẫu 4 - Tổng hợp đề nghị");
+  log("Mở link cũ của mẫu v1: thông báo định dạng cũ → Tạo lại trên v3");
 
   assert.deepEqual(errors, []);
   console.log("V3 ROUNDS BROWSER TEST: PASS");

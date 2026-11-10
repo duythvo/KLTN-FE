@@ -3,7 +3,7 @@ import {chromium} from 'playwright';
 import {createServer} from 'vite';
 const server=await createServer({server:{host:'127.0.0.1',port:0},logLevel:'error'});let browser;
 try{
- await server.listen();browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:{width:1200,height:900}});
+ await server.listen();browser=await chromium.launch({headless:true,channel:process.env.BROWSER_CHANNEL||undefined});const page=await browser.newPage({viewport:{width:1200,height:900}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/fixtures/marker-form.html`);
  await page.getByRole('button',{name:'Tạo & tải Word',exact:true}).click();await page.getByRole('alert').waitFor();

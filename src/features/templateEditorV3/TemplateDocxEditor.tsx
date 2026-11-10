@@ -7,7 +7,7 @@ import { CalendarDays, CheckCircle2, ImageIcon, ListChecks, MousePointerClick, P
 import { Button } from "@/components/ui/button";
 import { apiClient } from "@/lib/axios";
 import type { FieldSchema, V3TextWrap } from "@/services/formTemplate.types";
-import { FIELD_NAME, uniqueName, variableKey } from "@/lib/docx-scan/markers";
+import { FIELD_NAME, uniqueName, variableKey } from "@/lib/variableNames";
 import { parseTag, type DocxEditorAdapter, type InsertMode, type PlacedImage, type PlacedVariable } from "./adapter";
 import { SuperDocAdapter } from "./superDocAdapter";
 import { v3TemplateApi, type V3TableAnalysis } from "./api";

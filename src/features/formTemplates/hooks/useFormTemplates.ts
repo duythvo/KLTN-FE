@@ -1,6 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { formTemplateApi } from "../api";
-import type { FormFieldConfigRequest } from "@/services/formTemplate.types";
 
 export const templateKeys = {
   all: ["formTemplates"] as const,
@@ -31,32 +30,6 @@ export function useFormTemplate(templateId: string) {
       return res.data.result;
     },
     enabled: !!templateId,
-  });
-}
-
-/** POST /api/form-templates/upload */
-export function useUploadTemplate() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      innovationRoundId,
-      name,
-      file,
-      templateType,
-      targetAudience,
-    }: {
-      innovationRoundId?: string | null;
-      name: string;
-      file: File;
-      templateType?: string;
-      targetAudience?: string;
-    }) => formTemplateApi.upload(innovationRoundId, name, file, templateType, targetAudience),
-    onSuccess: (_, variables) => {
-      if (variables.innovationRoundId) {
-        qc.invalidateQueries({ queryKey: templateKeys.list(variables.innovationRoundId) });
-      }
-      qc.invalidateQueries({ queryKey: [...templateKeys.all, "library"] });
-    },
   });
 }
 
@@ -111,25 +84,6 @@ export function useCloneTemplate() {
   });
 }
 
-/** PUT /api/form-templates/{id}/fields */
-export function useConfigureFields() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      templateId,
-      fields,
-    }: {
-      templateId: string;
-      fields: FormFieldConfigRequest[];
-    }) => formTemplateApi.configureFields(templateId, fields),
-    onSuccess: (_, variables) => {
-      qc.invalidateQueries({ queryKey: templateKeys.detail(variables.templateId) });
-      // We also invalidate lists just in case
-      qc.invalidateQueries({ queryKey: templateKeys.lists() });
-    },
-  });
-}
-
 /** POST /api/form-templates/{id}/activate */
 export function useActivateTemplate() {
   const qc = useQueryClient();
@@ -139,18 +93,6 @@ export function useActivateTemplate() {
       qc.invalidateQueries({ queryKey: templateKeys.detail(templateId) });
       qc.invalidateQueries({ queryKey: templateKeys.lists() });
     },
-  });
-}
-
-/** GET /api/form-templates/{id}/placeholders */
-export function useRescanPlaceholders(templateId: string, enabled = false) {
-  return useQuery({
-    queryKey: templateKeys.placeholders(templateId),
-    queryFn: async () => {
-      const res = await formTemplateApi.rescanPlaceholders(templateId);
-      return res.data.result;
-    },
-    enabled: !!templateId && enabled,
   });
 }
 
