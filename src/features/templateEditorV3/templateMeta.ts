@@ -8,7 +8,12 @@ export const TEMPLATE_TYPES = [
   { value: "MAU_5", label: "Mẫu 5 - Tổng hợp có chấm điểm" },
 ];
 
-export const AUDIENCES = ["Viên chức/Người lao động", "Đơn vị/Khoa/Viện"];
+/** Đối tượng of a template (shared with the "Cấu hình biểu mẫu" tab of the innovation rounds). */
+export const AUDIENCES = ["Viên chức/Người lao động", "Đơn vị/Khoa/Viện", "Phòng QLKH & HTQT", "Giảng viên", "Sinh viên"];
+
+/** Options of an "Đối tượng" select: a value entered before (custom audience of an older template) stays selectable. */
+export const audienceOptions = (current?: string | null) =>
+  current && !AUDIENCES.includes(current) ? [...AUDIENCES, current] : AUDIENCES;
 
 export const templateTypeLabel = (value?: string | null) =>
   TEMPLATE_TYPES.find((t) => t.value === (value ?? "").toUpperCase())?.label ?? value ?? "—";
@@ -46,3 +51,11 @@ export function peekSavedTemplate(): string | null {
 export function forgetSavedTemplate() {
   try { sessionStorage.removeItem(SAVED_KEY); } catch { /* storage unavailable */ }
 }
+
+/** The server's message (with its details list), else the error's own message. */
+export const errorMessage = (e: unknown, fallback: string) => {
+  const r = e as { response?: { data?: { message?: string; result?: unknown } } };
+  const result = r.response?.data?.result;
+  const detail = Array.isArray(result) ? `: ${result.join("; ")}` : "";
+  return (r.response?.data?.message || (e instanceof Error ? e.message : fallback)) + detail;
+};

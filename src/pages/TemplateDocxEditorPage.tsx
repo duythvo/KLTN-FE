@@ -15,7 +15,7 @@ import { onBeforeSignOut } from "@/lib/sessionGuard";
 import { CreateTemplateDialog } from "@/features/templateEditorV3/CreateTemplateDialog";
 import { innovationRoundApi } from "@/features/innovationRounds/api";
 import type { FieldSchema, MarkerTemplateSaveRequest } from "@/services/formTemplate.types";
-import { AUDIENCES, rememberSavedTemplate, TEMPLATE_TYPES, V3_BASE, v3Routes, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
+import { AUDIENCES, audienceOptions, rememberSavedTemplate, TEMPLATE_TYPES, V3_BASE, v3Routes, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
 
 /**
  * Engine v3 template editor: the uploaded Word file is edited as Word (SuperDoc), variables are content controls.
@@ -244,7 +244,7 @@ export default function TemplateDocxEditorPage() {
             {TEMPLATE_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
           <select aria-label="Đối tượng" className="rounded border border-slate-300 p-2 text-sm" value={audience} onChange={(e) => { setAudience(e.target.value); setDirty(true); }}>
-            {AUDIENCES.map((a) => <option key={a}>{a}</option>)}
+            {audienceOptions(audience).map((a) => <option key={a}>{a}</option>)}
           </select>
           {dirty && <span className="rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs text-amber-800">Chưa lưu</span>}
           {dirty && draftSavedAt && (

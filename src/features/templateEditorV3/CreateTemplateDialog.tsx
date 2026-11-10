@@ -2,7 +2,7 @@ import { useState } from "react";
 import { FilePenLine, FileUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AUDIENCES, TEMPLATE_TYPES, type V3UploadState } from "./templateMeta";
+import { AUDIENCES, audienceOptions, TEMPLATE_TYPES, type V3UploadState } from "./templateMeta";
 
 const input = "w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm focus:outline-2 focus:outline-[#21409A]";
 
@@ -52,7 +52,7 @@ export function CreateTemplateDialog({ initial, rounds, onClose, onStart }: {
           </label>
           <label className="text-sm font-medium text-slate-700">Đối tượng
             <select className={`${input} mt-1`} value={audience} onChange={(e) => setAudience(e.target.value)}>
-              {AUDIENCES.map((a) => <option key={a}>{a}</option>)}
+              {audienceOptions(initial.targetAudience).map((a) => <option key={a}>{a}</option>)}
             </select>
           </label>
           <label className="text-sm font-medium text-slate-700 sm:col-span-2">Loại mẫu

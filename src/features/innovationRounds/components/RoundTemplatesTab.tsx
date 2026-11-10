@@ -14,7 +14,6 @@ import {
   Edit,
   AlertTriangle,
   FolderOpen,
-  FileUp,
   Loader2,
   History,
   Copy,
@@ -29,6 +28,7 @@ import {
   Calendar,
   ClipboardCheck,
   ListChecks,
+  ArrowUpCircle,
 } from "lucide-react";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
@@ -52,6 +52,8 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { useQueryClient } from "@tanstack/react-query";
+import { AUDIENCES, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
+import { UpgradeDialog } from "@/features/templateEditorV3/UpgradeDialog";
 import { useInnovationRounds } from "../hooks/useInnovationRounds";
 import {
   useFormTemplates,
@@ -254,13 +256,25 @@ export const STANDARD_TEMPLATE_CONFIG: Record<
   },
 };
 
-export const TARGET_AUDIENCE_OPTIONS = [
-  "Viên chức/Người lao động",
-  "Đơn vị/Khoa/Viện",
-  "Phòng QLKH & HTQT",
-  "Giảng viên",
-  "Sinh viên",
-];
+/** Same list as the v3 editor's "Đối tượng". */
+export const TARGET_AUDIENCE_OPTIONS = AUDIENCES;
+
+/** Engine of a template: v3 (Word editor) or an older one that must be upgraded. */
+function EngineBadge({ engine }: { engine?: string | null }) {
+  const v = (engine || "v1").toLowerCase();
+  return (
+    <span
+      data-engine={v}
+      title={v === "v3" ? "Biểu mẫu Word v3" : "Định dạng cũ: nâng cấp lên v3 để cấu hình biến"}
+      className={cn(
+        "ml-2 inline-block rounded px-1.5 py-0.5 align-middle text-[10px] font-semibold",
+        v === "v3" ? "bg-blue-100 text-[#21409A]" : v === "v2" ? "bg-amber-100 text-amber-800" : "bg-slate-200 text-slate-700"
+      )}
+    >
+      {v.toUpperCase()}
+    </span>
+  );
+}
 
 interface RoundTemplatesTabProps {
   selectedRoundId?: string;
@@ -327,7 +341,8 @@ export function RoundTemplatesTab({
   // Modals state
   const [showLibraryModal, setShowLibraryModal] = useState(false);
   const [showInheritModal, setShowInheritModal] = useState(false);
-  const [showUploadModal, setShowUploadModal] = useState(false);
+  /** v2 template being upgraded to v3 */
+  const [upgrading, setUpgrading] = useState<FormTemplateListResponse | null>(null);
   const [previewTemplateId, setPreviewTemplateId] = useState<string | null>(null);
   const [testFormTemplate, setTestFormTemplate] = useState<{ id: string; name: string } | null>(null);
 
@@ -396,39 +411,17 @@ export function RoundTemplatesTab({
     selectedSourceRoundId || ""
   );
 
-  // Upload modal fields
-  const [uploadTargetMode, setUploadTargetMode] = useState<"LIBRARY" | "ROUND">("LIBRARY");
-  const [selectedTemplateType, setSelectedTemplateType] = useState<string>(
-    STANDARD_TEMPLATE_TYPES[0].code
-  );
-  const [selectedAudience, setSelectedAudience] = useState<string>(
-    TARGET_AUDIENCE_OPTIONS[0]
-  );
-  const [customAudienceInput, setCustomAudienceInput] = useState<string>("");
-  const [customTemplateName, setCustomTemplateName] = useState<string>("");
-  const [uploadFile, setUploadFile] = useState<File | null>(null);
-
   // Filters
   const [libraryAudienceFilter, setLibraryAudienceFilter] = useState<string>("ALL");
   const [librarySearchKeyword, setLibrarySearchKeyword] = useState<string>("");
 
   // Open upload modal with appropriate defaults
+  /**
+   * "Tải lên file Word" / "Tải mẫu mới": the v3 editor opens at once with the "Tạo biểu mẫu" dialog filled in
+   * (name, type, audience, round); the editor starts behind it while the Word file is picked.
+   */
   const handleOpenUploadModal = (target: "LIBRARY" | "ROUND", templateType?: string) => {
-    setUploadTargetMode(target);
-    const def = STANDARD_TEMPLATE_TYPES.find((t) => t.code === templateType) || STANDARD_TEMPLATE_TYPES[0];
-    setSelectedTemplateType(def.code);
-    setSelectedAudience(def.defaultTargetAudience);
-    setCustomAudienceInput("");
-    setCustomTemplateName(def.name);
-    setUploadFile(null);
-    setShowUploadModal(true);
-  };
-
-  // Handle template upload
-  const handleUploadSubmit = () => {
-    const isTargetRound = uploadTargetMode === "ROUND";
-
-    if (isTargetRound) {
+    if (target === "ROUND") {
       if (!selectedRoundId) {
         toast.error("Vui lòng chọn đợt sáng kiến trước khi tải mẫu cho đợt!");
         return;
@@ -438,28 +431,34 @@ export function RoundTemplatesTab({
         return;
       }
     }
-
-    const templateDef = STANDARD_TEMPLATE_TYPES.find((t) => t.code === selectedTemplateType);
-    const finalName = customTemplateName.trim() || templateDef?.name || "Biểu mẫu mới";
-    const finalAudience =
-      selectedAudience === "CUSTOM"
-        ? (customAudienceInput.trim() || "Chung")
-        : selectedAudience;
-
-    if (!uploadFile) {
-      toast.error("Vui lòng chọn file Word (.docx) biểu mẫu");
-      return;
-    }
-
-    navigate("/templates/new", { state: {
-        innovationRoundId: isTargetRound ? selectedRoundId : undefined,
-        name: finalName,
-        file: uploadFile,
-        templateType: selectedTemplateType,
-        targetAudience: finalAudience,
-      } });
-    setShowUploadModal(false);
+    const def = STANDARD_TEMPLATE_TYPES.find((t) => t.code === templateType);
+    const state: V3UploadState = {
+      name: def?.name,
+      templateType: (def ?? STANDARD_TEMPLATE_TYPES[0]).code,
+      targetAudience: (def ?? STANDARD_TEMPLATE_TYPES[0]).defaultTargetAudience,
+      innovationRoundId: target === "ROUND" ? selectedRoundId : null,
+    };
+    navigate("/templates/new", { state });
   };
+
+  /**
+   * Variables are configured in the v3 editor (Word file + content controls). An older template is upgraded first
+   * (v2: its {{markers}} become variables) or made again on v3 from a Word file (v1: no markers to convert).
+   * In a round that is no longer a draft the template is only looked at.
+   */
+  const configureTemplate = (tpl: FormTemplateListResponse, readOnly = false) => {
+    if (tpl.engineVersion === "v3" || readOnly) navigate(`/templates/${tpl.id}/visual-editor`);
+    else if (tpl.engineVersion === "v2") setUpgrading(tpl);
+    else {
+      const state: V3UploadState = {
+        name: tpl.name, templateType: tpl.templateType ?? undefined, targetAudience: tpl.targetAudience ?? undefined,
+        innovationRoundId: tpl.innovationRoundId ?? null,
+      };
+      navigate("/templates/new", { state });
+    }
+  };
+  const configureLabel = (tpl: FormTemplateListResponse, v3Label: string, readOnly = false) =>
+    tpl.engineVersion === "v3" || readOnly ? v3Label : tpl.engineVersion === "v2" ? "Nâng cấp lên v3" : "Tạo lại trên v3";
 
   // Handle clone a template into current round
   const handleCloneTemplateToActiveRound = (sourceTemplateId: string, templateName: string) => {
@@ -894,6 +893,7 @@ export function RoundTemplatesTab({
                       <div className="min-w-0 space-y-1">
                         <h4 className="text-sm sm:text-base font-bold text-gray-900 leading-snug">
                           {matchedInLib?.name || std.name}
+                          {matchedInLib && <EngineBadge engine={matchedInLib.engineVersion} />}
                         </h4>
 
                         <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs text-gray-500">
@@ -924,12 +924,12 @@ export function RoundTemplatesTab({
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => navigate(`/templates/${matchedInLib.id}/visual-editor`)}
+                            onClick={() => configureTemplate(matchedInLib)}
                             className="h-8.5 px-3 text-xs text-[#21409A] border-blue-200 hover:bg-blue-50 font-medium gap-1.5 whitespace-nowrap shrink-0 shadow-2xs cursor-pointer"
-                            title="Mở trình soạn thảo trực quan để thêm/sửa biến"
+                            title="Mở trình soạn thảo Word v3 để thêm/sửa biến"
                           >
-                            <Edit className="h-3.5 w-3.5 shrink-0" />
-                            Cấu hình biến
+                            {matchedInLib.engineVersion === "v3" ? <Edit className="h-3.5 w-3.5 shrink-0" /> : <ArrowUpCircle className="h-3.5 w-3.5 shrink-0" />}
+                            {configureLabel(matchedInLib, "Cấu hình biến")}
                           </Button>
 
                           <Button
@@ -1068,6 +1068,7 @@ export function RoundTemplatesTab({
                           </div>
                           <h4 className="font-bold text-xs sm:text-sm text-gray-900 line-clamp-2">
                             {tpl.name}
+                            <EngineBadge engine={tpl.engineVersion} />
                           </h4>
                         </div>
                         <Badge variant="secondary" className="text-[10px] bg-amber-50 text-amber-800 border-amber-200 shrink-0">
@@ -1088,11 +1089,11 @@ export function RoundTemplatesTab({
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => navigate(`/templates/${tpl.id}/visual-editor`)}
+                          onClick={() => configureTemplate(tpl)}
                           className="h-7.5 px-2.5 text-xs text-[#21409A] border-blue-200 hover:bg-blue-50 font-medium gap-1 whitespace-nowrap shrink-0"
                         >
-                          <Edit className="h-3 w-3 shrink-0" />
-                          Cấu hình biến
+                          {tpl.engineVersion === "v3" ? <Edit className="h-3 w-3 shrink-0" /> : <ArrowUpCircle className="h-3 w-3 shrink-0" />}
+                          {configureLabel(tpl, "Cấu hình biến")}
                         </Button>
 
                         <Button
@@ -1282,6 +1283,7 @@ export function RoundTemplatesTab({
                             </div>
                             <h4 className="font-bold text-xs sm:text-sm text-gray-900 group-hover:text-[#21409A] transition-colors line-clamp-2 leading-snug">
                               {tpl.name}
+                              <EngineBadge engine={tpl.engineVersion} />
                             </h4>
                           </div>
                           <Badge
@@ -1354,12 +1356,12 @@ export function RoundTemplatesTab({
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => navigate(`/templates/${tpl.id}/visual-editor`)}
+                            onClick={() => configureTemplate(tpl, !isDraftRound)}
                             className="h-7.5 gap-1 text-xs text-[#21409A] border-blue-200 hover:bg-blue-50 font-medium whitespace-nowrap shrink-0"
                             title="Tùy biến các biến cho riêng đợt này"
                           >
-                            <Edit className="h-3 w-3 shrink-0" />
-                            {isDraftRound ? "Tùy biến biến" : "Xem biến"}
+                            {tpl.engineVersion === "v3" || !isDraftRound ? <Edit className="h-3 w-3 shrink-0" /> : <ArrowUpCircle className="h-3 w-3 shrink-0" />}
+                            {configureLabel(tpl, isDraftRound ? "Tùy biến biến" : "Xem biến", !isDraftRound)}
                           </Button>
 
                           <Button
@@ -1913,222 +1915,17 @@ export function RoundTemplatesTab({
         </DialogContent>
       </Dialog>
 
-      {/* ─────────────────────────────────────────────────────────────────────────── */}
-      {/* ── MODAL: TẢI LÊN MẪU MỚI & THIẾT LẬP THUỘC TÍNH ────────────────────────── */}
-      {/* ─────────────────────────────────────────────────────────────────────────── */}
-      <Dialog open={showUploadModal} onOpenChange={setShowUploadModal}>
-        <DialogContent className="sm:max-w-xl max-h-[85vh] flex flex-col p-0 overflow-hidden shadow-2xl">
-          <DialogHeader className="p-5 pb-3 border-b shrink-0 bg-white">
-            <DialogTitle className="text-base sm:text-lg font-bold text-[#21409A] flex items-center gap-2">
-              <Upload className="h-5 w-5 shrink-0" />
-              <span className="truncate">
-                {uploadTargetMode === "LIBRARY"
-                  ? "Tải lên biểu mẫu mới vào Thư viện hệ thống"
-                  : `Tải biểu mẫu cho đợt: "${activeRound?.name}"`}
-              </span>
-            </DialogTitle>
-            <DialogDescription className="text-xs text-gray-500">
-              {uploadTargetMode === "LIBRARY"
-                ? "Biểu mẫu sẽ được lưu vào kho thư viện chung, có thể tái sử dụng cho bất kỳ đợt nào"
-                : "Biểu mẫu sẽ được gắn riêng cho đợt sáng kiến đang chọn"}
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4 p-5 overflow-y-auto flex-1 min-h-0">
-            {/* Target mode selection */}
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-800">
-                Lưu trữ biểu mẫu vào:
-              </Label>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setUploadTargetMode("LIBRARY")}
-                  className={cn(
-                    "p-2.5 rounded-lg border text-left flex items-start gap-2 cursor-pointer transition-colors",
-                    uploadTargetMode === "LIBRARY"
-                      ? "border-[#21409A] bg-blue-50/70 text-[#21409A] font-bold"
-                      : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
-                  )}
-                >
-                  <BookOpen className="h-4 w-4 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="block font-medium">Thư viện mẫu hệ thống</span>
-                    <p className="text-[10px] font-normal text-gray-500">Dùng chung toàn trường, không cần đợt</p>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!selectedRoundId) {
-                      toast.warning("Chưa có đợt sáng kiến nào được chọn");
-                    }
-                    setUploadTargetMode("ROUND");
-                  }}
-                  className={cn(
-                    "p-2.5 rounded-lg border text-left flex items-start gap-2 cursor-pointer transition-colors",
-                    uploadTargetMode === "ROUND"
-                      ? "border-[#21409A] bg-blue-50/70 text-[#21409A] font-bold"
-                      : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
-                  )}
-                >
-                  <Layers className="h-4 w-4 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="block font-medium">Gán vào Đợt sáng kiến</span>
-                    <p className="text-[10px] font-normal text-gray-500 truncate">
-                      {activeRound ? activeRound.name : "Yêu cầu chọn đợt"}
-                    </p>
-                  </div>
-                </button>
-              </div>
-            </div>
-
-            {/* Loại mẫu biểu (5 mẫu chuẩn hoặc mẫu tự do) */}
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-800">
-                1. Loại mẫu biểu chuẩn <span className="text-red-500">*</span>
-              </Label>
-              <Select
-                value={selectedTemplateType}
-                onValueChange={(val) => {
-                  setSelectedTemplateType(val);
-                  const found = STANDARD_TEMPLATE_TYPES.find((t) => t.code === val);
-                  if (found) {
-                    setCustomTemplateName(found.name);
-                    setSelectedAudience(found.defaultTargetAudience);
-                  } else {
-                    setCustomTemplateName("Biểu mẫu tùy biến mới");
-                  }
-                }}
-              >
-                <SelectTrigger className="bg-white">
-                  <SelectValue placeholder="Chọn loại mẫu biểu" />
-                </SelectTrigger>
-                <SelectContent>
-                  {STANDARD_TEMPLATE_TYPES.map((std) => (
-                    <SelectItem key={std.code} value={std.code}>
-                      {std.name}
-                    </SelectItem>
-                  ))}
-                  <SelectItem value="CUSTOM">Mẫu tự do / Mẫu tùy biến khác</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Đối tượng áp dụng */}
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-800">
-                2. Đối tượng áp dụng <span className="text-red-500">*</span>
-              </Label>
-              <Select
-                value={selectedAudience}
-                onValueChange={(val) => {
-                  setSelectedAudience(val);
-                  if (val !== "CUSTOM") {
-                    setCustomAudienceInput("");
-                  }
-                }}
-              >
-                <SelectTrigger className="bg-white">
-                  <SelectValue placeholder="Chọn đối tượng" />
-                </SelectTrigger>
-                <SelectContent>
-                  {TARGET_AUDIENCE_OPTIONS.map((aud) => (
-                    <SelectItem key={aud} value={aud}>
-                      {aud}
-                    </SelectItem>
-                  ))}
-                  <SelectItem value="CUSTOM">Khác (Tự nhập đối tượng)...</SelectItem>
-                </SelectContent>
-              </Select>
-              {selectedAudience === "CUSTOM" && (
-                <Input
-                  value={customAudienceInput}
-                  onChange={(e) => setCustomAudienceInput(e.target.value)}
-                  placeholder="Nhập đối tượng áp dụng (VD: Ban Giám hiệu, Hội đồng, Sinh viên...)"
-                  className="bg-white mt-1.5 text-xs"
-                />
-              )}
-            </div>
-
-            {/* Tên biểu mẫu tùy chỉnh */}
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-800">
-                Tên hiển thị biểu mẫu
-              </Label>
-              <Input
-                value={customTemplateName}
-                onChange={(e) => setCustomTemplateName(e.target.value)}
-                placeholder="VD: Mẫu 1 – Đề nghị xét công nhận sáng kiến"
-                className="bg-white"
-              />
-            </div>
-
-            {/* File .docx */}
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-800">
-                File Word biểu mẫu (.docx) <span className="text-red-500">*</span>
-              </Label>
-              <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-300 p-5 text-center hover:bg-gray-50 transition-colors">
-                <FileUp className="h-7 w-7 text-[#21409A] mb-1.5" />
-                <p className="text-xs font-medium text-gray-700">
-                  {uploadFile ? uploadFile.name : "Kéo thả file .docx hoặc click để duyệt file"}
-                </p>
-                <p className="text-[11px] text-gray-400 mt-1">
-                  Chỉ chấp nhận định dạng Microsoft Word (.docx), tối đa 15MB
-                </p>
-                <input
-                  type="file"
-                  accept=".docx"
-                  className="hidden"
-                  id="template-file-upload"
-                  onChange={(e) => {
-                    if (e.target.files?.[0]) setUploadFile(e.target.files[0]);
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => document.getElementById("template-file-upload")?.click()}
-                  className="mt-2 text-xs whitespace-nowrap shrink-0"
-                >
-                  Duyệt file từ máy tính
-                </Button>
-              </div>
-            </div>
-
-            {/* Interactive feature tips */}
-            <div className="rounded-lg bg-blue-50/60 p-3 text-[11px] text-blue-900 space-y-1 border border-blue-200/60">
-              <p className="font-bold flex items-center gap-1.5">
-                <Info className="h-3.5 w-3.5 text-[#21409A]" />
-                Tính năng cấu hình tương tác trực quan ngay sau khi tải lên:
-              </p>
-              <ul className="list-disc pl-4 space-y-0.5 text-blue-800">
-                <li><strong>Bôi đen text:</strong> Giữ nguyên chữ đã quét và tự động tạo thẻ biến màu xanh <code className="bg-sky-200 px-1 rounded">[tên_biến]</code> ngay cạnh</li>
-                <li><strong>Kéo thả thẻ biến:</strong> Di chuyển vị trí của biến trực tiếp trên giao diện tài liệu</li>
-                <li><strong>Chữ ký số:</strong> Thẻ hình ảnh chuẩn 3×4 cm kéo thả vào khu vực ký tên</li>
-                <li><strong>Shift + Click bảng:</strong> Cấu hình tự động nhân bản dòng bảng dữ liệu</li>
-              </ul>
-            </div>
-          </div>
-
-          <DialogFooter className="p-4 border-t bg-gray-50/80 shrink-0 flex items-center justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={() => setShowUploadModal(false)} className="text-xs whitespace-nowrap shrink-0">
-              Hủy
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleUploadSubmit}
-              className="bg-[#21409A] hover:bg-[#21409A]/90 text-white font-medium text-xs whitespace-nowrap shrink-0"
-            >
-              <Upload className="mr-2 h-4 w-4 shrink-0" />
-              Quét & Cấu hình biến
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {upgrading && (
+        <UpgradeDialog
+          template={upgrading}
+          onClose={() => setUpgrading(null)}
+          onDone={async (id) => {
+            setUpgrading(null);
+            await queryClient.invalidateQueries({ refetchType: "none" }); // pages refetch when shown
+            navigate(`/templates/${id}/visual-editor`);
+          }}
+        />
+      )}
 
       {/* ── Confirm Clear All Fields Dialog ── */}
       <Dialog
