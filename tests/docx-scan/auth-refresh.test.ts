@@ -2,7 +2,8 @@
 // long editing session is not thrown out to the login page on its next request (e.g. "Lưu mẫu" in the v3 editor).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import axios, { type AxiosAdapter, type InternalAxiosRequestConfig } from "axios";
-import { apiClient, getStoredToken, setStoredToken } from "@/lib/axios";
+import { apiClient, clearStoredToken, getStoredToken, setStoredToken, tokenExpiry } from "@/lib/axios";
+import { clearReturnPath, onBeforeSignOut, rememberReturnPath, returnPath, runBeforeSignOut } from "@/lib/sessionGuard";
 
 const unauthorized = (config: InternalAxiosRequestConfig) =>
   Promise.reject(Object.assign(new Error("401"), { config, response: { status: 401, data: { message: "Chưa xác thực" }, config } }));
@@ -48,6 +49,25 @@ describe("401 → refresh token → replay", () => {
     expect(refreshCalls).toBe(1);
   });
 
+  it("refreshes ~5 min before the token expires, without waiting for a 401", async () => {
+    vi.useFakeTimers();
+    try {
+      const jwt = (expSec: number) => `h.${btoa(JSON.stringify({ exp: expSec })).replace(/=+$/, "")}.s`;
+      const exp = Math.floor(Date.now() / 1000) + 6 * 60;
+      expect(tokenExpiry(jwt(exp))).toBe(exp * 1000);
+      valid = jwt(exp + 3600);
+      setStoredToken(jwt(exp)); // schedules the refresh at exp - 5 min (+ ≤15 s jitter)
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(refreshCalls).toBe(0);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(refreshCalls).toBe(1);
+      expect(getStoredToken()).toBe(valid);
+    } finally {
+      clearStoredToken();
+      vi.useRealTimers();
+    }
+  });
+
   it("logs out only when the token can no longer be refreshed", async () => {
     refreshOk = false;
     const unauthorizedEvent = vi.fn();
@@ -56,5 +76,29 @@ describe("401 → refresh token → replay", () => {
     expect(unauthorizedEvent).toHaveBeenCalledTimes(1);
     expect(getStoredToken()).toBeNull();
     window.removeEventListener("auth:unauthorized", unauthorizedEvent);
+  });
+});
+
+describe("expired session: save the open work, come back after login", () => {
+  it("waits for the pages' hooks (bounded), then forgets unregistered ones", async () => {
+    const saved: string[] = [];
+    const off = onBeforeSignOut(async () => { await new Promise((r) => setTimeout(r, 20)); saved.push("draft"); });
+    const hang = onBeforeSignOut(() => new Promise<void>(() => {}));
+    const started = Date.now();
+    await runBeforeSignOut(200);
+    expect(saved).toEqual(["draft"]);
+    expect(Date.now() - started).toBeLessThan(1000);
+    off(); hang();
+    await runBeforeSignOut(200);
+    expect(saved).toEqual(["draft"]);
+  });
+
+  it("remembers the page to return to (never the login page or another site)", () => {
+    rememberReturnPath("/templates-v3/abc");
+    expect(returnPath()).toBe("/templates-v3/abc");
+    clearReturnPath();
+    rememberReturnPath("//evil.example");
+    rememberReturnPath("/login");
+    expect(returnPath()).toBeNull();
   });
 });

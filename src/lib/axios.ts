@@ -7,11 +7,27 @@ const TOKEN_KEY = "kltn_token";
 export const getStoredToken = (): string | null =>
   localStorage.getItem(TOKEN_KEY);
 
-export const setStoredToken = (token: string): void =>
+export const setStoredToken = (token: string): void => {
   localStorage.setItem(TOKEN_KEY, token);
+  scheduleTokenRefresh();
+};
 
-export const clearStoredToken = (): void =>
+export const clearStoredToken = (): void => {
   localStorage.removeItem(TOKEN_KEY);
+  window.clearTimeout(refreshTimer);
+};
+
+/** Expiry (ms since epoch) of a JWT, read from its payload; null when it is not a JWT. */
+export function tokenExpiry(token: string | null): number | null {
+  try {
+    const payload = token?.split(".")[1];
+    if (!payload) return null;
+    const json = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(payload.length / 4) * 4, "=")));
+    return typeof json.exp === "number" ? json.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
 
 // ─── Axios instance ───────────────────────────────────────────────────────────
 
@@ -47,7 +63,7 @@ apiClient.interceptors.request.use(
 
 let refreshing: Promise<string | null> | null = null;
 
-const refreshToken = (): Promise<string | null> => {
+export const refreshToken = (): Promise<string | null> => {
   const current = getStoredToken();
   if (!current) return Promise.resolve(null);
   refreshing ??= axios
@@ -62,6 +78,35 @@ const refreshToken = (): Promise<string | null> => {
     .finally(() => { refreshing = null; });
   return refreshing;
 };
+
+// ─── Proactive refresh ───────────────────────────────────────────────────────
+// While a page is open the token is exchanged ~5 min before it expires, so the session never lapses in the middle
+// of the work (the 401 → refresh path above stays as the fallback, e.g. after the computer slept).
+
+const REFRESH_AHEAD_MS = 5 * 60_000;
+let refreshTimer: number | undefined;
+
+export function scheduleTokenRefresh(): void {
+  if (typeof window === "undefined") return;
+  window.clearTimeout(refreshTimer);
+  const expiry = tokenExpiry(getStoredToken());
+  if (!expiry) return;
+  // a little jitter: several open tabs share one token, the first one to refresh wins, the others pick it up
+  const wait = Math.max(expiry - REFRESH_AHEAD_MS - Date.now(), 0) + Math.random() * 15_000;
+  refreshTimer = window.setTimeout(async () => {
+    if (tokenExpiry(getStoredToken()) !== expiry) return scheduleTokenRefresh(); // another tab already refreshed
+    if (await refreshToken()) return; // setStoredToken schedules the next one
+    // refused or offline: try again in a minute while the token is still valid, else leave it to the 401 path
+    if (expiry > Date.now()) refreshTimer = window.setTimeout(scheduleTokenRefresh, 60_000);
+  }, Math.min(wait, 2 ** 31 - 1));
+}
+
+if (typeof window !== "undefined") {
+  scheduleTokenRefresh();
+  // another tab stored a new token / timers of a background tab were throttled
+  window.addEventListener("storage", (e) => { if (e.key === TOKEN_KEY) scheduleTokenRefresh(); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") scheduleTokenRefresh(); });
+}
 
 type RetriableConfig = InternalAxiosRequestConfig & { _authRetried?: boolean };
 
@@ -84,7 +129,7 @@ apiClient.interceptors.response.use(
     }
     if (error.response?.status === 401) {
       clearStoredToken();
-      // Let the AuthContext / ProtectedRoute handle the redirect
+      // Let the AuthContext / ProtectedRoute handle the redirect (after the open pages saved their drafts)
       window.dispatchEvent(new CustomEvent("auth:unauthorized"));
     }
     const backendMessage = error.response?.data?.message;

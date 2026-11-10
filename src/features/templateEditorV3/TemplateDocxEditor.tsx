@@ -30,7 +30,12 @@ export interface TemplateDocxEditorProps {
   saving?: boolean;
   onSave: (fields: FieldSchema[], compiled: Blob) => Promise<void>;
   onDirty?: () => void;
+  /** set by the editor: reads the current document and variables (for the draft kept in the browser) */
+  snapshotRef?: React.RefObject<EditorSnapshot | null>;
 }
+
+/** The document being edited and its variables; null while no Word file is shown yet. */
+export type EditorSnapshot = () => Promise<{ fields: FieldSchema[]; docx: Blob } | null>;
 
 /**
  * What Ctrl + sweeping (selecting text with the mouse while holding Ctrl / ⌘) does: create a variable or add a ☐ option.
@@ -94,7 +99,7 @@ function describeError(e: unknown): string {
 }
 const PX_PER_PT = 96 / 72;
 
-export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirty }: TemplateDocxEditorProps) {
+export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirty, snapshotRef }: TemplateDocxEditorProps) {
   const [docFile, setDocFile] = useState<File | null>(file);
   const [docKey, setDocKey] = useState(0);
   /** the Word file shown in the editor (null: still the empty start-up document) */
@@ -461,6 +466,18 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
       setOpening(false);
     })();
   }, [file, ready, refresh]);
+
+  const fieldsNow = useRef(fields);
+  useEffect(() => { fieldsNow.current = fields; }, [fields]);
+  useEffect(() => {
+    if (!snapshotRef) return;
+    snapshotRef.current = async () => {
+      const a = adapter.current;
+      if (!a || !ready || !shown.current) return null;
+      return { fields: fieldsNow.current, docx: await a.exportDocx() };
+    };
+    return () => { snapshotRef.current = null; };
+  }, [snapshotRef, ready]);
 
   const isFloating = (name: string) => placed.some((p) => p.key === name && p.kind === "scalar" && p.floating);
 

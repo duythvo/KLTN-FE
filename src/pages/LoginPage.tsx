@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { returnPath } from "@/lib/sessionGuard";
 import { LoginForm } from "@/features/auth/components/LoginForm";
 import { useAuth } from "@/context/AuthContext";
 // Real IUH official logos
@@ -22,7 +23,7 @@ function LoginPage() {
 
   useEffect(() => {
     if (!isLoadingUser && isAuthenticated) {
-      navigate("/dashboard", { replace: true });
+      navigate(returnPath() ?? "/dashboard", { replace: true });
     }
   }, [isAuthenticated, isLoadingUser, navigate]);
 

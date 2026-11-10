@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { returnPath } from "@/lib/sessionGuard";
 import { Eye, EyeOff, IdCard, Loader2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,7 +22,8 @@ export function LoginForm() {
     e.preventDefault();
     login(
       { personalId, password },
-      { onSuccess: () => navigate("/dashboard", { replace: true }) }
+      // back to the page an expired session was on, if any
+      { onSuccess: () => navigate(returnPath() ?? "/dashboard", { replace: true }) }
     );
   }
 

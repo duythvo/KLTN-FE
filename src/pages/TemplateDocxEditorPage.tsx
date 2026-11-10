@@ -1,14 +1,17 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileText, X } from "lucide-react";
+import { FileText, History, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { formTemplateApi } from "@/features/formTemplates/api";
 import { markerTemplateApi } from "@/features/formTemplates/markerApi";
 import { TemplateVersionHistory } from "@/features/formTemplates/components/TemplateVersionHistory";
 import { DeleteMarkerTemplate } from "@/features/formTemplates/components/DeleteMarkerTemplate";
-import { TemplateDocxEditor } from "@/features/templateEditorV3/TemplateDocxEditor";
+import { TemplateDocxEditor, type EditorSnapshot } from "@/features/templateEditorV3/TemplateDocxEditor";
+import { draftKey, draftStore, type TemplateDraft } from "@/features/templateEditorV3/draftStore";
+import { useOptionalAuth } from "@/context/AuthContext";
+import { onBeforeSignOut } from "@/lib/sessionGuard";
 import { CreateTemplateDialog } from "@/features/templateEditorV3/CreateTemplateDialog";
 import { innovationRoundApi } from "@/features/innovationRounds/api";
 import type { FieldSchema, MarkerTemplateSaveRequest } from "@/services/formTemplate.types";
@@ -48,6 +51,96 @@ export default function TemplateDocxEditorPage() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+  /** version the editor was opened on (an existing template) */
+  const [versionId, setVersionId] = useState<string | null>(null);
+
+  // ---- draft kept in the browser: unsaved work survives an expired session, a closed tab or a crash
+  const userId = useOptionalAuth()?.user?.id ?? null;
+  const key = draftKey(userId, id);
+  const snapshot = useRef<EditorSnapshot | null>(null);
+  /** a draft found when the page opened, offered for restoring */
+  const [offer, setOffer] = useState<TemplateDraft | null>(null);
+  /** the draft lookup finished (the "Tạo biểu mẫu" dialog waits for it, the offer would be hidden under it) */
+  const [draftChecked, setDraftChecked] = useState(false);
+  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
+  /** bumped by a restore: the editor is remounted on the draft */
+  const [restoreSeq, setRestoreSeq] = useState(0);
+  const latest = useRef({ key, id, versionId, name, round, templateType, audience, original, storedOriginalSha, dirty });
+  useEffect(() => {
+    latest.current = { key, id, versionId, name, round, templateType, audience, original, storedOriginalSha, dirty };
+  });
+
+  const writeDraft = useCallback(async () => {
+    const m = latest.current;
+    if (!m.dirty || !m.original || !snapshot.current) return;
+    const snap = await snapshot.current();
+    if (!snap) return;
+    const savedAt = Date.now();
+    await draftStore.put({
+      key: m.key, savedAt, templateId: m.id ?? null, baseVersionId: m.versionId, name: m.name, innovationRoundId: m.round,
+      templateType: m.templateType, targetAudience: m.audience, fields: snap.fields, compiled: snap.docx,
+      original: m.original, originalName: m.original.name, originalSha256: m.storedOriginalSha,
+    });
+    setDraftSavedAt(savedAt);
+  }, []);
+
+  // Exporting the document blocks the page for ~0.5–1.5 s: done during a pause (10 s without a change), at the
+  // latest every minute while editing goes on, in an idle moment of the browser.
+  const draftTimer = useRef<number | undefined>(undefined);
+  const pendingSince = useRef(0);
+  const scheduleDraft = useCallback(() => {
+    pendingSince.current ||= Date.now();
+    window.clearTimeout(draftTimer.current);
+    const wait = Math.max(0, Math.min(10_000, pendingSince.current + 60_000 - Date.now()));
+    draftTimer.current = window.setTimeout(() => {
+      const write = () => {
+        pendingSince.current = 0;
+        writeDraft().catch((e) => console.warn("draft", e));
+      };
+      if ("requestIdleCallback" in window) window.requestIdleCallback(write, { timeout: 2_000 });
+      else write();
+    }, wait);
+  }, [writeDraft]);
+  useEffect(() => () => window.clearTimeout(draftTimer.current), []);
+  useEffect(() => { if (dirty) scheduleDraft(); }, [dirty, name, round, templateType, audience, scheduleDraft]);
+
+  // the session expired: write the draft now, before the redirect to the login page
+  useEffect(() => onBeforeSignOut(async () => {
+    window.clearTimeout(draftTimer.current);
+    await writeDraft().catch((e) => console.warn("draft", e));
+  }), [writeDraft]);
+
+  // a draft left by an earlier visit (expired session, closed tab…)
+  useEffect(() => {
+    if (loading) return;
+    let canceled = false;
+    draftStore.get(key)
+      .then((d) => { if (!canceled && d && !latest.current.dirty) setOffer(d); })
+      .catch((e) => console.warn("draft", e))
+      .finally(() => { if (!canceled) setDraftChecked(true); });
+    return () => { canceled = true; };
+  }, [key, loading]);
+
+  const restoreDraft = (d: TemplateDraft) => {
+    const mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    setOriginal(new File([d.original], d.originalName, { type: mime }));
+    setWorking(new File([d.compiled], d.originalName, { type: mime, lastModified: d.savedAt }));
+    setStoredOriginalSha(d.originalSha256);
+    setFields(d.fields);
+    setName(d.name);
+    setRound(d.innovationRoundId);
+    setTemplateType(d.templateType);
+    setAudience(d.targetAudience);
+    setDirty(true);
+    setDraftSavedAt(d.savedAt);
+    setRestoreSeq((n) => n + 1);
+    setOffer(null);
+    toast.success("Đã khôi phục bản nháp. Bấm \"Lưu mẫu\" để lưu lên hệ thống.");
+  };
+  const discardDraft = () => {
+    setOffer(null);
+    draftStore.remove(key).catch((e) => console.warn("draft", e));
+  };
 
   useEffect(() => {
     if (!id) return;
@@ -66,6 +159,7 @@ export default function TemplateDocxEditorPage() {
       setAudience(detail.targetAudience || AUDIENCES[0]);
       setOriginal(new File([orig.data], detail.originalFileName || "template.docx"));
       setStoredOriginalSha(version.originalSha256 ?? null);
+      setVersionId(version.id);
       setWorking(new File([compiled.data], detail.originalFileName || "template.docx"));
       setFields(version.fieldsV2Json ?? []);
     })()
@@ -117,7 +211,10 @@ export default function TemplateDocxEditorPage() {
       const response = id ? await addVersion() : await markerTemplateApi.create(metadata, original, compiled);
       // every cached list/detail is stale, but nothing is refetched now (pages refetch when shown)
       await cache.invalidateQueries({ refetchType: "none" });
+      window.clearTimeout(draftTimer.current);
+      latest.current.dirty = false;
       setDirty(false);
+      await draftStore.remove(key).catch((e) => console.warn("draft", e));
       toast.success("Đã lưu biểu mẫu.");
       rememberSavedTemplate(response.data.result.id);
       // Back to the page the editor was opened from (workspace list, "Cấu hình biểu mẫu" tab…); it reloads its list.
@@ -150,6 +247,11 @@ export default function TemplateDocxEditorPage() {
             {AUDIENCES.map((a) => <option key={a}>{a}</option>)}
           </select>
           {dirty && <span className="rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs text-amber-800">Chưa lưu</span>}
+          {dirty && draftSavedAt && (
+            <span className="text-xs text-slate-500" data-draft-saved title="Bản nháp được giữ trong trình duyệt này đến khi lưu mẫu">
+              Đã lưu nháp {new Date(draftSavedAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}
+            </span>
+          )}
           <div className="ml-auto flex gap-2">
             {id && <DeleteMarkerTemplate id={id} name={name} disabled={saving} onDeleted={() => navigate(listPath)} />}
             {id && <Button size="sm" variant="outline" onClick={() => navigate(inWorkspace ? v3Routes.fill(id) : `/templates/${id}/test-form`)}>Điền thử</Button>}
@@ -161,7 +263,22 @@ export default function TemplateDocxEditorPage() {
       {loading && <p role="status" className="text-sm text-slate-600">Đang mở template…</p>}
       {error && <p role="alert" className="rounded border border-red-300 bg-white p-3 text-red-700">{error}</p>}
 
-      {creating && (
+      {offer && (
+        <div role="alert" data-draft-offer className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <History className="size-5 shrink-0" />
+          <div className="min-w-[240px] flex-1">
+            <p className="font-semibold">Có bản nháp chưa lưu{offer.name ? ` "${offer.name}"` : ""} lúc {new Date(offer.savedAt).toLocaleString("vi-VN")}</p>
+            <p className="text-amber-800">
+              {offer.fields.length} biến. Bản nháp được giữ tự động trong trình duyệt (ví dụ khi phiên đăng nhập hết hạn).
+              {versionId && offer.baseVersionId && offer.baseVersionId !== versionId && " Lưu ý: biểu mẫu đã có phiên bản mới hơn từ sau khi bản nháp được tạo."}
+            </p>
+          </div>
+          <Button size="sm" onClick={() => restoreDraft(offer)}>Khôi phục bản nháp</Button>
+          <Button size="sm" variant="outline" onClick={discardDraft}>Bỏ bản nháp</Button>
+        </div>
+      )}
+
+      {creating && draftChecked && !offer && (
         <CreateTemplateDialog
           initial={{ name: state.name, innovationRoundId: round, templateType: state.templateType, targetAudience: state.targetAudience }}
           rounds={rounds.data ?? []}
@@ -179,12 +296,13 @@ export default function TemplateDocxEditorPage() {
       {(working || creating) && !loading && !error && (
         <TemplateDocxEditor
           // a new template keeps the editor it started behind the dialog; an opened one is mounted with its file
-          key={id && working ? `${working.name}.${working.size}.${working.lastModified}` : "editor"}
+          key={`${id && working ? `${working.name}.${working.size}.${working.lastModified}` : "editor"}#${restoreSeq}`}
           file={working}
           initialFields={fields}
           saving={saving}
           onSave={save}
-          onDirty={() => setDirty(true)}
+          onDirty={() => { setDirty(true); scheduleDraft(); }}
+          snapshotRef={snapshot}
         />
       )}
 

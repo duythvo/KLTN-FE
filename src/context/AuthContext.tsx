@@ -6,8 +6,9 @@ import {
   useCallback,
   type ReactNode,
 } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { apiClient, getStoredToken, setStoredToken, clearStoredToken } from "@/lib/axios";
+import { clearReturnPath, rememberReturnPath, returnPath, runBeforeSignOut } from "@/lib/sessionGuard";
 import type { AuthenticationRequest, AuthenticationResponse } from "@/services/auth.types";
 import type { UserResponse } from "@/services/user.types";
 import type { ApiResponse } from "@/services/auth.types";
@@ -32,6 +33,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [token, setToken] = useState<string | null>(getStoredToken);
   const [user, setUser] = useState<UserResponse | null>(null);
   const [isLoadingUser, setIsLoadingUser] = useState<boolean>(!!getStoredToken());
@@ -60,16 +62,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [refreshUser]);
 
-  // Listen for 401 events fired by the Axios interceptor
+  // Listen for 401 events fired by the Axios interceptor (the token expired and could not be refreshed):
+  // open pages save their unsaved work first, and the login page will come back to this page
   useEffect(() => {
-    const handle = () => {
+    let signingOut = false;
+    const handle = async () => {
+      if (signingOut) return;
+      signingOut = true;
+      rememberReturnPath(window.location.pathname + window.location.search);
+      await runBeforeSignOut();
+      signingOut = false;
       setToken(null);
       setUser(null);
       navigate("/login", { replace: true });
     };
-    window.addEventListener("auth:unauthorized", handle);
-    return () => window.removeEventListener("auth:unauthorized", handle);
+    const listener = () => void handle();
+    window.addEventListener("auth:unauthorized", listener);
+    return () => window.removeEventListener("auth:unauthorized", listener);
   }, [navigate]);
+
+  // back on the page the expired session was on: done
+  useEffect(() => {
+    if (returnPath() === location.pathname + location.search) clearReturnPath();
+  }, [location.pathname, location.search]);
 
   const login = useCallback(
     async (credentials: AuthenticationRequest) => {
@@ -102,6 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
     clearStoredToken();
+    clearReturnPath();
     setToken(null);
     setUser(null);
     navigate("/login", { replace: true });
