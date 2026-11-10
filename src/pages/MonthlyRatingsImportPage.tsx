@@ -184,6 +184,20 @@ export default function MonthlyRatingsImportPage() {
                 </>
               )}
             </Button>
+
+            <div className="pt-2 border-t border-slate-100">
+              <a
+                href="/templates/danh_gia_thang_chuan.xlsx"
+                download="danh_gia_thang_chuan.xlsx"
+                className="inline-flex items-center justify-center gap-1.5 w-full text-xs font-semibold text-[#21409A] bg-blue-50/80 hover:bg-blue-100/80 border border-blue-200 rounded-lg p-2.5 transition-colors text-center"
+              >
+                <FileSpreadsheet className="h-4 w-4 shrink-0 text-[#21409A]" />
+                <span>Tải file mẫu chuẩn (Test trần 15% & Điểm C/D/Kỷ luật)</span>
+              </a>
+              <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed text-center">
+                Đã cấu hình đủ 18 cán bộ viên chức: 13 LĐTT Khoa CNTT (trần 1 CSTĐCS), 1 dính C, 1 dính D, 1 kỷ luật, 1 thai sản.
+              </p>
+            </div>
           </CardContent>
         </Card>
 
