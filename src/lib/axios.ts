@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios, { type InternalAxiosRequestConfig } from "axios";
 
 const TOKEN_KEY = "kltn_token";
 
@@ -39,11 +39,49 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+// ─── Token refresh ────────────────────────────────────────────────────────────
+// The access token lives 1 h (jwt.valid-duration) but can be exchanged for a new one for 10 h after it was issued
+// (jwt.refreshable-duration). A 401 first tries that exchange and replays the request once, so a long session (e.g.
+// an hour spent in the template editor) is not thrown out to the login page, losing the unsaved work, on its next
+// request. Concurrent 401s share one exchange: the server blacklists the old token as soon as it is refreshed.
+
+let refreshing: Promise<string | null> | null = null;
+
+const refreshToken = (): Promise<string | null> => {
+  const current = getStoredToken();
+  if (!current) return Promise.resolve(null);
+  refreshing ??= axios
+    // plain axios: no expired Authorization header (the resource server would reject it) and no interceptor loop
+    .post<{ result?: { token?: string } }>(`${apiClient.defaults.baseURL}/auth/refresh`, { token: current }, { timeout: 15_000 })
+    .then((res) => {
+      const token = res.data?.result?.token ?? null;
+      if (token) setStoredToken(token);
+      return token;
+    })
+    .catch(() => null)
+    .finally(() => { refreshing = null; });
+  return refreshing;
+};
+
+type RetriableConfig = InternalAxiosRequestConfig & { _authRetried?: boolean };
+
 // ─── Response interceptor — handle 401 & propagate friendly error messages ────
 
 apiClient.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
+    const config = error.config as RetriableConfig | undefined;
+    if (error.response?.status === 401 && config && !config._authRetried && !String(config.url ?? "").startsWith("/auth/")) {
+      config._authRetried = true;
+      // another request may already have refreshed the token while this one was in flight
+      const sent = String(config.headers?.Authorization ?? "").replace(/^Bearer /, "");
+      const stored = getStoredToken();
+      const token = stored && stored !== sent ? stored : await refreshToken();
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+        return apiClient.request(config);
+      }
+    }
     if (error.response?.status === 401) {
       clearStoredToken();
       // Let the AuthContext / ProtectedRoute handle the redirect
