@@ -9,7 +9,6 @@ import {
   Layers,
   Award,
   Download,
-  Eye,
   Plus,
   Trash2,
   Clock,
@@ -45,6 +44,7 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import type { InnovationCoInnovationRequest, InnovationCreateRequest } from "@/services/innovation.types";
 import { useAllDepartments } from "@/features/departments/hooks/useDepartments";
+import { InnovationDocuments } from "./InnovationDocuments";
 
 const DEFAULT_DEPARTMENTS = [
   "Khoa Công nghệ thông tin",
@@ -291,10 +291,6 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
   const handleDownloadPdf = (fileName: string) => {
     toast.success(`Đang xuất tệp PDF: ${fileName}`);
     window.print();
-  };
-
-  const handlePreviewWeb = (fileName: string) => {
-    setPreviewDocState({ open: true, fileName });
   };
 
   return (
@@ -952,75 +948,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
 
         {/* ── THẺ 3: TÀI LIỆU (TẢI WORD, PDF, XEM TRỰC TIẾP TRÊN WEB) ──────── */}
         <TabsContent value="documents" className="space-y-4 mt-0">
-          <Card className="border border-slate-200 bg-white shadow-xs">
-            <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
-              <div>
-                <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-[#21409A]" />
-                  Tài liệu biểu mẫu đã tạo & lưu trữ ({generatedDocs.length} tệp)
-                </CardTitle>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Tải về máy định dạng Word (.docx) hoặc PDF, hoặc xem trực tiếp trên nền web
-                </p>
-              </div>
-            </CardHeader>
-
-            <CardContent className="p-4 divide-y divide-slate-100">
-              {generatedDocs.map((doc) => (
-                <div
-                  key={doc.id}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-4 first:pt-0 last:pb-0"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#21409A]">
-                      <FileText className="h-6 w-6" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900">{doc.name}</p>
-                      <p className="text-xs text-slate-400 mt-0.5">
-                        Kích thước: {doc.size} • Cập nhật: {format(new Date(doc.updatedAt), "dd/MM/yyyy HH:mm")}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    {/* Xem trực tiếp Web */}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handlePreviewWeb(doc.name)}
-                      className="h-8 text-xs gap-1 border-slate-300 text-slate-700 hover:bg-slate-50"
-                    >
-                      <Eye className="h-3.5 w-3.5 text-[#21409A]" />
-                      Xem trên Web
-                    </Button>
-
-                    {/* Tải Word (.docx) */}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleDownloadWord(doc.name)}
-                      className="h-8 text-xs gap-1 border-blue-200 text-[#21409A] hover:bg-blue-50"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      Tải Word (.docx)
-                    </Button>
-
-                    {/* Tải PDF */}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleDownloadPdf(doc.pdfName)}
-                      className="h-8 text-xs gap-1 border-emerald-200 text-emerald-700 hover:bg-emerald-50"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      Tải PDF
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
+          {id && <InnovationDocuments innovationId={id} editable={existingInnovation?.status === "DRAFT" || existingInnovation?.status === "SUBMITTED"} />}
         </TabsContent>
 
         {/* ── THẺ 4: NHẬN XÉT ĐÁNH GIÁ CỦA HỘI ĐỒNG ───────────────────────── */}

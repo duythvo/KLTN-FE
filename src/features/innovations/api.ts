@@ -8,6 +8,15 @@ import type {
 import type { ApiResponse } from "@/services/auth.types";
 import type { InnovationRoundResponse } from "@/services/innovationRound.types";
 
+/** A file generated for an innovation from its round's templates (Mẫu 1, Mẫu 2…). */
+export interface InnovationDocument {
+  id: string;
+  fileName: string;
+  templateId: string | null;
+  templateType: string | null;
+  createdAt: string;
+}
+
 export const innovationApi = {
   /** GET /api/innovations — paginated, filtered list (my innovations) */
   getMyInnovations: (params?: {
@@ -62,6 +71,17 @@ export const innovationApi = {
   /** GET /api/innovations/check-active-round */
   checkActiveRound: () =>
     apiClient.get<ApiResponse<InnovationRoundResponse>>("/api/innovations/check-active-round"),
+
+  /** GET /api/documents/innovation/{id} — the Mẫu 1 / Mẫu 2 files of an innovation */
+  documents: (id: string) =>
+    apiClient.get<ApiResponse<InnovationDocument[]>>(`/api/documents/innovation/${id}`),
+
+  /** POST /api/documents/generate — fills one template for the innovation (replaces its previous file) */
+  generateDocument: (body: { innovationId: string; formTemplateId: string; templateVersionId: string; formData: Record<string, unknown> }) =>
+    apiClient.post<ApiResponse<string>>("/api/documents/generate", body),
+
+  downloadDocument: (documentId: string, format: "docx" | "pdf") =>
+    apiClient.get<Blob>(`/api/documents/${documentId}/download`, { params: { format }, responseType: "blob" }),
 
   /** DELETE /api/innovations/{innovationId} */
   delete: (id: string) =>
