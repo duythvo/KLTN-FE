@@ -737,7 +737,7 @@ export function Sidebar({
               isMatch: (p: string) => p === "/unit/staff-evaluations" || p === "/unit/dossier" || p === "/unit/dossiers",
             },
             {
-              label: "Bỏ phiếu cuộc họp đơn vị",
+              label: "Phòng bỏ phiếu cuộc họp đơn vị",
               to: "/unit/voting-room",
               icon: Vote,
               isMatch: (p: string) => p === "/unit/voting-room",

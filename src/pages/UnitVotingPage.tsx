@@ -430,16 +430,16 @@ export default function UnitVotingPage() {
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto p-4 md:p-6">
-      {/* Quay lại Bước 3 */}
+      {/* Quay lại Hồ sơ đơn vị */}
       <div className="flex items-center justify-between">
         <Button
           size="sm"
           variant="ghost"
-          onClick={() => navigate("/unit/quality-evaluation?tab=voting")}
+          onClick={() => navigate("/unit/quality-evaluation?tab=meeting_individual")}
           className="text-xs text-slate-600 hover:text-slate-900 flex items-center gap-1 font-semibold pl-0 hover:bg-transparent"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>← Quay lại Bước 3: Bỏ Phiếu Cuộc Họp (Hồ Sơ Đơn Vị)</span>
+          <span>← Quay lại Đánh Giá & Bình Xét Đơn Vị</span>
         </Button>
       </div>
 
@@ -447,12 +447,12 @@ export default function UnitVotingPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-blue-100 text-blue-700 rounded-xl">
+            <div className="p-2 bg-purple-100 text-purple-700 rounded-xl">
               <Vote className="h-6 w-6" />
             </div>
             <div>
               <h1 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900">
-                Bỏ Phiếu Biểu Quyết Cuộc Họp Đơn Vị (Khoa / Phòng Ban)
+                Phòng Bỏ Phiếu Kín Cuộc Họp Đơn Vị
               </h1>
               <p className="text-xs md:text-sm text-slate-500 mt-0.5">
                 Bỏ phiếu kín bình xét danh hiệu Chiến sĩ thi đua cơ sở (CSTĐCS) có thời hạn và thống kê cử tri trực tuyến
