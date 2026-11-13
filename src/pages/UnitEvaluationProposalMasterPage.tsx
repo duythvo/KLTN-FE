@@ -1494,20 +1494,41 @@ export default function UnitEvaluationProposalMasterPage() {
       const signDay = String(now.getDate()).padStart(2, "0");
       const signMonth = String(now.getMonth() + 1).padStart(2, "0");
       const signYear = String(now.getFullYear());
+      const deptName = currentDept?.departmentName || "Khoa";
+      const year = selectedPeriod?.academicYear || "2026 - 2027";
 
       const dataToMerge: Record<string, unknown> = {
-        departmentName: currentDept?.departmentName || "Khoa Công nghệ Thông tin",
-        academicYear: selectedPeriod?.academicYear || "2026 - 2027",
+        departmentName: deptName.toUpperCase(),
+        academicYear: year,
         meetingDate: meetingDate || `${signDay}/${signMonth}/${signYear}`,
+        meetingDateStr: meetingDate || `${signDay}/${signMonth}/${signYear}`,
+        meetingTimeStr: meetingTime || "08:30",
         meetingLocation: meetingLocation || "Văn phòng Khoa",
-        meetingChairman: meetingChairman || "Trưởng Đơn vị",
-        meetingSecretary: meetingSecretary || "Thư ký Đơn vị",
+        meetingChairman: meetingChairman || chairmanFullName || "Trưởng Đơn Vị",
+        meetingSecretary: meetingSecretary || secretaryFullName || "Thư Ký",
+        attendeeCount: attendeeCount || 0,
+        absentWithReasonCount: absentWithReasonCount || 0,
+        absentWithoutReasonCount: absentWithoutReasonCount || 0,
+        totalStaffCount: totalStaffCount || 0,
         unitTitleProposed:
           unitTitleProposed === "TITLE_LDXS_TT"
             ? "Tập thể Lao động Xuất sắc"
             : "Tập thể Lao động Tiên tiến",
-        ldttCount: totalEligibleLdtt,
-        cstdcsCount: cstdcsNominatedCount,
+        unitRating: formatRating(proposedRating),
+        ldttCount: totalEligibleLdtt || 0,
+        cstdcsCount: cstdcsNominatedCount || 0,
+        nominations: nominations.map((n, idx) => ({
+          stt: idx + 1,
+          fullName: n.userFullName,
+          personalId: n.personalId || "VC",
+          unitRating: formatRating(n.unitRating),
+          awardTitle: formatAwardTitle(n.awardTitle),
+          voteCount: n.voteCount ?? 0,
+          voteTotal: n.voteTotal ?? (attendeeCount || 10),
+          votePercentage: n.votePercentage ?? 100,
+          isQualified: (n.votePercentage ?? 100) >= 70 ? "Đạt" : "Không đạt",
+        })),
+        deanFullName: meetingChairman || chairmanFullName || user?.fullName || "Trưởng Đơn Vị",
         signDay,
         signMonth,
         signYear,
@@ -1516,7 +1537,7 @@ export default function UnitEvaluationProposalMasterPage() {
       await exportDocxWithData(
         "/templates/2 Bien ban hop thi dua don vi_template.docx",
         dataToMerge,
-        `02_BienBanHopThiDua_${currentDept?.departmentName || "DonVi"}.docx`
+        `02_BienBanHopThiDua_${deptName.replace(/\s+/g, "_")}.docx`
       );
       toast.success("Xuất Biên bản họp bình xét thi đua số 02 thành công!");
     } catch (err: unknown) {
@@ -1867,7 +1888,7 @@ export default function UnitEvaluationProposalMasterPage() {
     handleDownloadMauPhieuBinhXet();
     setTimeout(() => handleExportMauBienBanHop(), 600);
     setTimeout(() => handleExportMau04Excel(), 1200);
-    setTimeout(() => handleExportMauBienBanDanhGiaDonVi(), 1800);
+    setTimeout(() => handleExportBienBanThiDuaDonVi(), 1800);
     setTimeout(() => handleExportPhieuDanhGiaDonVi(), 2400);
     toast.success("Đã hoàn tất gửi lệnh tải các file tài liệu phục vụ cuộc họp!");
   };
@@ -3248,129 +3269,50 @@ export default function UnitEvaluationProposalMasterPage() {
             </CardContent>
           </Card>
 
-          {/* Mẫu 06: Báo cáo kết quả công tác của đơn vị */}
-          <Card>
-            <CardHeader className="pb-3 border-b flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-              <div>
-                <CardTitle className="text-base flex items-center gap-2">
-                  <FileText className="h-5 w-5 text-primary" />
-                  Báo Cáo Kết Quả Công Tác Của Đơn Vị (Mẫu số 06)
-                </CardTitle>
-                <CardDescription>
-                  Báo cáo chính thức tổng kết công tác năm học theo biểu mẫu ban hành của Nhà trường
-                </CardDescription>
+          {/* Kết Quả Đánh Giá Xếp Loại & Biểu Quyết Tập Thể Đơn Vị */}
+          <Card className="border-indigo-100 shadow-2xs">
+            <CardHeader className="pb-3 border-b bg-gradient-to-r from-blue-50/60 to-indigo-50/40">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-base flex items-center gap-2 text-indigo-950 font-bold">
+                    <Award className="h-5 w-5 text-indigo-700" />
+                    Đánh Giá Xếp Loại Chất Lượng Đơn Vị & Tỷ Lệ Biểu Quyết
+                  </CardTitle>
+                  <CardDescription className="text-xs text-slate-500">
+                    Kết quả tự đánh giá và tỷ lệ biểu quyết tán thành của tập thể đơn vị (Đồng bộ vào Biên bản họp số 02)
+                  </CardDescription>
+                </div>
+                <Badge variant="outline" className="border-indigo-300 text-indigo-800 text-xs font-semibold self-start sm:self-auto">
+                  Tổng điểm Mẫu 07: {mau07TotalScore}/100
+                </Badge>
               </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={handleExportMauBaoCaoCongTac}
-                className="h-8 text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200 self-start sm:self-auto"
-              >
-                <Download className="h-3.5 w-3.5 mr-1 text-indigo-600" />
-                Xuất Mẫu 06 (Word)
-              </Button>
             </CardHeader>
-            <CardContent className="space-y-4 pt-5 text-xs">
-              <div className="space-y-1.5">
-                <Label className="font-semibold text-slate-800">
-                  I.1. Việc chấp hành chủ trương, đường lối của Đảng, pháp luật của Nhà nước, nội quy, quy chế làm việc:
-                </Label>
-                <Textarea
-                  rows={2}
-                  value={reportKetQua1}
-                  onChange={(e) => setReportKetQua1(e.target.value)}
-                  disabled={isReadOnly}
-                  className="bg-white"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="font-semibold text-slate-800">
-                  I.2. Kết quả thực hiện nhiệm vụ công tác năm học (Đào tạo, NCKH, hợp tác quốc tế...):
-                </Label>
-                <Textarea
-                  rows={3}
-                  value={reportKetQua2}
-                  onChange={(e) => setReportKetQua2(e.target.value)}
-                  disabled={isReadOnly}
-                  className="bg-white"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <Label className="font-semibold text-slate-800">
-                    I.3. Đóng góp vào công việc chung, tác động ngành:
-                  </Label>
-                  <Textarea
-                    rows={2}
-                    value={reportKetQua3}
-                    onChange={(e) => setReportKetQua3(e.target.value)}
-                    disabled={isReadOnly}
-                    className="bg-white"
-                  />
+            <CardContent className="space-y-5 pt-5 text-xs">
+              {/* Thông báo kế thừa cuộc họp từ Bước 1 */}
+              <div className="p-3.5 bg-indigo-50/80 border border-indigo-200 rounded-lg text-indigo-950 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Users className="w-4 h-4 text-indigo-700 shrink-0" />
+                  <span>
+                    Phiên họp đơn vị: <strong>Chủ trì: {meetingChairman || "Trưởng ĐV"}</strong> | <strong>Thư ký: {meetingSecretary || "Thư ký"}</strong> | Có mặt: <strong>{attendeeCount || totalStaffCount || 0}/{totalStaffCount || 0}</strong> cán bộ.
+                  </span>
                 </div>
-                <div className="space-y-1.5">
-                  <Label className="font-semibold text-slate-800">
-                    I.4. Tỷ lệ các mức độ đánh giá của bộ môn/tổ trực thuộc:
-                  </Label>
-                  <Textarea
-                    rows={2}
-                    value={reportKetQua4}
-                    onChange={(e) => setReportKetQua4(e.target.value)}
-                    disabled={isReadOnly}
-                    className="bg-white"
-                  />
-                </div>
+                <span className="text-[11px] text-indigo-700 italic shrink-0">
+                  ✓ Tự động kế thừa từ Bước 1 & đồng bộ vào Biên bản họp Mẫu 02
+                </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <Label className="font-semibold text-slate-800">
-                    II.1. Tồn tại, hạn chế:
+              {/* Mức đề xuất xếp loại */}
+              <div className="p-4 bg-slate-50 border rounded-lg space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <Label className="font-bold text-slate-900 block text-xs">
+                    Mức đề xuất xếp loại chất lượng của Đơn vị:
                   </Label>
-                  <Textarea
-                    rows={2}
-                    value={reportTonTai}
-                    onChange={(e) => setReportTonTai(e.target.value)}
-                    disabled={isReadOnly}
-                    className="bg-white"
-                  />
+                  <span className="text-[11px] text-muted-foreground">
+                    Gợi ý: {mau07TotalScore >= 90 ? "Đủ điều kiện Hoàn thành xuất sắc" : mau07TotalScore >= 70 ? "Hoàn thành tốt nhiệm vụ" : "Hoàn thành nhiệm vụ"}
+                  </span>
                 </div>
-                <div className="space-y-1.5">
-                  <Label className="font-semibold text-slate-800">
-                    II.2. Nguyên nhân của tồn tại, hạn chế:
-                  </Label>
-                  <Textarea
-                    rows={2}
-                    value={reportNguyenNhan}
-                    onChange={(e) => setReportNguyenNhan(e.target.value)}
-                    disabled={isReadOnly}
-                    className="bg-white"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="font-semibold text-slate-800">
-                  III. Phương hướng, nhiệm vụ công tác năm học tiếp theo:
-                </Label>
-                <Textarea
-                  rows={2}
-                  value={reportPhuongHuong}
-                  onChange={(e) => setReportPhuongHuong(e.target.value)}
-                  disabled={isReadOnly}
-                  className="bg-white"
-                />
-              </div>
-
-              {/* IV. Đề xuất mức xếp loại */}
-              <div className="p-4 bg-slate-50 border rounded-lg space-y-2 mt-2">
-                <Label className="font-bold text-slate-900 block text-xs">
-                  IV. Đề xuất mức xếp loại chất lượng của Đơn vị:
-                </Label>
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-                  <label className="flex items-center gap-2 p-2.5 bg-white border rounded cursor-pointer">
+                  <label className="flex items-center gap-2 p-2.5 bg-white border rounded cursor-pointer hover:border-emerald-300 transition-colors">
                     <input
                       type="radio"
                       name="proposedRating"
@@ -3381,7 +3323,7 @@ export default function UnitEvaluationProposalMasterPage() {
                     />
                     <span className="font-semibold text-xs text-emerald-800">Hoàn thành xuất sắc</span>
                   </label>
-                  <label className="flex items-center gap-2 p-2.5 bg-white border rounded cursor-pointer">
+                  <label className="flex items-center gap-2 p-2.5 bg-white border rounded cursor-pointer hover:border-blue-300 transition-colors">
                     <input
                       type="radio"
                       name="proposedRating"
@@ -3392,7 +3334,7 @@ export default function UnitEvaluationProposalMasterPage() {
                     />
                     <span className="font-semibold text-xs text-blue-800">Hoàn thành tốt</span>
                   </label>
-                  <label className="flex items-center gap-2 p-2.5 bg-white border rounded cursor-pointer">
+                  <label className="flex items-center gap-2 p-2.5 bg-white border rounded cursor-pointer hover:border-amber-300 transition-colors">
                     <input
                       type="radio"
                       name="proposedRating"
@@ -3403,7 +3345,7 @@ export default function UnitEvaluationProposalMasterPage() {
                     />
                     <span className="font-semibold text-xs text-amber-800">Hoàn thành nhiệm vụ</span>
                   </label>
-                  <label className="flex items-center gap-2 p-2.5 bg-white border rounded cursor-pointer">
+                  <label className="flex items-center gap-2 p-2.5 bg-white border rounded cursor-pointer hover:border-red-300 transition-colors">
                     <input
                       type="radio"
                       name="proposedRating"
@@ -3416,135 +3358,29 @@ export default function UnitEvaluationProposalMasterPage() {
                   </label>
                 </div>
               </div>
-            </CardContent>
-          </Card>
 
-          {/* Thông Tin Cuộc Họp & Biên Bản Họp Đơn Vị (Mẫu số 08) */}
-          <Card>
-            <CardHeader className="pb-3 border-b flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-              <div>
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Users className="h-5 w-5 text-primary" />
-                  Thông Tin Cuộc Họp Toàn Thể Đơn Vị (Biên Bản Mẫu Số 08)
-                </CardTitle>
-                <CardDescription>
-                  Thông tin phiên họp trực tiếp đánh giá xếp loại đơn vị, thành phần tham dự và kết quả biểu quyết
-                </CardDescription>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={handleExportMauBienBanDanhGiaDonVi}
-                  className="h-8 text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200"
-                >
-                  <Download className="h-3.5 w-3.5 mr-1 text-blue-600" />
-                  Xuất BB Mẫu 08 (Word)
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-6 pt-5">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Ngày tổ chức cuộc họp (*):</Label>
-                  <Input
-                    type="date"
-                    value={meetingDate}
-                    onChange={(e) => setMeetingDate(e.target.value)}
-                    disabled={isReadOnly}
-                    className="bg-white"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Địa điểm cuộc họp:</Label>
-                  <Input
-                    value={meetingLocation}
-                    onChange={(e) => setMeetingLocation(e.target.value)}
-                    disabled={isReadOnly}
-                    placeholder="Văn phòng Khoa CNTT"
-                    className="bg-white"
-                  />
-                </div>
-              </div>
-
-              {/* Thành phần tham dự */}
-              <div className="p-4 bg-muted/20 border rounded-lg space-y-4">
-                <div className="font-semibold text-xs text-slate-800">Thành phần tham dự cuộc họp:</div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">Tổng số cán bộ được triệu tập:</Label>
-                    <Input
-                      type="number"
-                      value={totalStaffCount === 0 ? "" : totalStaffCount}
-                      onChange={(e) => setTotalStaffCount(e.target.value === "" ? 0 : Number(e.target.value))}
-                      placeholder="0"
-                      disabled={isReadOnly}
-                      className="bg-white font-bold"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">Số người có mặt thực tế:</Label>
-                    <Input
-                      type="number"
-                      value={attendeeCount === 0 ? "" : attendeeCount}
-                      onChange={(e) => setAttendeeCount(e.target.value === "" ? 0 : Number(e.target.value))}
-                      placeholder="0"
-                      disabled={isReadOnly}
-                      className="bg-white font-bold text-emerald-700"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">Số người vắng mặt:</Label>
-                    <Input
-                      type="number"
-                      value={absentCount === 0 ? "" : absentCount}
-                      onChange={(e) => setAbsentCount(e.target.value === "" ? 0 : Number(e.target.value))}
-                      placeholder="0"
-                      disabled={isReadOnly}
-                      className="bg-white font-bold text-slate-600"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">Chủ trì cuộc họp (Đ/c, Chức vụ):</Label>
-                    <Input
-                      value={meetingChairman}
-                      onChange={(e) => setMeetingChairman(e.target.value)}
-                      disabled={isReadOnly}
-                      className="bg-white"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">Thư ký cuộc họp (Đ/c, Chức vụ):</Label>
-                    <Input
-                      value={meetingSecretary}
-                      onChange={(e) => setMeetingSecretary(e.target.value)}
-                      disabled={isReadOnly}
-                      className="bg-white"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Tỉ lệ biểu quyết xếp loại chất lượng Khoa */}
-              <div className="p-4 bg-slate-50 border rounded-lg space-y-3">
-                <div className="flex items-center justify-between">
-                  <Label className="text-xs font-semibold text-slate-800">
+              {/* Tỷ lệ biểu quyết tán thành */}
+              <div className="p-4 bg-slate-50 border rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <Label className="text-xs font-semibold text-slate-800 block">
                     Tỷ lệ biểu quyết tán thành mức xếp loại chất lượng của Đơn vị (%):
                   </Label>
+                  <p className="text-[11px] text-slate-500">
+                    Tỷ lệ CB-GV dự họp nhất trí với mức đề xuất xếp loại của Khoa
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={voteRatioQuality}
+                    onChange={(e) => setVoteRatioQuality(Number(e.target.value))}
+                    disabled={isReadOnly}
+                    className="bg-white w-24 text-center font-bold text-sm h-8"
+                  />
                   <span className="font-extrabold text-blue-700 text-sm">{voteRatioQuality}%</span>
                 </div>
-                <Input
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={voteRatioQuality}
-                  onChange={(e) => setVoteRatioQuality(Number(e.target.value))}
-                  disabled={isReadOnly}
-                  className="bg-white w-32"
-                />
               </div>
             </CardContent>
           </Card>
@@ -3784,7 +3620,7 @@ export default function UnitEvaluationProposalMasterPage() {
                   <div className="space-y-3 p-4 bg-slate-50 border rounded-lg">
                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
                       <Award className="h-4 w-4 text-amber-600" />
-                      II. Thành Tích Đạt Được Trong Năm Học (Tự động kế thừa từ Mẫu 06)
+                      II. Thành Tích Đạt Được Trong Năm Học Của Đơn Vị
                     </h4>
                     <div className="space-y-3">
                       <div>
