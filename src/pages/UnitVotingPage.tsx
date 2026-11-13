@@ -17,6 +17,7 @@ import {
   RefreshCw,
   QrCode,
   ArrowLeft,
+  Smartphone,
 } from "lucide-react";
 import { VotingQrDialog } from "@/components/evaluation/VotingQrDialog";
 import { evaluationApi } from "@/features/evaluation/api";

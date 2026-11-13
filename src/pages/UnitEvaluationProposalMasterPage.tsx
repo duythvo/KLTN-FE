@@ -48,6 +48,7 @@ import {
   generateMau03TongHopKhenThuongExcelBuffer,
 } from "@/lib/excelExportHelper";
 import { evaluationApi } from "@/features/evaluation/api";
+import { isAdmin } from "@/lib/roleUtils";
 import { departmentApi } from "@/features/departments/api";
 import { userApi } from "@/features/users/api";
 import type {
@@ -779,27 +780,30 @@ export default function UnitEvaluationProposalMasterPage() {
 
       // 1. Tờ trình số 01 (Word)
       try {
+        const now = new Date(proposalDate || Date.now());
+        const signDay = String(now.getDate()).padStart(2, "0");
+        const signMonth = String(now.getMonth() + 1).padStart(2, "0");
+        const signYear = String(now.getFullYear());
+
         const toTrinhData = {
           departmentName: deptName.toUpperCase(),
           academicYear: year,
           proposalNumber: proposalNumber || "..../TTr-...",
-          proposalDay: proposalDate ? new Date(proposalDate).getDate() : "...",
-          proposalMonth: proposalDate ? new Date(proposalDate).getMonth() + 1 : "...",
-          proposalYear: proposalDate ? new Date(proposalDate).getFullYear() : "2027",
+          signDay,
+          signMonth,
+          signYear,
+          bkBoTapThe: unitTitleProposed === "TITLE_LDXS_TT" ? deptName : "Không",
+          bkBoCaNhan: "Theo danh sách kèm theo",
           unitTitleProposed: formatAwardTitle(unitTitleProposed),
           totalEligibleLdtt: totalEligibleLdtt || 0,
           cstdcsNominatedCount: cstdcsNominatedCount || 0,
+          ldttCount: totalEligibleLdtt || 0,
+          cstdcsCount: cstdcsNominatedCount || 0,
           isCeilingExceeded: isCeilingExceeded ? "Có (kèm văn bản giải trình đặc cách)" : "Không",
-          meetingDateStr: meetingDate || "...",
-          meetingLocation: meetingLocation || "Văn phòng Khoa",
-          chairmanFullName: chairmanFullName || "Trưởng Đơn Vị",
-          secretaryFullName: secretaryFullName || "Thư Ký",
-          attendeeCount: attendeeCount || 0,
-          totalStaffCount: totalStaffCount || 0,
           deanFullName: chairmanFullName || user?.fullName || "Trưởng Đơn Vị",
         };
         const toTrinhBlob = await generateDocxBlobWithData(
-          "/templates/01_To trinh de nghi khen thuong_M1.docx",
+          "/templates/1 To Trinh_template.docx",
           toTrinhData
         );
         zip.file(`1_To_Trinh_De_Nghi_Khen_Thuong_${cleanDeptName}.docx`, toTrinhBlob);
@@ -815,12 +819,14 @@ export default function UnitEvaluationProposalMasterPage() {
           meetingDateStr: meetingDate || "...",
           meetingTimeStr: meetingTime || "08:30",
           meetingLocation: meetingLocation || "Văn phòng Khoa",
-          chairmanFullName: chairmanFullName || "Trưởng Đơn Vị",
-          secretaryFullName: secretaryFullName || "Thư Ký",
+          meetingChairman: chairmanFullName || "Trưởng Đơn Vị",
+          meetingSecretary: secretaryFullName || "Thư Ký",
           attendeeCount: attendeeCount || 0,
           absentWithReasonCount: absentWithReasonCount || 0,
           absentWithoutReasonCount: absentWithoutReasonCount || 0,
           totalStaffCount: totalStaffCount || 0,
+          ldttCount: totalEligibleLdtt || 0,
+          cstdcsCount: cstdcsNominatedCount || 0,
           nominations: nominations.map((n, idx) => ({
             stt: idx + 1,
             fullName: n.userFullName,
@@ -834,12 +840,10 @@ export default function UnitEvaluationProposalMasterPage() {
           })),
           unitTitleProposed: formatAwardTitle(unitTitleProposed),
           unitRating: formatRating(proposedRating),
-          totalEligibleLdtt: totalEligibleLdtt || 0,
-          cstdcsNominatedCount: cstdcsNominatedCount || 0,
           deanFullName: chairmanFullName || user?.fullName || "Trưởng Đơn Vị",
         };
         const bienBanBlob = await generateDocxBlobWithData(
-          "/templates/02_Bien ban hop binh xet danh hieu thi dua_M2.docx",
+          "/templates/2 Bien ban hop thi dua don vi_template.docx",
           bienBanData
         );
         zip.file(`2_Bien_Ban_Hop_Thi_Dua_${cleanDeptName}.docx`, bienBanBlob);
@@ -869,18 +873,27 @@ export default function UnitEvaluationProposalMasterPage() {
 
       // 4. Phiếu tự đánh giá đơn vị Mẫu 07 (Word)
       try {
+        const now = new Date();
         const mau07Data = {
           departmentName: deptName.toUpperCase(),
           academicYear: year,
           totalScore100: totalScore100 || 90,
           scoreTieuChi1: scoreTieuChi1 || 45,
           scoreTieuChi2: scoreTieuChi2 || 45,
+          t1Score: t1Score || 15,
+          t2Score: t2Score || 20,
+          t3Score: t3Score || 20,
+          t4Score: t4Score || 20,
+          t5Score: t5Score || 15,
           proposedRating: formatRating(proposedRating),
           unitTitleProposed: formatAwardTitle(unitTitleProposed),
+          signDay: String(now.getDate()).padStart(2, "0"),
+          signMonth: String(now.getMonth() + 1).padStart(2, "0"),
+          signYear: String(now.getFullYear()),
           deanFullName: chairmanFullName || user?.fullName || "Trưởng Đơn Vị",
         };
         const mau07Blob = await generateDocxBlobWithData(
-          "/templates/07_Phieu danh gia xep loai chat luong don vi_M7.docx",
+          "/templates/07.Phieudanhgiadonvi_template.docx",
           mau07Data
         );
         zip.file(`4_Phieu_Danh_Gia_Xep_Loai_Don_Vi_Mau07_${cleanDeptName}.docx`, mau07Blob);
@@ -897,14 +910,32 @@ export default function UnitEvaluationProposalMasterPage() {
       );
       for (const cand of cstdCandidates) {
         try {
+          const staffMatch = staffEvaluations.find(s => s.personalId === cand.personalId || s.userId === cand.userId);
+          let cstdcsData: any = {};
+          if (staffMatch?.cstdcsReportJson) {
+            try {
+              cstdcsData = typeof staffMatch.cstdcsReportJson === "string" ? JSON.parse(staffMatch.cstdcsReportJson) : staffMatch.cstdcsReportJson;
+            } catch {
+              cstdcsData = {};
+            }
+          }
           const cstdBlob = await generateDocxBlobWithData(
-            "/templates/06_Bao cao thanh tich ca nhan_M6.docx",
+            "/templates/6 Bao cao thanh tich danh hieu CSTD Co So_template.docx",
             {
               fullName: cand.userFullName,
               departmentName: deptName,
               academicYear: year,
               personalId: cand.personalId || "VC",
-              awardTitle: "Chiến sĩ thi đua cơ sở",
+              position: staffMatch?.isManager ? "Cán bộ quản lý" : "Giảng viên",
+              duties: cstdcsData.duties || "Giảng dạy và Nghiên cứu khoa học theo phân công của Khoa",
+              results: cstdcsData.results || "Hoàn thành 100% định mức giờ chuẩn giảng dạy và NCKH",
+              initiativeName: cstdcsData.initiativeName || "Sáng kiến đổi mới phương pháp giảng dạy & ứng dụng CNTT",
+              decisionNumber: cstdcsData.decisionNumber || "Số ... /QĐ-ĐHCN",
+              initiativeSummary: cstdcsData.initiativeSummary || "Áp dụng thành công mang lại hiệu quả thiết thực cho đơn vị",
+              ratingsHistory: cstdcsData.ratingsHistory || [{ year: "2025-2026", content: "Hoàn thành xuất sắc nhiệm vụ", decision: "QĐ công nhận" }],
+              titlesHistory: cstdcsData.titlesHistory || [{ year: "2025-2026", content: "Lao động tiên tiến", decision: "QĐ công nhận" }],
+              awardsHistory: cstdcsData.awardsHistory || [{ year: "2025-2026", content: "Giấy khen Hiệu trưởng", decision: "QĐ khen thưởng" }],
+              signatureImage: unitLeaderSignature || "",
             }
           );
           const candCleanName = cand.userFullName.replace(/[^a-zA-Z0-9_\u00C0-\u1EF9]/g, "_");
@@ -1855,21 +1886,28 @@ export default function UnitEvaluationProposalMasterPage() {
 
         {/* Selectors */}
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <Label className="text-sm font-medium">Đơn vị:</Label>
-            <Select value={selectedDeptId} onValueChange={setSelectedDeptId}>
-              <SelectTrigger className="w-[220px]">
-                <SelectValue placeholder="Chọn đơn vị" />
-              </SelectTrigger>
-              <SelectContent>
-                {departments.map((d) => (
-                  <SelectItem key={d.id} value={d.id}>
-                    {d.departmentName}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          {isAdmin(user) ? (
+            <div className="flex items-center gap-2">
+              <Label className="text-sm font-medium">Đơn vị:</Label>
+              <Select value={selectedDeptId} onValueChange={setSelectedDeptId}>
+                <SelectTrigger className="w-[220px]">
+                  <SelectValue placeholder="Chọn đơn vị" />
+                </SelectTrigger>
+                <SelectContent>
+                  {departments.map((d) => (
+                    <SelectItem key={d.id} value={d.id}>
+                      {d.departmentName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50/70 text-indigo-950 text-xs font-semibold">
+              <Building2 className="w-4 h-4 text-indigo-600" />
+              <span>Đơn vị: {currentDept?.departmentName || "Khoa của bạn"}</span>
+            </div>
+          )}
 
           <div className="flex items-center gap-2">
             <Label className="text-sm font-medium">Đợt:</Label>
@@ -2656,63 +2694,6 @@ export default function UnitEvaluationProposalMasterPage() {
               </div>
             </CardContent>
           </Card>
-
-          {/* Đính kèm Biên bản họp đánh giá cá nhân (Mẫu 05 Scan) & Bảng tổng hợp (Mẫu 04 Excel) */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="p-4 bg-blue-50/60 border border-blue-200 rounded-xl space-y-3 shadow-2xs">
-              <div className="flex items-center justify-between">
-                <div className="font-bold text-sm text-blue-900 flex items-center gap-2">
-                  <UploadCloud className="w-5 h-5 text-blue-600" />
-                  Biên bản họp đánh giá Mẫu 05 (Có chữ ký)
-                </div>
-                {scannedIndividualMinutesUrl ? (
-                  <Badge className="bg-emerald-600 text-white text-[11px]">Đã đính kèm</Badge>
-                ) : (
-                  <Badge variant="outline" className="text-amber-700 border-amber-300 bg-amber-50 text-[11px]">Chưa đính kèm</Badge>
-                )}
-              </div>
-              <p className="text-xs text-blue-800/80">
-                Thư ký tải lên bản scan Biên bản họp Mẫu 05 (có chữ ký của Trưởng đơn vị & Thư ký) để lưu trữ hồ sơ và đối chiếu sau này (tùy chọn).
-              </p>
-              <AttachmentUploader
-                label="Bản scan Biên bản họp đánh giá cá nhân (Mẫu 05)"
-                value={scannedIndividualMinutesUrl}
-                onChange={setScannedIndividualMinutesUrl}
-                disabled={isReadOnly}
-                sampleUrl="/sample_uploads/05_Bien_ban_hop_danh_gia_ca_nhan_KhoaCNTT_2026_2027.docx"
-                sampleTitle="Tải file mẫu Biên bản họp Mẫu 05 hoàn chỉnh để test nộp"
-                placeholder="https://storage.iuh.edu.vn/dossiers/2026-2027/bien_ban_hop_mau05_signed.pdf"
-                helpText="Hỗ trợ các định dạng file PDF, DOCX, PNG, JPG (tối đa 20MB)."
-              />
-            </div>
-
-            <div className="p-4 bg-emerald-50/60 border border-emerald-200 rounded-xl space-y-3 shadow-2xs">
-              <div className="flex items-center justify-between">
-                <div className="font-bold text-sm text-emerald-900 flex items-center gap-2">
-                  <FileSpreadsheet className="w-5 h-5 text-emerald-600" />
-                  Bảng tổng hợp đánh giá Mẫu 04 (Excel đã ký)
-                </div>
-                {scannedSummaryListUrl ? (
-                  <Badge className="bg-emerald-600 text-white text-[11px]">Đã lưu trữ file</Badge>
-                ) : (
-                  <Badge variant="outline" className="text-amber-700 border-amber-300 bg-amber-50 text-[11px]">Chưa đính kèm</Badge>
-                )}
-              </div>
-              <p className="text-xs text-emerald-800/80">
-                File Excel Mẫu 04 được xuất và tải lên hệ thống để lưu trữ lịch sử chấm điểm, xếp loại của toàn bộ cán bộ trong đơn vị (tùy chọn).
-              </p>
-              <AttachmentUploader
-                label="Bảng tổng hợp đánh giá xếp loại viên chức (Mẫu 04)"
-                value={scannedSummaryListUrl}
-                onChange={setScannedSummaryListUrl}
-                disabled={isReadOnly}
-                sampleUrl="/sample_uploads/04_Bang_tong_hop_danh_gia_xep_loai_KhoaCNTT_2026_2027.xlsx"
-                sampleTitle="Tải file mẫu Excel Mẫu 04 hoàn chỉnh có sẵn 10 cán bộ để test nộp"
-                placeholder="https://storage.iuh.edu.vn/dossiers/2026-2027/bang_tong_hop_mau04.xlsx"
-                helpText="Hỗ trợ các định dạng file XLS, XLSX, PDF (tối đa 20MB)."
-              />
-            </div>
-          </div>
 
           {/* Chuyển sang Bước 2: Đánh giá tập thể */}
           <div className="flex justify-between items-center pt-2">

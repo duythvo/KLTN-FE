@@ -14,7 +14,15 @@ import {
   Zap,
   Sparkles,
   Users,
+  Building2,
+  Lock,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useAuth } from "@/context/AuthContext";
+import { isAdmin } from "@/lib/roleUtils";
+import { departmentApi } from "@/features/departments/api";
+import { userApi } from "@/features/users/api";
+import type { DepartmentResponse } from "@/services/department.types";
 import { exportDocxWithData } from "@/lib/docxExportHelper";
 import SignatureCaptureModal from "@/components/common/SignatureCaptureModal";
 import { evaluationApi } from "@/features/evaluation/api";
@@ -114,6 +122,8 @@ function renderTitlesBadge(titles?: string[]) {
 }
 
 export default function PartyCellReviewPage() {
+  const { user } = useAuth();
+  const [departments, setDepartments] = useState<DepartmentResponse[]>([]);
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>("");
   const [partyCellId, setPartyCellId] = useState<string>("ALL");
@@ -123,6 +133,7 @@ export default function PartyCellReviewPage() {
   const [selectedEval, setSelectedEval] = useState<PersonalEvaluationResponseDto | null>(null);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [isEditingReviewed, setIsEditingReviewed] = useState(false);
 
   // Review Form state
   const [politicalMoralAssessment, setPoliticalMoralAssessment] = useState("");
@@ -151,6 +162,26 @@ export default function PartyCellReviewPage() {
         if (active) setSelectedPeriodId(active.id);
       })
       .catch((err) => toast.error(err.message || "Lỗi tải đợt đánh giá"));
+
+    // 2. Tải danh sách đơn vị / chi bộ
+    Promise.all([
+      departmentApi.getAll({ size: 100 }),
+      userApi.getMyInfo().catch(() => null),
+    ])
+      .then(([deptRes, userRes]) => {
+        const depts = deptRes.data.result.content || [];
+        setDepartments(depts);
+        const u = userRes?.data?.result || user;
+        const matched = depts.find((d) => d.departmentName === u?.departmentName);
+        if (!isAdmin(u)) {
+          if (matched) {
+            setPartyCellId(matched.id);
+          } else if (depts.length > 0) {
+            setPartyCellId(depts[0].id);
+          }
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const loadPartyEvaluations = async () => {
@@ -180,6 +211,7 @@ export default function PartyCellReviewPage() {
 
   const selectEvaluation = (ev: PersonalEvaluationResponseDto) => {
     setSelectedEval(ev);
+    setIsEditingReviewed(false);
     if (ev.partyCellReview) {
       setPoliticalMoralAssessment(ev.partyCellReview.politicalMoralAssessment || "");
       setDutyAssessment(ev.partyCellReview.dutyAssessment || "");
@@ -439,18 +471,26 @@ export default function PartyCellReviewPage() {
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             <Label className="text-sm font-medium">Chi bộ:</Label>
-            <Select value={partyCellId} onValueChange={setPartyCellId}>
-              <SelectTrigger className="w-[210px] h-9">
-                <SelectValue placeholder="Chọn Chi bộ..." />
-              </SelectTrigger>
-              <SelectContent>
-                {PARTY_CELLS.map((cell) => (
-                  <SelectItem key={cell.id} value={cell.id}>
-                    {cell.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {isAdmin(user) ? (
+              <Select value={partyCellId} onValueChange={setPartyCellId}>
+                <SelectTrigger className="w-[230px] h-9">
+                  <SelectValue placeholder="Chọn Chi bộ..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">Tất cả Chi bộ</SelectItem>
+                  {departments.map((d) => (
+                    <SelectItem key={d.id} value={d.id}>
+                      Chi bộ {d.departmentName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <Badge variant="outline" className="px-3 py-1.5 text-xs font-semibold bg-primary/5 text-primary border-primary/20 flex items-center gap-1.5">
+                <Building2 className="w-3.5 h-3.5" />
+                Chi bộ {departments.find((d) => d.id === partyCellId)?.departmentName || user?.departmentName || "Đơn vị của bạn"}
+              </Badge>
+            )}
           </div>
 
           {/* Đợt đánh giá - Khóa lại chỉ hiển thị đợt đang mở */}
@@ -772,13 +812,101 @@ export default function PartyCellReviewPage() {
                 </CardContent>
               </Card>
 
+              {/* Trạng thái nộp nhận xét của Chi bộ */}
+              {selectedEval.partyCellReview && (
+                <div
+                  className={cn(
+                    "p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs",
+                    isEditingReviewed
+                      ? "bg-amber-50 border-amber-300 text-amber-950"
+                      : "bg-emerald-50 border-emerald-300 text-emerald-950"
+                  )}
+                >
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={cn(
+                        "p-2 rounded-full shrink-0",
+                        isEditingReviewed ? "bg-amber-100 text-amber-700" : "bg-emerald-100 text-emerald-700"
+                      )}
+                    >
+                      {isEditingReviewed ? <Pen className="w-5 h-5" /> : <CheckCircle2 className="w-5 h-5" />}
+                    </div>
+                    <div>
+                      <div className="text-sm font-bold flex items-center gap-2">
+                        <span>
+                          {isEditingReviewed
+                            ? "ĐANG MỞ KHÓA CHỈNH SỬA LẠI NHẬN XÉT CHI BỘ"
+                            : "ĐÃ HOÀN TẤT NHẬN XÉT CỦA CHI BỘ ĐẢNG (MẪU 03)"}
+                        </span>
+                        {!isEditingReviewed && (
+                          <Badge className="bg-emerald-600 text-white text-[10px]">Đã nộp</Badge>
+                        )}
+                      </div>
+                      <div className="text-xs text-slate-600 mt-0.5">
+                        {selectedEval.partyCellReview.reviewedAt ? (
+                          <>
+                            Hồ sơ đã được ký duyệt và nộp lên cấp Đơn vị vào lúc{" "}
+                            <strong>
+                              {new Date(selectedEval.partyCellReview.reviewedAt).toLocaleString("vi-VN")}
+                            </strong>
+                            {selectedEval.partyCellReview.reviewerName
+                              ? ` bởi ${selectedEval.partyCellReview.reviewerName}`
+                              : ""}.
+                          </>
+                        ) : (
+                          "Hồ sơ đã được hoàn tất nhận xét Mẫu 03 chính thức từ Chi bộ Đảng."
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {isEditingReviewed ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setIsEditingReviewed(false)}
+                        className="text-xs bg-white text-slate-700 border-slate-300 hover:bg-slate-100"
+                      >
+                        Khóa lại (Chỉ xem)
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setIsEditingReviewed(true)}
+                        className="text-xs bg-white text-emerald-800 border-emerald-300 hover:bg-emerald-100 font-semibold flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                      >
+                        <Pen className="w-3.5 h-3.5 text-emerald-700" />
+                        Mở khóa chỉnh sửa lại
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Review Form Card */}
-              <Card className="border-red-200">
+              <Card
+                className={cn(
+                  "border-red-200 transition-all",
+                  selectedEval.partyCellReview && !isEditingReviewed && "opacity-60 pointer-events-none select-none bg-slate-50/70"
+                )}
+              >
                 <CardHeader className="pb-3 bg-red-50/40 border-b border-red-100">
-                  <CardTitle className="text-base text-red-900 flex items-center gap-2">
-                    <UserCheck className="h-5 w-5 text-red-600" />
-                    Biểu Mẫu Nhận Xét Của Cấp Ủy Chi Bộ
-                  </CardTitle>
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-base text-red-900 flex items-center gap-2">
+                      <UserCheck className="h-5 w-5 text-red-600" />
+                      Biểu Mẫu Nhận Xét Của Cấp Ủy Chi Bộ
+                    </CardTitle>
+                    {selectedEval.partyCellReview && !isEditingReviewed && (
+                      <Badge variant="outline" className="bg-slate-100 text-slate-600 border-slate-300 flex items-center gap-1 text-[11px]">
+                        <Lock className="w-3 h-3" />
+                        Đã khóa chỉnh sửa
+                      </Badge>
+                    )}
+                  </div>
                   <CardDescription>
                     Ghi ý kiến nhận xét chính thức của Chi ủy / Bí thư Chi bộ vào hồ sơ đánh giá
                   </CardDescription>
@@ -792,6 +920,7 @@ export default function PartyCellReviewPage() {
                     <Select
                       value={suggestedRating}
                       onValueChange={(v) => setSuggestedRating(v as AnnualEvaluationRating)}
+                      disabled={!!selectedEval.partyCellReview && !isEditingReviewed}
                     >
                       <SelectTrigger>
                         <SelectValue />
@@ -819,6 +948,7 @@ export default function PartyCellReviewPage() {
                       type="button"
                       variant="outline"
                       size="sm"
+                      disabled={!!selectedEval.partyCellReview && !isEditingReviewed}
                       className="text-xs h-7 border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100"
                       onClick={() => {
                         setPoliticalMoralAssessment(
@@ -855,6 +985,7 @@ export default function PartyCellReviewPage() {
                         placeholder="Nhận xét về lập trường tư tưởng, chấp hành đường lối chính sách, đạo đức lối sống, quy chế..."
                         value={politicalMoralAssessment}
                         onChange={(e) => setPoliticalMoralAssessment(e.target.value)}
+                        disabled={!!selectedEval.partyCellReview && !isEditingReviewed}
                         className="text-xs bg-white"
                       />
                     </div>
@@ -869,6 +1000,7 @@ export default function PartyCellReviewPage() {
                         placeholder="Nhận xét về kết quả thực hiện nhiệm vụ chuyên môn giảng dạy, nghiên cứu khoa học, hoàn thành kế hoạch..."
                         value={dutyAssessment}
                         onChange={(e) => setDutyAssessment(e.target.value)}
+                        disabled={!!selectedEval.partyCellReview && !isEditingReviewed}
                         className="text-xs bg-white"
                       />
                     </div>
@@ -883,6 +1015,7 @@ export default function PartyCellReviewPage() {
                         placeholder="Nhận xét về năng lực quản lý điều hành, tinh thần trách nhiệm, xây dựng khối đoàn kết nội bộ..."
                         value={leadershipAssessment}
                         onChange={(e) => setLeadershipAssessment(e.target.value)}
+                        disabled={!!selectedEval.partyCellReview && !isEditingReviewed}
                         className="text-xs bg-white"
                       />
                     </div>
@@ -898,6 +1031,7 @@ export default function PartyCellReviewPage() {
                       placeholder="Ghi rõ tồn tại, hạn chế hoặc khuyết điểm cần khắc phục..."
                       value={weaknesses}
                       onChange={(e) => setWeaknesses(e.target.value)}
+                      disabled={!!selectedEval.partyCellReview && !isEditingReviewed}
                       className="text-xs bg-white"
                     />
                   </div>
@@ -913,6 +1047,7 @@ export default function PartyCellReviewPage() {
                         type="button"
                         variant="outline"
                         size="sm"
+                        disabled={!!selectedEval.partyCellReview && !isEditingReviewed}
                         onClick={() => setOpenSigModal(true)}
                         className="text-xs h-7 border-red-300 text-red-700 hover:bg-red-100 flex items-center gap-1"
                       >
@@ -995,20 +1130,29 @@ export default function PartyCellReviewPage() {
                       variant="outline"
                       className="text-red-600 hover:text-red-700 hover:bg-red-50 gap-2"
                       onClick={() => setIsReturning(true)}
-                      disabled={submitting || isReturning}
+                      disabled={submitting || isReturning || (!!selectedEval.partyCellReview && !isEditingReviewed)}
                     >
                       <RotateCcw className="h-4 w-4" />
                       Yêu Cầu Bổ Sung / Trả Về
                     </Button>
 
-                    <Button
-                      onClick={handleSubmitReview}
-                      disabled={submitting}
-                      className="gap-2 bg-red-600 hover:bg-red-700 text-white font-bold"
-                    >
-                      <Send className="h-4 w-4" />
-                      Ký và Gửi Nhận Xét Chi Bộ Lên Đơn Vị
-                    </Button>
+                    {selectedEval.partyCellReview && !isEditingReviewed ? (
+                      <div className="flex items-center gap-2 text-xs text-emerald-800 font-semibold bg-emerald-50 px-3.5 py-2 rounded-lg border border-emerald-200">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                        Đã hoàn tất nhận xét & nộp lên Đơn vị
+                      </div>
+                    ) : (
+                      <Button
+                        onClick={handleSubmitReview}
+                        disabled={submitting}
+                        className="gap-2 bg-red-600 hover:bg-red-700 text-white font-bold cursor-pointer"
+                      >
+                        <Send className="h-4 w-4" />
+                        {selectedEval.partyCellReview
+                          ? "Lưu & Cập Nhật Lại Nhận Xét Chi Bộ"
+                          : "Ký và Gửi Nhận Xét Chi Bộ Lên Đơn Vị"}
+                      </Button>
+                    )}
                   </div>
                 </CardContent>
               </Card>

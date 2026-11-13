@@ -1,4 +1,7 @@
 import { useState, useEffect } from "react";
+import { Building2 } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { isAdmin } from "@/lib/roleUtils";
 import {
   Users,
   Eye,
@@ -38,6 +41,7 @@ import {
 import { toast } from "sonner";
 
 export default function UnitStaffEvaluationsPage() {
+  const { user } = useAuth();
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>("");
   const [departments, setDepartments] = useState<DepartmentResponse[]>([]);
@@ -297,18 +301,25 @@ export default function UnitStaffEvaluationsPage() {
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             <Label className="text-sm font-medium">Đơn vị:</Label>
-            <Select value={selectedDeptId} onValueChange={setSelectedDeptId}>
-              <SelectTrigger className="w-[200px]">
-                <SelectValue placeholder="Chọn đơn vị..." />
-              </SelectTrigger>
-              <SelectContent>
-                {departments.map((d) => (
-                  <SelectItem key={d.id} value={d.id}>
-                    {d.departmentName}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {isAdmin(user) ? (
+              <Select value={selectedDeptId} onValueChange={setSelectedDeptId}>
+                <SelectTrigger className="w-[220px]">
+                  <SelectValue placeholder="Chọn đơn vị..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {departments.map((d) => (
+                    <SelectItem key={d.id} value={d.id}>
+                      {d.departmentName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <Badge variant="outline" className="px-3 py-1.5 text-sm font-semibold bg-primary/5 text-primary border-primary/20 flex items-center gap-1.5">
+                <Building2 className="w-3.5 h-3.5" />
+                {departments.find((d) => d.id === selectedDeptId)?.departmentName || user?.departmentName || "Đơn vị của bạn"}
+              </Badge>
+            )}
           </div>
 
           <div className="flex items-center gap-2">

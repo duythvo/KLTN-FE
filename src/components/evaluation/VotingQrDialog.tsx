@@ -52,7 +52,7 @@ export const VotingQrDialog: React.FC<VotingQrDialogProps> = ({
   if (periodId) params.set("periodId", periodId);
   if (departmentId) params.set("deptId", departmentId);
   const queryString = params.toString();
-  const votingUrl = `${origin}/unit/voting-room${queryString ? `?${queryString}` : ""}`;
+  const votingUrl = `${origin}/evaluation/unit-voting${queryString ? `?${queryString}` : ""}`;
 
   useEffect(() => {
     if (!open) return;
