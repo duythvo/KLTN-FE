@@ -627,6 +627,26 @@ export default function UnitVotingPage() {
         </CardContent>
       </Card>
 
+      {/* Mobile Voter Profile Header */}
+      <div className="p-3.5 bg-gradient-to-r from-blue-900 via-indigo-900 to-[#1e3a8a] text-white rounded-xl shadow-xs flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-full bg-white/20 text-white font-bold flex items-center justify-center text-sm border border-white/30 shrink-0">
+            {user?.fullName?.split(" ").slice(-1)[0]?.charAt(0) || "U"}
+          </div>
+          <div>
+            <div className="font-bold text-xs sm:text-sm text-white leading-tight">
+              {user?.fullName || "Cán bộ / Giảng viên"}
+            </div>
+            <div className="text-[10.5px] text-blue-200 mt-0.5">
+              Mã: {user?.personalId || "VC"} • {user?.departmentName || selectedDept?.departmentName || "Khoa CNTT"}
+            </div>
+          </div>
+        </div>
+        <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-400/40 text-[10px] font-semibold shrink-0">
+          Định danh chính chủ
+        </Badge>
+      </div>
+
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "ballot" | "results" | "voters")} className="space-y-4">
         <TabsList className="bg-slate-100 p-1 border">
@@ -733,82 +753,196 @@ export default function UnitVotingPage() {
                 ) : ballotItems.length === 0 ? (
                   <div className="py-12 text-center text-slate-400 text-xs">Chưa có dữ liệu cán bộ nộp hồ sơ đánh giá.</div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="border-b bg-slate-50 text-slate-600 font-semibold text-left">
-                          <th className="py-2.5 px-3 w-12 text-center">STT</th>
-                          <th className="py-2.5 px-3">Cán bộ / Viên chức</th>
-                          <th className="py-2.5 px-3">Xếp loại chất lượng</th>
-                          <th className="py-2.5 px-3">Danh hiệu đề xuất</th>
-                          <th className="py-2.5 px-3 text-center">Ý kiến bỏ phiếu kín CSTĐCS</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y text-xs">
-                        {ballotItems.map((item, idx) => (
-                          <tr key={item.personalId || idx} className="hover:bg-slate-50/70">
-                            <td className="py-3 px-3 text-center font-medium text-slate-400">{idx + 1}</td>
-                            <td className="py-3 px-3">
-                              <strong className="text-slate-900 block text-[13px]">{item.fullName}</strong>
-                              <span className="text-slate-400 text-[11px] font-mono">{item.personalId} • {item.position}</span>
-                            </td>
-                            <td className="py-3 px-3">
-                              <Badge variant="outline" className="text-[11px] bg-slate-50 font-medium">
-                                {item.selfRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU"
-                                  ? "Xuất sắc nhiệm vụ"
-                                  : item.selfRating === "HOAN_THANH_TOT_NHIEM_VU"
-                                  ? "Hoàn thành tốt"
-                                  : item.selfRating}
-                              </Badge>
-                            </td>
-                            <td className="py-3 px-3">
-                              <Badge
-                                className={
-                                  item.isCstdCandidate
-                                    ? "bg-amber-600 text-white text-[11px]"
-                                    : "bg-blue-600 text-white text-[11px]"
-                                }
-                              >
-                                {item.nominationTitle}
-                              </Badge>
-                            </td>
-                            <td className="py-3 px-3 text-center">
-                              {item.isCstdCandidate ? (
-                                <div className="flex items-center justify-center gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleToggleAgreeCstd(idx, true)}
-                                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-1.5 transition-all shadow-2xs ${
-                                      item.agreeCstd
-                                        ? "bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-600/30 font-bold"
-                                        : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
-                                    }`}
-                                  >
-                                    <Check className="w-3.5 h-3.5" /> Đồng ý
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleToggleAgreeCstd(idx, false)}
-                                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-1.5 transition-all shadow-2xs ${
-                                      !item.agreeCstd
-                                        ? "bg-red-600 text-white border-red-700 ring-2 ring-red-600/30 font-bold"
-                                        : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
-                                    }`}
-                                  >
-                                    <X className="w-3.5 h-3.5" /> Không đồng ý
-                                  </button>
-                                </div>
-                              ) : (
-                                <span className="text-slate-400 italic text-[11px]">
-                                  — Đạt Lao động tiên tiến (Không bỏ phiếu CSTĐCS) —
-                                </span>
-                              )}
-                            </td>
+                  <>
+                    {/* BẢNG DESKTOP / MÁY CHIẾU (Hiển thị từ màn hình md trở lên) */}
+                    <div className="hidden md:block overflow-x-auto">
+                      <table className="w-full text-xs">
+                        <thead>
+                          <tr className="border-b bg-slate-50 text-slate-600 font-semibold text-left">
+                            <th className="py-2.5 px-3 w-12 text-center">STT</th>
+                            <th className="py-2.5 px-3">Cán bộ / Viên chức</th>
+                            <th className="py-2.5 px-3">Xếp loại chất lượng</th>
+                            <th className="py-2.5 px-3">Danh hiệu đề xuất</th>
+                            <th className="py-2.5 px-3 text-center">Ý kiến bỏ phiếu kín CSTĐCS</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        </thead>
+                        <tbody className="divide-y text-xs">
+                          {ballotItems.map((item, idx) => (
+                            <tr key={item.personalId || idx} className="hover:bg-slate-50/70">
+                              <td className="py-3 px-3 text-center font-medium text-slate-400">{idx + 1}</td>
+                              <td className="py-3 px-3">
+                                <strong className="text-slate-900 block text-[13px]">{item.fullName}</strong>
+                                <span className="text-slate-400 text-[11px] font-mono">{item.personalId} • {item.position}</span>
+                              </td>
+                              <td className="py-3 px-3">
+                                <Badge variant="outline" className="text-[11px] bg-slate-50 font-medium">
+                                  {item.selfRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU"
+                                    ? "Xuất sắc nhiệm vụ"
+                                    : item.selfRating === "HOAN_THANH_TOT_NHIEM_VU"
+                                    ? "Hoàn thành tốt"
+                                    : item.selfRating}
+                                </Badge>
+                              </td>
+                              <td className="py-3 px-3">
+                                <Badge
+                                  className={
+                                    item.isCstdCandidate
+                                      ? "bg-amber-600 text-white text-[11px]"
+                                      : "bg-blue-600 text-white text-[11px]"
+                                  }
+                                >
+                                  {item.nominationTitle}
+                                </Badge>
+                              </td>
+                              <td className="py-3 px-3 text-center">
+                                {item.isCstdCandidate ? (
+                                  <div className="flex items-center justify-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleToggleAgreeCstd(idx, true)}
+                                      className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-1.5 transition-all shadow-2xs ${
+                                        item.agreeCstd
+                                          ? "bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-600/30 font-bold"
+                                          : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100 cursor-pointer"
+                                      }`}
+                                    >
+                                      <Check className="w-3.5 h-3.5" /> Đồng ý
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleToggleAgreeCstd(idx, false)}
+                                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-1.5 transition-all shadow-2xs ${
+                                        !item.agreeCstd
+                                          ? "bg-red-600 text-white border-red-700 ring-2 ring-red-600/30 font-bold"
+                                          : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100 cursor-pointer"
+                                      }`}
+                                    >
+                                      <X className="w-3.5 h-3.5" /> Không đồng ý
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <span className="text-slate-400 italic text-[11px]">
+                                    — Đạt Lao động tiên tiến (Không bỏ phiếu CSTĐCS) —
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* GIAO DIỆN THẺ BỎ PHIẾU CẢM ỨNG DI ĐỘNG (Dành riêng cho Màn hình điện thoại md:hidden) */}
+                    <div className="space-y-3.5 md:hidden pb-16">
+                      <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-900 flex items-center gap-2">
+                        <Smartphone className="w-4 h-4 text-blue-600 shrink-0" />
+                        <span>Chạm trực tiếp vào nút <strong>Đồng ý</strong> hoặc <strong>Không đồng ý</strong> dưới mỗi ứng viên.</span>
+                      </div>
+
+                      {ballotItems.map((item, idx) => (
+                        <div
+                          key={item.personalId || idx}
+                          className={`p-3.5 rounded-xl border-2 transition-all ${
+                            item.isCstdCandidate
+                              ? item.agreeCstd
+                                ? "bg-emerald-50/50 border-emerald-300 shadow-xs"
+                                : "bg-red-50/40 border-red-300 shadow-xs"
+                              : "bg-slate-50 border-slate-200 opacity-75"
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2.5">
+                              <div className={`w-9 h-9 rounded-full font-bold flex items-center justify-center text-xs shrink-0 ${
+                                item.isCstdCandidate ? "bg-amber-100 text-amber-900 border border-amber-300" : "bg-blue-100 text-blue-900"
+                              }`}>
+                                {item.fullName.split(" ").slice(-1)[0]?.charAt(0) || "CB"}
+                              </div>
+                              <div>
+                                <div className="font-bold text-slate-900 text-sm leading-tight">
+                                  {item.fullName}
+                                </div>
+                                <div className="text-[11px] text-slate-500 font-mono mt-0.5">
+                                  {item.personalId} • {item.position}
+                                </div>
+                              </div>
+                            </div>
+                            <Badge
+                              className={
+                                item.isCstdCandidate
+                                  ? "bg-amber-600 text-white text-[10px] shrink-0"
+                                  : "bg-blue-600 text-white text-[10px] shrink-0"
+                              }
+                            >
+                              {item.isCstdCandidate ? "Ứng viên CSTĐCS" : "Lao động tiên tiến"}
+                            </Badge>
+                          </div>
+
+                          {item.isCstdCandidate ? (
+                            <div className="mt-3 pt-2.5 border-t border-slate-200 space-y-2">
+                              <div className="text-[11px] font-semibold text-slate-600 flex items-center justify-between">
+                                <span>Ý kiến tín nhiệm của bạn:</span>
+                                <span className={`font-bold ${item.agreeCstd ? "text-emerald-700" : "text-red-700"}`}>
+                                  {item.agreeCstd ? "✓ ĐỒNG Ý" : "✗ KHÔNG ĐỒNG Ý"}
+                                </span>
+                              </div>
+
+                              <div className="grid grid-cols-2 gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleAgreeCstd(idx, true)}
+                                  className={`py-3 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 ${
+                                    item.agreeCstd
+                                      ? "bg-emerald-600 text-white shadow-md ring-2 ring-emerald-500"
+                                      : "bg-white text-slate-700 border border-slate-300 hover:bg-slate-50"
+                                  }`}
+                                >
+                                  <Check className="w-4 h-4" />
+                                  <span>Đồng ý</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleAgreeCstd(idx, false)}
+                                  className={`py-3 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 ${
+                                    !item.agreeCstd
+                                      ? "bg-red-600 text-white shadow-md ring-2 ring-red-500"
+                                      : "bg-white text-slate-700 border border-slate-300 hover:bg-slate-50"
+                                  }`}
+                                >
+                                  <X className="w-4 h-4" />
+                                  <span>Không đồng ý</span>
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="mt-2 text-[10.5px] text-slate-400 italic">
+                              Đạt chuẩn danh hiệu Lao động tiên tiến (không thuộc diện bỏ phiếu kín)
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* THANH ĐIỀU KHIỂN NỘP PHIẾU CỐ ĐỊNH DƯỚI ĐÁY MÀN HÌNH DI ĐỘNG (Sticky Footer md:hidden) */}
+                    {!hasVoted && session.status !== "CLOSED" && ballotItems.length > 0 && (
+                      <div className="fixed bottom-0 left-0 right-0 p-3 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-2xl z-40 md:hidden flex items-center justify-between gap-3">
+                        <div className="text-xs text-slate-700">
+                          <div className="font-bold text-[#21409A]">
+                            {ballotItems.filter((b) => b.isCstdCandidate).length} ứng viên CSTĐCS
+                          </div>
+                          <div className="text-[10px] text-slate-500">Mã hóa bí mật 100%</div>
+                        </div>
+                        <Button
+                          onClick={handleSubmitBallot}
+                          disabled={submittingBallot}
+                          className="bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs h-10 px-5 shadow-md flex items-center gap-1.5 shrink-0"
+                        >
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>{submittingBallot ? "Đang gửi..." : "Gửi Phiếu Bầu Kín"}</span>
+                        </Button>
+                      </div>
+                    )}
+                  </>
                 )}
 
                 {ballotItems.length > 0 && !hasVoted && (
