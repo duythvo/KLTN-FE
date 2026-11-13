@@ -272,3 +272,4 @@ export const VotingQrDialog: React.FC<VotingQrDialogProps> = ({
     </Dialog>
   );
 };
+

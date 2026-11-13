@@ -16,6 +16,7 @@ import {
   RotateCcw,
   RefreshCw,
   QrCode,
+  ArrowLeft,
 } from "lucide-react";
 import { VotingQrDialog } from "@/components/evaluation/VotingQrDialog";
 import { evaluationApi } from "@/features/evaluation/api";
@@ -428,6 +429,19 @@ export default function UnitVotingPage() {
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto p-4 md:p-6">
+      {/* Quay lại Bước 3 */}
+      <div className="flex items-center justify-between">
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => navigate("/unit/quality-evaluation?tab=voting")}
+          className="text-xs text-slate-600 hover:text-slate-900 flex items-center gap-1 font-semibold pl-0 hover:bg-transparent"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>← Quay lại Bước 3: Bỏ Phiếu Cuộc Họp (Hồ Sơ Đơn Vị)</span>
+        </Button>
+      </div>
+
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
         <div>

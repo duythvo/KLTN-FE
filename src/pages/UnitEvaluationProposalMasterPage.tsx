@@ -1500,26 +1500,26 @@ export default function UnitEvaluationProposalMasterPage() {
     {
       id: "preparation",
       number: 1,
-      title: "Bước 1: Chuẩn bị tài liệu",
-      subtitle: "Tải file đem đi họp (Phiếu, BB, Excel)",
-      icon: FolderDown,
+      title: "Bước 1: Thiết lập cuộc họp",
+      subtitle: "Chủ trì, Thư ký, Địa điểm & Sĩ số",
+      icon: Users,
       isCompleted: isStep1PrepCompleted,
       isUnlocked: true,
     },
     {
       id: "individual",
       number: 2,
-      title: "Bước 2: Rà soát nhân sự",
-      subtitle: "Mức tự nhận & xếp loại (01/02)",
-      icon: Users,
+      title: "Bước 2: Rà soát viên chức",
+      subtitle: "Dự kiến xếp loại & Danh hiệu LĐTT/CSTĐCS",
+      icon: CheckSquare,
       isCompleted: isStep2Completed,
       isUnlocked: true,
     },
     {
       id: "voting",
       number: 3,
-      title: "Bước 3: Bỏ phiếu cuộc họp",
-      subtitle: "Biểu quyết kín CSTĐCS & BB Mẫu 05",
+      title: "Bước 3: Bỏ phiếu kín cuộc họp",
+      subtitle: "Quét QR điện thoại hoặc biểu quyết",
       icon: Vote,
       isCompleted: isStep3Completed,
       isUnlocked: isStep3Unlocked,
@@ -1528,7 +1528,7 @@ export default function UnitEvaluationProposalMasterPage() {
       id: "collective",
       number: 4,
       title: "Bước 4: Đánh giá tập thể",
-      subtitle: "Chấm điểm & Danh hiệu (07/08)",
+      subtitle: "Tự chấm 5 tiêu chí & Đề xuất danh hiệu",
       icon: Building2,
       isCompleted: isStep4Completed,
       isUnlocked: isStep4Unlocked,
@@ -1536,9 +1536,9 @@ export default function UnitEvaluationProposalMasterPage() {
     {
       id: "proposal",
       number: 5,
-      title: "Bước 5: Tờ trình & Nộp",
-      subtitle: "Đính kèm scan & Ký nộp (01/03)",
-      icon: FileText,
+      title: "Bước 5: Ký duyệt & Nộp hồ sơ",
+      subtitle: "Xuất gói 3 file CV 882 & Ký điện tử",
+      icon: FileSignature,
       isCompleted: isStep5Completed,
       isUnlocked: isStep5Unlocked,
     },
@@ -1882,22 +1882,22 @@ export default function UnitEvaluationProposalMasterPage() {
         </div>
 
         {/* ══════════════════════════════════════════════════════════════════
-            BƯỚC 1: CHUẨN BỊ & TẢI TRỌN BỘ TÀI LIỆU CẦN THIẾT CHO BUỔI HỌP
+            BƯỚC 1: THIẾT LẬP THÔNG TIN PHIÊN HỌP & THÀNH PHẦN THAM DỰ
         ══════════════════════════════════════════════════════════════════ */}
         <TabsContent value="preparation" className="space-y-6 pt-4">
-          {/* Banner Thông báo nhiệm vụ Thư ký */}
+          {/* Banner Quy trình số hóa phiên họp đơn vị */}
           <div className="relative overflow-hidden rounded-2xl border border-blue-200 bg-gradient-to-br from-[#1a347d] via-[#21409A] to-indigo-900 p-6 text-white shadow-lg">
             <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
               <div className="space-y-2 max-w-2xl">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-semibold tracking-wide uppercase text-blue-100">
-                  <Printer className="h-3.5 w-3.5 text-amber-300" />
-                  Nhiệm vụ bắt buộc của Thư ký cuộc họp
+                  <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                  Quy trình số hóa đơn vị (Công văn 882/ĐHCN-TCHC)
                 </div>
                 <h2 className="text-xl md:text-2xl font-bold tracking-tight text-white">
-                  Chuẩn Bị & Tải Trọn Bộ Hồ Sơ Phục Vụ Buổi Họp Đơn Vị
+                  Thiết Lập Thông Tin Phiên Họp & Thành Phần Tham Dự
                 </h2>
                 <p className="text-xs md:text-sm text-blue-100/90 leading-relaxed">
-                  Trước khi bắt đầu phiên họp bình xét trực tiếp, Thư ký đơn vị cần tải về và in ấn đầy đủ các biểu mẫu, danh sách và phiếu bầu dưới đây. Đây là các tài liệu bắt buộc phải có bản giấy để phục vụ các thành viên bỏ phiếu kín, ban kiểm phiếu lập biên bản và lưu trữ hồ sơ theo quy định.
+                  Hệ thống hỗ trợ tổ chức họp bình xét trực tiếp kết hợp bỏ phiếu kín bằng <strong>mã QR trên điện thoại di động</strong>. Toàn bộ thông tin Chủ trì, Thư ký, địa điểm và sĩ số sẽ tự động đồng bộ vào <strong>Biên bản Mẫu 02</strong> và <strong>Tờ trình Mẫu 01</strong> để gửi lên Hội đồng Trường mà không cần scan giấy.
                 </p>
               </div>
 
@@ -1905,21 +1905,21 @@ export default function UnitEvaluationProposalMasterPage() {
                 <Button
                   size="lg"
                   type="button"
-                  onClick={handleDownloadAllMeetingDocs}
+                  onClick={handleCompleteStep1Prep}
                   className="bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shadow-md flex items-center gap-2 h-10 px-5"
                 >
-                  <DownloadCloud className="h-4 w-4" />
-                  Tải Nhanh Tất Cả Tài Liệu Họp
+                  <span>Bắt đầu rà soát viên chức</span>
+                  <ArrowRight className="h-4 w-4 ml-0.5" />
                 </Button>
                 <Button
                   size="sm"
                   type="button"
                   variant="outline"
-                  onClick={handleCompleteStep1Prep}
-                  className="bg-white/10 hover:bg-white/20 text-white border-white/30 text-xs font-medium h-9"
+                  onClick={() => handleTabChange("voting")}
+                  className="bg-white/10 hover:bg-white/20 text-white border-white/30 text-xs font-medium h-9 flex items-center gap-1.5"
                 >
-                  Đã tải đủ → Chuyển Bước 2
-                  <ArrowRight className="h-3.5 w-3.5 ml-1.5" />
+                  <Vote className="h-3.5 w-3.5 text-indigo-300" />
+                  <span>Đi thẳng tới Hòm phiếu (Bước 3)</span>
                 </Button>
               </div>
             </div>
@@ -1928,52 +1928,7 @@ export default function UnitEvaluationProposalMasterPage() {
             <div className="absolute -right-10 -bottom-10 w-64 h-64 bg-white/5 rounded-full pointer-events-none" />
           </div>
 
-          {/* Quick Metrics Serving Meeting Prep */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <Card className="bg-gradient-to-br from-blue-50 to-indigo-50/50 border-blue-200">
-              <CardContent className="pt-4 pb-4 space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-blue-900">Số Đại Biểu Dự Họp Dự Kiến</span>
-                  <Users className="h-4 w-4 text-blue-600" />
-                </div>
-                <div className="text-2xl font-black text-blue-700">
-                  {attendeeCount || totalStaffCount || precheck?.totalStaff || 0} cán bộ
-                </div>
-                <p className="text-[11px] text-blue-800/80">Khuyến nghị in đủ số lượng Phiếu biểu quyết kín</p>
-              </CardContent>
-            </Card>
-
-            <Card className="bg-gradient-to-br from-amber-50 to-orange-50/50 border-amber-200">
-              <CardContent className="pt-4 pb-4 space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-amber-900">Ứng Viên Đăng Ký CSTĐCS</span>
-                  <Award className="h-4 w-4 text-amber-600" />
-                </div>
-                <div className="text-2xl font-black text-amber-700">
-                  {nominations.filter((n) => {
-                    const staff = staffEvaluations.find((s) => s.personalId === n.personalId || s.fullName === n.userFullName);
-                    return n.awardTitle?.includes("CSTD") || n.awardTitle?.includes("CSTĐCS") || staff?.registeredTitles?.some((t) => t.includes("CSTD") || t.includes("CSTĐCS"));
-                  }).length} ứng viên
-                </div>
-                <p className="text-[11px] text-amber-800/80">Cần chuẩn bị Mẫu 06 Báo cáo thành tích & sáng kiến</p>
-              </CardContent>
-            </Card>
-
-            <Card className="bg-gradient-to-br from-emerald-50 to-teal-50/50 border-emerald-200">
-              <CardContent className="pt-4 pb-4 space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-emerald-900">Trần Tối Đa CSTĐCS (15%)</span>
-                  <CheckSquare className="h-4 w-4 text-emerald-600" />
-                </div>
-                <div className="text-2xl font-black text-emerald-700">
-                  {Math.round((precheck?.eligibleLdttCount || precheck?.totalStaff || 10) * 0.15) || 1} chỉ tiêu
-                </div>
-                <p className="text-[11px] text-emerald-800/80">Tối đa 15% trên tổng số LĐTT của đơn vị</p>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Card: Thiết Lập Phiên Họp & Chủ Trì / Thư Ký */}
+          {/* 1. THIẾT LẬP THÔNG TIN PHIÊN HỌP & CHỦ TRÌ / THƯ KÝ */}
           <Card className="border-indigo-200 bg-white shadow-2xs">
             <CardHeader className="pb-3 border-b bg-gradient-to-r from-blue-50/70 to-indigo-50/50">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -2149,26 +2104,71 @@ export default function UnitEvaluationProposalMasterPage() {
             </CardContent>
           </Card>
 
-          {/* Grid of Key Files to Download for Meeting */}
+          {/* 2. THỐNG KÊ NHANH TÌNH HÌNH PHIÊN HỌP */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Card className="bg-gradient-to-br from-blue-50 to-indigo-50/50 border-blue-200">
+              <CardContent className="pt-4 pb-4 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-blue-900">Số Đại Biểu Tham Dự</span>
+                  <Users className="h-4 w-4 text-blue-600" />
+                </div>
+                <div className="text-2xl font-black text-blue-700">
+                  {attendeeCount || totalStaffCount || precheck?.totalStaff || 0} cán bộ
+                </div>
+                <p className="text-[11px] text-blue-800/80">Tham gia biểu quyết trực tiếp hoặc qua QR</p>
+              </CardContent>
+            </Card>
+
+            <Card className="bg-gradient-to-br from-amber-50 to-orange-50/50 border-amber-200">
+              <CardContent className="pt-4 pb-4 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-amber-900">Ứng Viên Đăng Ký CSTĐCS</span>
+                  <Award className="h-4 w-4 text-amber-600" />
+                </div>
+                <div className="text-2xl font-black text-amber-700">
+                  {nominations.filter((n) => {
+                    const staff = staffEvaluations.find((s) => s.personalId === n.personalId || s.fullName === n.userFullName);
+                    return n.awardTitle?.includes("CSTD") || n.awardTitle?.includes("CSTĐCS") || staff?.registeredTitles?.some((t) => t.includes("CSTD") || t.includes("CSTĐCS"));
+                  }).length} ứng viên
+                </div>
+                <p className="text-[11px] text-amber-800/80">Có hồ sơ Báo cáo thành tích Mẫu 06</p>
+              </CardContent>
+            </Card>
+
+            <Card className="bg-gradient-to-br from-emerald-50 to-teal-50/50 border-emerald-200">
+              <CardContent className="pt-4 pb-4 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-emerald-900">Trần Tối Đa CSTĐCS (15%)</span>
+                  <CheckSquare className="h-4 w-4 text-emerald-600" />
+                </div>
+                <div className="text-2xl font-black text-emerald-700">
+                  {Math.round((precheck?.eligibleLdttCount || precheck?.totalStaff || 10) * 0.15) || 1} chỉ tiêu
+                </div>
+                <p className="text-[11px] text-emerald-800/80">Tối đa 15% trên tổng số LĐTT của đơn vị</p>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Danh mục tài liệu in ấn dự phòng */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <FolderDown className="h-5 w-5 text-indigo-700" />
-                <h3 className="font-bold text-base text-slate-900">
-                  Danh Mục 5 Biểu Mẫu Cần Tải Về & In Ấn Mang Vào Phòng Họp
+                <FolderDown className="h-5 w-5 text-slate-600" />
+                <h3 className="font-bold text-base text-slate-800">
+                  Biểu Mẫu & Tài Liệu In Ấn Dự Phòng (Tùy chọn - Dành cho đơn vị họp truyền thống)
                 </h3>
               </div>
-              <Badge variant="outline" className="text-xs border-indigo-200 bg-indigo-50 text-indigo-800">
-                5 biểu mẫu chính
+              <Badge variant="outline" className="text-xs border-slate-300 bg-slate-50 text-slate-700">
+                Tùy chọn in ấn (Khuyến khích dùng QR ở Bước 3)
               </Badge>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {/* Card 1: Phiếu biểu quyết kín */}
-              <Card className="border-blue-200 hover:border-blue-300 transition-all shadow-2xs hover:shadow-sm flex flex-col justify-between">
+              <Card className="border-slate-200 hover:border-slate-300 transition-all shadow-2xs hover:shadow-sm flex flex-col justify-between">
                 <CardHeader className="pb-3 space-y-2">
                   <div className="flex items-center justify-between">
-                    <Badge className="bg-blue-600 text-white text-[10px] font-bold">BẮT BUỘC IN GIẤY</Badge>
+                    <Badge variant="outline" className="bg-slate-100 text-slate-700 border-slate-300 text-[10px] font-bold">MẪU DỰ PHÒNG</Badge>
                     <span className="text-xs font-semibold text-slate-500">Mẫu Word</span>
                   </div>
                   <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
@@ -2176,12 +2176,12 @@ export default function UnitEvaluationProposalMasterPage() {
                     Phiếu Biểu Quyết Kín CSTĐCS
                   </CardTitle>
                   <CardDescription className="text-xs leading-relaxed text-slate-600">
-                    Mẫu phiếu chuẩn dùng phát cho toàn thể cán bộ dự họp gạch/tích phiếu kín đối với các ứng viên đề xuất danh hiệu Chiến sĩ thi đua cơ sở.
+                    Mẫu phiếu dự phòng dùng khi không sử dụng QR di động, phát cho cán bộ dự họp gạch phiếu kín đối với các ứng viên CSTĐCS.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="pt-0 space-y-3">
                   <div className="p-2 rounded bg-slate-50 border border-slate-200 text-[11px] text-slate-600 space-y-0.5">
-                    <div>• <strong>Người sử dụng:</strong> Toàn thể đại biểu dự họp</div>
+                    <div>• <strong>Người sử dụng:</strong> Đại biểu dự họp truyền thống</div>
                     <div>• <strong>Số lượng in:</strong> Bằng số người tham dự ({attendeeCount || totalStaffCount || 10} bản)</div>
                   </div>
                   <Button
@@ -2196,10 +2196,10 @@ export default function UnitEvaluationProposalMasterPage() {
               </Card>
 
               {/* Card 2: Mẫu 05 Biên bản kiểm phiếu */}
-              <Card className="border-indigo-200 hover:border-indigo-300 transition-all shadow-2xs hover:shadow-sm flex flex-col justify-between">
+              <Card className="border-slate-200 hover:border-slate-300 transition-all shadow-2xs hover:shadow-sm flex flex-col justify-between">
                 <CardHeader className="pb-3 space-y-2">
                   <div className="flex items-center justify-between">
-                    <Badge className="bg-indigo-600 text-white text-[10px] font-bold">BẮT BUỘC IN GIẤY</Badge>
+                    <Badge variant="outline" className="bg-slate-100 text-slate-700 border-slate-300 text-[10px] font-bold">MẪU DỰ PHÒNG</Badge>
                     <span className="text-xs font-semibold text-slate-500">Mẫu 05 Word</span>
                   </div>
                   <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
@@ -2207,7 +2207,7 @@ export default function UnitEvaluationProposalMasterPage() {
                     Biên Bản Kiểm Phiếu Bình Xét
                   </CardTitle>
                   <CardDescription className="text-xs leading-relaxed text-slate-600">
-                    Dành cho Ban kiểm phiếu kiểm đếm số phiếu phát ra, thu vào, phiếu hợp lệ, số phiếu đồng ý/không đồng ý và tính tỷ lệ %.
+                    Dành cho Ban kiểm phiếu kiểm đếm số phiếu phát ra, thu vào, phiếu hợp lệ và tính tỷ lệ % khi bỏ phiếu bằng giấy.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="pt-0 space-y-3">
@@ -2219,7 +2219,7 @@ export default function UnitEvaluationProposalMasterPage() {
                     size="sm"
                     variant="outline"
                     onClick={handleExportMauBienBanHop}
-                    className="w-full border-indigo-300 text-indigo-700 hover:bg-indigo-50 text-xs font-semibold h-8"
+                    className="w-full border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold h-8"
                   >
                     <Download className="h-3.5 w-3.5 mr-1.5" />
                     Tải Mẫu 05 Kiểm Phiếu (Word)
@@ -2462,20 +2462,19 @@ export default function UnitEvaluationProposalMasterPage() {
             <CardHeader className="pb-3 border-b">
               <CardTitle className="text-sm font-bold text-indigo-950 flex items-center gap-2">
                 <CheckSquare className="h-4 w-4 text-indigo-600" />
-                Bảng Kiểm Tra Chuẩn Bị (Checklist Dành Cho Thư Ký Trước Giờ Họp)
+                Bảng Kiểm Tra Tính Sẵn Sàng Của Phiên Họp (Checklist Thư Ký)
               </CardTitle>
               <CardDescription className="text-xs">
-                Thư ký tích chọn vào từng mục sau khi đã in ấn và chuẩn bị xong tài liệu để tự kiểm tra tính sẵn sàng.
+                Thư ký tích chọn vào từng mục để xác nhận các khâu chuẩn bị cuộc họp đã hoàn tất sẵn sàng.
               </CardDescription>
             </CardHeader>
             <CardContent className="pt-4 space-y-2.5">
               {[
-                { key: "ballot", label: "Đã in đủ số lượng Phiếu biểu quyết kín tương ứng số người tham dự cuộc họp." },
-                { key: "scrutiny", label: "Đã in Mẫu 05 Biên bản kiểm phiếu cho Ban kiểm phiếu cuộc họp." },
-                { key: "excel04", label: "Đã tải Bảng tổng hợp Mẫu 04 Excel để trình chiếu hoặc phát bản cứng đối chiếu." },
-                { key: "minutes08", label: "Đã in dự thảo Biên bản họp Mẫu 08 để Thư ký ghi chép diễn biến cuộc họp." },
-                { key: "report07", label: "Đã chuẩn bị Phiếu tự chấm điểm đơn vị Mẫu 07 (Thang điểm 100)." },
-                { key: "cstdcs06", label: "Đã tải/in Báo cáo thành tích Mẫu 06 của các ứng viên đăng ký CSTĐCS." },
+                { key: "venue", label: "Đã xác nhận phòng họp và thiết bị trình chiếu (máy chiếu / màn hình TV để chiếu QR ở Bước 3)." },
+                { key: "attendees", label: "Đã chốt danh sách đại biểu triệu tập và điểm danh số lượng cán bộ có mặt thực tế." },
+                { key: "review0102", label: "Đã tổng hợp danh sách hồ sơ tự đánh giá (Mẫu 01/02) của toàn thể viên chức trong đơn vị." },
+                { key: "cstdcs06", label: "Đã tiếp nhận và rà soát hồ sơ Báo cáo thành tích Mẫu 06 của các ứng viên đăng ký CSTĐCS." },
+                { key: "qrReady", label: "Đã sẵn sàng mở hòm phiếu điện tử và mã QR bỏ phiếu kín cho hội trường tại Bước 3." },
               ].map((item) => (
                 <label
                   key={item.key}
@@ -2505,7 +2504,7 @@ export default function UnitEvaluationProposalMasterPage() {
               onClick={handleCompleteStep1Prep}
               className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-2 text-xs font-semibold shadow-sm px-5 py-2.5"
             >
-              <span>Đã chuẩn bị xong tài liệu → Chuyển sang Bước 2: Rà Soát Nhân Sự</span>
+              <span>Hoàn tất thiết lập → Chuyển sang Bước 2: Rà Soát Viên Chức</span>
               <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
@@ -2557,7 +2556,7 @@ export default function UnitEvaluationProposalMasterPage() {
               <div>
                 <CardTitle className="text-base flex items-center gap-2">
                   <Users className="h-5 w-5 text-primary" />
-                  Bước 1: Rà Soát Danh Sách & Mức Xếp Loại Cá Nhân Viên Chức (Mẫu 01/02)
+                  Bước 2: Rà Soát Danh Sách & Mức Xếp Loại Cá Nhân Viên Chức (Mẫu 01/02)
                 </CardTitle>
                 <CardDescription>
                   Rà soát mức tự nhận xét của cán bộ, thống nhất xếp loại của đơn vị và danh hiệu đề xuất trước khi tổ chức biểu quyết
@@ -2824,7 +2823,7 @@ export default function UnitEvaluationProposalMasterPage() {
               <div>
                 <CardTitle className="text-base flex items-center gap-2">
                   <Vote className="h-5 w-5 text-purple-600" />
-                  Bước 2: Bảng Tổng Hợp Biểu Quyết Kín Cuộc Họp Đơn Vị (Mẫu 05 / Mẫu 02)
+                  Bước 3: Bảng Tổng Hợp Biểu Quyết Kín Cuộc Họp Đơn Vị (Biên Bản Mẫu 02 / Mẫu 05)
                 </CardTitle>
                 <CardDescription>
                   Ghi nhận số phiếu tán thành của toàn thể nhân sự tham dự cuộc họp, kiểm soát tỷ lệ biểu quyết đạt chuẩn (≥ 50% LĐTT, ≥ 70% CSTĐCS)
@@ -4351,7 +4350,7 @@ export default function UnitEvaluationProposalMasterPage() {
         </TabsContent>
 
         {/* ══════════════════════════════════════════════════════════════════
-            BƯỚC 4: LẬP TỜ TRÌNH, BIÊN BẢN THI ĐUA & NỘP HỒ SƠ CẤP TRƯỜNG
+            BƯỚC 5: LẬP TỜ TRÌNH & NỘP GÓI HỒ SƠ SỐ HÓA LÊN CẤP TRƯỜNG (CV 882)
         ══════════════════════════════════════════════════════════════════ */}
         <TabsContent value="proposal" className="space-y-6 pt-4">
           {/* Thông báo phân quyền vai trò Thư ký vs Trưởng đơn vị */}
@@ -4359,14 +4358,14 @@ export default function UnitEvaluationProposalMasterPage() {
             <div className="p-3.5 bg-blue-50 border border-blue-200 rounded-xl flex items-center justify-between text-xs text-blue-900 shadow-2xs">
               <div className="flex items-center gap-2">
                 <Badge className="bg-blue-600 text-white font-bold text-[10px]">Vai trò Thư ký</Badge>
-                <span>Bạn đang thao tác với vai trò <strong>Thư ký đơn vị</strong>: Bạn có quyền chuẩn bị hồ sơ, tải tài liệu mẫu, đính kèm 6 file scan và bấm <strong>Lưu Bản Nháp</strong>. Trưởng khoa / Trưởng đơn vị sẽ kiểm tra và thực hiện quyền ký nộp chính thức lên Hội đồng Trường.</span>
+                <span>Bạn đang thao tác với vai trò <strong>Thư ký đơn vị</strong>: Hệ thống đã tự động biên soạn đầy đủ hồ sơ theo Mục III.2 Công văn 882/ĐHCN-TCHC. Bạn có thể tải trọn gói 3 file số hóa để kiểm tra và bấm <strong>Lưu Bản Nháp</strong> chờ Trưởng đơn vị ký duyệt nộp cấp Trường.</span>
               </div>
             </div>
           ) : (
             <div className="p-3.5 bg-indigo-50 border border-indigo-200 rounded-xl flex items-center justify-between text-xs text-indigo-900 shadow-2xs">
               <div className="flex items-center gap-2">
                 <Badge className="bg-[#21409A] text-white font-bold text-[10px]">Vai trò Trưởng đơn vị / Trưởng khoa</Badge>
-                <span>Vui lòng kiểm tra kỹ lưỡng 6 bản scan minh chứng và danh sách đề xuất khen thưởng trước khi bấm <strong>Ký Duyệt & Nộp Lên Hội Đồng Trường</strong>.</span>
+                <span>Vui lòng kiểm tra lại danh sách đề xuất khen thưởng và tải xem trước gói hồ sơ CV 882 nếu cần, sau đó bấm <strong>Ký Duyệt & Nộp Lên Hội Đồng Trường</strong> (hỗ trợ ký điện tử trực tiếp trên màn hình).</span>
               </div>
             </div>
           )}
@@ -4498,15 +4497,15 @@ export default function UnitEvaluationProposalMasterPage() {
             </CardHeader>
           </Card>
 
-          {/* C. Thông Tin Tờ Trình & Đính Kèm Bộ File Scan Minh Chứng */}
+          {/* C. Thông Tin Tờ Trình & Gói Hồ Sơ Thi Đua Số Hóa */}
           <Card>
             <CardHeader className="pb-3 border-b">
               <CardTitle className="text-base flex items-center gap-2">
                 <Send className="h-5 w-5 text-primary" />
-                Thông Tin Tờ Trình & Đính Kèm File Scan Minh Chứng Nộp Cấp Trường (*)
+                Bước 5: Thông Tin Tờ Trình & Gói Hồ Sơ Thi Đua Số Hóa Đơn Vị (Chuẩn CV 882)
               </CardTitle>
               <CardDescription>
-                Nhập số hiệu, ngày ký và đính kèm các bản scan minh chứng có chữ ký, mộc của đơn vị trước khi gửi Hội đồng Trường
+                Nhập số hiệu, ngày ký tờ trình và kiểm tra gói hồ sơ số hóa gửi lên Hội đồng Trường (không yêu cầu upload bản scan giấy)
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6 pt-5">
@@ -4801,7 +4800,7 @@ export default function UnitEvaluationProposalMasterPage() {
               onClick={handleCompleteStep1Prep}
               className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-1.5 text-xs shadow-sm font-semibold px-4"
             >
-              <span>Hoàn thành Bước 1 → Chuyển sang Bước 2: Rà Soát Nhân Sự</span>
+              <span>Hoàn thành Bước 1 → Chuyển sang Bước 2: Rà Soát Viên Chức</span>
               <ArrowRight className="h-4 w-4" />
             </Button>
           )}
@@ -4812,7 +4811,7 @@ export default function UnitEvaluationProposalMasterPage() {
               onClick={handleCompleteStep2Individual}
               className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-1.5 text-xs shadow-sm font-semibold px-4"
             >
-              <span>Hoàn thành Bước 2 → Mở khóa Bước 3: Bỏ Phiếu Cuộc Họp</span>
+              <span>Hoàn thành Bước 2 → Mở khóa Bước 3: Bỏ Phiếu Kín Cuộc Họp</span>
               <ArrowRight className="h-4 w-4" />
             </Button>
           )}
@@ -4834,7 +4833,7 @@ export default function UnitEvaluationProposalMasterPage() {
               onClick={handleCompleteStep4Collective}
               className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-1.5 text-xs shadow-sm font-semibold px-4"
             >
-              <span>Hoàn thành Bước 4 → Mở khóa Bước 5: Tờ Trình & Nộp</span>
+              <span>Hoàn thành Bước 4 → Mở khóa Bước 5: Ký Duyệt & Nộp Hồ Sơ</span>
               <ArrowRight className="h-4 w-4" />
             </Button>
           )}
@@ -4887,7 +4886,7 @@ export default function UnitEvaluationProposalMasterPage() {
         departmentId={selectedDeptId}
         periodName={selectedPeriod?.name}
         departmentName={currentDept?.departmentName}
-        attendeeCount={Number(meetingAttendeeCount) || staffEvaluations.length || 10}
+        attendeeCount={Number(attendeeCount) || staffEvaluations.length || 10}
       />
     </div>
   );
