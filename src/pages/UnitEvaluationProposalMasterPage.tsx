@@ -33,6 +33,11 @@ import {
   DownloadCloud,
   Zap,
   QrCode,
+  PlayCircle,
+  StopCircle,
+  RefreshCw,
+  Smartphone,
+  ExternalLink,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import SignatureCaptureModal from "@/components/common/SignatureCaptureModal";
@@ -305,6 +310,10 @@ export default function UnitEvaluationProposalMasterPage() {
   const [unitLeaderName, setUnitLeaderName] = useState<string>("");
   const [openLeaderSigModal, setOpenLeaderSigModal] = useState<boolean>(false);
   const [openVotingQrModal, setOpenVotingQrModal] = useState<boolean>(false);
+
+  // Trạng thái cuộc họp & phiên bỏ phiếu kín của đơn vị
+  const [meetingSessionStatus, setMeetingSessionStatus] = useState<"NOT_STARTED" | "OPEN" | "CLOSED">("NOT_STARTED");
+  const [voterProgress, setVoterProgress] = useState<{ voted: number; total: number }>({ voted: 0, total: 0 });
 
   // Checklist chuẩn bị tài liệu họp của Thư ký
   const [prepChecklist, setPrepChecklist] = useState({
@@ -642,6 +651,38 @@ export default function UnitEvaluationProposalMasterPage() {
       setHasExceptionExplanation(dossierData.hasExceptionExplanation || false);
       setExceptionExplanationText(dossierData.exceptionExplanationText || "");
       setExceptionAttachmentUrl(dossierData.exceptionAttachmentUrl || "");
+
+      // Kiểm tra trạng thái phiên họp & tiến độ bỏ phiếu kín
+      const sessionKey = `unit_vote_session_${periodId}_${deptId}`;
+      const savedSessionStr = localStorage.getItem(sessionKey);
+      if (savedSessionStr) {
+        try {
+          const parsedSession = JSON.parse(savedSessionStr);
+          if (parsedSession.status) {
+            setMeetingSessionStatus(parsedSession.status);
+          }
+        } catch {
+          // ignore
+        }
+      } else {
+        setMeetingSessionStatus("NOT_STARTED");
+      }
+
+      const votersKey = `unit_voters_state_${periodId}_${deptId}`;
+      const savedVotersStr = localStorage.getItem(votersKey);
+      if (savedVotersStr) {
+        try {
+          const parsedVoters = JSON.parse(savedVotersStr);
+          if (Array.isArray(parsedVoters)) {
+            const vCount = parsedVoters.filter((v: any) => v.hasVoted).length;
+            setVoterProgress({ voted: vCount, total: parsedVoters.length });
+          }
+        } catch {
+          // ignore
+        }
+      } else {
+        setVoterProgress({ voted: 0, total: staffEvals?.length || defaultStaffCount });
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Chưa thể lấy thông tin đánh giá & thi đua đơn vị";
       toast.error(msg);
@@ -961,6 +1002,45 @@ export default function UnitEvaluationProposalMasterPage() {
       updated[index] = { ...updated[index], unitRating: rating, note: rating };
       return updated;
     });
+  };
+
+  const handleStartMeeting = () => {
+    if (!selectedPeriodId || !selectedDeptId) {
+      toast.warning("Vui lòng chọn đợt đánh giá và đơn vị trước khi mở cuộc họp!");
+      return;
+    }
+    const sessionKey = `unit_vote_session_${selectedPeriodId}_${selectedDeptId}`;
+    const newSession = {
+      status: "OPEN",
+      durationMinutes: 15,
+      startedAt: Date.now(),
+      expiresAt: Date.now() + 15 * 60 * 1000,
+    };
+    localStorage.setItem(sessionKey, JSON.stringify(newSession));
+    setMeetingSessionStatus("OPEN");
+    if (!meetingDate) {
+      setMeetingDate(new Date().toISOString().split("T")[0]);
+    }
+    setOpenVotingQrModal(true);
+    toast.success("Cuộc họp bình xét đơn vị đã bắt đầu! Đang mở mã QR hòm phiếu kín.");
+  };
+
+  const handleCloseMeeting = async () => {
+    if (!selectedPeriodId || !selectedDeptId) return;
+    const sessionKey = `unit_vote_session_${selectedPeriodId}_${selectedDeptId}`;
+    const closedSession = {
+      status: "CLOSED",
+      durationMinutes: 15,
+      closedAt: Date.now(),
+    };
+    localStorage.setItem(sessionKey, JSON.stringify(closedSession));
+    setMeetingSessionStatus("CLOSED");
+    toast.info("Đã kết thúc biểu quyết & niêm phong hòm phiếu kín.");
+    await loadData(selectedPeriodId, selectedDeptId);
+  };
+
+  const handleReopenMeeting = () => {
+    handleStartMeeting();
   };
 
   const handleDevSeedStaff = async () => {
@@ -2126,49 +2206,167 @@ export default function UnitEvaluationProposalMasterPage() {
             BƯỚC 1: CUỘC HỌP ĐƠN VỊ & BÌNH XÉT CÁ NHÂN VIÊN CHỨC
         ══════════════════════════════════════════════════════════════════ */}
         <TabsContent value="meeting_individual" className="space-y-6 pt-4">
-          {/* Banner Quy trình số hóa phiên họp đơn vị */}
-          <div className="relative overflow-hidden rounded-2xl border border-blue-200 bg-gradient-to-br from-[#1a347d] via-[#21409A] to-indigo-900 p-6 text-white shadow-lg">
-            <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-              <div className="space-y-2 max-w-2xl">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-semibold tracking-wide uppercase text-blue-100">
-                  <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                  Quy trình số hóa đơn vị (Công văn 882/ĐHCN-TCHC)
+          {/* BÀN ĐIỀU HÀNH CUỘC HỌP & PHÁT ĐỘNG BỎ PHIẾU KÍN ĐƠN VỊ */}
+          <div className="relative overflow-hidden rounded-2xl border-2 border-indigo-200 bg-gradient-to-br from-[#1a347d] via-[#21409A] to-indigo-950 p-6 text-white shadow-xl">
+            <div className="relative z-10 space-y-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/15 pb-4">
+                <div className="space-y-1 max-w-2xl">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-semibold tracking-wide uppercase text-blue-100">
+                    <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                    Bàn Điều Hành Cuộc Họp Bình Xét & Bỏ Phiếu Kín (Công văn 882)
+                  </div>
+                  <h2 className="text-xl md:text-2xl font-black tracking-tight text-white flex items-center gap-2">
+                    <span>Hội Trường Bình Xét Thi Đua {currentDept?.departmentName || "Đơn Vị"}</span>
+                  </h2>
+                  <p className="text-xs text-blue-100/90 leading-relaxed">
+                    Trưởng đơn vị mở phiên họp, phát động mã QR hòm phiếu kín để toàn thể cán bộ quét bằng điện thoại, theo dõi cử tri nộp phiếu theo thời gian thực và tự động khóa sổ chốt Biên bản kiểm phiếu Mẫu số 02.
+                  </p>
                 </div>
-                <h2 className="text-xl md:text-2xl font-bold tracking-tight text-white">
-                  Bước 1: Cuộc Họp Đơn Vị & Bình Xét Cá Nhân Viên Chức
-                </h2>
-                <p className="text-xs md:text-sm text-blue-100/90 leading-relaxed">
-                  Thiết lập cuộc họp, rà soát xếp loại của Khoa và tổ chức bỏ phiếu kín danh hiệu CSTĐCS. Hỗ trợ song song cả 2 hình thức: <strong>Quét mã QR trên điện thoại di động</strong> (dành cho bỏ phiếu nhanh, tức thời) hoặc <strong>Nhập trực tiếp số phiếu từ phiếu giấy cuộc họp</strong>.
-                </p>
+
+                {/* Trạng thái cuộc họp */}
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 shrink-0">
+                  {meetingSessionStatus === "NOT_STARTED" ? (
+                    <Badge variant="outline" className="bg-white/10 text-amber-300 border-amber-400/40 text-xs px-3 py-1.5 font-bold">
+                      ⚪ CHƯA MỞ CUỘC HỌP
+                    </Badge>
+                  ) : meetingSessionStatus === "OPEN" ? (
+                    <Badge className="bg-emerald-500 text-white animate-pulse text-xs px-3 py-1.5 font-extrabold flex items-center gap-1.5 shadow-md">
+                      <span className="w-2 h-2 rounded-full bg-white animate-ping" />
+                      🔴 CUỘC HỌP & HÒM PHIẾU ĐANG MỞ
+                    </Badge>
+                  ) : (
+                    <Badge className="bg-red-600 text-white text-xs px-3 py-1.5 font-bold flex items-center gap-1.5 shadow-md">
+                      <Lock className="w-3.5 h-3.5" />
+                      ĐÃ KHÓA HÒM PHIẾU
+                    </Badge>
+                  )}
+                </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row md:flex-col gap-2.5 shrink-0">
-                <Button
-                  size="sm"
-                  type="button"
-                  onClick={() => setOpenVotingQrModal(true)}
-                  className="bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold text-xs shadow-md flex items-center gap-2 h-9 px-4 cursor-pointer"
-                  title="Mở mã QR hòm phiếu kín để toàn thể cán bộ trong phòng họp quét bằng điện thoại (Zalo / Camera)"
-                >
-                  <QrCode className="h-4 w-4 text-slate-900" />
-                  <span>📱 Mở QR Bỏ Phiếu Kín</span>
-                </Button>
-                <Button
-                  size="sm"
-                  type="button"
-                  variant="outline"
-                  onClick={() => handleAutoFillVotes(100)}
-                  disabled={isReadOnly || nominations.length === 0}
-                  className="bg-white/15 hover:bg-white/25 text-white border-white/30 text-xs font-semibold h-9 flex items-center gap-1.5 cursor-pointer"
-                  title="Tự động nạp 100% phiếu tán thành cho cuộc họp biểu quyết giơ tay đồng thuận"
-                >
-                  <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                  <span>⚡ Điền nhanh 100% biểu quyết</span>
-                </Button>
-              </div>
+              {/* Các thao tác điều khiển phiên họp theo trạng thái */}
+              {meetingSessionStatus === "NOT_STARTED" ? (
+                <div className="p-4 rounded-xl bg-white/10 border border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="text-xs text-blue-100 space-y-0.5">
+                    <strong className="text-white text-sm block">Sẵn sàng khai mạc cuộc họp bình xét đơn vị?</strong>
+                    <span>Bấm nút bên phải để bắt đầu cuộc họp, hệ thống sẽ mở hòm phiếu và hiển thị mã QR lên màn hình/máy chiếu để toàn thể cán bộ quét bỏ phiếu trên điện thoại.</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      size="lg"
+                      onClick={handleStartMeeting}
+                      disabled={isReadOnly}
+                      className="bg-amber-400 hover:bg-amber-500 text-slate-950 font-black text-sm shadow-xl h-11 px-6 rounded-xl flex items-center gap-2 cursor-pointer transition-transform hover:scale-105 active:scale-95"
+                    >
+                      <PlayCircle className="w-5 h-5 text-slate-950" />
+                      <span>🎙️ Mở Cuộc Họp & Chiếu QR Bỏ Phiếu</span>
+                    </Button>
+                    <Button
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                      onClick={() => handleAutoFillVotes(100)}
+                      disabled={isReadOnly || nominations.length === 0}
+                      className="bg-white/15 hover:bg-white/25 text-white border-white/30 text-xs font-semibold h-11 flex items-center gap-1.5 cursor-pointer px-4"
+                      title="Nạp 100% phiếu tán thành cho trường hợp biểu quyết đồng thuận 100%"
+                    >
+                      <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                      <span>Điền nhanh 100% biểu quyết</span>
+                    </Button>
+                  </div>
+                </div>
+              ) : meetingSessionStatus === "OPEN" ? (
+                <div className="p-4 rounded-xl bg-white/10 border border-emerald-400/30 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  {/* Tiến độ cử tri */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2 text-xs font-bold text-emerald-300 uppercase tracking-wide">
+                      <Users className="w-4 h-4 text-emerald-400" />
+                      Tiến độ đại biểu bỏ phiếu kín (Thời gian thực):
+                    </div>
+                    <div className="text-sm font-bold text-white flex items-center gap-2">
+                      <span className="text-2xl font-black text-amber-300">
+                        {voterProgress.voted} / {voterProgress.total || attendeeCount}
+                      </span>
+                      <span className="text-xs text-blue-200">
+                        ({Math.round((voterProgress.voted / (voterProgress.total || attendeeCount || 1)) * 100)}% đại biểu đã nộp phiếu)
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Nhóm nút thao tác */}
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => setOpenVotingQrModal(true)}
+                      className="bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold text-xs shadow-md flex items-center gap-1.5 h-9 px-4 cursor-pointer"
+                    >
+                      <QrCode className="w-4 h-4 text-slate-950" />
+                      <span>📱 Chiếu / Mở Lại Mã QR</span>
+                    </Button>
+
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => navigate(`/evaluation/unit-voting?deptId=${selectedDeptId}&periodId=${selectedPeriodId}`)}
+                      className="bg-white/15 hover:bg-white/25 text-white border-white/30 text-xs font-semibold h-9 flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Vote className="w-4 h-4 text-blue-200" />
+                      <span>Bàn bỏ phiếu trực tiếp</span>
+                    </Button>
+
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleCloseMeeting}
+                      className="bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs shadow-md flex items-center gap-1.5 h-9 px-4 cursor-pointer"
+                    >
+                      <StopCircle className="w-4 h-4" />
+                      <span>🔒 Khóa Hòm Phiếu & Chốt Kết Quả</span>
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-4 rounded-xl bg-white/10 border border-white/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                      Hòm phiếu kín đã niêm phong và tự động đồng bộ vào Biên bản họp Mẫu 02
+                    </div>
+                    <p className="text-[11px] text-blue-100/80">
+                      Toàn bộ số phiếu biểu quyết của từng ứng viên đã được ghi nhận vào bảng rà soát bên dưới và sẵn sàng chuyển tiếp sang Bước 2.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleReopenMeeting}
+                      disabled={isReadOnly}
+                      className="bg-white/10 hover:bg-white/20 text-white border-white/30 text-xs font-medium h-8"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5 mr-1" />
+                      Mở lại hòm phiếu (Nếu cần vote lại)
+                    </Button>
+
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => setOpenVotingQrModal(true)}
+                      className="bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold text-xs h-8"
+                    >
+                      <QrCode className="w-3.5 h-3.5 mr-1" />
+                      Xem mã QR
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* Decorative background circle */}
+            {/* Background pattern */}
             <div className="absolute -right-10 -bottom-10 w-64 h-64 bg-white/5 rounded-full pointer-events-none" />
           </div>
 

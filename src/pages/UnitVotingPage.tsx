@@ -86,9 +86,8 @@ export default function UnitVotingPage() {
   // Quản lý phiên bỏ phiếu (Dành cho Trưởng khoa / Chủ trì)
   const [selectedDuration, setSelectedDuration] = useState<number>(15); // Mặc định 15 phút
   const [session, setSession] = useState<VoteSessionState>({
-    status: "OPEN",
+    status: "NOT_STARTED",
     durationMinutes: 15,
-    expiresAt: Date.now() + 15 * 60 * 1000,
   });
   const [timeLeftSeconds, setTimeLeftSeconds] = useState<number>(15 * 60);
 
@@ -297,7 +296,8 @@ export default function UnitVotingPage() {
     setSession(newSession);
     setTimeLeftSeconds(selectedDuration * 60);
     localStorage.setItem(`unit_vote_session_${selectedPeriodId}_${selectedDeptId}`, JSON.stringify(newSession));
-    toast.success(`Đã mở hòm phiếu kín cuộc họp! Thời hạn biểu quyết: ${selectedDuration} phút.`);
+    setOpenVotingQrModal(true);
+    toast.success(`Đã mở hòm phiếu kín cuộc họp! Đang chiếu mã QR cho hội trường. Thời hạn biểu quyết: ${selectedDuration} phút.`);
   };
 
   // KHÓA PHIÊN BỎ PHIẾU
@@ -703,6 +703,30 @@ export default function UnitVotingPage() {
                   Bỏ phiếu lại
                 </Button>
               </div>
+            </div>
+          ) : session.status === "NOT_STARTED" ? (
+            <div className="p-8 bg-blue-50/70 border border-blue-200 rounded-2xl text-center space-y-4">
+              <div className="mx-auto w-14 h-14 bg-blue-600 text-white rounded-full flex items-center justify-center shadow-md">
+                <Clock className="w-7 h-7" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-base font-bold text-blue-950">
+                  CUỘC HỌP BÌNH XÉT ĐƠN VỊ CHƯA MỞ PHIÊN BỎ PHIẾU
+                </h3>
+                <p className="text-xs text-blue-800 max-w-md mx-auto">
+                  Trưởng đơn vị hoặc Thư ký đang chuẩn bị phiên họp. Khi hòm phiếu được phát động, màn hình sẽ tự động kích hoạt để bạn thực hiện biểu quyết kín.
+                </p>
+              </div>
+              {isUnitManager && (
+                <Button
+                  size="sm"
+                  onClick={handleStartSession}
+                  className="bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs px-5 h-9"
+                >
+                  <PlayCircle className="w-4 h-4 mr-1.5" />
+                  Mở hòm phiếu ngay
+                </Button>
+              )}
             </div>
           ) : session.status === "CLOSED" ? (
             <div className="p-6 bg-red-50 border border-red-300 rounded-xl text-center space-y-3">
