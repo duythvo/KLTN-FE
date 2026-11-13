@@ -489,7 +489,7 @@ export default function UnitEvaluationProposalMasterPage() {
         evaluationApi.getUnitEvaluation(periodId, deptId),
         evaluationApi.getEmulationDossier(periodId, deptId),
         evaluationApi.getUnitPrecheckSummary(periodId, deptId),
-        evaluationApi.getDepartmentEvaluations(periodId, deptId).catch(() => []),
+        evaluationApi.getDepartmentEvaluations(deptId, periodId).catch(() => []),
       ]);
 
       setUnitEval(evalData);
