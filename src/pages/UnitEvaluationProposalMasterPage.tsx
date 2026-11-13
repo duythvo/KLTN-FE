@@ -3283,7 +3283,7 @@ export default function UnitEvaluationProposalMasterPage() {
                   </CardDescription>
                 </div>
                 <Badge variant="outline" className="border-indigo-300 text-indigo-800 text-xs font-semibold self-start sm:self-auto">
-                  Tổng điểm Mẫu 07: {mau07TotalScore}/100
+                  Tổng điểm Mẫu 07: {totalScore100}/100
                 </Badge>
               </div>
             </CardHeader>
@@ -3308,7 +3308,7 @@ export default function UnitEvaluationProposalMasterPage() {
                     Mức đề xuất xếp loại chất lượng của Đơn vị:
                   </Label>
                   <span className="text-[11px] text-muted-foreground">
-                    Gợi ý: {mau07TotalScore >= 90 ? "Đủ điều kiện Hoàn thành xuất sắc" : mau07TotalScore >= 70 ? "Hoàn thành tốt nhiệm vụ" : "Hoàn thành nhiệm vụ"}
+                    Gợi ý: {totalScore100 >= 90 ? "Đủ điều kiện Hoàn thành xuất sắc" : totalScore100 >= 70 ? "Hoàn thành tốt nhiệm vụ" : "Hoàn thành nhiệm vụ"}
                   </span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
