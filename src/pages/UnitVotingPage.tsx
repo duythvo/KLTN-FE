@@ -15,7 +15,9 @@ import {
   AlertCircle,
   RotateCcw,
   RefreshCw,
+  QrCode,
 } from "lucide-react";
+import { VotingQrDialog } from "@/components/evaluation/VotingQrDialog";
 import { evaluationApi } from "@/features/evaluation/api";
 import { departmentApi } from "@/features/departments/api";
 import { userApi } from "@/features/users/api";
@@ -68,6 +70,7 @@ export default function UnitVotingPage() {
 
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<"ballot" | "results" | "voters">("ballot");
+  const [openVotingQrModal, setOpenVotingQrModal] = useState<boolean>(false);
 
   // State bỏ phiếu của cử tri
   const [ballotItems, setBallotItems] = useState<UnitBallotItem[]>([]);
@@ -476,6 +479,16 @@ export default function UnitVotingPage() {
               </SelectContent>
             </Select>
           </div>
+
+          <Button
+            size="sm"
+            onClick={() => setOpenVotingQrModal(true)}
+            className="h-8 text-xs font-bold bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-1.5 shadow-xs"
+            title="Mở mã QR toàn màn hình để chiếu lên máy chiếu / màn hình lớn cho hội trường quét bằng Zalo / Camera"
+          >
+            <QrCode className="h-4 w-4" />
+            <span>📱 Chiếu QR Bỏ Phiếu</span>
+          </Button>
         </div>
       </div>
 
@@ -574,6 +587,17 @@ export default function UnitVotingPage() {
               )}
 
               {/* Nút Dev Test mô phỏng tất cả cử tri bỏ phiếu */}
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setOpenVotingQrModal(true)}
+                className="bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border-indigo-300 text-xs h-8 font-semibold flex items-center gap-1.5 shadow-2xs"
+                title="Mở mã QR phòng bỏ phiếu để cử tri quét"
+              >
+                <QrCode className="w-3.5 h-3.5 text-indigo-600" />
+                Mã QR phòng
+              </Button>
+
               <Button
                 size="sm"
                 variant="outline"
@@ -970,6 +994,16 @@ export default function UnitVotingPage() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      <VotingQrDialog
+        open={openVotingQrModal}
+        onOpenChange={setOpenVotingQrModal}
+        periodId={selectedPeriodId}
+        departmentId={selectedDeptId}
+        periodName={selectedPeriod?.name}
+        departmentName={selectedDept?.departmentName}
+        attendeeCount={attendeeCount}
+      />
     </div>
   );
 }

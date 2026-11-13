@@ -32,9 +32,11 @@ import {
   FolderDown,
   DownloadCloud,
   Zap,
+  QrCode,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import SignatureCaptureModal from "@/components/common/SignatureCaptureModal";
+import { VotingQrDialog } from "@/components/evaluation/VotingQrDialog";
 import { cn } from "@/lib/utils";
 import { exportDocxWithData } from "@/lib/docxExportHelper";
 import * as XLSX from "xlsx";
@@ -276,6 +278,7 @@ export default function UnitEvaluationProposalMasterPage() {
   const [unitLeaderSignature, setUnitLeaderSignature] = useState<string>("");
   const [unitLeaderName, setUnitLeaderName] = useState<string>("");
   const [openLeaderSigModal, setOpenLeaderSigModal] = useState<boolean>(false);
+  const [openVotingQrModal, setOpenVotingQrModal] = useState<boolean>(false);
 
   // Checklist chuẩn bị tài liệu họp của Thư ký
   const [prepChecklist, setPrepChecklist] = useState({
@@ -2831,6 +2834,17 @@ export default function UnitEvaluationProposalMasterPage() {
                 <Button
                   size="sm"
                   variant="outline"
+                  onClick={() => setOpenVotingQrModal(true)}
+                  className="h-8 text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-indigo-300 font-bold flex items-center gap-1.5 shadow-xs"
+                  title="Mở mã QR hòm phiếu kín để toàn thể cán bộ trong phòng họp quét bằng điện thoại (Zalo / Camera)"
+                >
+                  <QrCode className="h-3.5 w-3.5 text-indigo-600" />
+                  Mở QR Bỏ Phiếu Kín
+                </Button>
+
+                <Button
+                  size="sm"
+                  variant="outline"
                   onClick={() => navigate("/unit/voting-room")}
                   className="h-8 text-xs bg-purple-50 hover:bg-purple-100 text-purple-800 border-purple-300 font-bold flex items-center gap-1.5 shadow-xs"
                   title="Mở phòng bỏ phiếu biểu quyết điện tử tại đơn vị cho toàn thể nhân sự tham gia"
@@ -4864,6 +4878,16 @@ export default function UnitEvaluationProposalMasterPage() {
         initialSignatureUrl={unitLeaderSignature}
         title="Ký xác nhận Báo cáo thành tích tập thể & Thi đua (Trưởng Đơn Vị)"
         description="Vẽ hoặc tải ảnh chữ ký tay của Trưởng đơn vị để đóng dấu xác nhận vào Báo cáo thành tích tập thể (Mẫu 04/05) và các biểu mẫu đề xuất."
+      />
+
+      <VotingQrDialog
+        open={openVotingQrModal}
+        onOpenChange={setOpenVotingQrModal}
+        periodId={selectedPeriodId}
+        departmentId={selectedDeptId}
+        periodName={selectedPeriod?.name}
+        departmentName={currentDept?.departmentName}
+        attendeeCount={Number(meetingAttendeeCount) || staffEvaluations.length || 10}
       />
     </div>
   );
