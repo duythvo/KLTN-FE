@@ -33,13 +33,6 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/utils";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { evaluationApi } from "@/features/evaluation/api";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -130,19 +123,34 @@ export default function EvaluationWorkflowPage() {
     setPerspective(defaultPerspective);
   }, [defaultPerspective]);
 
-  // Load periods
+  // Load periods - Chỉ hiển thị đợt đánh giá đang mở (OPEN)
   useEffect(() => {
     evaluationApi
       .getPeriods()
       .then((data) => {
-        setPeriods(data || []);
-        if (data && data.length > 0) {
-          const active = data.find((p) => p.status === "OPEN") || data[0];
-          setSelectedPeriodId(active.id);
+        const openPeriods = (data || []).filter((p) => p.status === "OPEN");
+        setPeriods(openPeriods);
+        if (openPeriods.length > 0) {
+          setSelectedPeriodId(openPeriods[0].id);
+        } else {
+          setSelectedPeriodId("");
         }
       })
       .catch((err) => console.error("Lỗi khi tải danh sách đợt đánh giá:", err));
   }, []);
+
+  const handleTaskNavigate = (path: string) => {
+    if (!selectedPeriodId) {
+      navigate(path);
+      return;
+    }
+    const separator = path.includes("?") ? "&" : "?";
+    if (path.includes("periodId=")) {
+      navigate(path);
+    } else {
+      navigate(`${path}${separator}periodId=${selectedPeriodId}`);
+    }
+  };
 
   const selectedPeriod = periods.find((p) => p.id === selectedPeriodId);
 
@@ -417,47 +425,69 @@ export default function EvaluationWorkflowPage() {
       color: "emerald",
       tasks: [
         {
-          id: "task_3_1",
-          title: "Bước 1: Đánh giá & Bình xét thi đua cá nhân (LĐTT & trần 15% CSTĐCS)",
+          id: "task_3_0",
+          title: "Bước 1: Thư ký Tải trọn bộ tài liệu & Biểu mẫu cần thiết cho Cuộc họp Đơn vị",
           role: "UNIT",
-          roleLabel: "Ban Chủ nhiệm Khoa & Hội đồng đơn vị",
-          desc: "Đánh giá xếp loại viên chức, bỏ phiếu kín bình xét danh hiệu LĐTT & CSTĐCS (trần 15%), xuất Mẫu 04 Excel, Mẫu 05 Word và Mẫu 06 CSTĐCS.",
-          forms: ["Mẫu 04 Excel", "Mẫu 05 Word", "Phiếu bầu kín Word", "Mẫu 06 CSTĐCS"],
-          actionLabel: "Bước 1: Đánh giá & Thi đua cá nhân",
+          roleLabel: "Thư ký đơn vị",
+          desc: "Bắt buộc: Tải về và in ấn trọn bộ biểu mẫu phục vụ phiên họp: Phiếu biểu quyết kín (CSTĐCS), Mẫu 05 Biên bản kiểm phiếu, Mẫu 04 Excel tổng hợp, Mẫu 08 Biên bản họp đơn vị, Mẫu 06 Báo cáo thành tích.",
+          forms: ["Phiếu biểu quyết kín Word", "Mẫu 05 Biên bản kiểm phiếu", "Mẫu 04 Excel", "Mẫu 08 Biên bản họp", "Mẫu 06 CSTĐCS"],
+          actionLabel: "Bước 1: Tải tài liệu họp ngay",
+          actionPath: "/unit/quality-evaluation?tab=preparation",
+          isPrimary: true,
+        },
+        {
+          id: "task_3_1",
+          title: "Bước 2: Rà soát danh sách & Xếp loại cá nhân (Mẫu 01/02)",
+          role: "UNIT",
+          roleLabel: "Ban Chủ nhiệm Khoa & Thư ký",
+          desc: "Rà soát mức tự nhận xét của cán bộ, thống nhất xếp loại của đơn vị và danh hiệu thi đua đề xuất.",
+          forms: ["Mẫu 04 Excel", "Mẫu 01/02 Kê khai"],
+          actionLabel: "Bước 2: Rà soát cá nhân",
           actionPath: "/unit/quality-evaluation?tab=individual",
           isPrimary: true,
         },
         {
           id: "task_3_2",
-          title: "Bước 2: Đánh giá chất lượng & Bình xét thi đua tập thể đơn vị",
+          title: "Bước 3: Tổ chức Cuộc họp Đơn vị & Bỏ phiếu biểu quyết kín",
           role: "UNIT",
-          roleLabel: "Ban Chủ nhiệm Khoa & Toàn thể đơn vị",
-          desc: "Tự chấm điểm đơn vị thang 100đ (Mẫu 07), báo cáo kết quả công tác (Mẫu 06), lập biên bản họp đơn vị (Mẫu 08) và báo cáo thành tích Tập thể LĐTT/LĐXS (Mẫu 04/05).",
-          forms: ["Mẫu 06 Word", "Mẫu 07 Word", "Mẫu 08 Word", "Mẫu 04/05 Tập thể"],
-          actionLabel: "Bước 2: Đánh giá & Thi đua tập thể",
-          actionPath: "/unit/quality-evaluation?tab=collective",
+          roleLabel: "Trưởng khoa (Chủ trì) & Thư ký",
+          desc: "Tổ chức họp đơn vị, bỏ phiếu kín điện tử hoặc phiếu giấy, tổng hợp số phiếu và tỷ lệ tán thành cho các danh hiệu thi đua (khống chế trần ≤ 15% CSTĐCS).",
+          forms: ["Phiếu biểu quyết kín Word", "Mẫu 05 Biên bản họp", "Mẫu 04 Excel"],
+          actionLabel: "Bước 3: Bỏ phiếu cuộc họp",
+          actionPath: "/unit/quality-evaluation?tab=voting",
           isPrimary: true,
         },
         {
           id: "task_3_3",
-          title: "Bước 3: Lập Tờ trình, Biên bản thi đua 02 & Nộp hồ sơ cấp Trường",
+          title: "Bước 4: Đánh giá chất lượng & Bình xét thi đua tập thể đơn vị",
           role: "UNIT",
-          roleLabel: "Trưởng đơn vị",
-          desc: "Xuất Excel Mẫu 03 (Danh sách khen thưởng), Biên bản họp thi đua (Mẫu 02), Tờ trình (Mẫu 01), đính kèm bộ file scan minh chứng có dấu mộc và nộp lên Hội đồng Trường.",
-          forms: ["Mẫu 03 Excel", "Mẫu 02 Word", "Mẫu 01 Tờ trình", "File PDF Scan"],
-          actionLabel: "Bước 3: Tờ trình & Nộp cấp Trường",
+          roleLabel: "Ban Chủ nhiệm Khoa & Toàn thể đơn vị",
+          desc: "Tự chấm điểm đơn vị thang 100đ (Mẫu 07), báo cáo kết quả công tác (Mẫu 06), lập biên bản họp đơn vị (Mẫu 08) và báo cáo thành tích Tập thể LĐTT/LĐXS (Mẫu 04/05).",
+          forms: ["Mẫu 06 Word", "Mẫu 07 Word", "Mẫu 08 Word", "Mẫu 04/05 Tập thể"],
+          actionLabel: "Bước 4: Đánh giá tập thể",
+          actionPath: "/unit/quality-evaluation?tab=collective",
+          isPrimary: true,
+        },
+        {
+          id: "task_3_4",
+          title: "Bước 5: Lập Tờ trình, Đính kèm bộ file scan & Nộp cấp Trường",
+          role: "UNIT",
+          roleLabel: "Trưởng đơn vị & Thư ký",
+          desc: "Thư ký hoàn tất 6 file scan có dấu mộc; Trưởng đơn vị kiểm tra lần cuối và ký duyệt nộp chính thức lên Hội đồng Trường.",
+          forms: ["Mẫu 03 Excel", "Mẫu 02 Word", "Mẫu 01 Tờ trình", "6 File Scan PDF/DOCX"],
+          actionLabel: "Bước 5: Tờ trình & Nộp cấp Trường",
           actionPath: "/unit/quality-evaluation?tab=proposal",
           isPrimary: true,
         },
         {
           id: "task_3_5",
-          title: "Tham gia cuộc họp trực tiếp tại Đơn vị và thực hiện quyền biểu quyết",
+          title: "Toàn thể Viên chức: Tham gia bỏ phiếu biểu quyết kín tại cuộc họp đơn vị",
           role: "STAFF",
           roleLabel: "Toàn thể Viên chức",
           desc: "Dự họp trực tiếp tổng kết năm học của khoa/bộ môn, đóng góp ý kiến nhận xét đồng nghiệp và thực hiện quyền biểu quyết theo quy chế dân chủ.",
-          forms: ["Phiếu biểu quyết"],
-          actionLabel: "Theo dõi kết quả bình xét của tôi",
-          actionPath: "/evaluation/my-dossier",
+          forms: ["Phiếu biểu quyết kín"],
+          actionLabel: "Vào phòng Bỏ phiếu biểu quyết Đơn vị",
+          actionPath: "/evaluation/unit-voting",
         },
       ],
       docs: [
@@ -670,26 +700,23 @@ export default function EvaluationWorkflowPage() {
           </p>
         </div>
 
-        {/* Period Selector */}
-        <div className="flex items-center gap-3 shrink-0">
-          <div className="text-right hidden sm:block">
-            <span className="text-xs text-slate-500 block">Đợt đánh giá</span>
-            <span className="text-xs font-bold text-slate-800">
-              {selectedPeriod?.name || "Năm học hiện tại"}
-            </span>
-          </div>
-          <Select value={selectedPeriodId} onValueChange={setSelectedPeriodId}>
-            <SelectTrigger className="w-[240px] bg-white border-slate-300 font-medium">
-              <SelectValue placeholder="Chọn đợt đánh giá" />
-            </SelectTrigger>
-            <SelectContent>
-              {periods.map((p) => (
-                <SelectItem key={p.id} value={p.id}>
-                  {p.name} {p.status === "OPEN" ? "(Đang mở)" : `(${p.status})`}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        {/* Đợt đánh giá đang mở (Không cho chọn nhiều đợt) */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          {selectedPeriod ? (
+            <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-xs shadow-2xs">
+              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="text-slate-600">Đợt đang mở:</span>
+              <strong className="text-[#21409A] font-bold">Năm học {selectedPeriod.academicYear}</strong>
+              <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] py-0 px-1.5 font-bold">
+                OPEN
+              </Badge>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 shadow-2xs">
+              <Lock className="h-3.5 w-3.5 text-amber-600" />
+              <span className="font-medium">Chưa có đợt đánh giá nào đang mở</span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -1095,7 +1122,7 @@ export default function EvaluationWorkflowPage() {
                     <div className="shrink-0 self-end sm:self-center">
                       <Button
                         size="sm"
-                        onClick={() => navigate(task.actionPath)}
+                        onClick={() => handleTaskNavigate(task.actionPath)}
                         className={`text-xs font-semibold shadow-2xs h-9 ${
                           task.isPrimary
                             ? "bg-[#21409A] hover:bg-[#1a347d] text-white"

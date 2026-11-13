@@ -45,6 +45,10 @@ export interface UserResponse {
   noPassword: boolean;
   /** Department the user belongs to */
   departmentName?: string;
+  signatureUrl?: string;
+  isManager?: boolean;
+  isPartyMember?: boolean;
+  partyCellId?: string;
   isActive: boolean;
   /** Set semantics — unique role entries */
   roles: RoleResponse[];

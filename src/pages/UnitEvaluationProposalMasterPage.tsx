@@ -4,7 +4,6 @@ import {
   Building2,
   Award,
   FileText,
-  FileCheck,
   Save,
   Send,
   AlertTriangle,
@@ -26,8 +25,19 @@ import {
   FileSpreadsheet,
   Layers,
   Printer,
+  Vote,
+  Lock,
+  FileSignature,
+  Pen,
+  FolderDown,
+  DownloadCloud,
+  Zap,
 } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import SignatureCaptureModal from "@/components/common/SignatureCaptureModal";
+import { cn } from "@/lib/utils";
 import { exportDocxWithData } from "@/lib/docxExportHelper";
+import * as XLSX from "xlsx";
 import { exportMau04BangTongHopExcel, exportMau03TongHopKhenThuongExcel } from "@/lib/excelExportHelper";
 import { evaluationApi } from "@/features/evaluation/api";
 import { departmentApi } from "@/features/departments/api";
@@ -51,7 +61,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { toast } from "sonner";
 
 // Reusable Attachment Uploader Component
@@ -63,6 +73,9 @@ interface AttachmentUploaderProps {
   required?: boolean;
   placeholder?: string;
   helpText?: string;
+  accept?: string;
+  sampleUrl?: string;
+  sampleTitle?: string;
 }
 
 function AttachmentUploader({
@@ -73,6 +86,9 @@ function AttachmentUploader({
   required = false,
   placeholder = "https://storage.iuh.edu.vn/...",
   helpText,
+  accept = ".pdf,.docx,.doc,.xlsx,.xls,.png,.jpg,.jpeg",
+  sampleUrl,
+  sampleTitle,
 }: AttachmentUploaderProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [showUrlInput, setShowUrlInput] = useState(false);
@@ -110,23 +126,36 @@ function AttachmentUploader({
         <Label className="text-xs font-semibold text-slate-800">
           {label} {required && <span className="text-red-500">*</span>}
         </Label>
-        {!disabled && (
-          <button
-            type="button"
-            onClick={() => setShowUrlInput(!showUrlInput)}
-            className="text-[11px] text-blue-600 hover:text-blue-800 flex items-center gap-1 underline underline-offset-2"
-          >
-            <Link2 className="h-3 w-3" />
-            {showUrlInput ? "Ẩn nhập link" : "Nhập URL trực tiếp"}
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          {sampleUrl && (
+            <a
+              href={sampleUrl}
+              download
+              className="text-[11px] text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded font-medium flex items-center gap-1 transition-colors"
+              title={sampleTitle || "Tải file mẫu có sẵn dữ liệu để test tải lên"}
+            >
+              <Download className="h-3 w-3" />
+              Tải file mẫu test
+            </a>
+          )}
+          {!disabled && (
+            <button
+              type="button"
+              onClick={() => setShowUrlInput(!showUrlInput)}
+              className="text-[11px] text-blue-600 hover:text-blue-800 flex items-center gap-1 underline underline-offset-2"
+            >
+              <Link2 className="h-3 w-3" />
+              {showUrlInput ? "Ẩn nhập link" : "Nhập URL trực tiếp"}
+            </button>
+          )}
+        </div>
       </div>
 
       <input
         type="file"
         ref={fileInputRef}
         className="hidden"
-        accept=".pdf,.png,.jpg,.jpeg"
+        accept={accept}
         onChange={handleFileSelect}
         disabled={disabled}
       />
@@ -199,18 +228,34 @@ function AttachmentUploader({
   );
 }
 
-// Normalize tab key to one of: "individual" | "collective" | "proposal"
+// Normalize tab key to one of: "preparation" | "individual" | "voting" | "collective" | "proposal"
 const normalizeTab = (tab: string | null): string => {
-  if (!tab) return "individual";
-  if (tab === "quality" || tab === "evaluation" || tab === "staff" || tab === "individual") return "individual";
-  if (tab === "meeting" || tab === "unit" || tab === "collective") return "collective";
-  if (tab === "emulation" || tab === "proposal" || tab === "submit" || tab === "dossier") return "proposal";
-  return "individual";
+  if (!tab) return "preparation";
+  if (tab === "preparation" || tab === "prepare" || tab === "docs" || tab === "download" || tab === "step1") return "preparation";
+  if (tab === "quality" || tab === "evaluation" || tab === "staff" || tab === "individual" || tab === "step2") return "individual";
+  if (tab === "voting" || tab === "ballot" || tab === "meeting" || tab === "step3") return "voting";
+  if (tab === "unit" || tab === "collective" || tab === "step4") return "collective";
+  if (tab === "emulation" || tab === "proposal" || tab === "submit" || tab === "dossier" || tab === "step5") return "proposal";
+  return "preparation";
 };
 
 export default function UnitEvaluationProposalMasterPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { user } = useAuth();
+
+  const isDeanOrHead =
+    user?.roles?.some(
+      (r) =>
+        r.name === "TRUONG_KHOA" ||
+        r.name === "TRUONG_DON_VI" ||
+        r.name === "ADMIN" ||
+        r.name === "QUAN_TRI_VIEN_HE_THONG"
+    ) || false;
+  const isSecretary =
+    (user?.roles?.some((r) => r.name === "THU_KY" || r.name === "QUAN_TRI_VIEN_KHOA") &&
+      !isDeanOrHead) ||
+    false;
 
   const [activeTab, setActiveTab] = useState<string>(() => normalizeTab(searchParams.get("tab")));
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
@@ -226,6 +271,21 @@ export default function UnitEvaluationProposalMasterPage() {
   const [dossier, setDossier] = useState<EmulationDossierResponseDto | null>(null);
   const [precheck, setPrecheck] = useState<UnitPrecheckSummaryDto | null>(null);
   const [saving, setSaving] = useState(false);
+
+  // Chữ ký xác nhận của Trưởng đơn vị
+  const [unitLeaderSignature, setUnitLeaderSignature] = useState<string>("");
+  const [unitLeaderName, setUnitLeaderName] = useState<string>("");
+  const [openLeaderSigModal, setOpenLeaderSigModal] = useState<boolean>(false);
+
+  // Checklist chuẩn bị tài liệu họp của Thư ký
+  const [prepChecklist, setPrepChecklist] = useState({
+    ballot: false,
+    scrutiny: false,
+    excel04: false,
+    minutes08: false,
+    report07: false,
+    cstdcs06: false,
+  });
 
   // Sync tab from URL if changed externally
   useEffect(() => {
@@ -380,6 +440,10 @@ export default function UnitEvaluationProposalMasterPage() {
         const depts = deptRes.data.result.content || [];
         setDepartments(depts);
         const u = userRes.data.result;
+        if (u) {
+          if (u.signatureUrl) setUnitLeaderSignature(u.signatureUrl);
+          if (u.fullName) setUnitLeaderName(u.fullName);
+        }
         const matched = depts.find((d) => d.departmentName === u.departmentName);
         if (matched) {
           setSelectedDeptId(matched.id);
@@ -440,11 +504,38 @@ export default function UnitEvaluationProposalMasterPage() {
         }
       }
 
+      // Đọc kết quả bỏ phiếu kín từ UnitVotingPage (nếu có)
+      const syncKey = `unit_voting_sync_result_${selectedPeriodId}_${deptId}`;
+      const syncDataStr = localStorage.getItem(syncKey);
+      let syncMap: Record<string, { voteCount: number; voteTotal: number; votePercentage: number }> = {};
+      let syncedAttendeeCount = 0;
+      if (syncDataStr) {
+        try {
+          const parsedSync = JSON.parse(syncDataStr);
+          syncedAttendeeCount = parsedSync.attendeeCount || 0;
+          if (Array.isArray(parsedSync.nominations)) {
+            parsedSync.nominations.forEach((item: any) => {
+              if (item.personalId) {
+                syncMap[item.personalId] = {
+                  voteCount: item.voteCount,
+                  voteTotal: item.voteTotal,
+                  votePercentage: item.votePercentage,
+                };
+              }
+            });
+          }
+        } catch {
+          // ignore
+        }
+      }
+
       // Cuộc họp chung
       const dateCommon = dossierData.meetingDate || evalData.meetingDate;
       setMeetingDate(dateCommon ? dateCommon.split("T")[0] : "");
-      setAttendeeCount(dossierData.attendeeCount || evalData.attendeeCount || precheckData.totalStaff);
-      setTotalStaffCount(evalData.totalStaffCount || precheckData.totalStaff);
+      const defaultStaffCount = (staffEvals && staffEvals.length > 0) ? staffEvals.length : (precheckData.totalStaff || 10);
+      const effectiveAttendees = syncedAttendeeCount || dossierData.attendeeCount || evalData.attendeeCount || defaultStaffCount;
+      setAttendeeCount(effectiveAttendees);
+      setTotalStaffCount(evalData.totalStaffCount || precheckData.totalStaff || defaultStaffCount);
       setAbsentCount(dossierData.absentCount || 0);
       setVoteRatioQuality(evalData.voteRatio || 100);
 
@@ -475,20 +566,45 @@ export default function UnitEvaluationProposalMasterPage() {
       setUnitTitleProposed(dossierData.unitTitleProposed || "TITLE_LDXS_TT");
       setMeetingMinutesNumber(dossierData.meetingMinutesNumber || `.../BB-FIT`);
       if (dossierData.nominations && dossierData.nominations.length > 0) {
-        setNominations(dossierData.nominations);
+        // Áp dụng số phiếu từ UnitVotingPage nếu có
+        const updatedNoms = dossierData.nominations.map((n) => {
+          const synced = syncMap[n.personalId || ""];
+          if (synced) {
+            return {
+              ...n,
+              voteCount: synced.voteCount,
+              voteTotal: synced.voteTotal,
+              votePercentage: synced.votePercentage,
+            };
+          }
+          return n;
+        });
+        setNominations(updatedNoms);
       } else if (staffEvals && staffEvals.length > 0) {
-        const derived: EmulationNominationDto[] = staffEvals.map((s) => ({
-          userId: s.userId,
-          personalId: s.personalId || "",
-          userFullName: s.fullName || "",
-          nominationType: "INDIVIDUAL",
-          awardTitle: s.registeredTitles?.[0] || "TITLE_LDTT_CN",
-          voteCount: s.selfRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU" ? 1 : 0,
-          voteTotal: 1,
-          votePercentage: 100,
-          isRecommended: s.isEligibleForEmulation ?? true,
-          note: s.selfRating || "",
-        }));
+        const derived: EmulationNominationDto[] = staffEvals.map((s) => {
+          const hasCstdcs =
+            s.registeredTitles?.some((t) => t.includes("CSTD") || t.includes("CSTĐCS")) ||
+            s.selfRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU";
+          const title = hasCstdcs
+            ? "TITLE_CSTDCS"
+            : s.registeredTitles?.[0] || "TITLE_LDTT_CN";
+          const synced = syncMap[s.personalId || ""];
+          const vCount = synced ? synced.voteCount : (hasCstdcs ? effectiveAttendees : 0);
+          const vTotal = synced ? synced.voteTotal : effectiveAttendees;
+          const vPct = synced ? synced.votePercentage : (hasCstdcs ? 100 : 0);
+          return {
+            userId: s.userId,
+            personalId: s.personalId || "",
+            userFullName: s.fullName || "",
+            nominationType: "INDIVIDUAL",
+            awardTitle: title,
+            voteCount: vCount,
+            voteTotal: vTotal,
+            votePercentage: vPct,
+            isRecommended: s.isEligibleForEmulation ?? true,
+            note: s.selfRating || "",
+          };
+        });
         setNominations(derived);
       } else {
         setNominations([]);
@@ -582,12 +698,135 @@ export default function UnitEvaluationProposalMasterPage() {
     });
   };
 
+  const excelInputRef = useRef<HTMLInputElement>(null);
+
   const handleSetAwardTitle = (index: number, title: string) => {
     setNominations((prev) => {
       const updated = [...prev];
       updated[index] = { ...updated[index], awardTitle: title };
       return updated;
     });
+  };
+
+  const handleSetUnitRating = (index: number, rating: string) => {
+    setNominations((prev) => {
+      const updated = [...prev];
+      updated[index] = { ...updated[index], unitRating: rating, note: rating };
+      return updated;
+    });
+  };
+
+  const handleDevSeedStaff = async () => {
+    if (!selectedPeriodId) return;
+    try {
+      const msg = await evaluationApi.seedDepartmentEvaluations("CNTT", selectedPeriodId);
+      toast.success(msg);
+      if (selectedDeptId) await loadData(selectedPeriodId, selectedDeptId);
+    } catch (err: unknown) {
+      const anyErr = err as { response?: { data?: { message?: string } }; message?: string };
+      toast.error(anyErr?.response?.data?.message || (err instanceof Error ? err.message : "Lỗi tạo dữ liệu viên chức"));
+    }
+  };
+
+  const handleDevSeedPartyReviews = async () => {
+    if (!selectedPeriodId) return;
+    try {
+      const msg = await evaluationApi.seedPartyReviews("CB_CNTT", selectedPeriodId);
+      toast.success(msg);
+      if (selectedDeptId) await loadData(selectedPeriodId, selectedDeptId);
+    } catch (err: unknown) {
+      const anyErr = err as { response?: { data?: { message?: string } }; message?: string };
+      toast.error(anyErr?.response?.data?.message || (err instanceof Error ? err.message : "Lỗi điền nhận xét Chi bộ"));
+    }
+  };
+
+  const handleDevSeedUnitVotes = async () => {
+    if (!selectedPeriodId) return;
+    try {
+      const msg = await evaluationApi.seedUnitVoting("CNTT", selectedPeriodId);
+      toast.success(msg);
+      if (selectedDeptId) await loadData(selectedPeriodId, selectedDeptId);
+    } catch (err: unknown) {
+      const anyErr = err as { response?: { data?: { message?: string } }; message?: string };
+      toast.error(anyErr?.response?.data?.message || (err instanceof Error ? err.message : "Lỗi điền kết quả bỏ phiếu kín"));
+    }
+  };
+
+  const handleImportMau04Excel = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      try {
+        const bstr = evt.target?.result;
+        const wb = XLSX.read(bstr, { type: "binary" });
+        const sheetName = wb.SheetNames[0];
+        const ws = wb.Sheets[sheetName];
+        const rows: any[][] = XLSX.utils.sheet_to_json(ws, { header: 1 });
+
+        let headerRowIndex = -1;
+        for (let r = 0; r < Math.min(rows.length, 15); r++) {
+          const rowText = (rows[r] || []).join(" ").toLowerCase();
+          if (rowText.includes("mã nhân sự") || (rowText.includes("stt") && rowText.includes("họ và tên"))) {
+            headerRowIndex = r;
+            break;
+          }
+        }
+
+        if (headerRowIndex === -1) {
+          toast.error("Không tìm thấy cấu trúc bảng hợp lệ trong file Excel Mẫu 04!");
+          return;
+        }
+
+        const dataRows = rows.slice(headerRowIndex + 1);
+        const importedNominations: EmulationNominationDto[] = [];
+
+        dataRows.forEach((row, i) => {
+          if (!row || row.length < 3) return;
+          const personalId = String(row[1] || "").trim();
+          const fullName = String(row[2] || "").trim();
+          if (!fullName || fullName.toLowerCase().includes("trưởng đơn vị") || fullName.toLowerCase().includes("ngày")) return;
+
+          const isXs = String(row[5] || "").toLowerCase().includes("x");
+          const isTot = String(row[6] || "").toLowerCase().includes("x");
+          const isHt = String(row[7] || "").toLowerCase().includes("x");
+          const isKht = String(row[8] || "").toLowerCase().includes("x");
+
+          let detectedRating = "HOAN_THANH_TOT_NHIEM_VU";
+          if (isXs) detectedRating = "HOAN_THANH_XUAT_SAC_NHIEM_VU";
+          else if (isTot) detectedRating = "HOAN_THANH_TOT_NHIEM_VU";
+          else if (isHt) detectedRating = "HOAN_THANH_NHIEM_VU";
+          else if (isKht) detectedRating = "KHONG_HOAN_THANH_NHIEM_VU";
+
+          const existing = nominations.find((n) => n.personalId === personalId);
+          importedNominations.push({
+            userId: existing?.userId || `user_${personalId}`,
+            personalId: personalId || `VC${i + 1}`,
+            userFullName: fullName,
+            nominationType: existing?.nominationType || "INDIVIDUAL",
+            awardTitle: existing?.awardTitle || (isXs ? "TITLE_CSTDCS" : "TITLE_LDTT_CN"),
+            unitRating: detectedRating,
+            note: detectedRating,
+            voteCount: existing?.voteCount ?? (attendeeCount || 10),
+            voteTotal: existing?.voteTotal ?? (attendeeCount || 10),
+            votePercentage: 100,
+            isRecommended: true,
+          });
+        });
+
+        if (importedNominations.length > 0) {
+          setNominations(importedNominations);
+          setScannedSummaryListUrl(`https://storage.iuh.edu.vn/dossiers/2026-2027/${file.name}`);
+          toast.success(`Đã nạp thành công ${importedNominations.length} viên chức từ file Excel Mẫu 04!`);
+        } else {
+          toast.warning("Không tìm thấy dòng dữ liệu viên chức nào trong file Excel!");
+        }
+      } catch (err: any) {
+        toast.error("Lỗi đọc file Excel: " + (err?.message || err));
+      }
+    };
+    reader.readAsBinaryString(file);
   };
 
   const buildEvaluationRequestDto = (): UnitEvaluationRequestDto => {
@@ -676,20 +915,10 @@ export default function UnitEvaluationProposalMasterPage() {
 
   const handleSubmit = async () => {
     if (!selectedPeriodId || !selectedDeptId) return;
-    if (
-      !scannedMinutesUrl.trim() &&
-      !scannedProposalUrl.trim() &&
-      !scannedQualityMinutesUrl.trim() &&
-      !scannedCollectiveReportUrl.trim() &&
-      !scannedIndividualMinutesUrl.trim() &&
-      !scannedSummaryListUrl.trim()
-    ) {
-      toast.error("Bắt buộc phải đính kèm các bản scan minh chứng có chữ ký xác nhận của đơn vị!");
-      return;
-    }
+
     if (isCeilingExceeded && (!hasExceptionExplanation || !exceptionExplanationText.trim())) {
       toast.error(
-        `Số lượng CSTĐCS đề xuất (${cstdcsNominatedCount}) vượt trần quy định (${cstdcsQuota}). Bắt buộc phải đính kèm văn bản giải trình đặc cách theo CV 882!`
+        `Số lượng CSTĐCS đề xuất (${cstdcsNominatedCount}) vượt trần quy định (${cstdcsQuota}). Bắt buộc phải nhập văn bản giải trình đặc cách theo CV 882!`
       );
       return;
     }
@@ -784,6 +1013,9 @@ export default function UnitEvaluationProposalMasterPage() {
                   decisionInfo: "Quyết định số 1521/QĐ-ĐHCN ngày 15/08/2024 của Hiệu trưởng",
                 },
               ],
+        unitLeaderSignature: unitLeaderSignature || "",
+        signatureImage: unitLeaderSignature || "",
+        unitLeaderName: unitLeaderName || "Trưởng Đơn Vị",
       };
 
       await exportDocxWithData(templatePath, dataToMerge, outputFileName);
@@ -842,23 +1074,33 @@ export default function UnitEvaluationProposalMasterPage() {
       const signMonth = String(now.getMonth() + 1).padStart(2, "0");
       const signYear = String(now.getFullYear());
 
+      const countXuatSac = staffEvaluations.filter((s) => s.selfRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU").length;
+      const countTot = staffEvaluations.filter((s) => s.selfRating === "HOAN_THANH_TOT_NHIEM_VU").length;
+      const countHoanThanh = staffEvaluations.filter((s) => s.selfRating === "HOAN_THANH_NHIEM_VU").length;
+      const countKhongHoanThanh = staffEvaluations.filter((s) => s.selfRating === "KHONG_HOAN_THANH_NHIEM_VU").length;
+
       const dataToMerge: Record<string, unknown> = {
         departmentName: currentDept?.departmentName || "Khoa Công nghệ Thông tin",
         academicYear: selectedPeriod?.academicYear || "2026 - 2027",
         meetingDate: meetingDate || `${signDay}/${signMonth}/${signYear}`,
         meetingLocation: meetingLocation || "Văn phòng Khoa",
-        totalStaffCount: totalStaffCount || precheck?.totalStaff || 0,
-        attendeeCount: attendeeCount || 0,
+        totalStaffCount: totalStaffCount || precheck?.totalStaff || staffEvaluations.length || 0,
+        attendeeCount: attendeeCount || staffEvaluations.length || 0,
         absentCount: absentCount || 0,
         meetingChairman: meetingChairman || "Trưởng Đơn vị",
         meetingSecretary: meetingSecretary || "Thư ký Đơn vị",
+        countXuatSac,
+        countTot,
+        countHoanThanh,
+        countKhongHoanThanh,
+        voteRatio: 100,
         signDay,
         signMonth,
         signYear,
       };
 
       await exportDocxWithData(
-        "/templates/05. MauBienbanhop.docx",
+        "/templates/05. MauBienbanhop_template.docx",
         dataToMerge,
         `05_MauBienBanHop_${currentDept?.departmentName || "DonVi"}.docx`
       );
@@ -888,7 +1130,9 @@ export default function UnitEvaluationProposalMasterPage() {
         academicYear: selectedPeriod?.academicYear || "2026 - 2027",
         meetingDate: meetingDate || `${signDay}/${signMonth}/${signYear}`,
         meetingLocation: meetingLocation || "Văn phòng Khoa",
-        attendeeCount: attendeeCount || 0,
+        totalStaffCount: totalStaffCount || precheck?.totalStaff || staffEvaluations.length || 0,
+        attendeeCount: attendeeCount || staffEvaluations.length || 0,
+        absentCount: absentCount || 0,
         meetingChairman: meetingChairman || "Trưởng Đơn vị",
         meetingSecretary: meetingSecretary || "Thư ký Đơn vị",
         voteRatioQuality: voteRatioQuality || 100,
@@ -899,7 +1143,7 @@ export default function UnitEvaluationProposalMasterPage() {
       };
 
       await exportDocxWithData(
-        "/templates/08. MauBienbanhopdanhgiadonvi.docx",
+        "/templates/08. MauBienbanhopdanhgiadonvi_template.docx",
         dataToMerge,
         `08_MauBienBanHopDanhGiaDonVi_${currentDept?.departmentName || "DonVi"}.docx`
       );
@@ -936,7 +1180,7 @@ export default function UnitEvaluationProposalMasterPage() {
       };
 
       await exportDocxWithData(
-        "/templates/2 Bien ban hop thi dua don vi.docx",
+        "/templates/2 Bien ban hop thi dua don vi_template.docx",
         dataToMerge,
         `02_BienBanHopThiDua_${currentDept?.departmentName || "DonVi"}.docx`
       );
@@ -974,7 +1218,7 @@ export default function UnitEvaluationProposalMasterPage() {
       };
 
       await exportDocxWithData(
-        "/templates/06.MauBaocao.docx",
+        "/templates/06.MauBaocao_template.docx",
         dataToMerge,
         `06_MauBaoCaoCongTac_${currentDept?.departmentName || "DonVi"}.docx`
       );
@@ -1015,7 +1259,7 @@ export default function UnitEvaluationProposalMasterPage() {
       };
 
       await exportDocxWithData(
-        "/templates/07.Phieudanhgiadonvi.docx",
+        "/templates/07.Phieudanhgiadonvi_template.docx",
         dataToMerge,
         `07_PhieuDanhGiaDonVi_${currentDept?.departmentName || "DonVi"}.docx`
       );
@@ -1068,6 +1312,23 @@ export default function UnitEvaluationProposalMasterPage() {
     toast.success("Xuất file Excel Mẫu 03 - Danh sách đề nghị khen thưởng thành công!");
   };
 
+  // Xuất trọn gói 3 file biểu mẫu theo quy định CV 882 nộp về Trường
+  const handleExportAllCv882Package = async () => {
+    try {
+      toast.info("Đang khởi tạo gói 3 biểu mẫu nộp cấp Trường theo CV 882...");
+      await handleExportToTrinhWithData();
+      setTimeout(async () => {
+        await handleExportBienBanThiDuaDonVi();
+      }, 500);
+      setTimeout(() => {
+        handleExportMau03Excel();
+      }, 1000);
+      toast.success("Đã hoàn tất tải trọn bộ 3 biểu mẫu: Tờ trình số 01, Biên bản họp số 02 và Excel Mẫu số 03!");
+    } catch (err: unknown) {
+      toast.error("Không thể xuất trọn gói biểu mẫu: " + (err instanceof Error ? err.message : ""));
+    }
+  };
+
   const handleDownloadMauPhieuBinhXet = () => {
     const link = document.createElement("a");
     link.href = "/templates/Mau phieu binh xet danh hieu thi dua.docx";
@@ -1078,14 +1339,107 @@ export default function UnitEvaluationProposalMasterPage() {
     toast.success("Đang tải file Word Mẫu phiếu bình xét thi đua (bỏ phiếu kín)!");
   };
 
-  const handleDownloadBaoCaoCstdcs = (nom: EmulationNominationDto) => {
-    const link = document.createElement("a");
-    link.href = "/templates/6 Bao cao thanh tich danh hieu CSTD Co So.docx";
-    link.download = `06_Bao_cao_thanh_tich_CSTDCS_${nom.userFullName || nom.personalId || "CaNhan"}.docx`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast.success(`Đang tải Mẫu 06 Báo cáo thành tích CSTĐCS cho ${nom.userFullName}!`);
+  const handleDownloadBaoCaoCstdcs = async (nom: EmulationNominationDto) => {
+    try {
+      const staff = staffEvaluations.find(
+        (s) =>
+          (nom.personalId && s.personalId === nom.personalId) ||
+          (nom.userId && s.userId === nom.userId) ||
+          (nom.userFullName && s.fullName === nom.userFullName)
+      );
+
+      let cstdcsData: any = {};
+      if (staff?.cstdcsReportJson) {
+        try {
+          cstdcsData =
+            typeof staff.cstdcsReportJson === "string"
+              ? JSON.parse(staff.cstdcsReportJson)
+              : staff.cstdcsReportJson;
+        } catch {
+          cstdcsData = {};
+        }
+      }
+
+      const now = new Date(staff?.submittedAt || Date.now());
+      const signDay = String(now.getDate()).padStart(2, "0");
+      const signMonth = String(now.getMonth() + 1).padStart(2, "0");
+      const signYear = String(now.getFullYear());
+
+      const ratingsHistory =
+        cstdcsData.ratingsHistory && cstdcsData.ratingsHistory.length > 0
+          ? cstdcsData.ratingsHistory
+          : [
+              {
+                year: "2023 - 2024",
+                content: "Hoàn thành xuất sắc nhiệm vụ",
+                decision: "Quyết định của Trường ĐH Công nghiệp TP.HCM",
+              },
+            ];
+
+      const titlesHistory =
+        cstdcsData.titlesHistory && cstdcsData.titlesHistory.length > 0
+          ? cstdcsData.titlesHistory
+          : [
+              {
+                year: "2023 - 2024",
+                content: "Chiến sĩ thi đua cơ sở",
+                decision: "Quyết định của Trường ĐH Công nghiệp TP.HCM",
+              },
+            ];
+
+      const awardsHistory =
+        cstdcsData.awardsHistory && cstdcsData.awardsHistory.length > 0
+          ? cstdcsData.awardsHistory
+          : [
+              {
+                year: "2023 - 2024",
+                content: "Giấy khen của Hiệu trưởng",
+                decision: "Quyết định của Trường ĐH Công nghiệp TP.HCM",
+              },
+            ];
+
+      const dataToMerge: Record<string, unknown> = {
+        fullName: (nom.userFullName || staff?.fullName || "Cán bộ").toUpperCase(),
+        departmentName: currentDept?.departmentName || staff?.departmentName || "Khoa Công nghệ Thông tin",
+        position: staff?.isManager ? "Trưởng đơn vị / Cán bộ quản lý" : "Giảng viên",
+        birthDate: cstdcsData.birthDate || "...",
+        gender: cstdcsData.gender || "Nam/Nữ",
+        ethnicity: cstdcsData.ethnicity || "Kinh",
+        homeTown: cstdcsData.homeTown || "...",
+        residence: cstdcsData.residence || "...",
+        educationLevel: cstdcsData.educationLevel || "Đại học",
+        degree: cstdcsData.degree || "Tiến sĩ",
+        duties:
+          cstdcsData.duties ||
+          "Thực hiện đầy đủ nhiệm vụ giảng dạy, NCKH và công tác chuyên môn được giao theo kế hoạch năm học.",
+        results:
+          cstdcsData.results ||
+          "Hoàn thành xuất sắc nhiệm vụ chuyên môn và nghiên cứu khoa học theo định mức của Nhà trường.",
+        initiativeName:
+          cstdcsData.initiativeName ||
+          "Sáng kiến đổi mới phương pháp giảng dạy và ứng dụng công nghệ thông tin",
+        decisionNumber: cstdcsData.decisionNumber || "Số ... /QĐ-ĐHCN",
+        initiativeSummary:
+          cstdcsData.initiativeSummary ||
+          "Sáng kiến đã được áp dụng hiệu quả vào công tác đào tạo và nghiên cứu khoa học của Khoa và Nhà trường.",
+        ratingsHistory,
+        titlesHistory,
+        awardsHistory,
+        signDay,
+        signMonth,
+        signYear,
+        signatureImage: staff?.signatureUrl || "",
+      };
+
+      await exportDocxWithData(
+        "/templates/6 Bao cao thanh tich danh hieu CSTD Co So_template.docx",
+        dataToMerge,
+        `06_Bao_cao_CSTDCS_${nom.personalId || "can_bo"}.docx`
+      );
+      toast.success(`Đã xuất file Word Báo cáo CSTĐCS (Mẫu 06) cho ${nom.userFullName || "cán bộ"} thành công!`);
+    } catch (err: any) {
+      toast.error("Không thể xuất file Word Mẫu 06: " + (err?.message || err));
+    }
   };
 
   const handleAgreeWithAllSelfRatings = () => {
@@ -1102,7 +1456,172 @@ export default function UnitEvaluationProposalMasterPage() {
     toast.success("Đã đồng ý toàn bộ mức tự nhận và đề xuất của cán bộ, viên chức!");
   };
 
-  const isReadOnly = dossier?.status === "SUBMITTED" || dossier?.status === "COUNCIL_APPROVED";
+  const isDossierFinal =
+    dossier?.status === "SUBMITTED" ||
+    dossier?.status === "PENDING_COUNCIL_EXCEPTION" ||
+    dossier?.status === "COUNCIL_APPROVED";
+
+  const isReadOnly = isDossierFinal;
+
+  // Bước 1: Chuẩn bị tài liệu họp (Luôn mở cho Thư ký)
+  const isStep1PrepCompleted = true;
+
+  // Bước 2: Rà soát & Xếp loại cá nhân
+  const isStep2Completed =
+    isDossierFinal || (nominations.length > 0 && nominations.every((n) => !!n.unitRating));
+
+  // Bước 3: Bỏ phiếu cuộc họp đơn vị (Mở khóa khi Bước 2 đã có danh sách)
+  const isStep3Unlocked = isDossierFinal || isStep2Completed || nominations.length > 0;
+  const isStep3Completed =
+    isDossierFinal ||
+    (isStep3Unlocked &&
+      nominations.length > 0 &&
+      (cstdcsNominatedCount === 0 ||
+        nominations.some(
+          (n) =>
+            (n.awardTitle?.toUpperCase() === "TITLE_CSTDCS" ||
+              n.awardTitle?.toUpperCase() === "TITLE_CSTĐCS") &&
+            (n.voteCount ?? 0) > 0
+        )));
+
+  // Bước 4: Đánh giá & Thi đua tập thể đơn vị (Mở khóa khi Bước 3 hoàn thành)
+  const isStep4Unlocked = isDossierFinal || isStep3Completed;
+  const isStep4Completed =
+    isDossierFinal || (isStep4Unlocked && (!!proposedRating || !!unitEval?.proposedRating));
+
+  // Bước 5: Lập Tờ trình & Nộp cấp Trường (Mở khóa khi Bước 4 hoàn thành)
+  const isStep5Unlocked = isDossierFinal || isStep4Completed;
+  const isStep5Completed = isDossierFinal;
+
+  const stepList = [
+    {
+      id: "preparation",
+      number: 1,
+      title: "Bước 1: Chuẩn bị tài liệu",
+      subtitle: "Tải file đem đi họp (Phiếu, BB, Excel)",
+      icon: FolderDown,
+      isCompleted: isStep1PrepCompleted,
+      isUnlocked: true,
+    },
+    {
+      id: "individual",
+      number: 2,
+      title: "Bước 2: Rà soát nhân sự",
+      subtitle: "Mức tự nhận & xếp loại (01/02)",
+      icon: Users,
+      isCompleted: isStep2Completed,
+      isUnlocked: true,
+    },
+    {
+      id: "voting",
+      number: 3,
+      title: "Bước 3: Bỏ phiếu cuộc họp",
+      subtitle: "Biểu quyết kín CSTĐCS & BB Mẫu 05",
+      icon: Vote,
+      isCompleted: isStep3Completed,
+      isUnlocked: isStep3Unlocked,
+    },
+    {
+      id: "collective",
+      number: 4,
+      title: "Bước 4: Đánh giá tập thể",
+      subtitle: "Chấm điểm & Danh hiệu (07/08)",
+      icon: Building2,
+      isCompleted: isStep4Completed,
+      isUnlocked: isStep4Unlocked,
+    },
+    {
+      id: "proposal",
+      number: 5,
+      title: "Bước 5: Tờ trình & Nộp",
+      subtitle: "Đính kèm scan & Ký nộp (01/03)",
+      icon: FileText,
+      isCompleted: isStep5Completed,
+      isUnlocked: isStep5Unlocked,
+    },
+  ];
+
+  const handleStepClick = (step: (typeof stepList)[0]) => {
+    if (isDossierFinal) {
+      handleTabChange(step.id);
+      return;
+    }
+    if (!step.isUnlocked) {
+      toast.warning(
+        `Bước ${step.number} đang khóa! Vui lòng hoàn thành bước trước đó để mở khóa.`
+      );
+      return;
+    }
+    handleTabChange(step.id);
+  };
+
+  const handleDownloadAllMeetingDocs = () => {
+    toast.info("Đang tiến hành tải trọn bộ tài liệu cuộc họp...");
+    handleDownloadMauPhieuBinhXet();
+    setTimeout(() => handleExportMauBienBanHop(), 600);
+    setTimeout(() => handleExportMau04Excel(), 1200);
+    setTimeout(() => handleExportMauBienBanDanhGiaDonVi(), 1800);
+    setTimeout(() => handleExportPhieuDanhGiaDonVi(), 2400);
+    toast.success("Đã hoàn tất gửi lệnh tải các file tài liệu phục vụ cuộc họp!");
+  };
+
+  const handleAutoFillVotes = (percentage: number = 100) => {
+    const total = attendeeCount || totalStaffCount || precheck?.totalStaff || staffEvaluations.length || 10;
+    const count = Math.round((total * percentage) / 100);
+    setNominations((prev) =>
+      prev.map((nom) => {
+        const isCstd =
+          nom.awardTitle?.toUpperCase() === "TITLE_CSTDCS" ||
+          nom.awardTitle?.toUpperCase() === "TITLE_CSTĐCS";
+        if (isCstd) {
+          return {
+            ...nom,
+            voteCount: count,
+            voteTotal: total,
+            votePercentage: percentage,
+            isRecommended: true,
+          };
+        }
+        return {
+          ...nom,
+          voteCount: undefined,
+          voteTotal: undefined,
+          votePercentage: undefined,
+          isRecommended: nom.isRecommended ?? true,
+        };
+      })
+    );
+    toast.success(
+      `Đã tự động nạp kết quả biểu quyết kín danh hiệu CSTĐCS (${percentage}% tán thành cho các ứng viên)!`
+    );
+  };
+
+  const handleCompleteStep1Prep = () => {
+    handleTabChange("individual");
+    toast.success("Bước 1 hoàn tất! Đã chuyển sang Bước 2: Rà soát nhân sự.");
+  };
+
+  const handleCompleteStep2Individual = async () => {
+    if (nominations.length === 0) {
+      toast.error("Chưa có danh sách nhân sự! Vui lòng nhập Excel Mẫu 04 hoặc tải hồ sơ.");
+      return;
+    }
+    await handleSaveDraft();
+    handleTabChange("voting");
+    toast.success("Bước 2 hoàn tất! Đã mở khóa và sáng lên Bước 3: Bỏ phiếu cuộc họp đơn vị.");
+  };
+
+  const handleCompleteStep3Voting = async () => {
+    await handleSaveDraft();
+    handleTabChange("collective");
+    toast.success("Bước 3 hoàn tất! Đã mở khóa và sáng lên Bước 4: Đánh giá tập thể đơn vị.");
+  };
+
+  const handleCompleteStep4Collective = async () => {
+    await handleSaveDraft();
+    handleTabChange("proposal");
+    toast.success("Bước 4 hoàn tất! Đã mở khóa và sáng lên Bước 5: Lập Tờ trình & Nộp cấp Trường.");
+  };
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto p-4 md:p-6">
@@ -1197,29 +1716,804 @@ export default function UnitEvaluationProposalMasterPage() {
         </div>
       </div>
 
+      {/* DEV TEST DATA GENERATION TOOLBAR */}
+      <div className="p-3.5 rounded-xl border border-indigo-200 bg-gradient-to-r from-indigo-50/90 via-purple-50/70 to-blue-50/50 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="p-1.5 bg-indigo-600 text-white rounded-lg shadow-2xs">
+            <Zap className="h-4 w-4" />
+          </span>
+          <div>
+            <strong className="text-xs font-bold text-indigo-950 block">
+              Bộ công cụ tạo dữ liệu thử nghiệm nghiệp vụ Đơn vị (Dev Test):
+            </strong>
+            <span className="text-[11px] text-indigo-700/80">
+              Tạo nhanh data 10 viên chức, nhận xét Chi bộ và kết quả bỏ phiếu kín CSTĐCS để test các bước tiếp theo.
+            </span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={handleDevSeedStaff}
+            className="text-xs h-8 bg-white border-blue-300 text-blue-900 hover:bg-blue-50 font-semibold shadow-2xs flex items-center gap-1.5"
+          >
+            <Users className="w-3.5 h-3.5 text-blue-600" />
+            1. Tạo 10 hồ sơ VC (9 LĐTT, 3 CSTĐCS)
+          </Button>
+
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={handleDevSeedPartyReviews}
+            className="text-xs h-8 bg-white border-purple-300 text-purple-900 hover:bg-purple-50 font-semibold shadow-2xs flex items-center gap-1.5"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+            2. Điền nhận xét Chi bộ Đảng
+          </Button>
+
+          <Button
+            type="button"
+            size="sm"
+            onClick={handleDevSeedUnitVotes}
+            className="text-xs h-8 bg-indigo-700 hover:bg-indigo-800 text-white font-semibold shadow-2xs flex items-center gap-1.5"
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            3. Điền kết quả bỏ phiếu kín & biên bản
+          </Button>
+        </div>
+      </div>
+
       {/* Main Tabs Workflow */}
       <Tabs value={activeTab} onValueChange={handleTabChange}>
-        <TabsList className="grid w-full grid-cols-3 bg-muted/70 p-1 rounded-xl">
-          <TabsTrigger value="individual" className="flex items-center gap-2 py-2.5">
-            <Users className="h-4 w-4" />
-            <span className="font-semibold text-xs md:text-sm">Bước 1: Đánh Giá & Thi Đua Cá Nhân</span>
-          </TabsTrigger>
-          <TabsTrigger value="collective" className="flex items-center gap-2 py-2.5">
-            <Building2 className="h-4 w-4" />
-            <span className="font-semibold text-xs md:text-sm">Bước 2: Đánh Giá & Thi Đua Tập Thể</span>
-          </TabsTrigger>
-          <TabsTrigger value="proposal" className="flex items-center gap-2 py-2.5">
-            <FileText className="h-4 w-4" />
-            <span className="font-semibold text-xs md:text-sm">Bước 3: Lập Tờ Trình & Nộp Cấp Trường</span>
-          </TabsTrigger>
-        </TabsList>
+        {/* ── 5-STEP PROGRESSIVE STEPPER (Cứ xong 1 bước thì bước tiếp theo sáng lên để ấn vào) ── */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5 my-2">
+          {stepList.map((step) => {
+            const isActive = activeTab === step.id;
+            const isUnlocked = step.isUnlocked;
+            const isCompleted = step.isCompleted;
+
+            return (
+              <button
+                key={step.id}
+                type="button"
+                onClick={() => handleStepClick(step)}
+                disabled={!isUnlocked && !isDossierFinal}
+                className={cn(
+                  "group relative text-left p-3.5 rounded-xl border transition-all duration-200 flex flex-col justify-between select-none shadow-2xs",
+                  isActive
+                    ? "bg-[#21409A] text-white border-[#21409A] shadow-md ring-2 ring-[#21409A]/40"
+                    : isCompleted
+                    ? "bg-emerald-50/90 hover:bg-emerald-100/90 border-emerald-300 text-emerald-950 cursor-pointer"
+                    : isUnlocked
+                    ? "bg-gradient-to-br from-blue-50 via-indigo-50/60 to-blue-50 border-blue-400 text-blue-950 hover:bg-blue-100/90 cursor-pointer ring-2 ring-blue-400/50 shadow-sm animate-pulse"
+                    : "bg-slate-100/60 border-slate-200 text-slate-400 cursor-not-allowed opacity-60"
+                )}
+              >
+                <div className="flex items-center justify-between w-full mb-2">
+                  <span
+                    className={cn(
+                      "flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold transition-all",
+                      isActive
+                        ? "bg-white text-[#21409A] shadow-xs"
+                        : isCompleted
+                        ? "bg-emerald-600 text-white"
+                        : isUnlocked
+                        ? "bg-blue-600 text-white font-black"
+                        : "bg-slate-200 text-slate-500"
+                    )}
+                  >
+                    {isCompleted ? (
+                      <CheckCircle2 className="w-4 h-4" />
+                    ) : isUnlocked ? (
+                      step.number
+                    ) : (
+                      <Lock className="w-3.5 h-3.5" />
+                    )}
+                  </span>
+
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      "text-[10px] px-1.5 py-0 font-medium",
+                      isActive
+                        ? "bg-white/20 text-white border-white/30"
+                        : isCompleted
+                        ? "bg-emerald-100 text-emerald-800 border-emerald-300 font-semibold"
+                        : isUnlocked
+                        ? "bg-blue-100 text-blue-800 border-blue-400 font-bold"
+                        : "bg-slate-200/60 text-slate-500 border-slate-300"
+                    )}
+                  >
+                    {isActive
+                      ? "Đang thực hiện"
+                      : isCompleted
+                      ? "Đã hoàn thành"
+                      : isUnlocked
+                      ? "Sẵn sàng • Nhấn làm"
+                      : "Đang khóa"}
+                  </Badge>
+                </div>
+
+                <div>
+                  <div className="flex items-center gap-1.5 font-bold text-xs md:text-sm">
+                    <step.icon
+                      className={cn(
+                        "w-4 h-4 shrink-0",
+                        isActive
+                          ? "text-white"
+                          : isCompleted
+                          ? "text-emerald-700"
+                          : isUnlocked
+                          ? "text-blue-700"
+                          : "text-slate-400"
+                      )}
+                    />
+                    <span>{step.title}</span>
+                  </div>
+                  <p
+                    className={cn(
+                      "text-[11px] mt-1 line-clamp-1",
+                      isActive
+                        ? "text-blue-100"
+                        : isCompleted
+                        ? "text-emerald-700"
+                        : isUnlocked
+                        ? "text-blue-700 font-medium"
+                        : "text-slate-400"
+                    )}
+                  >
+                    {step.subtitle}
+                  </p>
+                </div>
+
+                {isActive && (
+                  <span className="absolute bottom-0 left-3 right-3 h-0.5 bg-white/70 rounded-full" />
+                )}
+              </button>
+            );
+          })}
+        </div>
 
         {/* ══════════════════════════════════════════════════════════════════
-            BƯỚC 1: ĐÁNH GIÁ XẾP LOẠI & BÌNH XÉT THI ĐUA CÁ NHÂN VIÊN CHỨC
+            BƯỚC 1: CHUẨN BỊ & TẢI TRỌN BỘ TÀI LIỆU CẦN THIẾT CHO BUỔI HỌP
+        ══════════════════════════════════════════════════════════════════ */}
+        <TabsContent value="preparation" className="space-y-6 pt-4">
+          {/* Banner Thông báo nhiệm vụ Thư ký */}
+          <div className="relative overflow-hidden rounded-2xl border border-blue-200 bg-gradient-to-br from-[#1a347d] via-[#21409A] to-indigo-900 p-6 text-white shadow-lg">
+            <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+              <div className="space-y-2 max-w-2xl">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-semibold tracking-wide uppercase text-blue-100">
+                  <Printer className="h-3.5 w-3.5 text-amber-300" />
+                  Nhiệm vụ bắt buộc của Thư ký cuộc họp
+                </div>
+                <h2 className="text-xl md:text-2xl font-bold tracking-tight text-white">
+                  Chuẩn Bị & Tải Trọn Bộ Hồ Sơ Phục Vụ Buổi Họp Đơn Vị
+                </h2>
+                <p className="text-xs md:text-sm text-blue-100/90 leading-relaxed">
+                  Trước khi bắt đầu phiên họp bình xét trực tiếp, Thư ký đơn vị cần tải về và in ấn đầy đủ các biểu mẫu, danh sách và phiếu bầu dưới đây. Đây là các tài liệu bắt buộc phải có bản giấy để phục vụ các thành viên bỏ phiếu kín, ban kiểm phiếu lập biên bản và lưu trữ hồ sơ theo quy định.
+                </p>
+              </div>
+
+              <div className="flex flex-col sm:flex-row md:flex-col gap-2.5 shrink-0">
+                <Button
+                  size="lg"
+                  type="button"
+                  onClick={handleDownloadAllMeetingDocs}
+                  className="bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shadow-md flex items-center gap-2 h-10 px-5"
+                >
+                  <DownloadCloud className="h-4 w-4" />
+                  Tải Nhanh Tất Cả Tài Liệu Họp
+                </Button>
+                <Button
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                  onClick={handleCompleteStep1Prep}
+                  className="bg-white/10 hover:bg-white/20 text-white border-white/30 text-xs font-medium h-9"
+                >
+                  Đã tải đủ → Chuyển Bước 2
+                  <ArrowRight className="h-3.5 w-3.5 ml-1.5" />
+                </Button>
+              </div>
+            </div>
+
+            {/* Decorative background circle */}
+            <div className="absolute -right-10 -bottom-10 w-64 h-64 bg-white/5 rounded-full pointer-events-none" />
+          </div>
+
+          {/* Quick Metrics Serving Meeting Prep */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Card className="bg-gradient-to-br from-blue-50 to-indigo-50/50 border-blue-200">
+              <CardContent className="pt-4 pb-4 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-blue-900">Số Đại Biểu Dự Họp Dự Kiến</span>
+                  <Users className="h-4 w-4 text-blue-600" />
+                </div>
+                <div className="text-2xl font-black text-blue-700">
+                  {attendeeCount || totalStaffCount || precheck?.totalStaff || 0} cán bộ
+                </div>
+                <p className="text-[11px] text-blue-800/80">Khuyến nghị in đủ số lượng Phiếu biểu quyết kín</p>
+              </CardContent>
+            </Card>
+
+            <Card className="bg-gradient-to-br from-amber-50 to-orange-50/50 border-amber-200">
+              <CardContent className="pt-4 pb-4 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-amber-900">Ứng Viên Đăng Ký CSTĐCS</span>
+                  <Award className="h-4 w-4 text-amber-600" />
+                </div>
+                <div className="text-2xl font-black text-amber-700">
+                  {nominations.filter((n) => {
+                    const staff = staffEvaluations.find((s) => s.personalId === n.personalId || s.fullName === n.userFullName);
+                    return n.awardTitle?.includes("CSTD") || n.awardTitle?.includes("CSTĐCS") || staff?.registeredTitles?.some((t) => t.includes("CSTD") || t.includes("CSTĐCS"));
+                  }).length} ứng viên
+                </div>
+                <p className="text-[11px] text-amber-800/80">Cần chuẩn bị Mẫu 06 Báo cáo thành tích & sáng kiến</p>
+              </CardContent>
+            </Card>
+
+            <Card className="bg-gradient-to-br from-emerald-50 to-teal-50/50 border-emerald-200">
+              <CardContent className="pt-4 pb-4 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-emerald-900">Trần Tối Đa CSTĐCS (15%)</span>
+                  <CheckSquare className="h-4 w-4 text-emerald-600" />
+                </div>
+                <div className="text-2xl font-black text-emerald-700">
+                  {Math.round((precheck?.eligibleLdttCount || precheck?.totalStaff || 10) * 0.15) || 1} chỉ tiêu
+                </div>
+                <p className="text-[11px] text-emerald-800/80">Tối đa 15% trên tổng số LĐTT của đơn vị</p>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Card: Thiết Lập Phiên Họp & Chủ Trì / Thư Ký */}
+          <Card className="border-indigo-200 bg-white shadow-2xs">
+            <CardHeader className="pb-3 border-b bg-gradient-to-r from-blue-50/70 to-indigo-50/50">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-sm font-bold text-indigo-950 flex items-center gap-2">
+                    <Users className="w-4 h-4 text-indigo-700" />
+                    Thiết Lập Thông Tin Phiên Họp & Thành Phần Tham Dự
+                  </CardTitle>
+                  <CardDescription className="text-xs text-slate-500">
+                    Chọn nhanh Chủ trì, Thư ký từ danh sách cán bộ Khoa và địa điểm tổ chức để tự động điền vào Biên bản họp Mẫu số 02
+                  </CardDescription>
+                </div>
+                <Badge variant="outline" className="border-indigo-300 text-indigo-800 text-xs font-semibold self-start sm:self-auto">
+                  Tự động điền Mẫu 02 & Tờ trình
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="pt-4 space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Thời gian */}
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-slate-700">Ngày tổ chức cuộc họp (*):</Label>
+                  <Input
+                    type="date"
+                    value={meetingDate}
+                    onChange={(e) => setMeetingDate(e.target.value)}
+                    disabled={isReadOnly}
+                    className="bg-white h-8 text-xs"
+                  />
+                </div>
+
+                {/* Địa điểm */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-semibold text-slate-700">Địa điểm tổ chức họp:</Label>
+                    <span className="text-[10px] text-slate-400">Gợi ý chọn nhanh bên dưới</span>
+                  </div>
+                  <Input
+                    value={meetingLocation}
+                    onChange={(e) => setMeetingLocation(e.target.value)}
+                    disabled={isReadOnly}
+                    placeholder="Văn phòng Khoa CNTT"
+                    className="bg-white h-8 text-xs font-medium"
+                  />
+                  {/* Quick-pick pills */}
+                  {!isReadOnly && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {[
+                        `Văn phòng ${currentDept?.departmentName || "Khoa"} (Nhà H)`,
+                        "Phòng họp A.2 (Nhà A)",
+                        "Hội trường E4",
+                        "Trực tuyến qua MS Teams",
+                        "Trực tiếp kết hợp MS Teams",
+                      ].map((loc) => (
+                        <button
+                          key={loc}
+                          type="button"
+                          onClick={() => setMeetingLocation(loc)}
+                          className="px-2 py-0.5 rounded text-[10px] bg-slate-100 hover:bg-indigo-50 text-slate-600 hover:text-indigo-800 border border-slate-200 transition-colors cursor-pointer"
+                        >
+                          + {loc}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Chủ trì & Thư ký */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1 border-t">
+                {/* Chủ trì */}
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-slate-700">Chủ trì cuộc họp (Đ/c, Chức vụ):</Label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      value={meetingChairman}
+                      onChange={(e) => setMeetingChairman(e.target.value)}
+                      disabled={isReadOnly}
+                      className="bg-white h-8 text-xs font-semibold text-slate-900"
+                    />
+                    {!isReadOnly && staffEvaluations.length > 0 && (
+                      <Select
+                        onValueChange={(val) => {
+                          const s = staffEvaluations.find((x) => x.fullName === val || x.personalId === val);
+                          if (s) {
+                            setMeetingChairman(`${s.isManager ? "TS. " : ""}${s.fullName} - ${s.isManager ? "Trưởng Khoa" : "Giảng viên"}`);
+                          }
+                        }}
+                      >
+                        <SelectTrigger className="h-8 text-xs w-[140px] bg-slate-50 shrink-0">
+                          <SelectValue placeholder="Chọn nhanh..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {staffEvaluations.map((s) => (
+                            <SelectItem key={s.personalId || s.id} value={s.personalId || s.fullName || ""} className="text-xs">
+                              {s.fullName} {s.isManager ? "(Trưởng ĐV)" : ""}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </div>
+                </div>
+
+                {/* Thư ký */}
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-slate-700">Thư ký cuộc họp (Đ/c, Chức vụ):</Label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      value={meetingSecretary}
+                      onChange={(e) => setMeetingSecretary(e.target.value)}
+                      disabled={isReadOnly}
+                      className="bg-white h-8 text-xs font-semibold text-slate-900"
+                    />
+                    {!isReadOnly && staffEvaluations.length > 0 && (
+                      <Select
+                        onValueChange={(val) => {
+                          const s = staffEvaluations.find((x) => x.fullName === val || x.personalId === val);
+                          if (s) {
+                            setMeetingSecretary(`ThS. ${s.fullName} - Giảng viên (Thư ký)`);
+                          }
+                        }}
+                      >
+                        <SelectTrigger className="h-8 text-xs w-[140px] bg-slate-50 shrink-0">
+                          <SelectValue placeholder="Chọn nhanh..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {staffEvaluations.map((s) => (
+                            <SelectItem key={s.personalId || s.id} value={s.personalId || s.fullName || ""} className="text-xs">
+                              {s.fullName}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Thành phần tham dự */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 border-t bg-slate-50/60 p-3 rounded-lg text-xs">
+                <div>
+                  <Label className="text-[11px] text-slate-500 font-medium">Tổng cán bộ triệu tập:</Label>
+                  <Input
+                    type="number"
+                    value={totalStaffCount === 0 ? "" : totalStaffCount}
+                    onChange={(e) => setTotalStaffCount(e.target.value === "" ? 0 : Number(e.target.value))}
+                    disabled={isReadOnly}
+                    className="bg-white h-7 text-xs font-bold mt-1 text-center"
+                  />
+                </div>
+                <div>
+                  <Label className="text-[11px] text-slate-500 font-medium">Có mặt thực tế:</Label>
+                  <Input
+                    type="number"
+                    value={attendeeCount === 0 ? "" : attendeeCount}
+                    onChange={(e) => setAttendeeCount(e.target.value === "" ? 0 : Number(e.target.value))}
+                    disabled={isReadOnly}
+                    className="bg-white h-7 text-xs font-bold text-emerald-700 mt-1 text-center"
+                  />
+                </div>
+                <div>
+                  <Label className="text-[11px] text-slate-500 font-medium">Vắng mặt (nếu có):</Label>
+                  <Input
+                    type="number"
+                    value={absentCount === 0 ? "" : absentCount}
+                    onChange={(e) => setAbsentCount(e.target.value === "" ? 0 : Number(e.target.value))}
+                    disabled={isReadOnly}
+                    className="bg-white h-7 text-xs font-bold text-slate-500 mt-1 text-center"
+                  />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Grid of Key Files to Download for Meeting */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <FolderDown className="h-5 w-5 text-indigo-700" />
+                <h3 className="font-bold text-base text-slate-900">
+                  Danh Mục 5 Biểu Mẫu Cần Tải Về & In Ấn Mang Vào Phòng Họp
+                </h3>
+              </div>
+              <Badge variant="outline" className="text-xs border-indigo-200 bg-indigo-50 text-indigo-800">
+                5 biểu mẫu chính
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {/* Card 1: Phiếu biểu quyết kín */}
+              <Card className="border-blue-200 hover:border-blue-300 transition-all shadow-2xs hover:shadow-sm flex flex-col justify-between">
+                <CardHeader className="pb-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Badge className="bg-blue-600 text-white text-[10px] font-bold">BẮT BUỘC IN GIẤY</Badge>
+                    <span className="text-xs font-semibold text-slate-500">Mẫu Word</span>
+                  </div>
+                  <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                    <Vote className="h-4 w-4 text-blue-600 shrink-0" />
+                    Phiếu Biểu Quyết Kín CSTĐCS
+                  </CardTitle>
+                  <CardDescription className="text-xs leading-relaxed text-slate-600">
+                    Mẫu phiếu chuẩn dùng phát cho toàn thể cán bộ dự họp gạch/tích phiếu kín đối với các ứng viên đề xuất danh hiệu Chiến sĩ thi đua cơ sở.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="pt-0 space-y-3">
+                  <div className="p-2 rounded bg-slate-50 border border-slate-200 text-[11px] text-slate-600 space-y-0.5">
+                    <div>• <strong>Người sử dụng:</strong> Toàn thể đại biểu dự họp</div>
+                    <div>• <strong>Số lượng in:</strong> Bằng số người tham dự ({attendeeCount || totalStaffCount || 10} bản)</div>
+                  </div>
+                  <Button
+                    size="sm"
+                    onClick={handleDownloadMauPhieuBinhXet}
+                    className="w-full bg-[#21409A] hover:bg-[#1a347d] text-white text-xs font-semibold h-8"
+                  >
+                    <Download className="h-3.5 w-3.5 mr-1.5" />
+                    Tải Mẫu Phiếu Bầu (Word)
+                  </Button>
+                </CardContent>
+              </Card>
+
+              {/* Card 2: Mẫu 05 Biên bản kiểm phiếu */}
+              <Card className="border-indigo-200 hover:border-indigo-300 transition-all shadow-2xs hover:shadow-sm flex flex-col justify-between">
+                <CardHeader className="pb-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Badge className="bg-indigo-600 text-white text-[10px] font-bold">BẮT BUỘC IN GIẤY</Badge>
+                    <span className="text-xs font-semibold text-slate-500">Mẫu 05 Word</span>
+                  </div>
+                  <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                    <FileText className="h-4 w-4 text-indigo-600 shrink-0" />
+                    Biên Bản Kiểm Phiếu Bình Xét
+                  </CardTitle>
+                  <CardDescription className="text-xs leading-relaxed text-slate-600">
+                    Dành cho Ban kiểm phiếu kiểm đếm số phiếu phát ra, thu vào, phiếu hợp lệ, số phiếu đồng ý/không đồng ý và tính tỷ lệ %.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="pt-0 space-y-3">
+                  <div className="p-2 rounded bg-slate-50 border border-slate-200 text-[11px] text-slate-600 space-y-0.5">
+                    <div>• <strong>Người sử dụng:</strong> Ban kiểm phiếu cuộc họp</div>
+                    <div>• <strong>Yêu cầu:</strong> Trưởng ban kiểm phiếu & Thư ký ký tên trực tiếp</div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleExportMauBienBanHop}
+                    className="w-full border-indigo-300 text-indigo-700 hover:bg-indigo-50 text-xs font-semibold h-8"
+                  >
+                    <Download className="h-3.5 w-3.5 mr-1.5" />
+                    Tải Mẫu 05 Kiểm Phiếu (Word)
+                  </Button>
+                </CardContent>
+              </Card>
+
+              {/* Card 3: Mẫu 04 Excel tổng hợp */}
+              <Card className="border-emerald-200 hover:border-emerald-300 transition-all shadow-2xs hover:shadow-sm flex flex-col justify-between">
+                <CardHeader className="pb-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Badge className="bg-emerald-600 text-white text-[10px] font-bold">DỮ LIỆU TỰ ĐỘNG</Badge>
+                    <span className="text-xs font-semibold text-slate-500">Mẫu 04 Excel</span>
+                  </div>
+                  <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                    <FileSpreadsheet className="h-4 w-4 text-emerald-600 shrink-0" />
+                    Bảng Tổng Hợp Đánh Giá Đơn Vị
+                  </CardTitle>
+                  <CardDescription className="text-xs leading-relaxed text-slate-600">
+                    File Excel tự động tổng hợp danh sách toàn thể cán bộ trong khoa: Điểm tự chấm, Mức tự xếp loại và Danh hiệu đăng ký.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="pt-0 space-y-3">
+                  <div className="p-2 rounded bg-slate-50 border border-slate-200 text-[11px] text-slate-600 space-y-0.5">
+                    <div>• <strong>Người sử dụng:</strong> Chiếu lên máy chiếu hoặc in phát hội đồng</div>
+                    <div>• <strong>Công dụng:</strong> Đối chiếu ý kiến thảo luận từng nhân sự</div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleExportMau04Excel}
+                    className="w-full border-emerald-300 text-emerald-800 hover:bg-emerald-50 text-xs font-semibold h-8"
+                  >
+                    <Download className="h-3.5 w-3.5 mr-1.5 text-emerald-700" />
+                    Tải Mẫu 04 Tổng Hợp (.xlsx)
+                  </Button>
+                </CardContent>
+              </Card>
+
+              {/* Card 4: Mẫu 08 Biên bản họp đơn vị */}
+              <Card className="border-purple-200 hover:border-purple-300 transition-all shadow-2xs hover:shadow-sm flex flex-col justify-between">
+                <CardHeader className="pb-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Badge className="bg-purple-600 text-white text-[10px] font-bold">DỰ THẢO BIÊN BẢN</Badge>
+                    <span className="text-xs font-semibold text-slate-500">Mẫu 08 Word</span>
+                  </div>
+                  <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                    <FileText className="h-4 w-4 text-purple-600 shrink-0" />
+                    Biên Bản Cuộc Họp Đơn Vị
+                  </CardTitle>
+                  <CardDescription className="text-xs leading-relaxed text-slate-600">
+                    Mẫu biên bản chuẩn theo CV 882 để Thư ký ghi chép toàn bộ tiến trình họp, thành phần tham dự, ý kiến đóng góp và kết luận.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="pt-0 space-y-3">
+                  <div className="p-2 rounded bg-slate-50 border border-slate-200 text-[11px] text-slate-600 space-y-0.5">
+                    <div>• <strong>Người sử dụng:</strong> Thư ký cuộc họp ghi chép trực tiếp</div>
+                    <div>• <strong>Yêu cầu:</strong> Trưởng đơn vị (Chủ trì) & Thư ký ký tên đóng dấu</div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleExportMauBienBanDanhGiaDonVi}
+                    className="w-full border-purple-300 text-purple-800 hover:bg-purple-50 text-xs font-semibold h-8"
+                  >
+                    <Download className="h-3.5 w-3.5 mr-1.5 text-purple-700" />
+                    Tải Mẫu 08 Biên Bản Họp (Word)
+                  </Button>
+                </CardContent>
+              </Card>
+
+              {/* Card 5: Mẫu 07 Phiếu tự chấm điểm đơn vị */}
+              <Card className="border-teal-200 hover:border-teal-300 transition-all shadow-2xs hover:shadow-sm flex flex-col justify-between">
+                <CardHeader className="pb-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Badge className="bg-teal-600 text-white text-[10px] font-bold">THANG ĐIỂM 100</Badge>
+                    <span className="text-xs font-semibold text-slate-500">Mẫu 07 Word</span>
+                  </div>
+                  <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                    <CheckSquare className="h-4 w-4 text-teal-600 shrink-0" />
+                    Phiếu Tự Chấm Điểm Đơn Vị
+                  </CardTitle>
+                  <CardDescription className="text-xs leading-relaxed text-slate-600">
+                    Bảng 5 tiêu chí tự chấm điểm xếp loại chất lượng tập thể đơn vị (theo Quyết định 3122) để tập thể cùng thảo luận đánh giá.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="pt-0 space-y-3">
+                  <div className="p-2 rounded bg-slate-50 border border-slate-200 text-[11px] text-slate-600 space-y-0.5">
+                    <div>• <strong>Người sử dụng:</strong> Ban Chủ nhiệm Khoa & Toàn thể đơn vị</div>
+                    <div>• <strong>Công dụng:</strong> Thảo luận số điểm tự chấm từng tiêu chí</div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleExportPhieuDanhGiaDonVi}
+                    className="w-full border-teal-300 text-teal-800 hover:bg-teal-50 text-xs font-semibold h-8"
+                  >
+                    <Download className="h-3.5 w-3.5 mr-1.5 text-teal-700" />
+                    Tải Mẫu 07 Chấm Điểm (Word)
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+
+          {/* Sub-section: Mẫu 06 Báo cáo thành tích CSTĐCS */}
+          <Card className="border-amber-200 bg-amber-50/20">
+            <CardHeader className="pb-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-sm font-bold text-amber-950 flex items-center gap-2">
+                    <Award className="h-4 w-4 text-amber-600" />
+                    Mẫu 06: Báo Cáo Thành Tích & Sáng Kiến Của Các Ứng Viên Đăng Ký CSTĐCS
+                  </CardTitle>
+                  <CardDescription className="text-xs text-slate-600">
+                    Thư ký có thể tải file Báo cáo thành tích (Mẫu 06 có kèm chữ ký số cá nhân) của từng ứng viên để hội đồng nghiên cứu trước khi bỏ phiếu kín.
+                  </CardDescription>
+                </div>
+                <div className="flex items-center gap-2 self-start sm:self-auto">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleDevSeedStaff}
+                    className="text-xs h-7 border-purple-300 text-purple-900 bg-purple-50 hover:bg-purple-100 font-bold flex items-center gap-1 shadow-2xs"
+                    title="Nộp mẫu hồ sơ đánh giá cho toàn bộ cán bộ khoa CNTT (bao gồm các ứng viên CSTĐCS)"
+                  >
+                    <Sparkles className="w-3 h-3 text-purple-600" />
+                    ⚡ Điền mẫu hồ sơ toàn bộ viên chức Khoa (Dev Test)
+                  </Button>
+                  <Badge variant="outline" className="text-amber-800 bg-amber-100/80 border-amber-300 text-xs font-semibold">
+                    {(() => {
+                      const fromNom = nominations.filter((n) => {
+                        const staff = staffEvaluations.find((s) => s.personalId === n.personalId || s.fullName === n.userFullName);
+                        return n.awardTitle?.includes("CSTD") || n.awardTitle?.includes("CSTĐCS") || staff?.registeredTitles?.some((t) => t.includes("CSTD") || t.includes("CSTĐCS"));
+                      });
+                      if (fromNom.length > 0) return fromNom.length;
+                      return staffEvaluations.filter((s) => s.registeredTitles?.some((t) => t.includes("CSTD") || t.includes("CSTĐCS")) || s.selfRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU").length;
+                    })()} Ứng viên
+                  </Badge>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {(() => {
+                const candidatesFromNom = nominations.filter((n) => {
+                  const staff = staffEvaluations.find((s) => s.personalId === n.personalId || s.fullName === n.userFullName);
+                  return n.awardTitle?.includes("CSTD") || n.awardTitle?.includes("CSTĐCS") || staff?.registeredTitles?.some((t) => t.includes("CSTD") || t.includes("CSTĐCS"));
+                });
+
+                const cstdcsCandidates = candidatesFromNom.length > 0
+                  ? candidatesFromNom
+                  : staffEvaluations
+                      .filter((s) => s.registeredTitles?.some((t) => t.includes("CSTD") || t.includes("CSTĐCS")) || s.selfRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU")
+                      .map((s) => ({
+                        userId: s.userId,
+                        personalId: s.personalId || "",
+                        userFullName: s.fullName || "",
+                        awardTitle: "TITLE_CSTDCS",
+                        nominationType: "INDIVIDUAL",
+                        voteCount: 0,
+                        voteTotal: 0,
+                        votePercentage: 0,
+                        isRecommended: true,
+                      }));
+
+                if (cstdcsCandidates.length === 0) {
+                  return (
+                    <div className="text-center py-6 text-xs text-slate-500 bg-white rounded-lg border border-dashed border-amber-300 space-y-2">
+                      <p>Chưa có nhân sự nào trong đơn vị nộp hồ sơ đăng ký danh hiệu Chiến sĩ thi đua cơ sở.</p>
+                      <Button
+                        size="sm"
+                        onClick={handleDevSeedStaff}
+                        className="bg-purple-700 hover:bg-purple-800 text-white text-xs font-semibold h-7"
+                      >
+                        ⚡ Nộp mẫu hồ sơ toàn bộ viên chức Khoa ngay (Dev Test)
+                      </Button>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="border rounded-lg overflow-hidden bg-white shadow-2xs">
+                    <table className="w-full text-xs">
+                      <thead className="bg-slate-100 text-slate-700 font-semibold border-b">
+                        <tr>
+                          <th className="py-2 px-3 text-center w-12">STT</th>
+                          <th className="py-2 px-3 text-left w-28">Mã CB</th>
+                          <th className="py-2 px-3 text-left">Họ và Tên</th>
+                          <th className="py-2 px-3 text-left">Tên Sáng Kiến / Đề Tài NCKH</th>
+                          <th className="py-2 px-3 text-center w-36">Hành động</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y">
+                        {cstdcsCandidates.map((cand, idx) => {
+                          const staff = staffEvaluations.find(
+                            (s) => s.personalId === cand.personalId || s.fullName === cand.userFullName
+                          );
+                          let parsed: any = {};
+                          if (staff?.cstdcsReportJson) {
+                            try {
+                              parsed = typeof staff.cstdcsReportJson === "string" ? JSON.parse(staff.cstdcsReportJson) : staff.cstdcsReportJson;
+                            } catch {
+                              parsed = {};
+                            }
+                          }
+
+                          return (
+                            <tr key={cand.personalId || idx} className="hover:bg-slate-50">
+                              <td className="py-2 px-3 text-center font-medium text-slate-500">{idx + 1}</td>
+                              <td className="py-2 px-3 font-semibold text-slate-700">{cand.personalId || "—"}</td>
+                              <td className="py-2 px-3 font-bold text-slate-900">{cand.userFullName}</td>
+                              <td className="py-2 px-3 text-slate-600 line-clamp-1">
+                                {parsed.initiativeName || "Sáng kiến nâng cao chất lượng đào tạo & NCKH"}
+                              </td>
+                              <td className="py-2 px-3 text-center">
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => handleDownloadBaoCaoCstdcs(cand)}
+                                  className="h-7 text-[11px] text-amber-700 hover:text-amber-900 hover:bg-amber-100 px-2 font-medium"
+                                  title="Tải Mẫu 06 đã điền đầy đủ số liệu và chữ ký của ứng viên này"
+                                >
+                                  <Download className="h-3 w-3 mr-1 text-amber-600" />
+                                  Tải Mẫu 06 Word
+                                </Button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              })()}
+            </CardContent>
+          </Card>
+
+          {/* Secretary Pre-Meeting Readiness Checklist */}
+          <Card className="border-indigo-200 bg-white">
+            <CardHeader className="pb-3 border-b">
+              <CardTitle className="text-sm font-bold text-indigo-950 flex items-center gap-2">
+                <CheckSquare className="h-4 w-4 text-indigo-600" />
+                Bảng Kiểm Tra Chuẩn Bị (Checklist Dành Cho Thư Ký Trước Giờ Họp)
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Thư ký tích chọn vào từng mục sau khi đã in ấn và chuẩn bị xong tài liệu để tự kiểm tra tính sẵn sàng.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="pt-4 space-y-2.5">
+              {[
+                { key: "ballot", label: "Đã in đủ số lượng Phiếu biểu quyết kín tương ứng số người tham dự cuộc họp." },
+                { key: "scrutiny", label: "Đã in Mẫu 05 Biên bản kiểm phiếu cho Ban kiểm phiếu cuộc họp." },
+                { key: "excel04", label: "Đã tải Bảng tổng hợp Mẫu 04 Excel để trình chiếu hoặc phát bản cứng đối chiếu." },
+                { key: "minutes08", label: "Đã in dự thảo Biên bản họp Mẫu 08 để Thư ký ghi chép diễn biến cuộc họp." },
+                { key: "report07", label: "Đã chuẩn bị Phiếu tự chấm điểm đơn vị Mẫu 07 (Thang điểm 100)." },
+                { key: "cstdcs06", label: "Đã tải/in Báo cáo thành tích Mẫu 06 của các ứng viên đăng ký CSTĐCS." },
+              ].map((item) => (
+                <label
+                  key={item.key}
+                  className="flex items-center gap-3 p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer transition-colors"
+                >
+                  <input
+                    type="checkbox"
+                    checked={!!(prepChecklist as any)[item.key]}
+                    onChange={(e) =>
+                      setPrepChecklist((prev) => ({
+                        ...prev,
+                        [item.key]: e.target.checked,
+                      }))
+                    }
+                    className="h-4 w-4 rounded text-[#21409A] focus:ring-[#21409A] border-slate-300"
+                  />
+                  <span className="text-xs text-slate-700 font-medium">{item.label}</span>
+                </label>
+              ))}
+            </CardContent>
+          </Card>
+
+          {/* Chuyển sang Bước 2 */}
+          <div className="flex justify-end items-center pt-2">
+            <Button
+              type="button"
+              onClick={handleCompleteStep1Prep}
+              className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-2 text-xs font-semibold shadow-sm px-5 py-2.5"
+            >
+              <span>Đã chuẩn bị xong tài liệu → Chuyển sang Bước 2: Rà Soát Nhân Sự</span>
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </TabsContent>
+
+        {/* ══════════════════════════════════════════════════════════════════
+            BƯỚC 2: RÀ SOÁT DANH SÁCH & MỨC TỰ XẾP LOẠI CÁ NHÂN (MẪU 01/02)
         ══════════════════════════════════════════════════════════════════ */}
         <TabsContent value="individual" className="space-y-6 pt-4">
-          {/* Card Quota 15% CSTĐCS & Thống kê cá nhân */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          {/* Card Thống kê rà soát cá nhân */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Card className="bg-gradient-to-br from-blue-50 to-indigo-50/40 border-blue-200">
               <CardContent className="pt-5 space-y-1">
                 <span className="text-xs font-semibold text-blue-900 block">Tổng Số VC & NLĐ Đơn Vị</span>
@@ -1227,6 +2521,249 @@ export default function UnitEvaluationProposalMasterPage() {
                   {totalStaffCount || precheck?.totalStaff || staffEvaluations.length} nhân sự
                 </div>
                 <p className="text-[11px] text-blue-800/80">Thuộc diện đánh giá năm học</p>
+              </CardContent>
+            </Card>
+
+            <Card className="bg-gradient-to-br from-indigo-50 to-purple-50/40 border-indigo-200">
+              <CardContent className="pt-5 space-y-1">
+                <span className="text-xs font-semibold text-indigo-900 block">Số Hồ Sơ Kê Khai Thu Nhận</span>
+                <div className="text-2xl font-extrabold text-indigo-700">{nominations.length} hồ sơ</div>
+                <p className="text-[11px] text-indigo-800/80">Đã nộp Mẫu 01/02 lên đơn vị</p>
+              </CardContent>
+            </Card>
+
+            <Card className={isStep2Completed ? "bg-emerald-50 border-emerald-300" : "bg-amber-50 border-amber-300"}>
+              <CardContent className="pt-5 space-y-1">
+                <span className="text-xs font-semibold block text-slate-800">Trạng Thái Rà Soát Bước 2</span>
+                <div className={`text-2xl font-extrabold ${isStep2Completed ? "text-emerald-700" : "text-amber-700"}`}>
+                  {isStep2Completed ? "ĐÃ HOÀN TẤT" : "ĐANG RÀ SOÁT"}
+                </div>
+                <Badge
+                  variant={isStep2Completed ? "default" : "outline"}
+                  className={isStep2Completed ? "bg-emerald-600 text-white text-[10px]" : "border-amber-400 text-amber-800 text-[10px]"}
+                >
+                  {isStep2Completed ? "Sẵn sàng mở khóa Bước 3" : "Cần hoàn tất mức xếp loại"}
+                </Badge>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Bảng Rà Soát Nhân Sự */}
+          <Card>
+            <CardHeader className="pb-3 border-b flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+              <div>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Users className="h-5 w-5 text-primary" />
+                  Bước 1: Rà Soát Danh Sách & Mức Xếp Loại Cá Nhân Viên Chức (Mẫu 01/02)
+                </CardTitle>
+                <CardDescription>
+                  Rà soát mức tự nhận xét của cán bộ, thống nhất xếp loại của đơn vị và danh hiệu đề xuất trước khi tổ chức biểu quyết
+                </CardDescription>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="file"
+                  ref={excelInputRef}
+                  accept=".xls,.xlsx"
+                  className="hidden"
+                  onChange={handleImportMau04Excel}
+                />
+
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => excelInputRef.current?.click()}
+                  disabled={isReadOnly}
+                  className="h-8 text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300 font-semibold flex items-center gap-1 shadow-2xs"
+                  title="Nhập file Excel Mẫu 04 Bảng tổng hợp để hiển thị toàn bộ danh sách viên chức"
+                >
+                  <UploadCloud className="h-3.5 w-3.5 text-emerald-600" />
+                  Import Excel Mẫu 04
+                </Button>
+
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleExportMau04Excel}
+                  className="h-8 text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300 font-medium"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5 mr-1 text-emerald-600" />
+                  Xuất Excel Mẫu 04
+                </Button>
+
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleAgreeWithAllSelfRatings}
+                  disabled={isReadOnly || nominations.length === 0}
+                  className="h-8 text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-indigo-300 font-semibold"
+                >
+                  <CheckSquare className="h-3.5 w-3.5 mr-1 text-indigo-600" />
+                  Đồng ý toàn bộ mức tự nhận
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="pt-4">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b text-left text-xs font-semibold text-muted-foreground bg-muted/40">
+                      <th className="py-2.5 px-3 w-12 text-center">STT</th>
+                      <th className="py-2.5 px-3">Cán bộ / Viên chức</th>
+                      <th className="py-2.5 px-3">Mức tự nhận (01/02)</th>
+                      <th className="py-2.5 px-3">Xếp loại của Đơn vị</th>
+                      <th className="py-2.5 px-3">Đề xuất Danh hiệu</th>
+                      <th className="py-2.5 px-3 text-center">Đề nghị khen thưởng</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y text-xs">
+                    {nominations.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-8 text-center text-muted-foreground">
+                          <Users className="h-8 w-8 mx-auto mb-2 text-slate-300" />
+                          Chưa có dữ liệu đánh giá cá nhân nào được nộp cho đợt này. Bạn có thể nhấn <strong>Import Excel Mẫu 04</strong> để nạp danh sách cán bộ.
+                        </td>
+                      </tr>
+                    ) : (
+                      nominations.map((nom, idx) => {
+                        const isCstd =
+                          nom.awardTitle?.toUpperCase() === "TITLE_CSTDCS" ||
+                          nom.awardTitle?.toUpperCase() === "TITLE_CSTĐCS";
+                        const isLdtt = nom.awardTitle?.toUpperCase().includes("LDTT");
+
+                        return (
+                          <tr key={idx} className="hover:bg-muted/30">
+                            <td className="py-2.5 px-3 text-center text-muted-foreground font-medium">
+                              {idx + 1}
+                            </td>
+                            <td className="py-2.5 px-3 font-semibold text-slate-900">
+                              {nom.userFullName}
+                              <div className="text-[11px] font-normal text-muted-foreground">
+                                {nom.personalId || "VC"}
+                              </div>
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <Badge
+                                variant="outline"
+                                className="text-[11px] font-medium bg-slate-50 border-slate-200"
+                              >
+                                {nom.note === "HOAN_THANH_XUAT_SAC_NHIEM_VU"
+                                  ? "Xuất sắc"
+                                  : nom.note === "HOAN_THANH_TOT_NHIEM_VU"
+                                  ? "Hoàn thành tốt"
+                                  : nom.note || "Hoàn thành tốt"}
+                              </Badge>
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <Select
+                                value={
+                                  nom.unitRating ||
+                                  nom.note ||
+                                  "HOAN_THANH_TOT_NHIEM_VU"
+                                }
+                                onValueChange={(val) => handleSetUnitRating(idx, val)}
+                                disabled={isReadOnly}
+                              >
+                                <SelectTrigger className="h-7 text-xs w-[160px] bg-white font-medium">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="HOAN_THANH_XUAT_SAC_NHIEM_VU">Xuất sắc nhiệm vụ</SelectItem>
+                                  <SelectItem value="HOAN_THANH_TOT_NHIEM_VU">Hoàn thành tốt</SelectItem>
+                                  <SelectItem value="HOAN_THANH_NHIEM_VU">Hoàn thành nhiệm vụ</SelectItem>
+                                  <SelectItem value="KHONG_HOAN_THANH_NHIEM_VU">Không hoàn thành</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <div className="flex items-center gap-1.5">
+                                <Select
+                                  value={
+                                    isCstd
+                                      ? "TITLE_CSTDCS"
+                                      : isLdtt
+                                      ? "TITLE_LDTT_CN"
+                                      : "NONE"
+                                  }
+                                  onValueChange={(val) => handleSetAwardTitle(idx, val)}
+                                  disabled={isReadOnly}
+                                >
+                                  <SelectTrigger className="h-7 text-xs w-[160px] bg-white">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="TITLE_LDTT_CN">Lao động tiên tiến</SelectItem>
+                                    <SelectItem value="TITLE_CSTDCS">Chiến sĩ thi đua cơ sở</SelectItem>
+                                    <SelectItem value="NONE">Không đề xuất danh hiệu</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            </td>
+                            <td className="py-2.5 px-3 text-center">
+                              <input
+                                type="checkbox"
+                                checked={nom.isRecommended}
+                                onChange={() => handleToggleNomination(idx)}
+                                disabled={isReadOnly}
+                                className="h-4 w-4 rounded border-gray-300 text-primary cursor-pointer"
+                              />
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Chuyển sang Bước 3 */}
+          <div className="flex justify-between items-center pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handleTabChange("preparation")}
+              className="text-xs font-semibold"
+            >
+              ← Quay lại Bước 1: Chuẩn bị tài liệu
+            </Button>
+            <div className="flex items-center gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleSaveDraft}
+                disabled={saving || isReadOnly}
+                className="flex items-center gap-1.5 text-xs font-semibold"
+              >
+                <Save className="h-4 w-4" />
+                Lưu Bản Nháp Bước 2
+              </Button>
+              <Button
+                type="button"
+                onClick={handleCompleteStep2Individual}
+                className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-2 text-xs font-semibold shadow-sm px-5 py-2.5"
+              >
+                <span>Hoàn thành Bước 2 → Mở khóa Bước 3: Bỏ Phiếu Cuộc Họp</span>
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </TabsContent>
+
+        {/* ══════════════════════════════════════════════════════════════════
+            BƯỚC 2: TỔ CHỨC CUỘC HỌP ĐƠN VỊ & BỎ PHIẾU BIỂU QUYẾT KÍN (MẪU 05 / 02)
+        ══════════════════════════════════════════════════════════════════ */}
+        <TabsContent value="voting" className="space-y-6 pt-4">
+          {/* Card Quota 15% CSTĐCS & Thống kê biểu quyết */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <Card className="bg-gradient-to-br from-blue-50 to-indigo-50/40 border-blue-200">
+              <CardContent className="pt-5 space-y-1">
+                <span className="text-xs font-semibold text-blue-900 block">Đại Biểu Dự Họp & Biểu Quyết</span>
+                <div className="text-2xl font-extrabold text-blue-700">
+                  {attendeeCount || totalStaffCount || precheck?.totalStaff || staffEvaluations.length || 10} đại biểu
+                </div>
+                <p className="text-[11px] text-blue-800/80">Tham gia bỏ phiếu kín tại cuộc họp</p>
               </CardContent>
             </Card>
 
@@ -1272,25 +2809,48 @@ export default function UnitEvaluationProposalMasterPage() {
                 <span className="font-bold">Lưu ý về quy định trần 15% Chiến sĩ thi đua cơ sở (CV 882):</span>
                 <div className="mt-0.5">
                   Đơn vị hiện đang đề xuất <strong>{cstdcsNominatedCount}</strong> cá nhân CSTĐCS (vượt mức trần tối đa là <strong>{cstdcsQuota}</strong> chỉ tiêu hoặc đơn vị có dưới 7 LĐTT).
-                  Tại <strong>Bước 3</strong>, quý đơn vị bắt buộc phải đính kèm <strong>Văn bản giải trình đặc cách</strong> có chữ ký của Trưởng đơn vị để nộp hồ sơ lên Hội đồng Trường xem xét.
+                  Tại <strong>Bước 4</strong>, quý đơn vị bắt buộc phải đính kèm <strong>Văn bản giải trình đặc cách</strong> có chữ ký của Trưởng đơn vị để nộp hồ sơ lên Hội đồng Trường xem xét.
                 </div>
               </div>
             </div>
           )}
 
-          {/* Bảng Đánh Giá & Bình Xét Cá Nhân */}
+          {/* Bảng Bỏ Phiếu Biểu Quyết Cuộc Họp */}
           <Card>
             <CardHeader className="pb-3 border-b flex flex-col md:flex-row md:items-center md:justify-between gap-3">
               <div>
                 <CardTitle className="text-base flex items-center gap-2">
-                  <FileCheck className="h-5 w-5 text-primary" />
-                  Danh Sách Đánh Giá & Bình Xét Thi Đua Cá Nhân Viên Chức (Mẫu 04 & Phiếu Biểu Quyết Kín)
+                  <Vote className="h-5 w-5 text-purple-600" />
+                  Bước 2: Bảng Tổng Hợp Biểu Quyết Kín Cuộc Họp Đơn Vị (Mẫu 05 / Mẫu 02)
                 </CardTitle>
                 <CardDescription>
-                  Ghi nhận mức tự nhận, xếp loại của đơn vị, danh hiệu đề xuất (LĐTT / CSTĐCS) và kết quả bỏ phiếu biểu quyết kín tại phòng họp
+                  Ghi nhận số phiếu tán thành của toàn thể nhân sự tham dự cuộc họp, kiểm soát tỷ lệ biểu quyết đạt chuẩn (≥ 50% LĐTT, ≥ 70% CSTĐCS)
                 </CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => navigate("/unit/voting-room")}
+                  className="h-8 text-xs bg-purple-50 hover:bg-purple-100 text-purple-800 border-purple-300 font-bold flex items-center gap-1.5 shadow-xs"
+                  title="Mở phòng bỏ phiếu biểu quyết điện tử tại đơn vị cho toàn thể nhân sự tham gia"
+                >
+                  <Vote className="h-3.5 w-3.5 text-purple-600" />
+                  Phòng Bỏ Phiếu Cuộc Họp
+                </Button>
+
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleAutoFillVotes(100)}
+                  disabled={isReadOnly || nominations.length === 0}
+                  className="h-8 text-xs bg-blue-50 hover:bg-blue-100 text-blue-800 border-blue-300 font-semibold flex items-center gap-1"
+                  title="Tự động nạp số phiếu 100% tán thành cho toàn bộ cán bộ dự họp"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-blue-600" />
+                  Nạp nhanh 100% biểu quyết
+                </Button>
+
                 <Button
                   size="sm"
                   variant="outline"
@@ -1300,16 +2860,6 @@ export default function UnitEvaluationProposalMasterPage() {
                 >
                   <Printer className="h-3.5 w-3.5 mr-1 text-slate-600" />
                   In Phiếu Bầu Kín (Word)
-                </Button>
-
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={handleExportMau04Excel}
-                  className="h-8 text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300 font-medium"
-                >
-                  <FileSpreadsheet className="h-3.5 w-3.5 mr-1 text-emerald-600" />
-                  Xuất Excel Mẫu 04 (Đánh giá VC)
                 </Button>
 
                 <Button
@@ -1325,12 +2875,11 @@ export default function UnitEvaluationProposalMasterPage() {
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={handleAgreeWithAllSelfRatings}
-                  disabled={isReadOnly || nominations.length === 0}
-                  className="h-8 text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-indigo-300 font-semibold"
+                  onClick={handleExportMau04Excel}
+                  className="h-8 text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300 font-medium"
                 >
-                  <CheckSquare className="h-3.5 w-3.5 mr-1 text-indigo-600" />
-                  Đồng ý toàn bộ mức tự nhận
+                  <FileSpreadsheet className="h-3.5 w-3.5 mr-1 text-emerald-600" />
+                  Xuất Excel Mẫu 04
                 </Button>
               </div>
             </CardHeader>
@@ -1341,18 +2890,17 @@ export default function UnitEvaluationProposalMasterPage() {
                     <tr className="border-b text-left text-xs font-semibold text-muted-foreground bg-muted/40">
                       <th className="py-2.5 px-3 w-12 text-center">STT</th>
                       <th className="py-2.5 px-3">Cán bộ / Viên chức</th>
-                      <th className="py-2.5 px-3">Mức tự nhận</th>
-                      <th className="py-2.5 px-3">Đề xuất Danh hiệu</th>
-                      <th className="py-2.5 px-3 text-center">Biểu quyết kín (Đồng ý / Tổng)</th>
+                      <th className="py-2.5 px-3">Xếp loại & Danh hiệu</th>
+                      <th className="py-2.5 px-3 text-center">Bỏ phiếu kín CSTĐCS (Đồng ý / Tổng)</th>
                       <th className="py-2.5 px-3 text-center">Tỷ lệ</th>
-                      <th className="py-2.5 px-3 text-center">Đề nghị</th>
+                      <th className="py-2.5 px-3 text-center">Kết luận</th>
                       <th className="py-2.5 px-3 text-center">Báo cáo CSTĐCS</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y text-xs">
                     {nominations.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="py-8 text-center text-muted-foreground">
+                        <td colSpan={7} className="py-8 text-center text-muted-foreground">
                           <Users className="h-8 w-8 mx-auto mb-2 text-slate-300" />
                           Chưa có dữ liệu đánh giá cá nhân nào được nộp cho đợt này.
                         </td>
@@ -1362,7 +2910,6 @@ export default function UnitEvaluationProposalMasterPage() {
                         const isCstd =
                           nom.awardTitle?.toUpperCase() === "TITLE_CSTDCS" ||
                           nom.awardTitle?.toUpperCase() === "TITLE_CSTĐCS";
-                        const isLdtt = nom.awardTitle?.toUpperCase().includes("LDTT");
 
                         return (
                           <tr key={idx} className="hover:bg-muted/30">
@@ -1376,85 +2923,79 @@ export default function UnitEvaluationProposalMasterPage() {
                               </div>
                             </td>
                             <td className="py-2.5 px-3">
-                              <Badge
-                                variant="outline"
-                                className="text-[11px] font-medium bg-slate-50 border-slate-200"
-                              >
-                                {nom.note === "HOAN_THANH_XUAT_SAC_NHIEM_VU"
-                                  ? "Xuất sắc"
-                                  : nom.note === "HOAN_THANH_TOT_NHIEM_VU"
-                                  ? "Hoàn thành tốt"
-                                  : nom.note || "Hoàn thành tốt"}
-                              </Badge>
-                            </td>
-                            <td className="py-2.5 px-3">
-                              <div className="flex items-center gap-1.5">
-                                <Select
-                                  value={
-                                    isCstd
-                                      ? "TITLE_CSTDCS"
-                                      : isLdtt
-                                      ? "TITLE_LDTT_CN"
-                                      : "NONE"
-                                  }
-                                  onValueChange={(val) => handleSetAwardTitle(idx, val)}
-                                  disabled={isReadOnly}
-                                >
-                                  <SelectTrigger className="h-7 text-xs w-[170px] bg-white">
-                                    <SelectValue />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    <SelectItem value="TITLE_LDTT_CN">Lao động tiên tiến</SelectItem>
-                                    <SelectItem value="TITLE_CSTDCS">Chiến sĩ thi đua cơ sở</SelectItem>
-                                    <SelectItem value="NONE">Không đề xuất danh hiệu</SelectItem>
-                                  </SelectContent>
-                                </Select>
+                              <div className="space-y-0.5">
+                                <Badge variant="outline" className="text-[11px] font-semibold bg-slate-50 text-slate-800">
+                                  {nom.unitRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU"
+                                    ? "Xuất sắc"
+                                    : nom.unitRating === "HOAN_THANH_TOT_NHIEM_VU"
+                                    ? "Hoàn thành tốt"
+                                    : nom.unitRating === "HOAN_THANH_NHIEM_VU"
+                                    ? "Hoàn thành nhiệm vụ"
+                                    : nom.unitRating || "Hoàn thành tốt"}
+                                </Badge>
+                                <div className="text-[11px] text-blue-700 font-medium">
+                                  {nom.awardTitle === "TITLE_CSTDCS"
+                                    ? "Chiến sĩ thi đua cơ sở"
+                                    : nom.awardTitle === "TITLE_LDTT_CN"
+                                    ? "Lao động tiên tiến"
+                                    : "Không đề xuất"}
+                                </div>
                               </div>
                             </td>
                             <td className="py-2.5 px-3 text-center">
-                              <div className="flex items-center justify-center gap-1">
-                                <Input
-                                  type="number"
-                                  className="w-14 h-7 text-center text-xs bg-white font-bold"
-                                  value={nom.voteCount === 0 ? "" : (nom.voteCount ?? 0)}
-                                  placeholder="0"
-                                  onChange={(e) =>
-                                    handleUpdateVote(
-                                      idx,
-                                      e.target.value === "" ? 0 : Number(e.target.value),
-                                      nom.voteTotal ?? (attendeeCount || 10)
-                                    )
-                                  }
-                                  disabled={isReadOnly}
-                                />
-                                <span className="text-slate-400">/</span>
-                                <Input
-                                  type="number"
-                                  className="w-14 h-7 text-center text-xs bg-white text-slate-600"
-                                  value={nom.voteTotal === 0 ? "" : (nom.voteTotal ?? (attendeeCount || 10))}
-                                  placeholder="0"
-                                  onChange={(e) =>
-                                    handleUpdateVote(
-                                      idx,
-                                      nom.voteCount ?? 0,
-                                      e.target.value === "" ? 0 : Number(e.target.value)
-                                    )
-                                  }
-                                  disabled={isReadOnly}
-                                />
-                              </div>
+                              {isCstd ? (
+                                <div className="flex items-center justify-center gap-1">
+                                  <Input
+                                    type="number"
+                                    className="w-14 h-7 text-center text-xs bg-white font-bold"
+                                    value={nom.voteCount === 0 ? "" : (nom.voteCount ?? 0)}
+                                    placeholder="0"
+                                    onChange={(e) =>
+                                      handleUpdateVote(
+                                        idx,
+                                        e.target.value === "" ? 0 : Number(e.target.value),
+                                        nom.voteTotal ?? (attendeeCount || staffEvaluations.length || 10)
+                                      )
+                                    }
+                                    disabled={isReadOnly}
+                                  />
+                                  <span className="text-slate-400">/</span>
+                                  <Input
+                                    type="number"
+                                    className="w-14 h-7 text-center text-xs bg-white text-slate-600"
+                                    value={nom.voteTotal === 0 ? "" : (nom.voteTotal ?? (attendeeCount || staffEvaluations.length || 10))}
+                                    placeholder="0"
+                                    onChange={(e) =>
+                                      handleUpdateVote(
+                                        idx,
+                                        nom.voteCount ?? 0,
+                                        e.target.value === "" ? 0 : Number(e.target.value)
+                                      )
+                                    }
+                                    disabled={isReadOnly}
+                                  />
+                                </div>
+                              ) : (
+                                <span className="text-slate-400 italic text-[11px]">
+                                  — Không thuộc diện CSTĐCS —
+                                </span>
+                              )}
                             </td>
                             <td className="py-2.5 px-3 text-center font-bold text-slate-800">
-                              {nom.votePercentage ?? 100}%
+                              {isCstd ? `${nom.votePercentage ?? 100}%` : "—"}
                             </td>
                             <td className="py-2.5 px-3 text-center">
-                              <input
-                                type="checkbox"
-                                checked={nom.isRecommended}
-                                onChange={() => handleToggleNomination(idx)}
-                                disabled={isReadOnly}
-                                className="h-4 w-4 rounded border-gray-300 text-primary cursor-pointer"
-                              />
+                              {isCstd ? (
+                                (nom.votePercentage ?? 100) >= 70 ? (
+                                  <Badge className="bg-emerald-600 text-white text-[10px]">ĐẠT CHUẨN (≥ 70%)</Badge>
+                                ) : (
+                                  <Badge variant="destructive" className="text-[10px]">KHÔNG ĐẠT</Badge>
+                                )
+                              ) : (
+                                <Badge variant="outline" className="text-blue-700 bg-blue-50 border-blue-200 text-[10px]">
+                                  Đạt chuẩn LĐTT
+                                </Badge>
+                              )}
                             </td>
                             <td className="py-2.5 px-3 text-center">
                               {isCstd && nom.isRecommended ? (
@@ -1482,45 +3023,94 @@ export default function UnitEvaluationProposalMasterPage() {
             </CardContent>
           </Card>
 
-          {/* Đính kèm Biên bản họp đánh giá cá nhân (Mẫu 05 Scan) */}
-          <div className="p-4 bg-blue-50/60 border border-blue-200 rounded-xl space-y-3 shadow-2xs">
-            <div className="flex items-center justify-between">
-              <div className="font-bold text-sm text-blue-900 flex items-center gap-2">
-                <UploadCloud className="w-5 h-5 text-blue-600" />
-                Đính kèm Biên bản họp đánh giá cá nhân (Mẫu 05 có chữ ký của Trưởng đơn vị & Thư ký)
+          {/* Đính kèm Biên bản họp đánh giá cá nhân (Mẫu 05 Scan) & Bảng tổng hợp (Mẫu 04 Excel) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="p-4 bg-blue-50/60 border border-blue-200 rounded-xl space-y-3 shadow-2xs">
+              <div className="flex items-center justify-between">
+                <div className="font-bold text-sm text-blue-900 flex items-center gap-2">
+                  <UploadCloud className="w-5 h-5 text-blue-600" />
+                  Biên bản họp đánh giá Mẫu 05 (Có chữ ký)
+                </div>
+                {scannedIndividualMinutesUrl ? (
+                  <Badge className="bg-emerald-600 text-white text-[11px]">Đã đính kèm</Badge>
+                ) : (
+                  <Badge variant="outline" className="text-amber-700 border-amber-300 bg-amber-50 text-[11px]">Chưa đính kèm</Badge>
+                )}
               </div>
-              {scannedIndividualMinutesUrl ? (
-                <Badge className="bg-emerald-600 text-white text-[11px]">Đã đính kèm file scan</Badge>
-              ) : (
-                <Badge variant="outline" className="text-amber-700 border-amber-300 bg-amber-50 text-[11px]">Chưa đính kèm</Badge>
-              )}
+              <p className="text-xs text-blue-800/80">
+                Thư ký tải lên bản scan Biên bản họp Mẫu 05 (có chữ ký của Trưởng đơn vị & Thư ký) để lưu trữ hồ sơ và đối chiếu sau này.
+              </p>
+              <AttachmentUploader
+                label="Bản scan Biên bản họp đánh giá cá nhân (Mẫu 05)"
+                value={scannedIndividualMinutesUrl}
+                onChange={setScannedIndividualMinutesUrl}
+                disabled={isReadOnly}
+                sampleUrl="/sample_uploads/05_Bien_ban_hop_danh_gia_ca_nhan_KhoaCNTT_2026_2027.docx"
+                sampleTitle="Tải file mẫu Biên bản họp Mẫu 05 hoàn chỉnh để test nộp"
+                placeholder="https://storage.iuh.edu.vn/dossiers/2026-2027/bien_ban_hop_mau05_signed.pdf"
+                helpText="Hỗ trợ các định dạng file PDF, DOCX, PNG, JPG (tối đa 20MB)."
+              />
             </div>
-            <p className="text-xs text-blue-800/80">
-              Sau khi cuộc họp đánh giá cá nhân kết thúc, Thư ký hoặc Trưởng đơn vị tải lên bản scan Biên bản họp Mẫu 05 (kèm chữ ký xác nhận) để lưu vào hồ sơ minh chứng.
-            </p>
-            <AttachmentUploader
-              label="Bản scan Biên bản họp đánh giá cá nhân (Mẫu 05)"
-              value={scannedIndividualMinutesUrl}
-              onChange={setScannedIndividualMinutesUrl}
-              disabled={isReadOnly}
-              placeholder="https://storage.iuh.edu.vn/dossiers/2026-2027/bien_ban_hop_mau05_signed.pdf"
-              helpText="Hỗ trợ các định dạng file PDF, DOCX, PNG, JPG (tối đa 20MB)."
-            />
+
+            <div className="p-4 bg-emerald-50/60 border border-emerald-200 rounded-xl space-y-3 shadow-2xs">
+              <div className="flex items-center justify-between">
+                <div className="font-bold text-sm text-emerald-900 flex items-center gap-2">
+                  <FileSpreadsheet className="w-5 h-5 text-emerald-600" />
+                  Bảng tổng hợp đánh giá Mẫu 04 (Excel đã ký)
+                </div>
+                {scannedSummaryListUrl ? (
+                  <Badge className="bg-emerald-600 text-white text-[11px]">Đã lưu trữ file</Badge>
+                ) : (
+                  <Badge variant="outline" className="text-amber-700 border-amber-300 bg-amber-50 text-[11px]">Chưa đính kèm</Badge>
+                )}
+              </div>
+              <p className="text-xs text-emerald-800/80">
+                File Excel Mẫu 04 được xuất và tải lên hệ thống để lưu trữ lịch sử chấm điểm, xếp loại của toàn bộ cán bộ trong đơn vị.
+              </p>
+              <AttachmentUploader
+                label="Bảng tổng hợp đánh giá xếp loại viên chức (Mẫu 04)"
+                value={scannedSummaryListUrl}
+                onChange={setScannedSummaryListUrl}
+                disabled={isReadOnly}
+                sampleUrl="/sample_uploads/04_Bang_tong_hop_danh_gia_xep_loai_KhoaCNTT_2026_2027.xlsx"
+                sampleTitle="Tải file mẫu Excel Mẫu 04 hoàn chỉnh có sẵn 10 cán bộ để test nộp"
+                placeholder="https://storage.iuh.edu.vn/dossiers/2026-2027/bang_tong_hop_mau04.xlsx"
+                helpText="Hỗ trợ các định dạng file XLS, XLSX, PDF (tối đa 20MB)."
+              />
+            </div>
           </div>
 
-          {/* Chuyển sang Bước 2 */}
-          <div className="flex justify-end pt-2">
+          {/* Chuyển sang Bước 4 */}
+          <div className="flex justify-between items-center pt-2">
             <Button
               type="button"
-              onClick={async () => {
-                await handleSaveDraft();
-                handleTabChange("collective");
-              }}
-              className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-2 text-xs font-semibold shadow-sm px-4 py-2"
+              variant="outline"
+              onClick={() => handleTabChange("individual")}
+              className="text-xs font-semibold"
             >
-              <span>Lưu & Tiếp tục sang Bước 2: Đánh Giá & Thi Đua Tập Thể</span>
-              <ArrowRight className="h-4 w-4" />
+              ← Quay lại Bước 2: Rà soát nhân sự
             </Button>
+            <div className="flex items-center gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleSaveDraft}
+                disabled={saving || isReadOnly}
+                className="flex items-center gap-1.5 text-xs font-semibold"
+              >
+                <Save className="h-4 w-4" />
+                Lưu Bản Nháp Bước 3
+              </Button>
+              <Button
+                type="button"
+                onClick={handleCompleteStep3Voting}
+                disabled={saving || isReadOnly}
+                className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-2 text-xs font-semibold shadow-sm px-4 py-2"
+              >
+                <span>Hoàn thành Bước 3 → Mở khóa Bước 4: Đánh Giá Tập Thể</span>
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
         </TabsContent>
 
@@ -2625,34 +4215,148 @@ export default function UnitEvaluationProposalMasterPage() {
             </Card>
           )}
 
-          {/* Chuyển sang Bước 3 */}
+          {/* Chữ ký xác nhận của Trưởng Đơn Vị cho Hồ sơ thi đua & Báo cáo thành tích tập thể */}
+          <Card className="border-indigo-200 bg-gradient-to-br from-white to-slate-50">
+            <CardHeader className="pb-3 border-b flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <CardTitle className="text-base flex items-center gap-2 text-indigo-950">
+                  <FileSignature className="h-5 w-5 text-indigo-700" />
+                  Chữ Ký Điện Tử Của Trưởng Đơn Vị (Báo Cáo Thành Tích & Danh Hiệu)
+                </CardTitle>
+                <CardDescription>
+                  Chữ ký sẽ tự động chèn vào khối ký Trưởng đơn vị của Mẫu 04/05 Báo cáo thành tích tập thể và các biểu mẫu đánh giá.
+                </CardDescription>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  type="button"
+                  variant={unitLeaderSignature ? "outline" : "default"}
+                  onClick={() => setOpenLeaderSigModal(true)}
+                  disabled={isReadOnly}
+                  className={`h-8 text-xs font-semibold ${
+                    !unitLeaderSignature
+                      ? "bg-[#21409A] hover:bg-[#1a347d] text-white shadow-xs"
+                      : "border-indigo-300 text-indigo-700 hover:bg-indigo-50"
+                  }`}
+                >
+                  <Pen className="h-3.5 w-3.5 mr-1" />
+                  {unitLeaderSignature ? "Ký lại / Thay đổi chữ ký" : "Ký xác nhận ngay"}
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="pt-4 pb-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <Label className="text-xs font-semibold text-slate-700">Họ và tên người ký (Trưởng đơn vị):</Label>
+                    <Badge variant="outline" className="text-[10px] text-slate-600">Được in dưới chữ ký</Badge>
+                  </div>
+                  <Input
+                    value={unitLeaderName}
+                    onChange={(e) => setUnitLeaderName(e.target.value)}
+                    placeholder="VD: TS. Nguyễn Văn A"
+                    disabled={isReadOnly}
+                    className="h-8 text-xs font-medium max-w-sm bg-white"
+                  />
+                  <p className="text-[11px] text-slate-500">
+                    Mẹo: Chữ ký tay vẽ trên bảng điện tử hoặc tải ảnh chữ ký lên sẽ được áp dụng trực tiếp khi bấm "Xuất Báo Cáo Thành Tích Tập Thể (Word)".
+                  </p>
+                </div>
+
+                <div className="flex flex-col items-center justify-center p-3 border rounded-lg bg-white min-h-[100px]">
+                  {unitLeaderSignature ? (
+                    <div className="space-y-1.5 text-center">
+                      <div className="border border-slate-200 rounded p-1.5 bg-slate-50 inline-block shadow-2xs">
+                        <img
+                          src={unitLeaderSignature}
+                          alt="Chữ ký Trưởng đơn vị"
+                          className="max-h-20 max-w-[200px] object-contain mx-auto"
+                        />
+                      </div>
+                      <div className="flex items-center justify-center gap-1.5 text-xs text-emerald-700 font-semibold">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                        Đã sẵn sàng đóng dấu vào văn bản
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-center py-2 space-y-2 text-slate-400">
+                      <FileSignature className="h-8 w-8 mx-auto text-slate-300 stroke-[1.5]" />
+                      <div className="text-xs text-slate-500 font-medium">
+                        Chưa có chữ ký điện tử của Trưởng đơn vị
+                      </div>
+                      <Button
+                        size="sm"
+                        type="button"
+                        onClick={() => setOpenLeaderSigModal(true)}
+                        disabled={isReadOnly}
+                        className="h-7 text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
+                      >
+                        <Pen className="h-3 w-3 mr-1" />
+                        Bấm để ký tên
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Chuyển sang Bước 5 */}
           <div className="flex justify-between items-center pt-2">
             <Button
               type="button"
               variant="outline"
-              onClick={() => handleTabChange("individual")}
+              onClick={() => handleTabChange("voting")}
               className="text-xs font-semibold"
             >
-              ← Quay lại Bước 1: Đánh giá cá nhân
+              ← Quay lại Bước 3: Bỏ phiếu cuộc họp
             </Button>
-            <Button
-              type="button"
-              onClick={async () => {
-                await handleSaveDraft();
-                handleTabChange("proposal");
-              }}
-              className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-2 text-xs font-semibold shadow-sm px-4 py-2"
-            >
-              <span>Lưu & Tiếp tục sang Bước 3: Lập Tờ Trình & Nộp Cấp Trường</span>
-              <ArrowRight className="h-4 w-4" />
-            </Button>
+            <div className="flex items-center gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleSaveDraft}
+                disabled={saving || isReadOnly}
+                className="flex items-center gap-1.5 text-xs font-semibold"
+              >
+                <Save className="h-4 w-4" />
+                Lưu Bản Nháp Bước 4
+              </Button>
+              <Button
+                type="button"
+                onClick={handleCompleteStep4Collective}
+                disabled={saving || isReadOnly}
+                className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-2 text-xs font-semibold shadow-sm px-4 py-2"
+              >
+                <span>Hoàn thành Bước 4 → Mở khóa Bước 5: Tờ Trình & Nộp</span>
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
         </TabsContent>
 
         {/* ══════════════════════════════════════════════════════════════════
-            BƯỚC 3: LẬP TỜ TRÌNH, BIÊN BẢN THI ĐUA & NỘP HỒ SƠ CẤP TRƯỜNG
+            BƯỚC 4: LẬP TỜ TRÌNH, BIÊN BẢN THI ĐUA & NỘP HỒ SƠ CẤP TRƯỜNG
         ══════════════════════════════════════════════════════════════════ */}
         <TabsContent value="proposal" className="space-y-6 pt-4">
+          {/* Thông báo phân quyền vai trò Thư ký vs Trưởng đơn vị */}
+          {isSecretary ? (
+            <div className="p-3.5 bg-blue-50 border border-blue-200 rounded-xl flex items-center justify-between text-xs text-blue-900 shadow-2xs">
+              <div className="flex items-center gap-2">
+                <Badge className="bg-blue-600 text-white font-bold text-[10px]">Vai trò Thư ký</Badge>
+                <span>Bạn đang thao tác với vai trò <strong>Thư ký đơn vị</strong>: Bạn có quyền chuẩn bị hồ sơ, tải tài liệu mẫu, đính kèm 6 file scan và bấm <strong>Lưu Bản Nháp</strong>. Trưởng khoa / Trưởng đơn vị sẽ kiểm tra và thực hiện quyền ký nộp chính thức lên Hội đồng Trường.</span>
+              </div>
+            </div>
+          ) : (
+            <div className="p-3.5 bg-indigo-50 border border-indigo-200 rounded-xl flex items-center justify-between text-xs text-indigo-900 shadow-2xs">
+              <div className="flex items-center gap-2">
+                <Badge className="bg-[#21409A] text-white font-bold text-[10px]">Vai trò Trưởng đơn vị / Trưởng khoa</Badge>
+                <span>Vui lòng kiểm tra kỹ lưỡng 6 bản scan minh chứng và danh sách đề xuất khen thưởng trước khi bấm <strong>Ký Duyệt & Nộp Lên Hội Đồng Trường</strong>.</span>
+              </div>
+            </div>
+          )}
+
           {/* A. Xem Trước Tổng Hợp Đề Nghị Khen Thưởng */}
           <Card className="border-indigo-100 bg-linear-to-br from-indigo-50/40 via-white to-purple-50/30">
             <CardHeader className="pb-3 border-b">
@@ -2870,104 +4574,121 @@ export default function UnitEvaluationProposalMasterPage() {
                 </div>
               )}
 
-              {/* Bộ File Scan Minh Chứng */}
+              {/* BỘ HỒ SƠ THI ĐUA SỐ HÓA NỘP LÊN CẤP TRƯỜNG (CHUẨN CV 882) */}
               <div className="space-y-4">
-                {/* File 1: Tờ trình */}
-                <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
-                  <div className="flex items-center gap-2 text-slate-800 font-semibold text-sm">
-                    <span className="flex items-center justify-center h-6 w-6 rounded-full bg-blue-100 text-blue-700 text-xs font-bold">1</span>
-                    Tờ trình đề nghị thi đua khen thưởng của đơn vị (Mẫu 01 Tờ trình)
+                <div className="p-5 bg-gradient-to-r from-blue-50/80 via-indigo-50/60 to-purple-50/70 border-2 border-indigo-200 rounded-xl space-y-4 shadow-2xs">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-indigo-200/80 pb-3">
+                    <div>
+                      <h4 className="font-bold text-sm text-indigo-950 flex items-center gap-2">
+                        <FileSpreadsheet className="w-4 h-4 text-indigo-700" />
+                        Gói Hồ Sơ Thi Đua Số Hóa Đơn Vị (Theo Mục III.2 Công Văn 882/ĐHCN-TCHC)
+                      </h4>
+                      <p className="text-[11px] text-slate-600 mt-0.5">
+                        Hệ thống tự động biên soạn và điền sạch đẹp 100% dữ liệu từ cuộc họp & biểu quyết của Khoa. Không cần upload bản scan thủ công.
+                      </p>
+                    </div>
+
+                    <Button
+                      type="button"
+                      onClick={handleExportAllCv882Package}
+                      className="bg-indigo-700 hover:bg-indigo-800 text-white font-bold text-xs h-9 px-4 shadow-xs flex items-center gap-1.5 shrink-0"
+                    >
+                      <Download className="w-4 h-4 text-white" />
+                      ⚡ Tải Trọn Bộ 3 Biểu Mẫu Gửi Trường (CV 882)
+                    </Button>
                   </div>
-                  <AttachmentUploader
-                    label="Bản scan Tờ trình số 01 (có chữ ký và đóng dấu của Trưởng đơn vị) (*)"
-                    value={scannedProposalUrl}
-                    onChange={setScannedProposalUrl}
-                    disabled={isReadOnly}
-                    required
-                    placeholder="https://storage.iuh.edu.vn/dossiers/2026-2027/to_trinh_khen_thuong.pdf"
-                    helpText="Văn bản chính thức kính trình Hội đồng Thi đua - Khen thưởng Trường và Hiệu trưởng phê duyệt."
-                  />
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    {/* File 1: Tờ trình */}
+                    <div className="p-3.5 bg-white border border-blue-200 rounded-lg space-y-2 flex flex-col justify-between shadow-2xs">
+                      <div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-bold bg-blue-100 text-blue-800 px-2 py-0.5 rounded">MẪU SỐ 1</span>
+                          <span className="text-[10px] text-slate-400 font-mono">Word</span>
+                        </div>
+                        <h5 className="font-bold text-xs text-slate-900 mt-1.5 line-clamp-1">
+                          Tờ Trình Đề Nghị Khen Thưởng
+                        </h5>
+                        <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">
+                          Tự động điền số lượng LĐTT ({totalEligibleLdtt}), CSTĐCS ({cstdcsNominatedCount}) và danh hiệu Tập thể.
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={handleExportToTrinhWithData}
+                        className="w-full text-xs h-7 text-blue-700 border-blue-300 hover:bg-blue-50 font-semibold"
+                      >
+                        <Download className="w-3 h-3 mr-1" /> Tải Tờ Trình (Mẫu 1)
+                      </Button>
+                    </div>
+
+                    {/* File 2: Biên bản họp */}
+                    <div className="p-3.5 bg-white border border-indigo-200 rounded-lg space-y-2 flex flex-col justify-between shadow-2xs">
+                      <div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-bold bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded">MẪU SỐ 2</span>
+                          <span className="text-[10px] text-slate-400 font-mono">Word</span>
+                        </div>
+                        <h5 className="font-bold text-xs text-slate-900 mt-1.5 line-clamp-1">
+                          Biên Bản Họp Thi Đua Đơn Vị
+                        </h5>
+                        <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">
+                          Ghi nhận Chủ trì, Thư ký, địa điểm, thành phần dự họp và Bảng kết quả bỏ phiếu kín CSTĐCS.
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={handleExportBienBanThiDuaDonVi}
+                        className="w-full text-xs h-7 text-indigo-700 border-indigo-300 hover:bg-indigo-50 font-semibold"
+                      >
+                        <Download className="w-3 h-3 mr-1" /> Tải Biên Bản Họp (Mẫu 2)
+                      </Button>
+                    </div>
+
+                    {/* File 3: Excel Mẫu 3 */}
+                    <div className="p-3.5 bg-white border border-emerald-200 rounded-lg space-y-2 flex flex-col justify-between shadow-2xs">
+                      <div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded">MẪU SỐ 3</span>
+                          <span className="text-[10px] text-slate-400 font-mono">Excel .xlsx</span>
+                        </div>
+                        <h5 className="font-bold text-xs text-slate-900 mt-1.5 line-clamp-1">
+                          Bảng Tổng Hợp Đề Nghị Khen Thưởng
+                        </h5>
+                        <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">
+                          Bản mềm gửi qua E-Office: Tự động đánh dấu X cho từng cá nhân (LĐTT, CSTĐCS) và Tập thể.
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={handleExportMau03Excel}
+                        className="w-full text-xs h-7 text-emerald-800 border-emerald-300 hover:bg-emerald-50 font-semibold"
+                      >
+                        <Download className="w-3 h-3 mr-1 text-emerald-700" /> Tải Bảng Tổng Hợp (Mẫu 3)
+                      </Button>
+                    </div>
+                  </div>
                 </div>
 
-                {/* File 2: Bảng tổng hợp danh sách đề nghị khen thưởng (Mẫu 03) */}
-                <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
-                  <div className="flex items-center gap-2 text-slate-800 font-semibold text-sm">
-                    <span className="flex items-center justify-center h-6 w-6 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold">2</span>
-                    Bảng tổng hợp danh sách đề nghị khen thưởng của đơn vị (Mẫu 03)
+                {/* File đính kèm bổ sung (Tùy chọn nếu có tài liệu khác) */}
+                <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-slate-700">Tệp đính kèm bổ sung khác (Tùy chọn):</span>
+                    <span className="text-[11px] text-slate-400 italic">Không bắt buộc nếu đã sử dụng bộ hồ sơ số hóa ở trên</span>
                   </div>
-                  <AttachmentUploader
-                    label="Bản scan / File Bảng tổng hợp danh sách đề nghị khen thưởng (Mẫu 03) (*)"
+                  <Input
+                    type="url"
                     value={scannedSummaryListUrl}
-                    onChange={setScannedSummaryListUrl}
+                    onChange={(e) => setScannedSummaryListUrl(e.target.value)}
+                    placeholder="https://storage.iuh.edu.vn/... (Nếu có file minh chứng đính kèm thêm)"
                     disabled={isReadOnly}
-                    required
-                    placeholder="https://storage.iuh.edu.vn/dossiers/2026-2027/tong_hop_danh_sach_khen_thuong_mau03.xlsx"
-                    helpText="Bảng tổng hợp danh sách tập thể và toàn bộ cá nhân đủ điều kiện đề nghị tặng danh hiệu thi đua."
-                  />
-                </div>
-
-                {/* File 3: Biên bản họp bình xét thi đua (Mẫu 02) */}
-                <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
-                  <div className="flex items-center gap-2 text-slate-800 font-semibold text-sm">
-                    <span className="flex items-center justify-center h-6 w-6 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold">3</span>
-                    Biên bản cuộc họp bình xét thi đua của đơn vị (Mẫu 02)
-                  </div>
-                  <AttachmentUploader
-                    label="Bản scan Biên bản họp bình xét thi đua (Mẫu 02) (*)"
-                    value={scannedMinutesUrl}
-                    onChange={setScannedMinutesUrl}
-                    disabled={isReadOnly}
-                    required
-                    placeholder="https://storage.iuh.edu.vn/dossiers/2026-2027/bien_ban_binh_xet_thi_dua_mau02.pdf"
-                    helpText="Biên bản cuộc họp bình xét danh hiệu thi đua, ghi nhận đầy đủ tỷ lệ phiếu bầu."
-                  />
-                </div>
-
-                {/* File 4: Báo cáo thành tích tập thể */}
-                <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
-                  <div className="flex items-center gap-2 text-slate-800 font-semibold text-sm">
-                    <span className="flex items-center justify-center h-6 w-6 rounded-full bg-amber-100 text-amber-700 text-xs font-bold">4</span>
-                    Báo cáo thành tích tập thể ({unitTitleProposed === "TITLE_LDXS_TT" ? "Mẫu 05 - LĐXS" : "Mẫu 04 - LĐTT"})
-                  </div>
-                  <AttachmentUploader
-                    label={`Bản scan Báo cáo thành tích tập thể (${unitTitleProposed === "TITLE_LDXS_TT" ? "Mẫu 05" : "Mẫu 04"} có chữ ký xác nhận của Trưởng đơn vị)`}
-                    value={scannedCollectiveReportUrl}
-                    onChange={setScannedCollectiveReportUrl}
-                    disabled={isReadOnly}
-                    placeholder="https://storage.iuh.edu.vn/dossiers/2026-2027/bao_cao_thanh_tich_tap_the.pdf"
-                    helpText="Báo cáo thành tích của tập thể đơn vị đề xuất danh hiệu thi đua."
-                  />
-                </div>
-
-                {/* File 5: Biên bản họp đánh giá cá nhân viên chức (Mẫu 05) */}
-                <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
-                  <div className="flex items-center gap-2 text-slate-800 font-semibold text-sm">
-                    <span className="flex items-center justify-center h-6 w-6 rounded-full bg-cyan-100 text-cyan-700 text-xs font-bold">5</span>
-                    Biên bản cuộc họp đánh giá, xếp loại cá nhân viên chức, người lao động (Mẫu 05)
-                  </div>
-                  <AttachmentUploader
-                    label="Bản scan Biên bản cuộc họp đánh giá viên chức (Mẫu 05 có chữ ký Chủ trì & Thư ký)"
-                    value={scannedIndividualMinutesUrl}
-                    onChange={setScannedIndividualMinutesUrl}
-                    disabled={isReadOnly}
-                    placeholder="https://storage.iuh.edu.vn/dossiers/2026-2027/bien_ban_danh_gia_vien_chuc_mau05.pdf"
-                    helpText="Biên bản cuộc họp đóng góp ý kiến và nhận xét phân loại từng cá nhân viên chức, người lao động thuộc đơn vị."
-                  />
-                </div>
-
-                {/* File 6: Biên bản họp đánh giá xếp loại đơn vị (Mẫu 08) */}
-                <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
-                  <div className="flex items-center gap-2 text-slate-800 font-semibold text-sm">
-                    <span className="flex items-center justify-center h-6 w-6 rounded-full bg-purple-100 text-purple-700 text-xs font-bold">6</span>
-                    Biên bản cuộc họp đánh giá xếp loại chất lượng tập thể đơn vị (Mẫu 08)
-                  </div>
-                  <AttachmentUploader
-                    label="Bản scan Biên bản họp đánh giá đơn vị (Mẫu 08) có chữ ký Chủ tọa & Thư ký"
-                    value={scannedQualityMinutesUrl}
-                    onChange={setScannedQualityMinutesUrl}
-                    disabled={isReadOnly}
-                    placeholder="https://storage.iuh.edu.vn/dossiers/2026-2027/bien_ban_danh_gia_don_vi_mau08.pdf"
-                    helpText="Biên bản họp đánh giá, xếp loại chất lượng tập thể đơn vị đã ký xác nhận."
+                    className="text-xs bg-white h-8"
                   />
                 </div>
               </div>
@@ -2982,7 +4703,7 @@ export default function UnitEvaluationProposalMasterPage() {
               onClick={() => handleTabChange("collective")}
               className="text-xs font-semibold"
             >
-              ← Quay lại Bước 2: Đánh giá tập thể
+              ← Quay lại Bước 4: Đánh giá tập thể
             </Button>
             <div className="flex items-center gap-3">
               <Button
@@ -2990,20 +4711,35 @@ export default function UnitEvaluationProposalMasterPage() {
                 variant="outline"
                 onClick={handleSaveDraft}
                 disabled={saving || isReadOnly}
-                className="flex items-center gap-1.5 text-xs"
+                className="flex items-center gap-1.5 text-xs font-semibold"
               >
                 <Save className="h-4 w-4" />
                 Lưu Bản Nháp
               </Button>
-              <Button
-                type="button"
-                onClick={handleSubmit}
-                disabled={saving || isReadOnly}
-                className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-1.5 text-xs font-semibold shadow-sm px-5 py-2"
-              >
-                <Send className="h-4 w-4" />
-                Nộp Hồ Sơ Lên Hội Đồng Trường
-              </Button>
+              {isSecretary ? (
+                <Button
+                  type="button"
+                  onClick={async () => {
+                    await handleSaveDraft();
+                    toast.success("Đã lưu hồ sơ thành công! Hồ sơ đã sẵn sàng để Trưởng khoa ký duyệt và nộp cấp Trường.");
+                  }}
+                  disabled={saving || isReadOnly}
+                  className="bg-emerald-700 hover:bg-emerald-800 text-white flex items-center gap-1.5 text-xs font-semibold shadow-sm px-5 py-2"
+                >
+                  <Save className="h-4 w-4" />
+                  Lưu Hồ Sơ Chờ Trưởng Khoa Duyệt Nộp
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  onClick={handleSubmit}
+                  disabled={saving || isReadOnly}
+                  className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-1.5 text-xs font-semibold shadow-sm px-5 py-2"
+                >
+                  <Send className="h-4 w-4" />
+                  Ký Duyệt & Nộp Hồ Sơ Lên Hội Đồng Trường
+                </Button>
+              )}
             </div>
           </div>
         </TabsContent>
@@ -3039,22 +4775,41 @@ export default function UnitEvaluationProposalMasterPage() {
             variant="outline"
             onClick={handleSaveDraft}
             disabled={saving || isReadOnly}
-            className="flex items-center gap-1.5 text-xs"
+            className="flex items-center gap-1.5 text-xs font-semibold"
           >
             <Save className="h-4 w-4" />
             Lưu Toàn Bộ Bản Nháp
           </Button>
 
+          {activeTab === "preparation" && (
+            <Button
+              type="button"
+              onClick={handleCompleteStep1Prep}
+              className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-1.5 text-xs shadow-sm font-semibold px-4"
+            >
+              <span>Hoàn thành Bước 1 → Chuyển sang Bước 2: Rà Soát Nhân Sự</span>
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          )}
+
           {activeTab === "individual" && (
             <Button
               type="button"
-              onClick={async () => {
-                await handleSaveDraft();
-                handleTabChange("collective");
-              }}
-              className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-1.5 text-xs shadow-sm font-semibold"
+              onClick={handleCompleteStep2Individual}
+              className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-1.5 text-xs shadow-sm font-semibold px-4"
             >
-              <span>Tiếp tục sang Bước 2: Tập thể Đơn vị</span>
+              <span>Hoàn thành Bước 2 → Mở khóa Bước 3: Bỏ Phiếu Cuộc Họp</span>
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          )}
+
+          {activeTab === "voting" && (
+            <Button
+              type="button"
+              onClick={handleCompleteStep3Voting}
+              className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-1.5 text-xs shadow-sm font-semibold px-4"
+            >
+              <span>Hoàn thành Bước 3 → Mở khóa Bước 4: Đánh Giá Tập Thể</span>
               <ArrowRight className="h-4 w-4" />
             </Button>
           )}
@@ -3062,30 +4817,54 @@ export default function UnitEvaluationProposalMasterPage() {
           {activeTab === "collective" && (
             <Button
               type="button"
-              onClick={async () => {
-                await handleSaveDraft();
-                handleTabChange("proposal");
-              }}
-              className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-1.5 text-xs shadow-sm font-semibold"
+              onClick={handleCompleteStep4Collective}
+              className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-1.5 text-xs shadow-sm font-semibold px-4"
             >
-              <span>Tiếp tục sang Bước 3: Tờ trình & Nộp cấp Trường</span>
+              <span>Hoàn thành Bước 4 → Mở khóa Bước 5: Tờ Trình & Nộp</span>
               <ArrowRight className="h-4 w-4" />
             </Button>
           )}
 
           {activeTab === "proposal" && (
-            <Button
-              type="button"
-              onClick={handleSubmit}
-              disabled={saving || isReadOnly}
-              className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-1.5 text-xs shadow-sm font-semibold px-4"
-            >
-              <Send className="h-4 w-4" />
-              Nộp Hồ Sơ Lên Hội Đồng Trường
-            </Button>
+            isSecretary ? (
+              <Button
+                type="button"
+                onClick={async () => {
+                  await handleSaveDraft();
+                  toast.success("Đã lưu hồ sơ thành công! Hồ sơ đã sẵn sàng để Trưởng khoa ký duyệt và nộp cấp Trường.");
+                }}
+                disabled={saving || isReadOnly}
+                className="bg-emerald-700 hover:bg-emerald-800 text-white flex items-center gap-1.5 text-xs shadow-sm font-semibold px-4"
+              >
+                <Save className="h-4 w-4" />
+                Lưu Bản Nháp Chờ Trưởng Khoa Duyệt Nộp
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                onClick={handleSubmit}
+                disabled={saving || isReadOnly}
+                className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-1.5 text-xs shadow-sm font-semibold px-4"
+              >
+                <Send className="h-4 w-4" />
+                Ký Duyệt & Nộp Hồ Sơ Lên Hội Đồng Trường
+              </Button>
+            )
           )}
         </div>
       </div>
+
+      <SignatureCaptureModal
+        open={openLeaderSigModal}
+        onOpenChange={setOpenLeaderSigModal}
+        onConfirm={(signatureDataUrl) => {
+          setUnitLeaderSignature(signatureDataUrl);
+          toast.success("Đã ghi nhận chữ ký điện tử của Trưởng đơn vị!");
+        }}
+        initialSignatureUrl={unitLeaderSignature}
+        title="Ký xác nhận Báo cáo thành tích tập thể & Thi đua (Trưởng Đơn Vị)"
+        description="Vẽ hoặc tải ảnh chữ ký tay của Trưởng đơn vị để đóng dấu xác nhận vào Báo cáo thành tích tập thể (Mẫu 04/05) và các biểu mẫu đề xuất."
+      />
     </div>
   );
 }

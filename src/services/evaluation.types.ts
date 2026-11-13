@@ -141,7 +141,9 @@ export interface PartyCellReviewResponseDto {
   reviewerId: string;
   reviewerName?: string;
   politicalMoralAssessment: string;
+  dutyAssessment?: string;
   leadershipAssessment: string;
+  weaknesses?: string;
   suggestedRating: AnnualEvaluationRating;
   signatureUrl?: string;
   reviewedAt: string;
@@ -150,7 +152,9 @@ export interface PartyCellReviewResponseDto {
 export interface PartyCellReviewRequestDto {
   evaluationId: string;
   politicalMoralAssessment: string;
+  dutyAssessment?: string;
   leadershipAssessment: string;
+  weaknesses?: string;
   suggestedRating: AnnualEvaluationRating;
   signatureUrl?: string;
 }
@@ -289,6 +293,7 @@ export interface EmulationNominationDto {
   personalId?: string;
   nominationType: NominationType;
   awardTitle: string;
+  unitRating?: string;
   isRecommended: boolean;
   voteCount?: number;
   voteTotal?: number;

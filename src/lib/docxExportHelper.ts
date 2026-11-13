@@ -4,15 +4,43 @@ import Docxtemplater from "docxtemplater";
 import ImageModule from "docxtemplater-image-module-free";
 import { saveAs } from "file-saver";
 
+const TRANSPARENT_1X1_PNG =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+
 function base64ToUint8Array(base64: string): Uint8Array {
-  const cleanBase64 = base64.replace(/^data:image\/\w+;base64,/, "");
-  const binaryString = window.atob(cleanBase64);
-  const len = binaryString.length;
-  const bytes = new Uint8Array(len);
-  for (let i = 0; i < len; i++) {
-    bytes[i] = binaryString.charCodeAt(i);
+  try {
+    if (!base64 || typeof base64 !== "string") {
+      return base64ToUint8Array(TRANSPARENT_1X1_PNG);
+    }
+    const cleanBase64 = base64.replace(/^data:image\/\w+;base64,/, "").trim();
+    // Validate base64 string format (no XML tags, no special chars)
+    if (!cleanBase64 || !/^[A-Za-z0-9+/=]+$/.test(cleanBase64)) {
+      console.warn("Dữ liệu ảnh không phải base64 hợp lệ, chuyển về ảnh trong suốt");
+      const fallbackClean = TRANSPARENT_1X1_PNG.split(",")[1];
+      const binaryString = window.atob(fallbackClean);
+      const bytes = new Uint8Array(binaryString.length);
+      for (let i = 0; i < binaryString.length; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+      }
+      return bytes;
+    }
+    const binaryString = window.atob(cleanBase64);
+    const len = binaryString.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+      bytes[i] = binaryString.charCodeAt(i);
+    }
+    return bytes;
+  } catch (err) {
+    console.warn("Lỗi decode base64, sử dụng ảnh rỗng an toàn:", err);
+    const fallbackClean = TRANSPARENT_1X1_PNG.split(",")[1];
+    const binaryString = window.atob(fallbackClean);
+    const bytes = new Uint8Array(binaryString.length);
+    for (let i = 0; i < binaryString.length; i++) {
+      bytes[i] = binaryString.charCodeAt(i);
+    }
+    return bytes;
   }
-  return bytes;
 }
 
 export async function convertImageUrlToDataUrl(url: string): Promise<string> {
@@ -66,16 +94,23 @@ export async function exportDocxWithData(
       }
     }
 
+    const TRANSPARENT_1X1_PNG =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+
     const imageOpts = {
       centered: false,
       getImage: (tagValue: string) => {
-        if (!tagValue) return null;
-        if (typeof tagValue === "string" && tagValue.startsWith("data:image")) {
-          return base64ToUint8Array(tagValue);
+        if (!tagValue || typeof tagValue !== "string" || !tagValue.startsWith("data:image")) {
+          return base64ToUint8Array(TRANSPARENT_1X1_PNG);
         }
-        return tagValue;
+        return base64ToUint8Array(tagValue);
       },
-      getSize: () => [150, 60],
+      getSize: (_img: unknown, tagValue: string) => {
+        if (!tagValue || tagValue === TRANSPARENT_1X1_PNG) {
+          return [1, 1];
+        }
+        return [160, 65];
+      },
     };
 
     const imageModule = new ImageModule(imageOpts);
