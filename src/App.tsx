@@ -56,6 +56,7 @@ const CouncilAppraisalDashboardPage  = lazy(() => import("@/pages/CouncilApprais
 const CouncilDecisionIssuancePage    = lazy(() => import("@/pages/CouncilDecisionIssuancePage"));
 const AuditLogsPage                  = lazy(() => import("@/pages/AuditLogsPage"));
 const VotingRoomPage                 = lazy(() => import("@/pages/VotingRoomPage"));
+const UnitVotingPage                 = lazy(() => import("@/pages/UnitVotingPage"));
 const AdvancedAwardsPage             = lazy(() => import("@/pages/AdvancedAwardsPage"));
 
 // ─── Fallback spinner shown while a lazy chunk loads ─────────────────────────
@@ -157,8 +158,10 @@ function App() {
               <Route path="/evaluation/my-eligibility" element={<MyEligibilityPage />} />
               <Route path="/evaluation/my-dossier" element={<PersonalEvaluationDossierPage />} />
               <Route path="/evaluation/cv-supplement" element={<CvSupplementPage />} />
+              <Route path="/evaluation/unit-voting" element={<UnitVotingPage />} />
 
               {/* Unit level evaluation pages */}
+              <Route path="/unit/voting-room" element={<UnitVotingPage />} />
               <Route
                 path="/unit/proxy-evaluation"
                 element={

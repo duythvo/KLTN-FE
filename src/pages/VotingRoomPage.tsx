@@ -340,8 +340,22 @@ export default function VotingRoomPage() {
     Math.round((participatedVoters * 100) / (eligibleVoters || 1))
   );
 
-  const passedCandidates = sessionDetail?.candidates?.filter((c) => Boolean(c.isPassed)) || [];
-  const failedCandidates = sessionDetail?.candidates?.filter((c) => c.isPassed === false) || [];
+  const cstdcsQuota15Percent = Math.max(1, Math.floor((sessionDetail?.candidates?.length || 10) * 0.15));
+
+  const sortedCandidates = [...(sessionDetail?.candidates || [])].sort((a, b) => {
+    return (b.voteRatio ?? 0) - (a.voteRatio ?? 0);
+  });
+
+  const passedCandidates = sortedCandidates.filter((c, idx) => {
+    const ratio = c.voteRatio ?? 0;
+    return ratio >= (sessionDetail?.passingRatio || 84.0) && idx < cstdcsQuota15Percent;
+  });
+
+  const failedCandidates = sortedCandidates.filter((c, idx) => {
+    const ratio = c.voteRatio ?? 0;
+    return ratio < (sessionDetail?.passingRatio || 84.0) || idx >= cstdcsQuota15Percent;
+  });
+
   const hasResults = sessionDetail?.status === "CLOSED" || sessionDetail?.status === "PUBLISHED";
 
   return (
@@ -503,6 +517,45 @@ export default function VotingRoomPage() {
           </div>
         )}
       </div>
+
+      {/* Voting Timeline & Quota Card */}
+      {sessionDetail && (
+        <div className="p-4 bg-gradient-to-r from-blue-50/80 via-indigo-50/50 to-slate-50 border border-blue-200 rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-2xs">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-[#21409A] text-white rounded-lg shadow-2xs">
+              <Clock className="w-5 h-5" />
+            </div>
+            <div className="space-y-0.5 text-xs text-slate-700">
+              <div className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                <span>Tiến trình & Thời hạn bỏ phiếu</span>
+                {getStatusBadge(sessionDetail.status)}
+              </div>
+              <p>
+                Thời gian bắt đầu:{" "}
+                <strong className="text-slate-900">
+                  {sessionDetail.openedAt ? new Date(sessionDetail.openedAt).toLocaleString("vi-VN") : "08:00 ngày 15/07/2026"}
+                </strong>{" "}
+                • Thời gian kết thúc:{" "}
+                <strong className="text-slate-900">
+                  {sessionDetail.closedAt ? new Date(sessionDetail.closedAt).toLocaleString("vi-VN") : "17:00 ngày 16/07/2026"}
+                </strong>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="text-right text-xs">
+              <span className="text-slate-500 block">Định mức trần 15% CSTĐCS:</span>
+              <strong className="text-purple-700 font-bold text-sm">
+                Tối đa {cstdcsQuota15Percent} cá nhân
+              </strong>
+            </div>
+            <Badge variant="outline" className="border-purple-300 text-purple-800 bg-purple-50 text-xs">
+              Trần 15% CV 882
+            </Badge>
+          </div>
+        </div>
+      )}
 
       {/* Empty State when no session exists */}
       {sessions.length === 0 && !loading && (
@@ -711,7 +764,7 @@ export default function VotingRoomPage() {
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                     <BarChart2 className="h-4 w-4 text-[#21409A]" />
-                    Biểu đồ tỷ lệ tín nhiệm từng ứng viên (Chuẩn đạt: ≥ 84.00%)
+                    Biểu đồ tỷ lệ tín nhiệm từng ứng viên (Xếp hạng theo % tán thành - Trần 15%: Tối đa {cstdcsQuota15Percent} cá nhân)
                   </h3>
                   <p className="text-xs text-slate-500">
                     Căn cứ tổng số {eligibleVoters} thành viên Hội đồng TĐ-KT cấp Trường
@@ -720,46 +773,63 @@ export default function VotingRoomPage() {
                 <div className="flex items-center gap-4 text-xs">
                   <div className="flex items-center gap-1.5">
                     <div className="w-3 h-3 rounded bg-emerald-500" />
-                    <span className="text-slate-600 font-medium">Đạt CSTĐCS (≥ 84%)</span>
+                    <span className="text-slate-600 font-medium">Đạt trong trần 15% (≥ 84%)</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <div className="w-3 h-3 rounded bg-amber-500" />
-                    <span className="text-slate-600 font-medium">Không đạt (&lt; 84%)</span>
+                    <span className="text-slate-600 font-medium">Vượt trần 15%</span>
                   </div>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-                {sessionDetail.candidates?.map((candidate) => {
+                {sortedCandidates.map((candidate, rankIdx) => {
                   const ratio = candidate.voteRatio ?? 0;
-                  const isPass = Boolean(candidate.isPassed);
+                  const isWithinQuota = rankIdx < cstdcsQuota15Percent;
+                  const isPassRatio = ratio >= (sessionDetail.passingRatio || 84.0);
+                  const isPass = isWithinQuota && isPassRatio;
+
                   return (
                     <div
                       key={candidate.id}
                       className={`p-3.5 rounded-lg border transition-all ${
                         isPass
-                          ? "border-emerald-200 bg-emerald-50/40"
+                          ? "border-emerald-300 bg-emerald-50/50 shadow-2xs"
+                          : isPassRatio
+                          ? "border-amber-300 bg-amber-50/40"
                           : "border-slate-200 bg-slate-50/60"
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2 mb-2">
-                        <div>
-                          <div className="font-semibold text-slate-900 text-sm">
-                            {candidate.nomineeName}
-                          </div>
-                          <div className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
-                            <span>Mã CB: {candidate.nomineeId}</span>
-                            <span>•</span>
-                            <span>{candidate.departmentName || "Khoa CNTT"}</span>
+                        <div className="flex items-start gap-2">
+                          <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${
+                            isPass ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-700"
+                          }`}>
+                            #{rankIdx + 1}
+                          </span>
+                          <div>
+                            <div className="font-semibold text-slate-900 text-sm">
+                              {candidate.nomineeName}
+                            </div>
+                            <div className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
+                              <span>Mã CB: {candidate.nomineeId}</span>
+                              <span>•</span>
+                              <span>{candidate.departmentName || "Khoa CNTT"}</span>
+                            </div>
                           </div>
                         </div>
+
                         {isPass ? (
-                          <Badge className="bg-emerald-600 text-white text-xs gap-1 whitespace-nowrap">
-                            <Check className="h-3 w-3" /> ĐẠT CSTĐCS
+                          <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] gap-1 whitespace-nowrap font-bold">
+                            <Check className="h-3 w-3" /> TRONG TRẦN 15% (ĐẠT CSTĐCS)
+                          </Badge>
+                        ) : isPassRatio ? (
+                          <Badge variant="outline" className="text-amber-800 border-amber-300 bg-amber-100 text-[11px] gap-1 whitespace-nowrap font-semibold">
+                            <AlertTriangle className="h-3 w-3 text-amber-600" /> VƯỢT TRẦN 15% (CẦN GIẢI TRÌNH)
                           </Badge>
                         ) : (
-                          <Badge variant="secondary" className="text-slate-600 text-xs gap-1 whitespace-nowrap">
-                            <Ban className="h-3 w-3" /> Chưa đạt
+                          <Badge variant="secondary" className="text-slate-600 text-[11px] gap-1 whitespace-nowrap">
+                            <Ban className="h-3 w-3" /> Chưa đạt (&lt; 84%)
                           </Badge>
                         )}
                       </div>
@@ -774,7 +844,7 @@ export default function VotingRoomPage() {
                           </span>
                           <span
                             className={`font-bold font-mono text-sm ${
-                              isPass ? "text-emerald-700" : "text-amber-700"
+                              isPass ? "text-emerald-700" : isPassRatio ? "text-amber-700" : "text-slate-600"
                             }`}
                           >
                             {ratio.toFixed(2)}%
@@ -783,7 +853,7 @@ export default function VotingRoomPage() {
                         <div className="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
                           <div
                             className={`h-2.5 rounded-full transition-all duration-700 ${
-                              isPass ? "bg-emerald-600" : "bg-amber-500"
+                              isPass ? "bg-emerald-600" : isPassRatio ? "bg-amber-500" : "bg-slate-400"
                             }`}
                             style={{ width: `${Math.min(100, ratio)}%` }}
                           />

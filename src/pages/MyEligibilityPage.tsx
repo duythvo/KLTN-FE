@@ -12,7 +12,6 @@ import {
 import { evaluationApi } from "@/features/evaluation/api";
 import type { PeriodResponseDto, PersonalEligibilitySummaryDto, MonthlyRatingGrade } from "@/services/evaluation.types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -87,8 +86,7 @@ function formatDiscipline(discipline?: string) {
 }
 
 export default function MyEligibilityPage() {
-  const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
-  const [selectedPeriodId, setSelectedPeriodId] = useState<string>("");
+  const [activePeriod, setActivePeriod] = useState<PeriodResponseDto | null>(null);
   const [summary, setSummary] = useState<PersonalEligibilitySummaryDto | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -96,10 +94,11 @@ export default function MyEligibilityPage() {
     evaluationApi
       .getPeriods()
       .then((data) => {
-        setPeriods(data);
-        const active = data.find((p) => p.status === "OPEN") || data[0];
+        // Chỉ lấy đợt đang mở (OPEN)
+        const active = (data || []).find((p) => p.status === "OPEN") || null;
+        setActivePeriod(active);
         if (active) {
-          setSelectedPeriodId(active.id);
+          checkEligibility(active.id);
         }
       })
       .catch((err) => toast.error(err.message || "Không thể tải đợt đánh giá"));
@@ -119,12 +118,6 @@ export default function MyEligibilityPage() {
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    if (selectedPeriodId) {
-      checkEligibility(selectedPeriodId);
-    }
-  }, [selectedPeriodId]);
 
   const renderTitleBadge = (title?: string) => {
     switch (title) {
@@ -180,12 +173,11 @@ export default function MyEligibilityPage() {
   const isQuotaOk =
     !snapshot?.isFacultyMember || (snapshot.teachingQuotaMet && snapshot.nckhQuotaMet);
 
-  // Criteria checks for CSTĐCS
+  // Criteria checks for CSTĐCS - BẮT BUỘC Hoàn thành xuất sắc nhiệm vụ
   const hasInnovation = Boolean(
     summary?.cstdcsResult?.metrics?.hasApprovedInnovation ?? snapshot?.hasApprovedInnovation
   );
-  const isCstdcsAnnualOrInnovationOk =
-    snapshot?.annualRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU" || hasInnovation;
+  const isCstdcsAnnualOk = snapshot?.annualRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU";
   const isCstdcsMonthOk = countA >= 11;
 
   return (
@@ -200,27 +192,25 @@ export default function MyEligibilityPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="w-56">
-            <Select value={selectedPeriodId} onValueChange={setSelectedPeriodId}>
-              <SelectTrigger>
-                <SelectValue placeholder="Chọn năm học" />
-              </SelectTrigger>
-              <SelectContent>
-                {periods.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    Năm học {p.academicYear}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          {activePeriod ? (
+            <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-xs shadow-2xs">
+              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="text-slate-600">Đợt đang mở:</span>
+              <strong className="text-[#21409A] font-bold">Năm học {activePeriod.academicYear}</strong>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+              <AlertCircle className="h-3.5 w-3.5 text-amber-600" />
+              <span>Chưa có đợt đánh giá nào đang mở</span>
+            </div>
+          )}
           <Button
-            onClick={() => checkEligibility(selectedPeriodId)}
-            disabled={loading || !selectedPeriodId}
-            className="bg-[#21409A] hover:bg-[#1a337a] text-white flex items-center gap-1.5 shadow-xs"
+            onClick={() => activePeriod && checkEligibility(activePeriod.id)}
+            disabled={loading || !activePeriod}
+            className="bg-[#21409A] hover:bg-[#1a337a] text-white flex items-center gap-1.5 shadow-xs text-xs h-8"
           >
-            <RotateCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-            Kiểm tra điều kiện
+            <RotateCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            Kiểm tra lại
           </Button>
         </div>
       </div>
@@ -431,13 +421,13 @@ export default function MyEligibilityPage() {
 
                 {/* 2. Tiêu chuẩn thành tích / Xếp loại năm */}
                 <div className="flex items-start gap-2">
-                  {isCstdcsAnnualOrInnovationOk ? (
+                  {isCstdcsAnnualOk ? (
                     <CheckCircle2 className="h-4 w-4 text-emerald-600 mt-0.5 shrink-0" />
                   ) : (
                     <XCircle className="h-4 w-4 text-red-500 mt-0.5 shrink-0" />
                   )}
                   <span className="text-slate-700">
-                    Thành tích / Xếp loại năm: <strong>{hasInnovation ? "Có sáng kiến được công nhận đạt" : formatAnnualRating(snapshot?.annualRating)}</strong> (yêu cầu có Sáng kiến đạt hoặc Hoàn thành xuất sắc nhiệm vụ)
+                    Xếp loại năm: <strong>{formatAnnualRating(snapshot?.annualRating)}</strong> (bắt buộc phải tự xếp loại hoặc đạt <strong>Hoàn thành xuất sắc nhiệm vụ</strong>)
                   </span>
                 </div>
 

@@ -31,7 +31,25 @@ export interface PeriodResponseDto {
   unitDeadline: string;
   endDate: string;
   status: PeriodStatus;
+  activeStage?: string;
   createdAt: string;
+}
+
+export interface EndStageEarlyRequestDto {
+  stage?: string;
+  action?: "END_STAGE" | "REOPEN_STAGE" | "FAST_FORWARD";
+  targetStage?: string;
+  note?: string;
+}
+
+export interface UpdatePeriodRequestDto {
+  name?: string;
+  startDate?: string;
+  personalDeadline?: string;
+  unitDeadline?: string;
+  endDate?: string;
+  status?: PeriodStatus;
+  activeStage?: string;
 }
 
 export interface CreatePeriodRequest {
@@ -123,7 +141,9 @@ export interface PartyCellReviewResponseDto {
   reviewerId: string;
   reviewerName?: string;
   politicalMoralAssessment: string;
+  dutyAssessment?: string;
   leadershipAssessment: string;
+  weaknesses?: string;
   suggestedRating: AnnualEvaluationRating;
   signatureUrl?: string;
   reviewedAt: string;
@@ -132,7 +152,9 @@ export interface PartyCellReviewResponseDto {
 export interface PartyCellReviewRequestDto {
   evaluationId: string;
   politicalMoralAssessment: string;
+  dutyAssessment?: string;
   leadershipAssessment: string;
+  weaknesses?: string;
   suggestedRating: AnnualEvaluationRating;
   signatureUrl?: string;
 }
@@ -271,6 +293,7 @@ export interface EmulationNominationDto {
   personalId?: string;
   nominationType: NominationType;
   awardTitle: string;
+  unitRating?: string;
   isRecommended: boolean;
   voteCount?: number;
   voteTotal?: number;

@@ -1,4 +1,7 @@
 import { useState, useEffect } from "react";
+import { Building2 } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { isAdmin } from "@/lib/roleUtils";
 import {
   Users,
   Eye,
@@ -7,7 +10,10 @@ import {
   AlertTriangle,
   Clock,
   Search,
+  Download,
+  Award,
 } from "lucide-react";
+import { exportDocxWithData } from "@/lib/docxExportHelper";
 import { evaluationApi } from "@/features/evaluation/api";
 import { departmentApi } from "@/features/departments/api";
 import { userApi } from "@/features/users/api";
@@ -36,6 +42,7 @@ import {
 import { toast } from "sonner";
 
 export default function UnitStaffEvaluationsPage() {
+  const { user } = useAuth();
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>("");
   const [departments, setDepartments] = useState<DepartmentResponse[]>([]);
@@ -120,6 +127,60 @@ export default function UnitStaffEvaluationsPage() {
       toast.error(msg);
     } finally {
       setProcessingReturn(false);
+    }
+  };
+
+  const handleExportCstdcsDocx = async (item: PersonalEvaluationResponseDto) => {
+    try {
+      let reportData: any = {};
+      if (item.cstdcsReportJson) {
+        try {
+          reportData =
+            typeof item.cstdcsReportJson === "string"
+              ? JSON.parse(item.cstdcsReportJson)
+              : item.cstdcsReportJson;
+        } catch {
+          reportData = {};
+        }
+      }
+
+      const now = new Date(item.submittedAt || Date.now());
+      const signDay = String(now.getDate()).padStart(2, "0");
+      const signMonth = String(now.getMonth() + 1).padStart(2, "0");
+      const signYear = String(now.getFullYear());
+
+      const dataToMerge: Record<string, unknown> = {
+        fullName: (item.fullName || "Cán bộ").toUpperCase(),
+        departmentName: item.departmentName || "Khoa Công nghệ Thông tin",
+        position: item.isManager ? "Trưởng đơn vị / Cán bộ quản lý" : "Giảng viên",
+        birthDate: "...",
+        gender: "Nam/Nữ",
+        ethnicity: "Kinh",
+        homeTown: "...",
+        residence: "...",
+        educationLevel: "Đại học",
+        degree: "Tiến sĩ",
+        initiativeName:
+          reportData.initiativeName ||
+          "Sáng kiến đổi mới phương pháp giảng dạy và ứng dụng công nghệ thông tin",
+        decisionNumber: reportData.decisionNumber || "Số ... /QĐ-ĐHCN",
+        initiativeSummary:
+          reportData.initiativeSummary ||
+          "Sáng kiến đã được áp dụng hiệu quả vào công tác đào tạo và nghiên cứu khoa học của Khoa và Nhà trường.",
+        signDay,
+        signMonth,
+        signYear,
+        signatureImage: item.signatureUrl || "",
+      };
+
+      await exportDocxWithData(
+        "/templates/6 Bao cao thanh tich danh hieu CSTD Co So_template.docx",
+        dataToMerge,
+        `06_Bao_cao_CSTDCS_${item.personalId || "can_bo"}.docx`
+      );
+      toast.success("Đã xuất Báo cáo CSTĐCS (Mẫu 06) thành công!");
+    } catch (err: any) {
+      toast.error("Không thể xuất file CSTĐCS: " + (err?.message || err));
     }
   };
 
@@ -240,18 +301,25 @@ export default function UnitStaffEvaluationsPage() {
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             <Label className="text-sm font-medium">Đơn vị:</Label>
-            <Select value={selectedDeptId} onValueChange={setSelectedDeptId}>
-              <SelectTrigger className="w-[200px]">
-                <SelectValue placeholder="Chọn đơn vị..." />
-              </SelectTrigger>
-              <SelectContent>
-                {departments.map((d) => (
-                  <SelectItem key={d.id} value={d.id}>
-                    {d.departmentName}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {isAdmin(user) ? (
+              <Select value={selectedDeptId} onValueChange={setSelectedDeptId}>
+                <SelectTrigger className="w-[220px]">
+                  <SelectValue placeholder="Chọn đơn vị..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {departments.map((d) => (
+                    <SelectItem key={d.id} value={d.id}>
+                      {d.departmentName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <Badge variant="outline" className="px-3 py-1.5 text-sm font-semibold bg-primary/5 text-primary border-primary/20 flex items-center gap-1.5">
+                <Building2 className="w-3.5 h-3.5" />
+                {departments.find((d) => d.id === selectedDeptId)?.departmentName || user?.departmentName || "Đơn vị của bạn"}
+              </Badge>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -410,9 +478,22 @@ export default function UnitStaffEvaluationsPage() {
             id: "actions",
             header: "Thao tác",
             align: "right",
-            width: "170px",
+            width: "240px",
             cell: (item) => (
-              <div className="flex items-center justify-end gap-2">
+              <div className="flex items-center justify-end gap-1.5">
+                {item.registeredTitles?.includes("TITLE_CSTDCS") && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 text-xs text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 flex items-center gap-1 font-semibold"
+                    onClick={() => handleExportCstdcsDocx(item)}
+                    title="Tải Mẫu 06 Báo cáo CSTĐCS"
+                  >
+                    <Download className="h-3 w-3 text-amber-600" />
+                    Mẫu 06
+                  </Button>
+                )}
+
                 <Button
                   variant="outline"
                   size="sm"
@@ -638,6 +719,68 @@ export default function UnitStaffEvaluationsPage() {
                   </div>
                 </div>
               </div>
+
+              {/* PHẦN III: BÁO CÁO THÀNH TÍCH CSTĐCS (NẾU CÓ ĐĂNG KÝ CSTĐCS) */}
+              {viewingEval.registeredTitles?.includes("TITLE_CSTDCS") && (
+                <div className="border border-amber-300 rounded-lg p-4 space-y-3 bg-amber-50/50">
+                  <div className="flex items-center justify-between border-b border-amber-200 pb-2">
+                    <h4 className="font-bold text-amber-950 uppercase text-xs flex items-center gap-1.5">
+                      <Award className="w-4 h-4 text-amber-600" />
+                      III. Báo cáo thành tích Chiến sĩ thi đua cơ sở (Mẫu 06)
+                    </h4>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleExportCstdcsDocx(viewingEval)}
+                      className="h-7 text-xs bg-white text-amber-900 border-amber-300 hover:bg-amber-100 flex items-center gap-1 font-semibold"
+                    >
+                      <Download className="w-3.5 h-3.5 text-amber-600" />
+                      Tải Báo cáo Mẫu 06 (Word)
+                    </Button>
+                  </div>
+                  {(() => {
+                    let parsed: any = {};
+                    if (viewingEval.cstdcsReportJson) {
+                      try {
+                        parsed =
+                          typeof viewingEval.cstdcsReportJson === "string"
+                            ? JSON.parse(viewingEval.cstdcsReportJson)
+                            : viewingEval.cstdcsReportJson;
+                      } catch {
+                        parsed = {};
+                      }
+                    }
+                    return (
+                      <div className="space-y-2 text-xs bg-white p-3 rounded border border-amber-200 text-slate-800">
+                        <div>
+                          <strong className="text-slate-600 block">Tên sáng kiến / Đề tài NCKH:</strong>
+                          <p className="font-medium text-slate-900">{parsed.initiativeName || "—"}</p>
+                        </div>
+                        <div>
+                          <strong className="text-slate-600 block">Số quyết định / Giấy công nhận:</strong>
+                          <p className="font-mono text-blue-700">{parsed.decisionNumber || "—"}</p>
+                        </div>
+                        <div>
+                          <strong className="text-slate-600 block">Tóm tắt hiệu quả áp dụng:</strong>
+                          <p className="text-slate-700 leading-relaxed">{parsed.initiativeSummary || "—"}</p>
+                        </div>
+                        {parsed.duties && (
+                          <div>
+                            <strong className="text-slate-600 block">Nhiệm vụ được giao:</strong>
+                            <p className="text-slate-700">{parsed.duties}</p>
+                          </div>
+                        )}
+                        {parsed.results && (
+                          <div>
+                            <strong className="text-slate-600 block">Kết quả công tác cá nhân:</strong>
+                            <p className="text-slate-700">{parsed.results}</p>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
             </div>
 
             <DialogFooter className="border-t pt-3 flex justify-between items-center">

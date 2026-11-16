@@ -209,3 +209,124 @@ export function exportMau03TongHopKhenThuongExcel(
   XLSX.writeFile(wb, finalName);
 }
 
+/**
+ * Sinh Buffer dữ liệu file Excel Mẫu 03 phục vụ đóng gói ZIP
+ */
+export function generateMau03TongHopKhenThuongExcelBuffer(
+  departmentName: string,
+  academicYear: string,
+  nominations: EmulationNominationExportItem[],
+  unitTitleProposed?: string
+): Uint8Array {
+  const wb = XLSX.utils.book_new();
+
+  const data: (string | number)[][] = [
+    ["ĐƠN VỊ: " + departmentName.toUpperCase()],
+    ["TỔNG HỢP DANH SÁCH ĐỀ NGHỊ KHEN THƯỞNG NĂM HỌC " + academicYear],
+    [""],
+    [
+      "STT",
+      "Mã nhân sự",
+      "Họ và tên",
+      "Phái",
+      "Danh hiệu thi đua cá nhân",
+      "",
+      "Hình thức khen thưởng",
+      "",
+      "",
+      "",
+      "",
+      "Ghi chú",
+    ],
+    [
+      "",
+      "",
+      "",
+      "",
+      "LĐTT",
+      "CSTĐCS",
+      "Bằng khen Bộ",
+      "CSTĐ cấp Bộ",
+      "Bằng khen TTCP",
+      "CSTĐ toàn quốc",
+      "Huân chương",
+      "",
+    ],
+    ["A", "DANH HIỆU THI ĐUA TẬP THỂ"],
+    [
+      "1",
+      "",
+      departmentName,
+      "",
+      unitTitleProposed?.includes("LDTT") || unitTitleProposed?.toLowerCase().includes("tiên tiến") ? "x" : "",
+      unitTitleProposed?.includes("LDXS") || unitTitleProposed?.toLowerCase().includes("xuất sắc") ? "x (Lao động xuất sắc)" : "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      unitTitleProposed || "",
+    ],
+    ["B", "DANH HIỆU THI ĐUA CÁ NHÂN"],
+  ];
+
+  nominations.forEach((nom, index) => {
+    const isLdtt =
+      nom.awardTitle?.includes("LDTT") ||
+      nom.awardTitle?.includes("LĐTT") ||
+      nom.unitRating === "HOAN_THANH_TOT_NHIEM_VU" ||
+      nom.unitRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU";
+    const isCstdcs =
+      (nom.awardTitle?.includes("CSTD") || nom.awardTitle?.includes("CSTĐCS")) &&
+      (nom.votePercentage ?? 100) >= 70;
+
+    data.push([
+      index + 1,
+      nom.personalId || "",
+      nom.userFullName || nom.fullName || "",
+      "",
+      isLdtt ? "x" : "",
+      isCstdcs ? "x" : "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      nom.note || "",
+    ]);
+  });
+
+  data.push([""]);
+  data.push([
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    `TP. Hồ Chí Minh, ngày ${new Date().getDate()} tháng ${new Date().getMonth() + 1} năm ${new Date().getFullYear()}`,
+  ]);
+  data.push(["", "", "", "", "", "", "TRƯỞNG ĐƠN VỊ"]);
+  data.push(["", "", "", "", "", "", "(Ký và đóng dấu)"]);
+
+  const ws = XLSX.utils.aoa_to_sheet(data);
+
+  ws["!cols"] = [
+    { wch: 6 },
+    { wch: 14 },
+    { wch: 25 },
+    { wch: 8 },
+    { wch: 10 },
+    { wch: 12 },
+    { wch: 22 },
+    { wch: 20 },
+    { wch: 20 },
+    { wch: 22 },
+    { wch: 15 },
+    { wch: 25 },
+  ];
+
+  XLSX.utils.book_append_sheet(wb, ws, "Mẫu 3");
+  return XLSX.write(wb, { bookType: "xlsx", type: "array" });
+}
+

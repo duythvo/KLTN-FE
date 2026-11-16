@@ -713,6 +713,13 @@ export function Sidebar({
           show: isStaffUser || isSuperUser,
           isMatch: (p: string) => p === "/evaluation/my-eligibility",
         },
+        {
+          label: "Bỏ phiếu bình xét tại Đơn vị",
+          to: "/evaluation/unit-voting",
+          icon: Vote,
+          show: isStaffUser || isSuperUser,
+          isMatch: (p: string) => p === "/evaluation/unit-voting",
+        },
       ].filter((i) => i.show),
     },
     {
@@ -728,6 +735,12 @@ export function Sidebar({
               to: "/unit/staff-evaluations",
               icon: Users,
               isMatch: (p: string) => p === "/unit/staff-evaluations" || p === "/unit/dossier" || p === "/unit/dossiers",
+            },
+            {
+              label: "Phòng bỏ phiếu cuộc họp đơn vị",
+              to: "/unit/voting-room",
+              icon: Vote,
+              isMatch: (p: string) => p === "/unit/voting-room",
             },
             {
               label: "Đánh giá & Bình xét đơn vị",
