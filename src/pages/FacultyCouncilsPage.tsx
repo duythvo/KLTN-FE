@@ -5,9 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CouncilList } from "@/features/councils/components/CouncilList";
 import { PageHeader } from "@/components/common/PageHeader";
+import { useAuth } from "@/context/AuthContext";
+import { canCreateCouncil } from "@/lib/roleUtils";
 
 export default function FacultyCouncilsPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const canCreate = canCreateCouncil(user, "KHOA");
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState("list");
 
@@ -15,7 +19,7 @@ export default function FacultyCouncilsPage() {
   const tabParam = searchParams.get("tab");
 
   useEffect(() => {
-    if (actionParam === "create") {
+    if (actionParam === "create" && canCreate) {
       navigate("/councils/create?level=KHOA", { replace: true });
     }
     if (tabParam === "results") {
@@ -23,7 +27,7 @@ export default function FacultyCouncilsPage() {
     } else {
       setActiveTab("list");
     }
-  }, [actionParam, tabParam, navigate]);
+  }, [actionParam, tabParam, navigate, canCreate]);
 
   const handleTabChange = (val: string) => {
     setActiveTab(val);
@@ -42,7 +46,7 @@ export default function FacultyCouncilsPage() {
           { label: "Danh sách Hội đồng Khoa" },
         ]}
         title="Danh sách Hội đồng Khoa"
-        actions={
+        actions={canCreate ? (
           <Button
             onClick={() => navigate("/councils/create?level=KHOA")}
             className="bg-[#21409A] hover:bg-[#1b347d] text-white shadow-xs text-xs gap-1.5 shrink-0 cursor-pointer"
@@ -50,7 +54,7 @@ export default function FacultyCouncilsPage() {
             <Plus className="h-4 w-4" />
             Thành lập hội đồng Khoa
           </Button>
-        }
+        ) : undefined}
       />
 
       {/* ── Tabs Navigation ── */}
@@ -70,7 +74,7 @@ export default function FacultyCouncilsPage() {
           <CouncilList
             level="KHOA"
             onCouncilClick={(id) => navigate(`/councils/${id}`)}
-            onCreateClick={() => navigate("/councils/create?level=KHOA")}
+            onCreateClick={canCreate ? () => navigate("/councils/create?level=KHOA") : undefined}
           />
         </TabsContent>
 

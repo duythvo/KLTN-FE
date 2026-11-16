@@ -36,7 +36,7 @@ export function SchoolVoteDialog({ councilId, innovationId, name, onClose }: {
       <dl className="grid grid-cols-3 gap-3 text-center text-sm">
         {[['Đồng ý', data.yes], ['Không đồng ý', data.no], ['Chưa bỏ phiếu', data.pending]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd className="mt-1 text-2xl font-semibold">{value}</dd></div>)}
       </dl>
-      <p className="text-sm text-slate-600">{data.eligibleCount} thành viên hợp lệ · Cần {data.requiredYes} phiếu đồng ý để vượt 50%.</p>
+      <p className="text-sm text-slate-600">{data.eligibleCount} thành viên hợp lệ · Đạt khi có từ {data.requiredYes} phiếu đồng ý (trên 50%); công bố tự động khi tới giai đoạn Công bố.</p>
       {data.canVote ? <form className="space-y-4" onSubmit={event => { event.preventDefault(); if (approved !== null && (approved || reason.trim()) && !vote.isPending) vote.mutate(); }}>
         <fieldset disabled={vote.isPending}><legend className="mb-2 text-sm font-medium">Phiếu của bạn</legend><div className="flex gap-5">
           <label className="flex items-center gap-2"><input type="radio" name="school-vote" checked={approved === true} onChange={() => setApproved(true)} />Đồng ý</label>

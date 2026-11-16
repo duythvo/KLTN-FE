@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/context/AuthContext";
-import { isAdmin, isUniversityAdmin } from "@/lib/roleUtils";
+import { canCreateCouncil, isAdmin } from "@/lib/roleUtils";
 import { useInnovationRounds, useInnovationRoundDetail } from "@/features/innovationRounds/hooks/useInnovationRounds";
 import { useUsers } from "@/features/users/hooks/useUsers";
 import { useAllDepartments } from "@/features/departments/hooks/useDepartments";
@@ -44,8 +44,11 @@ export default function CreateCouncilPage() {
 
   // Read initial level from URL query param if present
   const initialLevelParam = searchParams.get("level")?.toUpperCase();
+  // Only the levels this user may create (mirrors the backend role checks).
+  const allowedLevels = (["KHOA", "TRUONG"] as const).filter(l => canCreateCouncil(user, l));
+  const requestedLevel: ReviewCouncilLevel = initialLevelParam === "TRUONG" ? "TRUONG" : "KHOA";
   const initialLevel: ReviewCouncilLevel =
-    initialLevelParam === "TRUONG" ? "TRUONG" : "KHOA";
+    allowedLevels.includes(requestedLevel) ? requestedLevel : allowedLevels[0] ?? requestedLevel;
 
   const [level, setLevel] = useState<ReviewCouncilLevel>(initialLevel);
   const [selectedRoundId, setSelectedRoundId] = useState<string>(
@@ -91,7 +94,6 @@ export default function CreateCouncilPage() {
       !selectedDepartmentId &&
       level === "KHOA" &&
       !isAdmin(user) &&
-      !isUniversityAdmin(user) &&
       user?.departmentName &&
       departmentsList.length > 0
     ) {
@@ -429,9 +431,9 @@ export default function CreateCouncilPage() {
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="council-level">Cấp hội đồng</Label>
-                <Select value={level} onValueChange={value => setLevel(value as ReviewCouncilLevel)} disabled={isPending}>
+                <Select value={level} onValueChange={value => setLevel(value as ReviewCouncilLevel)} disabled={isPending || allowedLevels.length < 2}>
                   <SelectTrigger id="council-level"><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="KHOA">Khoa</SelectItem><SelectItem value="TRUONG">Trường</SelectItem></SelectContent>
+                  <SelectContent>{allowedLevels.map(l => <SelectItem key={l} value={l}>{l === "KHOA" ? "Khoa" : "Trường"}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
@@ -443,7 +445,7 @@ export default function CreateCouncilPage() {
                 <Label htmlFor="council-department">Khoa / Đơn vị *</Label>
                 <SearchableSelect id="council-department" value={selectedDepartmentId} onChange={setSelectedDepartmentId}
                   options={departmentOptions} placeholder="Chọn đơn vị" isLoading={isLoadingDepts}
-                  disabled={isPending || (!isAdmin(user) && !isUniversityAdmin(user))} />
+                  disabled={isPending || !isAdmin(user)} />
               </div>}
               <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="council-name">Tên hội đồng *</Label>

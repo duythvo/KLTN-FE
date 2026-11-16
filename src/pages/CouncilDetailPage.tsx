@@ -49,7 +49,7 @@ useRemoveCouncilMember,
 } from "@/features/councils/hooks/useCouncils";
 import { useInnovationOperationWindow } from "@/features/innovationRounds/hooks/useInnovationOperationWindow";
 import { useUsers } from "@/features/users/hooks/useUsers";
-import { canManageCouncils } from "@/lib/roleUtils";
+import { canManageCouncil } from "@/lib/roleUtils";
 import type { CouncilInnovationResponse,CouncilMemberResponse } from "@/services/council.types";
 import { useMutation,useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
@@ -79,15 +79,13 @@ export default function CouncilDetailPage() {
   const { id = "" } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const canManage = canManageCouncils(user);
   const [confirmAction, confirmDialog] = useConfirmDialog();
   const cache = useQueryClient();
   const resultAction = useMutation({
-    mutationFn: ({ innovationId, publish, approved }: { innovationId: string; publish: boolean; approved: boolean }) => publish
-      ? councilApi.publishInnovation(id, innovationId)
-      : councilApi.makeDecision(id, innovationId, { decision: approved ? "APPROVED" : "REJECTED" }),
-    onSuccess: (_, action) => {
-      toast.success(action.publish ? COUNCIL_MESSAGES.published : COUNCIL_MESSAGES.resultSaved);
+    mutationFn: ({ innovationId, approved }: { innovationId: string; approved: boolean }) =>
+      councilApi.makeDecision(id, innovationId, { decision: approved ? "APPROVED" : "REJECTED" }),
+    onSuccess: () => {
+      toast.success(COUNCIL_MESSAGES.resultSaved);
       cache.invalidateQueries();
     },
     onError: () => toast.error(COUNCIL_MESSAGES.resultFailed),
@@ -97,6 +95,7 @@ export default function CouncilDetailPage() {
 
   // Council queries
   const { data: council, isLoading, isError, refetch: refetchCouncil } = useCouncil(id);
+  const canManage = canManageCouncil(user, council);
   const {data:roundDetail}=useInnovationRoundDetail(council?.roundId);
   const passingScore=roundDetail?.innovationDecisionResponse?.passingScore ?? 80;
   const members: CouncilMemberResponse[] = useMemo(() => council?.members ?? [], [council?.members]);
@@ -835,7 +834,7 @@ export default function CouncilDetailPage() {
                         <TableCell className="text-right pr-4">
                           <div className="flex flex-wrap justify-end gap-2">
                           {canManage && council.reviewCouncilLevel === "KHOA" && isCompleted && ["PENDING_KHOA_REVIEW", "PENDING_TRUONG_REVIEW"].includes(item.status) && <Button size="sm" disabled={resultAction.isPending || !(item.scoreCount ?? 0)}
-                            onClick={() => resultAction.mutate({ innovationId: targetInnId, publish: false, approved: isPassed })}>Xác nhận kết quả</Button>}
+                            onClick={() => resultAction.mutate({ innovationId: targetInnId, approved: isPassed })}>Xác nhận kết quả</Button>}
 
                           {item.isScore && <Button
                             size="sm"

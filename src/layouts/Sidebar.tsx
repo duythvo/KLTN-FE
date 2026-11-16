@@ -3,6 +3,7 @@ import iuhLogo from "@/assets/1. Logo chính thức/Logo chính thức.png";
 import iuhLogoMini from "@/assets/2. Logo rút gọn/Logo rút gọn.png";
 import { useAuth } from "@/context/AuthContext";
 import {
+canCreateCouncil,
 canCreateInnovation,
 canScore,
 getRoleLabel,
@@ -392,6 +393,9 @@ export function Sidebar({
   const isSuperUser = isAdmin(user) || user?.roles?.some(r => r.name === "ADMIN" || r.name === "QUAN_TRI_VIEN_HE_THONG");
   const isFacultyAdminUser = isDeptAdmin(user) || isDeptHead(user) || isSuperUser;
   const isUniversityAdminUser = isUniversityAdmin(user) || isSuperUser;
+  const isSchoolCouncilChair = user?.roles?.some(r => r.name === "CHU_TICH_HD_TRUONG") ?? false;
+  const canCreateFacultyCouncil = canCreateCouncil(user, "KHOA");
+  const canCreateSchoolCouncil = canCreateCouncil(user, "TRUONG");
   const isEvaluationCouncilUser = canScore(user) || isCouncilMember(user) || isSuperUser;
   // Bất kỳ người dùng hệ thống nào cũng có thể được phân công làm thành viên hội đồng sáng kiến
   const membership = useMyCouncils({ size: 1, enabled: !!user });
@@ -570,13 +574,13 @@ export function Sidebar({
               isMatch: (p: string, s: string) =>
                 p === "/faculty/councils" && (!s || (!s.includes("action=create") && !s.includes("tab=results"))),
             },
-            {
+            ...(canCreateFacultyCouncil ? [{
               label: "Thành lập hội đồng",
               to: "/faculty/councils?action=create",
               icon: PlusCircle,
               isMatch: (p: string, s: string) =>
                 p === "/faculty/councils" && s.includes("action=create"),
-            },
+            }] : []),
             {
               label: "Kết quả hội đồng",
               to: "/faculty/councils?tab=results",
@@ -648,7 +652,7 @@ export function Sidebar({
         {
           label: "Hội đồng Trường",
           icon: Landmark,
-          show: isUniversityAdminUser,
+          show: isUniversityAdminUser || isSchoolCouncilChair,
           children: [
             {
               label: "Danh sách hội đồng",
@@ -657,13 +661,13 @@ export function Sidebar({
               isMatch: (p: string, s: string) =>
                 p === "/university/councils" && (!s || (!s.includes("action=create") && !s.includes("tab=results"))),
             },
-            {
+            ...(canCreateSchoolCouncil ? [{
               label: "Thành lập hội đồng",
               to: "/university/councils?action=create",
               icon: PlusCircle,
               isMatch: (p: string, s: string) =>
                 p === "/university/councils" && s.includes("action=create"),
-            },
+            }] : []),
             {
               label: "Kết quả hội đồng",
               to: "/university/councils?tab=results",

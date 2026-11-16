@@ -29,6 +29,7 @@ try {
     const body = async () => { const c = []; for await (const x of req) c.push(x); return JSON.parse(Buffer.concat(c).toString("utf8") || "{}"); };
     const json = (o) => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify({ code: 1000, result: o })); };
     if (p === "/api/innovations/check-active-round") return json({ id: "r1", name: "Đợt sáng kiến 2026" });
+    if (p === "/api/innovations/accepting-rounds") return json([{ id: "r1", name: "Đợt sáng kiến 2026" }]);
     if (p === "/api/form-templates" && url.searchParams.get("innovationRoundId") === "r1") return json(roundTemplates);
     if (templates[p.split("/").pop()] && p.startsWith("/api/form-templates/")) return json(templates[p.split("/").pop()]);
     if (p === "/api/innovations" && req.method === "POST") { calls.created.push(await body()); return json({ id: "i1", status: "DRAFT" }); }

@@ -100,6 +100,38 @@ export const canManageCouncils = (user: UserResponse | null | undefined) =>
     "ADMIN"
   ) || isAdmin(user);
 
+/** Global council managers on the backend (manage any council). */
+const isGlobalCouncilManager = (user: UserResponse | null | undefined) =>
+  hasRole(user, ROLES.QUAN_TRI_VIEN_HE_THONG, ROLES.QUAN_TRI_VIEN_QLKH_HTQT, "ADMIN");
+
+/**
+ * Who may create a council of the given level (mirrors POST /api/councils/department|university).
+ * Khoa: system admin, or faculty head/admin (own department only). Trường: system admin, QLKH, school council chair.
+ */
+export const canCreateCouncil = (user: UserResponse | null | undefined, level: "KHOA" | "TRUONG") =>
+  level === "KHOA"
+    ? hasRole(user, ROLES.QUAN_TRI_VIEN_HE_THONG, "ADMIN", ROLES.TRUONG_KHOA, ROLES.QUAN_TRI_VIEN_KHOA)
+    : hasRole(user, ROLES.QUAN_TRI_VIEN_HE_THONG, "ADMIN", ROLES.QUAN_TRI_VIEN_QLKH_HTQT, ROLES.CHU_TICH_HD_TRUONG);
+
+/** Can create a council of at least one level. */
+export const canCreateAnyCouncil = (user: UserResponse | null | undefined) =>
+  canCreateCouncil(user, "KHOA") || canCreateCouncil(user, "TRUONG");
+
+/**
+ * Who may manage (members, assignments, completion) a specific council — mirrors the backend's assertCanManage.
+ * Khoa: global managers, or faculty head/admin of the same department. Trường: global managers or the school council chair.
+ */
+export const canManageCouncil = (
+  user: UserResponse | null | undefined,
+  council: { reviewCouncilLevel?: string | null; departmentName?: string | null } | null | undefined
+) => {
+  if (!user || !council) return false;
+  if (isGlobalCouncilManager(user)) return true;
+  if (council.reviewCouncilLevel === "TRUONG") return hasRole(user, ROLES.CHU_TICH_HD_TRUONG);
+  return hasRole(user, ROLES.TRUONG_KHOA, ROLES.QUAN_TRI_VIEN_KHOA)
+    && !!user.departmentName && user.departmentName === council.departmentName;
+};
+
 /** Can create/submit innovations */
 export const canCreateInnovation = (user: UserResponse | null | undefined) =>
   hasRole(

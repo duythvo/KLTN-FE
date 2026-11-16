@@ -8,6 +8,8 @@ export const COMMON_UI_MESSAGES = {
   roundDraftRestored: "Khôi phục bản nháp thành công",
   roundDraftCleared: "Xóa bản nháp thành công",
   roundEditLocked: "Không thể sửa đợt sáng kiến đã kích hoạt",
+  roundExtended: "Gia hạn đợt sáng kiến thành công",
+  roundExtendFailed: "Không thể gia hạn đợt sáng kiến",
   roundSavedAndActivated: "Lưu và kích hoạt đợt sáng kiến thành công",
   roundSaved: "Lưu đợt sáng kiến thành công",
   roundCreatedAndActivated: "Tạo và kích hoạt đợt sáng kiến thành công",

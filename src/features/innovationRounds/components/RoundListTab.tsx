@@ -30,6 +30,7 @@ import { useOptionalAuth } from "@/context/AuthContext";
 import { canManageRounds } from "@/lib/roleUtils";
 import { getErrorMessage } from "@/lib/utils";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
+import { ExtendRoundDialog } from "./ExtendRoundDialog";
 import type {
 InnovationRoundResponse,
 InnovationRoundStatus,
@@ -102,6 +103,7 @@ export function RoundListTab({
 
   // Deletion modal state
   const [roundToDelete, setRoundToDelete] = useState<InnovationRoundResponse | null>(null);
+  const [roundToExtend, setRoundToExtend] = useState<string>();
 
   const {
     rounds,
@@ -265,15 +267,15 @@ export function RoundListTab({
                 title={
                   round.innovationRoundStatus === "DRAFT"
                     ? "Chỉnh sửa thông tin đợt (Bản nháp)"
-                    : "Chỉ đợt sáng kiến ở trạng thái Bản nháp mới được phép chỉnh sửa"
+                    : round.innovationRoundStatus === "ACTIVE"
+                      ? "Gia hạn đợt sáng kiến"
+                      : "Đợt đã kết thúc, không thể chỉnh sửa"
                 }
-                disabled={round.innovationRoundStatus !== "DRAFT"}
+                disabled={round.innovationRoundStatus !== "DRAFT" && round.innovationRoundStatus !== "ACTIVE"}
                 onClick={() => {
-                  if (round.innovationRoundStatus === "DRAFT") {
-                    onEditRound(round);
-                  } else {
-                    toast.error(COMMON_UI_MESSAGES.roundEditLocked);
-                  }
+                  if (round.innovationRoundStatus === "DRAFT") onEditRound(round);
+                  else if (round.innovationRoundStatus === "ACTIVE") setRoundToExtend(round.id);
+                  else toast.error(COMMON_UI_MESSAGES.roundEditLocked);
                 }}
               />
             )}
@@ -421,6 +423,7 @@ export function RoundListTab({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <ExtendRoundDialog roundId={roundToExtend} open={!!roundToExtend} onOpenChange={open => { if (!open) setRoundToExtend(undefined); }} />
     </div>
   );
 }

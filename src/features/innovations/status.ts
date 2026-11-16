@@ -7,7 +7,7 @@ export const INNOVATION_STATUS_CONFIG = {
   KHOA_APPROVED: { label: "Khoa đã duyệt", className: "bg-teal-100 text-teal-800" },
   KHOA_REJECTED: { label: "Khoa từ chối", className: "bg-red-100 text-red-800" },
   PENDING_TRUONG_REVIEW: { label: "Chờ trường duyệt", className: "bg-amber-100 text-amber-900" },
-  TRUONG_APPROVED: { label: "Trường đã duyệt", className: "bg-emerald-100 text-emerald-800" },
+  TRUONG_APPROVED: { label: "Trường đạt – chờ công bố", className: "bg-teal-100 text-teal-800" },
   TRUONG_REJECTED: { label: "Trường từ chối", className: "bg-red-100 text-red-800" },
   FINAL_APPROVED: { label: "Đã công nhận", className: "bg-emerald-100 text-emerald-800" },
 } satisfies Record<InnovationStatus, { label: string; className: string }>;

@@ -5,8 +5,8 @@ import { createServer } from "vite";
 const states = [
   ["DRAFT", "Bản nháp"], ["SUBMITTED", "Đã nộp"],
   ["PENDING_KHOA_REVIEW", "Chờ khoa duyệt"], ["KHOA_APPROVED", "Khoa đã duyệt"], ["KHOA_REJECTED", "Khoa từ chối"],
-  ["PENDING_TRUONG_REVIEW", "Chờ trường duyệt"], ["TRUONG_APPROVED", "Trường đã duyệt"],
-  ["TRUONG_REJECTED", "Trường từ chối"], ["FINAL_APPROVED", "Đã công bố"],
+  ["PENDING_TRUONG_REVIEW", "Chờ trường duyệt"], ["TRUONG_APPROVED", "Trường đạt – chờ công bố"],
+  ["TRUONG_REJECTED", "Trường từ chối"], ["FINAL_APPROVED", "Đã công nhận"],
 ];
 const rows = states.map(([status], index) => ({
   id: `idea-${index}`, innovationName: `Innovation ${status}`, status, isScore: true,
@@ -35,7 +35,7 @@ try {
       const keyword = url.searchParams.get("keyword") || "";
       const content = rows.filter(row => (!status || row.status === status) && row.innovationName.includes(keyword));
       result = { content, totalElements: content.length, totalPages: content.length ? 1 : 0, hasNext: false };
-    } else if (url.pathname.endsWith("/departments/all")) result = [];
+    } else if (url.pathname.endsWith("/departments/all") || url.pathname.endsWith("/innovations/review-progress")) result = [];
     await route.fulfill({ json: { code: 1000, result } });
   });
 
@@ -48,13 +48,21 @@ try {
       await badge.waitFor();
       colors.push(await badge.evaluate(el => getComputedStyle(el).backgroundColor));
     }
-    assert.equal(new Set(colors).size, states.length, `${path}: each status needs a distinct background`);
+    // UI_RULES: colour follows the status family (pending = amber, rejected = red, done = emerald);
+    // the label carries the exact status, so labels must be distinct and every badge coloured.
+    assert.equal(new Set(states.map(([, label]) => label)).size, states.length, `${path}: each status needs a distinct label`);
+    assert.ok(colors.every(color => color && color !== "rgba(0, 0, 0, 0)"), `${path}: every status badge needs a background`);
+    const family = Object.fromEntries(states.map(([status], i) => [status, colors[i]]));
+    assert.equal(family.KHOA_REJECTED, family.TRUONG_REJECTED, `${path}: rejections share the rejected colour`);
+    assert.notEqual(family.FINAL_APPROVED, family.TRUONG_APPROVED, `${path}: recognized differs from awaiting publication`);
 
     for (const [status, label] of states) {
-      const trigger = page.getByRole("combobox").filter({ hasText: /Tất cả trạng thái|Bản nháp|Đã nộp|Chờ khoa duyệt|Khoa đã duyệt|Khoa từ chối|Chờ trường duyệt|Trường đã duyệt|Trường từ chối|Đã công bố/ }).first();
+      const trigger = page.getByRole("combobox").filter({ hasText: /Tất cả trạng thái|Bản nháp|Đã nộp|Chờ khoa duyệt|Khoa đã duyệt|Khoa từ chối|Chờ trường duyệt|Trường đạt – chờ công bố|Trường từ chối|Đã công nhận|Hồ sơ đã nộp có chấm điểm|Chờ xử lý tại Khoa|Chờ phiếu Trường|Khoa từ chối|Trường từ chối/ }).first();
       await trigger.click();
-      assert.equal(await page.getByRole("option").count(), states.length + 1, `${path}: incomplete filter`);
-      await page.getByRole("option", { name: label, exact: true }).click();
+      // the faculty/admin lists also offer the dashboard's processing-step filters next to the statuses
+      const options = await page.getByRole("option").allTextContents();
+      for (const [, name] of states) assert.ok(options.includes(name), `${path}: filter is missing "${name}"`);
+      await page.getByRole("option", { name: label, exact: true }).first().click();
       await page.waitForFunction(expected => {
         const rows = document.querySelectorAll("tbody tr");
         return rows.length === 1 && rows[0].textContent.includes(`Innovation ${expected}`);

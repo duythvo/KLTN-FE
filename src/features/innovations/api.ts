@@ -23,8 +23,6 @@ export const innovationApi = {
   getSchoolPending: (params: { page?: number; size?: number; departmentId?: string; roundId?: string; keyword?: string }) =>
     apiClient.get<ApiInnovationPageResponse>("/api/innovations/school-pending", { params }),
 
-  schoolDecision: (id: string, body: { approved: boolean; reason?: string }) =>
-    apiClient.post<ApiInnovationResponse>(`/api/innovations/${id}/school-decision`, body),
 
   /** GET /api/innovations — paginated, filtered list (my innovations) */
   getMyInnovations: (params?: {
@@ -82,6 +80,10 @@ export const innovationApi = {
   /** GET /api/innovations/check-active-round */
   checkActiveRound: () =>
     apiClient.get<ApiResponse<InnovationRoundResponse>>("/api/innovations/check-active-round"),
+
+  /** GET /api/innovations/accepting-rounds — every round currently accepting submissions */
+  acceptingRounds: () =>
+    apiClient.get<ApiResponse<InnovationRoundResponse[]>>("/api/innovations/accepting-rounds"),
 
   /** GET /api/documents/innovation/{id} — the Mẫu 1 / Mẫu 2 files of an innovation */
   documents: (id: string) =>

@@ -5,12 +5,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CouncilList } from "@/features/councils/components/CouncilList";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/context/AuthContext";
-import { canManageCouncils } from "@/lib/roleUtils";
+import { canCreateAnyCouncil } from "@/lib/roleUtils";
 
 export default function CouncilsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const canCreate = canManageCouncils(user);
+  const canCreate = canCreateAnyCouncil(user);
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 pb-16">

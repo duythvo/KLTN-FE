@@ -71,6 +71,13 @@ function PageSpinner() {
 
 // ─── App ─────────────────────────────────────────────────────────────────────
 
+
+// Route role lists mirroring the backend permissions.
+const ROUND_ADMINS = ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "QUAN_TRI_VIEN_QLKH_HTQT"];
+const FACULTY_ADMINS = ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "TRUONG_KHOA", "QUAN_TRI_VIEN_KHOA"];
+const SCHOOL_COUNCIL_ADMINS = ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "QUAN_TRI_VIEN_QLKH_HTQT", "CHU_TICH_HD_TRUONG"];
+const COUNCIL_CREATORS = ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "QUAN_TRI_VIEN_QLKH_HTQT", "TRUONG_KHOA", "QUAN_TRI_VIEN_KHOA", "CHU_TICH_HD_TRUONG"];
+
 function App() {
   return (
     <BrowserRouter>
@@ -106,8 +113,8 @@ function App() {
               <Route path="/council/evaluations" element={<CouncilEvaluationsPage />} />
 
               {/* Faculty Admin Specific */}
-              <Route path="/faculty/innovations" element={<FacultyInnovationsPage />} />
-              <Route path="/faculty/councils" element={<FacultyCouncilsPage />} />
+              <Route path="/faculty/innovations" element={<RoleRoute allowedRoles={FACULTY_ADMINS}><FacultyInnovationsPage /></RoleRoute>} />
+              <Route path="/faculty/councils" element={<RoleRoute allowedRoles={FACULTY_ADMINS}><FacultyCouncilsPage /></RoleRoute>} />
 
               {/* University Admin Specific */}
               <Route
@@ -118,7 +125,7 @@ function App() {
                   </RoleRoute>
                 }
               />
-              <Route path="/university/councils" element={<UniversityCouncilsPage />} />
+              <Route path="/university/councils" element={<RoleRoute allowedRoles={SCHOOL_COUNCIL_ADMINS}><UniversityCouncilsPage /></RoleRoute>} />
 
               {/* Evaluation & Emulation (EES Phase 1, 2, 3, 4, 5) */}
               <Route
@@ -242,23 +249,23 @@ function App() {
 
               {/* Councils (General / Legacy) */}
               <Route path="/councils" element={<CouncilsPage />} />
-              <Route path="/councils/create" element={<CreateCouncilPage />} />
+              <Route path="/councils/create" element={<RoleRoute allowedRoles={COUNCIL_CREATORS}><CreateCouncilPage /></RoleRoute>} />
               <Route path="/councils/:id" element={<CouncilDetailPage />} />
 
               {/* Innovation Rounds & Templates */}
-              <Route path="/innovation-rounds" element={<InnovationRoundsPage />} />
+              <Route path="/innovation-rounds" element={<RoleRoute allowedRoles={ROUND_ADMINS}><InnovationRoundsPage /></RoleRoute>} />
               <Route path="/innovation-rounds/scoring-rules" element={<RoleRoute allowedRoles={["QUAN_TRI_VIEN_HE_THONG", "QUAN_TRI_VIEN_QLKH_HTQT"]}><ScoringRuleSetsPage /></RoleRoute>} />
-              <Route path="/innovation-rounds/:subpage" element={<InnovationRoundsPage />} />
+              <Route path="/innovation-rounds/:subpage" element={<RoleRoute allowedRoles={ROUND_ADMINS}><InnovationRoundsPage /></RoleRoute>} />
               <Route path="/templates" element={<Navigate to="/innovation-rounds?tab=templates" replace />} />
-              <Route path="/templates/:id/visual-editor" element={<TemplateFieldEditor />} />
-              <Route path="/templates/new" element={<TemplateDocxEditorPage />} />
-              <Route path="/templates/:id/test-form" element={<TemplateTestFormPage />} />
-              <Route path="/templates/:id/form" element={<TemplateTestFormPage />} />
+              <Route path="/templates/:id/visual-editor" element={<RoleRoute allowedRoles={ROUND_ADMINS}><TemplateFieldEditor /></RoleRoute>} />
+              <Route path="/templates/new" element={<RoleRoute allowedRoles={ROUND_ADMINS}><TemplateDocxEditorPage /></RoleRoute>} />
+              <Route path="/templates/:id/test-form" element={<RoleRoute allowedRoles={ROUND_ADMINS}><TemplateTestFormPage /></RoleRoute>} />
+              <Route path="/templates/:id/form" element={<RoleRoute allowedRoles={ROUND_ADMINS}><TemplateTestFormPage /></RoleRoute>} />
               {/* Biểu mẫu Word v3 (SuperDoc editor, content controls) */}
-              <Route path="/templates-v3" element={<TemplateV3WorkspacePage />} />
-              <Route path="/templates-v3/new" element={<TemplateDocxEditorPage />} />
-              <Route path="/templates-v3/:id" element={<TemplateDocxEditorPage />} />
-              <Route path="/templates-v3/:id/fill" element={<TemplateTestFormPage />} />
+              <Route path="/templates-v3" element={<RoleRoute allowedRoles={ROUND_ADMINS}><TemplateV3WorkspacePage /></RoleRoute>} />
+              <Route path="/templates-v3/new" element={<RoleRoute allowedRoles={ROUND_ADMINS}><TemplateDocxEditorPage /></RoleRoute>} />
+              <Route path="/templates-v3/:id" element={<RoleRoute allowedRoles={ROUND_ADMINS}><TemplateDocxEditorPage /></RoleRoute>} />
+              <Route path="/templates-v3/:id/fill" element={<RoleRoute allowedRoles={ROUND_ADMINS}><TemplateTestFormPage /></RoleRoute>} />
               <Route path="/documents/generate" element={<Navigate to="/innovation-rounds?tab=templates" replace />} />
 
               {/* Users & System Admin */}

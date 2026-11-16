@@ -5,9 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CouncilList } from "@/features/councils/components/CouncilList";
 import { PageHeader } from "@/components/common/PageHeader";
+import { useAuth } from "@/context/AuthContext";
+import { canCreateCouncil } from "@/lib/roleUtils";
 
 export default function UniversityCouncilsPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const canCreate = canCreateCouncil(user, "TRUONG");
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState("list");
 
@@ -15,7 +19,7 @@ export default function UniversityCouncilsPage() {
   const tabParam = searchParams.get("tab");
 
   useEffect(() => {
-    if (actionParam === "create") {
+    if (actionParam === "create" && canCreate) {
       navigate("/councils/create?level=TRUONG", { replace: true });
     }
     if (tabParam === "results") {
@@ -23,7 +27,7 @@ export default function UniversityCouncilsPage() {
     } else {
       setActiveTab("list");
     }
-  }, [actionParam, tabParam, navigate]);
+  }, [actionParam, tabParam, navigate, canCreate]);
 
   const handleTabChange = (val: string) => {
     setActiveTab(val);
@@ -42,7 +46,7 @@ export default function UniversityCouncilsPage() {
           { label: "Hội đồng Thẩm định Cấp Trường" },
         ]}
         title="Hội đồng Thẩm định Cấp Trường"
-        actions={
+        actions={canCreate ? (
           <Button
             onClick={() => navigate("/councils/create?level=TRUONG")}
             className="bg-[#21409A] hover:bg-[#1b347d] text-white shadow-xs text-xs gap-1.5 shrink-0 cursor-pointer"
@@ -50,7 +54,7 @@ export default function UniversityCouncilsPage() {
             <Plus className="h-4 w-4" />
             Thành lập hội đồng Trường
           </Button>
-        }
+        ) : undefined}
       />
 
       {/* ── Tabs Navigation ── */}
@@ -70,7 +74,7 @@ export default function UniversityCouncilsPage() {
           <CouncilList
             level="TRUONG"
             onCouncilClick={(id) => navigate(`/councils/${id}`)}
-            onCreateClick={() => navigate("/councils/create?level=TRUONG")}
+            onCreateClick={canCreate ? () => navigate("/councils/create?level=TRUONG") : undefined}
           />
         </TabsContent>
 

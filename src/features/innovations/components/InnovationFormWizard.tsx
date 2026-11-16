@@ -4,6 +4,8 @@ import type { InnovationCoInnovationRequest } from "@/services/innovation.types"
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useOptionalAuth } from "@/context/AuthContext";
 import { formTemplateApi } from "@/features/formTemplates/api";
 import { MarkerTemplateForm } from "@/features/formTemplates/components/MarkerTemplateForm";
@@ -33,21 +35,27 @@ interface Setup {
   contexts: Partial<Record<FormType, SourceContext>>;
 }
 
-/** The round's Mẫu 1 / Mẫu 2 (v3, configured); with an innovation: its name and the values its files were made from. */
-async function loadSetup(innovationId?: string): Promise<Setup> {
+/** The round's Mẫu 1 / Mẫu 2 (v3, configured, activated); with an innovation: its name and the values its files were made from. */
+async function loadSetup(innovationId?: string, roundId?: string): Promise<Setup> {
   const innovation = innovationId ? (await innovationApi.getById(innovationId)).data.result : null;
-  const round = innovation ? innovation.innovationRoundResponse : (await innovationApi.checkActiveRound()).data.result;
-  if (!round?.id) throw new Error("Hiện không có đợt sáng kiến nào đang nhận hồ sơ.");
+  const round = innovation
+    ? innovation.innovationRoundResponse
+    : (await innovationApi.acceptingRounds()).data.result.find((r) => r.id === roundId);
+  if (!round?.id) throw new Error(NO_ROUND);
   const list = (await formTemplateApi.getByRound(round.id)).data.result;
   const templates = {} as Record<FormType, FormTemplateDetailResponse>;
   const missing: string[] = [];
+  const inactive: string[] = [];
   for (const f of FORMS) {
     const candidates = list.filter((t) => t.engineVersion === "v3" && (t.templateType ?? "").toUpperCase() === f.type && t.fieldCount > 0);
-    const pick = candidates.find((t) => t.status === "ACTIVE") ?? candidates[0];
+    // only activated templates can generate documents (the server refuses drafts)
+    const pick = candidates.find((t) => t.status === "ACTIVE");
     if (pick) templates[f.type] = (await formTemplateApi.getById(pick.id)).data.result;
+    else if (candidates.length) inactive.push(f.label);
     else missing.push(f.label);
   }
   if (missing.length) throw new Error(`Đợt "${round.name}" chưa có biểu mẫu ${missing.join(", ")} được cấu hình. Vui lòng liên hệ quản trị viên.`);
+  if (inactive.length) throw new Error(`Biểu mẫu ${inactive.join(", ")} của đợt "${round.name}" chưa được kích hoạt. Vui lòng liên hệ quản trị viên.`);
   const saved: Setup["saved"] = {};
   const contexts: Setup["contexts"] = {};
   if (innovationId) {
@@ -69,10 +77,38 @@ async function loadSetup(innovationId?: string): Promise<Setup> {
  * "Nộp hồ sơ" creates the innovation, generates both files and submits it. With `innovationId` the same steps edit a
  * draft or submitted innovation; the server refuses once the round leaves its submission phase.
  */
+const NO_ROUND = "Hiện không có đợt sáng kiến nào đang nhận hồ sơ.";
+const blocked = (message: string) =>
+  <p role="alert" data-wizard-blocked className="m-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">{message}</p>;
+
 export function InnovationFormWizard({ innovationId }: { innovationId?: string }) {
-  const setup = useQuery({ queryKey: ["innovation-form-setup", innovationId ?? "new"], queryFn: () => loadSetup(innovationId), retry: false, gcTime: 0 });
+  // a new innovation goes to a round accepting submissions; with several open the author picks one
+  const rounds = useQuery({ queryKey: ["accepting-rounds"], queryFn: async () => (await innovationApi.acceptingRounds()).data.result ?? [],
+    enabled: !innovationId, retry: false, gcTime: 0 });
+  const [picked, setPicked] = useState<string>();
+  const roundId = innovationId ? undefined : picked ?? (rounds.data?.length === 1 ? rounds.data[0].id : undefined);
+  const setup = useQuery({ queryKey: ["innovation-form-setup", innovationId ?? "new", roundId], queryFn: () => loadSetup(innovationId, roundId),
+    enabled: !!innovationId || !!roundId, retry: false, gcTime: 0 });
+
+  if (!innovationId) {
+    if (rounds.isPending) return <p role="status" className="p-6 text-sm text-slate-600">Đang tải đợt sáng kiến…</p>;
+    if (rounds.isError) return blocked(getErrorMessage(rounds.error, COMMON_UI_MESSAGES.formTemplateOpenFailed));
+    if (!rounds.data.length) return blocked(NO_ROUND);
+    if (rounds.data.length > 1 && !picked) return (
+      <main className="w-full min-w-0 space-y-5 p-4">
+        <PageHeader title="Đăng ký sáng kiến mới" breadcrumbs={[{ label: "Đăng ký sáng kiến mới" }]} />
+        <section className="max-w-xl space-y-2 rounded-xl border border-slate-200 bg-white p-4">
+          <Label htmlFor="wizard-round">Đợt sáng kiến *</Label>
+          <Select onValueChange={setPicked}>
+            <SelectTrigger id="wizard-round"><SelectValue placeholder="Chọn đợt" /></SelectTrigger>
+            <SelectContent>{rounds.data.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent>
+          </Select>
+        </section>
+      </main>
+    );
+  }
   if (setup.isPending) return <p role="status" className="p-6 text-sm text-slate-600">Đang tải biểu mẫu của đợt…</p>;
-  if (setup.isError) return <p role="alert" data-wizard-blocked className="m-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">{getErrorMessage(setup.error, COMMON_UI_MESSAGES.formTemplateOpenFailed)}</p>;
+  if (setup.isError) return blocked(getErrorMessage(setup.error, COMMON_UI_MESSAGES.formTemplateOpenFailed));
   return <Wizard setup={setup.data} innovationId={innovationId} />;
 }
 

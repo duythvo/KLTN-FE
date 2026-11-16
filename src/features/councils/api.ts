@@ -105,8 +105,6 @@ export const councilApi = {
       body
     ),
 
-  publishInnovation: (councilId: string, innovationId: string) =>
-    apiClient.post<ApiCouncilDecisionResponse>(`/api/councils/${councilId}/innovations/${innovationId}/publish`),
 
   /** GET /api/councils/{councilId}/results */
   getResults: (councilId: string) =>
