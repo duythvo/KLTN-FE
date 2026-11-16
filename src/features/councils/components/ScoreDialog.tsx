@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { councilApi } from "../api";
 import { councilKeys } from "../hooks/useCouncils";
-import { readScoreContent } from "../scoring";
+import { CRITERION_NOTE_MAX, EVALUATION_FIELDS, EVALUATION_MAX, RATING_LABELS, readScoreContent, scoreRating, type EvaluationKey } from "../scoring";
 import type { CouncilCriterionScore, CouncilScoreRequest, CouncilScoringContext } from "@/services/council.types";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 
@@ -67,7 +67,12 @@ function ScoreForm({ context, councilId, innovationId, onOpenChange, onSuccess }
   });
   const [levels, setLevels] = useState<Record<string,string>>(() => Object.fromEntries((saved.criteriaScores ?? []).filter(c => c.selectedLevelId).map(c => [c.id,c.selectedLevelId!])));
   const threshold = context.passingScore ?? 80;
-  const [comment, setComment] = useState(saved.comment ?? "");
+  const [evaluation, setEvaluation] = useState<Record<EvaluationKey, string>>({
+    strengths: saved.strengths ?? "", weaknesses: saved.weaknesses ?? "", recommendations: saved.recommendations ?? "",
+  });
+  const [notes, setNotes] = useState<Record<string, string>>(() =>
+    Object.fromEntries((saved.criteriaScores ?? []).filter(c => c.note).map(c => [c.id, c.note!])));
+  const evaluated = EVALUATION_FIELDS.every(f => evaluation[f.key].trim() !== "");
   const [hasViolation, setHasViolation] = useState(saved.hasViolation ?? false);
   const [violation, setViolation] = useState(saved.violation ?? "");
   const leaves = context.criteria.filter(c => c.scoringMode !== "LEVEL").flatMap(c => c.subCriteria.length ? c.subCriteria : [c]);
@@ -75,6 +80,12 @@ function ScoreForm({ context, councilId, innovationId, onOpenChange, onSuccess }
     && scores[c.id] !== undefined && Number.isInteger(Number(scores[c.id]))
     && Number(scores[c.id]) >= 0 && Number(scores[c.id]) <= c.maxScore);
   const total = leaves.reduce((sum, c) => sum + (Number(scores[c.id]) || 0), 0) + context.criteria.filter(c => c.scoringMode === "LEVEL").reduce((sum,c) => sum + (c.subCriteria.find(l => l.id === levels[c.id])?.maxScore ?? 0),0);
+  const rating = RATING_LABELS[scoreRating(total, threshold)];
+  const noteInput = (criterionId: string) => (
+    <Input aria-label="Nhận xét tiêu chí" placeholder="Nhận xét tiêu chí (không bắt buộc)" maxLength={CRITERION_NOTE_MAX}
+      value={notes[criterionId] ?? ""} onChange={event => setNotes(previous => ({ ...previous, [criterionId]: event.target.value }))}
+      className="mt-2 h-8 text-sm" />
+  );
   const save = useMutation({
     mutationFn: (body: CouncilScoreRequest) => context.ownScore?.id
       ? councilApi.updateScore(councilId, innovationId, context.ownScore.id, body)
@@ -107,12 +118,14 @@ function ScoreForm({ context, councilId, innovationId, onOpenChange, onSuccess }
   return (
     <form className="space-y-4" onSubmit={event => {
       event.preventDefault();
-      if (!context.canScore || !complete || save.isPending) return;
-      const criteriaScores: CouncilCriterionScore[] = context.criteria.map(c => c.scoringMode === "LEVEL" ? { id: c.id, selectedLevelId: levels[c.id] } : c.subCriteria.length
+      if (!context.canScore || !complete || !evaluated || save.isPending) return;
+      const withNote = (entry: CouncilCriterionScore): CouncilCriterionScore => notes[entry.id]?.trim() ? { ...entry, note: notes[entry.id].trim() } : entry;
+      const criteriaScores: CouncilCriterionScore[] = context.criteria.map(c => withNote(c.scoringMode === "LEVEL" ? { id: c.id, selectedLevelId: levels[c.id] } : c.subCriteria.length
         ? { id: c.id, subCriteriaScores: c.subCriteria.map(sub => ({ id: sub.id, score: Number(scores[sub.id]) })) }
-        : { id: c.id, score: Number(scores[c.id]) });
+        : { id: c.id, score: Number(scores[c.id]) }));
       save.mutate({ actualScore: total, scoreLevel: total >= threshold ? "DAT" : "KHONG_DAT", content: {
-        ...saved, criteriaScores, comment: comment.trim(), hasViolation, violation: hasViolation ? violation.trim() : null,
+        ...saved, criteriaScores, strengths: evaluation.strengths.trim(), weaknesses: evaluation.weaknesses.trim(),
+        recommendations: evaluation.recommendations.trim(), hasViolation, violation: hasViolation ? violation.trim() : null,
         decision: total >= threshold ? "THONG_QUA" : "KHONG_THONG_QUA", evaluatedAt: new Date().toISOString(),
       } });
     }}>
@@ -128,6 +141,7 @@ function ScoreForm({ context, councilId, innovationId, onOpenChange, onSuccess }
               <input type="radio" name={`criterion-${c.id}`} value={level.id} checked={levels[c.id] === level.id} onChange={() => setLevels(previous => ({...previous,[c.id]:level.id}))} className="mt-1 accent-[#21409A]" />
               <span className="min-w-0 flex-1 text-sm leading-relaxed">{level.name}</span><span className="shrink-0 font-semibold tabular-nums">{level.maxScore} đ</span>
             </label>)}
+            {noteInput(c.id)}
           </fieldset>
         ) : c.subCriteria.length ? (
           <section key={c.id} className="rounded-md border border-slate-200 p-3">
@@ -136,16 +150,25 @@ function ScoreForm({ context, councilId, innovationId, onOpenChange, onSuccess }
               Các mục con cho phép đạt tối đa {c.subCriteria.reduce((sum, sub) => sum + sub.maxScore, 0)} điểm.
             </p>}
             {c.subCriteria.map(scoreInput)}
+            {noteInput(c.id)}
           </section>
-        ) : scoreInput(c))}
+        ) : <div key={c.id} className="rounded-md border border-slate-200 px-3 pb-3">{scoreInput(c)}{noteInput(c.id)}</div>)}
         <div className="flex flex-wrap justify-between gap-2 border-t border-slate-200 pt-3 font-semibold">
           <span>Tổng điểm: {total}/100</span>
-          <span className={total >= threshold ? "text-emerald-700" : "text-slate-600"}>{total >= threshold ? `Đạt ngưỡng ${threshold} điểm` : `Chưa đạt ${threshold} điểm`}</span>
+          <span className="flex items-center gap-2">
+            <span className={total >= threshold ? "text-emerald-700" : "text-slate-600"}>{total >= threshold ? `Đạt ngưỡng ${threshold} điểm` : `Chưa đạt ${threshold} điểm`}</span>
+            {complete && <span className={`rounded-md border px-2 py-0.5 text-xs font-medium ${rating.className}`}>Xếp loại: {rating.label}</span>}
+          </span>
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="council-comment">Nhận xét</Label>
-          <Textarea id="council-comment" rows={3} maxLength={10000} value={comment} onChange={event => setComment(event.target.value)} />
-        </div>
+        <section className="space-y-3 rounded-md border border-slate-200 p-3" aria-labelledby="evaluation-title">
+          <h3 id="evaluation-title" className="text-sm font-semibold text-slate-900">Nhận xét, đánh giá</h3>
+          {saved.comment && !saved.strengths && <p className="text-xs text-slate-500">Nhận xét cũ: {saved.comment}</p>}
+          {EVALUATION_FIELDS.map(field => <div key={field.key} className="space-y-1.5">
+            <Label htmlFor={`evaluation-${field.key}`}>{field.label} *</Label>
+            <Textarea id={`evaluation-${field.key}`} rows={2} required maxLength={EVALUATION_MAX} placeholder={field.placeholder}
+              value={evaluation[field.key]} onChange={event => setEvaluation(previous => ({ ...previous, [field.key]: event.target.value }))} />
+          </div>)}
+        </section>
         <div className="flex items-center justify-between gap-3">
           <Label htmlFor="has-violation">Có vi phạm quy chế</Label>
           <Switch id="has-violation" checked={hasViolation} onCheckedChange={setHasViolation} />
@@ -157,7 +180,7 @@ function ScoreForm({ context, councilId, innovationId, onOpenChange, onSuccess }
       </fieldset>
       <div className="flex justify-end gap-3 border-t border-slate-200 pt-4">
         <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Đóng</Button>
-        <Button type="submit" disabled={!context.canScore || !complete || save.isPending || (hasViolation && !violation.trim())}>
+        <Button type="submit" disabled={!context.canScore || !complete || !evaluated || save.isPending || (hasViolation && !violation.trim())}>
           {save.isPending ? "Đang lưu…" : context.ownScore ? "Lưu thay đổi" : "Lưu phiếu"}
         </Button>
       </div>

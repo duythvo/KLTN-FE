@@ -1,4 +1,5 @@
 import { useInnovationRoundDetail } from "@/features/innovationRounds/hooks/useInnovationRounds";
+import { EVALUATION_FIELDS, RATING_LABELS, readScoreContent } from "@/features/councils/scoring";
 import { SchoolVoteDialog } from "@/features/councils/components/SchoolVoteDialog";
 import { InnovationIndicators } from "@/features/innovations/components/InnovationIndicators";
 import { InnovationStatusBadge } from "@/features/innovations/components/InnovationStatusBadge";
@@ -338,7 +339,8 @@ export default function CouncilDetailPage() {
           role: m.role,
           actualScore: foundScore ? foundScore.actualScore : null,
           decision: content.decision || (foundScore?.actualScore >= passingScore ? "THONG_QUA" : "KHONG_THONG_QUA"),
-          comment: content.comment || foundScore?.scoreLevel || "Chưa có nhận xét",
+          evaluation: readScoreContent(content),
+          comment: content.comment || (foundScore ? "" : "Chưa có nhận xét"),
           hasViolation: content.hasViolation || false,
           violation: content.violation || null,
           evaluatedAt: foundScore ? foundScore.createdAt : null,
@@ -890,7 +892,7 @@ export default function CouncilDetailPage() {
                       <TableHead className="text-sm font-semibold text-slate-700">Vai trò</TableHead>
                       <TableHead className="text-center text-sm font-semibold text-slate-700">Điểm</TableHead>
                       <TableHead className="text-center text-sm font-semibold text-slate-700">Quyết định</TableHead>
-                      <TableHead className="text-sm font-semibold text-slate-700 min-w-[180px]">Nhận xét</TableHead>
+                      <TableHead className="text-sm font-semibold text-slate-700 min-w-[180px]">Nhận xét, đánh giá</TableHead>
                       <TableHead className="text-sm font-semibold text-slate-700">Vi phạm</TableHead>
                       <TableHead className="text-sm font-semibold text-slate-700">Thời gian</TableHead>
                     </TableRow>
@@ -927,7 +929,12 @@ export default function CouncilDetailPage() {
                           )}
                         </TableCell>
                         <TableCell className="text-sm text-slate-700 leading-snug">
-                          {sc.comment}
+                          {sc.evaluation.strengths ? (
+                            <dl className="space-y-1">
+                              {sc.evaluation.rating && <dd><span className={`rounded border px-1.5 py-0.5 text-xs font-medium ${RATING_LABELS[sc.evaluation.rating as keyof typeof RATING_LABELS].className}`}>{RATING_LABELS[sc.evaluation.rating as keyof typeof RATING_LABELS].label}</span></dd>}
+                              {EVALUATION_FIELDS.map(field => <div key={field.key}><dt className="inline font-medium text-slate-900">{field.label}: </dt><dd className="inline whitespace-pre-wrap">{sc.evaluation[field.key]}</dd></div>)}
+                            </dl>
+                          ) : (sc.comment || "—")}
                         </TableCell>
                         <TableCell className="text-sm">
                           {sc.hasViolation ? (

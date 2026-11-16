@@ -1,6 +1,8 @@
-import { DASHBOARD_STAGE_OPTIONS } from "@/features/dashboard/stages";
 import { InnovationIndicators } from "@/features/innovations/components/InnovationIndicators";
-import { INNOVATION_STATUS_OPTIONS } from "@/features/innovations/status";
+import { InnovationStageTabs } from "@/features/innovations/components/InnovationStageTabs";
+import { useStageCounts } from "@/features/innovations/hooks/useStageCounts";
+import { SCHOOL_STAGES, initialStage } from "@/features/innovations/listStages";
+import { INNOVATION_STATUS_CONFIG } from "@/features/innovations/status";
 import { useState, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
@@ -31,22 +33,17 @@ import { useAllInnovations } from "@/features/innovations/hooks/useAllInnovation
 import { useInnovationRounds } from "@/features/innovationRounds/hooks/useInnovationRounds";
 import { useAllDepartments } from "@/features/departments/hooks/useDepartments";
 import type { InnovationResponse } from "@/services/innovation.types";
-import { useAuth } from "@/context/AuthContext";
-import { hasRole, ROLES } from "@/lib/roleUtils";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-
-const STATUS_OPTIONS = [...INNOVATION_STATUS_OPTIONS, ...DASHBOARD_STAGE_OPTIONS];
 
 export default function AllInnovationsPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { user } = useAuth();
-  const canDecide = hasRole(user, ROLES.QUAN_TRI_VIEN_QLKH_HTQT, ROLES.QUAN_TRI_VIEN_HE_THONG);
-  const [view, setView] = useState("all");
+  const [initial] = useState(() => initialStage("SCHOOL", searchParams));
+  const [stage, setStage] = useState(initial.stage);
+  const currentStage = SCHOOL_STAGES.find(s => s.key === stage) ?? SCHOOL_STAGES[0];
   const [page, setPage] = useState(0);
   const pageSize = 10;
   const [keyword, setKeyword] = useState("");
-  const [status, setStatus] = useState(searchParams.get("status") || "ALL");
+  const [status, setStatus] = useState(initial.status);
   const [roundId, setRoundId] = useState(searchParams.get("roundId") || "ALL");
   const [departmentId, setDepartmentId] = useState(searchParams.get("departmentId") || "ALL");
 
@@ -71,8 +68,9 @@ export default function AllInnovationsPage() {
     roundId: queryRoundId,
     status: queryStatus,
     keyword: keyword || undefined,
-    schoolPending: view === "school-pending",
+    stage,
   });
+  const counts = useStageCounts("SCHOOL", { roundId: queryRoundId, departmentId: queryDepartmentId });
 
   const handleSearch = (term: string) => {
     setKeyword(term);
@@ -177,22 +175,17 @@ export default function AllInnovationsPage() {
         className="mb-0"
       />
 
-      {/* ── DataTable Card matching Hình 1 Standard ── */}
-      {canDecide && <Tabs value={view} onValueChange={value => { setView(value); setStatus("ALL"); setPage(0); }}>
-        <TabsList>
-          <TabsTrigger value="all">Tất cả sáng kiến</TabsTrigger>
-          <TabsTrigger value="school-pending">Chờ Trường duyệt</TabsTrigger>
-        </TabsList>
-      </Tabs>}
+      <InnovationStageTabs scope="SCHOOL" value={stage} counts={counts.data}
+        onChange={next => { setStage(next); setStatus("ALL"); setPage(0); }} />
       <DataTableCard
-        title="Danh sách sáng kiến toàn trường"
+        title={currentStage.label}
         icon={FileText}
         totalCount={totalElements}
         headerActions={
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => refetch()}
+            onClick={() => { refetch(); counts.refetch(); }}
             disabled={isFetching}
             className="h-8 text-xs text-slate-600 hover:text-[#21409A] gap-1.5"
           >
@@ -255,26 +248,25 @@ export default function AllInnovationsPage() {
                 </SelectContent>
               </Select>
 
-              {/* Lọc theo Trạng thái */}
-              <Select
+              {currentStage.statuses.length > 0 && <Select
                 value={status}
-                disabled={view === "school-pending"}
                 onValueChange={(v) => {
                   setStatus(v);
                   setPage(0);
                 }}
               >
-                <SelectTrigger className="w-40 h-9 text-xs bg-white">
+                <SelectTrigger className="w-40 h-9 text-xs bg-white" aria-label="Trạng thái">
                   <SelectValue placeholder="Trạng thái" />
                 </SelectTrigger>
                 <SelectContent>
-                  {STATUS_OPTIONS.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                      {opt.label}
+                  <SelectItem value="ALL" className="text-xs">Tất cả trạng thái</SelectItem>
+                  {currentStage.statuses.map((value) => (
+                    <SelectItem key={value} value={value} className="text-xs">
+                      {INNOVATION_STATUS_CONFIG[value].label}
                     </SelectItem>
                   ))}
                 </SelectContent>
-              </Select>
+              </Select>}
             </>
           }
         />
@@ -285,7 +277,7 @@ export default function AllInnovationsPage() {
           keyExtractor={(item) => item.id}
           isLoading={isLoading}
           onRowClick={(item) => navigate(`/innovations/${item.id}`)}
-          emptyMessage="Không tìm thấy sáng kiến nào"
+          emptyMessage={hasActiveFilters ? "Không tìm thấy sáng kiến phù hợp" : `Chưa có sáng kiến ở mục "${currentStage.label}"`}
           pagination={{
             page,
             totalPages,

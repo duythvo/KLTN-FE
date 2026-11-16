@@ -8,6 +8,8 @@ interface UseDepartmentInnovationsOptions {
   roundId?: string;
   status?: string;
   keyword?: string;
+  /** Faculty list tab (see listStages.ts); without it the legacy status filter is used. */
+  stage?: string;
   enabled?: boolean;
 }
 
@@ -17,12 +19,15 @@ export function useDepartmentInnovations({
   roundId,
   status,
   keyword,
+  stage,
   enabled = true,
 }: UseDepartmentInnovationsOptions = {}) {
   const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
-    queryKey: [...innovationKeys.all, "department", { page, size, roundId, status, keyword }],
+    queryKey: [...innovationKeys.all, "department", { page, size, roundId, status, keyword, stage }],
     queryFn: async () => {
-      const res = status?.startsWith("STAGE_")
+      const res = stage
+        ? await innovationApi.getDepartmentInnovations({ page, size, roundId, status, keyword, stage })
+        : status?.startsWith("STAGE_")
         ? await innovationApi.getStatisticsRecords({ scope: "FACULTY", stage: status.slice(6), page, size, roundId, keyword })
         : await innovationApi.getDepartmentInnovations({ page, size, roundId, status, keyword });
       return res.data.result;

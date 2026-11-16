@@ -11,6 +11,8 @@ interface UseAllInnovationsOptions {
   keyword?: string;
   enabled?: boolean;
   schoolPending?: boolean;
+  /** School list tab (see listStages.ts); takes precedence over schoolPending / STAGE_ statuses. */
+  stage?: string;
 }
 
 export function useAllInnovations({
@@ -22,11 +24,14 @@ export function useAllInnovations({
   keyword,
   enabled = true,
   schoolPending = false,
+  stage,
 }: UseAllInnovationsOptions = {}) {
   const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
-    queryKey: [...innovationKeys.all, "all", { page, size, departmentId, roundId, status, keyword, schoolPending }],
+    queryKey: [...innovationKeys.all, "all", { page, size, departmentId, roundId, status, keyword, schoolPending, stage }],
     queryFn: async () => {
-      const res = status?.startsWith("STAGE_")
+      const res = stage
+        ? await innovationApi.getAllInnovations({ page, size, departmentId, roundId, status, keyword, stage })
+        : status?.startsWith("STAGE_")
         ? await innovationApi.getStatisticsRecords({ scope: "GLOBAL", stage: status.slice(6), page, size, departmentId, roundId, keyword })
         : schoolPending
         ? await innovationApi.getSchoolPending({ page, size, departmentId, roundId, keyword })

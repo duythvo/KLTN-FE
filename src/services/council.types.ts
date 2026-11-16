@@ -111,6 +111,8 @@ export interface CouncilCriterionScore {
   id: string;
   score?: number;
   subCriteriaScores?: { id: string; score: number }[];
+  /** Optional short evaluation of this criterion. */
+  note?: string;
 }
 
 export interface CouncilScoringContext {

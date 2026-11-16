@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/axios";
-import { DASHBOARD_STAGE_OPTIONS } from "@/features/dashboard/stages";
 import { InnovationIndicators } from "@/features/innovations/components/InnovationIndicators";
-import { INNOVATION_STATUS_OPTIONS } from "@/features/innovations/status";
+import { InnovationStageTabs } from "@/features/innovations/components/InnovationStageTabs";
+import { useStageCounts } from "@/features/innovations/hooks/useStageCounts";
+import { FACULTY_STAGES, initialStage } from "@/features/innovations/listStages";
+import { INNOVATION_STATUS_CONFIG } from "@/features/innovations/status";
 import {
 DataTable,
 DataTableCard,
@@ -34,8 +36,6 @@ Shield,
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
-const STATUS_OPTIONS = [...INNOVATION_STATUS_OPTIONS, ...DASHBOARD_STAGE_OPTIONS];
-
 export default function FacultyInnovationsPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -44,7 +44,10 @@ export default function FacultyInnovationsPage() {
   const pageSize = 10;
   const [keyword, setKeyword] = useState("");
   const [inputKeyword, setInputKeyword] = useState("");
-  const [status, setStatus] = useState(searchParams.get("status") || "ALL");
+  const [initial] = useState(() => initialStage("FACULTY", searchParams));
+  const [stage, setStage] = useState(initial.stage);
+  const [status, setStatus] = useState(initial.status);
+  const currentStage = FACULTY_STAGES.find(s => s.key === stage) ?? FACULTY_STAGES[0];
   const [roundId, setRoundId] = useState(searchParams.get("roundId") || "ALL");
 
   const { rounds = [] } = useInnovationRounds({ page: 0, size: 50 });
@@ -65,7 +68,9 @@ export default function FacultyInnovationsPage() {
     status: queryStatus,
     roundId: queryRoundId,
     keyword: keyword || undefined,
+    stage,
   });
+  const counts = useStageCounts("FACULTY", { roundId: queryRoundId });
 
   const progress=useQuery({queryKey:["innovation-review-progress",user?.id,innovations.map(i=>i.id)],enabled:innovations.length>0,
     queryFn:async () => (await apiClient.get<{result:{innovationId:string;submittedCount:number;eligibleCount:number;averageScore:number|null;provisional:boolean}[]}>("/api/innovations/review-progress",{params:{ids:innovations.map(i=>i.id).join(",")}})).data.result});
@@ -105,16 +110,18 @@ export default function FacultyInnovationsPage() {
         className="mb-0"
       />
 
-      {/* ── Standardized Table Card matching Hình 1 ── */}
+      <InnovationStageTabs scope="FACULTY" value={stage} counts={counts.data}
+        onChange={next => { setStage(next); setStatus("ALL"); setPage(0); }} />
+
       <DataTableCard
-        title="Danh sách Sáng kiến Khoa"
+        title={currentStage.label}
         titleIcon={FileText}
         badgeCount={totalElements}
         headerActions={
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => refetch()}
+            onClick={() => { refetch(); counts.refetch(); }}
             disabled={isFetching}
             className="h-8 px-2.5 text-xs text-slate-600 hover:text-slate-900 border border-slate-200"
             title="Làm mới dữ liệu"
@@ -136,18 +143,19 @@ export default function FacultyInnovationsPage() {
             hasActiveFilters={Boolean(keyword || status !== "ALL" || roundId !== "ALL")}
             filters={
               <>
-                <Select value={status} onValueChange={(v) => { setStatus(v); setPage(0); }}>
-                  <SelectTrigger className="w-full sm:w-44 h-9 text-xs bg-white">
+                {currentStage.statuses.length > 0 && <Select value={status} onValueChange={(v) => { setStatus(v); setPage(0); }}>
+                  <SelectTrigger className="w-full sm:w-44 h-9 text-xs bg-white" aria-label="Trạng thái">
                     <SelectValue placeholder="Trạng thái" />
                   </SelectTrigger>
                   <SelectContent>
-                    {STATUS_OPTIONS.map((opt) => (
-                      <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                        {opt.label}
+                    <SelectItem value="ALL" className="text-xs">Tất cả trạng thái</SelectItem>
+                    {currentStage.statuses.map((value) => (
+                      <SelectItem key={value} value={value} className="text-xs">
+                        {INNOVATION_STATUS_CONFIG[value].label}
                       </SelectItem>
                     ))}
                   </SelectContent>
-                </Select>
+                </Select>}
 
                 <Select value={roundId} onValueChange={(v) => { setRoundId(v); setPage(0); }}>
                   <SelectTrigger className="w-full sm:w-48 h-9 text-xs bg-white">
@@ -245,7 +253,7 @@ export default function FacultyInnovationsPage() {
           emptyDescription={
             keyword || status !== "ALL" || roundId !== "ALL"
               ? "Không tìm thấy sáng kiến phù hợp với bộ lọc"
-              : "Các sáng kiến của giảng viên trong khoa khi nộp sẽ hiển thị tại đây"
+              : `Chưa có sáng kiến ở mục "${currentStage.label}"`
           }
           pagination={{
             page,

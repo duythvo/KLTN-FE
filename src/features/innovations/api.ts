@@ -40,8 +40,13 @@ export const innovationApi = {
     roundId?: string;
     status?: string;
     keyword?: string;
+    stage?: string;
   }) =>
     apiClient.get<ApiInnovationPageResponse>("/api/innovations/department", { params }),
+
+  /** GET /api/innovations/department/stage-counts — number of innovations in each faculty list tab */
+  getDepartmentStageCounts: (params?: { roundId?: string }) =>
+    apiClient.get<{ result: Record<string, number> }>("/api/innovations/department/stage-counts", { params }),
 
   /** GET /api/innovations/all — paginated, filtered list for university admin */
   getAllInnovations: (params?: {
@@ -51,8 +56,13 @@ export const innovationApi = {
     roundId?: string;
     status?: string;
     keyword?: string;
+    stage?: string;
   }) =>
     apiClient.get<ApiInnovationPageResponse>("/api/innovations/all", { params }),
+
+  /** GET /api/innovations/all/stage-counts — number of innovations in each school list tab */
+  getSchoolStageCounts: (params?: { roundId?: string; departmentId?: string }) =>
+    apiClient.get<{ result: Record<string, number> }>("/api/innovations/all/stage-counts", { params }),
 
   /** GET /api/innovations/{innovationId} */
   getById: (id: string) =>

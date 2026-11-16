@@ -2,7 +2,12 @@ import type { CouncilCriterionScore, CouncilScoreResponse } from "@/services/cou
 
 interface ScoreContent extends Record<string, unknown> {
   criteriaScores?: CouncilCriterionScore[];
+  /** Legacy free-text comment (score sheets saved before the structured evaluation). */
   comment?: string;
+  strengths?: string;
+  weaknesses?: string;
+  recommendations?: string;
+  rating?: ScoreRating;
   hasViolation?: boolean;
   violation?: string;
 }
@@ -17,20 +22,52 @@ export function readScoreContent(content: CouncilScoreResponse["content"]): Scor
   const criteriaScores: CouncilCriterionScore[] = [];
   if (Array.isArray(raw.criteriaScores)) for (const criterion of raw.criteriaScores) {
     if (!criterion || typeof criterion.id !== "string") continue;
+    const note = typeof criterion.note === "string" && criterion.note.trim() ? { note: criterion.note } : {};
     if (typeof criterion.selectedLevelId === "string") {
-      criteriaScores.push({ id: criterion.id, selectedLevelId: criterion.selectedLevelId });
+      criteriaScores.push({ id: criterion.id, selectedLevelId: criterion.selectedLevelId, ...note });
     } else if (Array.isArray(criterion.subCriteriaScores)) {
       criteriaScores.push({ id: criterion.id, subCriteriaScores: criterion.subCriteriaScores
-        .filter((sub: { id?: unknown; score?: unknown } | null) => sub && typeof sub.id === "string" && Number.isInteger(sub.score)) });
+        .filter((sub: { id?: unknown; score?: unknown } | null) => sub && typeof sub.id === "string" && Number.isInteger(sub.score)), ...note });
     } else if (Number.isInteger(criterion.score)) {
-      criteriaScores.push({ id: criterion.id, score: criterion.score });
+      criteriaScores.push({ id: criterion.id, score: criterion.score, ...note });
     }
   }
+  const text = (key: string) => (typeof raw[key] === "string" && (raw[key] as string).trim() ? raw[key] as string : undefined);
   return {
     ...raw,
     criteriaScores: criteriaScores.length ? criteriaScores : undefined,
-    comment: typeof raw.comment === "string" ? raw.comment : undefined,
+    comment: text("comment"),
+    strengths: text("strengths"),
+    weaknesses: text("weaknesses"),
+    recommendations: text("recommendations"),
+    rating: typeof raw.rating === "string" && raw.rating in RATING_LABELS ? raw.rating as ScoreRating : undefined,
     hasViolation: typeof raw.hasViolation === "boolean" ? raw.hasViolation : undefined,
     violation: typeof raw.violation === "string" ? raw.violation : undefined,
   };
+}
+
+/** Written evaluation required on every Khoa score sheet (mirrors CouncilScoringRules.EVALUATION_FIELDS). */
+export const EVALUATION_FIELDS = [
+  { key: "strengths", label: "Ưu điểm", placeholder: "Điểm mới, tính sáng tạo, hiệu quả mang lại…" },
+  { key: "weaknesses", label: "Hạn chế", placeholder: "Những điểm còn thiếu hoặc cần làm rõ…" },
+  { key: "recommendations", label: "Kiến nghị", placeholder: "Đề xuất hoàn thiện, phạm vi nhân rộng…" },
+] as const;
+export type EvaluationKey = (typeof EVALUATION_FIELDS)[number]["key"];
+export const EVALUATION_MAX = 5000;
+export const CRITERION_NOTE_MAX = 2000;
+
+export type ScoreRating = "XUAT_SAC" | "TOT" | "DAT" | "KHONG_DAT";
+export const RATING_LABELS: Record<ScoreRating, { label: string; className: string }> = {
+  XUAT_SAC: { label: "Xuất sắc", className: "border-emerald-200 bg-emerald-50 text-emerald-800" },
+  TOT: { label: "Tốt", className: "border-emerald-200 bg-emerald-50 text-emerald-700" },
+  DAT: { label: "Đạt", className: "border-blue-200 bg-blue-50 text-[#21409A]" },
+  KHONG_DAT: { label: "Không đạt", className: "border-red-200 bg-red-50 text-red-700" },
+};
+
+/** Same rule as the server: below the passing score is "Không đạt"; ≥ 90 "Xuất sắc"; ≥ 80 "Tốt"; otherwise "Đạt". */
+export function scoreRating(total: number, passingScore: number): ScoreRating {
+  if (total < passingScore) return "KHONG_DAT";
+  if (total >= Math.max(90, passingScore)) return "XUAT_SAC";
+  if (total >= Math.max(80, passingScore)) return "TOT";
+  return "DAT";
 }
