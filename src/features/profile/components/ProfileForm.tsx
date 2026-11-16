@@ -1,12 +1,14 @@
 import { Badge } from "@/components/ui/badge";
+import { useState, useEffect } from "react";
+import { User, Mail, Phone, IdCard, Save, Loader2, CheckCircle2, AlertCircle, FileSignature, Pen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card,CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useProfile } from "@/features/profile/hooks/useProfile";
 import { useUpdateProfile } from "@/features/profile/hooks/useUpdateProfile";
-import { AlertCircle,CheckCircle2,IdCard,Loader2,Mail,Phone,Save,User } from "lucide-react";
-import { useEffect,useState } from "react";
+import SignatureCaptureModal from "@/components/common/SignatureCaptureModal";
+import { toast } from "sonner";
 
 function FieldRow({ id, label, icon, children }: { id: string; label: string; icon: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -27,12 +29,15 @@ export function ProfileForm() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
+  const [signatureUrl, setSignatureUrl] = useState<string | null>(null);
+  const [openSigModal, setOpenSigModal] = useState<boolean>(false);
 
   useEffect(() => {
     if (profile) {
       setFullName(profile.fullName ?? "");
       setEmail(profile.email ?? "");
       setPhoneNumber(profile.phoneNumber ?? "");
+      setSignatureUrl((profile as any).signatureUrl || null);
     }
   }, [profile]);
 
@@ -85,6 +90,43 @@ export function ProfileForm() {
         <Input id="phoneNumber" type="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="0901 234 567"
           className="focus-visible:ring-[#21409A]/30 focus-visible:border-[#21409A]" />
       </FieldRow>
+
+      {/* Chữ ký cá nhân */}
+      <div className="flex flex-col gap-2 pt-2 border-t border-gray-100">
+        <Label className="flex items-center gap-1.5 text-sm font-medium text-gray-700">
+          <FileSignature className="h-4 w-4 text-[#21409A]" />
+          Chữ ký cá nhân (Đóng dấu biểu mẫu Word tự động)
+        </Label>
+        <div className="flex items-center gap-4 p-3 bg-gray-50 border rounded-lg">
+          {signatureUrl ? (
+            <div className="bg-white p-2 rounded border shadow-xs max-h-20 flex items-center justify-center">
+              <img src={signatureUrl} alt="Chữ ký cá nhân" className="max-h-16 object-contain" />
+            </div>
+          ) : (
+            <div className="text-xs text-muted-foreground italic">Chưa thiết lập chữ ký cá nhân</div>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setOpenSigModal(true)}
+            className="ml-auto text-xs flex items-center gap-1 border-primary/40 text-primary hover:bg-primary/10"
+          >
+            <Pen className="w-3.5 h-3.5" />
+            {signatureUrl ? "Thay đổi chữ ký" : "Cập nhật chữ ký"}
+          </Button>
+        </div>
+      </div>
+
+      <SignatureCaptureModal
+        open={openSigModal}
+        onOpenChange={setOpenSigModal}
+        initialSignatureUrl={signatureUrl || undefined}
+        onConfirm={(newSig) => {
+          setSignatureUrl(newSig);
+          toast.success("Chữ ký cá nhân đã được cập nhật thành công!");
+        }}
+      />
 
       {(profile?.roles?.length ?? 0) > 0 && (
         <Card className="border-slate-100 bg-slate-50">

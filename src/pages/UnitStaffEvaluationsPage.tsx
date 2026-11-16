@@ -1,40 +1,48 @@
-import { DataTableToolbar } from "@/components/common/DataTableToolbar";
-import { PageHeader } from "@/components/common/PageHeader";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card,CardContent,CardHeader,CardTitle } from "@/components/ui/card";
+import { useState, useEffect } from "react";
+import { Building2 } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { isAdmin } from "@/lib/roleUtils";
 import {
-Dialog,
-DialogContent,
-DialogDescription,
-DialogFooter,
-DialogHeader,
-DialogTitle,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from "@/components/ui/select";
-import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow } from "@/components/ui/table";
-import { Textarea } from "@/components/ui/textarea";
-import { departmentApi } from "@/features/departments/api";
-import { evaluationApi } from "@/features/evaluation/api";
-import { userApi } from "@/features/users/api";
-import type { DepartmentResponse } from "@/services/department.types";
-import type {
-AnnualEvaluationRating,
-PeriodResponseDto,
-PersonalEvaluationResponseDto,
-} from "@/services/evaluation.types";
-import {
-AlertTriangle,
-CheckCircle2,
-Clock,
-Eye,
-RotateCcw
+  Users,
+  Eye,
+  RotateCcw,
+  CheckCircle2,
+  AlertTriangle,
+  Clock,
+  Search,
+  Download,
+  Award,
 } from "lucide-react";
-import { useEffect,useState } from "react";
+import { exportDocxWithData } from "@/lib/docxExportHelper";
+import { evaluationApi } from "@/features/evaluation/api";
+import { departmentApi } from "@/features/departments/api";
+import { userApi } from "@/features/users/api";
+import type {
+  PeriodResponseDto,
+  PersonalEvaluationResponseDto,
+  AnnualEvaluationRating,
+} from "@/services/evaluation.types";
+import type { DepartmentResponse } from "@/services/department.types";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { DataTable } from "@/components/common/DataTable/index";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { toast } from "sonner";
 
 export default function UnitStaffEvaluationsPage() {
+  const { user } = useAuth();
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>("");
   const [departments, setDepartments] = useState<DepartmentResponse[]>([]);
@@ -42,6 +50,8 @@ export default function UnitStaffEvaluationsPage() {
 
   const [evaluations, setEvaluations] = useState<PersonalEvaluationResponseDto[]>([]);
   const [loading, setLoading] = useState(false);
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
   const [searchKeyword, setSearchKeyword] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("PENDING"); // PENDING | RETURNED | REVIEWED | DRAFT | ALL
 
@@ -117,6 +127,60 @@ export default function UnitStaffEvaluationsPage() {
       toast.error(msg);
     } finally {
       setProcessingReturn(false);
+    }
+  };
+
+  const handleExportCstdcsDocx = async (item: PersonalEvaluationResponseDto) => {
+    try {
+      let reportData: any = {};
+      if (item.cstdcsReportJson) {
+        try {
+          reportData =
+            typeof item.cstdcsReportJson === "string"
+              ? JSON.parse(item.cstdcsReportJson)
+              : item.cstdcsReportJson;
+        } catch {
+          reportData = {};
+        }
+      }
+
+      const now = new Date(item.submittedAt || Date.now());
+      const signDay = String(now.getDate()).padStart(2, "0");
+      const signMonth = String(now.getMonth() + 1).padStart(2, "0");
+      const signYear = String(now.getFullYear());
+
+      const dataToMerge: Record<string, unknown> = {
+        fullName: (item.fullName || "Cán bộ").toUpperCase(),
+        departmentName: item.departmentName || "Khoa Công nghệ Thông tin",
+        position: item.isManager ? "Trưởng đơn vị / Cán bộ quản lý" : "Giảng viên",
+        birthDate: "...",
+        gender: "Nam/Nữ",
+        ethnicity: "Kinh",
+        homeTown: "...",
+        residence: "...",
+        educationLevel: "Đại học",
+        degree: "Tiến sĩ",
+        initiativeName:
+          reportData.initiativeName ||
+          "Sáng kiến đổi mới phương pháp giảng dạy và ứng dụng công nghệ thông tin",
+        decisionNumber: reportData.decisionNumber || "Số ... /QĐ-ĐHCN",
+        initiativeSummary:
+          reportData.initiativeSummary ||
+          "Sáng kiến đã được áp dụng hiệu quả vào công tác đào tạo và nghiên cứu khoa học của Khoa và Nhà trường.",
+        signDay,
+        signMonth,
+        signYear,
+        signatureImage: item.signatureUrl || "",
+      };
+
+      await exportDocxWithData(
+        "/templates/6 Bao cao thanh tich danh hieu CSTD Co So_template.docx",
+        dataToMerge,
+        `06_Bao_cao_CSTDCS_${item.personalId || "can_bo"}.docx`
+      );
+      toast.success("Đã xuất Báo cáo CSTĐCS (Mẫu 06) thành công!");
+    } catch (err: any) {
+      toast.error("Không thể xuất file CSTĐCS: " + (err?.message || err));
     }
   };
 
@@ -221,23 +285,41 @@ export default function UnitStaffEvaluationsPage() {
   });
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-16">
+    <div className="space-y-6 max-w-6xl mx-auto p-4 md:p-6">
       {/* Header */}
-      <PageHeader title={"Duyệt hồ sơ tự đánh giá"} breadcrumbs={[{ label: "Duyệt hồ sơ tự đánh giá" }]} actions={<><div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <Users className="h-7 w-7 text-primary" />
+            <h1 className="text-2xl font-bold tracking-tight">
+              Duyệt Hồ Sơ Tự Đánh Giá Cá Nhân (Mẫu 01 / Mẫu 02)
+            </h1>
+          </div>
+        </div>
+
+        {/* Filters */}
+        <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             <Label className="text-sm font-medium">Đơn vị:</Label>
-            <Select value={selectedDeptId} onValueChange={setSelectedDeptId}>
-              <SelectTrigger className="w-[200px]">
-                <SelectValue placeholder="Chọn đơn vị..." />
-              </SelectTrigger>
-              <SelectContent>
-                {departments.map((d) => (
-                  <SelectItem key={d.id} value={d.id}>
-                    {d.departmentName}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {isAdmin(user) ? (
+              <Select value={selectedDeptId} onValueChange={setSelectedDeptId}>
+                <SelectTrigger className="w-[220px]">
+                  <SelectValue placeholder="Chọn đơn vị..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {departments.map((d) => (
+                    <SelectItem key={d.id} value={d.id}>
+                      {d.departmentName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <Badge variant="outline" className="px-3 py-1.5 text-sm font-semibold bg-primary/5 text-primary border-primary/20 flex items-center gap-1.5">
+                <Building2 className="w-3.5 h-3.5" />
+                {departments.find((d) => d.id === selectedDeptId)?.departmentName || user?.departmentName || "Đơn vị của bạn"}
+              </Badge>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -255,7 +337,8 @@ export default function UnitStaffEvaluationsPage() {
               </SelectContent>
             </Select>
           </div>
-        </div></>} />
+        </div>
+      </div>
 
       {/* Overview KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
@@ -309,154 +392,203 @@ export default function UnitStaffEvaluationsPage() {
         </Card>
       </div>
 
-      {/* Main Table Card */}
-      <Card className="border shadow-xs">
-        <CardHeader className="pb-3 border-b bg-slate-50/50">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <CardTitle className="text-base font-bold text-slate-800">
+      {/* Main Table */}
+      <DataTable
+        columns={[
+          {
+            id: "staff",
+            header: "Cán bộ",
+            cell: (item) => (
+              <div className="space-y-0.5">
+                <div className="font-semibold text-slate-800">{item.fullName}</div>
+                <div className="text-xs font-mono text-slate-400">{item.personalId}</div>
+                <div className="flex gap-1.5 mt-1">
+                  {item.isManager && (
+                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-purple-100 text-purple-700 font-medium">
+                      Quản lý
+                    </span>
+                  )}
+                  {item.isPartyMember && (
+                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-rose-100 text-rose-700 font-medium">
+                      Đảng viên
+                    </span>
+                  )}
+                </div>
+              </div>
+            ),
+          },
+          {
+            id: "formType",
+            header: "Biểu mẫu",
+            width: "120px",
+            cell: (item) => (
+              <span className="text-xs font-medium text-slate-700 whitespace-nowrap">
+                {item.formType === "MAU_02_NGUOI_LAO_DONG" ? "Mẫu 02 (NLĐ)" : "Mẫu 01 (VC)"}
+              </span>
+            ),
+          },
+          {
+            id: "selfRating",
+            header: "Tự xếp loại",
+            width: "150px",
+            cell: (item) => (
+              <span className="text-xs font-medium text-slate-800">
+                {formatRatingText(item.selfRating)}
+              </span>
+            ),
+          },
+          {
+            id: "registeredTitles",
+            header: "Danh hiệu đăng ký",
+            cell: (item) => (
+              <div className="flex flex-wrap gap-1">
+                {item.registeredTitles?.map((t) => (
+                  <Badge
+                    key={t}
+                    variant="outline"
+                    className={
+                      t.includes("CSTDCS") || t.includes("CSTĐCS")
+                        ? "border-amber-400 text-amber-700 bg-amber-50"
+                        : "border-blue-300 text-blue-700 bg-blue-50"
+                    }
+                  >
+                    {t.includes("CSTDCS") || t.includes("CSTĐCS") ? "CSTĐCS" : "LĐTT"}
+                  </Badge>
+                ))}
+              </div>
+            ),
+          },
+          {
+            id: "status",
+            header: "Trạng thái",
+            align: "center",
+            width: "160px",
+            cell: (item) => (
+              <div>
+                <div className="inline-block">{renderStatusBadge(item.status)}</div>
+                {item.status === "RETURNED" && item.returnReason && (
+                  <div className="text-[11px] text-rose-600 mt-1 max-w-xs truncate" title={item.returnReason}>
+                    Lý do: {item.returnReason}
+                  </div>
+                )}
+              </div>
+            ),
+          },
+          {
+            id: "actions",
+            header: "Thao tác",
+            align: "right",
+            width: "240px",
+            cell: (item) => (
+              <div className="flex items-center justify-end gap-1.5">
+                {item.registeredTitles?.includes("TITLE_CSTDCS") && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 text-xs text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 flex items-center gap-1 font-semibold"
+                    onClick={() => handleExportCstdcsDocx(item)}
+                    title="Tải Mẫu 06 Báo cáo CSTĐCS"
+                  >
+                    <Download className="h-3 w-3 text-amber-600" />
+                    Mẫu 06
+                  </Button>
+                )}
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 text-xs flex items-center gap-1"
+                  onClick={() => setViewingEval(item)}
+                >
+                  <Eye className="h-3.5 w-3.5 text-blue-600" />
+                  Xem hồ sơ
+                </Button>
+
+                {(item.status === "SUBMITTED" || item.status === "PARTY_REVIEWED") && (
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    className="h-8 text-xs flex items-center gap-1"
+                    onClick={() => {
+                      setReturningEval(item);
+                      setReturnReason("");
+                    }}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Trả về
+                  </Button>
+                )}
+              </div>
+            ),
+          },
+        ]}
+        data={filteredEvals.slice(page * pageSize, (page + 1) * pageSize)}
+        keyExtractor={(item) => item.id}
+        isLoading={loading}
+        loadingText="Đang tải danh sách hồ sơ đơn vị..."
+        emptyTitle="Không có hồ sơ đánh giá nào trong đợt này"
+        emptyDescription="Thử chọn bộ lọc khác hoặc kiểm tra lại đợt đánh giá đã chọn."
+        toolbar={
+          <div className="p-4 space-y-3 bg-white border-b border-slate-100">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <h3 className="text-sm font-bold text-slate-800">
                 Danh Sách Hồ Sơ Đánh Giá Cán Bộ - Giảng Viên
-              </CardTitle>
-              
+              </h3>
+              <div className="relative w-full sm:w-64">
+                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
+                <Input
+                  placeholder="Tìm mã hoặc tên cán bộ..."
+                  className="pl-9 h-9 text-xs"
+                  value={searchKeyword}
+                  onChange={(e) => {
+                    setSearchKeyword(e.target.value);
+                    setPage(0);
+                  }}
+                />
+              </div>
             </div>
-            <DataTableToolbar searchValue={searchKeyword} onSearchChange={value => setSearchKeyword(value)} searchPlaceholder="Tìm mã hoặc tên cán bộ..." className="w-full sm:w-64" />
-          </div>
 
-          {/* Quick Filter Tabs */}
-          <div className="flex flex-wrap gap-1.5 pt-3 border-t mt-3">
-            {[
-              { id: "PENDING", label: `Chờ duyệt (${countPending})` },
-              { id: "RETURNED", label: `Bị trả về (${countReturned})` },
-              { id: "REVIEWED", label: `Khoa đã bình xét (${countReviewed})` },
-              { id: "DRAFT", label: `Bản nháp (${countDraft})` },
-              { id: "ALL", label: `Tất cả (${countTotal})` },
-            ].map((tab) => (
-              <Button
-                key={tab.id}
-                variant={statusFilter === tab.id ? "default" : "outline"}
-                size="sm"
-                className={`h-7 text-xs px-2.5 ${
-                  statusFilter === tab.id
-                    ? "bg-[#21409A] hover:bg-[#1a347d] text-white shadow-2xs font-semibold"
-                    : "text-slate-600 bg-white"
-                }`}
-                onClick={() => setStatusFilter(tab.id)}
-              >
-                {tab.label}
-              </Button>
-            ))}
+            {/* Quick Filter Tabs */}
+            <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
+              {[
+                { id: "PENDING", label: `Chờ duyệt (${countPending})` },
+                { id: "RETURNED", label: `Bị trả về (${countReturned})` },
+                { id: "REVIEWED", label: `Khoa đã bình xét (${countReviewed})` },
+                { id: "DRAFT", label: `Bản nháp (${countDraft})` },
+                { id: "ALL", label: `Tất cả (${countTotal})` },
+              ].map((tab) => (
+                <Button
+                  key={tab.id}
+                  variant={statusFilter === tab.id ? "default" : "outline"}
+                  size="sm"
+                  className={`h-7 text-xs px-2.5 ${
+                    statusFilter === tab.id
+                      ? "bg-[#21409A] hover:bg-[#1a347d] text-white shadow-2xs font-semibold"
+                      : "text-slate-600 bg-white"
+                  }`}
+                  onClick={() => {
+                    setStatusFilter(tab.id);
+                    setPage(0);
+                  }}
+                >
+                  {tab.label}
+                </Button>
+              ))}
+            </div>
           </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          {loading ? (
-            <div className="py-16 text-center text-slate-400">Đang tải danh sách hồ sơ đơn vị...</div>
-          ) : filteredEvals.length === 0 ? (
-            <div className="py-16 text-center text-slate-400">
-              Không có hồ sơ đánh giá nào trong đợt này.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table className="w-full text-sm">
-                <TableHeader>
-                  <TableRow className="border-b text-left text-xs font-semibold text-slate-500 bg-slate-50/30">
-                    <TableHead className="py-3 px-4">Cán bộ</TableHead>
-                    <TableHead className="py-3 px-4">Biểu mẫu</TableHead>
-                    <TableHead className="py-3 px-4">Tự xếp loại</TableHead>
-                    <TableHead className="py-3 px-4">Danh hiệu đăng ký</TableHead>
-                    <TableHead className="py-3 px-4 text-left">Trạng thái</TableHead>
-                    <TableHead className="py-3 px-4 text-right">Thao tác</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody className="divide-y divide-slate-100">
-                  {filteredEvals.map((item) => (
-                    <TableRow key={item.id} className="hover:bg-slate-50/60 transition-colors">
-                      <TableCell className="py-3 px-4">
-                        <div className="font-semibold text-slate-800">{item.fullName}</div>
-                        <div className="text-xs font-mono text-slate-400">{item.personalId}</div>
-                        <div className="flex gap-1.5 mt-1">
-                          {item.isManager && (
-                            <span className="px-1.5 py-0.2 rounded text-xs bg-purple-100 text-purple-700 font-medium">
-                              Quản lý
-                            </span>
-                          )}
-                          {item.isPartyMember && (
-                            <span className="px-1.5 py-0.2 rounded text-xs bg-rose-100 text-rose-700 font-medium">
-                              Đảng viên
-                            </span>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="py-3 px-4">
-                        <span className="text-xs font-medium text-slate-700">
-                          {item.formType === "MAU_02_NGUOI_LAO_DONG" ? "Mẫu 02 (NLĐ)" : "Mẫu 01 (VC)"}
-                        </span>
-                      </TableCell>
-                      <TableCell className="py-3 px-4">
-                        <span className="text-xs font-medium text-slate-800">
-                          {formatRatingText(item.selfRating)}
-                        </span>
-                      </TableCell>
-                      <TableCell className="py-3 px-4">
-                        <div className="flex flex-wrap gap-1">
-                          {item.registeredTitles?.map((t) => (
-                            <Badge
-                              key={t}
-                              variant="outline"
-                              className={
-                                t.includes("CSTDCS") || t.includes("CSTĐCS")
-                                  ? "border-amber-400 text-amber-700 bg-amber-50"
-                                  : "border-blue-300 text-blue-700 bg-blue-50"
-                              }
-                            >
-                              {t.includes("CSTDCS") || t.includes("CSTĐCS") ? "CSTĐCS" : "LĐTT"}
-                            </Badge>
-                          ))}
-                        </div>
-                      </TableCell>
-                      <TableCell className="py-3 px-4 text-left">
-                        <div className="inline-block">{renderStatusBadge(item.status)}</div>
-                        {item.status === "RETURNED" && item.returnReason && (
-                          <div className="text-[11px] text-rose-600 mt-1 max-w-xs truncate" title={item.returnReason}>
-                            Lý do: {item.returnReason}
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell className="py-3 px-4 text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-8 text-xs flex items-center gap-1"
-                            onClick={() => setViewingEval(item)}
-                          >
-                            <Eye className="h-3.5 w-3.5 text-blue-600" />
-                            Xem hồ sơ
-                          </Button>
-
-                          {(item.status === "SUBMITTED" || item.status === "PARTY_REVIEWED") && (
-                            <Button
-                              variant="destructive"
-                              size="sm"
-                              className="h-8 text-xs flex items-center gap-1"
-                              onClick={() => {
-                                setReturningEval(item);
-                                setReturnReason("");
-                              }}
-                            >
-                              <RotateCcw className="h-3.5 w-3.5" />
-                              Trả về
-                            </Button>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+        }
+        pagination={{
+          page,
+          pageSize,
+          totalElements: filteredEvals.length,
+          totalPages: Math.ceil(filteredEvals.length / pageSize),
+          onPageChange: setPage,
+          onPageSizeChange: (newPageSize) => {
+            setPageSize(newPageSize);
+            setPage(0);
+          },
+        }}
+      />
 
       {/* DIALOG XEM CHI TIẾT HỒ SƠ */}
       {viewingEval && (
@@ -587,6 +719,68 @@ export default function UnitStaffEvaluationsPage() {
                   </div>
                 </div>
               </div>
+
+              {/* PHẦN III: BÁO CÁO THÀNH TÍCH CSTĐCS (NẾU CÓ ĐĂNG KÝ CSTĐCS) */}
+              {viewingEval.registeredTitles?.includes("TITLE_CSTDCS") && (
+                <div className="border border-amber-300 rounded-lg p-4 space-y-3 bg-amber-50/50">
+                  <div className="flex items-center justify-between border-b border-amber-200 pb-2">
+                    <h4 className="font-bold text-amber-950 uppercase text-xs flex items-center gap-1.5">
+                      <Award className="w-4 h-4 text-amber-600" />
+                      III. Báo cáo thành tích Chiến sĩ thi đua cơ sở (Mẫu 06)
+                    </h4>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleExportCstdcsDocx(viewingEval)}
+                      className="h-7 text-xs bg-white text-amber-900 border-amber-300 hover:bg-amber-100 flex items-center gap-1 font-semibold"
+                    >
+                      <Download className="w-3.5 h-3.5 text-amber-600" />
+                      Tải Báo cáo Mẫu 06 (Word)
+                    </Button>
+                  </div>
+                  {(() => {
+                    let parsed: any = {};
+                    if (viewingEval.cstdcsReportJson) {
+                      try {
+                        parsed =
+                          typeof viewingEval.cstdcsReportJson === "string"
+                            ? JSON.parse(viewingEval.cstdcsReportJson)
+                            : viewingEval.cstdcsReportJson;
+                      } catch {
+                        parsed = {};
+                      }
+                    }
+                    return (
+                      <div className="space-y-2 text-xs bg-white p-3 rounded border border-amber-200 text-slate-800">
+                        <div>
+                          <strong className="text-slate-600 block">Tên sáng kiến / Đề tài NCKH:</strong>
+                          <p className="font-medium text-slate-900">{parsed.initiativeName || "—"}</p>
+                        </div>
+                        <div>
+                          <strong className="text-slate-600 block">Số quyết định / Giấy công nhận:</strong>
+                          <p className="font-mono text-blue-700">{parsed.decisionNumber || "—"}</p>
+                        </div>
+                        <div>
+                          <strong className="text-slate-600 block">Tóm tắt hiệu quả áp dụng:</strong>
+                          <p className="text-slate-700 leading-relaxed">{parsed.initiativeSummary || "—"}</p>
+                        </div>
+                        {parsed.duties && (
+                          <div>
+                            <strong className="text-slate-600 block">Nhiệm vụ được giao:</strong>
+                            <p className="text-slate-700">{parsed.duties}</p>
+                          </div>
+                        )}
+                        {parsed.results && (
+                          <div>
+                            <strong className="text-slate-600 block">Kết quả công tác cá nhân:</strong>
+                            <p className="text-slate-700">{parsed.results}</p>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
             </div>
 
             <DialogFooter className="border-t pt-3 flex justify-between items-center">

@@ -1,19 +1,19 @@
-import { PageHeader } from "@/components/common/PageHeader";
+import { useState, useEffect } from "react";
+import {
+  Award,
+  CheckCircle2,
+  XCircle,
+  AlertCircle,
+  HelpCircle,
+  RotateCw,
+  CalendarDays,
+  FileCheck2,
+} from "lucide-react";
+import { evaluationApi } from "@/features/evaluation/api";
+import type { PeriodResponseDto, PersonalEligibilitySummaryDto, MonthlyRatingGrade } from "@/services/evaluation.types";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card,CardContent,CardDescription,CardHeader,CardTitle } from "@/components/ui/card";
-import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from "@/components/ui/select";
-import { evaluationApi } from "@/features/evaluation/api";
-import type { MonthlyRatingGrade,PeriodResponseDto,PersonalEligibilitySummaryDto } from "@/services/evaluation.types";
-import {
-AlertCircle,
-Award,
-CheckCircle2,
-HelpCircle,
-RotateCw,
-XCircle
-} from "lucide-react";
-import { useEffect,useState } from "react";
 import { toast } from "sonner";
 
 const ACADEMIC_MONTH_LABELS = [
@@ -42,11 +42,11 @@ function getGradeBadge(grade?: MonthlyRatingGrade) {
     case "D":
       return <span className="px-2 py-0.5 rounded text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">D</span>;
     case "NGHI_THAI_SAN":
-      return <span className="px-1.5 py-0.5 rounded text-xs font-medium bg-purple-100 text-purple-700 border border-purple-200">Thai sản</span>;
+      return <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-purple-100 text-purple-700 border border-purple-200">Thai sản</span>;
     case "NGHI_OM":
-      return <span className="px-1.5 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">Nghỉ ốm</span>;
+      return <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-700 border border-slate-200">Nghỉ ốm</span>;
     default:
-      return <span className="px-1.5 py-0.5 rounded text-xs text-slate-400 border border-slate-200">—</span>;
+      return <span className="px-1.5 py-0.5 rounded text-[10px] text-slate-400 border border-slate-200">—</span>;
   }
 }
 
@@ -86,8 +86,7 @@ function formatDiscipline(discipline?: string) {
 }
 
 export default function MyEligibilityPage() {
-  const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
-  const [selectedPeriodId, setSelectedPeriodId] = useState<string>("");
+  const [activePeriod, setActivePeriod] = useState<PeriodResponseDto | null>(null);
   const [summary, setSummary] = useState<PersonalEligibilitySummaryDto | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -95,10 +94,11 @@ export default function MyEligibilityPage() {
     evaluationApi
       .getPeriods()
       .then((data) => {
-        setPeriods(data);
-        const active = data.find((p) => p.status === "OPEN") || data[0];
+        // Chỉ lấy đợt đang mở (OPEN)
+        const active = (data || []).find((p) => p.status === "OPEN") || null;
+        setActivePeriod(active);
         if (active) {
-          setSelectedPeriodId(active.id);
+          checkEligibility(active.id);
         }
       })
       .catch((err) => toast.error(err.message || "Không thể tải đợt đánh giá"));
@@ -118,12 +118,6 @@ export default function MyEligibilityPage() {
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    if (selectedPeriodId) {
-      checkEligibility(selectedPeriodId);
-    }
-  }, [selectedPeriodId]);
 
   const renderTitleBadge = (title?: string) => {
     switch (title) {
@@ -179,41 +173,47 @@ export default function MyEligibilityPage() {
   const isQuotaOk =
     !snapshot?.isFacultyMember || (snapshot.teachingQuotaMet && snapshot.nckhQuotaMet);
 
-  // Criteria checks for CSTĐCS
+  // Criteria checks for CSTĐCS - BẮT BUỘC Hoàn thành xuất sắc nhiệm vụ
   const hasInnovation = Boolean(
     summary?.cstdcsResult?.metrics?.hasApprovedInnovation ?? snapshot?.hasApprovedInnovation
   );
-  const isCstdcsAnnualOrInnovationOk =
-    snapshot?.annualRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU" || hasInnovation;
+  const isCstdcsAnnualOk = snapshot?.annualRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU";
   const isCstdcsMonthOk = countA >= 11;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-16">
+    <div className="space-y-6 max-w-5xl mx-auto">
       {/* Header */}
-      <PageHeader title={"Điều kiện thi đua cá nhân"} breadcrumbs={[{ label: "Điều kiện thi đua cá nhân" }]} actions={<><div className="flex items-center gap-2">
-          <div className="w-56">
-            <Select value={selectedPeriodId} onValueChange={setSelectedPeriodId}>
-              <SelectTrigger>
-                <SelectValue placeholder="Chọn năm học" />
-              </SelectTrigger>
-              <SelectContent>
-                {periods.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    Năm học {p.academicYear}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+      <div className="border-b pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+            <Award className="h-6 w-6 text-[#21409A]" />
+            Tra cứu Sơ bộ Điều kiện Thi đua Cá nhân
+          </h1>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {activePeriod ? (
+            <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-xs shadow-2xs">
+              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="text-slate-600">Đợt đang mở:</span>
+              <strong className="text-[#21409A] font-bold">Năm học {activePeriod.academicYear}</strong>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+              <AlertCircle className="h-3.5 w-3.5 text-amber-600" />
+              <span>Chưa có đợt đánh giá nào đang mở</span>
+            </div>
+          )}
           <Button
-            onClick={() => checkEligibility(selectedPeriodId)}
-            disabled={loading || !selectedPeriodId}
-            className="bg-[#21409A] hover:bg-[#1a337a] text-white flex items-center gap-1.5 shadow-xs"
+            onClick={() => activePeriod && checkEligibility(activePeriod.id)}
+            disabled={loading || !activePeriod}
+            className="bg-[#21409A] hover:bg-[#1a337a] text-white flex items-center gap-1.5 shadow-xs text-xs h-8"
           >
-            <RotateCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-            Kiểm tra điều kiện
+            <RotateCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            Kiểm tra lại
           </Button>
-        </div></>} />
+        </div>
+      </div>
 
       {loading ? (
         <div className="py-16 text-center text-slate-500 flex flex-col items-center justify-center gap-2">
@@ -235,7 +235,7 @@ export default function MyEligibilityPage() {
       ) : (
         <div className="space-y-6">
           {/* Hero Card: Highest Eligible Title */}
-          <Card className="border border-slate-200 bg-slate-50    shadow-xs">
+          <Card className="border border-slate-200 bg-gradient-to-r from-slate-50 via-white to-blue-50/30 shadow-xs">
             <CardHeader className="pb-3">
               <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
                 Kết quả thẩm định tự động
@@ -243,7 +243,9 @@ export default function MyEligibilityPage() {
               <CardTitle className="text-xl text-slate-800">
                 Cán bộ: <span className="text-[#21409A]">{summary.fullName}</span> ({summary.personalId})
               </CardTitle>
-              
+              <CardDescription>
+                Dựa trên điểm 12 tháng, kết quả xếp loại năm, kỷ luật và thẩm định sáng kiến từ Hội đồng.
+              </CardDescription>
             </CardHeader>
             <CardContent className="pt-2">
               <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -275,7 +277,7 @@ export default function MyEligibilityPage() {
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-sm font-semibold text-slate-700 flex items-center gap-2">
-                  
+                  <CalendarDays className="h-4 w-4 text-[#21409A]" />
                   Điểm xếp loại 12 tháng năm học (Academic Year Ratings)
                 </CardTitle>
                 <div className="text-xs text-slate-500 font-medium space-x-2">
@@ -314,8 +316,8 @@ export default function MyEligibilityPage() {
               <CardHeader className="bg-slate-50/60 pb-3 border-b">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-base text-slate-800 font-bold flex items-center gap-2">
-                    
-                    Tiêu chuẩn Lao động tiên tiến
+                    <FileCheck2 className="h-4 w-4 text-[#21409A]" />
+                    1. Tiêu chuẩn Lao động tiên tiến
                   </CardTitle>
                   {summary.ldttResult.eligible ? (
                     <CheckCircle2 className="h-5 w-5 text-emerald-600" />
@@ -393,8 +395,8 @@ export default function MyEligibilityPage() {
               <CardHeader className="bg-slate-50/60 pb-3 border-b">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-base text-slate-800 font-bold flex items-center gap-2">
-                    
-                    Tiêu chuẩn Chiến sĩ thi đua cơ sở
+                    <Award className="h-4 w-4 text-amber-600" />
+                    2. Tiêu chuẩn Chiến sĩ thi đua cơ sở
                   </CardTitle>
                   {summary.cstdcsResult.eligible ? (
                     <CheckCircle2 className="h-5 w-5 text-emerald-600" />
@@ -419,13 +421,13 @@ export default function MyEligibilityPage() {
 
                 {/* 2. Tiêu chuẩn thành tích / Xếp loại năm */}
                 <div className="flex items-start gap-2">
-                  {isCstdcsAnnualOrInnovationOk ? (
+                  {isCstdcsAnnualOk ? (
                     <CheckCircle2 className="h-4 w-4 text-emerald-600 mt-0.5 shrink-0" />
                   ) : (
                     <XCircle className="h-4 w-4 text-red-500 mt-0.5 shrink-0" />
                   )}
                   <span className="text-slate-700">
-                    Thành tích / Xếp loại năm: <strong>{hasInnovation ? "Có sáng kiến được công nhận đạt" : formatAnnualRating(snapshot?.annualRating)}</strong> (yêu cầu có Sáng kiến đạt hoặc Hoàn thành xuất sắc nhiệm vụ)
+                    Xếp loại năm: <strong>{formatAnnualRating(snapshot?.annualRating)}</strong> (bắt buộc phải tự xếp loại hoặc đạt <strong>Hoàn thành xuất sắc nhiệm vụ</strong>)
                   </span>
                 </div>
 

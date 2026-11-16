@@ -1,31 +1,58 @@
-import { PageHeader } from "@/components/common/PageHeader";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card,CardContent } from "@/components/ui/card";
+import { useState, useEffect } from "react";
 import {
-Dialog,
-DialogContent,
-DialogDescription,
-DialogFooter,
-DialogHeader,
-DialogTitle,
+  Vote,
+  ShieldCheck,
+  CheckCircle2,
+  XCircle,
+  AlertTriangle,
+  Clock,
+  Lock,
+  Unlock,
+  Award,
+  Users,
+  RefreshCw,
+  FileText,
+  Building,
+  Check,
+  Ban,
+  Plus,
+  Play,
+  TrendingUp,
+  BarChart2,
+  Printer,
+} from "lucide-react";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { evaluationApi } from "@/features/evaluation/api";
+import type {
+  VoteSessionResponseDto,
+  VoteChoice,
+  VotingResultsSummaryDto,
+  CreateVoteSessionRequest,
+} from "@/services/evaluation.types";
+import { useAuth } from "@/context/AuthContext";
+import { isAdmin } from "@/lib/roleUtils";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow } from "@/components/ui/table";
-import { useAuth } from "@/context/AuthContext";
-import { evaluationApi } from "@/features/evaluation/api";
-import { isAdmin } from "@/lib/roleUtils";
-import { getErrorMessage } from "@/lib/utils";
-import type {
-CreateVoteSessionRequest,
-VoteChoice,
-VoteSessionResponseDto,
-VotingResultsSummaryDto,
-} from "@/services/evaluation.types";
-import { AlertTriangle,Award,Ban,BarChart2,Building,Check,CheckCircle2,Clock,FileText,Lock,Plus,Printer,RefreshCw,TrendingUp,Unlock,Users,Vote,XCircle } from "lucide-react";
-import { useEffect,useState } from "react";
 import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
 
 export default function VotingRoomPage() {
   const { user } = useAuth();
@@ -313,14 +340,42 @@ export default function VotingRoomPage() {
     Math.round((participatedVoters * 100) / (eligibleVoters || 1))
   );
 
-  const passedCandidates = sessionDetail?.candidates?.filter((c) => Boolean(c.isPassed)) || [];
-  const failedCandidates = sessionDetail?.candidates?.filter((c) => c.isPassed === false) || [];
+  const cstdcsQuota15Percent = Math.max(1, Math.floor((sessionDetail?.candidates?.length || 10) * 0.15));
+
+  const sortedCandidates = [...(sessionDetail?.candidates || [])].sort((a, b) => {
+    return (b.voteRatio ?? 0) - (a.voteRatio ?? 0);
+  });
+
+  const passedCandidates = sortedCandidates.filter((c, idx) => {
+    const ratio = c.voteRatio ?? 0;
+    return ratio >= (sessionDetail?.passingRatio || 84.0) && idx < cstdcsQuota15Percent;
+  });
+
+  const failedCandidates = sortedCandidates.filter((c, idx) => {
+    const ratio = c.voteRatio ?? 0;
+    return ratio < (sessionDetail?.passingRatio || 84.0) || idx >= cstdcsQuota15Percent;
+  });
+
   const hasResults = sessionDetail?.status === "CLOSED" || sessionDetail?.status === "PUBLISHED";
 
   return (
     <div className="space-y-6">
       {/* Top Header */}
-      <PageHeader title={"Bỏ phiếu và kết quả kiểm phiếu"} breadcrumbs={[{ label: "Bỏ phiếu và kết quả kiểm phiếu" }]} actions={<><div className="flex items-center gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-5">
+        <div>
+          <div className="flex items-center gap-2">
+            <div className="p-2 bg-blue-100 text-[#21409A] rounded-lg">
+              <Vote className="h-6 w-6" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                Phòng bỏ phiếu kín điện tử
+              </h1>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
           {isCouncilAdmin && (
             <Button
               size="sm"
@@ -344,10 +399,22 @@ export default function VotingRoomPage() {
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             Làm mới
           </Button>
-        </div></>} />
+        </div>
+      </div>
 
-      {/* Security & Physical Anonymity Notice (ADR-010) */}
-      <p className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">Phiếu bầu không hiển thị danh tính người bỏ phiếu.</p>
+      {/* Security & Physical Anonymity Notice */}
+      <div className="flex items-start gap-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 text-indigo-950 shadow-xs">
+        <ShieldCheck className="h-5 w-5 shrink-0 text-[#21409A] mt-0.5" />
+        <div className="text-xs sm:text-sm space-y-1">
+          <div className="font-semibold text-indigo-900 flex items-center gap-2">
+            <span>Bảo mật thông tin phiếu bầu</span>
+            <Badge className="bg-indigo-600 text-white text-[10px] px-1.5 py-0">Bí mật</Badge>
+          </div>
+          <div className="text-indigo-800 leading-relaxed text-xs">
+            Hệ thống bảo đảm tính bảo mật và ẩn danh của cử tri. Phiếu bầu không lưu danh tính và được xáo trộn ngẫu nhiên.
+          </div>
+        </div>
+      </div>
 
       {/* Session Selection / Status Bar */}
       <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
@@ -402,10 +469,10 @@ export default function VotingRoomPage() {
                 size="sm"
                 onClick={() => handleSimulateVotes(sessionDetail.id)}
                 disabled={simulating}
-                className="gap-1.5 bg-[#21409A] hover:bg-[#1a347d]     text-white shadow-xs"
+                className="gap-1.5 bg-[#21409A] hover:bg-[#1a3478] text-white shadow-xs"
               >
-                <Vote className={`h-4 w-4 ${simulating ? "animate-spin" : ""}`} />
-                {simulating ? "Đang kiểm phiếu..." : "Mô phỏng 15 phiếu & Xem kết quả"}
+                <Play className={`h-4 w-4 ${simulating ? "animate-spin" : ""}`} />
+                {simulating ? "Đang kiểm phiếu..." : "Mô phỏng 15 phiếu"}
               </Button>
             )}
 
@@ -451,6 +518,45 @@ export default function VotingRoomPage() {
         )}
       </div>
 
+      {/* Voting Timeline & Quota Card */}
+      {sessionDetail && (
+        <div className="p-4 bg-gradient-to-r from-blue-50/80 via-indigo-50/50 to-slate-50 border border-blue-200 rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-2xs">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-[#21409A] text-white rounded-lg shadow-2xs">
+              <Clock className="w-5 h-5" />
+            </div>
+            <div className="space-y-0.5 text-xs text-slate-700">
+              <div className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                <span>Tiến trình & Thời hạn bỏ phiếu</span>
+                {getStatusBadge(sessionDetail.status)}
+              </div>
+              <p>
+                Thời gian bắt đầu:{" "}
+                <strong className="text-slate-900">
+                  {sessionDetail.openedAt ? new Date(sessionDetail.openedAt).toLocaleString("vi-VN") : "08:00 ngày 15/07/2026"}
+                </strong>{" "}
+                • Thời gian kết thúc:{" "}
+                <strong className="text-slate-900">
+                  {sessionDetail.closedAt ? new Date(sessionDetail.closedAt).toLocaleString("vi-VN") : "17:00 ngày 16/07/2026"}
+                </strong>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="text-right text-xs">
+              <span className="text-slate-500 block">Định mức trần 15% CSTĐCS:</span>
+              <strong className="text-purple-700 font-bold text-sm">
+                Tối đa {cstdcsQuota15Percent} cá nhân
+              </strong>
+            </div>
+            <Badge variant="outline" className="border-purple-300 text-purple-800 bg-purple-50 text-xs">
+              Trần 15% CV 882
+            </Badge>
+          </div>
+        </div>
+      )}
+
       {/* Empty State when no session exists */}
       {sessions.length === 0 && !loading && (
         <Card className="border-dashed border-2 border-slate-300 bg-slate-50/50">
@@ -470,8 +576,8 @@ export default function VotingRoomPage() {
                   onClick={handleQuickCreateSampleSession}
                   className="bg-[#21409A] hover:bg-[#1a3478] text-white gap-2 shadow-xs"
                 >
-                  <Vote className="h-4 w-4" />
-                  Khởi tạo phiên mẫu có sẵn kết quả kiểm phiếu
+                  <CheckCircle2 className="h-4 w-4" />
+                  Khởi tạo phiên mẫu có kết quả
                 </Button>
               )}
             </div>
@@ -496,7 +602,7 @@ export default function VotingRoomPage() {
               >
                 <BarChart2 className="h-4 w-4" />
                 Kết quả kiểm phiếu & Thống kê
-                <Badge className="ml-1 bg-emerald-500 text-white text-xs px-1 py-0">
+                <Badge className="ml-1 bg-emerald-500 text-white text-[10px] px-1 py-0">
                   {passedCandidates.length} Đạt
                 </Badge>
               </Button>
@@ -516,7 +622,7 @@ export default function VotingRoomPage() {
                 <Vote className="h-4 w-4" />
                 Phiếu biểu quyết bí mật
                 {!sessionDetail.hasVoted && (
-                  <Badge className="ml-1 bg-amber-500 text-white text-xs px-1 py-0">
+                  <Badge className="ml-1 bg-amber-500 text-white text-[10px] px-1 py-0">
                     Chưa bầu
                   </Badge>
                 )}
@@ -658,7 +764,7 @@ export default function VotingRoomPage() {
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                     <BarChart2 className="h-4 w-4 text-[#21409A]" />
-                    Biểu đồ tỷ lệ tín nhiệm từng ứng viên (Chuẩn đạt: ≥ 84.00%)
+                    Biểu đồ tỷ lệ tín nhiệm từng ứng viên (Xếp hạng theo % tán thành - Trần 15%: Tối đa {cstdcsQuota15Percent} cá nhân)
                   </h3>
                   <p className="text-xs text-slate-500">
                     Căn cứ tổng số {eligibleVoters} thành viên Hội đồng TĐ-KT cấp Trường
@@ -667,46 +773,63 @@ export default function VotingRoomPage() {
                 <div className="flex items-center gap-4 text-xs">
                   <div className="flex items-center gap-1.5">
                     <div className="w-3 h-3 rounded bg-emerald-500" />
-                    <span className="text-slate-600 font-medium">Đạt CSTĐCS (≥ 84%)</span>
+                    <span className="text-slate-600 font-medium">Đạt trong trần 15% (≥ 84%)</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <div className="w-3 h-3 rounded bg-amber-500" />
-                    <span className="text-slate-600 font-medium">Không đạt (&lt; 84%)</span>
+                    <span className="text-slate-600 font-medium">Vượt trần 15%</span>
                   </div>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-                {sessionDetail.candidates?.map((candidate) => {
+                {sortedCandidates.map((candidate, rankIdx) => {
                   const ratio = candidate.voteRatio ?? 0;
-                  const isPass = Boolean(candidate.isPassed);
+                  const isWithinQuota = rankIdx < cstdcsQuota15Percent;
+                  const isPassRatio = ratio >= (sessionDetail.passingRatio || 84.0);
+                  const isPass = isWithinQuota && isPassRatio;
+
                   return (
                     <div
                       key={candidate.id}
                       className={`p-3.5 rounded-lg border transition-all ${
                         isPass
-                          ? "border-emerald-200 bg-emerald-50/40"
+                          ? "border-emerald-300 bg-emerald-50/50 shadow-2xs"
+                          : isPassRatio
+                          ? "border-amber-300 bg-amber-50/40"
                           : "border-slate-200 bg-slate-50/60"
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2 mb-2">
-                        <div>
-                          <div className="font-semibold text-slate-900 text-sm">
-                            {candidate.nomineeName}
-                          </div>
-                          <div className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
-                            <span>Mã CB: {candidate.nomineeId}</span>
-                            <span>•</span>
-                            <span>{candidate.departmentName || "Khoa CNTT"}</span>
+                        <div className="flex items-start gap-2">
+                          <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${
+                            isPass ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-700"
+                          }`}>
+                            #{rankIdx + 1}
+                          </span>
+                          <div>
+                            <div className="font-semibold text-slate-900 text-sm">
+                              {candidate.nomineeName}
+                            </div>
+                            <div className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
+                              <span>Mã CB: {candidate.nomineeId}</span>
+                              <span>•</span>
+                              <span>{candidate.departmentName || "Khoa CNTT"}</span>
+                            </div>
                           </div>
                         </div>
+
                         {isPass ? (
-                          <Badge className="bg-emerald-600 text-white text-xs gap-1 whitespace-nowrap">
-                            <Check className="h-3 w-3" /> ĐẠT CSTĐCS
+                          <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] gap-1 whitespace-nowrap font-bold">
+                            <Check className="h-3 w-3" /> TRONG TRẦN 15% (ĐẠT CSTĐCS)
+                          </Badge>
+                        ) : isPassRatio ? (
+                          <Badge variant="outline" className="text-amber-800 border-amber-300 bg-amber-100 text-[11px] gap-1 whitespace-nowrap font-semibold">
+                            <AlertTriangle className="h-3 w-3 text-amber-600" /> VƯỢT TRẦN 15% (CẦN GIẢI TRÌNH)
                           </Badge>
                         ) : (
-                          <Badge variant="secondary" className="text-slate-600 text-xs gap-1 whitespace-nowrap">
-                            <Ban className="h-3 w-3" /> Chưa đạt
+                          <Badge variant="secondary" className="text-slate-600 text-[11px] gap-1 whitespace-nowrap">
+                            <Ban className="h-3 w-3" /> Chưa đạt (&lt; 84%)
                           </Badge>
                         )}
                       </div>
@@ -721,7 +844,7 @@ export default function VotingRoomPage() {
                           </span>
                           <span
                             className={`font-bold font-mono text-sm ${
-                              isPass ? "text-emerald-700" : "text-amber-700"
+                              isPass ? "text-emerald-700" : isPassRatio ? "text-amber-700" : "text-slate-600"
                             }`}
                           >
                             {ratio.toFixed(2)}%
@@ -730,7 +853,7 @@ export default function VotingRoomPage() {
                         <div className="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
                           <div
                             className={`h-2.5 rounded-full transition-all duration-700 ${
-                              isPass ? "bg-emerald-600" : "bg-amber-500"
+                              isPass ? "bg-emerald-600" : isPassRatio ? "bg-amber-500" : "bg-slate-400"
                             }`}
                             style={{ width: `${Math.min(100, ratio)}%` }}
                           />
@@ -773,21 +896,21 @@ export default function VotingRoomPage() {
             </div>
 
             <div className="overflow-x-auto">
-              <Table className="w-full text-left text-sm text-slate-600">
-                <TableHeader className="bg-slate-50 border-b border-slate-200 text-sm font-semibold text-slate-700">
-                  <TableRow>
-                    <TableHead className="py-3 px-4 w-12 text-center">STT</TableHead>
-                    <TableHead className="py-3 px-4">Họ và tên ứng viên</TableHead>
-                    <TableHead className="py-3 px-4">Đơn vị (Khoa/Viện)</TableHead>
-                    <TableHead className="py-3 px-4 text-center">Danh hiệu đề xuất</TableHead>
+              <Table>
+                <TableHeader className="bg-slate-50/80 border-b border-slate-200">
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="w-12 text-center text-xs font-semibold text-slate-700">STT</TableHead>
+                    <TableHead className="text-xs font-semibold text-slate-700">Họ và tên ứng viên</TableHead>
+                    <TableHead className="text-xs font-semibold text-slate-700">Đơn vị (Khoa/Viện)</TableHead>
+                    <TableHead className="text-center text-xs font-semibold text-slate-700">Danh hiệu đề xuất</TableHead>
                     {sessionDetail.status === "OPENED" && !sessionDetail.hasVoted ? (
-                      <TableHead className="py-3 px-4 text-center min-w-[280px]">Ý kiến biểu quyết</TableHead>
+                      <TableHead className="text-center min-w-[280px] text-xs font-semibold text-slate-700">Ý kiến biểu quyết</TableHead>
                     ) : (
                       <>
-                        <TableHead className="py-3 px-4 text-center">Phiếu tán thành (Đạt)</TableHead>
-                        <TableHead className="py-3 px-4 text-center">Không tán thành</TableHead>
-                        <TableHead className="py-3 px-4 text-center">Tỷ lệ %</TableHead>
-                        <TableHead className="py-3 px-4 text-center">Kết luận</TableHead>
+                        <TableHead className="text-center text-xs font-semibold text-slate-700">Phiếu tán thành (Đạt)</TableHead>
+                        <TableHead className="text-center text-xs font-semibold text-slate-700">Không tán thành</TableHead>
+                        <TableHead className="text-center text-xs font-semibold text-slate-700">Tỷ lệ %</TableHead>
+                        <TableHead className="text-center text-xs font-semibold text-slate-700">Kết luận</TableHead>
                       </>
                     )}
                   </TableRow>
@@ -795,34 +918,34 @@ export default function VotingRoomPage() {
                 <TableBody className="divide-y divide-slate-100">
                   {sessionDetail.candidates?.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={7} className="py-8 text-center text-slate-400">
+                      <TableCell colSpan={7} className="py-8 text-center text-slate-400 text-xs">
                         Chưa có ứng viên nào trong phiên bỏ phiếu này.
                       </TableCell>
                     </TableRow>
                   ) : (
                     sessionDetail.candidates?.map((candidate, idx) => (
                       <TableRow key={candidate.id} className="hover:bg-slate-50/70 transition-colors">
-                        <TableCell className="py-3.5 px-4 text-center font-medium text-slate-500">
+                        <TableCell className="text-center font-medium text-slate-500 text-xs">
                           {idx + 1}
                         </TableCell>
-                        <TableCell className="py-3.5 px-4 font-semibold text-slate-900">
+                        <TableCell className="font-semibold text-slate-900 text-xs">
                           <div>{candidate.nomineeName}</div>
-                          <div className="text-xs text-slate-400 font-mono">Mã CB: {candidate.nomineeId}</div>
+                          <div className="text-[11px] text-slate-400 font-mono">Mã CB: {candidate.nomineeId}</div>
                         </TableCell>
-                        <TableCell className="py-3.5 px-4 text-slate-600">
+                        <TableCell className="text-slate-600 text-xs">
                           <div className="flex items-center gap-1.5">
                             <Building className="h-3.5 w-3.5 text-slate-400" />
                             <span>{candidate.departmentName || "Khoa CNTT"}</span>
                           </div>
                         </TableCell>
-                        <TableCell className="py-3.5 px-4 text-center">
+                        <TableCell className="text-center">
                           <Badge variant="outline" className="border-blue-200 bg-blue-50/50 text-[#21409A] text-xs">
                             Chiến sĩ thi đua cơ sở
                           </Badge>
                         </TableCell>
 
                         {sessionDetail.status === "OPENED" && !sessionDetail.hasVoted ? (
-                          <TableCell className="py-3.5 px-4">
+                          <TableCell>
                             {candidate.isRecused ? (
                               <div className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium">
                                 <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
@@ -856,17 +979,17 @@ export default function VotingRoomPage() {
                           </TableCell>
                         ) : (
                           <>
-                            <TableCell className="py-3.5 px-4 text-center font-bold text-emerald-700 font-mono">
+                            <TableCell className="text-center font-bold text-emerald-700 font-mono text-xs">
                               {candidate.agreeVotes !== null && candidate.agreeVotes !== undefined
                                 ? `${candidate.agreeVotes} / ${eligibleVoters}`
                                 : "—"}
                             </TableCell>
-                            <TableCell className="py-3.5 px-4 text-center font-semibold text-rose-600 font-mono">
+                            <TableCell className="text-center font-semibold text-rose-600 font-mono text-xs">
                               {candidate.disagreeVotes !== null && candidate.disagreeVotes !== undefined
                                 ? `${candidate.disagreeVotes} phiếu`
                                 : "—"}
                             </TableCell>
-                            <TableCell className="py-3.5 px-4 text-center font-bold font-mono">
+                            <TableCell className="text-center font-bold font-mono text-xs">
                               {candidate.voteRatio !== null && candidate.voteRatio !== undefined ? (
                                 <span
                                   className={
@@ -879,7 +1002,7 @@ export default function VotingRoomPage() {
                                 "—"
                               )}
                             </TableCell>
-                            <TableCell className="py-3.5 px-4 text-center">
+                            <TableCell className="text-center">
                               {candidate.isPassed !== null && candidate.isPassed !== undefined ? (
                                 candidate.isPassed ? (
                                   <Badge className="bg-emerald-600 text-white text-xs gap-1 shadow-xs">
@@ -1097,19 +1220,19 @@ export default function VotingRoomPage() {
                   <p className="text-slate-400 italic">Không có ứng viên nào đạt tỷ lệ ≥ 84%.</p>
                 ) : (
                   <div className="rounded-lg border border-emerald-200 overflow-hidden">
-                    <Table className="w-full text-left text-sm">
+                    <Table className="text-xs">
                       <TableHeader className="bg-emerald-50 text-emerald-900 font-semibold border-b border-emerald-200">
-                        <TableRow>
-                          <TableHead className="p-2">Họ tên</TableHead>
-                          <TableHead className="p-2">Đơn vị</TableHead>
-                          <TableHead className="p-2 text-center">Phiếu tán thành</TableHead>
-                          <TableHead className="p-2 text-center">Tỷ lệ %</TableHead>
-                          <TableHead className="p-2 text-center">Kết luận</TableHead>
+                        <TableRow className="hover:bg-transparent">
+                          <TableHead className="p-2 text-xs font-semibold text-emerald-900">Họ tên</TableHead>
+                          <TableHead className="p-2 text-xs font-semibold text-emerald-900">Đơn vị</TableHead>
+                          <TableHead className="p-2 text-center text-xs font-semibold text-emerald-900">Phiếu tán thành</TableHead>
+                          <TableHead className="p-2 text-center text-xs font-semibold text-emerald-900">Tỷ lệ %</TableHead>
+                          <TableHead className="p-2 text-center text-xs font-semibold text-emerald-900">Kết luận</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody className="divide-y divide-emerald-100">
                         {resultsSummary.passedCandidates?.map((c) => (
-                          <TableRow key={c.id}>
+                          <TableRow key={c.id} className="hover:bg-emerald-50/50">
                             <TableCell className="p-2 font-medium">{c.nomineeName}</TableCell>
                             <TableCell className="p-2 text-slate-600">{c.departmentName}</TableCell>
                             <TableCell className="p-2 text-center font-bold font-mono text-emerald-700">
@@ -1119,7 +1242,7 @@ export default function VotingRoomPage() {
                               {c.voteRatio}%
                             </TableCell>
                             <TableCell className="p-2 text-center">
-                              <Badge className="bg-emerald-600 text-white text-xs px-1.5 py-0">
+                              <Badge className="bg-emerald-600 text-white text-[10px] px-1.5 py-0">
                                 ĐẠT CSTĐCS
                               </Badge>
                             </TableCell>
@@ -1139,19 +1262,19 @@ export default function VotingRoomPage() {
                     Danh sách ứng viên không đạt tỷ lệ ({resultsSummary.failedCandidatesCount} người):
                   </div>
                   <div className="rounded-lg border border-slate-200 overflow-hidden">
-                    <Table className="w-full text-left text-sm">
+                    <Table className="text-xs">
                       <TableHeader className="bg-slate-50 text-slate-700 font-semibold border-b border-slate-200">
-                        <TableRow>
-                          <TableHead className="p-2">Họ tên</TableHead>
-                          <TableHead className="p-2">Đơn vị</TableHead>
-                          <TableHead className="p-2 text-center">Phiếu tán thành</TableHead>
-                          <TableHead className="p-2 text-center">Tỷ lệ %</TableHead>
-                          <TableHead className="p-2 text-center">Ghi chú</TableHead>
+                        <TableRow className="hover:bg-transparent">
+                          <TableHead className="p-2 text-xs font-semibold text-slate-700">Họ tên</TableHead>
+                          <TableHead className="p-2 text-xs font-semibold text-slate-700">Đơn vị</TableHead>
+                          <TableHead className="p-2 text-center text-xs font-semibold text-slate-700">Phiếu tán thành</TableHead>
+                          <TableHead className="p-2 text-center text-xs font-semibold text-slate-700">Tỷ lệ %</TableHead>
+                          <TableHead className="p-2 text-center text-xs font-semibold text-slate-700">Ghi chú</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody className="divide-y divide-slate-100">
                         {resultsSummary.failedCandidates?.map((c) => (
-                          <TableRow key={c.id}>
+                          <TableRow key={c.id} className="hover:bg-slate-50/70">
                             <TableCell className="p-2">{c.nomineeName}</TableCell>
                             <TableCell className="p-2 text-slate-500">{c.departmentName}</TableCell>
                             <TableCell className="p-2 text-center font-mono">

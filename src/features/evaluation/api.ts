@@ -2,6 +2,8 @@ import { apiClient } from "@/lib/axios";
 import type {
   PeriodResponseDto,
   CreatePeriodRequest,
+  EndStageEarlyRequestDto,
+  UpdatePeriodRequestDto,
   PeriodStatus,
   MonthlyRatingImportResultDto,
   MonthlyRatingResponseDto,
@@ -64,6 +66,22 @@ export const evaluationApi = {
     return res.data.result;
   },
 
+  endStageEarly: async (periodId: string, data?: EndStageEarlyRequestDto): Promise<PeriodResponseDto> => {
+    const res = await apiClient.post<ApiResponse<PeriodResponseDto>>(
+      `/api/ees/v1/periods/${periodId}/end-stage-early`,
+      data || {}
+    );
+    return res.data.result;
+  },
+
+  updatePeriod: async (periodId: string, data: UpdatePeriodRequestDto): Promise<PeriodResponseDto> => {
+    const res = await apiClient.put<ApiResponse<PeriodResponseDto>>(
+      `/api/ees/v1/periods/${periodId}`,
+      data
+    );
+    return res.data.result;
+  },
+
   // Monthly Ratings
   importMonthlyRatings: async (file: File, periodId: string): Promise<MonthlyRatingImportResultDto> => {
     const formData = new FormData();
@@ -77,6 +95,7 @@ export const evaluationApi = {
         headers: {
           "Content-Type": "multipart/form-data",
         },
+        timeout: 120_000, // 120 seconds timeout for large excel import
       }
     );
     return res.data.result;
@@ -537,6 +556,52 @@ export const evaluationApi = {
       "/api/ees/v1/personal-cv",
       data
     );
+    return res.data.result;
+  },
+
+  // Dev & Testing Utilities
+  seedDepartmentEvaluations: async (departmentCode?: string, periodId?: string): Promise<string> => {
+    const params = new URLSearchParams();
+    if (departmentCode) params.append("departmentCode", departmentCode);
+    if (periodId) params.append("periodId", periodId);
+    const qs = params.toString() ? `?${params.toString()}` : "";
+    const res = await apiClient.post<ApiResponse<string>>(`/api/ees/v1/dev/seed-department-evaluations${qs}`);
+    return res.data.result;
+  },
+
+  seedPartyReviews: async (partyCellCode?: string, periodId?: string): Promise<string> => {
+    const params = new URLSearchParams();
+    if (partyCellCode) params.append("partyCellCode", partyCellCode);
+    if (periodId) params.append("periodId", periodId);
+    const qs = params.toString() ? `?${params.toString()}` : "";
+    const res = await apiClient.post<ApiResponse<string>>(`/api/ees/v1/dev/seed-party-reviews${qs}`);
+    return res.data.result;
+  },
+
+  seedUnitVoting: async (departmentCode?: string, periodId?: string): Promise<string> => {
+    const params = new URLSearchParams();
+    if (departmentCode) params.append("departmentCode", departmentCode);
+    if (periodId) params.append("periodId", periodId);
+    const qs = params.toString() ? `?${params.toString()}` : "";
+    const res = await apiClient.post<ApiResponse<string>>(`/api/ees/v1/dev/seed-unit-voting${qs}`);
+    return res.data.result;
+  },
+
+  resetMyEvaluationDraft: async (personalId?: string, periodId?: string): Promise<string> => {
+    const params = new URLSearchParams();
+    if (personalId) params.append("personalId", personalId);
+    if (periodId) params.append("periodId", periodId);
+    const qs = params.toString() ? `?${params.toString()}` : "";
+    const res = await apiClient.post<ApiResponse<string>>(`/api/ees/v1/dev/reset-my-evaluation${qs}`);
+    return res.data.result;
+  },
+
+  getDepartmentSeedSummary: async (departmentCode?: string, periodId?: string): Promise<Record<string, unknown>> => {
+    const params = new URLSearchParams();
+    if (departmentCode) params.append("departmentCode", departmentCode);
+    if (periodId) params.append("periodId", periodId);
+    const qs = params.toString() ? `?${params.toString()}` : "";
+    const res = await apiClient.get<ApiResponse<Record<string, unknown>>>(`/api/ees/v1/dev/department-summary${qs}`);
     return res.data.result;
   },
 };

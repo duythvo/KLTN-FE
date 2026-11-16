@@ -1,15 +1,13 @@
-import { PageHeader } from "@/components/common/PageHeader";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card,CardContent,CardHeader,CardTitle } from "@/components/ui/card";
-import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from "@/components/ui/select";
-import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow } from "@/components/ui/table";
+import { useState, useEffect } from "react";
+import { UploadCloud, FileSpreadsheet, CheckCircle, AlertTriangle, AlertCircle, RefreshCw } from "lucide-react";
 import { evaluationApi } from "@/features/evaluation/api";
-import { getErrorMessage } from "@/lib/utils";
-import type { MonthlyRatingImportResultDto,MonthlyRatingResponseDto,PeriodResponseDto } from "@/services/evaluation.types";
-import { AlertCircle,AlertTriangle,CheckCircle,RefreshCw,UploadCloud } from "lucide-react";
-import { useEffect,useState } from "react";
+import type { PeriodResponseDto, MonthlyRatingImportResultDto, MonthlyRatingResponseDto } from "@/services/evaluation.types";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
 
 export default function MonthlyRatingsImportPage() {
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
@@ -116,15 +114,19 @@ export default function MonthlyRatingsImportPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <PageHeader title="Nhập xếp loại hàng tháng" breadcrumbs={[{ label: "Nhập xếp loại hàng tháng" }]} />
+      <div className="border-b pb-4">
+        <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+          <FileSpreadsheet className="h-6 w-6 text-[#21409A]" />
+          Nạp Dữ liệu Xếp loại Hàng tháng từ Excel
+        </h1>
+      </div>
 
       {/* Select Period & Upload Area */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Left: Upload Box */}
         <Card className="md:col-span-1 border border-slate-200">
           <CardHeader>
-            <CardTitle className="text-base text-slate-800">Chọn đợt & Tải file</CardTitle>
-            
+            <CardTitle className="text-base text-slate-800">1. Chọn đợt & Tải file</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
@@ -178,14 +180,27 @@ export default function MonthlyRatingsImportPage() {
                 </>
               )}
             </Button>
+
+            <div className="pt-2 border-t border-slate-100">
+              <a
+                href="/templates/danh_gia_thang_chuan.xlsx"
+                download="danh_gia_thang_chuan.xlsx"
+                className="inline-flex items-center justify-center gap-1.5 w-full text-xs font-semibold text-[#21409A] bg-blue-50/80 hover:bg-blue-100/80 border border-blue-200 rounded-lg p-2.5 transition-colors text-center"
+              >
+                <FileSpreadsheet className="h-4 w-4 shrink-0 text-[#21409A]" />
+                <span>Tải file mẫu chuẩn (Test trần 15% & Điểm C/D/Kỷ luật)</span>
+              </a>
+              <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed text-center">
+                Đã cấu hình đủ 18 cán bộ viên chức: 13 LĐTT Khoa CNTT (trần 1 CSTĐCS), 1 dính C, 1 dính D, 1 kỷ luật, 1 thai sản.
+              </p>
+            </div>
           </CardContent>
         </Card>
 
         {/* Right: Import Result Summary */}
         <Card className="md:col-span-2 border border-slate-200">
           <CardHeader>
-            <CardTitle className="text-base text-slate-800">Kết quả đối soát & Nhật ký nạp</CardTitle>
-            
+            <CardTitle className="text-base text-slate-800">2. Kết quả đối soát & Nhật ký nạp</CardTitle>
           </CardHeader>
           <CardContent>
             {!importResult ? (
@@ -221,24 +236,24 @@ export default function MonthlyRatingsImportPage() {
                       <AlertCircle className="h-4 w-4" /> Danh sách dòng không thể nạp ({importResult.errors.length})
                     </div>
                     <div className="max-h-48 overflow-y-auto">
-                      <Table className="w-full text-left text-sm">
-                        <TableHeader className="bg-slate-50 border-b border-red-100 text-slate-600">
-                          <TableRow>
-                            <TableHead className="py-2 px-3">Dòng</TableHead>
-                            <TableHead className="py-2 px-3">Mã cán bộ</TableHead>
-                            <TableHead className="py-2 px-3">Lý do từ chối</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody className="divide-y divide-slate-100">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-slate-50 border-b border-red-100 text-slate-600">
+                          <tr>
+                            <th className="py-2 px-3">Dòng</th>
+                            <th className="py-2 px-3">Mã cán bộ</th>
+                            <th className="py-2 px-3">Lý do từ chối</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
                           {importResult.errors.map((err, idx) => (
-                            <TableRow key={idx} className="hover:bg-red-50/40">
-                              <TableCell className="py-2 px-3 font-semibold text-slate-700">{err.rowNumber}</TableCell>
-                              <TableCell className="py-2 px-3 font-mono text-red-700">{err.personalId}</TableCell>
-                              <TableCell className="py-2 px-3 text-slate-600">{err.reason}</TableCell>
-                            </TableRow>
+                            <tr key={idx} className="hover:bg-red-50/40">
+                              <td className="py-2 px-3 font-semibold text-slate-700">{err.rowNumber}</td>
+                              <td className="py-2 px-3 font-mono text-red-700">{err.personalId}</td>
+                              <td className="py-2 px-3 text-slate-600">{err.reason}</td>
+                            </tr>
                           ))}
-                        </TableBody>
-                      </Table>
+                        </tbody>
+                      </table>
                     </div>
                   </div>
                 )}
@@ -253,7 +268,6 @@ export default function MonthlyRatingsImportPage() {
         <CardHeader className="flex flex-row items-center justify-between pb-3">
           <div>
             <CardTitle className="text-base text-slate-800 font-semibold">Dữ liệu xếp loại tháng hiện có trong đợt</CardTitle>
-            
           </div>
           <Button
             variant="outline"
@@ -271,30 +285,30 @@ export default function MonthlyRatingsImportPage() {
             <div className="py-8 text-center text-sm text-slate-400">Chưa có bản ghi xếp loại tháng nào trong đợt này.</div>
           ) : (
             <div className="overflow-x-auto max-h-96">
-              <Table className="w-full text-left text-sm">
-                <TableHeader className="bg-slate-100 text-slate-700 font-semibold sticky top-0 border-b border-slate-200">
-                  <TableRow>
-                    <TableHead className="py-2.5 px-3">Mã CB</TableHead>
-                    <TableHead className="py-2.5 px-3">Họ và tên</TableHead>
-                    <TableHead className="py-2.5 px-3">Tháng / Năm</TableHead>
-                    <TableHead className="py-2.5 px-3">Xếp loại</TableHead>
-                    <TableHead className="py-2.5 px-3">Ghi chú</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody className="divide-y divide-slate-100">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-100 text-slate-700 font-semibold sticky top-0 border-b border-slate-200">
+                  <tr>
+                    <th className="py-2.5 px-3">Mã CB</th>
+                    <th className="py-2.5 px-3">Họ và tên</th>
+                    <th className="py-2.5 px-3">Tháng / Năm</th>
+                    <th className="py-2.5 px-3">Xếp loại</th>
+                    <th className="py-2.5 px-3">Ghi chú</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
                   {ratings.map((r) => (
-                    <TableRow key={r.id} className="hover:bg-slate-50">
-                      <TableCell className="py-2 px-3 font-mono font-medium text-[#21409A]">{r.personalId}</TableCell>
-                      <TableCell className="py-2 px-3 font-medium text-slate-800">{r.fullName}</TableCell>
-                      <TableCell className="py-2 px-3 text-slate-600">
+                    <tr key={r.id} className="hover:bg-slate-50">
+                      <td className="py-2 px-3 font-mono font-medium text-[#21409A]">{r.personalId}</td>
+                      <td className="py-2 px-3 font-medium text-slate-800">{r.fullName}</td>
+                      <td className="py-2 px-3 text-slate-600">
                         Tháng {r.month}/{r.year}
-                      </TableCell>
-                      <TableCell className="py-2 px-3">{renderGradeBadge(r.rating)}</TableCell>
-                      <TableCell className="py-2 px-3 text-slate-500">{r.note || "-"}</TableCell>
-                    </TableRow>
+                      </td>
+                      <td className="py-2 px-3">{renderGradeBadge(r.rating)}</td>
+                      <td className="py-2 px-3 text-slate-500">{r.note || "-"}</td>
+                    </tr>
                   ))}
-                </TableBody>
-              </Table>
+                </tbody>
+              </table>
             </div>
           )}
         </CardContent>
