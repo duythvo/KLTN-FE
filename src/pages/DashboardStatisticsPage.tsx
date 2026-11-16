@@ -2,7 +2,7 @@ import { useMyCouncils } from "@/features/councils/hooks/useCouncils";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { BadgeCheck, ClipboardCheck, FileText, Vote } from "lucide-react";
+import { BadgeCheck, ClipboardCheck, FileText, RefreshCw, Vote } from "lucide-react";
 import { StatKpiCard } from "@/features/dashboard/components/StatKpiCard";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -34,24 +34,47 @@ function Statistics({ global }: { global: boolean }) {
     if (stage) params.set("status", `STAGE_${stage}`);
     navigate(`${global ? "/admin/innovations" : "/faculty/innovations"}?${params}`);
   };
-  const cards = [["Hồ sơ đã nộp", statistics?.submitted, FileText, "blue"],
-    ["Chờ xử lý tại Khoa", statistics?.waitingKhoa, ClipboardCheck, "amber"],
-    ["Chờ phiếu Trường", statistics?.waitingTruong, Vote, "cyan"],
-    ["Đã công nhận", statistics?.approved, BadgeCheck, "emerald"]] as const;
+  const submitted = statistics?.submitted ?? 0;
+  const scoredTotal = (statistics?.waitingKhoa ?? 0) + (statistics?.waitingTruong ?? 0) + (statistics?.approved ?? 0) + (statistics?.rejected ?? 0);
+  const share = (value?: number) => (scoredTotal > 0 ? (value ?? 0) / scoredTotal : 0);
+  const cards = [
+    { label: "Hồ sơ đã nộp", value: submitted, icon: FileText, color: "blue" },
+    { label: "Chờ xử lý tại Khoa", value: statistics?.waitingKhoa ?? 0, icon: ClipboardCheck, color: "amber", share: share(statistics?.waitingKhoa) },
+    { label: "Chờ phiếu Trường", value: statistics?.waitingTruong ?? 0, icon: Vote, color: "cyan", share: share(statistics?.waitingTruong) },
+    { label: "Đã công nhận", value: statistics?.approved ?? 0, icon: BadgeCheck, color: "emerald", share: share(statistics?.approved) },
+  ] as const;
   return <div className="space-y-5">
     <div className="flex flex-wrap items-center gap-3">
       <Select value={roundId} onValueChange={setRoundId}><SelectTrigger className="w-full bg-white sm:w-64" aria-label="Đợt sáng kiến"><SelectValue /></SelectTrigger>
         <SelectContent><SelectItem value="ALL">Tất cả đợt sáng kiến</SelectItem>{rounds.map(round => <SelectItem key={round.id} value={round.id}>{round.name}</SelectItem>)}</SelectContent></Select>
       {global && <Select value={departmentId} onValueChange={setDepartmentId}><SelectTrigger className="w-full bg-white sm:w-64" aria-label="Khoa"><SelectValue /></SelectTrigger>
         <SelectContent><SelectItem value="ALL">Tất cả khoa</SelectItem>{departments.map(department => <SelectItem key={department.id} value={department.id}>{department.departmentName}</SelectItem>)}</SelectContent></Select>}
-      <Button variant="outline" onClick={() => refetch()} disabled={isLoading}>Làm mới</Button>
+      <Button variant="outline" onClick={() => refetch()} disabled={isLoading}><RefreshCw className="h-4 w-4" />Làm mới</Button>
     </div>
-    {isError ? <div role="alert" className="rounded-md border p-4">Không thể tải thống kê. <Button variant="outline" onClick={() => refetch()}>Thử lại</Button></div>
-      : isLoading ? <p role="status" className="py-10">Đang tải thống kê…</p> : <>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{cards.map(([label, value, icon, colorTheme]) => <StatKpiCard key={label} title={label} value={value ?? 0} icon={icon} colorTheme={colorTheme} />)}</div>
-        <p className="text-sm text-slate-600">Chỉ theo dõi: {statistics?.trackingOnly ?? 0} hồ sơ không chấm điểm.</p>
+    {isError ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        Không thể tải thống kê. Kiểm tra kết nối rồi thử lại.
+        <Button variant="outline" size="sm" onClick={() => refetch()}>Thử lại</Button>
+      </div>
+      : isLoading ? <DashboardSkeleton /> : <>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {cards.map((card, index) => <StatKpiCard key={card.label} index={index} title={card.label} value={card.value} icon={card.icon} colorTheme={card.color}
+            share={"share" in card ? card.share : undefined} shareLabel={"share" in card ? "hồ sơ chấm điểm" : undefined}
+            subtitle={"share" in card ? undefined : `${statistics?.trackingOnly ?? 0} hồ sơ chỉ theo dõi`} />)}
+        </div>
         {statistics && <InnovationDashboardCharts data={statistics} onFaculty={row => open("faculty", row.id)} onStage={row => open(row.key)} />}
       </>}
+  </div>;
+}
+
+function DashboardSkeleton() {
+  return <div role="status" aria-label="Đang tải thống kê" className="space-y-5">
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {[0, 1, 2, 3].map(i => <div key={i} className="h-[132px] animate-pulse rounded-xl border border-slate-200 bg-slate-50" />)}
+    </div>
+    <div className="grid gap-5 xl:grid-cols-5">
+      <div className="h-[330px] animate-pulse rounded-xl border border-slate-200 bg-slate-50 xl:col-span-3" />
+      <div className="h-[330px] animate-pulse rounded-xl border border-slate-200 bg-slate-50 xl:col-span-2" />
+    </div>
   </div>;
 }
 

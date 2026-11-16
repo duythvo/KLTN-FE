@@ -6,6 +6,8 @@ import { returnPath } from "@/lib/sessionGuard";
 import { AlertCircle,Eye,EyeOff,IdCard,Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
+import { getErrorMessage } from "@/lib/utils";
 
 export function LoginForm() {
   const navigate = useNavigate();
@@ -16,7 +18,7 @@ export function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
 
   const errorMessage =
-    error instanceof Error ? error.message : error ? "Đăng nhập thất bại" : null;
+    error ? getErrorMessage(error, COMMON_UI_MESSAGES.loginFailed) : null;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

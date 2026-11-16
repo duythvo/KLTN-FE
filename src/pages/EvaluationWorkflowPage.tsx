@@ -1,27 +1,24 @@
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Calendar,
   CheckCircle2,
   Clock,
   FileText,
   Users,
   Award,
-  AlertCircle,
   ArrowRight,
   ShieldCheck,
-  FileSpreadsheet,
-  ChevronRight,
   Gavel,
-  Layers,
-  Sparkles,
   Lock,
   Info,
   FastForward,
   Settings2,
-  PlayCircle,
+  RotateCcw,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { PageHeader } from "@/components/common/PageHeader";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,6 +30,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/utils";
+import { EVALUATION_ADMIN_MESSAGES as MSG } from "@/constants/messages-evaluation-admin";
 import { evaluationApi } from "@/features/evaluation/api";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -196,6 +194,7 @@ export default function EvaluationWorkflowPage() {
 
   const [stageControlModalOpen, setStageControlModalOpen] = useState(false);
   const [stageActionLoading, setStageActionLoading] = useState(false);
+  const [confirm, confirmDialog] = useConfirmDialog();
 
   const reloadPeriods = async () => {
     try {
@@ -208,19 +207,23 @@ export default function EvaluationWorkflowPage() {
 
   const handleFastEndStage = async (stage: string, title: string) => {
     if (!selectedPeriodId) return;
-    if (!window.confirm(`Bạn có chắc chắn muốn ${title}? Mốc thời hạn sẽ được chốt ngay và hệ thống chuyển tiếp sang giai đoạn kế tiếp.`)) {
-      return;
-    }
+    const ok = await confirm({
+      title: `${title}?`,
+      description: "Mốc thời hạn sẽ được chốt ngay và hệ thống chuyển sang giai đoạn kế tiếp.",
+      confirmText: "Xác nhận",
+      destructive: false,
+    });
+    if (!ok) return;
     setStageActionLoading(true);
     try {
       await evaluationApi.endStageEarly(selectedPeriodId, {
         stage,
         action: "END_STAGE",
       });
-      toast.success(`Đã hoàn tất: ${title}!`);
+      toast.success(MSG.endStageSuccess);
       await reloadPeriods();
     } catch (err: unknown) {
-      toast.error(getErrorMessage(err, "Không thể chuyển giai đoạn"));
+      toast.error(getErrorMessage(err, MSG.endStageFailed));
     } finally {
       setStageActionLoading(false);
     }
@@ -235,11 +238,11 @@ export default function EvaluationWorkflowPage() {
         action,
         targetStage,
       });
-      toast.success("Cập nhật giai đoạn thành công!");
+      toast.success(MSG.updateStageSuccess);
       setStageControlModalOpen(false);
       await reloadPeriods();
     } catch (err: unknown) {
-      toast.error(getErrorMessage(err, "Không thể cập nhật giai đoạn"));
+      toast.error(getErrorMessage(err, MSG.updateStageFailed));
     } finally {
       setStageActionLoading(false);
     }
@@ -268,44 +271,44 @@ export default function EvaluationWorkflowPage() {
       tasks: [
         {
           id: "task_1_1",
-          title: "Kiểm tra điều kiện thi đua (Thâm niên ≥ 11 tháng, Đánh giá tháng ≥ 11 loại A, Kỷ luật)",
+          title: "Kiểm tra điều kiện thi đua",
           role: "STAFF",
           roleLabel: "Viên chức cá nhân",
           desc: "Kiểm tra xem bản thân có đủ điều kiện đăng ký danh hiệu Lao động Tiên tiến (≥ 11 tháng công tác, ≥ 11 tháng loại A, không vi phạm kỷ luật) và Chiến sĩ thi đua cơ sở.",
           forms: ["Dữ liệu đánh giá tháng", "Hợp đồng lao động"],
-          actionLabel: "Kiểm tra điều kiện thi đua",
+          actionLabel: "Kiểm tra điều kiện",
           actionPath: "/evaluation/my-eligibility",
           isPrimary: true,
         },
         {
           id: "task_1_2",
-          title: "Kê khai & Tự chấm điểm Phiếu đánh giá (Mẫu 01 / Mẫu 02)",
+          title: "Kê khai phiếu tự đánh giá (Mẫu 01/02)",
           role: "STAFF",
           roleLabel: "Viên chức cá nhân",
           desc: "Tự đánh giá kết quả thực hiện nhiệm vụ công tác, chọn mức xếp loại đề xuất (Hoàn thành Xuất sắc / Tốt / Hoàn thành) và đăng ký danh hiệu thi đua.",
           forms: ["Mẫu 01 (VC không giữ chức vụ)", "Mẫu 02 (VC quản lý)"],
-          actionLabel: "Kê khai Mẫu 01/02 ngay",
+          actionLabel: "Kê khai Mẫu 01/02",
           actionPath: "/evaluation/my-dossier",
           isPrimary: true,
         },
         {
           id: "task_1_3",
-          title: "Bổ sung Lý lịch khoa học & Minh chứng sáng kiến (Mẫu 09 / Mẫu 10)",
+          title: "Bổ sung lý lịch & minh chứng (Mẫu 09/10)",
           role: "STAFF",
           roleLabel: "Viên chức cá nhân",
           desc: "Cập nhật đề tài NCKH, bài báo quốc tế/trong nước, sáng kiến cải tiến đã được công nhận trong năm học phục vụ xét thi đua.",
           forms: ["Mẫu 09 (Bổ sung lý lịch)", "Mẫu 10 (Phiếu minh chứng sáng kiến)"],
-          actionLabel: "Bổ sung lý lịch (09/10)",
+          actionLabel: "Bổ sung lý lịch",
           actionPath: "/evaluation/cv-supplement",
         },
         {
           id: "task_1_4",
-          title: "Theo dõi tiến độ nộp hồ sơ của toàn bộ cán bộ trong đơn vị",
+          title: "Theo dõi tiến độ nộp hồ sơ của đơn vị",
           role: "UNIT",
           roleLabel: "Trưởng khoa & Thư ký",
           desc: "Kiểm tra danh sách nhân sự đã nộp, chưa nộp hoặc cần đôn đốc bổ sung trước hạn chót.",
           forms: ["Bảng danh sách nhân sự đơn vị"],
-          actionLabel: "Xem danh sách hồ sơ nhân sự",
+          actionLabel: "Xem hồ sơ đơn vị",
           actionPath: "/unit/staff-evaluations",
         },
         {
@@ -315,7 +318,7 @@ export default function EvaluationWorkflowPage() {
           roleLabel: "Thư ký / QTV Khoa",
           desc: "Hỗ trợ nhập hồ sơ tự đánh giá cho cán bộ ốm đau, đi công tác nước ngoài hoặc người lao động không sử dụng máy tính.",
           forms: ["Mẫu 01/02"],
-          actionLabel: "Nhập hộ hồ sơ nhân sự",
+          actionLabel: "Nhập hộ hồ sơ",
           actionPath: "/unit/proxy-evaluation",
         },
       ],
@@ -369,7 +372,7 @@ export default function EvaluationWorkflowPage() {
           roleLabel: "Chi bộ Đảng",
           desc: "Đánh giá về tư tưởng chính trị, đạo đức lối sống, ý thức tổ chức kỷ luật và thực hiện trách nhiệm nêu gương của Đảng viên.",
           forms: ["Ý kiến nhận xét của Cấp ủy / Chi bộ"],
-          actionLabel: "Nhận xét Chi bộ Đảng",
+          actionLabel: "Nhận xét Đảng viên",
           actionPath: "/party/evaluation-reviews",
           isPrimary: true,
         },
@@ -380,7 +383,7 @@ export default function EvaluationWorkflowPage() {
           roleLabel: "Trưởng khoa & Thư ký",
           desc: "Rà soát điều kiện thâm niên, minh chứng sáng kiến, các chỉ tiêu giảng dạy & nghiên cứu khoa học của từng viên chức.",
           forms: ["Bảng thẩm tra hồ sơ"],
-          actionLabel: "Duyệt hồ sơ nhân sự",
+          actionLabel: "Duyệt hồ sơ",
           actionPath: "/unit/staff-evaluations",
           isPrimary: true,
         },
@@ -391,7 +394,7 @@ export default function EvaluationWorkflowPage() {
           roleLabel: "Viên chức cá nhân",
           desc: "Kiểm tra phản hồi từ Khoa/Chi bộ, tải file Word đã điền sẵn để lưu trữ hoặc bổ sung tài liệu nếu có sai sót.",
           forms: ["Hồ sơ cá nhân"],
-          actionLabel: "Xem hồ sơ của tôi",
+          actionLabel: "Xem hồ sơ",
           actionPath: "/evaluation/my-dossier",
         },
       ],
@@ -412,12 +415,12 @@ export default function EvaluationWorkflowPage() {
         },
       ],
     },
-        {
+    {
       id: "STAGE_3_UNIT_MEETING",
       step: 3,
       title: "Giai đoạn 3",
       subtitle: "Họp Đơn vị & Lập Gói Hồ sơ CV 882",
-      objective: "Trưởng khoa chủ trì họp bình xét (cơ chế biểu quyết kép: Quét QR Mobile hoặc nhập trực tiếp từ phiếu giấy), chấm điểm đơn vị 100đ (Mẫu 07), và tự động đóng gói 1-Click Tải trọn bộ .ZIP hồ sơ CV 882 để ký duyệt nộp cấp Trường.",
+      objective: "Trưởng khoa chủ trì họp bình xét (biểu quyết qua mã QR hoặc phiếu giấy), chấm điểm đơn vị 100đ (Mẫu 07) và tải trọn bộ hồ sơ CV 882 (.ZIP) để ký duyệt nộp cấp Trường.",
       participants: "Trưởng đơn vị (Chủ trì), Toàn thể Viên chức trong đơn vị, Thư ký ghi biên bản",
       dateRange: () => "Từ 15/07 đến 20/07",
       deadlineText: (p) => p?.unitDeadline ? `Hạn chót: ${new Date(p.unitDeadline).toLocaleDateString("vi-VN")} 16:00` : "Hạn chót: 20/07 16:00",
@@ -426,45 +429,45 @@ export default function EvaluationWorkflowPage() {
       tasks: [
         {
           id: "task_3_1",
-          title: "Bước 1: Cuộc họp Khoa & Bình xét cá nhân (Cơ chế Biểu quyết Kép: QR / Giấy)",
+          title: "Họp đơn vị & bình xét cá nhân",
           role: "UNIT",
           roleLabel: "Trưởng khoa (Chủ trì) & Thư ký",
           desc: "Nhập thông tin phiên họp (sĩ số, chủ trì, thư ký); Rà soát mức xếp loại cá nhân; Biểu quyết danh hiệu thi đua qua QR Code trên điện thoại hoặc nhập trực tiếp số phiếu từ phiếu giấy (khống chế trần ≤ 15% CSTĐCS).",
           forms: ["Phiếu biểu quyết QR", "Bảng biểu quyết cá nhân", "Cảnh báo trần 15% CSTĐCS"],
-          actionLabel: "Bước 1: Họp & Bình xét cá nhân",
+          actionLabel: "Họp bình xét",
           actionPath: "/unit/quality-evaluation?tab=meeting_individual",
           isPrimary: true,
         },
         {
           id: "task_3_2",
-          title: "Bước 2: Đánh giá & Thi đua tập thể đơn vị (Mẫu 07 - Phiếu chấm điểm 100đ)",
+          title: "Đánh giá tập thể đơn vị (Mẫu 07)",
           role: "UNIT",
           roleLabel: "Trưởng đơn vị",
           desc: "Trưởng khoa tự chấm 5 tiêu chí (thang điểm 100) theo Mẫu 07; xếp loại đơn vị và đề xuất danh hiệu thi đua (Tập thể LĐTT / LĐXS). Tự động kiểm tra điều kiện kỷ luật.",
           forms: ["Mẫu 07 Phiếu đánh giá đơn vị (100đ)", "Đề xuất Tập thể LĐTT / LĐXS"],
-          actionLabel: "Bước 2: Đánh giá tập thể (Mẫu 07)",
+          actionLabel: "Đánh giá tập thể",
           actionPath: "/unit/quality-evaluation?tab=collective",
           isPrimary: true,
         },
         {
           id: "task_3_3",
-          title: "Bước 3: Tổng hợp Gói CV 882, Tải Trọn Gói .ZIP & Ký nộp Cấp Trường",
+          title: "Tổng hợp hồ sơ CV 882 & ký nộp cấp Trường",
           role: "UNIT",
           roleLabel: "Trưởng đơn vị & Thư ký",
-          desc: "Tự động kết xuất trọn bộ tài liệu chuẩn CV 882 (Tờ trình số 01, Biên bản số 02, Bảng tổng hợp Mẫu 03 Excel, Mẫu 07, Mẫu 06 CSTĐCS); Tải trọn gói 1-Click .ZIP và Ký duyệt nộp điện tử.",
+          desc: "Tự động kết xuất trọn bộ tài liệu chuẩn CV 882 (Tờ trình số 01, Biên bản số 02, Bảng tổng hợp Mẫu 03 Excel, Mẫu 07, Mẫu 06 CSTĐCS); tải trọn gói .ZIP và ký duyệt nộp điện tử.",
           forms: ["Tờ trình số 01 Word", "Biên bản họp số 02 Word", "Mẫu 03 Excel", "Gói trọn bộ .ZIP"],
-          actionLabel: "Bước 3: Tải ZIP & Ký nộp CV 882",
+          actionLabel: "Tải ZIP & ký nộp",
           actionPath: "/unit/quality-evaluation?tab=proposal",
           isPrimary: true,
         },
         {
           id: "task_3_4",
-          title: "Cán bộ / Viên chức: Quét mã QR bỏ phiếu biểu quyết kín trên Điện thoại",
+          title: "Bỏ phiếu biểu quyết qua mã QR",
           role: "STAFF",
           roleLabel: "Toàn thể Viên chức",
           desc: "Viên chức tham dự cuộc họp quét mã QR trên màn hình chiếu bằng điện thoại, vào phòng bỏ phiếu nhanh gọn với giao diện cảm ứng 1 chạm để tín nhiệm các danh hiệu thi đua.",
           forms: ["Phòng bỏ phiếu di động (QR Voting Room)"],
-          actionLabel: "Vào phòng Bỏ phiếu QR Mobile",
+          actionLabel: "Vào phòng bỏ phiếu",
           actionPath: "/evaluation/unit-voting",
         },
       ],
@@ -508,7 +511,7 @@ export default function EvaluationWorkflowPage() {
           code: "Gói .ZIP CV 882",
           name: "Trọn bộ hồ sơ điện tử đơn vị đóng gói nén (.ZIP)",
           type: "ZIP",
-          creator: "Hệ thống 1-Click Package",
+          creator: "Hệ thống tự động đóng gói",
           note: "Đóng gói toàn bộ văn bản Word, Excel và minh chứng của đơn vị để lưu trữ và gửi cấp Trường.",
         },
       ],
@@ -527,12 +530,12 @@ export default function EvaluationWorkflowPage() {
       tasks: [
         {
           id: "task_4_1",
-          title: "Thẩm định hồ sơ toàn trường & Kiểm soát trần 20% CSTĐCS toàn trường",
+          title: "Thẩm định hồ sơ & kiểm soát trần 20% CSTĐCS",
           role: "COUNCIL",
           roleLabel: "Hội đồng Trường (TCHC)",
           desc: "Kiểm tra tính chính xác của Mẫu 04 & Mẫu 03, đối soát điều kiện thâm niên, kiểm soát trần 15% từng đơn vị và áp dụng trần khống chế 20% CSTĐCS toàn trường.",
           forms: ["Bảng đối soát dữ liệu toàn trường"],
-          actionLabel: "Thẩm định hồ sơ toàn trường",
+          actionLabel: "Thẩm định hồ sơ",
           actionPath: "/council/appraisal-dashboard",
           isPrimary: true,
         },
@@ -543,7 +546,7 @@ export default function EvaluationWorkflowPage() {
           roleLabel: "Thành viên Hội đồng",
           desc: "Bỏ phiếu tín nhiệm cho các cá nhân đạt danh hiệu Chiến sĩ thi đua cơ sở, Tập thể Lao động Xuất sắc và đề xuất Chiến sĩ thi đua cấp Bộ.",
           forms: ["Phiếu bầu điện tử"],
-          actionLabel: "Vào phòng Bỏ phiếu kín",
+          actionLabel: "Vào phòng bỏ phiếu",
           actionPath: "/council/voting-room",
           isPrimary: true,
         },
@@ -554,7 +557,7 @@ export default function EvaluationWorkflowPage() {
           roleLabel: "Hội đồng Trường",
           desc: "Kiểm tra điều kiện thâm niên công tác liên tục phục vụ đề xuất Bằng khen Bộ, Bằng khen Thủ tướng, Huân chương Lao động.",
           forms: ["Hồ sơ khen thưởng cấp cao"],
-          actionLabel: "Danh hiệu Cấp cao & Thâm niên",
+          actionLabel: "Xét danh hiệu cấp cao",
           actionPath: "/council/advanced-awards",
         },
       ],
@@ -594,7 +597,7 @@ export default function EvaluationWorkflowPage() {
           roleLabel: "Phòng TCHC / Ban Giám hiệu",
           desc: "Ký số và ban hành Quyết định công nhận danh hiệu Tập thể LĐTT, Tập thể LĐXS, Lao động Tiên tiến và Chiến sĩ thi đua cơ sở.",
           forms: ["Quyết định khen thưởng chính thức"],
-          actionLabel: "Ban hành Quyết định khen thưởng",
+          actionLabel: "Ban hành quyết định",
           actionPath: "/council/decision-issuance",
           isPrimary: true,
         },
@@ -605,7 +608,7 @@ export default function EvaluationWorkflowPage() {
           roleLabel: "Phòng TCHC",
           desc: "Lập hồ sơ đề nghị tặng Cờ thi đua Bộ Công Thương, Bằng khen Bộ trưởng và Chiến sĩ thi đua cấp Bộ.",
           forms: ["Hồ sơ trình Bộ"],
-          actionLabel: "Hồ sơ Danh hiệu Cấp cao",
+          actionLabel: "Lập hồ sơ trình Bộ",
           actionPath: "/council/advanced-awards",
         },
         {
@@ -615,7 +618,7 @@ export default function EvaluationWorkflowPage() {
           roleLabel: "Toàn thể Viên chức",
           desc: "Tra cứu kết quả xếp loại và quyết định khen thưởng được lưu vào hồ sơ nhân sự cá nhân trên hệ thống.",
           forms: ["Quyết định & Bằng khen"],
-          actionLabel: "Xem hồ sơ nhân sự của tôi",
+          actionLabel: "Xem hồ sơ",
           actionPath: "/evaluation/my-dossier",
         },
       ],
@@ -666,108 +669,73 @@ export default function EvaluationWorkflowPage() {
     return "UPCOMING";
   };
 
-  return (
-    <div className="space-y-6 pb-12">
-      {/* ─── Breadcrumb & Top Bar ──────────────────────────────────────────────── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs text-slate-500 mb-1">
-            <span>Đánh giá & Thi đua</span>
-            <ChevronRight className="h-3 w-3 text-slate-400" />
-            <span className="font-semibold text-[#21409A]">Lộ trình & Quy trình theo Giai đoạn</span>
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <Layers className="h-6 w-6 text-[#21409A]" />
-            Lộ trình Quy trình Đánh giá & Thi đua
-          </h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Theo dõi chi tiết 5 giai đoạn chuẩn hóa, nắm rõ công việc của bạn và chuyển nhanh đến trang tác nghiệp.
-          </p>
-        </div>
+  const currentStageConfig = stages.find((s) => s.id === currentRealStage);
+  const hasPerspectiveSwitch = isSuper || isUnitManager || isPartyMember || isCouncil;
 
-        {/* Đợt đánh giá đang mở (Không cho chọn nhiều đợt) */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          {selectedPeriod ? (
-            <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-xs shadow-2xs">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="text-slate-600">Đợt đang mở:</span>
-              <strong className="text-[#21409A] font-bold">Năm học {selectedPeriod.academicYear}</strong>
-              <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] py-0 px-1.5 font-bold">
-                OPEN
-              </Badge>
+  return (
+    <div className="mx-auto max-w-7xl space-y-6 pb-16">
+      <PageHeader
+        breadcrumbs={[{ label: "Đánh giá & Thi đua" }, { label: "Quy trình" }]}
+        title="Quy trình đánh giá & thi đua"
+        actions={
+          selectedPeriod ? (
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-slate-500">Đợt đang mở:</span>
+              <strong className="font-semibold text-[#21409A]">Năm học {selectedPeriod.academicYear}</strong>
+              <Badge variant="success" className="text-xs">Đang mở</Badge>
             </div>
           ) : (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 shadow-2xs">
-              <Lock className="h-3.5 w-3.5 text-amber-600" />
-              <span className="font-medium">Chưa có đợt đánh giá nào đang mở</span>
-            </div>
-          )}
-        </div>
-      </div>
+            <Badge variant="secondary" className="gap-1.5 text-xs">
+              <Lock className="h-4 w-4" />
+              Chưa có đợt đánh giá đang mở
+            </Badge>
+          )
+        }
+      />
 
-      {/* ─── Active Stage Hero Banner ─────────────────────────────────────────── */}
-      <Card className="border-blue-200 bg-linear-to-r from-blue-900 via-indigo-900 to-slate-900 text-white shadow-md overflow-hidden relative">
-        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-radial from-white/10 to-transparent pointer-events-none" />
-        <CardContent className="p-5 sm:p-6 relative z-10">
+      {/* ─── Active Stage Summary ─────────────────────────────────────────── */}
+      <Card className="border border-slate-200 bg-white shadow-xs">
+        <CardContent className="p-5">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge className="bg-emerald-500 hover:bg-emerald-600 text-white border-0 text-xs px-2.5 py-0.5 font-bold uppercase tracking-wide">
-                  <Sparkles className="h-3 w-3 mr-1 inline" />
-                  Đang diễn ra
-                </Badge>
-                <span className="text-xs text-blue-200">
-                  {selectedPeriod?.name || "Đợt Đánh giá & Thi đua Năm học"}
-                </span>
+                <Badge variant="success" className="text-xs">Đang diễn ra</Badge>
+                {selectedPeriod?.name && (
+                  <span className="text-xs text-slate-500">{selectedPeriod.name}</span>
+                )}
               </div>
-              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
-                {stages.find((s) => s.id === currentRealStage)?.subtitle}
+              <h2 className="text-base font-semibold text-slate-900">
+                {currentStageConfig?.subtitle}
               </h2>
-              <p className="text-xs sm:text-sm text-blue-100/90 max-w-2xl">
-                {stages.find((s) => s.id === currentRealStage)?.objective}
-              </p>
             </div>
 
-            <div className="shrink-0 flex flex-col sm:flex-row items-start sm:items-center gap-3 pt-2 lg:pt-0 border-t lg:border-t-0 border-white/10">
-              <div className="px-3 py-2 rounded-lg bg-white/10 backdrop-blur-xs border border-white/20 text-xs">
-                <div className="text-blue-200 flex items-center gap-1.5 font-medium">
-                  <Clock className="h-3.5 w-3.5" />
-                  {stages.find((s) => s.id === currentRealStage)?.deadlineText(selectedPeriod)}
-                </div>
+            <div className="shrink-0 flex flex-col sm:flex-row items-start sm:items-center gap-3">
+              <div className="flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-700">
+                <Clock className="h-4 w-4" />
+                {currentStageConfig?.deadlineText(selectedPeriod)}
               </div>
               <Button
+                size="sm"
                 onClick={() => setActiveStageId(currentRealStage)}
-                className="bg-white text-[#21409A] hover:bg-blue-50 font-semibold text-xs shadow-xs"
+                className="bg-[#21409A] hover:bg-[#1a347d] text-white gap-1.5"
               >
-                Xem chi tiết nhiệm vụ <ArrowRight className="h-3.5 w-3.5 ml-1" />
+                Xem nhiệm vụ <ArrowRight className="h-4 w-4" />
               </Button>
             </div>
           </div>
         </CardContent>
       </Card>
 
-      {/* ─── Admin Fast-Forward / Stage Control Bar ─────────────────────────────── */}
+      {/* ─── Admin Stage Control Bar ─────────────────────────────────────── */}
       {canManageStages && selectedPeriod && (
-        <Card className="border border-blue-200 bg-linear-to-r from-blue-50 via-indigo-50/60 to-white shadow-xs">
-          <CardContent className="p-3.5 sm:p-4">
+        <Card className="border border-slate-200 bg-slate-50 shadow-2xs">
+          <CardContent className="p-4">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="h-9 w-9 rounded-lg bg-[#21409A]/10 text-[#21409A] flex items-center justify-center shrink-0">
-                  <FastForward className="h-5 w-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[#21409A]">
-                      Điều Phối Giai Đoạn Đợt Đánh Giá
-                    </span>
-                    <Badge variant="outline" className="bg-white text-xs border-blue-300 font-semibold text-blue-900">
-                      Đang ở: {stages.find((s) => s.id === currentRealStage)?.title}
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-slate-600 mt-0.5">
-                    Người tạo đợt có thể kết thúc giai đoạn này sớm hơn dự kiến để chuyển tiếp ngay sang giai đoạn sau (hoặc mở lại phục vụ kiểm thử).
-                  </p>
-                </div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold text-slate-900">Điều phối giai đoạn</span>
+                <Badge variant="outline" className="text-xs">
+                  Đang ở: {currentStageConfig?.title}
+                </Badge>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -775,10 +743,11 @@ export default function EvaluationWorkflowPage() {
                   <Button
                     size="sm"
                     disabled={stageActionLoading}
-                    onClick={() => handleFastEndStage("STAGE_1_INDIVIDUAL", "Kết thúc sớm Giai đoạn 1: Cá nhân kê khai")}
-                    className="bg-[#21409A] hover:bg-[#1a347d] text-white text-xs shadow-xs"
+                    onClick={() => handleFastEndStage("STAGE_1_INDIVIDUAL", "Kết thúc sớm giai đoạn 1")}
+                    className="bg-[#21409A] hover:bg-[#1a347d] text-white gap-1.5"
                   >
-                    ⚡ Kết thúc sớm GĐ 1 (Chuyển sang Chi bộ & Đơn vị)
+                    <FastForward className="h-4 w-4" />
+                    Kết thúc sớm GĐ 1
                   </Button>
                 )}
 
@@ -786,10 +755,11 @@ export default function EvaluationWorkflowPage() {
                   <Button
                     size="sm"
                     disabled={stageActionLoading}
-                    onClick={() => handleFastEndStage("STAGE_2_PARTY_REVIEW", "Hoàn tất Giai đoạn 2: Chi bộ nhận xét")}
-                    className="bg-purple-700 hover:bg-purple-800 text-white text-xs shadow-xs"
+                    onClick={() => handleFastEndStage("STAGE_2_PARTY_REVIEW", "Hoàn tất giai đoạn 2")}
+                    className="bg-[#21409A] hover:bg-[#1a347d] text-white gap-1.5"
                   >
-                    ⚡ Hoàn tất GĐ 2 (Chuyển sang Đơn vị họp & bỏ phiếu)
+                    <FastForward className="h-4 w-4" />
+                    Hoàn tất GĐ 2
                   </Button>
                 )}
 
@@ -797,10 +767,11 @@ export default function EvaluationWorkflowPage() {
                   <Button
                     size="sm"
                     disabled={stageActionLoading}
-                    onClick={() => handleFastEndStage("STAGE_3_UNIT_MEETING", "Kết thúc sớm Giai đoạn 3: Đơn vị họp & Tờ trình")}
-                    className="bg-amber-600 hover:bg-amber-700 text-white text-xs shadow-xs"
+                    onClick={() => handleFastEndStage("STAGE_3_UNIT_MEETING", "Kết thúc sớm giai đoạn 3")}
+                    className="bg-[#21409A] hover:bg-[#1a347d] text-white gap-1.5"
                   >
-                    ⚡ Kết thúc sớm GĐ 3 (Chuyển sang Hội đồng trường)
+                    <FastForward className="h-4 w-4" />
+                    Kết thúc sớm GĐ 3
                   </Button>
                 )}
 
@@ -808,10 +779,11 @@ export default function EvaluationWorkflowPage() {
                   <Button
                     size="sm"
                     disabled={stageActionLoading}
-                    onClick={() => handleFastEndStage("STAGE_4_COUNCIL_APPRAISAL", "Hoàn tất thẩm định & ban hành quyết định")}
-                    className="bg-slate-800 hover:bg-slate-900 text-white text-xs shadow-xs"
+                    onClick={() => handleFastEndStage("STAGE_4_COUNCIL_APPRAISAL", "Hoàn tất thẩm định và đóng đợt")}
+                    className="bg-[#21409A] hover:bg-[#1a347d] text-white gap-1.5"
                   >
-                    ⚡ Hoàn tất thẩm định (Đóng đợt đánh giá)
+                    <CheckCircle2 className="h-4 w-4" />
+                    Hoàn tất thẩm định
                   </Button>
                 )}
 
@@ -819,10 +791,10 @@ export default function EvaluationWorkflowPage() {
                   size="sm"
                   variant="outline"
                   onClick={() => setStageControlModalOpen(true)}
-                  className="text-xs border-blue-300 text-blue-900 bg-white hover:bg-blue-50"
+                  className="gap-1.5 text-slate-700"
                 >
-                  <Settings2 className="h-3.5 w-3.5 mr-1" />
-                  Tùy chỉnh / Mở lại (Test)
+                  <Settings2 className="h-4 w-4" />
+                  Tùy chỉnh
                 </Button>
               </div>
             </div>
@@ -831,183 +803,117 @@ export default function EvaluationWorkflowPage() {
       )}
 
       {/* ─── 5-Stage Stepper Navigation ──────────────────────────────────────── */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
-            <Calendar className="h-4 w-4 text-[#21409A]" />
-            Lộ trình 5 Giai đoạn
-          </h3>
-          <span className="text-xs text-slate-500">
-            Đang xem: <strong>{selectedStage.title} - {selectedStage.subtitle}</strong>
-          </span>
-        </div>
+      <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+        {stages.map((st) => {
+          const status = getStageStatus(st.id);
+          const isSelected = st.id === activeStageId;
+          const isCurrent = st.id === currentRealStage;
+          const isUpcoming = status === "UPCOMING";
+          const Icon = st.icon;
 
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
-          {stages.map((st) => {
-            const status = getStageStatus(st.id);
-            const isSelected = st.id === activeStageId;
-            const isCurrent = st.id === currentRealStage;
-            const isUpcoming = status === "UPCOMING";
-            const Icon = st.icon;
+          return (
+            <button
+              key={st.id}
+              type="button"
+              disabled={isUpcoming}
+              onClick={() => {
+                if (!isUpcoming) {
+                  setActiveStageId(st.id);
+                }
+              }}
+              className={`text-left p-3.5 rounded-lg border transition-colors flex flex-col justify-between ${
+                isUpcoming
+                  ? "bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed select-none pointer-events-none"
+                  : isSelected
+                  ? "border-[#21409A] bg-blue-50 shadow-xs ring-1 ring-[#21409A]"
+                  : "bg-white hover:bg-slate-50 border-slate-200 shadow-2xs"
+              }`}
+            >
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-1">
+                  <span
+                    className={`text-xs font-semibold ${
+                      isUpcoming ? "text-slate-400" : isCurrent || isSelected ? "text-[#21409A]" : "text-slate-500"
+                    }`}
+                  >
+                    {st.title}
+                  </span>
+                  {status === "COMPLETED" ? (
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
+                      <CheckCircle2 className="h-4 w-4" />
+                      Đã qua
+                    </span>
+                  ) : isCurrent ? (
+                    <Badge variant="secondary" className="text-xs">
+                      Hiện tại
+                    </Badge>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-xs text-slate-400">
+                      <Lock className="h-4 w-4" />
+                      Chưa mở
+                    </span>
+                  )}
+                </div>
 
-            return (
-              <button
-                key={st.id}
-                type="button"
-                disabled={isUpcoming}
-                onClick={() => {
-                  if (!isUpcoming) {
-                    setActiveStageId(st.id);
-                  }
-                }}
-                className={`text-left p-3.5 rounded-xl border transition-all relative flex flex-col justify-between ${
-                  isUpcoming
-                    ? "opacity-45 bg-slate-100/80 border-slate-200 text-slate-400 cursor-not-allowed select-none shadow-none pointer-events-none"
-                    : isCurrent
-                    ? "border-2 border-[#21409A] bg-blue-50/90 shadow-md ring-2 ring-blue-500/20"
-                    : isSelected
-                    ? "ring-2 ring-[#21409A] border-blue-600 bg-blue-50/70 shadow-sm"
-                    : "bg-white hover:bg-slate-50 border-slate-200 shadow-2xs hover:border-blue-300"
+                <div className="flex items-start gap-2">
+                  <Icon className={`h-4 w-4 shrink-0 mt-0.5 ${isUpcoming ? "text-slate-400" : "text-[#21409A]"}`} />
+                  <strong className={`block text-xs font-semibold leading-snug ${isUpcoming ? "text-slate-400" : "text-slate-900"}`}>
+                    {st.subtitle}
+                  </strong>
+                </div>
+              </div>
+
+              <div
+                className={`mt-3 pt-2 border-t border-slate-200 text-xs ${
+                  isUpcoming ? "text-slate-400" : "text-slate-500"
                 }`}
               >
-                {/* Active Stage Indicator Dot */}
-                {isCurrent && (
-                  <span className="absolute -top-1.5 -right-1.5 flex h-3.5 w-3.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-blue-600" />
-                  </span>
-                )}
-
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span
-                      className={`text-[11px] font-bold uppercase tracking-wider ${
-                        isUpcoming
-                          ? "text-slate-400"
-                          : isCurrent || isSelected
-                          ? "text-[#21409A]"
-                          : "text-slate-500"
-                      }`}
-                    >
-                      {st.title}
-                    </span>
-                    {status === "COMPLETED" ? (
-                      <span className="inline-flex items-center gap-0.5 text-emerald-700 font-bold text-[11px]">
-                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                        Đã qua
-                      </span>
-                    ) : isCurrent ? (
-                      <Badge className="bg-[#21409A] hover:bg-[#21409A] text-[10px] h-5 px-1.5 font-bold animate-pulse">
-                        Hiện tại
-                      </Badge>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-slate-400 text-[11px]">
-                        <Lock className="h-3 w-3" />
-                        Chưa mở
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex items-start gap-2.5">
-                    <div
-                      className={`p-2 rounded-lg shrink-0 mt-0.5 ${
-                        isUpcoming
-                          ? "bg-slate-200/80 text-slate-400"
-                          : isCurrent
-                          ? "bg-[#21409A] text-white shadow-xs"
-                          : isSelected
-                          ? "bg-[#21409A] text-white"
-                          : status === "COMPLETED"
-                          ? "bg-emerald-100 text-emerald-800"
-                          : "bg-slate-100 text-slate-500"
-                      }`}
-                    >
-                      <Icon className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <strong className={`block text-xs font-bold leading-snug ${
-                        isUpcoming ? "text-slate-400" : "text-slate-900"
-                      }`}>
-                        {st.subtitle}
-                      </strong>
-                    </div>
-                  </div>
-                </div>
-
-                <div className={`mt-3 pt-2 border-t text-[11px] font-medium ${
-                  isUpcoming ? "border-slate-200 text-slate-400" : "border-slate-200/80 text-slate-500"
-                }`}>
-                  {isUpcoming ? "Chưa đến thời gian" : st.deadlineText(selectedPeriod)}
-                </div>
-              </button>
-            );
-          })}
-        </div>
+                {isUpcoming ? "Chưa đến thời gian" : st.deadlineText(selectedPeriod)}
+              </div>
+            </button>
+          );
+        })}
       </div>
 
       {/* ─── Perspective Filter (Góc nhìn vai trò) ────────────────────────────── */}
-      {/* If user is manager/council/admin, allow switching roles. If regular staff, show clear role badge. */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-bold text-slate-700">Nhiệm vụ hiển thị cho:</span>
-          {!isSuper && !isUnitManager && !isPartyMember && !isCouncil && (
-            <Badge className="bg-blue-100 text-blue-800 border-blue-200 text-xs">
-              👤 Viên chức / Giảng viên cá nhân
+          <span className="text-sm font-semibold text-slate-900">Nhiệm vụ theo vai trò</span>
+          {!hasPerspectiveSwitch && (
+            <Badge variant="default" className="text-xs">
+              Viên chức / Giảng viên
             </Badge>
           )}
         </div>
 
-        {(isSuper || isUnitManager || isPartyMember || isCouncil) && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {isSuper && (
-              <Button
-                size="sm"
-                variant={perspective === "ALL" ? "default" : "outline"}
-                onClick={() => setPerspective("ALL")}
-                className={`h-8 text-xs ${perspective === "ALL" ? "bg-[#21409A]" : ""}`}
-              >
-                Tất cả vai trò ({selectedStage.tasks.length})
-              </Button>
-            )}
-            <Button
-              size="sm"
-              variant={perspective === "STAFF" ? "default" : "outline"}
-              onClick={() => setPerspective("STAFF")}
-              className={`h-8 text-xs ${perspective === "STAFF" ? "bg-[#21409A]" : ""}`}
-            >
-              👤 Viên chức cá nhân
-            </Button>
-            {(isSuper || isUnitManager) && (
-              <Button
-                size="sm"
-                variant={perspective === "UNIT" ? "default" : "outline"}
-                onClick={() => setPerspective("UNIT")}
-                className={`h-8 text-xs ${perspective === "UNIT" ? "bg-[#21409A]" : ""}`}
-              >
-                🏢 Cấp Khoa / Đơn vị
-              </Button>
-            )}
-            {(isSuper || isPartyMember) && (
-              <Button
-                size="sm"
-                variant={perspective === "PARTY" ? "default" : "outline"}
-                onClick={() => setPerspective("PARTY")}
-                className={`h-8 text-xs ${perspective === "PARTY" ? "bg-[#21409A]" : ""}`}
-              >
-                🚩 Chi bộ Đảng
-              </Button>
-            )}
-            {(isSuper || isCouncil) && (
-              <Button
-                size="sm"
-                variant={perspective === "COUNCIL" ? "default" : "outline"}
-                onClick={() => setPerspective("COUNCIL")}
-                className={`h-8 text-xs ${perspective === "COUNCIL" ? "bg-[#21409A]" : ""}`}
-              >
-                🏛️ Hội đồng Trường
-              </Button>
-            )}
-          </div>
+        {hasPerspectiveSwitch && (
+          <Tabs value={perspective} onValueChange={(v) => setPerspective(v as UserPerspective)}>
+            <TabsList className="h-auto flex-wrap bg-slate-100 p-1 border border-slate-200 rounded-lg">
+              {isSuper && (
+                <TabsTrigger value="ALL" className="rounded-md text-xs font-semibold">
+                  Tất cả ({selectedStage.tasks.length})
+                </TabsTrigger>
+              )}
+              <TabsTrigger value="STAFF" className="rounded-md text-xs font-semibold">
+                Cá nhân
+              </TabsTrigger>
+              {(isSuper || isUnitManager) && (
+                <TabsTrigger value="UNIT" className="rounded-md text-xs font-semibold">
+                  Đơn vị
+                </TabsTrigger>
+              )}
+              {(isSuper || isPartyMember) && (
+                <TabsTrigger value="PARTY" className="rounded-md text-xs font-semibold">
+                  Chi bộ
+                </TabsTrigger>
+              )}
+              {(isSuper || isCouncil) && (
+                <TabsTrigger value="COUNCIL" className="rounded-md text-xs font-semibold">
+                  Hội đồng Trường
+                </TabsTrigger>
+              )}
+            </TabsList>
+          </Tabs>
         )}
       </div>
 
@@ -1016,28 +922,25 @@ export default function EvaluationWorkflowPage() {
         {/* Left 2 Cols: Action Checklist */}
         <div className="lg:col-span-2 space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <CheckCircle2 className="h-5 w-5 text-[#21409A]" />
-              Nhiệm vụ của bạn trong {selectedStage.title}: {selectedStage.subtitle}
-            </h3>
-            <Badge variant="outline" className="text-xs border-slate-300">
+            <h3 className="text-base font-semibold text-slate-900">{selectedStage.subtitle}</h3>
+            <Badge variant="outline" className="text-xs">
               {filteredTasks.length} nhiệm vụ
             </Badge>
           </div>
 
           {filteredTasks.length === 0 ? (
-            <Card className="border-dashed border-slate-300 bg-slate-50/50">
-              <CardContent className="p-8 text-center text-slate-500 text-sm space-y-2">
-                <Info className="h-8 w-8 text-slate-400 mx-auto" />
+            <Card className="border border-dashed border-slate-300 bg-slate-50 shadow-none">
+              <CardContent className="p-8 text-center text-sm space-y-2">
+                <Info className="h-5 w-5 text-slate-400 mx-auto" />
                 <p className="font-medium text-slate-700">
-                  Giai đoạn này không yêu cầu vai trò của bạn thực hiện thao tác trực tiếp.
+                  Vai trò của bạn không có nhiệm vụ trong giai đoạn này.
                 </p>
                 <p className="text-xs text-slate-500 max-w-md mx-auto">
                   {selectedStage.id === "STAGE_4_COUNCIL_APPRAISAL"
-                    ? "Hội đồng Thi đua - Khen thưởng Trường và Thường trực TCHC đang thực hiện thẩm định và tổ chức bỏ phiếu tín nhiệm. Bạn vui lòng theo dõi thông báo tiến độ từ Nhà trường."
+                    ? "Hội đồng Trường đang thẩm định và bỏ phiếu; vui lòng theo dõi thông báo."
                     : selectedStage.id === "STAGE_5_DECISION_ARCHIVE"
-                    ? "Phòng TCHC đang trình Hiệu trưởng ký ban hành Quyết định chính thức. Kết quả sẽ được lưu vào hồ sơ nhân sự của bạn."
-                    : "Bạn có thể kiểm tra lại các hồ sơ đã nộp ở các giai đoạn trước."}
+                    ? "Kết quả sẽ được lưu vào hồ sơ nhân sự sau khi Hiệu trưởng ký quyết định."
+                    : "Bạn có thể kiểm tra lại hồ sơ đã nộp ở các giai đoạn trước."}
                 </p>
                 {isSuper && (
                   <div className="pt-2">
@@ -1056,46 +959,30 @@ export default function EvaluationWorkflowPage() {
           ) : (
             <div className="space-y-3">
               {filteredTasks.map((task) => (
-                <Card
-                  key={task.id}
-                  className={`border transition-all hover:shadow-xs ${
-                    task.isPrimary ? "border-blue-300 bg-blue-50/20" : "border-slate-200 bg-white"
-                  }`}
-                >
+                <Card key={task.id} className="border border-slate-200 bg-white shadow-2xs">
                   <CardContent className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="space-y-1.5 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Badge
-                          variant="secondary"
-                          className={`text-[11px] font-semibold ${
-                            task.role === "STAFF"
-                              ? "bg-blue-100 text-blue-800"
-                              : task.role === "UNIT"
-                              ? "bg-emerald-100 text-emerald-800"
-                              : task.role === "PARTY"
-                              ? "bg-amber-100 text-amber-800"
-                              : "bg-purple-100 text-purple-800"
-                          }`}
-                        >
+                        <Badge variant="outline" className="text-xs">
                           {task.roleLabel}
                         </Badge>
                         {task.isPrimary && (
-                          <Badge className="bg-amber-500 text-white text-[10px] px-1.5 py-0 h-4 font-bold">
+                          <Badge variant="secondary" className="text-xs">
                             Quan trọng
                           </Badge>
                         )}
                       </div>
 
-                      <h4 className="text-sm font-bold text-slate-900">{task.title}</h4>
+                      <h4 className="text-sm font-semibold text-slate-900">{task.title}</h4>
                       <p className="text-xs text-slate-600 leading-relaxed">{task.desc}</p>
 
                       {task.forms && task.forms.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px] text-slate-500">
-                          <span className="font-semibold text-slate-600">Biểu mẫu liên quan:</span>
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs text-slate-500">
+                          <span className="font-medium text-slate-600">Biểu mẫu:</span>
                           {task.forms.map((f, i) => (
                             <span
                               key={i}
-                              className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 font-medium"
+                              className="px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 text-slate-700"
                             >
                               {f}
                             </span>
@@ -1107,15 +994,14 @@ export default function EvaluationWorkflowPage() {
                     <div className="shrink-0 self-end sm:self-center">
                       <Button
                         size="sm"
+                        variant={task.isPrimary ? "default" : "outline"}
                         onClick={() => handleTaskNavigate(task.actionPath)}
-                        className={`text-xs font-semibold shadow-2xs h-9 ${
-                          task.isPrimary
-                            ? "bg-[#21409A] hover:bg-[#1a347d] text-white"
-                            : "bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 hover:text-blue-700"
+                        className={`gap-1.5 ${
+                          task.isPrimary ? "bg-[#21409A] hover:bg-[#1a347d] text-white" : "text-slate-700"
                         }`}
                       >
                         {task.actionLabel}
-                        <ArrowRight className="h-3.5 w-3.5 ml-1.5" />
+                        <ArrowRight className="h-4 w-4" />
                       </Button>
                     </div>
                   </CardContent>
@@ -1127,80 +1013,59 @@ export default function EvaluationWorkflowPage() {
 
         {/* Right 1 Col: Stage Summary & Documents */}
         <div className="space-y-4">
-          {/* Stage Summary Info Card */}
-          <Card className="border-slate-200 shadow-2xs">
-            <CardHeader className="p-4 pb-3 border-b bg-slate-50/70">
-              <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 text-[#21409A]" />
-                Thông tin & Quy định giai đoạn
-              </CardTitle>
+          <Card className="border border-slate-200 shadow-2xs">
+            <CardHeader className="p-4 pb-3 border-b border-slate-200">
+              <CardTitle className="text-sm font-semibold text-slate-900">Thông tin giai đoạn</CardTitle>
             </CardHeader>
             <CardContent className="p-4 space-y-3 text-xs">
               <div>
-                <span className="text-slate-500 font-medium block">Mục tiêu cốt lõi:</span>
-                <p className="text-slate-800 mt-0.5 leading-relaxed font-normal">
-                  {selectedStage.objective}
-                </p>
+                <span className="text-slate-500 font-medium block">Mục tiêu</span>
+                <p className="text-slate-800 mt-0.5 leading-relaxed">{selectedStage.objective}</p>
               </div>
 
-              <div className="border-t pt-2.5">
-                <span className="text-slate-500 font-medium block">Đối tượng tham gia:</span>
-                <p className="text-slate-800 mt-0.5 font-semibold">
-                  {selectedStage.participants}
-                </p>
+              <div className="border-t border-slate-100 pt-2.5">
+                <span className="text-slate-500 font-medium block">Đối tượng tham gia</span>
+                <p className="text-slate-800 mt-0.5 font-medium">{selectedStage.participants}</p>
               </div>
 
-              <div className="border-t pt-2.5">
-                <span className="text-slate-500 font-medium block">Thời gian & Hạn chót:</span>
-                <div className="flex items-center gap-1.5 text-blue-700 font-bold mt-0.5">
-                  <Clock className="h-3.5 w-3.5 text-blue-600" />
+              <div className="border-t border-slate-100 pt-2.5">
+                <span className="text-slate-500 font-medium block">Thời hạn</span>
+                <div className="flex items-center gap-1.5 text-slate-900 font-semibold mt-0.5">
+                  <Clock className="h-4 w-4 text-slate-400" />
                   {selectedStage.deadlineText(selectedPeriod)}
                 </div>
               </div>
 
-              <div className="border-t pt-2.5 text-[11px] text-slate-500 leading-normal">
-                Căn cứ theo quy định tại Nghị định số 90/2020/NĐ-CP và Hướng dẫn đánh giá, xếp loại thi đua của Trường Đại học Công nghiệp TP.HCM.
+              <div className="border-t border-slate-100 pt-2.5 text-xs text-slate-500">
+                Căn cứ Nghị định 90/2020/NĐ-CP và hướng dẫn thi đua của Trường.
               </div>
             </CardContent>
           </Card>
 
-          {/* Documents Matrix Card */}
-          <Card className="border-slate-200 shadow-2xs">
-            <CardHeader className="p-4 pb-3 border-b bg-slate-50/70">
-              <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                Văn bản & Biểu mẫu giai đoạn này ({selectedStage.docs.length})
+          <Card className="border border-slate-200 shadow-2xs">
+            <CardHeader className="p-4 pb-3 border-b border-slate-200">
+              <CardTitle className="text-sm font-semibold text-slate-900">
+                Văn bản & biểu mẫu ({selectedStage.docs.length})
               </CardTitle>
-              <CardDescription className="text-xs text-slate-500">
-                Các hồ sơ cần chuẩn bị hoặc xuất tự động từ hệ thống
-              </CardDescription>
             </CardHeader>
             <CardContent className="p-3 divide-y divide-slate-100">
               {selectedStage.docs.map((doc, idx) => (
                 <div key={idx} className="py-2.5 first:pt-1 last:pb-1 text-xs space-y-1">
                   <div className="flex items-start justify-between gap-2">
-                    <span className="font-bold text-slate-900 flex items-center gap-1.5">
-                      <span className="px-1.5 py-0.5 rounded bg-blue-100 text-[#21409A] font-extrabold text-[10px]">
-                        {doc.code}
-                      </span>
-                      {doc.name}
-                    </span>
+                    <div className="space-y-0.5">
+                      <span className="font-semibold text-[#21409A]">{doc.code}</span>
+                      <p className="font-medium text-slate-900">{doc.name}</p>
+                    </div>
                     <Badge
-                      variant="outline"
-                      className={`text-[10px] shrink-0 ${
-                        doc.type === "Word"
-                          ? "border-blue-300 text-blue-700 bg-blue-50/50"
-                          : doc.type === "Excel"
-                          ? "border-emerald-300 text-emerald-700 bg-emerald-50/50"
-                          : "border-purple-300 text-purple-700 bg-purple-50/50"
-                      }`}
+                      variant={doc.type === "Excel" ? "success" : doc.type === "Word" ? "default" : "outline"}
+                      className="text-xs shrink-0"
                     >
                       {doc.type}
                     </Badge>
                   </div>
-                  <p className="text-[11px] text-slate-500 leading-tight">{doc.note}</p>
-                  <div className="text-[10px] text-slate-400 font-medium">
-                    Do: <strong className="text-slate-600">{doc.creator}</strong>
+                  <p className="text-slate-500 leading-snug">{doc.note}</p>
+                  <div className="text-slate-500">
+                    Do: <strong className="font-medium text-slate-700">{doc.creator}</strong>
                   </div>
                 </div>
               ))}
@@ -1209,30 +1074,26 @@ export default function EvaluationWorkflowPage() {
         </div>
       </div>
 
-      {/* Modal Tùy chỉnh giai đoạn / Testing helper */}
+      {/* Modal Tùy chỉnh giai đoạn */}
       <Dialog open={stageControlModalOpen} onOpenChange={setStageControlModalOpen}>
-        <DialogContent className="sm:max-w-[550px]">
+        <DialogContent className="sm:max-w-[550px]" aria-describedby={undefined}>
           <DialogHeader>
-            <DialogTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <FastForward className="h-5 w-5 text-[#21409A]" />
-              Tùy Chỉnh Giai Đoạn Đợt Đánh Giá (Testing)
+            <DialogTitle className="text-base font-semibold text-slate-900 flex items-center gap-2">
+              <Settings2 className="h-5 w-5 text-[#21409A]" />
+              Tùy chỉnh giai đoạn
             </DialogTitle>
           </DialogHeader>
 
           <div className="space-y-4 py-2">
-            <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-lg text-xs space-y-1">
-              <div className="font-semibold text-blue-900">
-                Đợt: {selectedPeriod?.name}
-              </div>
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1">
+              <div className="font-semibold text-slate-900">{selectedPeriod?.name}</div>
               <div className="text-slate-600">
-                Giai đoạn hiện hành: <strong>{stages.find((s) => s.id === currentRealStage)?.subtitle}</strong>
+                Giai đoạn hiện hành: <strong>{currentStageConfig?.subtitle}</strong>
               </div>
             </div>
 
             <div className="space-y-2">
-              <span className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
-                Chuyển nhanh đến giai đoạn bất kỳ (Fast-forward)
-              </span>
+              <span className="text-sm font-semibold text-slate-900 block">Chuyển đến giai đoạn</span>
               <div className="grid grid-cols-1 gap-2">
                 {stages.map((st) => (
                   <Button
@@ -1241,44 +1102,46 @@ export default function EvaluationWorkflowPage() {
                     size="sm"
                     disabled={stageActionLoading}
                     onClick={() => handleCustomStageAction(st.id, "FAST_FORWARD", st.id)}
-                    className={`justify-between text-xs h-8 ${
+                    className={`justify-between text-xs ${
                       st.id === currentRealStage
-                        ? "border-blue-500 bg-blue-50/50 text-[#21409A] font-bold"
-                        : "hover:bg-slate-50 text-slate-700"
+                        ? "border-[#21409A] bg-blue-50 text-[#21409A] font-semibold"
+                        : "text-slate-700"
                     }`}
                   >
-                    <span>{st.step}. {st.subtitle}</span>
-                    <span className="text-[11px] text-slate-400">
-                      {st.id === currentRealStage ? "Đang chọn" : "Nhảy tới ➔"}
-                    </span>
+                    <span>{st.subtitle}</span>
+                    {st.id === currentRealStage ? (
+                      <span className="text-xs text-[#21409A]">Hiện tại</span>
+                    ) : (
+                      <ArrowRight className="h-4 w-4 text-slate-400" />
+                    )}
                   </Button>
                 ))}
               </div>
             </div>
 
-            <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-lg space-y-2">
-              <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
-                <PlayCircle className="h-4 w-4 text-amber-600" />
-                Mở lại giai đoạn trước để tiếp tục nộp (Testing)
-              </span>
+            <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg space-y-2">
+              <span className="text-sm font-semibold text-amber-700 block">Mở lại giai đoạn</span>
+              <p className="text-xs text-amber-700">Mở lại sẽ gia hạn thêm 7 ngày để nộp bổ sung.</p>
               <div className="flex flex-wrap gap-2">
                 <Button
                   size="sm"
                   variant="outline"
                   disabled={stageActionLoading}
                   onClick={() => handleCustomStageAction("STAGE_1_INDIVIDUAL", "REOPEN_STAGE")}
-                  className="text-xs bg-white text-blue-700 border-blue-300 hover:bg-blue-50 h-7"
+                  className="gap-1.5 bg-white text-slate-700"
                 >
-                  🔄 Mở lại GĐ 1 (Gia hạn 7 ngày Cá nhân)
+                  <RotateCcw className="h-4 w-4" />
+                  Mở lại GĐ 1
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
                   disabled={stageActionLoading}
                   onClick={() => handleCustomStageAction("STAGE_3_UNIT_MEETING", "REOPEN_STAGE")}
-                  className="text-xs bg-white text-amber-700 border-amber-300 hover:bg-amber-50 h-7"
+                  className="gap-1.5 bg-white text-slate-700"
                 >
-                  🔄 Mở lại GĐ 3 (Gia hạn 7 ngày Đơn vị)
+                  <RotateCcw className="h-4 w-4" />
+                  Mở lại GĐ 3
                 </Button>
               </div>
             </div>
@@ -1297,6 +1160,8 @@ export default function EvaluationWorkflowPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {confirmDialog}
     </div>
   );
 }

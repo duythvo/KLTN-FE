@@ -6,15 +6,16 @@ import {
   AlertCircle,
   HelpCircle,
   RotateCw,
-  CalendarDays,
-  FileCheck2,
 } from "lucide-react";
 import { evaluationApi } from "@/features/evaluation/api";
 import type { PeriodResponseDto, PersonalEligibilitySummaryDto, MonthlyRatingGrade } from "@/services/evaluation.types";
+import { PageHeader } from "@/components/common/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
+import { EVALUATION_ADMIN_MESSAGES as MSG } from "@/constants/messages-evaluation-admin";
 
 const ACADEMIC_MONTH_LABELS = [
   "Tháng 8",
@@ -34,19 +35,19 @@ const ACADEMIC_MONTH_LABELS = [
 function getGradeBadge(grade?: MonthlyRatingGrade) {
   switch (grade) {
     case "A":
-      return <span className="px-2 py-0.5 rounded text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">A</span>;
+      return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">A</span>;
     case "B":
-      return <span className="px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 border border-blue-200">B</span>;
+      return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-blue-50 text-[#21409A] border border-blue-200">B</span>;
     case "C":
-      return <span className="px-2 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">C</span>;
+      return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">C</span>;
     case "D":
-      return <span className="px-2 py-0.5 rounded text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">D</span>;
+      return <span className="px-2 py-0.5 rounded text-xs font-semibold bg-red-50 text-red-600 border border-red-200">D</span>;
     case "NGHI_THAI_SAN":
-      return <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-purple-100 text-purple-700 border border-purple-200">Thai sản</span>;
+      return <span className="px-1.5 py-0.5 rounded text-xs font-medium bg-slate-50 text-slate-700 border border-slate-200">Thai sản</span>;
     case "NGHI_OM":
-      return <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-700 border border-slate-200">Nghỉ ốm</span>;
+      return <span className="px-1.5 py-0.5 rounded text-xs font-medium bg-slate-50 text-slate-700 border border-slate-200">Nghỉ ốm</span>;
     default:
-      return <span className="px-1.5 py-0.5 rounded text-[10px] text-slate-400 border border-slate-200">—</span>;
+      return <span className="px-1.5 py-0.5 rounded text-xs text-slate-400 border border-slate-200">—</span>;
   }
 }
 
@@ -101,7 +102,7 @@ export default function MyEligibilityPage() {
           checkEligibility(active.id);
         }
       })
-      .catch((err) => toast.error(err.message || "Không thể tải đợt đánh giá"));
+      .catch((err) => toast.error(getErrorMessage(err, MSG.loadPeriodsFailed)));
   }, []);
 
   const checkEligibility = async (periodId: string) => {
@@ -111,8 +112,7 @@ export default function MyEligibilityPage() {
       const res = await evaluationApi.getMyEligibility(periodId);
       setSummary(res);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Chưa có dữ liệu đánh giá cho đợt này";
-      toast.error(message);
+      toast.error(getErrorMessage(err, MSG.loadEligibilityFailed));
       setSummary(null);
     } finally {
       setLoading(false);
@@ -123,21 +123,21 @@ export default function MyEligibilityPage() {
     switch (title) {
       case "TITLE_CSTDCS":
         return (
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 font-bold text-lg">
-            <Award className="h-6 w-6 text-amber-600" />
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 font-semibold text-base">
+            <Award className="h-5 w-5 text-amber-600" />
             Chiến sĩ thi đua cơ sở (CSTĐCS)
           </div>
         );
       case "TITLE_LDTT_CN":
         return (
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-800 font-bold text-lg">
-            <Award className="h-6 w-6 text-blue-600" />
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-[#21409A] font-semibold text-base">
+            <Award className="h-5 w-5" />
             Lao động tiên tiến (LĐTT)
           </div>
         );
       default:
         return (
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 border border-slate-300 text-slate-600 font-semibold text-base">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 font-semibold text-base">
             <AlertCircle className="h-5 w-5 text-slate-400" />
             Chưa đủ điều kiện xét danh hiệu thi đua
           </div>
@@ -181,91 +181,77 @@ export default function MyEligibilityPage() {
   const isCstdcsMonthOk = countA >= 11;
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
-      {/* Header */}
-      <div className="border-b pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <Award className="h-6 w-6 text-[#21409A]" />
-            Tra cứu Sơ bộ Điều kiện Thi đua Cá nhân
-          </h1>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {activePeriod ? (
-            <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-xs shadow-2xs">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="text-slate-600">Đợt đang mở:</span>
-              <strong className="text-[#21409A] font-bold">Năm học {activePeriod.academicYear}</strong>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
-              <AlertCircle className="h-3.5 w-3.5 text-amber-600" />
-              <span>Chưa có đợt đánh giá nào đang mở</span>
-            </div>
-          )}
-          <Button
-            onClick={() => activePeriod && checkEligibility(activePeriod.id)}
-            disabled={loading || !activePeriod}
-            className="bg-[#21409A] hover:bg-[#1a337a] text-white flex items-center gap-1.5 shadow-xs text-xs h-8"
-          >
-            <RotateCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            Kiểm tra lại
-          </Button>
-        </div>
-      </div>
+    <div className="mx-auto max-w-7xl space-y-6 pb-16">
+      <PageHeader
+        breadcrumbs={[{ label: "Đánh giá & Thi đua" }, { label: "Điều kiện thi đua" }]}
+        title="Điều kiện thi đua cá nhân"
+        actions={
+          <>
+            {activePeriod ? (
+              <Badge variant="outline" className="text-xs">
+                Năm học {activePeriod.academicYear}
+              </Badge>
+            ) : (
+              <Badge variant="secondary" className="text-xs">
+                Chưa có đợt đang mở
+              </Badge>
+            )}
+            <Button
+              onClick={() => activePeriod && checkEligibility(activePeriod.id)}
+              disabled={loading || !activePeriod}
+              size="sm"
+              className="bg-[#21409A] hover:bg-[#1a337a] text-white gap-1.5 shadow-xs"
+            >
+              <RotateCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+              Kiểm tra lại
+            </Button>
+          </>
+        }
+      />
 
       {loading ? (
-        <div className="py-16 text-center text-slate-500 flex flex-col items-center justify-center gap-2">
-          <RotateCw className="h-6 w-6 animate-spin text-[#21409A]" />
+        <div className="py-16 text-center text-sm text-slate-500 flex flex-col items-center justify-center gap-2">
+          <RotateCw className="h-5 w-5 animate-spin text-[#21409A]" />
           <span>Đang đối soát điều kiện thi đua...</span>
         </div>
       ) : !summary ? (
-        <Card className="border-dashed border-2 text-center py-12">
+        <Card className="border border-dashed border-slate-300 text-center py-12 shadow-none">
           <CardContent>
-            <HelpCircle className="h-10 w-10 text-slate-300 mx-auto mb-2" />
-            <p className="text-sm font-medium text-slate-600">
-              Không tìm thấy dữ liệu điểm tháng hoặc hồ sơ của bạn trong đợt này.
+            <HelpCircle className="h-5 w-5 text-slate-400 mx-auto mb-2" />
+            <p className="text-sm font-medium text-slate-700">
+              {activePeriod
+                ? "Chưa có dữ liệu xếp loại tháng của bạn trong đợt này."
+                : "Chưa có đợt đánh giá đang mở."}
             </p>
-            <p className="text-xs text-slate-400 mt-1">
-              Vui lòng liên hệ Thư ký đơn vị hoặc Phòng TC-HC để kiểm tra file nạp xếp loại tháng.
-            </p>
+            {activePeriod && (
+              <p className="text-xs text-slate-500 mt-1">
+                Liên hệ Thư ký đơn vị hoặc Phòng TC-HC để kiểm tra dữ liệu xếp loại tháng.
+              </p>
+            )}
           </CardContent>
         </Card>
       ) : (
         <div className="space-y-6">
-          {/* Hero Card: Highest Eligible Title */}
-          <Card className="border border-slate-200 bg-gradient-to-r from-slate-50 via-white to-blue-50/30 shadow-xs">
+          {/* Highest Eligible Title */}
+          <Card className="border border-slate-200 bg-white shadow-xs">
             <CardHeader className="pb-3">
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Kết quả thẩm định tự động
-              </span>
-              <CardTitle className="text-xl text-slate-800">
-                Cán bộ: <span className="text-[#21409A]">{summary.fullName}</span> ({summary.personalId})
+              <CardTitle className="text-base font-semibold text-slate-900">
+                {summary.fullName} <span className="font-mono text-sm font-normal text-slate-500">({summary.personalId})</span>
               </CardTitle>
-              <CardDescription>
-                Dựa trên điểm 12 tháng, kết quả xếp loại năm, kỷ luật và thẩm định sáng kiến từ Hội đồng.
-              </CardDescription>
             </CardHeader>
-            <CardContent className="pt-2">
-              <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <CardContent className="pt-0">
+              <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                  <span className="text-xs text-slate-500 block mb-1">Danh hiệu cao nhất đủ điều kiện đăng ký:</span>
+                  <span className="text-xs text-slate-500 block mb-1.5">Danh hiệu cao nhất đủ điều kiện</span>
                   {renderTitleBadge(summary.highestEligibleTitle)}
                 </div>
 
                 <div className="flex gap-2">
-                  <Badge
-                    variant={summary.ldttResult.eligible ? "default" : "secondary"}
-                    className={summary.ldttResult.eligible ? "bg-blue-600 text-white font-medium" : "bg-slate-200 text-slate-700"}
-                  >
-                    LĐTT: {summary.ldttResult.eligible ? "ĐẠT" : "KHÔNG ĐẠT"}
+                  <Badge variant={summary.ldttResult.eligible ? "success" : "destructive"}>
+                    LĐTT: {summary.ldttResult.eligible ? "Đạt" : "Không đạt"}
                   </Badge>
-                  <Badge
-                    variant={summary.cstdcsResult.eligible ? "default" : "secondary"}
-                    className={summary.cstdcsResult.eligible ? "bg-amber-600 text-white font-medium" : "bg-slate-200 text-slate-700"}
-                  >
-                    CSTĐCS: {summary.cstdcsResult.eligible ? "ĐẠT" : "KHÔNG ĐẠT"}
+                  <Badge variant={summary.cstdcsResult.eligible ? "success" : "destructive"}>
+                    CSTĐCS: {summary.cstdcsResult.eligible ? "Đạt" : "Không đạt"}
                   </Badge>
                 </div>
               </div>
@@ -273,21 +259,20 @@ export default function MyEligibilityPage() {
           </Card>
 
           {/* 12-Month Rating Breakdown Strip */}
-          <Card className="border border-slate-200 shadow-2xs">
+          <Card className="border border-slate-200 shadow-xs">
             <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-sm font-semibold text-slate-700 flex items-center gap-2">
-                  <CalendarDays className="h-4 w-4 text-[#21409A]" />
-                  Điểm xếp loại 12 tháng năm học (Academic Year Ratings)
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="text-base font-semibold text-slate-900">
+                  Xếp loại 12 tháng
                 </CardTitle>
                 <div className="text-xs text-slate-500 font-medium space-x-2">
-                  <span className="text-emerald-700 font-bold">Loại A: {countA}</span>
+                  <span className="text-emerald-700 font-semibold">Loại A: {countA}</span>
                   <span>•</span>
-                  <span className="text-blue-700">Loại B: {countB}</span>
+                  <span className="text-[#21409A]">Loại B: {countB}</span>
                   <span>•</span>
                   <span className="text-amber-700">Loại C: {countC}</span>
                   <span>•</span>
-                  <span className="text-rose-700">Loại D: {countD}</span>
+                  <span className="text-red-600">Loại D: {countD}</span>
                 </div>
               </div>
             </CardHeader>
@@ -298,7 +283,7 @@ export default function MyEligibilityPage() {
                   return (
                     <div
                       key={label}
-                      className="p-2 rounded-lg border border-slate-100 bg-slate-50/70 flex flex-col items-center justify-between gap-1"
+                      className="p-2 rounded-lg border border-slate-200 bg-slate-50 flex flex-col items-center justify-between gap-1"
                     >
                       <span className="text-[11px] font-medium text-slate-500">{label.replace("Tháng ", "T")}</span>
                       <div>{getGradeBadge(grade)}</div>
@@ -312,20 +297,19 @@ export default function MyEligibilityPage() {
           {/* Details 2 Columns: LĐTT vs CSTĐCS */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* LĐTT Card */}
-            <Card className="border border-slate-200">
-              <CardHeader className="bg-slate-50/60 pb-3 border-b">
+            <Card className="border border-slate-200 shadow-xs">
+              <CardHeader className="pb-3 border-b border-slate-200">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="text-base text-slate-800 font-bold flex items-center gap-2">
-                    <FileCheck2 className="h-4 w-4 text-[#21409A]" />
-                    1. Tiêu chuẩn Lao động tiên tiến
+                  <CardTitle className="text-base font-semibold text-slate-900">
+                    Tiêu chuẩn Lao động tiên tiến
                   </CardTitle>
                   {summary.ldttResult.eligible ? (
                     <CheckCircle2 className="h-5 w-5 text-emerald-600" />
                   ) : (
-                    <XCircle className="h-5 w-5 text-red-500" />
+                    <XCircle className="h-5 w-5 text-red-600" />
                   )}
                 </div>
-                <CardDescription>Căn cứ Khoản 1.1 Điều 2 Công văn 882</CardDescription>
+                <CardDescription className="text-xs text-slate-500">Căn cứ Khoản 1.1 Điều 2 Công văn 882</CardDescription>
               </CardHeader>
               <CardContent className="pt-4 space-y-3 text-sm">
                 {/* 1. Xếp loại năm */}
@@ -333,7 +317,7 @@ export default function MyEligibilityPage() {
                   {isLdttAnnualOk ? (
                     <CheckCircle2 className="h-4 w-4 text-emerald-600 mt-0.5 shrink-0" />
                   ) : (
-                    <XCircle className="h-4 w-4 text-red-500 mt-0.5 shrink-0" />
+                    <XCircle className="h-4 w-4 text-red-600 mt-0.5 shrink-0" />
                   )}
                   <span className="text-slate-700">
                     Xếp loại năm (Tự khai / Dự kiến): <strong>{formatAnnualRating(snapshot?.annualRating)}</strong> (yêu cầu từ Hoàn thành tốt nhiệm vụ trở lên)
@@ -345,7 +329,7 @@ export default function MyEligibilityPage() {
                   {isLdttMonthOk ? (
                     <CheckCircle2 className="h-4 w-4 text-emerald-600 mt-0.5 shrink-0" />
                   ) : (
-                    <XCircle className="h-4 w-4 text-red-500 mt-0.5 shrink-0" />
+                    <XCircle className="h-4 w-4 text-red-600 mt-0.5 shrink-0" />
                   )}
                   <span className="text-slate-700">
                     Xếp loại tháng: <strong>{countA}/{totalMonths} tháng đạt loại A</strong> (yêu cầu tối thiểu {requiredMonthsA} tháng A
@@ -358,7 +342,7 @@ export default function MyEligibilityPage() {
                   {isDisciplineOk ? (
                     <CheckCircle2 className="h-4 w-4 text-emerald-600 mt-0.5 shrink-0" />
                   ) : (
-                    <XCircle className="h-4 w-4 text-red-500 mt-0.5 shrink-0" />
+                    <XCircle className="h-4 w-4 text-red-600 mt-0.5 shrink-0" />
                   )}
                   <span className="text-slate-700">
                     Kỷ luật: <strong>{formatDiscipline(snapshot?.maxDisciplineSeverity)}</strong> (yêu cầu không bị xử lý kỷ luật từ mức Khiển trách trở lên)
@@ -371,7 +355,7 @@ export default function MyEligibilityPage() {
                     {isQuotaOk ? (
                       <CheckCircle2 className="h-4 w-4 text-emerald-600 mt-0.5 shrink-0" />
                     ) : (
-                      <XCircle className="h-4 w-4 text-red-500 mt-0.5 shrink-0" />
+                      <XCircle className="h-4 w-4 text-red-600 mt-0.5 shrink-0" />
                     )}
                     <span className="text-slate-700">
                       Định mức Giảng dạy & NCKH: <strong>{isQuotaOk ? "Đã đạt 100%" : "Chưa hoàn thành định mức"}</strong>
@@ -380,8 +364,8 @@ export default function MyEligibilityPage() {
                 )}
 
                 {!summary.ldttResult.eligible && summary.ldttResult.failedReasons.length > 0 && (
-                  <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 space-y-1">
-                    <span className="font-bold block">Lý do chưa đạt:</span>
+                  <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-600 space-y-1">
+                    <span className="font-semibold block">Lý do chưa đạt:</span>
                     {summary.ldttResult.failedReasons.map((r, i) => (
                       <div key={i}>• {r}</div>
                     ))}
@@ -391,20 +375,19 @@ export default function MyEligibilityPage() {
             </Card>
 
             {/* CSTĐCS Card */}
-            <Card className="border border-slate-200">
-              <CardHeader className="bg-slate-50/60 pb-3 border-b">
+            <Card className="border border-slate-200 shadow-xs">
+              <CardHeader className="pb-3 border-b border-slate-200">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="text-base text-slate-800 font-bold flex items-center gap-2">
-                    <Award className="h-4 w-4 text-amber-600" />
-                    2. Tiêu chuẩn Chiến sĩ thi đua cơ sở
+                  <CardTitle className="text-base font-semibold text-slate-900">
+                    Tiêu chuẩn Chiến sĩ thi đua cơ sở
                   </CardTitle>
                   {summary.cstdcsResult.eligible ? (
                     <CheckCircle2 className="h-5 w-5 text-emerald-600" />
                   ) : (
-                    <XCircle className="h-5 w-5 text-red-500" />
+                    <XCircle className="h-5 w-5 text-red-600" />
                   )}
                 </div>
-                <CardDescription>Căn cứ Khoản 1.2 Điều 2 Công văn 882</CardDescription>
+                <CardDescription className="text-xs text-slate-500">Căn cứ Khoản 1.2 Điều 2 Công văn 882</CardDescription>
               </CardHeader>
               <CardContent className="pt-4 space-y-3 text-sm">
                 {/* 1. Tiền đề LĐTT */}
@@ -412,7 +395,7 @@ export default function MyEligibilityPage() {
                   {summary.ldttResult.eligible ? (
                     <CheckCircle2 className="h-4 w-4 text-emerald-600 mt-0.5 shrink-0" />
                   ) : (
-                    <XCircle className="h-4 w-4 text-red-500 mt-0.5 shrink-0" />
+                    <XCircle className="h-4 w-4 text-red-600 mt-0.5 shrink-0" />
                   )}
                   <span className="text-slate-700">
                     Tiền đề: <strong>{summary.ldttResult.eligible ? "Đạt danh hiệu Lao động tiên tiến" : "Chưa đạt danh hiệu Lao động tiên tiến"}</strong>
@@ -424,7 +407,7 @@ export default function MyEligibilityPage() {
                   {isCstdcsAnnualOk ? (
                     <CheckCircle2 className="h-4 w-4 text-emerald-600 mt-0.5 shrink-0" />
                   ) : (
-                    <XCircle className="h-4 w-4 text-red-500 mt-0.5 shrink-0" />
+                    <XCircle className="h-4 w-4 text-red-600 mt-0.5 shrink-0" />
                   )}
                   <span className="text-slate-700">
                     Xếp loại năm: <strong>{formatAnnualRating(snapshot?.annualRating)}</strong> (bắt buộc phải tự xếp loại hoặc đạt <strong>Hoàn thành xuất sắc nhiệm vụ</strong>)
@@ -436,7 +419,7 @@ export default function MyEligibilityPage() {
                   {isCstdcsMonthOk ? (
                     <CheckCircle2 className="h-4 w-4 text-emerald-600 mt-0.5 shrink-0" />
                   ) : (
-                    <XCircle className="h-4 w-4 text-red-500 mt-0.5 shrink-0" />
+                    <XCircle className="h-4 w-4 text-red-600 mt-0.5 shrink-0" />
                   )}
                   <span className="text-slate-700">
                     Xếp loại tháng: <strong>{countA}/{totalMonths} tháng đạt loại A</strong> (yêu cầu tối thiểu 11 tháng A trong năm học)
@@ -448,16 +431,16 @@ export default function MyEligibilityPage() {
                   {hasInnovation ? (
                     <CheckCircle2 className="h-4 w-4 text-emerald-600 mt-0.5 shrink-0" />
                   ) : (
-                    <XCircle className="h-4 w-4 text-red-500 mt-0.5 shrink-0" />
+                    <XCircle className="h-4 w-4 text-red-600 mt-0.5 shrink-0" />
                   )}
                   <span className="text-slate-700">
-                    Sáng kiến / NCKH: <strong>{hasInnovation ? "1 sáng kiến cấp trường đã công nhận đạt" : "Chưa có sáng kiến kinh nghiệm hoặc đề tài NCKH được Hội đồng công nhận đạt"}</strong>
+                    Sáng kiến / NCKH: <strong>{hasInnovation ? "Có sáng kiến được Hội đồng công nhận" : "Chưa có sáng kiến hoặc đề tài NCKH được công nhận"}</strong>
                   </span>
                 </div>
 
                 {!summary.cstdcsResult.eligible && summary.cstdcsResult.failedReasons.length > 0 && (
-                  <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 space-y-1">
-                    <span className="font-bold block">Lý do chưa đạt:</span>
+                  <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-600 space-y-1">
+                    <span className="font-semibold block">Lý do chưa đạt:</span>
                     {summary.cstdcsResult.failedReasons.map((r, i) => (
                       <div key={i}>• {r}</div>
                     ))}

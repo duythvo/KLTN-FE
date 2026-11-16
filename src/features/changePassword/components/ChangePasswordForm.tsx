@@ -2,9 +2,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useChangePassword } from "@/features/changePassword/hooks/useChangePassword";
-import { cn } from "@/lib/utils";
+import { cn, getErrorMessage } from "@/lib/utils";
 import { AlertCircle,Check,CheckCircle2,Eye,EyeOff,KeyRound,Loader2,X } from "lucide-react";
 import { useState } from "react";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 
 function PasswordField({
   id,
@@ -74,12 +75,8 @@ export function ChangePasswordForm() {
   const hasSpecial = /[^a-zA-Z0-9\s]/.test(newPassword);
   const isAllValid = hasMinLength && hasUpperLower && hasNumber && hasSpecial;
 
-  // Extract server error message if available
-  const serverErrorMessage = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
   const errorMessage =
-    validationError ??
-    (serverErrorMessage ||
-      (error instanceof Error ? error.message : error ? "Đổi mật khẩu thất bại" : null));
+    validationError ?? (error ? getErrorMessage(error, COMMON_UI_MESSAGES.changePasswordFailed) : null);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -122,7 +119,7 @@ export function ChangePasswordForm() {
   return (
     <form id="change-password-form" onSubmit={handleSubmit} className="flex flex-col gap-5">
       {isSuccess && (
-        <div className="flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+        <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           Mật khẩu đã được cập nhật thành công.
         </div>
@@ -169,19 +166,19 @@ export function ChangePasswordForm() {
         <div className="rounded-lg bg-slate-50 p-3 text-xs space-y-1.5 border border-slate-100">
           <p className="font-semibold text-slate-700 mb-1">Yêu cầu mật khẩu mới:</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-            <div className={cn("flex items-center gap-1.5", hasMinLength ? "text-green-600" : "text-slate-500")}>
+            <div className={cn("flex items-center gap-1.5", hasMinLength ? "text-emerald-600" : "text-slate-500")}>
               {hasMinLength ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5 text-slate-400" />}
               <span>Tối thiểu 8 ký tự</span>
             </div>
-            <div className={cn("flex items-center gap-1.5", hasUpperLower ? "text-green-600" : "text-slate-500")}>
+            <div className={cn("flex items-center gap-1.5", hasUpperLower ? "text-emerald-600" : "text-slate-500")}>
               {hasUpperLower ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5 text-slate-400" />}
               <span>Chữ hoa và chữ thường</span>
             </div>
-            <div className={cn("flex items-center gap-1.5", hasNumber ? "text-green-600" : "text-slate-500")}>
+            <div className={cn("flex items-center gap-1.5", hasNumber ? "text-emerald-600" : "text-slate-500")}>
               {hasNumber ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5 text-slate-400" />}
               <span>Ít nhất 1 chữ số</span>
             </div>
-            <div className={cn("flex items-center gap-1.5", hasSpecial ? "text-green-600" : "text-slate-500")}>
+            <div className={cn("flex items-center gap-1.5", hasSpecial ? "text-emerald-600" : "text-slate-500")}>
               {hasSpecial ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5 text-slate-400" />}
               <span>Ít nhất 1 ký tự đặc biệt (@, #, $...)</span>
             </div>
@@ -208,7 +205,7 @@ export function ChangePasswordForm() {
         <p
           className={cn(
             "text-xs font-medium",
-            newPassword === confirmPassword ? "text-green-600" : "text-red-500"
+            newPassword === confirmPassword ? "text-emerald-600" : "text-red-500"
           )}
         >
           {newPassword === confirmPassword ? "✓ Mật khẩu xác nhận khớp" : "✗ Mật khẩu xác nhận không khớp"}

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { isAxiosError } from "axios";
 import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,7 @@ import { councilApi } from "../api";
 import { councilKeys } from "../hooks/useCouncils";
 import { readScoreContent } from "../scoring";
 import type { CouncilCriterionScore, CouncilScoreRequest, CouncilScoringContext } from "@/services/council.types";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 
 interface ScoreDialogProps {
   open: boolean;
@@ -85,10 +86,10 @@ function ScoreForm({ context, councilId, innovationId, onOpenChange, onSuccess }
       cache.invalidateQueries({ queryKey: ["dashboard"] });
       cache.invalidateQueries({ queryKey: ["innovation-reviews"] });
       cache.invalidateQueries({ queryKey: ["council-innovation-scores", councilId, innovationId] });
-      toast.success("Đã lưu phiếu chấm.");
+      toast.success(COMMON_UI_MESSAGES.scoreSheetSaved);
       onSuccess?.();
     },
-    onError: error => toast.error(isAxiosError(error) ? error.response?.data?.message || "Không thể lưu phiếu chấm." : "Không thể lưu phiếu chấm."),
+    onError: error => toast.error(getErrorMessage(error, COMMON_UI_MESSAGES.scoreSheetSaveFailed)),
   });
 
   const scoreInput = (criterion: { id: string; name: string; maxScore: number }) => (

@@ -8,7 +8,8 @@ import type { SuperDoc } from "superdoc";
 import { toast } from "sonner";
 import { CalendarDays, CheckCircle2, ImageIcon, Layers, ListChecks, MousePointerClick, PenLine, SquareCheck, Table2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { apiClient } from "@/lib/axios";
+import { getErrorMessage } from "@/lib/utils";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 import type { FieldSchema, V3TextWrap } from "@/services/formTemplate.types";
 import { FIELD_NAME, uniqueName, variableKey } from "@/lib/variableNames";
 import { parseTag, type DocxEditorAdapter, type InsertMode, type PlacedImage, type PlacedVariable } from "./adapter";
@@ -94,13 +95,12 @@ const isNetworkError = (e: unknown) => {
   const err = e as { code?: string; message?: string; response?: unknown } | null;
   return !!err && !err.response && (err.code === "ERR_NETWORK" || err.message === "Network Error");
 };
-const serverDown = () => `Không kết nối được máy chủ KLTN-BE (${apiClient.defaults.baseURL ?? "backend"}). Hãy bật backend rồi thử lại.`;
+const serverDown = () => COMMON_UI_MESSAGES.serverUnreachable;
 
 /** Message shown for a failed action: the server's own message, or a plain explanation when it cannot be reached. */
 function describeError(e: unknown): string {
   if (isNetworkError(e)) return serverDown();
-  const message = (e as { response?: { data?: { message?: string } } })?.response?.data?.message;
-  return message || (e instanceof Error ? e.message : String(e));
+  return getErrorMessage(e, COMMON_UI_MESSAGES.actionFailed);
 }
 const PX_PER_PT = 96 / 72;
 

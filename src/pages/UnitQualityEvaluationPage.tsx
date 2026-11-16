@@ -25,6 +25,8 @@ ShieldAlert
 } from "lucide-react";
 import { useEffect,useState } from "react";
 import { toast } from "sonner";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
+import { getErrorMessage } from "@/lib/utils";
 
 export default function UnitQualityEvaluationPage() {
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
@@ -63,7 +65,7 @@ export default function UnitQualityEvaluationPage() {
         const active = data.find((p) => p.status === "OPEN") || data[0];
         if (active) setSelectedPeriodId(active.id);
       })
-      .catch((err) => toast.error(err.message || "Lỗi tải đợt đánh giá"));
+      .catch((err) => toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.evaluationPeriodsLoadFailed)));
 
     // 2. Load danh sách đơn vị & thông tin user hiện tại
     Promise.all([departmentApi.getAll({ size: 100 }), userApi.getMyInfo()])
@@ -78,7 +80,7 @@ export default function UnitQualityEvaluationPage() {
           setSelectedDeptId(depts[0].id);
         }
       })
-      .catch(() => toast.error("Không thể tải thông tin đơn vị"));
+      .catch(() => toast.error(COMMON_UI_MESSAGES.unitInfoLoadFailed));
   }, []);
 
   const loadData = async (periodId: string, deptId: string) => {
@@ -111,8 +113,7 @@ export default function UnitQualityEvaluationPage() {
         }
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Chưa thể lấy thông tin đánh giá đơn vị";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.unitEvaluationLoadFailed));
     }
   };
 
@@ -151,10 +152,9 @@ export default function UnitQualityEvaluationPage() {
     try {
       const saved = await evaluationApi.saveUnitEvaluationDraft(buildRequestDto());
       setEvaluation(saved);
-      toast.success("Lưu bản nháp đánh giá đơn vị thành công!");
+      toast.success(COMMON_UI_MESSAGES.unitEvaluationDraftSaved);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Lỗi lưu bản nháp";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.unitEvaluationDraftSaveFailed));
     } finally {
       setSaving(false);
     }
@@ -175,10 +175,9 @@ export default function UnitQualityEvaluationPage() {
     try {
       const submitted = await evaluationApi.submitUnitEvaluation(buildRequestDto());
       setEvaluation(submitted);
-      toast.success("Nộp chính thức hồ sơ đánh giá chất lượng đơn vị thành công!");
+      toast.success(COMMON_UI_MESSAGES.unitEvaluationSubmitted);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Lỗi khi nộp hồ sơ";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.unitEvaluationSubmitFailed));
     } finally {
       setSaving(false);
     }
@@ -258,7 +257,7 @@ export default function UnitQualityEvaluationPage() {
         </Card>
         <Card className="p-4">
           <div className="text-xs text-muted-foreground">Đủ điều kiện LĐTT</div>
-          <div className="text-2xl font-bold mt-1 text-green-600">
+          <div className="text-2xl font-bold mt-1 text-emerald-600">
             {precheck?.eligibleLdttCount ?? 0}
           </div>
         </Card>
@@ -272,14 +271,14 @@ export default function UnitQualityEvaluationPage() {
 
       {/* Appraisal Result if already appraised by School */}
       {evaluation?.status === "APPRAISED" && (
-        <Card className="border-green-300 bg-green-50/50">
+        <Card className="border-emerald-300 bg-emerald-50/50">
           <CardHeader className="pb-2">
-            <CardTitle className="text-base text-green-900 flex items-center gap-2">
+            <CardTitle className="text-base text-emerald-900 flex items-center gap-2">
               
               Kết Quả Thẩm Định Của Ban TCHC / Ban Giám Hiệu
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-sm space-y-1 text-green-950">
+          <CardContent className="text-sm space-y-1 text-emerald-950">
             <div>
               Điểm thẩm định: <strong>{evaluation.appraisalScore} / 100</strong>
             </div>
@@ -298,9 +297,9 @@ export default function UnitQualityEvaluationPage() {
       {/* Main Tabs for 3 Forms */}
       <Tabs defaultValue="mau07" className="space-y-4">
         <TabsList className="grid grid-cols-3 w-full">
-          <TabsTrigger value="mau06">1. Mẫu 06: Báo Cáo Công Tác</TabsTrigger>
-          <TabsTrigger value="mau07">2. Mẫu 07: Tự Chấm Điểm</TabsTrigger>
-          <TabsTrigger value="mau08">3. Mẫu 08: Biên Bản Họp</TabsTrigger>
+          <TabsTrigger value="mau06">Mẫu 06: Báo cáo công tác</TabsTrigger>
+          <TabsTrigger value="mau07">Mẫu 07: Tự chấm điểm</TabsTrigger>
+          <TabsTrigger value="mau08">Mẫu 08: Biên bản họp</TabsTrigger>
         </TabsList>
 
         {/* Tab 1: Mẫu 06 */}
@@ -554,7 +553,7 @@ export default function UnitQualityEvaluationPage() {
             className="gap-2 bg-primary hover:bg-primary/90"
           >
             <Send className="h-4 w-4" />
-            Nộp Đánh Giá Đơn Vị (Mẫu 06-08)
+            Nộp đánh giá
           </Button>
         </div>
       </div>

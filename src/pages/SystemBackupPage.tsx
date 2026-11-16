@@ -10,6 +10,7 @@ DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Tabs,TabsList,TabsTrigger } from "@/components/ui/tabs";
 import {
 Table,
 TableBody,
@@ -27,6 +28,7 @@ import { Download,RefreshCw,Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Navigate } from "react-router-dom";
 import { toast } from "sonner";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 
 const types: Record<BackupType, string> = {
   DATABASE: "Cơ sở dữ liệu",
@@ -83,7 +85,7 @@ function BackupWorkspace() {
       setNote("");
       setOperationError("");
       refresh();
-      toast.success("Đã tiếp nhận yêu cầu sao lưu");
+      toast.success(COMMON_UI_MESSAGES.backupRequested);
     },
     onError: (e) => setOperationError(adminError(e)),
   });
@@ -93,7 +95,7 @@ function BackupWorkspace() {
       setDeleting(null);
       setOperationError("");
       refresh();
-      toast.success("Đã xóa bản sao lưu");
+      toast.success(COMMON_UI_MESSAGES.backupDeleted);
     },
     onError: (e) => {
       setOperationError(adminError(e));
@@ -129,22 +131,12 @@ function BackupWorkspace() {
           <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
           Làm mới
         </Button></>} />
-      <nav className="flex gap-2 border-b pb-3" aria-label="Quản trị hệ thống">
-        <Button
-          variant={tab === "backups" ? "default" : "outline"}
-          onClick={() => setTab("backups")}
-          aria-pressed={tab === "backups"}
-        >
-          Bản sao lưu
-        </Button>
-        <Button
-          variant={tab === "audit" ? "default" : "outline"}
-          onClick={() => setTab("audit")}
-          aria-pressed={tab === "audit"}
-        >
-          Nhật ký quản trị
-        </Button>
-      </nav>
+      <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
+        <TabsList aria-label="Quản trị hệ thống">
+          <TabsTrigger value="backups">Bản sao lưu</TabsTrigger>
+          <TabsTrigger value="audit">Nhật ký quản trị</TabsTrigger>
+        </TabsList>
+      </Tabs>
       {operationError && (
         <p
           role="alert"
@@ -283,7 +275,7 @@ function BackupWorkspace() {
                           b.status === "FAILED"
                             ? "text-red-700"
                             : b.status === "COMPLETED"
-                              ? "text-green-800"
+                              ? "text-emerald-800"
                               : "text-amber-800"
                         }
                       >

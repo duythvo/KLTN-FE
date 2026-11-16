@@ -20,6 +20,8 @@ Save,
 } from "lucide-react";
 import { useEffect,useState } from "react";
 import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 import { useUpdateInnovationRound } from "../hooks/useInnovationRounds";
 
 interface EditRoundDialogProps {
@@ -75,13 +77,11 @@ export function EditRoundDialog({ round, isOpen, onClose }: EditRoundDialogProps
       },
       {
         onSuccess: () => {
-          toast.success("Cập nhật thông tin đợt sáng kiến thành công");
+          toast.success(COMMON_UI_MESSAGES.roundUpdated);
           onClose();
         },
-        onError: (err: any) => {
-          toast.error(
-            err.response?.data?.message || "Cập nhật thất bại. Vui lòng thử lại."
-          );
+        onError: (err: unknown) => {
+          toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.roundUpdateFailed));
         },
       }
     );

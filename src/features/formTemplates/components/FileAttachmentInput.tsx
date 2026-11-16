@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formTemplateApi } from "../api";
 import { isRecord } from "../markerFormValidation";
+import { getErrorMessage } from "@/lib/utils";
 
 export function FileAttachmentInput({ id, value, onChange }: {
   id: string; value: unknown; onChange: (value: unknown) => void;
@@ -36,8 +37,7 @@ export function FileAttachmentInput({ id, value, onChange }: {
           latestChange.current(next);
         } catch (error) {
           if (controller.signal.aborted) return;
-          const message = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
-          failed.push(`${file.name}: ${message || "không tải được tệp"}`);
+          failed.push(`${file.name}: ${getErrorMessage(error, "không tải được tệp")}`);
         }
       }
       setError(failed.join("; "));

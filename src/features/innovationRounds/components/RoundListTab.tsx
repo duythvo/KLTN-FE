@@ -28,6 +28,8 @@ SelectValue,
 } from "@/components/ui/select";
 import { useOptionalAuth } from "@/context/AuthContext";
 import { canManageRounds } from "@/lib/roleUtils";
+import { getErrorMessage } from "@/lib/utils";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 import type {
 InnovationRoundResponse,
 InnovationRoundStatus,
@@ -121,13 +123,11 @@ export function RoundListTab({
     if (!roundToDelete) return;
     deleteRound(roundToDelete.id, {
       onSuccess: () => {
-        toast.success(`Đã xóa đợt sáng kiến "${roundToDelete.name}" thành công`);
+        toast.success(COMMON_UI_MESSAGES.roundDeleted);
         setRoundToDelete(null);
       },
-      onError: (err: any) => {
-        toast.error(
-          err.response?.data?.message || "Không thể xóa đợt sáng kiến này."
-        );
+      onError: (err: unknown) => {
+        toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.roundDeleteFailed));
       },
     });
   };
@@ -254,8 +254,8 @@ export function RoundListTab({
               <Button size="sm" variant="outline" disabled={isActivating || isDeleting}
                 aria-label={`Kích hoạt đợt ${round.name}`} className="text-emerald-800 hover:bg-emerald-50"
                 onClick={() => activateRound(round.id, {
-                  onSuccess: () => toast.success("Đã kích hoạt đợt sáng kiến"),
-                  onError: (err: any) => toast.error(err.response?.data?.message || "Không thể kích hoạt đợt sáng kiến."),
+                  onSuccess: () => toast.success(COMMON_UI_MESSAGES.roundActivated),
+                  onError: (err: unknown) => toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.roundActivateFailed)),
                 })}>
                 {isActivating ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}Kích hoạt
               </Button>
@@ -272,9 +272,7 @@ export function RoundListTab({
                   if (round.innovationRoundStatus === "DRAFT") {
                     onEditRound(round);
                   } else {
-                    toast.error(
-                      "Đợt sáng kiến đã kích hoạt, không thể chỉnh sửa!"
-                    );
+                    toast.error(COMMON_UI_MESSAGES.roundEditLocked);
                   }
                 }}
               />

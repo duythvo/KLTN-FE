@@ -13,6 +13,7 @@ DialogTitle,
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow } from "@/components/ui/table";
+import { Tabs,TabsList,TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/context/AuthContext";
 import { evaluationApi } from "@/features/evaluation/api";
 import { isAdmin } from "@/lib/roleUtils";
@@ -40,9 +41,12 @@ XCircle,
 } from "lucide-react";
 import { useEffect,useState } from "react";
 import { toast } from "sonner";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 
 export default function AdvancedAwardsPage() {
   const { user } = useAuth();
+  const [confirmAction, confirmDialog] = useConfirmDialog();
   const [selectedUserId, setSelectedUserId] = useState<string>("01003001");
   const [academicYear, setAcademicYear] = useState<string>("2026-2027");
   const [loading, setLoading] = useState(false);
@@ -104,7 +108,7 @@ export default function AdvancedAwardsPage() {
     try {
       await evaluationApi.seedSeniority(selectedUserId);
       await evaluationApi.seedHistoricalAwards(selectedUserId, academicYear);
-      toast.success("Đã khởi tạo thành công hồ sơ thâm niên 16 năm và thành tích 5 năm liên tục!");
+      toast.success(COMMON_UI_MESSAGES.sampleDossierSeeded);
       await loadData(selectedUserId, academicYear);
     } catch (err) {
       toast.error(getErrorMessage(err, "Không thể khởi tạo dữ liệu mẫu"));
@@ -131,7 +135,7 @@ export default function AdvancedAwardsPage() {
         isHazardous,
         notes,
       });
-      toast.success("Đã thêm giai đoạn công tác mới");
+      toast.success(COMMON_UI_MESSAGES.servicePeriodAdded);
       setPeriodDialogOpen(false);
       await loadData(selectedUserId, academicYear);
     } catch (err) {
@@ -141,13 +145,19 @@ export default function AdvancedAwardsPage() {
 
   // Delete service period
   const handleDeletePeriod = async (id: string) => {
-    if (!confirm("Bạn có chắc chắn muốn xóa giai đoạn công tác này?")) return;
+    if (
+      !(await confirmAction({
+        title: COMMON_UI_MESSAGES.servicePeriodDeleteConfirmTitle,
+        description: COMMON_UI_MESSAGES.servicePeriodDeleteConfirmDescription,
+      }))
+    )
+      return;
     try {
       await evaluationApi.deleteServicePeriod(id);
-      toast.success("Đã xóa giai đoạn công tác");
+      toast.success(COMMON_UI_MESSAGES.servicePeriodDeleted);
       await loadData(selectedUserId, academicYear);
     } catch (err) {
-      toast.error(getErrorMessage(err, "Không thể xóa"));
+      toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.servicePeriodDeleteFailed));
     }
   };
 
@@ -174,7 +184,7 @@ export default function AdvancedAwardsPage() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    toast.success(`Đã tải về máy tính biểu mẫu: ${fileName}`);
+    toast.success(COMMON_UI_MESSAGES.templateDownloaded);
   };
 
   const seniority = awardResult?.seniorityResult;
@@ -191,7 +201,7 @@ export default function AdvancedAwardsPage() {
               className="bg-[#21409A] hover:bg-[#1a347d]     text-white gap-1.5 shadow-xs"
             >
               <ClipboardCheck className={`h-4 w-4 ${seeding ? "animate-spin" : ""}`} />
-              {seeding ? "Đang nạp dữ liệu..." : "Nạp hồ sơ mẫu (16 năm & 5 năm CSTĐ)"}
+              {seeding ? "Đang nạp..." : "Nạp hồ sơ mẫu"}
             </Button>
           )}
           <Button
@@ -241,60 +251,33 @@ export default function AdvancedAwardsPage() {
             <User className="h-4 w-4 text-[#21409A]" />
             <span className="font-semibold text-slate-800">{awardResult.fullName}</span>
             <span>•</span>
-            <span>{awardResult.departmentName || "Khoa CNTT"}</span>
+            <span>{awardResult.departmentName || "—"}</span>
           </div>
         )}
       </div>
 
       {/* Tabs Switcher */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
-        <Button
-          variant={activeTab === "awards" ? "default" : "outline"}
-          size="sm"
-          onClick={() => setActiveTab("awards")}
-          className={`gap-1.5 font-semibold ${
-            activeTab === "awards"
-              ? "bg-[#21409A] hover:bg-[#1a3478] text-white"
-              : "text-slate-600 border-slate-200"
-          }`}
-        >
-          <Award className="h-4 w-4" />
-          Danh hiệu Cấp cao (Mẫu 7 - 17)
-        </Button>
-
-        <Button
-          variant={activeTab === "seniority" ? "default" : "outline"}
-          size="sm"
-          onClick={() => setActiveTab("seniority")}
-          className={`gap-1.5 font-semibold ${
-            activeTab === "seniority"
-              ? "bg-[#21409A] hover:bg-[#1a3478] text-white"
-              : "text-slate-600 border-slate-200"
-          }`}
-        >
-          <Clock className="h-4 w-4" />
-          Thâm niên & Kỷ niệm chương (Interval Union)
-          {seniority && (
-            <Badge className="ml-1 bg-emerald-600 text-white text-xs px-1 py-0">
-              {seniority.roundedYears} năm
-            </Badge>
-          )}
-        </Button>
-
-        <Button
-          variant={activeTab === "collective" ? "default" : "outline"}
-          size="sm"
-          onClick={() => setActiveTab("collective")}
-          className={`gap-1.5 font-semibold ${
-            activeTab === "collective"
-              ? "bg-[#21409A] hover:bg-[#1a3478] text-white"
-              : "text-slate-600 border-slate-200"
-          }`}
-        >
-          <Building2 className="h-4 w-4" />
-          Danh hiệu Cấp cao Tập thể (Mẫu 10, 12)
-        </Button>
-      </div>
+      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as typeof activeTab)}>
+        <TabsList>
+          <TabsTrigger value="awards" className="gap-1.5">
+            <Award className="h-4 w-4" />
+            Danh hiệu cấp cao (Mẫu 7–17)
+          </TabsTrigger>
+          <TabsTrigger value="seniority" className="gap-1.5">
+            <Clock className="h-4 w-4" />
+            Thâm niên & Kỷ niệm chương
+            {seniority && (
+              <Badge className="ml-1 bg-emerald-600 text-white text-xs px-1 py-0">
+                {seniority.roundedYears} năm
+              </Badge>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="collective" className="gap-1.5">
+            <Building2 className="h-4 w-4" />
+            Danh hiệu tập thể (Mẫu 10, 12)
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       {/* TAB 1: ADVANCED AWARDS EVALUATION */}
       {activeTab === "awards" && awardResult && (
@@ -1068,7 +1051,7 @@ export default function AdvancedAwardsPage() {
                     className="text-xs h-8 gap-1.5 text-purple-800 border-purple-300 hover:bg-purple-50"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    Tải Hồ Sơ Cờ Thi Đua (Word)
+                    Tải hồ sơ Word
                   </Button>
                 </div>
               </CardContent>
@@ -1241,6 +1224,7 @@ export default function AdvancedAwardsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </div>
   );
 }

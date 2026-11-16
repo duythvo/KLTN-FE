@@ -9,6 +9,8 @@ import { useProfile } from "@/features/profile/hooks/useProfile";
 import { useUpdateProfile } from "@/features/profile/hooks/useUpdateProfile";
 import SignatureCaptureModal from "@/components/common/SignatureCaptureModal";
 import { toast } from "sonner";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
+import { getErrorMessage } from "@/lib/utils";
 
 function FieldRow({ id, label, icon, children }: { id: string; label: string; icon: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -50,7 +52,7 @@ export function ProfileForm() {
     );
   }
 
-  const errorMessage = error instanceof Error ? error.message : error ? "Cập nhật thất bại" : null;
+  const errorMessage = error ? getErrorMessage(error, COMMON_UI_MESSAGES.profileUpdateFailed) : null;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -60,7 +62,7 @@ export function ProfileForm() {
   return (
     <form id="profile-form" onSubmit={handleSubmit} className="flex flex-col gap-5">
       {isSuccess && (
-        <div className="flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+        <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           Thông tin đã được cập nhật thành công.
         </div>
@@ -92,12 +94,12 @@ export function ProfileForm() {
       </FieldRow>
 
       {/* Chữ ký cá nhân */}
-      <div className="flex flex-col gap-2 pt-2 border-t border-gray-100">
-        <Label className="flex items-center gap-1.5 text-sm font-medium text-gray-700">
+      <div className="flex flex-col gap-2 pt-2 border-t border-slate-100">
+        <Label className="flex items-center gap-1.5 text-sm font-medium text-slate-700">
           <FileSignature className="h-4 w-4 text-[#21409A]" />
           Chữ ký cá nhân (Đóng dấu biểu mẫu Word tự động)
         </Label>
-        <div className="flex items-center gap-4 p-3 bg-gray-50 border rounded-lg">
+        <div className="flex items-center gap-4 p-3 bg-slate-50 border rounded-lg">
           {signatureUrl ? (
             <div className="bg-white p-2 rounded border shadow-xs max-h-20 flex items-center justify-center">
               <img src={signatureUrl} alt="Chữ ký cá nhân" className="max-h-16 object-contain" />
@@ -124,7 +126,7 @@ export function ProfileForm() {
         initialSignatureUrl={signatureUrl || undefined}
         onConfirm={(newSig) => {
           setSignatureUrl(newSig);
-          toast.success("Chữ ký cá nhân đã được cập nhật thành công!");
+          toast.success(COMMON_UI_MESSAGES.signatureUpdated);
         }}
       />
 

@@ -2,8 +2,8 @@ import { useInnovationRounds } from "@/features/innovationRounds/hooks/useInnova
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { isAxiosError } from "axios";
 import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
 import { apiClient } from "@/lib/axios";
 import { useAuth } from "@/context/AuthContext";
 import { hasRole, ROLES } from "@/lib/roleUtils";
@@ -17,6 +17,7 @@ import { ScoreDialog } from "@/features/councils/components/ScoreDialog";
 import { InnovationIndicators } from "@/features/innovations/components/InnovationIndicators";
 import { InnovationStatusBadge } from "@/features/innovations/components/InnovationStatusBadge";
 import type { CouncilInnovationResponse } from "@/services/council.types";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 
 export function CouncilMemberDashboardView() {
   const navigate = useNavigate();
@@ -48,9 +49,9 @@ export function CouncilMemberDashboardView() {
   const complete = useMutation({ mutationFn: () => councilApi.completeCouncil(council!.id),
     onSuccess: () => {
       for (const key of ["councils", "council-member-innovations", "demo-workflow", "dashboard"]) cache.invalidateQueries({ queryKey: [key] });
-      toast.success("Đã đóng hội đồng Khoa.");
+      toast.success(COMMON_UI_MESSAGES.facultyCouncilClosed);
     },
-    onError: error => toast.error(isAxiosError(error) ? error.response?.data?.message || "Không thể đóng hội đồng." : "Không thể đóng hội đồng."),
+    onError: error => toast.error(getErrorMessage(error, COMMON_UI_MESSAGES.councilCloseFailed)),
   });
   return <div className="space-y-5">
     {import.meta.env.VITE_DEMO_MODE === "true" && hasRole(user, ROLES.QUAN_TRI_VIEN_HE_THONG) && <DemoWorkflowTools onReady={id => { setRoundId("");setLevel("");setCouncilPage(0);setCouncilId(id); setPage(0); setSelected(null); }} />}
@@ -106,9 +107,9 @@ function DemoWorkflowTools({ onReady }: { onReady: (id: string) => void }) {
       cache.setQueryData(["demo-workflow"], response.data.result);
       for (const key of ["councils", "council-member-innovations", "innovationRounds", "dashboard"]) cache.invalidateQueries({ queryKey: [key] });
       onReady(response.data.result.schoolCouncilId);
-      toast.success("Đã chuẩn bị vòng Trường và hai phiếu đồng ý mẫu cho mỗi hồ sơ đạt.");
+      toast.success(COMMON_UI_MESSAGES.schoolRoundPrepared);
     },
-    onError: error => toast.error(isAxiosError(error) ? error.response?.data?.message || "Không thể chuẩn bị vòng Trường." : "Không thể chuẩn bị vòng Trường."),
+    onError: error => toast.error(getErrorMessage(error, COMMON_UI_MESSAGES.schoolRoundPrepareFailed)),
   });
   if (query.isError) return <p role="alert" className="text-sm">Không tải được luồng thực hành. <Button variant="outline" onClick={() => query.refetch()}>Thử lại</Button></p>;
   return <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-white p-4">

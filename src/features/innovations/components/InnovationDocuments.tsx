@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { saveDownload } from "@/features/formTemplates/download";
 import { innovationApi, type InnovationDocument } from "../api";
 import { TEMPLATE_MESSAGES as M } from "@/constants/messages";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
+import { getErrorMessage } from "@/lib/utils";
 
 const pdfName = (doc: InnovationDocument) => doc.fileName.replace(/\.docx$/i, "") + ".pdf";
 
@@ -56,7 +58,7 @@ export function InnovationDocuments({ innovationId, editable }: { innovationId: 
         )}
       </div>
       {docs.isPending && <p role="status" className="text-sm text-slate-500">Đang tải hồ sơ…</p>}
-      {docs.isError && <p role="alert" className="text-sm text-red-700">{docs.error instanceof Error ? docs.error.message : "Không tải được hồ sơ."}</p>}
+      {docs.isError && <p role="alert" className="text-sm text-red-700">{getErrorMessage(docs.error, COMMON_UI_MESSAGES.innovationDocsLoadFailed)}</p>}
       {docs.data?.length === 0 && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-slate-500">Chưa có tệp hồ sơ nào.</p>}
       <div className="grid gap-3">
         {docs.data?.map((doc, index) => {

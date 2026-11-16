@@ -18,6 +18,8 @@ import type { FieldSchema, MarkerTemplateSaveRequest } from "@/services/formTemp
 import { AUDIENCES, rememberSavedTemplate, V3_BASE, v3Routes, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
 import { TemplateTypeSelect } from "@/features/templateEditorV3/TemplateTypeSelect";
 import { TEMPLATE_MESSAGES } from "@/constants/messages";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
+import { getErrorMessage } from "@/lib/utils";
 
 /**
  * Engine v3 template editor: the uploaded Word file is edited as Word (SuperDoc), variables are content controls.
@@ -137,7 +139,7 @@ export default function TemplateDocxEditorPage() {
     setDraftSavedAt(d.savedAt);
     setRestoreSeq((n) => n + 1);
     setOffer(null);
-    toast.success("Đã khôi phục bản nháp. Bấm \"Lưu mẫu\" để lưu lên hệ thống.");
+    toast.success(COMMON_UI_MESSAGES.templateDraftRestored);
   };
   const discardDraft = () => {
     setOffer(null);
@@ -168,7 +170,7 @@ export default function TemplateDocxEditorPage() {
       setWorking(new File([compiled.data], detail.originalFileName || "template.docx"));
       setFields(version.fieldsV2Json ?? []);
     })()
-      .catch((e) => !canceled && setError(e instanceof Error ? e.message : "Không mở được template."))
+      .catch((e) => !canceled && setError(getErrorMessage(e, COMMON_UI_MESSAGES.formTemplateOpenFailed)))
       .finally(() => !canceled && setLoading(false));
     return () => { canceled = true; };
   }, [id, params]);
@@ -221,14 +223,13 @@ export default function TemplateDocxEditorPage() {
       latest.current.dirty = false;
       setDirty(false);
       await draftStore.remove(key).catch((e) => console.warn("draft", e));
-      toast.success("Đã lưu biểu mẫu.");
+      toast.success(COMMON_UI_MESSAGES.formTemplateSaved);
       rememberSavedTemplate(response.data.result.id);
       // Back to the page the editor was opened from (workspace list, "Cấu hình biểu mẫu" tab…); it reloads its list.
       if ((window.history.state?.idx ?? 0) > 0) navigate(-1);
       else navigate(listPath, { replace: true });
     } catch (e) {
-      const problem = e as { response?: { data?: { message?: string; result?: string[] } } };
-      throw new Error(problem.response?.data?.message || (e instanceof Error ? e.message : "Không lưu được template."), { cause: e });
+      throw new Error(getErrorMessage(e, COMMON_UI_MESSAGES.formTemplateSaveFailed), { cause: e });
     } finally {
       setSaving(false);
     }

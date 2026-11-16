@@ -40,6 +40,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/utils";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 
 export default function AuditLogsPage() {
   const [logs, setLogs] = useState<AuditLogDto[]>([]);
@@ -90,7 +91,7 @@ export default function AuditLogsPage() {
     if (!selectedLog?.detailsJson) return;
     navigator.clipboard.writeText(selectedLog.detailsJson);
     setCopied(true);
-    toast.success("Đã sao chép chi tiết JSON vào clipboard");
+    toast.success(COMMON_UI_MESSAGES.auditDetailCopied);
     setTimeout(() => setCopied(false), 2000);
   };
 

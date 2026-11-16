@@ -49,6 +49,8 @@ XCircle
 import { useEffect,useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
+import { getErrorMessage } from "@/lib/utils";
 
 export default function CouncilAppraisalDashboardPage() {
   const navigate = useNavigate();
@@ -83,7 +85,7 @@ export default function CouncilAppraisalDashboardPage() {
           setSelectedPeriodId(active.id);
         }
       } catch (err: any) {
-        toast.error("Không thể tải danh sách đợt đánh giá: " + (err.message || "Lỗi mạng"));
+        toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.evaluationPeriodsLoadFailed));
       }
     }
     loadPeriods();
@@ -137,7 +139,7 @@ export default function CouncilAppraisalDashboardPage() {
         setPaperBallots(initialBallots);
       }
     } catch (err: any) {
-      toast.error("Không thể tải bảng thẩm định: " + (err.message || "Lỗi"));
+      toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.appraisalBoardLoadFailed));
     } finally {
       setLoading(false);
     }
@@ -152,11 +154,11 @@ export default function CouncilAppraisalDashboardPage() {
         reviewStatus: "APPROVED",
         comments: "Hội đồng Thẩm định Toàn trường thông qua hồ sơ đề xuất.",
       });
-      toast.success("Đã duyệt thông qua hồ sơ đơn vị!");
+      toast.success(COMMON_UI_MESSAGES.unitDossierApproved);
       await loadData(selectedPeriodId);
       if (inspectDept?.dossierId === dossierId) setInspectDept(null);
     } catch (err: any) {
-      toast.error("Lỗi khi duyệt: " + (err.message || "Lỗi"));
+      toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.unitDossierApproveFailed));
     } finally {
       setActionLoading(false);
     }
@@ -182,12 +184,12 @@ export default function CouncilAppraisalDashboardPage() {
         exceptionReason: exceptionReason.trim(),
         comments: "Chấp thuận đặc cách vượt trần theo đề xuất của đơn vị.",
       });
-      toast.success("Đã chấp thuận đặc cách hồ sơ đơn vị thành công!");
+      toast.success(COMMON_UI_MESSAGES.unitDossierExceptionAccepted);
       setExceptionDialogOpen(false);
       await loadData(selectedPeriodId);
       if (inspectDept?.dossierId === targetDossierId) setInspectDept(null);
     } catch (err: any) {
-      toast.error("Lỗi khi chấp thuận đặc cách: " + (err.message || "Lỗi"));
+      toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.unitDossierExceptionFailed));
     } finally {
       setActionLoading(false);
     }
@@ -211,12 +213,12 @@ export default function CouncilAppraisalDashboardPage() {
         reviewStatus: "RETURNED",
         comments: returnComments.trim(),
       });
-      toast.success("Đã yêu cầu đơn vị điều chỉnh hồ sơ!");
+      toast.success(COMMON_UI_MESSAGES.unitDossierReturned);
       setReturnDialogOpen(false);
       await loadData(selectedPeriodId);
       if (inspectDept?.dossierId === targetDossierId) setInspectDept(null);
     } catch (err: any) {
-      toast.error("Lỗi khi trả hồ sơ: " + (err.message || "Lỗi"));
+      toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.unitDossierReturnFailed));
     } finally {
       setActionLoading(false);
     }
@@ -253,10 +255,10 @@ export default function CouncilAppraisalDashboardPage() {
         ballotScanUrl: ballotScanUrl.trim() || undefined,
       }));
       await evaluationApi.recordPaperBallots(selectedPeriodId, itemsToSave);
-      toast.success("Đã lưu kết quả bỏ phiếu giấy của Hội đồng!");
+      toast.success(COMMON_UI_MESSAGES.paperBallotsSaved);
       await loadData(selectedPeriodId);
     } catch (err: any) {
-      toast.error("Lỗi lưu kết quả bỏ phiếu: " + (err.message || "Lỗi"));
+      toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.paperBallotsSaveFailed));
     } finally {
       setBallotSaving(false);
     }
@@ -675,7 +677,7 @@ export default function CouncilAppraisalDashboardPage() {
                   className="bg-[#21409A] hover:bg-[#1a337d] text-white gap-2 shadow-xs"
                 >
                   <Save className="h-4 w-4" />
-                  <span>{ballotSaving ? "Đang lưu..." : "Lưu Kết quả Bỏ phiếu"}</span>
+                  <span>{ballotSaving ? "Đang lưu..." : "Lưu kết quả"}</span>
                 </Button>
               </div>
 
@@ -975,7 +977,7 @@ export default function CouncilAppraisalDashboardPage() {
                   }}
                 >
                   <XCircle className="h-4 w-4" />
-                  <span>Yêu cầu Đơn vị điều chỉnh</span>
+                  <span>Yêu cầu điều chỉnh</span>
                 </Button>
               </>
             ) : (
@@ -1030,7 +1032,7 @@ export default function CouncilAppraisalDashboardPage() {
               onClick={handleConfirmException}
               disabled={actionLoading}
             >
-              {actionLoading ? "Đang xử lý..." : "Xác nhận Đặc cách"}
+              {actionLoading ? "Đang xử lý..." : "Đặc cách"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1073,7 +1075,7 @@ export default function CouncilAppraisalDashboardPage() {
               onClick={handleConfirmReturn}
               disabled={actionLoading}
             >
-              {actionLoading ? "Đang gửi..." : "Gửi Yêu cầu Điều chỉnh"}
+              {actionLoading ? "Đang gửi..." : "Gửi yêu cầu"}
             </Button>
           </DialogFooter>
         </DialogContent>

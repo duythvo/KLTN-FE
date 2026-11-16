@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Pen, Upload, RotateCcw, Check, FileSignature } from "lucide-react";
 import { toast } from "sonner";
 import { userApi } from "@/features/users/api";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 
 interface SignatureCaptureModalProps {
   open: boolean;
@@ -150,7 +151,7 @@ export default function SignatureCaptureModal({
     if (saveToProfile && finalSignatureUrl) {
       try {
         await userApi.updateMySignature(finalSignatureUrl);
-        toast.success("Đã lưu chữ ký vào hồ sơ cá nhân!");
+        toast.success(COMMON_UI_MESSAGES.signatureSaved);
       } catch (err) {
         console.warn("Could not save signature to profile:", err);
       }
@@ -199,7 +200,7 @@ export default function SignatureCaptureModal({
                   type="button"
                   onClick={() => setPenColor("#111827")}
                   className={`w-5 h-5 rounded-full bg-gray-900 border-2 ${
-                    penColor === "#111827" ? "border-primary ring-2 ring-gray-400" : "border-white"
+                    penColor === "#111827" ? "border-primary ring-2 ring-slate-400" : "border-white"
                   }`}
                   title="Mực đen"
                 />
@@ -211,7 +212,7 @@ export default function SignatureCaptureModal({
               </Button>
             </div>
 
-            <div className="border-2 border-dashed border-gray-300 rounded-lg p-1 bg-white dark:bg-zinc-950 relative">
+            <div className="border-2 border-dashed border-slate-300 rounded-lg p-1 bg-white dark:bg-zinc-950 relative">
               <canvas
                 ref={canvasRef}
                 onMouseDown={startDrawing}
@@ -232,7 +233,7 @@ export default function SignatureCaptureModal({
           </TabsContent>
 
           <TabsContent value="upload" className="space-y-3 pt-2">
-            <div className="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center bg-gray-50 dark:bg-zinc-900">
+            <div className="border-2 border-dashed border-slate-300 rounded-lg p-4 text-center bg-slate-50 dark:bg-zinc-900">
               {uploadedImage ? (
                 <div className="space-y-3">
                   <div className="bg-white p-3 rounded border inline-block shadow-xs max-h-40 overflow-hidden">
@@ -280,7 +281,7 @@ export default function SignatureCaptureModal({
             id="save-profile"
             checked={saveToProfile}
             onChange={(e) => setSaveToProfile(e.target.checked)}
-            className="h-4 w-4 rounded border-gray-300 text-primary cursor-pointer"
+            className="h-4 w-4 rounded border-slate-300 text-primary cursor-pointer"
           />
           <Label htmlFor="save-profile" className="text-xs font-normal cursor-pointer">
             Lưu chữ ký này vào hồ sơ cá nhân để sử dụng tự động cho các lần sau

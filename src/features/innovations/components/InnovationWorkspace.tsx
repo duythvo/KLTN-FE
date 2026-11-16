@@ -47,6 +47,7 @@ import { innovationApi } from "../api";
 import { useCreateInnovation, useUpdateInnovation } from "../hooks/useInnovationMutations";
 import { InnovationDocuments } from "./InnovationDocuments";
 import { InnovationFormContent } from "./InnovationFormContent";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 
 const DEFAULT_DEPARTMENTS = [
   "Khoa Công nghệ thông tin",
@@ -158,7 +159,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
     setNewCoName("");
     setNewCoEmail("");
     setShowAddCoModal(false);
-    toast.success("Đã thêm đồng tác giả thành công");
+    toast.success(COMMON_UI_MESSAGES.coAuthorAdded);
   };
 
   const handleRemoveCoInnovator = (index: number) => {
@@ -196,17 +197,17 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
       createInnovation(payload, {
         onSuccess: (res) => {
           const newId = res.data.result.id;
-          toast.success(andSubmit ? "Đã nộp sáng kiến thành công!" : "Đã lưu bản nháp sáng kiến!");
+          toast.success(andSubmit ? COMMON_UI_MESSAGES.innovationSubmitted : COMMON_UI_MESSAGES.innovationDraftSaved);
           navigate(`/innovations/${newId}`);
         },
-        onError: () => toast.error("Không thể lưu sáng kiến"),
+        onError: () => toast.error(COMMON_UI_MESSAGES.innovationSaveFailed),
       });
     } else {
       updateInnovation(payload, {
         onSuccess: () => {
-          toast.success(andSubmit ? "Đã nộp sáng kiến thành công!" : "Đã cập nhật bản nháp sáng kiến!");
+          toast.success(andSubmit ? COMMON_UI_MESSAGES.innovationSubmitted : COMMON_UI_MESSAGES.innovationDraftUpdated);
         },
-        onError: () => toast.error("Không thể lưu sáng kiến. Vui lòng kiểm tra thời gian của đợt."),
+        onError: () => toast.error(COMMON_UI_MESSAGES.innovationSaveFailed),
       });
     }
   };

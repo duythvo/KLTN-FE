@@ -11,7 +11,9 @@ SelectTrigger,
 SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
+import { cn, getErrorMessage } from "@/lib/utils";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 import type {
 InnovationRoundCreationRequest,
 PhaseType,
@@ -109,6 +111,7 @@ const createInitialPhases = (): PhaseItemState[] => (["SUBMISSION", "SCORING", "
 
 export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: RoundCreateWizardProps) {
   const isEditMode = !!editingRoundId;
+  const [confirmAction, confirmDialog] = useConfirmDialog();
   const initialDraft = useMemo(() => (!isEditMode ? loadDraftFromStorage() : null), [isEditMode]);
 
   // Query detail if in edit mode
@@ -254,7 +257,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
         }))
       );
     }
-    toast.success(`Đã tải dữ liệu của đợt "${round?.name || ""}" để chỉnh sửa.`);
+    toast.success(COMMON_UI_MESSAGES.roundLoadedForEdit);
   }, [isEditMode, editDetail, editingRoundId]);
 
   // ── Generate 4 Academic Years: current + 3 future years ──
@@ -291,7 +294,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
 
     if (hasRound1 && roundNumber === "Đợt 1") {
       setRoundNumber("Đợt 2");
-      toast.info(`Phát hiện năm học ${academicYear} đã có Đợt 1, hệ thống tự động chọn "Đợt 2".`);
+      toast.info(`Năm học ${academicYear} đã có Đợt 1, tự động chọn Đợt 2`);
     }
   }, [isEditMode, academicYear, existingRounds]);
 
@@ -306,7 +309,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     if (!isMounted.current) {
       isMounted.current = true;
       if (initialDraft) {
-        toast.info("Đã khôi phục dữ liệu bản nháp từ bộ nhớ trình duyệt.");
+        toast.info(COMMON_UI_MESSAGES.roundDraftRestored);
       }
       return;
     }
@@ -354,8 +357,13 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     currentStep,
   ]);
 
-  const handleClearDraft = () => {
-    if (confirm("Bạn có chắc muốn xóa toàn bộ bản nháp và nhập lại từ đầu?")) {
+  const handleClearDraft = async () => {
+    if (
+      await confirmAction({
+        title: COMMON_UI_MESSAGES.clearDraftConfirmTitle,
+        description: COMMON_UI_MESSAGES.clearDraftConfirmDescription,
+      })
+    ) {
       localStorage.removeItem(LOCAL_STORAGE_DRAFT_KEY);
       setCustomName("");
       setStartDate("");
@@ -366,7 +374,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       setPhases(createInitialPhases());
       setSelectedPhaseIndex(0);
       setCurrentStep(1);
-      toast.info("Đã xóa dữ liệu nháp");
+      toast.info(COMMON_UI_MESSAGES.roundDraftCleared);
     }
   };
 
@@ -519,7 +527,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     const newStart = previousEnd ? addDays(previousEnd, 1) : startDate;
     const upperBound = nextStart ? addDays(nextStart, -1) : endDate;
     if (newStart && upperBound && newStart > upperBound) {
-      toast.error("Chưa có ngày trống ở vị trí này. Hãy điều chỉnh thời gian giai đoạn trước và sau.");
+      toast.error(COMMON_UI_MESSAGES.phaseNoFreeDay);
       return;
     }
     const newPhase: PhaseItemState = {
@@ -629,7 +637,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
         editDetail?.innovationRound?.innovationRoundStatus &&
         editDetail.innovationRound.innovationRoundStatus !== "DRAFT"
       ) {
-        toast.error("Đợt sáng kiến đã kích hoạt, không thể chỉnh sửa!");
+        toast.error(COMMON_UI_MESSAGES.roundEditLocked);
         return;
       }
       updateRound(
@@ -637,14 +645,12 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
         {
           onSuccess: (res) => {
             toast.success(res.data.result?.innovationRound?.innovationRoundStatus === "ACTIVE"
-              ? "Đã lưu và tự động kích hoạt đợt sáng kiến theo ngày bắt đầu"
-              : "Đã lưu thay đổi đợt sáng kiến ở trạng thái Nháp");
+              ? COMMON_UI_MESSAGES.roundSavedAndActivated
+              : COMMON_UI_MESSAGES.roundSaved);
             onSuccess(editingRoundId);
           },
           onError: (err: any) => {
-            toast.error(
-              err.response?.data?.message || "Cập nhật đợt sáng kiến thất bại. Vui lòng kiểm tra lại."
-            );
+            toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.roundUpdateFailed));
           },
         }
       );
@@ -655,14 +661,12 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       onSuccess: (res) => {
         localStorage.removeItem(LOCAL_STORAGE_DRAFT_KEY);
         toast.success(res.data.result?.innovationRound?.innovationRoundStatus === "ACTIVE"
-          ? "Đã tạo và tự động kích hoạt đợt sáng kiến theo ngày bắt đầu"
-          : "Đã tạo đợt sáng kiến ở trạng thái Nháp");
+          ? COMMON_UI_MESSAGES.roundCreatedAndActivated
+          : COMMON_UI_MESSAGES.roundCreated);
         onSuccess(res.data.result?.innovationRound?.id);
       },
       onError: (err: any) => {
-        toast.error(
-          err.response?.data?.message || "Tạo đợt sáng kiến thất bại. Vui lòng kiểm tra lại."
-        );
+        toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.roundCreateFailed));
       },
     });
   };
@@ -711,7 +715,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                 className="bg-[#21409A] hover:bg-[#21409A]/90 text-white text-xs h-8 px-4"
               >
                 <ArrowLeft className="h-3.5 w-3.5 mr-1.5" />
-                Quay lại danh sách đợt sáng kiến
+                Quay lại
               </Button>
             </div>
           </div>
@@ -1193,7 +1197,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                   placeholder="Soạn thảo nội dung quy định, điều 4 tiêu chuẩn công nhận..."
                   onSuggest={() => {
                     setContentGuide(library.data?.find(r => r.id === selectedRefDecision)?.contentGuide ?? contentGuide);
-                    toast.success("Đã nạp nội dung mẫu Điều 4 từ quyết định trước");
+                    toast.success(COMMON_UI_MESSAGES.roundGuideTemplateLoaded);
                   }}
                   suggestLabel="Gợi ý từ quyết định trước"
                 />
@@ -1475,6 +1479,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
           </CardContent>
         </Card>
       )}
+      {confirmDialog}
     </div>
   );
 }

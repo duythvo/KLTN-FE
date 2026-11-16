@@ -28,6 +28,7 @@ XCircle
 } from "lucide-react";
 import { useEffect,useState } from "react";
 import { toast } from "sonner";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 
 export default function ProxyEvaluationPage() {
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
@@ -66,7 +67,7 @@ export default function ProxyEvaluationPage() {
         const active = data.find((p) => p.status === "OPEN") || data[0];
         if (active) setSelectedPeriodId(active.id);
       })
-      .catch((err) => toast.error(err.message || "Lỗi tải đợt đánh giá"));
+      .catch((err) => toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.evaluationPeriodsLoadFailed)));
 
     // 2. Load current user info and departments
     Promise.all([userApi.getMyInfo(), departmentApi.getAll({ size: 100 })])
@@ -142,7 +143,7 @@ export default function ProxyEvaluationPage() {
           exists: false,
           message: `Mã nhân sự [${trimmed}] không tồn tại trong hệ thống IUH`,
         });
-        toast.error(`Mã nhân sự [${trimmed}] không tồn tại trong hệ thống IUH`);
+        toast.error(`Không tìm thấy mã nhân sự ${trimmed}`);
         return;
       }
       setDepartmentUsers((prev) => {
@@ -157,7 +158,7 @@ export default function ProxyEvaluationPage() {
         exists: true,
         message: `✓ Hợp lệ: ${user.fullName} (${user.personalId}) - ${user.departmentName || "IUH"}`,
       });
-      toast.success(`Tìm thấy nhân sự: ${user.fullName} (${user.personalId})`);
+      toast.success(`Tìm thấy nhân sự ${user.fullName}`);
     } catch (err: unknown) {
       const msg = getErrorMessage(err, `Mã nhân sự [${trimmed}] không tồn tại trong hệ thống IUH`);
       setPersonalIdCheckResult({
@@ -225,10 +226,10 @@ export default function ProxyEvaluationPage() {
         proxySignatureScanUrl: proxySignatureScanUrl.trim() || undefined,
       };
       await evaluationApi.saveDraft(req);
-      toast.success("Lưu bản nháp nhập hộ thành công!");
+      toast.success(COMMON_UI_MESSAGES.proxyDraftSaved);
       loadDeptEvaluations();
     } catch (err: unknown) {
-      toast.error(getErrorMessage(err, "Lỗi lưu bản nháp"));
+      toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.proxyDraftSaveFailed));
     } finally {
       setSaving(false);
     }
@@ -240,9 +241,7 @@ export default function ProxyEvaluationPage() {
       return;
     }
     if (!proxySignatureScanUrl.trim()) {
-      toast.error(
-        "Theo CV 882: Khi Thư ký nhập hộ bắt buộc phải cung cấp bản scan chữ ký hoặc tài liệu ủy quyền của cán bộ!"
-      );
+      toast.error(COMMON_UI_MESSAGES.proxySignatureRequired);
       return;
     }
     if (!strengths.trim() || !weaknesses.trim()) {
@@ -265,10 +264,10 @@ export default function ProxyEvaluationPage() {
         proxySignatureScanUrl: proxySignatureScanUrl.trim(),
       };
       await evaluationApi.submitEvaluation(req);
-      toast.success("Nộp hồ sơ đánh giá thay cho cán bộ thành công!");
+      toast.success(COMMON_UI_MESSAGES.proxyEvaluationSubmitted);
       loadDeptEvaluations();
     } catch (err: unknown) {
-      toast.error(getErrorMessage(err, "Lỗi khi nộp hồ sơ"));
+      toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.proxyEvaluationSubmitFailed));
     } finally {
       setSaving(false);
     }

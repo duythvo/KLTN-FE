@@ -16,6 +16,7 @@ import { systemAdminApi, adminError } from "@/features/systemAdmin/api";
 import { useAuth } from "@/context/AuthContext";
 import { TableLockButton, TableKeyButton } from "@/components/common";
 import type { UserResponse } from "@/services/user.types";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 
 export function AccountActions({ account }: { account: UserResponse }) {
   const { user } = useAuth();
@@ -43,13 +44,13 @@ export function AccountActions({ account }: { account: UserResponse }) {
       close();
       void qc.invalidateQueries({ queryKey: ["users"] });
       if (action === "password") {
-        toast.success("Đã cấp lại mật khẩu thành công");
+        toast.success(COMMON_UI_MESSAGES.passwordReset);
       } else if (isLocking) {
-        toast.success("Đã khóa tài khoản thành công");
+        toast.success(COMMON_UI_MESSAGES.accountLocked);
       } else if (isUnlocking) {
-        toast.success("Đã mở khóa tài khoản thành công");
+        toast.success(COMMON_UI_MESSAGES.accountUnlocked);
       } else {
-        toast.success("Đã cập nhật tài khoản thành công");
+        toast.success(COMMON_UI_MESSAGES.accountUpdated);
       }
     },
     onError: (e) => setError(adminError(e)),

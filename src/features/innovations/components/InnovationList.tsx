@@ -32,6 +32,9 @@ RefreshCw,
 import { useMemo,useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
+import { getErrorMessage } from "@/lib/utils";
 import { useDeleteInnovation,useSubmitInnovation } from "../hooks/useInnovationMutations";
 import { useMyInnovations } from "../hooks/useMyInnovations";
 import { InnovationStatusBadge } from "./InnovationStatusBadge";
@@ -51,6 +54,7 @@ interface InnovationListProps {
 
 export function InnovationList({ onCreateClick, onRowClick }: InnovationListProps) {
   const navigate = useNavigate();
+  const [confirmAction, confirmDialog] = useConfirmDialog();
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
   const [keyword, setKeyword] = useState("");
@@ -128,22 +132,27 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
         return;
       }
     } catch {
-      toast.error("Không thể xác nhận thời gian tiếp nhận sáng kiến. Vui lòng thử lại.");
+      toast.error(COMMON_UI_MESSAGES.innovationWindowCheckFailed);
       return;
     }
     submit(id, {
-      onSuccess: () => toast.success("Đã nộp sáng kiến thành công"),
-      onError: () => toast.error("Nộp sáng kiến thất bại"),
+      onSuccess: () => toast.success(COMMON_UI_MESSAGES.innovationSubmitted),
+      onError: () => toast.error(COMMON_UI_MESSAGES.innovationSubmitFailed),
     });
   };
 
-  const handleDelete = (id: string, name: string, e: React.MouseEvent) => {
+  const handleDelete = async (id: string, name: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (window.confirm(`Bạn có chắc chắn muốn xóa bản nháp sáng kiến "${name}"?`)) {
+    if (
+      await confirmAction({
+        title: COMMON_UI_MESSAGES.innovationDeleteConfirmTitle,
+        description: `Bản nháp "${name}" sẽ bị xóa vĩnh viễn và không thể hoàn tác.`,
+      })
+    ) {
       deleteInnovation(id, {
-        onSuccess: () => toast.success(`Đã xóa sáng kiến "${name}" thành công`),
-        onError: (err: any) =>
-          toast.error(err.response?.data?.message || "Xóa sáng kiến thất bại"),
+        onSuccess: () => toast.success(COMMON_UI_MESSAGES.innovationDeleted),
+        onError: (err: unknown) =>
+          toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.innovationDeleteFailed)),
       });
     }
   };
@@ -349,7 +358,7 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
         data={innovations}
         isLoading={isLoading}
         isError={isError}
-        errorMessage={error instanceof Error ? error.message : "Lỗi không xác định"}
+        errorMessage={getErrorMessage(error, COMMON_UI_MESSAGES.innovationListLoadFailed)}
         emptyMessage="Chưa có sáng kiến nào phù hợp"
         onRowClick={(item) =>
           onRowClick ? onRowClick(item.id) : navigate(`/innovations/${item.id}`)
@@ -366,6 +375,7 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
           disabled: isLoading,
         }}
       />
+      {confirmDialog}
     </DataTableCard>
   );
 }

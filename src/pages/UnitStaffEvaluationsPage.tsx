@@ -1,9 +1,8 @@
 import { useState, useEffect } from "react";
-import { Building2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin } from "@/lib/roleUtils";
 import {
-  Users,
+  Building2,
   Eye,
   RotateCcw,
   CheckCircle2,
@@ -11,8 +10,11 @@ import {
   Clock,
   Search,
   Download,
-  Award,
 } from "lucide-react";
+import { getErrorMessage } from "@/lib/utils";
+import { PageHeader } from "@/components/common/PageHeader";
+import { UNIT_REVIEW_MESSAGES } from "@/constants/messages-unit-review";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { exportDocxWithData } from "@/lib/docxExportHelper";
 import { evaluationApi } from "@/features/evaluation/api";
 import { departmentApi } from "@/features/departments/api";
@@ -71,7 +73,7 @@ export default function UnitStaffEvaluationsPage() {
         const active = data.find((p) => p.status === "OPEN") || data[0];
         if (active) setSelectedPeriodId(active.id);
       })
-      .catch((err) => toast.error(err.message || "Lỗi tải đợt đánh giá"));
+      .catch((err) => toast.error(getErrorMessage(err, UNIT_REVIEW_MESSAGES.loadPeriodsFailed)));
 
     Promise.all([departmentApi.getAll({ size: 100 }), userApi.getMyInfo()])
       .then(([deptRes, userRes]) => {
@@ -85,7 +87,7 @@ export default function UnitStaffEvaluationsPage() {
           setSelectedDeptId(depts[0].id);
         }
       })
-      .catch(() => toast.error("Không thể tải thông tin đơn vị"));
+      .catch(() => toast.error(UNIT_REVIEW_MESSAGES.loadDepartmentFailed));
   }, []);
 
   const loadEvaluations = async (periodId: string, deptId: string) => {
@@ -95,8 +97,7 @@ export default function UnitStaffEvaluationsPage() {
       const data = await evaluationApi.getDepartmentEvaluations(deptId, periodId);
       setEvaluations(data || []);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Chưa thể lấy danh sách hồ sơ cán bộ";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, UNIT_REVIEW_MESSAGES.loadStaffEvaluationsFailed));
     } finally {
       setLoading(false);
     }
@@ -111,20 +112,19 @@ export default function UnitStaffEvaluationsPage() {
   const handleConfirmReturn = async () => {
     if (!returningEval) return;
     if (!returnReason.trim()) {
-      toast.warning("Vui lòng ghi rõ lý do trả về để cán bộ chỉnh sửa!");
+      toast.warning(UNIT_REVIEW_MESSAGES.returnReasonRequired);
       return;
     }
 
     setProcessingReturn(true);
     try {
       await evaluationApi.returnEvaluation(returningEval.id, returnReason.trim());
-      toast.success(`Đã trả về hồ sơ của cán bộ ${returningEval.fullName} thành công!`);
+      toast.success(UNIT_REVIEW_MESSAGES.returnSuccess);
       setReturningEval(null);
       setReturnReason("");
       await loadEvaluations(selectedPeriodId, selectedDeptId);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Lỗi khi trả về hồ sơ";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, UNIT_REVIEW_MESSAGES.returnFailed));
     } finally {
       setProcessingReturn(false);
     }
@@ -178,9 +178,9 @@ export default function UnitStaffEvaluationsPage() {
         dataToMerge,
         `06_Bao_cao_CSTDCS_${item.personalId || "can_bo"}.docx`
       );
-      toast.success("Đã xuất Báo cáo CSTĐCS (Mẫu 06) thành công!");
-    } catch (err: any) {
-      toast.error("Không thể xuất file CSTĐCS: " + (err?.message || err));
+      toast.success(UNIT_REVIEW_MESSAGES.exportCstdcsSuccess);
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, UNIT_REVIEW_MESSAGES.exportCstdcsFailed));
     }
   };
 
@@ -212,39 +212,39 @@ export default function UnitStaffEvaluationsPage() {
     switch (status) {
       case "SUBMITTED":
         return (
-          <Badge className="bg-blue-600 text-white font-medium flex items-center gap-1">
-            <CheckCircle2 className="h-3 w-3" /> Đã nộp
+          <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 font-medium flex items-center gap-1">
+            <Clock className="h-4 w-4" /> Đã nộp
           </Badge>
         );
       case "RETURNED":
         return (
-          <Badge variant="destructive" className="flex items-center gap-1">
-            <AlertTriangle className="h-3 w-3" /> Bị trả về
+          <Badge variant="outline" className="bg-red-50 text-red-600 border-red-200 font-medium flex items-center gap-1">
+            <AlertTriangle className="h-4 w-4" /> Bị trả về
           </Badge>
         );
       case "DRAFT":
         return (
-          <Badge variant="secondary" className="flex items-center gap-1">
-            <Clock className="h-3 w-3" /> Bản nháp
+          <Badge variant="outline" className="bg-slate-100 text-slate-600 border-slate-200 font-medium flex items-center gap-1">
+            Bản nháp
           </Badge>
         );
       case "PARTY_REVIEWED":
         return (
-          <Badge className="bg-indigo-600 text-white flex items-center gap-1">
-            <CheckCircle2 className="h-3 w-3" /> Chi bộ đã nhận xét
+          <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 font-medium flex items-center gap-1">
+            <CheckCircle2 className="h-4 w-4" /> Chi bộ đã nhận xét
           </Badge>
         );
       case "UNIT_REVIEWED":
         return (
-          <Badge className="bg-purple-600 text-white flex items-center gap-1">
-            <CheckCircle2 className="h-3 w-3" /> Khoa đã bình xét
+          <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 font-medium flex items-center gap-1">
+            <CheckCircle2 className="h-4 w-4" /> Khoa đã bình xét
           </Badge>
         );
       case "FINAL_APPROVED":
       case "APPROVED":
         return (
-          <Badge className="bg-emerald-600 text-white flex items-center gap-1">
-            <CheckCircle2 className="h-3 w-3" /> Trường đã phê chuẩn
+          <Badge className="bg-emerald-600 text-white font-medium flex items-center gap-1">
+            <CheckCircle2 className="h-4 w-4" /> Trường đã phê chuẩn
           </Badge>
         );
       default:
@@ -285,19 +285,11 @@ export default function UnitStaffEvaluationsPage() {
   });
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto p-4 md:p-6">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <Users className="h-7 w-7 text-primary" />
-            <h1 className="text-2xl font-bold tracking-tight">
-              Duyệt Hồ Sơ Tự Đánh Giá Cá Nhân (Mẫu 01 / Mẫu 02)
-            </h1>
-          </div>
-        </div>
-
-        {/* Filters */}
+    <div className="mx-auto max-w-7xl space-y-6 pb-16">
+      <PageHeader
+        breadcrumbs={[{ label: "Đánh giá thi đua" }, { label: "Hồ sơ cán bộ đơn vị" }]}
+        title="Duyệt hồ sơ tự đánh giá"
+        actions={
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             <Label className="text-sm font-medium">Đơn vị:</Label>
@@ -316,7 +308,7 @@ export default function UnitStaffEvaluationsPage() {
               </Select>
             ) : (
               <Badge variant="outline" className="px-3 py-1.5 text-sm font-semibold bg-primary/5 text-primary border-primary/20 flex items-center gap-1.5">
-                <Building2 className="w-3.5 h-3.5" />
+                <Building2 className="h-4 w-4" />
                 {departments.find((d) => d.id === selectedDeptId)?.departmentName || user?.departmentName || "Đơn vị của bạn"}
               </Badge>
             )}
@@ -338,56 +330,54 @@ export default function UnitStaffEvaluationsPage() {
             </Select>
           </div>
         </div>
-      </div>
+        }
+      />
 
       {/* Overview KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         <Card
           onClick={() => setStatusFilter("ALL")}
           className={`p-3.5 shadow-xs cursor-pointer transition-all ${
-            statusFilter === "ALL" ? "border-[#21409A] ring-2 ring-[#21409A]/20 bg-blue-50/30" : "hover:border-slate-300"
+            statusFilter === "ALL" ? "border-[#21409A] ring-2 ring-[#21409A]/20" : "border-slate-200 hover:border-slate-300"
           }`}
         >
-          <div className="text-xs text-muted-foreground">Tất cả nhân sự</div>
-          <div className="text-xl font-bold mt-1 text-slate-800">{countTotal}</div>
+          <div className="text-xs text-slate-500">Tất cả nhân sự</div>
+          <div className="text-xl font-bold mt-1 text-slate-900">{countTotal}</div>
         </Card>
         <Card
           onClick={() => setStatusFilter("PENDING")}
           className={`p-3.5 shadow-xs cursor-pointer transition-all ${
-            statusFilter === "PENDING" ? "border-blue-600 ring-2 ring-blue-600/20 bg-blue-50/50" : "hover:border-slate-300"
+            statusFilter === "PENDING" ? "border-[#21409A] ring-2 ring-[#21409A]/20" : "border-slate-200 hover:border-slate-300"
           }`}
         >
-          <div className="text-xs text-muted-foreground flex items-center justify-between">
-            <span>Cần duyệt (Đã nộp)</span>
-            <span className="h-2 w-2 rounded-full bg-blue-600 animate-pulse" />
-          </div>
-          <div className="text-xl font-bold mt-1 text-blue-600">{countPending}</div>
+          <div className="text-xs text-slate-500">Chờ duyệt</div>
+          <div className="text-xl font-bold mt-1 text-amber-700">{countPending}</div>
         </Card>
         <Card
           onClick={() => setStatusFilter("RETURNED")}
           className={`p-3.5 shadow-xs cursor-pointer transition-all ${
-            statusFilter === "RETURNED" ? "border-rose-600 ring-2 ring-rose-600/20 bg-rose-50/30" : "hover:border-slate-300"
+            statusFilter === "RETURNED" ? "border-[#21409A] ring-2 ring-[#21409A]/20" : "border-slate-200 hover:border-slate-300"
           }`}
         >
-          <div className="text-xs text-muted-foreground">Bị trả về</div>
-          <div className="text-xl font-bold mt-1 text-rose-600">{countReturned}</div>
+          <div className="text-xs text-slate-500">Bị trả về</div>
+          <div className="text-xl font-bold mt-1 text-red-600">{countReturned}</div>
         </Card>
         <Card
           onClick={() => setStatusFilter("REVIEWED")}
           className={`p-3.5 shadow-xs cursor-pointer transition-all ${
-            statusFilter === "REVIEWED" ? "border-purple-600 ring-2 ring-purple-600/20 bg-purple-50/30" : "hover:border-slate-300"
+            statusFilter === "REVIEWED" ? "border-[#21409A] ring-2 ring-[#21409A]/20" : "border-slate-200 hover:border-slate-300"
           }`}
         >
-          <div className="text-xs text-muted-foreground">Khoa đã bình xét</div>
-          <div className="text-xl font-bold mt-1 text-purple-600">{countReviewed}</div>
+          <div className="text-xs text-slate-500">Khoa đã bình xét</div>
+          <div className="text-xl font-bold mt-1 text-emerald-700">{countReviewed}</div>
         </Card>
         <Card
           onClick={() => setStatusFilter("DRAFT")}
           className={`p-3.5 shadow-xs cursor-pointer transition-all ${
-            statusFilter === "DRAFT" ? "border-slate-500 ring-2 ring-slate-500/20 bg-slate-50" : "hover:border-slate-300"
+            statusFilter === "DRAFT" ? "border-[#21409A] ring-2 ring-[#21409A]/20" : "border-slate-200 hover:border-slate-300"
           }`}
         >
-          <div className="text-xs text-muted-foreground">Bản nháp / Chưa nộp</div>
+          <div className="text-xs text-slate-500">Bản nháp</div>
           <div className="text-xl font-bold mt-1 text-slate-500">{countDraft}</div>
         </Card>
       </div>
@@ -400,16 +390,16 @@ export default function UnitStaffEvaluationsPage() {
             header: "Cán bộ",
             cell: (item) => (
               <div className="space-y-0.5">
-                <div className="font-semibold text-slate-800">{item.fullName}</div>
-                <div className="text-xs font-mono text-slate-400">{item.personalId}</div>
+                <div className="font-semibold text-slate-900">{item.fullName}</div>
+                <div className="text-xs font-mono text-slate-500">{item.personalId}</div>
                 <div className="flex gap-1.5 mt-1">
                   {item.isManager && (
-                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-purple-100 text-purple-700 font-medium">
+                    <span className="px-1.5 rounded text-xs bg-slate-100 text-slate-700 font-medium">
                       Quản lý
                     </span>
                   )}
                   {item.isPartyMember && (
-                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-rose-100 text-rose-700 font-medium">
+                    <span className="px-1.5 rounded text-xs bg-slate-100 text-slate-700 font-medium">
                       Đảng viên
                     </span>
                   )}
@@ -448,8 +438,8 @@ export default function UnitStaffEvaluationsPage() {
                     variant="outline"
                     className={
                       t.includes("CSTDCS") || t.includes("CSTĐCS")
-                        ? "border-amber-400 text-amber-700 bg-amber-50"
-                        : "border-blue-300 text-blue-700 bg-blue-50"
+                        ? "border-amber-200 text-amber-700 bg-amber-50"
+                        : "border-slate-200 text-slate-700 bg-slate-50"
                     }
                   >
                     {t.includes("CSTDCS") || t.includes("CSTĐCS") ? "CSTĐCS" : "LĐTT"}
@@ -467,7 +457,7 @@ export default function UnitStaffEvaluationsPage() {
               <div>
                 <div className="inline-block">{renderStatusBadge(item.status)}</div>
                 {item.status === "RETURNED" && item.returnReason && (
-                  <div className="text-[11px] text-rose-600 mt-1 max-w-xs truncate" title={item.returnReason}>
+                  <div className="text-xs text-red-600 mt-1 max-w-xs truncate" title={item.returnReason}>
                     Lý do: {item.returnReason}
                   </div>
                 )}
@@ -485,11 +475,11 @@ export default function UnitStaffEvaluationsPage() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-8 text-xs text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 flex items-center gap-1 font-semibold"
+                    className="h-8 text-xs flex items-center gap-1.5"
                     onClick={() => handleExportCstdcsDocx(item)}
                     title="Tải Mẫu 06 Báo cáo CSTĐCS"
                   >
-                    <Download className="h-3 w-3 text-amber-600" />
+                    <Download className="h-4 w-4" />
                     Mẫu 06
                   </Button>
                 )}
@@ -497,24 +487,24 @@ export default function UnitStaffEvaluationsPage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-8 text-xs flex items-center gap-1"
+                  className="h-8 text-xs flex items-center gap-1.5"
                   onClick={() => setViewingEval(item)}
                 >
-                  <Eye className="h-3.5 w-3.5 text-blue-600" />
-                  Xem hồ sơ
+                  <Eye className="h-4 w-4" />
+                  Xem
                 </Button>
 
                 {(item.status === "SUBMITTED" || item.status === "PARTY_REVIEWED") && (
                   <Button
                     variant="destructive"
                     size="sm"
-                    className="h-8 text-xs flex items-center gap-1"
+                    className="h-8 text-xs flex items-center gap-1.5"
                     onClick={() => {
                       setReturningEval(item);
                       setReturnReason("");
                     }}
                   >
-                    <RotateCcw className="h-3.5 w-3.5" />
+                    <RotateCcw className="h-4 w-4" />
                     Trả về
                   </Button>
                 )}
@@ -527,13 +517,10 @@ export default function UnitStaffEvaluationsPage() {
         isLoading={loading}
         loadingText="Đang tải danh sách hồ sơ đơn vị..."
         emptyTitle="Không có hồ sơ đánh giá nào trong đợt này"
-        emptyDescription="Thử chọn bộ lọc khác hoặc kiểm tra lại đợt đánh giá đã chọn."
         toolbar={
           <div className="p-4 space-y-3 bg-white border-b border-slate-100">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <h3 className="text-sm font-bold text-slate-800">
-                Danh Sách Hồ Sơ Đánh Giá Cán Bộ - Giảng Viên
-              </h3>
+              <h3 className="text-sm font-semibold text-slate-900">Hồ sơ cán bộ</h3>
               <div className="relative w-full sm:w-64">
                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
                 <Input
@@ -549,32 +536,27 @@ export default function UnitStaffEvaluationsPage() {
             </div>
 
             {/* Quick Filter Tabs */}
-            <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
-              {[
-                { id: "PENDING", label: `Chờ duyệt (${countPending})` },
-                { id: "RETURNED", label: `Bị trả về (${countReturned})` },
-                { id: "REVIEWED", label: `Khoa đã bình xét (${countReviewed})` },
-                { id: "DRAFT", label: `Bản nháp (${countDraft})` },
-                { id: "ALL", label: `Tất cả (${countTotal})` },
-              ].map((tab) => (
-                <Button
-                  key={tab.id}
-                  variant={statusFilter === tab.id ? "default" : "outline"}
-                  size="sm"
-                  className={`h-7 text-xs px-2.5 ${
-                    statusFilter === tab.id
-                      ? "bg-[#21409A] hover:bg-[#1a347d] text-white shadow-2xs font-semibold"
-                      : "text-slate-600 bg-white"
-                  }`}
-                  onClick={() => {
-                    setStatusFilter(tab.id);
-                    setPage(0);
-                  }}
-                >
-                  {tab.label}
-                </Button>
-              ))}
-            </div>
+            <Tabs
+              value={statusFilter}
+              onValueChange={(v) => {
+                setStatusFilter(v);
+                setPage(0);
+              }}
+            >
+              <TabsList className="h-auto flex-wrap justify-start">
+                {[
+                  { id: "PENDING", label: `Chờ duyệt (${countPending})` },
+                  { id: "RETURNED", label: `Bị trả về (${countReturned})` },
+                  { id: "REVIEWED", label: `Khoa đã bình xét (${countReviewed})` },
+                  { id: "DRAFT", label: `Bản nháp (${countDraft})` },
+                  { id: "ALL", label: `Tất cả (${countTotal})` },
+                ].map((tab) => (
+                  <TabsTrigger key={tab.id} value={tab.id} className="text-xs">
+                    {tab.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
           </div>
         }
         pagination={{
@@ -595,9 +577,9 @@ export default function UnitStaffEvaluationsPage() {
         <Dialog open={!!viewingEval} onOpenChange={(open) => !open && setViewingEval(null)}>
           <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle className="flex items-center justify-between border-b pb-2">
+              <DialogTitle className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2">
                 <span>
-                  Hồ Sơ Đánh Giá: {viewingEval.fullName} ({viewingEval.personalId})
+                  {viewingEval.fullName} ({viewingEval.personalId})
                 </span>
                 <div>{renderStatusBadge(viewingEval.status)}</div>
               </DialogTitle>
@@ -625,8 +607,8 @@ export default function UnitStaffEvaluationsPage() {
               )}
 
               {/* PHẦN I: KẾT QUẢ TỰ ĐÁNH GIÁ */}
-              <div className="border rounded-lg p-4 space-y-3 bg-slate-50/50">
-                <h4 className="font-bold text-slate-800 uppercase text-xs border-b pb-1">
+              <div className="border border-slate-200 rounded-lg p-4 space-y-3 bg-slate-50">
+                <h4 className="font-semibold text-slate-900 text-sm border-b border-slate-200 pb-1">
                   I. Kết quả tự đánh giá
                 </h4>
                 {(() => {
@@ -660,9 +642,9 @@ export default function UnitStaffEvaluationsPage() {
 
                       {/* Tiêu chí quản lý */}
                       {viewingEval.isManager && (
-                        <div className="mt-3 pt-2 border-t border-purple-200 bg-purple-50/40 p-2 rounded space-y-2">
-                          <span className="font-bold text-purple-900 uppercase block">
-                            Phần dành riêng cho viên chức quản lý
+                        <div className="mt-3 pt-2 border-t border-slate-200 bg-white p-2 rounded space-y-2">
+                          <span className="font-semibold text-slate-900 block">
+                            Dành cho viên chức quản lý
                           </span>
                           <div>
                             <strong className="text-slate-600 block">7. Kết quả hoạt động của đơn vị:</strong>
@@ -684,8 +666,8 @@ export default function UnitStaffEvaluationsPage() {
               </div>
 
               {/* PHẦN II: TỰ NHẬN XÉT, XẾP LOẠI */}
-              <div className="border rounded-lg p-4 space-y-3 bg-slate-50/50">
-                <h4 className="font-bold text-slate-800 uppercase text-xs border-b pb-1">
+              <div className="border border-slate-200 rounded-lg p-4 space-y-3 bg-slate-50">
+                <h4 className="font-semibold text-slate-900 text-sm border-b border-slate-200 pb-1">
                   II. Tự nhận xét, xếp loại chất lượng
                 </h4>
                 <div className="space-y-2 text-xs">
@@ -701,7 +683,7 @@ export default function UnitStaffEvaluationsPage() {
                     <strong className="text-slate-600 block">- Phương hướng, biện pháp khắc phục:</strong>
                     <p className="text-slate-800">{viewingEval.remedies || "—"}</p>
                   </div>
-                  <div className="pt-2 border-t flex items-center justify-between">
+                  <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
                     <div>
                       <strong className="text-slate-600 block">Mức tự xếp loại:</strong>
                       <span className="font-bold text-primary">{formatRatingText(viewingEval.selfRating)}</span>
@@ -722,20 +704,19 @@ export default function UnitStaffEvaluationsPage() {
 
               {/* PHẦN III: BÁO CÁO THÀNH TÍCH CSTĐCS (NẾU CÓ ĐĂNG KÝ CSTĐCS) */}
               {viewingEval.registeredTitles?.includes("TITLE_CSTDCS") && (
-                <div className="border border-amber-300 rounded-lg p-4 space-y-3 bg-amber-50/50">
-                  <div className="flex items-center justify-between border-b border-amber-200 pb-2">
-                    <h4 className="font-bold text-amber-950 uppercase text-xs flex items-center gap-1.5">
-                      <Award className="w-4 h-4 text-amber-600" />
-                      III. Báo cáo thành tích Chiến sĩ thi đua cơ sở (Mẫu 06)
+                <div className="border border-slate-200 rounded-lg p-4 space-y-3 bg-slate-50">
+                  <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2">
+                    <h4 className="font-semibold text-slate-900 text-sm">
+                      Báo cáo thành tích CSTĐCS (Mẫu 06)
                     </h4>
                     <Button
                       size="sm"
                       variant="outline"
                       onClick={() => handleExportCstdcsDocx(viewingEval)}
-                      className="h-7 text-xs bg-white text-amber-900 border-amber-300 hover:bg-amber-100 flex items-center gap-1 font-semibold"
+                      className="h-8 text-xs bg-white flex items-center gap-1.5"
                     >
-                      <Download className="w-3.5 h-3.5 text-amber-600" />
-                      Tải Báo cáo Mẫu 06 (Word)
+                      <Download className="h-4 w-4" />
+                      Tải Mẫu 06
                     </Button>
                   </div>
                   {(() => {
@@ -751,7 +732,7 @@ export default function UnitStaffEvaluationsPage() {
                       }
                     }
                     return (
-                      <div className="space-y-2 text-xs bg-white p-3 rounded border border-amber-200 text-slate-800">
+                      <div className="space-y-2 text-xs bg-white p-3 rounded border border-slate-200 text-slate-800">
                         <div>
                           <strong className="text-slate-600 block">Tên sáng kiến / Đề tài NCKH:</strong>
                           <p className="font-medium text-slate-900">{parsed.initiativeName || "—"}</p>
@@ -783,7 +764,7 @@ export default function UnitStaffEvaluationsPage() {
               )}
             </div>
 
-            <DialogFooter className="border-t pt-3 flex justify-between items-center">
+            <DialogFooter className="border-t border-slate-200 pt-3 flex justify-between items-center">
               <div>
                 {(viewingEval.status === "SUBMITTED" || viewingEval.status === "PARTY_REVIEWED") && (
                   <Button
@@ -797,7 +778,7 @@ export default function UnitStaffEvaluationsPage() {
                     }}
                   >
                     <RotateCcw className="h-4 w-4" />
-                    Trả về hồ sơ này
+                    Trả về
                   </Button>
                 )}
               </div>
@@ -814,9 +795,9 @@ export default function UnitStaffEvaluationsPage() {
         <Dialog open={!!returningEval} onOpenChange={(open) => !open && setReturningEval(null)}>
           <DialogContent className="max-w-lg">
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-rose-700">
-                <RotateCcw className="h-5 w-5" />
-                Trả Về Hồ Sơ Yêu Cầu Chỉnh Sửa
+              <DialogTitle className="flex items-center gap-2 text-slate-900">
+                <RotateCcw className="h-5 w-5 text-red-600" />
+                Trả về hồ sơ
               </DialogTitle>
               <DialogDescription>
                 Cán bộ: <strong>{returningEval.fullName}</strong> ({returningEval.personalId})
@@ -825,7 +806,7 @@ export default function UnitStaffEvaluationsPage() {
 
             <div className="space-y-3 py-2 text-sm">
               <Label htmlFor="returnReasonInput" className="font-semibold block">
-                Lý do trả về hồ sơ <span className="text-red-500">*</span>:
+                Lý do trả về <span className="text-red-500">*</span>
               </Label>
               <Textarea
                 id="returnReasonInput"
@@ -834,8 +815,8 @@ export default function UnitStaffEvaluationsPage() {
                 value={returnReason}
                 onChange={(e) => setReturnReason(e.target.value)}
               />
-              <p className="text-xs text-muted-foreground">
-                Sau khi trả về, cán bộ sẽ nhận được thông báo kèm lý do này và được mở khóa quyền chỉnh sửa hồ sơ.
+              <p className="text-xs text-slate-500">
+                Cán bộ sẽ nhận lý do này và được mở khóa chỉnh sửa hồ sơ.
               </p>
             </div>
 
@@ -845,7 +826,7 @@ export default function UnitStaffEvaluationsPage() {
                 disabled={processingReturn}
                 onClick={() => setReturningEval(null)}
               >
-                Hủy bỏ
+                Hủy
               </Button>
               <Button
                 variant="destructive"
@@ -854,7 +835,7 @@ export default function UnitStaffEvaluationsPage() {
                 className="flex items-center gap-1.5"
               >
                 <RotateCcw className="h-4 w-4" />
-                {processingReturn ? "Đang xử lý..." : "Xác nhận trả về"}
+                {processingReturn ? "Đang xử lý..." : "Trả về"}
               </Button>
             </DialogFooter>
           </DialogContent>

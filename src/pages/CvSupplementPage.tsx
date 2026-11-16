@@ -29,6 +29,8 @@ ShieldCheck
 } from "lucide-react";
 import React,{ useEffect,useState } from "react";
 import { toast } from "sonner";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
+import { getErrorMessage } from "@/lib/utils";
 
 export const CvSupplementPage: React.FC = () => {
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
@@ -136,7 +138,7 @@ export const CvSupplementPage: React.FC = () => {
       if (!assetsAndIncome) setAssetsAndIncome(defaultText);
       if (!familyCircumstance) setFamilyCircumstance(defaultText);
       if (!otherMatters) setOtherMatters(defaultText);
-      toast.info("Đã tự động điền trạng thái 'Không có thay đổi' cho các mục phát sinh.");
+      toast.info(COMMON_UI_MESSAGES.cvNoChangeFilled);
     }
   };
 
@@ -157,10 +159,9 @@ export const CvSupplementPage: React.FC = () => {
       };
 
       await evaluationApi.savePersonalCv(payload);
-      toast.success("Lưu phiếu bổ sung lý lịch thành công! Dữ liệu nhạy cảm đã được mã hóa AES-256 an toàn.");
+      toast.success(COMMON_UI_MESSAGES.cvSupplementSaved);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Lỗi lưu phiếu bổ sung lý lịch";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.cvSupplementSaveFailed));
     } finally {
       setSaving(false);
     }
@@ -177,7 +178,7 @@ export const CvSupplementPage: React.FC = () => {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    toast.success(`Đã tải xuống biểu mẫu gốc (${fileName})`);
+    toast.success(COMMON_UI_MESSAGES.templateDownloaded);
   };
 
   const handleExportAutoFill = async () => {
@@ -222,10 +223,10 @@ export const CvSupplementPage: React.FC = () => {
 
       const outName = `${cvType === "NGUOI_LAO_DONG" ? "Mau10_BoSungLyLich_NLD" : "Mau09_BoSungLyLich_VC"}_${personalId || "canbo"}.docx`;
       await exportDocxWithData(templateUrl, dataToMerge, outName);
-      toast.success(`Xuất file Word tự động điền dữ liệu thành công (${outName})! Căn lề và phông chữ được giữ nguyên 100%.`);
+      toast.success(COMMON_UI_MESSAGES.wordExported);
     } catch (err: unknown) {
       console.error("Lỗi xuất file Word:", err);
-      toast.error("Không thể xuất file Word tự động. Vui lòng thử lại!");
+      toast.error(COMMON_UI_MESSAGES.wordExportFailed);
     } finally {
       setExporting(false);
     }
@@ -285,7 +286,7 @@ export const CvSupplementPage: React.FC = () => {
             className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs"
           >
             <ClipboardCheck className="h-4 w-4 mr-1.5" />
-            {exporting ? "Đang xuất file..." : "Xuất File Word Điền Sẵn Dữ Liệu"}
+            {exporting ? "Đang xuất..." : "Xuất Word"}
           </Button>
 
           <Button
@@ -295,7 +296,7 @@ export const CvSupplementPage: React.FC = () => {
             className="text-xs bg-[#21409A] hover:bg-[#1a337a] text-white shadow-xs"
           >
             <Save className="h-4 w-4 mr-1.5" />
-            {saving ? "Đang lưu..." : "Lưu Thay Đổi"}
+            {saving ? "Đang lưu..." : "Lưu thay đổi"}
           </Button>
         </div>
       </div>
@@ -566,7 +567,7 @@ export const CvSupplementPage: React.FC = () => {
                 className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
               >
                 <ClipboardCheck className="h-4 w-4 mr-1.5" />
-                {exporting ? "Đang xuất..." : "Xuất File Word Điền Sẵn Dữ Liệu"}
+                {exporting ? "Đang xuất..." : "Xuất Word"}
               </Button>
               <Button
                 size="sm"
@@ -575,7 +576,7 @@ export const CvSupplementPage: React.FC = () => {
                 className="text-xs bg-[#21409A] hover:bg-[#1a337a] text-white"
               >
                 <Save className="h-4 w-4 mr-1.5" />
-                {saving ? "Đang lưu..." : "Lưu Phiếu Bổ Sung"}
+                {saving ? "Đang lưu..." : "Lưu phiếu"}
               </Button>
             </div>
           </div>

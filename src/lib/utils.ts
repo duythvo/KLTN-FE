@@ -15,11 +15,16 @@ export function cn(...inputs: ClassValue[]) {
 export function getErrorMessage(err: unknown, fallback = "Có lỗi xảy ra"): string {
   if (!err) return fallback;
   const axiosErr = err as { response?: { data?: { message?: string } }; message?: string };
-  if (axiosErr.response?.data?.message) {
-    return axiosErr.response.data.message;
-  }
-  if (err instanceof Error && err.message && !err.message.startsWith("Request failed with status code")) {
-    return err.message;
-  }
-  return fallback;
+  const candidate = axiosErr.response?.data?.message || (err instanceof Error ? err.message : undefined);
+  return candidate && isUserFacingMessage(candidate) ? candidate : fallback;
+}
+
+/**
+ * UI_RULES §4: never show stack traces, raw JSON or technical errors.
+ * Business messages from the backend (short, human sentences) pass through.
+ */
+function isUserFacingMessage(message: string): boolean {
+  const text = message.trim();
+  if (!text || text.length > 200) return false;
+  return !/(exception|java\.|org\.|sql|jdbc|hibernate|constraint|stack|\bat\s+\w+\.|status code|network error|timeout of|undefined|null pointer|[{}[\]<>])/i.test(text);
 }

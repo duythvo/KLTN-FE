@@ -45,6 +45,8 @@ Users
 import { useEffect,useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
+import { getErrorMessage } from "@/lib/utils";
 
 function formatAwardTitle(title?: string) {
   if (!title) return "—";
@@ -100,7 +102,7 @@ export default function CouncilDecisionIssuancePage() {
           setSelectedPeriodId(active.id);
         }
       } catch (err: any) {
-        toast.error("Không thể tải danh sách đợt đánh giá: " + (err.message || "Lỗi mạng"));
+        toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.evaluationPeriodsLoadFailed));
       }
     }
     loadPeriods();
@@ -168,10 +170,10 @@ export default function CouncilDecisionIssuancePage() {
       const issued = await evaluationApi.issueEmulationDecision(payload);
       setDecision(issued);
       setConfirmModalOpen(false);
-      toast.success("Ban hành Quyết định khen thưởng năm học thành công!");
+      toast.success(COMMON_UI_MESSAGES.decisionIssued);
       await loadPeriodData(selectedPeriodId);
     } catch (err: any) {
-      toast.error("Lỗi khi ban hành quyết định: " + (err.message || "Lỗi hệ thống"));
+      toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.decisionIssueFailed));
     } finally {
       setIssuing(false);
     }
@@ -529,7 +531,7 @@ export default function CouncilDecisionIssuancePage() {
                       className="bg-[#21409A] hover:bg-[#1a337d] text-white gap-2 font-semibold shadow-xs"
                     >
                       <Send className="h-4 w-4" />
-                      <span>Ban hành Quyết định & Công bố</span>
+                      <span>Ban hành quyết định</span>
                     </Button>
                   </div>
                 </CardContent>

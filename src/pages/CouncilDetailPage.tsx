@@ -71,12 +71,16 @@ Users
 import { useMemo,useState } from "react";
 import { useNavigate,useParams } from "react-router-dom";
 import { toast } from "sonner";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
+import { getErrorMessage } from "@/lib/utils";
 
 export default function CouncilDetailPage() {
   const { id = "" } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
   const canManage = canManageCouncils(user);
+  const [confirmAction, confirmDialog] = useConfirmDialog();
   const cache = useQueryClient();
   const resultAction = useMutation({
     mutationFn: ({ innovationId, publish, approved }: { innovationId: string; publish: boolean; approved: boolean }) => publish
@@ -239,14 +243,14 @@ export default function CouncilDetailPage() {
 
     assignInnovations(ids, {
       onSuccess: () => {
-        toast.success("Phân công sáng kiến vào hội đồng thành công");
+        toast.success(COMMON_UI_MESSAGES.councilInnovationsAssigned);
         setInnovationIdsInput("");
         setShowAssignModal(false);
         refetchInnovations();
         refetchCouncil();
       },
-      onError: (err: any) =>
-        toast.error(err.response?.data?.message || "Phân công sáng kiến thất bại"),
+      onError: (err: unknown) =>
+        toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.councilInnovationsAssignFailed)),
     });
   };
 
@@ -259,43 +263,52 @@ export default function CouncilDetailPage() {
       { userId: selectedUserId, role: selectedRole },
       {
         onSuccess: () => {
-          toast.success("Đã thêm thành viên vào hội đồng thành công");
+          toast.success(COMMON_UI_MESSAGES.councilMemberAdded);
           setSelectedUserId("");
           setShowAddMemberModal(false);
           refetchCouncil();
         },
-        onError: (err: any) =>
-          toast.error(err.response?.data?.message || "Thêm thành viên thất bại"),
+        onError: (err: unknown) =>
+          toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.councilMemberAddFailed)),
       }
     );
   };
 
-  const handleRemoveMember = (userId: string, fullName: string) => {
-    if (confirm(`Bạn có chắc chắn muốn gỡ thành viên "${fullName}" khỏi hội đồng?`)) {
+  const handleRemoveMember = async (userId: string, fullName: string) => {
+    if (
+      await confirmAction({
+        title: COMMON_UI_MESSAGES.councilMemberRemoveConfirmTitle,
+        description: `Thành viên "${fullName}" sẽ bị gỡ khỏi hội đồng này.`,
+        confirmText: "Gỡ",
+      })
+    ) {
       removeMember(userId, {
         onSuccess: () => {
-          toast.success(`Đã gỡ thành viên "${fullName}" khỏi hội đồng`);
+          toast.success(COMMON_UI_MESSAGES.councilMemberRemoved);
           refetchCouncil();
         },
-        onError: (err: any) =>
-          toast.error(err.response?.data?.message || "Gỡ thành viên thất bại"),
+        onError: (err: unknown) =>
+          toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.councilMemberRemoveFailed)),
       });
     }
   };
 
-  const handleCompleteCouncil = () => {
+  const handleCompleteCouncil = async () => {
     if (
-      confirm(
-        "Bạn có chắc chắn muốn ĐÓNG HỘI ĐỒNG này? Sau khi đóng sẽ cố định toàn bộ điểm số và kết quả thẩm định."
-      )
+      await confirmAction({
+        title: COMMON_UI_MESSAGES.councilCloseConfirmTitle,
+        description: COMMON_UI_MESSAGES.councilCloseConfirmDescription,
+        confirmText: "Đóng",
+        destructive: false,
+      })
     ) {
       completeCouncil(undefined, {
         onSuccess: () => {
-          toast.success("Đã đóng hội đồng và khóa phiếu chấm");
+          toast.success(COMMON_UI_MESSAGES.councilClosed);
           refetchCouncil();
         },
-        onError: (err: any) =>
-          toast.error(err.response?.data?.message || "Đóng hội đồng thất bại"),
+        onError: (err: unknown) =>
+          toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.councilCloseFailed)),
       });
     }
   };
@@ -341,7 +354,7 @@ export default function CouncilDetailPage() {
         scores: detailedScores,
       });
     } catch {
-      toast.error("Không thể tải chi tiết kết quả thẩm định");
+      toast.error(COMMON_UI_MESSAGES.councilResultDetailLoadFailed);
       setResultDetailModal((prev) => ({ ...prev, loading: false }));
     }
   };
@@ -452,14 +465,14 @@ export default function CouncilDetailPage() {
               <div className="rounded-lg border border-slate-100 bg-slate-50/60 p-3 space-y-1">
                 <span className="text-xs text-slate-500 font-medium">Đợt sáng kiến:</span>
                 <p className="text-sm font-bold text-slate-900 line-clamp-1">
-                  {council.roundName || "Đợt 1 năm học 2026 – 2027"}
+                  {council.roundName || "—"}
                 </p>
               </div>
 
               <div className="rounded-lg border border-slate-100 bg-slate-50/60 p-3 space-y-1">
                 <span className="text-xs text-slate-500 font-medium">Khoa / Đơn vị:</span>
                 <p className="text-sm font-bold text-slate-900 line-clamp-1">
-                  {council.departmentName || "Khoa Công nghệ thông tin"}
+                  {council.departmentName || "—"}
                 </p>
               </div>
 
@@ -507,7 +520,7 @@ export default function CouncilDetailPage() {
               <div className="rounded-lg border border-slate-100 bg-slate-50/60 p-3 space-y-1">
                 <span className="text-xs text-slate-500 font-medium">Người tạo (Tên):</span>
                 <p className="text-sm font-semibold text-slate-900 line-clamp-1">
-                  {council.createdBy || "Quản trị viên Khoa"}
+                  {council.createdBy || "—"}
                 </p>
               </div>
 
@@ -516,7 +529,7 @@ export default function CouncilDetailPage() {
                 <p className="text-sm font-semibold text-slate-900">
                   {council.updatedAt
                     ? format(new Date(council.updatedAt), "dd/MM/yyyy HH:mm", { locale: vi })
-                    : "Mới cập nhật"}
+                    : "—"}
                 </p>
               </div>
             </CardContent>
@@ -534,7 +547,7 @@ export default function CouncilDetailPage() {
               <div>
                 <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
 
-                  1.2 Danh sách Thành viên Hội đồng ({members.length})
+                  Danh sách thành viên
                 </CardTitle>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Tối thiểu 3 thành viên: 1 Chủ tịch, 1 Thư ký, 1 Ủy viên
@@ -628,7 +641,7 @@ export default function CouncilDetailPage() {
               <div>
                 <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
 
-                  1.3 Danh sách Sáng kiến cần Thẩm định ({totalInnovations})
+                  Sáng kiến cần thẩm định
                 </CardTitle>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Bao gồm sáng kiến có chấm điểm và sáng kiến chỉ theo dõi
@@ -1038,6 +1051,7 @@ export default function CouncilDetailPage() {
           refetchCouncil();
         }}
       />}
+      {confirmDialog}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import type { FormTemplateDetailResponse, FormTemplateListResponse } from "@/services/formTemplate.types";
+import { getErrorMessage } from "@/lib/utils";
 
 /** Shared metadata of v3 templates (loại mẫu, đối tượng) and the routes of the "Biểu mẫu Word v3" workspace. */
 
@@ -50,12 +51,12 @@ export function forgetSavedTemplate() {
   try { sessionStorage.removeItem(SAVED_KEY); } catch { /* storage unavailable */ }
 }
 
-/** The server's message (with its details list), else the error's own message. */
+/** User-facing error text (via getErrorMessage, which hides technical details) plus the server's validation details list. */
 export const errorMessage = (e: unknown, fallback: string) => {
   const r = e as { response?: { data?: { message?: string; result?: unknown } } };
   const result = r.response?.data?.result;
   const detail = Array.isArray(result) ? `: ${result.join("; ")}` : "";
-  return (r.response?.data?.message || (e instanceof Error ? e.message : fallback)) + detail;
+  return getErrorMessage(e, fallback) + detail;
 };
 
 export type OldTemplate = Pick<FormTemplateDetailResponse | FormTemplateListResponse, "name" | "templateType" | "targetAudience" | "innovationRoundId" | "engineVersion">;

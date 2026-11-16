@@ -1,7 +1,9 @@
 import React from "react";
+import { motion, useReducedMotion } from "motion/react";
+import { TrendingDown, TrendingUp } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { TrendingUp, TrendingDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AnimatedNumber } from "./AnimatedNumber";
 
 export interface StatKpiCardProps {
   title: string;
@@ -15,54 +17,26 @@ export interface StatKpiCardProps {
   };
   icon: React.ComponentType<{ className?: string }>;
   colorTheme?: "blue" | "purple" | "emerald" | "amber" | "rose" | "cyan" | "slate";
+  /** 0–1: draws a small bar showing this value's share of a total. */
+  share?: number;
+  /** Caption next to the share bar, e.g. "của hồ sơ đã nộp". */
+  shareLabel?: string;
+  /** Position in a row of cards, used to stagger the entrance animation. */
+  index?: number;
   className?: string;
   compact?: boolean;
 }
 
-const THEME_ACCENTS: Record<string, { surface: string; borderColor: string; iconBg: string; iconColor: string }> = {
-  blue: {
-    borderColor: "#21409A",
-    surface: "border-blue-200 border-l-[#21409A] bg-blue-50/70",
-    iconBg: "bg-white/90 border border-blue-200",
-    iconColor: "text-[#21409A]",
-  },
-  emerald: {
-    borderColor: "#27845e",
-    surface: "border-emerald-200 border-l-emerald-600 bg-emerald-50/70",
-    iconBg: "bg-white/90 border border-emerald-200",
-    iconColor: "text-emerald-700",
-  },
-  amber: {
-    borderColor: "#FDB924",
-    surface: "border-amber-200 border-l-[#FDB924] bg-amber-50/80",
-    iconBg: "bg-white/90 border border-amber-200",
-    iconColor: "text-amber-800",
-  },
-  cyan: {
-    borderColor: "#38a5cf",
-    surface: "border-sky-200 border-l-sky-500 bg-sky-50/80",
-    iconBg: "bg-white/90 border border-sky-200",
-    iconColor: "text-sky-800",
-  },
-  rose: {
-    borderColor: "#b64040",
-    surface: "border-rose-200 border-l-rose-600 bg-rose-50/70",
-    iconBg: "bg-white/90 border border-rose-200",
-    iconColor: "text-rose-800",
-  },
-  purple: {
-    borderColor: "#21409A",
-    surface: "border-slate-200 border-l-[#21409A] bg-slate-50",
-    iconBg: "bg-slate-100 border border-slate-200/80",
-    iconColor: "text-[#21409A]",
-  },
-  slate: {
-    borderColor: "#64748b",
-    surface: "border-slate-200 border-l-slate-500 bg-slate-50",
-    iconBg: "bg-slate-100 border border-slate-200/80",
-    iconColor: "text-slate-700",
-  },
-};
+/** Flat IUH colours (validated for colour-blind separation); text always stays slate. */
+export const KPI_COLORS = {
+  blue: { accent: "#21409A", chip: "bg-blue-50 text-[#21409A] ring-blue-100" },
+  purple: { accent: "#21409A", chip: "bg-blue-50 text-[#21409A] ring-blue-100" },
+  emerald: { accent: "#059669", chip: "bg-emerald-50 text-emerald-700 ring-emerald-100" },
+  amber: { accent: "#E0A100", chip: "bg-amber-50 text-amber-700 ring-amber-100" },
+  cyan: { accent: "#0284C7", chip: "bg-sky-50 text-sky-700 ring-sky-100" },
+  rose: { accent: "#DC2626", chip: "bg-red-50 text-red-700 ring-red-100" },
+  slate: { accent: "#64748B", chip: "bg-slate-100 text-slate-700 ring-slate-200" },
+} as const;
 
 export function StatKpiCard({
   title,
@@ -72,67 +46,87 @@ export function StatKpiCard({
   trend,
   icon: Icon,
   colorTheme = "blue",
+  share,
+  shareLabel,
+  index = 0,
   className,
   compact = false,
 }: StatKpiCardProps) {
-  const accent = THEME_ACCENTS[colorTheme] || THEME_ACCENTS.blue;
+  const color = KPI_COLORS[colorTheme] ?? KPI_COLORS.blue;
+  const reduced = useReducedMotion();
+  const percent = share === undefined ? undefined : Math.round(Math.min(1, Math.max(0, share)) * 100);
 
   return (
-    <Card
-      style={{ borderLeftColor: accent.borderColor }}
-      className={cn(
-        "rounded-xl border border-l-4 shadow-2xs transition-shadow duration-200 hover:shadow-sm",
-        accent.surface,
-        className
-      )}
+    <motion.div
+      initial={reduced ? false : { opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.45, delay: index * 0.07, ease: [0.22, 1, 0.36, 1] }}
+      className="h-full"
     >
-      <CardContent className={compact ? "p-4" : "p-5"}>
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-medium text-slate-600">
-            {title}
-          </p>
-          <div
-            className={cn(
-              "flex shrink-0 items-center justify-center rounded-lg",
-              compact ? "h-8 w-8" : "h-9 w-9",
-              accent.iconBg,
-              accent.iconColor
-            )}
-          >
-            <Icon className={compact ? "h-4 w-4" : "h-4.5 w-4.5"} />
-          </div>
-        </div>
-
-        <div className="mt-2.5 flex items-baseline gap-1.5">
-          <span className={cn("text-2xl sm:text-3xl font-bold tracking-tight tabular-nums", accent.iconColor)}>
-            {value}
-          </span>
-          {unit && <span className="text-xs text-slate-500 font-normal">{unit}</span>}
-        </div>
-
-        {(subtitle || trend) && <div className="mt-2 flex items-center justify-between gap-2 text-xs">
-          {subtitle && (
-            <span className="text-slate-500 truncate text-[13px]">{subtitle}</span>
-          )}
-          {trend && (
-            <span
-              className={cn(
-                "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium border shrink-0",
-                trend.isPositive !== false
-                  ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                  : "bg-rose-50 text-rose-700 border-rose-200"
-              )}
-            >
-              {trend.isPositive !== false ? (
-                <TrendingUp className="h-3 w-3" />
-              ) : (
-                <TrendingDown className="h-3 w-3" />
-              )}
-              {trend.value > 0 ? `+${trend.value}%` : `${trend.value}%`}
+      <Card
+        className={cn(
+          "relative h-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs transition-shadow duration-200 hover:shadow-sm",
+          className
+        )}
+      >
+        <span aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ backgroundColor: color.accent }} />
+        <CardContent className={compact ? "p-4" : "p-5"}>
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-sm font-medium text-slate-600">{title}</p>
+            <span className={cn("flex shrink-0 items-center justify-center rounded-lg ring-1", compact ? "h-8 w-8" : "h-9 w-9", color.chip)}>
+              <Icon className="h-4 w-4" />
             </span>
+          </div>
+
+          <div className="mt-2 flex items-baseline gap-1.5">
+            {typeof value === "number" ? (
+              <AnimatedNumber
+                value={value}
+                className={cn("font-bold tracking-tight tabular-nums text-slate-900", compact ? "text-2xl" : "text-3xl")}
+              />
+            ) : (
+              <span className={cn("font-bold tracking-tight tabular-nums text-slate-900", compact ? "text-2xl" : "text-3xl")}>{value}</span>
+            )}
+            {unit && <span className="text-xs text-slate-500">{unit}</span>}
+          </div>
+
+          {percent !== undefined && (
+            <div className="mt-3 space-y-1.5">
+              <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
+                <motion.div
+                  className="h-full rounded-full"
+                  style={{ backgroundColor: color.accent }}
+                  initial={reduced ? false : { width: 0 }}
+                  animate={{ width: `${percent}%` }}
+                  transition={{ duration: 0.9, delay: 0.15 + index * 0.07, ease: [0.22, 1, 0.36, 1] }}
+                />
+              </div>
+              <p className="text-xs text-slate-500">
+                <span className="font-medium tabular-nums text-slate-700">{percent}%</span> {shareLabel}
+              </p>
+            </div>
           )}
-        </div>}
-      </CardContent>
-    </Card>
+
+          {(subtitle || trend) && (
+            <div className="mt-2 flex items-center justify-between gap-2 text-xs">
+              {subtitle && <span className="truncate text-slate-500">{subtitle}</span>}
+              {trend && (
+                <span
+                  className={cn(
+                    "inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 font-medium",
+                    trend.isPositive !== false
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                      : "border-red-200 bg-red-50 text-red-700"
+                  )}
+                >
+                  {trend.isPositive !== false ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+                  {trend.value > 0 ? `+${trend.value}%` : `${trend.value}%`}
+                </span>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </motion.div>
   );
 }

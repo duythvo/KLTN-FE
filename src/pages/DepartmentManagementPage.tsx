@@ -30,6 +30,9 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
+import { getErrorMessage } from "@/lib/utils";
 import {
   useDepartments,
   useCreateDepartment,
@@ -40,6 +43,7 @@ import { DepartmentUsersDialog } from "@/features/departments/components/Departm
 import type { DepartmentResponse, DepartmentRequest } from "@/services/department.types";
 
 export default function DepartmentManagementPage() {
+  const [confirmAction, confirmDialog] = useConfirmDialog();
   const [keyword, setKeyword] = useState("");
   const [page, setPage] = useState(0);
   const pageSize = 10;
@@ -105,36 +109,37 @@ export default function DepartmentManagementPage() {
           setIsDialogOpen(false);
           reset();
         },
-        onError: (err: any) => {
-          toast.error(err.response?.data?.message || "Cập nhật đơn vị thất bại");
+        onError: (err: unknown) => {
+          toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.departmentUpdateFailed));
         },
       });
     } else {
       createDept(data, {
         onSuccess: () => {
-          toast.success("Thêm đơn vị mới thành công");
+          toast.success(COMMON_UI_MESSAGES.departmentCreated);
           setIsDialogOpen(false);
           reset();
         },
-        onError: (err: any) => {
-          toast.error(err.response?.data?.message || "Thêm đơn vị mới thất bại");
+        onError: (err: unknown) => {
+          toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.departmentCreateFailed));
         },
       });
     }
   };
 
-  const handleDelete = (dept: DepartmentResponse) => {
+  const handleDelete = async (dept: DepartmentResponse) => {
     if (
-      confirm(
-        `Bạn có chắc chắn muốn xóa đơn vị "${dept.departmentName}" (${dept.departmentCode}) không?`
-      )
+      await confirmAction({
+        title: COMMON_UI_MESSAGES.departmentDeleteConfirmTitle,
+        description: `Đơn vị "${dept.departmentName}" (${dept.departmentCode}) sẽ bị xóa vĩnh viễn.`,
+      })
     ) {
       deleteDept(dept.id, {
         onSuccess: () => {
-          toast.success("Đã xóa đơn vị thành công");
+          toast.success(COMMON_UI_MESSAGES.departmentDeleted);
         },
-        onError: (err: any) => {
-          toast.error(err.response?.data?.message || "Xóa đơn vị thất bại");
+        onError: (err: unknown) => {
+          toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.departmentDeleteFailed));
         },
       });
     }
@@ -246,7 +251,7 @@ export default function DepartmentManagementPage() {
             className="bg-[#21409A] hover:bg-[#1b347d] text-white shadow-xs text-xs gap-1.5 shrink-0"
           >
             <Plus className="h-4 w-4" />
-            Thêm đơn vị mới
+            Thêm đơn vị
           </Button>
         }
       />
@@ -370,6 +375,7 @@ export default function DepartmentManagementPage() {
           </form>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </div>
   );
 }

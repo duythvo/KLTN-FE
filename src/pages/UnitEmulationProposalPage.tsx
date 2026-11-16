@@ -32,6 +32,8 @@ X
 } from "lucide-react";
 import { useEffect,useRef,useState } from "react";
 import { toast } from "sonner";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
+import { getErrorMessage } from "@/lib/utils";
 
 interface AttachmentUploaderProps {
   label: string;
@@ -61,7 +63,7 @@ function AttachmentUploader({
     if (!file) return;
 
     if (file.size > 20 * 1024 * 1024) {
-      toast.error("File tải lên vượt quá dung lượng tối đa cho phép (20MB)!");
+      toast.error(COMMON_UI_MESSAGES.fileTooLarge20);
       return;
     }
 
@@ -69,7 +71,7 @@ function AttachmentUploader({
     const simulatedUrl = `https://storage.iuh.edu.vn/dossiers/2026-2027/${safeName}`;
     setSelectedFileName(file.name);
     onChange(simulatedUrl);
-    toast.success(`Đã đính kèm file: ${file.name}`);
+    toast.success(COMMON_UI_MESSAGES.fileAttached);
   };
 
   const handleClear = () => {
@@ -217,7 +219,7 @@ export default function UnitEmulationProposalPage() {
         const active = data.find((p) => p.status === "OPEN") || data[0];
         if (active) setSelectedPeriodId(active.id);
       })
-      .catch((err) => toast.error(err.message || "Lỗi tải đợt đánh giá"));
+      .catch((err) => toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.evaluationPeriodsLoadFailed)));
 
     Promise.all([departmentApi.getAll({ size: 100 }), userApi.getMyInfo()])
       .then(([deptRes, userRes]) => {
@@ -231,7 +233,7 @@ export default function UnitEmulationProposalPage() {
           setSelectedDeptId(depts[0].id);
         }
       })
-      .catch(() => toast.error("Không thể tải thông tin đơn vị"));
+      .catch(() => toast.error(COMMON_UI_MESSAGES.unitInfoLoadFailed));
   }, []);
 
   const loadData = async (periodId: string, deptId: string) => {
@@ -262,8 +264,7 @@ export default function UnitEmulationProposalPage() {
       setScannedProposalUrl(dossierData.scannedProposalUrl || "");
       setScannedMinutesUrl(dossierData.scannedMinutesUrl || "");
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Chưa thể lấy thông tin hồ sơ thi đua";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.emulationDossierLoadFailed));
     }
   };
 
@@ -332,10 +333,9 @@ export default function UnitEmulationProposalPage() {
     try {
       const saved = await evaluationApi.saveEmulationDossierDraft(buildRequestDto());
       setDossier(saved);
-      toast.success("Lưu bản nháp hồ sơ thi đua thành công!");
+      toast.success(COMMON_UI_MESSAGES.emulationDraftSaved);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Lỗi lưu bản nháp";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.emulationDraftSaveFailed));
     } finally {
       setSaving(false);
     }
@@ -344,12 +344,12 @@ export default function UnitEmulationProposalPage() {
   const handleSubmit = async () => {
     if (!selectedPeriodId || !selectedDeptId) return;
     if (!scannedMinutesUrl.trim() && !scannedProposalUrl.trim()) {
-      toast.error("Bắt buộc phải đính kèm đường dẫn bản scan Biên bản họp hoặc Tờ trình thi đua có chữ ký!");
+      toast.error(COMMON_UI_MESSAGES.emulationScanRequired);
       return;
     }
     if (isCeilingExceeded && (!hasExceptionExplanation || !exceptionExplanationText.trim())) {
       toast.error(
-        `Số lượng CSTĐCS đề xuất (${cstdcsNominatedCount}) vượt trần quy định (${cstdcsQuota}). Bắt buộc phải tích chọn và nhập văn bản giải trình đặc cách theo CV 882!`
+        `CSTĐCS vượt trần (${cstdcsNominatedCount}/${cstdcsQuota}), cần nhập giải trình đặc cách`
       );
       return;
     }
@@ -359,13 +359,12 @@ export default function UnitEmulationProposalPage() {
       const submitted = await evaluationApi.submitEmulationDossier(buildRequestDto());
       setDossier(submitted);
       if (submitted.status === "PENDING_COUNCIL_EXCEPTION") {
-        toast.info("Đã nộp hồ sơ thi đua dạng giải trình đặc cách (PENDING_COUNCIL_EXCEPTION) lên Hội đồng Trường!");
+        toast.info(COMMON_UI_MESSAGES.emulationSubmittedWithException);
       } else {
-        toast.success("Nộp chính thức gói hồ sơ thi đua cấp đơn vị thành công!");
+        toast.success(COMMON_UI_MESSAGES.emulationSubmitted);
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Lỗi khi nộp hồ sơ thi đua";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.emulationSubmitFailed));
     } finally {
       setSaving(false);
     }
@@ -415,7 +414,7 @@ export default function UnitEmulationProposalPage() {
         className={`border-2 transition-colors ${
           isCeilingExceeded
             ? "border-amber-400 bg-amber-50/60"
-            : "border-green-300 bg-green-50/40"
+            : "border-emerald-300 bg-emerald-50/40"
         }`}
       >
         <CardHeader className="pb-2">
@@ -424,9 +423,9 @@ export default function UnitEmulationProposalPage() {
               {isCeilingExceeded ? (
                 <AlertTriangle className="h-5 w-5 text-amber-600" />
               ) : (
-                <CheckCircle2 className="h-5 w-5 text-green-600" />
+                <CheckCircle2 className="h-5 w-5 text-emerald-600" />
               )}
-              Kiểm Soát Tỷ Lệ Khống Chế Trần 15% Chiến Sĩ Thi Đua Cơ Sở (CV 882)
+              Trần 15% Chiến sĩ thi đua cơ sở (CV 882)
             </CardTitle>
             <Badge
               variant={isCeilingExceeded ? "destructive" : "default"}
@@ -453,7 +452,7 @@ export default function UnitEmulationProposalPage() {
               <span className="text-muted-foreground">Số lượng CSTĐCS đang đề xuất:</span>
               <div
                 className={`text-xl font-bold ${
-                  isCeilingExceeded ? "text-red-600" : "text-green-700"
+                  isCeilingExceeded ? "text-red-600" : "text-emerald-700"
                 }`}
               >
                 {cstdcsNominatedCount} / {cstdcsQuota} đề xuất
@@ -620,10 +619,7 @@ export default function UnitEmulationProposalPage() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base flex items-center justify-between">
-            <span className="flex items-center gap-2">
-              <FileCheck className="h-5 w-5 text-primary" />
-              2. Bảng Tổng Hợp Danh Sách Cá Nhân Đề Xuất (Mẫu 03)
-            </span>
+            <span>Danh sách cá nhân đề xuất (Mẫu 03)</span>
             <Badge variant="outline">{nominations.length} đề xuất</Badge>
           </CardTitle>
           
@@ -833,7 +829,7 @@ export default function UnitEmulationProposalPage() {
             className="gap-2 bg-primary hover:bg-primary/90"
           >
             <Send className="h-4 w-4" />
-            Nộp Hồ Sơ Thi Đua Lên Trường
+            Nộp hồ sơ
           </Button>
         </div>
       </div>

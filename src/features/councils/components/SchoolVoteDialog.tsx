@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { isAxiosError } from "axios";
 import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { councilApi } from "../api";
 import { InnovationStatusBadge } from "@/features/innovations/components/InnovationStatusBadge";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 
 export function SchoolVoteDialog({ councilId, innovationId, name, onClose }: {
   councilId: string; innovationId: string; name: string; onClose: () => void;
@@ -23,9 +24,9 @@ export function SchoolVoteDialog({ councilId, innovationId, name, onClose }: {
     onSuccess: result => {
       cache.setQueryData(["school-votes", councilId, innovationId], result.data.result);
       for (const key of ["innovation-reviews", "councils", "innovations", "dashboard", "council-member-innovations"]) cache.invalidateQueries({ queryKey: [key] });
-      toast.success("Đã ghi nhận phiếu biểu quyết.");
+      toast.success(COMMON_UI_MESSAGES.schoolVoteSubmitted);
     },
-    onError: error => { toast.error(isAxiosError(error) ? error.response?.data?.message || "Không thể gửi phiếu." : "Không thể gửi phiếu."); query.refetch(); },
+    onError: error => { toast.error(getErrorMessage(error, COMMON_UI_MESSAGES.schoolVoteSubmitFailed)); query.refetch(); },
   });
   const data = query.data;
   return <Dialog open onOpenChange={open => { if (!open && !vote.isPending) onClose(); }}><DialogContent>

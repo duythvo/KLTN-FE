@@ -8,7 +8,6 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   QrCode,
   Copy,
@@ -20,6 +19,7 @@ import {
   Check,
 } from "lucide-react";
 import { toast } from "sonner";
+import { UNIT_REVIEW_MESSAGES } from "@/constants/messages-unit-review";
 
 interface VotingQrDialogProps {
   open: boolean;
@@ -78,7 +78,7 @@ export const VotingQrDialog: React.FC<VotingQrDialogProps> = ({
   const handleCopyLink = () => {
     navigator.clipboard.writeText(votingUrl);
     setCopied(true);
-    toast.success("Đã sao chép liên kết phòng bỏ phiếu vào bộ nhớ tạm!");
+    toast.success(UNIT_REVIEW_MESSAGES.copyLinkSuccess);
     setTimeout(() => setCopied(false), 2500);
   };
 
@@ -93,43 +93,24 @@ export const VotingQrDialog: React.FC<VotingQrDialogProps> = ({
       >
         <DialogHeader className="space-y-1.5 text-center sm:text-left">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <div
-                className={`p-2 rounded-xl flex items-center justify-center ${
-                  isProjectorMode
-                    ? "bg-blue-600/30 text-blue-400 border border-blue-500/40"
-                    : "bg-blue-50 text-[#21409A]"
+            <div className="min-w-0">
+              <DialogTitle
+                className={`text-lg font-semibold flex items-center gap-2 ${
+                  isProjectorMode ? "text-white" : "text-slate-900"
                 }`}
               >
-                <QrCode className="h-6 w-6" />
-              </div>
-              <div>
-                <DialogTitle
-                  className={`text-lg font-bold flex items-center gap-2 ${
-                    isProjectorMode ? "text-white" : "text-slate-900"
-                  }`}
-                >
-                  Mã QR Bỏ Phiếu Kín Cuộc Họp
-                  <Badge
-                    variant="outline"
-                    className={
-                      isProjectorMode
-                        ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[11px]"
-                        : "bg-emerald-50 text-emerald-700 border-emerald-300 text-[11px]"
-                    }
-                  >
-                    Trực tiếp tại phòng
-                  </Badge>
-                </DialogTitle>
-                <DialogDescription
-                  className={`text-xs mt-0.5 ${
-                    isProjectorMode ? "text-slate-300" : "text-slate-500"
-                  }`}
-                >
-                  {departmentName || "Khoa / Đơn vị"} • {periodName || "Đợt thi đua năm học"}
-                  {attendeeCount ? ` • ${attendeeCount} đại biểu tham dự` : ""}
-                </DialogDescription>
-              </div>
+                <QrCode className={`h-5 w-5 ${isProjectorMode ? "text-blue-300" : "text-[#21409A]"}`} />
+                Mã QR bỏ phiếu kín
+              </DialogTitle>
+              <DialogDescription
+                className={`text-xs mt-0.5 ${
+                  isProjectorMode ? "text-slate-300" : "text-slate-500"
+                }`}
+              >
+                {[departmentName, periodName, attendeeCount ? `${attendeeCount} đại biểu tham dự` : ""]
+                  .filter(Boolean)
+                  .join(" • ")}
+              </DialogDescription>
             </div>
 
             <Button
@@ -145,13 +126,13 @@ export const VotingQrDialog: React.FC<VotingQrDialogProps> = ({
             >
               {isProjectorMode ? (
                 <>
-                  <Minimize2 className="h-3.5 w-3.5 text-blue-400" />
+                  <Minimize2 className="h-4 w-4" />
                   <span>Thu nhỏ</span>
                 </>
               ) : (
                 <>
-                  <Maximize2 className="h-3.5 w-3.5 text-blue-600" />
-                  <span>Chiếu màn hình lớn</span>
+                  <Maximize2 className="h-4 w-4" />
+                  <span>Toàn màn hình</span>
                 </>
               )}
             </Button>
@@ -161,10 +142,10 @@ export const VotingQrDialog: React.FC<VotingQrDialogProps> = ({
         {/* Nội dung chính: Khung QR code */}
         <div className="flex flex-col items-center justify-center my-4 space-y-4">
           <div
-            className={`p-5 rounded-2xl border flex flex-col items-center justify-center transition-all shadow-md ${
+            className={`p-5 rounded-lg border flex flex-col items-center justify-center transition-all shadow-xs ${
               isProjectorMode
-                ? "bg-white border-blue-400 ring-8 ring-blue-500/20"
-                : "bg-white border-slate-200 ring-4 ring-blue-50"
+                ? "bg-white border-slate-300"
+                : "bg-white border-slate-200"
             }`}
           >
             {qrDataUrl ? (
@@ -180,7 +161,7 @@ export const VotingQrDialog: React.FC<VotingQrDialogProps> = ({
                 Đang tạo mã QR...
               </div>
             )}
-            <div className="mt-3 flex items-center gap-2 text-slate-600 font-semibold text-xs tracking-wide uppercase">
+            <div className="mt-3 flex items-center gap-2 text-slate-600 font-medium text-xs">
               <Smartphone className="h-4 w-4 text-[#21409A]" />
               <span>Quét bằng Camera hoặc Zalo</span>
             </div>
@@ -188,22 +169,19 @@ export const VotingQrDialog: React.FC<VotingQrDialogProps> = ({
 
           {/* Dòng hướng dẫn và URL */}
           <div
-            className={`w-full text-center px-4 py-2.5 rounded-xl border text-xs ${
+            className={`w-full text-center px-4 py-2.5 rounded-lg border text-xs ${
               isProjectorMode
                 ? "bg-slate-800/80 border-slate-700 text-slate-200"
                 : "bg-slate-50 border-slate-200 text-slate-700"
             }`}
           >
-            <p className="font-semibold text-sm mb-1">
-              Dành cho toàn thể Cán bộ / Giảng viên tham dự cuộc họp
-            </p>
-            <p className="text-[11.5px] opacity-90 leading-relaxed max-w-md mx-auto">
+            <p className="text-xs leading-relaxed max-w-md mx-auto">
               Mở <strong>Camera điện thoại</strong> hoặc tính năng quét mã trong <strong>Zalo</strong> để vào thẳng hòm phiếu.
             </p>
 
             <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
               <code
-                className={`text-[11px] px-2.5 py-1 rounded max-w-xs sm:max-w-md truncate select-all font-mono border ${
+                className={`text-xs px-2.5 py-1 rounded max-w-xs sm:max-w-md truncate select-all font-mono border ${
                   isProjectorMode
                     ? "bg-slate-900 border-slate-700 text-blue-300"
                     : "bg-white border-slate-200 text-[#21409A]"
@@ -215,18 +193,18 @@ export const VotingQrDialog: React.FC<VotingQrDialogProps> = ({
                 size="sm"
                 variant="outline"
                 onClick={handleCopyLink}
-                className="h-7 text-xs px-2.5 flex items-center gap-1 font-medium bg-white hover:bg-slate-100 text-slate-700 border-slate-300"
+                className="h-8 text-xs px-2.5 flex items-center gap-1.5 font-medium bg-white hover:bg-slate-100 text-slate-700 border-slate-300"
               >
-                {copied ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
-                <span>{copied ? "Đã chép" : "Sao chép link"}</span>
+                {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+                <span>{copied ? "Đã chép" : "Sao chép"}</span>
               </Button>
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => window.open(votingUrl, "_blank")}
-                className="h-7 text-xs px-2.5 flex items-center gap-1 font-medium bg-blue-50 hover:bg-blue-100 text-[#21409A] border-blue-200"
+                className="h-8 text-xs px-2.5 flex items-center gap-1.5 font-medium bg-white hover:bg-slate-100 text-[#21409A] border-slate-300"
               >
-                <ExternalLink className="h-3 w-3" />
+                <ExternalLink className="h-4 w-4" />
                 <span>Mở hòm phiếu</span>
               </Button>
             </div>
@@ -234,34 +212,24 @@ export const VotingQrDialog: React.FC<VotingQrDialogProps> = ({
 
           {/* Khối bảo mật danh tính & Chống mạo danh */}
           <div
-            className={`w-full rounded-xl p-3.5 border text-xs space-y-2 ${
+            className={`w-full rounded-lg p-3.5 border text-xs ${
               isProjectorMode
-                ? "bg-blue-950/40 border-blue-800/60 text-blue-200"
-                : "bg-blue-50/70 border-blue-200/80 text-blue-950"
+                ? "bg-slate-800/80 border-slate-700 text-slate-200"
+                : "bg-slate-50 border-slate-200 text-slate-700"
             }`}
           >
-            <div className="flex items-center gap-2 font-bold text-[12.5px] text-[#21409A]">
-              <ShieldCheck className="h-4 w-4 text-emerald-600" />
-              <span>Cơ chế kiểm soát an toàn & Chống mạo danh</span>
-            </div>
-            <ul className="space-y-1.5 text-[11px] leading-relaxed pl-1">
+            <ul className="space-y-1 leading-relaxed">
               <li className="flex items-start gap-1.5">
-                <span className="font-bold text-blue-600">•</span>
-                <span>
-                  <strong>Định danh chính chủ:</strong> Cử tri bỏ phiếu qua tài khoản cá nhân đang đăng nhập. Hệ thống tự động xác thực mã viên chức, không thể chọn người khác để bầu thay.
-                </span>
+                <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+                <span>Đăng nhập tài khoản cá nhân để bỏ phiếu, không bầu thay.</span>
               </li>
               <li className="flex items-start gap-1.5">
-                <span className="font-bold text-blue-600">•</span>
-                <span>
-                  <strong>Bỏ phiếu kín 100%:</strong> Sự lựa chọn cụ thể của từng cá nhân được mã hóa bí mật, hệ thống chỉ hiển thị số phiếu tổng hợp (Đồng ý / Không đồng ý) trên màn hình.
-                </span>
+                <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+                <span>Chỉ hiển thị số phiếu tổng hợp, không lộ lựa chọn cá nhân.</span>
               </li>
               <li className="flex items-start gap-1.5">
-                <span className="font-bold text-blue-600">•</span>
-                <span>
-                  <strong>Chặn bầu trùng lặp:</strong> Mỗi viên chức chỉ được nộp phiếu 1 lần duy nhất trong phiên họp.
-                </span>
+                <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+                <span>Mỗi viên chức chỉ nộp phiếu 1 lần trong phiên họp.</span>
               </li>
             </ul>
           </div>

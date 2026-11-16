@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { isAxiosError } from "axios";
 import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -12,13 +12,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { ScoringCriteriaEditor } from "@/features/innovationRounds/components/ScoringCriteriaEditor";
 import { scoringRuleApi,ruleRequest } from "@/features/innovationRounds/scoringRuleApi";
 import type { InnovationDecisionRequest } from "@/services/innovationRound.types";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 
 export default function ScoringRuleSetsPage() {
   const [archived,setArchived]=useState(false);
   const [editing,setEditing]=useState<{id?:string;value:InnovationDecisionRequest}|null>(null);
   const cache=useQueryClient();
   const query=useQuery({queryKey:["scoring-rule-sets",archived],queryFn:async()=>(await scoringRuleApi.list(archived)).data.result});
-  const mutation=useMutation({mutationFn:(action:()=>Promise<unknown>)=>action(),onSuccess:()=>{cache.invalidateQueries({queryKey:["scoring-rule-sets"]});toast.success("Đã lưu bộ quy tắc.");setEditing(null);},onError:e=>toast.error(isAxiosError(e)?e.response?.data?.message||"Không thể lưu bộ quy tắc.":"Không thể lưu bộ quy tắc.")});
+  const mutation=useMutation({mutationFn:(action:()=>Promise<unknown>)=>action(),onSuccess:()=>{cache.invalidateQueries({queryKey:["scoring-rule-sets"]});toast.success(COMMON_UI_MESSAGES.ruleSetSaved);setEditing(null);},onError:e=>toast.error(getErrorMessage(e, COMMON_UI_MESSAGES.ruleSetSaveFailed))});
   const change=(patch:Partial<InnovationDecisionRequest>)=>setEditing(previous=>previous?{...previous,value:{...previous.value,...patch}}:null);
   return <div className="mx-auto w-full max-w-7xl space-y-5 pb-10">
     <PageHeader title="Bộ quy tắc điểm" breadcrumbs={[{label:"Quản lý đợt sáng kiến",href:"/innovation-rounds"},{label:"Bộ quy tắc điểm"}]} actions={<Button onClick={()=>setEditing({value:{title:"",decisionNumber:"",passingScore:80,scoringCriteriaRequests:[]}})}>Thêm bộ mới</Button>} />

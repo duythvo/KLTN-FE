@@ -24,7 +24,7 @@ import type {
   CouncilMemberRoleRequest,
 } from "@/services/council.types";
 import { toast } from "sonner";
-import { isAxiosError } from "axios";
+import { getErrorMessage } from "@/lib/utils";
 import { useInnovationOperationWindow } from "@/features/innovationRounds/hooks/useInnovationOperationWindow";
 import { COUNCIL_MESSAGES } from "@/constants/messages";
 
@@ -408,7 +408,7 @@ export default function CreateCouncilPage() {
           navigate("/university/councils");
         }
       },
-      onError: error => toast.error(isAxiosError(error) ? error.response?.data?.message || COUNCIL_MESSAGES.createFailed : COUNCIL_MESSAGES.createFailed),
+      onError: error => toast.error(getErrorMessage(error, COUNCIL_MESSAGES.createFailed)),
     });
   };
 

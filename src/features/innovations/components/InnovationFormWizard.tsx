@@ -15,6 +15,8 @@ import { useRef,useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { innovationApi } from "../api";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
+import { getErrorMessage } from "@/lib/utils";
 
 const FORMS = [{ type: "MAU_1", label: "Mẫu 1" }, { type: "MAU_2", label: "Mẫu 2" }] as const;
 type FormType = (typeof FORMS)[number]["type"];
@@ -70,7 +72,7 @@ async function loadSetup(innovationId?: string): Promise<Setup> {
 export function InnovationFormWizard({ innovationId }: { innovationId?: string }) {
   const setup = useQuery({ queryKey: ["innovation-form-setup", innovationId ?? "new"], queryFn: () => loadSetup(innovationId), retry: false, gcTime: 0 });
   if (setup.isPending) return <p role="status" className="p-6 text-sm text-slate-600">Đang tải biểu mẫu của đợt…</p>;
-  if (setup.isError) return <p role="alert" data-wizard-blocked className="m-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">{setup.error.message}</p>;
+  if (setup.isError) return <p role="alert" data-wizard-blocked className="m-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">{getErrorMessage(setup.error, COMMON_UI_MESSAGES.formTemplateOpenFailed)}</p>;
   return <Wizard setup={setup.data} innovationId={innovationId} />;
 }
 
@@ -108,10 +110,10 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
       }
       if (!setup.submitted) await innovationApi.submit(id);
       await cache.invalidateQueries();
-      toast.success(setup.submitted ? "Đã cập nhật hồ sơ sáng kiến." : "Đã nộp hồ sơ sáng kiến.");
+      toast.success(setup.submitted ? COMMON_UI_MESSAGES.innovationDossierUpdated : COMMON_UI_MESSAGES.innovationDossierSubmitted);
       navigate(`/innovations/${id}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Không nộp được hồ sơ.");
+      setError(getErrorMessage(e, COMMON_UI_MESSAGES.innovationDossierSubmitFailed));
     } finally {
       setBusy(false);
     }

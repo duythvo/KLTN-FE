@@ -14,6 +14,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { useCreateInnovation } from "../hooks/useInnovationMutations";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 
 interface InnovationFormProps {
   onSuccess?: (id: string) => void;
@@ -73,7 +74,7 @@ export function InnovationForm({ onSuccess, onCancel }: InnovationFormProps) {
         toast.success("Tạo sáng kiến thành công");
         onSuccess?.(res.data.result.id);
       },
-      onError: () => toast.error("Tạo sáng kiến thất bại"),
+      onError: () => toast.error(COMMON_UI_MESSAGES.innovationCreateFailed),
     });
   };
 

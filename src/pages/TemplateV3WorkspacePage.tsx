@@ -16,6 +16,7 @@ Trash2
 import { useEffect,useMemo,useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 
 const input = "w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm focus:outline-2 focus:outline-[#21409A]";
 
@@ -49,13 +50,13 @@ export default function TemplateV3WorkspacePage() {
 
   const activate = useMutation({
     mutationFn: (id: string) => formTemplateApi.activate(id),
-    onSuccess: () => { toast.success("Đã kích hoạt biểu mẫu: người dùng có thể điền."); void cache.invalidateQueries({ queryKey: ["templates-v3"] }); },
-    onError: (e) => toast.error(errorMessage(e, "Không kích hoạt được biểu mẫu.")),
+    onSuccess: () => { toast.success(COMMON_UI_MESSAGES.formTemplateActivated); void cache.invalidateQueries({ queryKey: ["templates-v3"] }); },
+    onError: (e) => toast.error(errorMessage(e, COMMON_UI_MESSAGES.formTemplateActivateFailed)),
   });
   const remove = useMutation({
     mutationFn: (id: string) => formTemplateApi.delete(id),
-    onSuccess: () => { toast.success("Đã xoá biểu mẫu."); setDeleting(null); void cache.invalidateQueries({ queryKey: ["templates-v3"] }); },
-    onError: (e) => toast.error(errorMessage(e, "Không xoá được biểu mẫu.")),
+    onSuccess: () => { toast.success(COMMON_UI_MESSAGES.formTemplateDeleted); setDeleting(null); void cache.invalidateQueries({ queryKey: ["templates-v3"] }); },
+    onError: (e) => toast.error(errorMessage(e, COMMON_UI_MESSAGES.formTemplateDeleteFailed)),
   });
 
   const all = useMemo(() => templates.data ?? [], [templates.data]);
@@ -66,7 +67,7 @@ export default function TemplateV3WorkspacePage() {
 
   return (
     <main className="mx-auto max-w-[1400px] space-y-4" data-v3-workspace>
-      <PageHeader title={"Biểu mẫu Word v3"} breadcrumbs={[{ label: "Biểu mẫu Word v3" }]} actions={<><Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" onClick={() => create()}><Plus className="size-4" />Tạo biểu mẫu mới</Button></>} />
+      <PageHeader title={"Biểu mẫu Word v3"} breadcrumbs={[{ label: "Biểu mẫu Word v3" }]} actions={<><Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" onClick={() => create()}><Plus className="size-4" />Tạo biểu mẫu</Button></>} />
 
       <div className="flex flex-wrap items-center gap-2">
         <DataTableToolbar searchValue={query} onSearchChange={value => setQuery(value)} searchPlaceholder="Tìm theo tên biểu mẫu hoặc file…" className="min-w-[240px] flex-1" />
@@ -79,7 +80,7 @@ export default function TemplateV3WorkspacePage() {
       </div>
 
       {templates.isPending && <p role="status" className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="size-4 animate-spin" />Đang tải biểu mẫu…</p>}
-      {templates.isError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{errorMessage(templates.error, "Không tải được danh sách biểu mẫu.")}</p>}
+      {templates.isError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{errorMessage(templates.error, COMMON_UI_MESSAGES.formTemplateListLoadFailed)}</p>}
       {templates.isSuccess && !shown.length && (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
           Chưa có biểu mẫu v3 nào. <button className="font-medium text-[#21409A] underline" onClick={() => create()}>Tải file Word lên</button> để bắt đầu.
