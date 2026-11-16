@@ -12,9 +12,6 @@ import {
   PlayCircle,
   StopCircle,
   Users,
-  AlertCircle,
-  RotateCcw,
-  RefreshCw,
   QrCode,
   ArrowLeft,
   Smartphone,
@@ -271,7 +268,7 @@ export default function UnitVotingPage() {
       setSubmittingBallot(false);
 
       // Cập nhật trạng thái cử tri trong danh sách
-      const myId = user?.personalId || user?.username || "";
+      const myId = user?.personalId || "";
       const updatedVoters = voters.map((v) =>
         v.personalId === myId || v.fullName === user?.fullName
           ? { ...v, hasVoted: true, votedAt: new Date().toLocaleTimeString("vi-VN") }
@@ -949,7 +946,7 @@ export default function UnitVotingPage() {
                     </div>
 
                     {/* THANH ĐIỀU KHIỂN NỘP PHIẾU CỐ ĐỊNH DƯỚI ĐÁY MÀN HÌNH DI ĐỘNG (Sticky Footer md:hidden) */}
-                    {!hasVoted && session.status !== "CLOSED" && ballotItems.length > 0 && (
+                    {!hasVoted && ballotItems.length > 0 && (
                       <div className="fixed bottom-0 left-0 right-0 p-3 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-2xl z-40 md:hidden flex items-center justify-between gap-3">
                         <div className="text-xs text-slate-700">
                           <div className="font-bold text-[#21409A]">
@@ -979,7 +976,7 @@ export default function UnitVotingPage() {
                     <Button
                       size="sm"
                       onClick={handleSubmitBallot}
-                      disabled={submittingBallot || session.status === "CLOSED"}
+                      disabled={submittingBallot}
                       className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs h-9 px-6 font-bold shadow-xs flex items-center gap-1.5"
                     >
                       <CheckCircle2 className="w-4 h-4" />

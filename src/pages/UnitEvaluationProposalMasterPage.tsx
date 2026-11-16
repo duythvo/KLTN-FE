@@ -3,7 +3,6 @@ import { useSearchParams, useNavigate } from "react-router-dom";
 import {
   Building2,
   Award,
-  FileText,
   Save,
   Send,
   AlertTriangle,
@@ -30,14 +29,10 @@ import {
   FileSignature,
   Pen,
   FolderDown,
-  DownloadCloud,
   Zap,
   QrCode,
-  PlayCircle,
   StopCircle,
   RefreshCw,
-  Smartphone,
-  ExternalLink,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import SignatureCaptureModal from "@/components/common/SignatureCaptureModal";
@@ -322,15 +317,6 @@ export default function UnitEvaluationProposalMasterPage() {
   const [meetingSessionStatus, setMeetingSessionStatus] = useState<"NOT_STARTED" | "OPEN" | "CLOSED">("NOT_STARTED");
   const [voterProgress, setVoterProgress] = useState<{ voted: number; total: number }>({ voted: 0, total: 0 });
 
-  // Checklist chuẩn bị tài liệu họp của Thư ký
-  const [prepChecklist, setPrepChecklist] = useState({
-    ballot: false,
-    scrutiny: false,
-    excel04: false,
-    minutes08: false,
-    report07: false,
-    cstdcs06: false,
-  });
 
   // Sync tab from URL if changed externally
   useEffect(() => {
@@ -396,6 +382,13 @@ export default function UnitEvaluationProposalMasterPage() {
   const [absentCount, setAbsentCount] = useState<number>(0);
   const [meetingChairman, setMeetingChairman] = useState("TS. Lê Quản Trị Khoa - Trưởng Khoa");
   const [meetingSecretary, setMeetingSecretary] = useState("ThS. Trần Thị Thư Ký - Giảng viên");
+  // Aliases used by the Word/ZIP exports (Mẫu 05/08, Biên bản 02)
+  const activePeriod = selectedPeriod;
+  const chairmanFullName = meetingChairman;
+  const secretaryFullName = meetingSecretary;
+  const meetingTime = "08:30";
+  const absentWithReasonCount = absentCount;
+  const absentWithoutReasonCount = 0;
   const [voteRatioQuality, setVoteRatioQuality] = useState<number>(100);
   const [scannedQualityMinutesUrl, setScannedQualityMinutesUrl] = useState("");
   const [scannedMinutesUrl, setScannedMinutesUrl] = useState("");
@@ -770,13 +763,6 @@ export default function UnitEvaluationProposalMasterPage() {
 
   const isCeilingExceeded = cstdcsNominatedCount > cstdcsQuota || (totalEligibleLdtt < 7 && cstdcsNominatedCount > 0);
 
-  const handleToggleNomination = (index: number) => {
-    setNominations((prev) => {
-      const updated = [...prev];
-      updated[index] = { ...updated[index], isRecommended: !updated[index].isRecommended };
-      return updated;
-    });
-  };
 
   const handleUpdateVote = (index: number, count: number, total: number) => {
     setNominations((prev) => {
@@ -986,7 +972,7 @@ export default function UnitEvaluationProposalMasterPage() {
               signatureImage: unitLeaderSignature || "",
             }
           );
-          const candCleanName = cand.userFullName.replace(/[^a-zA-Z0-9_\u00C0-\u1EF9]/g, "_");
+          const candCleanName = (cand.userFullName || "can_bo").replace(/[^a-zA-Z0-9_\u00C0-\u1EF9]/g, "_");
           zip.file(`5_PhuLuc_Mau06_CSTDCS_${candCleanName}.docx`, cstdBlob);
         } catch (err) {
           console.warn(`Could not add Mau 06 for ${cand.userFullName}:`, err);
@@ -1445,48 +1431,6 @@ export default function UnitEvaluationProposalMasterPage() {
     }
   };
 
-  const handleExportMauBienBanDanhGiaDonVi = async () => {
-    try {
-      const now = new Date(meetingDate || Date.now());
-      const signDay = String(now.getDate()).padStart(2, "0");
-      const signMonth = String(now.getMonth() + 1).padStart(2, "0");
-      const signYear = String(now.getFullYear());
-
-      const ratingText =
-        proposedRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU"
-          ? "Hoàn thành xuất sắc nhiệm vụ"
-          : proposedRating === "HOAN_THANH_TOT_NHIEM_VU"
-          ? "Hoàn thành tốt nhiệm vụ"
-          : "Hoàn thành nhiệm vụ";
-
-      const dataToMerge: Record<string, unknown> = {
-        departmentName: currentDept?.departmentName || "Khoa Công nghệ Thông tin",
-        academicYear: selectedPeriod?.academicYear || "2026 - 2027",
-        meetingDate: meetingDate || `${signDay}/${signMonth}/${signYear}`,
-        meetingLocation: meetingLocation || "Văn phòng Khoa",
-        totalStaffCount: totalStaffCount || precheck?.totalStaff || staffEvaluations.length || 0,
-        attendeeCount: attendeeCount || staffEvaluations.length || 0,
-        absentCount: absentCount || 0,
-        meetingChairman: meetingChairman || "Trưởng Đơn vị",
-        meetingSecretary: meetingSecretary || "Thư ký Đơn vị",
-        voteRatioQuality: voteRatioQuality || 100,
-        proposedRating: ratingText,
-        signDay,
-        signMonth,
-        signYear,
-      };
-
-      await exportDocxWithData(
-        "/templates/08. MauBienbanhopdanhgiadonvi_template.docx",
-        dataToMerge,
-        `08_MauBienBanHopDanhGiaDonVi_${currentDept?.departmentName || "DonVi"}.docx`
-      );
-      toast.success("Xuất Mẫu số 08 (Biên bản họp đánh giá đơn vị) thành công!");
-    } catch (err: unknown) {
-      console.error(err);
-      toast.error("Không thể xuất Mẫu số 08. Vui lòng thử lại!");
-    }
-  };
 
   const handleExportBienBanThiDuaDonVi = async () => {
     try {
@@ -1546,43 +1490,6 @@ export default function UnitEvaluationProposalMasterPage() {
     }
   };
 
-  const handleExportMauBaoCaoCongTac = async () => {
-    try {
-      const now = new Date(proposalDate || Date.now());
-      const signDay = String(now.getDate()).padStart(2, "0");
-      const signMonth = String(now.getMonth() + 1).padStart(2, "0");
-      const signYear = String(now.getFullYear());
-
-      const dataToMerge: Record<string, unknown> = {
-        departmentName: currentDept?.departmentName || "Khoa Công nghệ Thông tin",
-        academicYear: selectedPeriod?.academicYear || "2026 - 2027",
-        reportKetQua1,
-        reportKetQua2,
-        reportKetQua3,
-        reportKetQua4,
-        reportTonTai,
-        reportNguyenNhan,
-        reportPhuongHuong,
-        proposedRating:
-          proposedRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU"
-            ? "Hoàn thành xuất sắc nhiệm vụ"
-            : "Hoàn thành tốt nhiệm vụ",
-        signDay,
-        signMonth,
-        signYear,
-      };
-
-      await exportDocxWithData(
-        "/templates/06.MauBaocao_template.docx",
-        dataToMerge,
-        `06_MauBaoCaoCongTac_${currentDept?.departmentName || "DonVi"}.docx`
-      );
-      toast.success("Xuất Mẫu số 06 (Báo cáo công tác tập thể) thành công!");
-    } catch (err: unknown) {
-      console.error(err);
-      toast.error("Không thể xuất Mẫu số 06. Vui lòng thử lại!");
-    }
-  };
 
   const handleExportPhieuDanhGiaDonVi = async () => {
     try {
@@ -1667,22 +1574,6 @@ export default function UnitEvaluationProposalMasterPage() {
     toast.success("Xuất file Excel Mẫu 03 - Danh sách đề nghị khen thưởng thành công!");
   };
 
-  // Xuất trọn gói 3 file biểu mẫu theo quy định CV 882 nộp về Trường
-  const handleExportAllCv882Package = async () => {
-    try {
-      toast.info("Đang khởi tạo gói 3 biểu mẫu nộp cấp Trường theo CV 882...");
-      await handleExportToTrinhWithData();
-      setTimeout(async () => {
-        await handleExportBienBanThiDuaDonVi();
-      }, 500);
-      setTimeout(() => {
-        handleExportMau03Excel();
-      }, 1000);
-      toast.success("Đã hoàn tất tải trọn bộ 3 biểu mẫu: Tờ trình số 01, Biên bản họp số 02 và Excel Mẫu số 03!");
-    } catch (err: unknown) {
-      toast.error("Không thể xuất trọn gói biểu mẫu: " + (err instanceof Error ? err.message : ""));
-    }
-  };
 
   const handleDownloadMauPhieuBinhXet = () => {
     const link = document.createElement("a");
@@ -1883,15 +1774,6 @@ export default function UnitEvaluationProposalMasterPage() {
     handleTabChange(step.id);
   };
 
-  const handleDownloadAllMeetingDocs = () => {
-    toast.info("Đang tiến hành tải trọn bộ tài liệu cuộc họp...");
-    handleDownloadMauPhieuBinhXet();
-    setTimeout(() => handleExportMauBienBanHop(), 600);
-    setTimeout(() => handleExportMau04Excel(), 1200);
-    setTimeout(() => handleExportBienBanThiDuaDonVi(), 1800);
-    setTimeout(() => handleExportPhieuDanhGiaDonVi(), 2400);
-    toast.success("Đã hoàn tất gửi lệnh tải các file tài liệu phục vụ cuộc họp!");
-  };
 
   const handleAutoFillVotes = (percentage: number = 100) => {
     const total = attendeeCount || totalStaffCount || precheck?.totalStaff || staffEvaluations.length || 10;
@@ -1962,11 +1844,6 @@ export default function UnitEvaluationProposalMasterPage() {
     toast.success("Bước 2 hoàn tất! Đã mở khóa Bước 3: Tổng Hợp Gói CV 882 & Ký Nộp.");
   };
 
-  // Backwards compatibility aliases
-  const handleCompleteStep1Prep = handleCompleteStep1;
-  const handleCompleteStep2Individual = handleCompleteStep1;
-  const handleCompleteStep3Voting = handleCompleteStep1;
-  const handleCompleteStep4Collective = handleCompleteStep2;
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto p-4 md:p-6">

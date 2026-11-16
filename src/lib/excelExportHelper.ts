@@ -10,6 +10,18 @@ export interface StaffEvaluationRow {
   note?: string;
 }
 
+/** Nomination row passed to the Mẫu 03 Excel buffer used in the CV 882 ZIP package */
+export interface EmulationNominationExportItem {
+  personalId?: string;
+  userFullName?: string;
+  fullName?: string;
+  awardTitle?: string;
+  unitRating?: string;
+  isRecommended?: boolean;
+  votePercentage?: number;
+  note?: string;
+}
+
 export interface EmulationNominationRow {
   stt: number;
   personalId: string;

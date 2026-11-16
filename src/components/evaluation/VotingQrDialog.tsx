@@ -18,8 +18,6 @@ import {
   Maximize2,
   Minimize2,
   Check,
-  Users,
-  Lock,
 } from "lucide-react";
 import { toast } from "sonner";
 

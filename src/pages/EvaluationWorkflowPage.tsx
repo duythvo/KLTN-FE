@@ -68,7 +68,7 @@ interface StageTask {
 interface StageDoc {
   code: string;
   name: string;
-  type: "Word" | "Excel" | "PDF Scan";
+  type: "Word" | "Excel" | "PDF Scan" | "ZIP";
   creator: string;
   note: string;
 }
