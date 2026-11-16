@@ -533,5 +533,36 @@ html {
   perspective: 1000px;
 }
 
+/* ── Sonner Toast: Smooth cubic-bezier spring transition ── */
+[data-sonner-toaster] {
+  --normal-bg: #ffffff;
+  --normal-border: #e2e8f0;
+  --normal-text: #0f172a;
+}
+
+[data-sonner-toast] {
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+              opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+              height 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  will-change: transform, opacity;
+}
 
 
+
+
+
+/* Motion stays inside the innovation module and respects device preferences. */
+.innovation-module > * { animation: innovation-enter 180ms ease-out; }
+.innovation-module :is(button, a, input, select, textarea) { transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease; }
+.innovation-module [role="tablist"] { max-width:100%; height:auto; flex-wrap:wrap; }
+.innovation-module :is(section, article) { min-width:0; }
+@keyframes innovation-enter { from { opacity:.65; transform:translateY(4px); } to { opacity:1; transform:translateY(0); } }
+@media (max-width:639px) {
+  .innovation-module { padding:1rem; }
+  .innovation-module [role="tab"] { white-space:normal; min-height:2.5rem; }
+  body:has(.innovation-module) [role="dialog"] { max-width:calc(100vw - 1.5rem); max-height:92dvh; overflow-y:auto; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .innovation-module, .innovation-module *, body:has(.innovation-module) [role="dialog"] { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
+}

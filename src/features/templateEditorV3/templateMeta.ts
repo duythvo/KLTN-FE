@@ -11,11 +11,7 @@ export const TEMPLATE_TYPES = [
 ];
 
 /** Đối tượng of a template (shared with the "Cấu hình biểu mẫu" tab of the innovation rounds). */
-export const AUDIENCES = ["Viên chức/Người lao động", "Đơn vị/Khoa/Viện", "Phòng QLKH & HTQT", "Giảng viên", "Sinh viên"];
-
-/** Options of an "Đối tượng" select: a value entered before (custom audience of an older template) stays selectable. */
-export const audienceOptions = (current?: string | null) =>
-  current && !AUDIENCES.includes(current) ? [...AUDIENCES, current] : AUDIENCES;
+export const AUDIENCES = ["Viên chức/Người lao động", "Đơn vị/Khoa/Viện", "Phòng QLKH & HTQT"];
 
 export const templateTypeLabel = (value?: string | null) =>
   TEMPLATE_TYPES.find((t) => t.value === (value ?? "").toUpperCase())?.label ?? value ?? "—";

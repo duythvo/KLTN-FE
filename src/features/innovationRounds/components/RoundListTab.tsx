@@ -1,58 +1,64 @@
-import { useState, useEffect } from "react";
+import {
+DataTable,
+DataTableCard,
+DataTableToolbar,
+TableActions,
+TableDeleteButton,
+TableEditButton,
+TableTemplateButton,
+TableViewButton,
+type ColumnDef,
+} from "@/components/common";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+Dialog,
+DialogContent,
+DialogDescription,
+DialogFooter,
+DialogHeader,
+DialogTitle,
+} from "@/components/ui/dialog";
+import {
+Select,
+SelectContent,
+SelectItem,
+SelectTrigger,
+SelectValue,
+} from "@/components/ui/select";
+import { useOptionalAuth } from "@/context/AuthContext";
+import { canManageRounds } from "@/lib/roleUtils";
+import type {
+InnovationRoundResponse,
+InnovationRoundStatus,
+} from "@/services/innovationRound.types";
 import { format } from "date-fns";
 import { vi } from "date-fns/locale";
 import {
-  CalendarRange,
-  Clock,
-  CheckCircle2,
-  XCircle,
-  AlertCircle,
-  RefreshCw,
-  Loader2,
-  Search,
-  Eye,
-  Edit,
-  Trash2,
-  FileSpreadsheet,
-  Plus,
-  Filter,
+AlertCircle,
+CalendarRange,
+CheckCircle2,
+Loader2,
+Plus,
+RefreshCw,
+Trash2,
+XCircle,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import {
-  useInnovationRounds,
-  useDeleteInnovationRound,
-} from "../hooks/useInnovationRounds";
-import { Pagination } from "@/components/common/Pagination";
-import type {
-  InnovationRoundResponse,
-  InnovationRoundStatus,
-} from "@/services/innovationRound.types";
+import { useMemo,useState } from "react";
 import { toast } from "sonner";
+import {
+useActivateInnovationRound,
+useDeleteInnovationRound,
+useInnovationRounds,
+} from "../hooks/useInnovationRounds";
 
 const STATUS_CONFIG: Record<
   InnovationRoundStatus,
   { label: string; className: string; icon: React.ReactNode }
 > = {
   DRAFT: {
-    label: "Bản nháp",
-    className: "bg-gray-100 text-gray-700 border-gray-300",
+    label: "Nháp",
+    className: "bg-slate-100 text-slate-700 border-slate-300",
     icon: <AlertCircle className="h-3.5 w-3.5 text-amber-600" />,
   },
   ACTIVE: {
@@ -60,23 +66,13 @@ const STATUS_CONFIG: Record<
     className: "bg-emerald-50 text-emerald-700 border-emerald-200",
     icon: <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />,
   },
-  OPEN: {
-    label: "Đang mở",
-    className: "bg-blue-50 text-blue-700 border-blue-200",
-    icon: <CheckCircle2 className="h-3.5 w-3.5 text-blue-600" />,
-  },
-  INACTIVE: {
-    label: "Không hoạt động",
-    className: "bg-amber-50 text-amber-700 border-amber-200",
-    icon: <Clock className="h-3.5 w-3.5 text-amber-600" />,
-  },
-  COMPLETED: {
+  COMPLETE: {
     label: "Hoàn thành",
     className: "bg-indigo-50 text-indigo-700 border-indigo-200",
     icon: <CheckCircle2 className="h-3.5 w-3.5 text-indigo-600" />,
   },
-  CANCELLED: {
-    label: "Đã hủy",
+  DISABLED: {
+    label: "Đã huỷ",
     className: "bg-red-50 text-red-600 border-red-200",
     icon: <XCircle className="h-3.5 w-3.5 text-red-600" />,
   },
@@ -95,23 +91,15 @@ export function RoundListTab({
   onConfigureTemplates,
   onCreateNew,
 }: RoundListTabProps) {
+  const canManage = canManageRounds(useOptionalAuth()?.user);
+  const { mutate: activateRound, isPending: isActivating } = useActivateInnovationRound();
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
   const [searchKeyword, setSearchKeyword] = useState("");
-  const [debouncedKeyword, setDebouncedKeyword] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
 
   // Deletion modal state
   const [roundToDelete, setRoundToDelete] = useState<InnovationRoundResponse | null>(null);
-
-  // 350ms debounce for search input to prevent query hammering
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedKeyword(searchKeyword.trim());
-      setPage(0);
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [searchKeyword]);
 
   const {
     rounds,
@@ -121,7 +109,7 @@ export function RoundListTab({
     isFetching,
     refetch,
   } = useInnovationRounds({
-    keyword: debouncedKeyword || undefined,
+    keyword: searchKeyword.trim() || undefined,
     status: statusFilter === "ALL" ? undefined : statusFilter,
     page,
     size: pageSize,
@@ -144,24 +132,207 @@ export function RoundListTab({
     });
   };
 
-  return (
-    <div className="flex-1 min-h-0 flex flex-col">
-      {/* ── Filter & Search Toolbar (Sticky Top) ── */}
-      <div className="shrink-0 mb-2.5 flex flex-col gap-2.5 rounded-xl border border-gray-200 bg-white p-2.5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
-          {/* Search Box */}
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
-            <Input
-              value={searchKeyword}
-              onChange={(e) => setSearchKeyword(e.target.value)}
-              placeholder="Tìm kiếm theo tên đợt, năm học, mô tả..."
-              className="h-8 pl-8.5 bg-gray-50/70 border-gray-200 text-xs"
-            />
-          </div>
+  const handleSearch = (term: string) => {
+    setSearchKeyword(term);
+    setPage(0);
+  };
 
-          {/* Status Filter */}
-          <div className="w-full sm:w-44">
+  const handleResetFilters = () => {
+    setSearchKeyword("");
+    setStatusFilter("ALL");
+    setPage(0);
+  };
+
+  const hasActiveFilters = Boolean(searchKeyword || statusFilter !== "ALL");
+
+  const columns: ColumnDef<InnovationRoundResponse>[] = useMemo(
+    () => [
+      {
+        header: "Đợt sáng kiến",
+        className: "min-w-[220px]",
+        cell: (round) => (
+          <div className="flex flex-col">
+            <span
+              onClick={() => onViewDetail(round.id)}
+              className="font-semibold text-slate-900 hover:text-[#21409A] transition-colors cursor-pointer"
+            >
+              {round.name}
+            </span>
+            {round.description && (
+              <span className="line-clamp-1 text-xs text-slate-400 mt-0.5">
+                {round.description}
+              </span>
+            )}
+          </div>
+        ),
+      },
+      {
+        header: "Năm học",
+        className: "w-32 whitespace-nowrap",
+        cell: (round) =>
+          round.acedamicYear || round.academicYear ? (
+            <Badge variant="outline" className="font-medium bg-slate-50 text-slate-700">
+              {round.acedamicYear || round.academicYear}
+            </Badge>
+          ) : (
+            <span className="text-slate-400 text-xs">—</span>
+          ),
+      },
+      {
+        header: "Thời gian",
+        className: "w-52 whitespace-nowrap",
+        cell: (round) => (
+          <div className="flex items-center gap-1.5 text-xs text-slate-600">
+            <CalendarRange className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+            <span>
+              {round.startDate
+                ? format(new Date(round.startDate), "dd/MM/yyyy", { locale: vi })
+                : "?"}
+              {" — "}
+              {round.endDate
+                ? format(new Date(round.endDate), "dd/MM/yyyy", { locale: vi })
+                : "?"}
+            </span>
+          </div>
+        ),
+      },
+      {
+        header: "Giai đoạn",
+        className: "w-32 whitespace-nowrap",
+        cell: (round) => (
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-700">
+            <span className="font-semibold text-[#21409A]">
+              {round.phaseCount ?? 4}
+            </span>{" "}
+            giai đoạn
+          </span>
+        ),
+      },
+      {
+        header: "Tiêu chí",
+        className: "w-36 whitespace-nowrap",
+        cell: (round) => (
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-700">
+            <span className="font-semibold text-purple-700">
+              {round.criteriaCount ?? 3}
+            </span>{" "}
+            tiêu chí (100đ)
+          </span>
+        ),
+      },
+      {
+        header: "Trạng thái",
+        className: "w-36 whitespace-nowrap text-left",
+        cell: (round) => {
+          const cfg =
+            STATUS_CONFIG[round.innovationRoundStatus] ?? { label: "Không xác định", className: "bg-slate-100 text-slate-700 border-slate-300", icon: <AlertCircle className="size-3.5" /> };
+          return (
+            <Badge
+              variant="outline"
+              className={`inline-flex items-center gap-1 border px-2.5 py-0.5 text-xs font-semibold ${cfg.className}`}
+            >
+              {cfg.icon}
+              {cfg.label}
+            </Badge>
+          );
+        },
+      },
+      {
+        header: "Thao tác",
+        className: "w-36 text-right pr-4 whitespace-nowrap",
+        cell: (round) => (
+          <TableActions>
+            <TableViewButton
+              title="Xem tổng quan đợt sáng kiến"
+              onClick={() => onViewDetail(round.id)}
+            />
+            {canManage && <TableTemplateButton
+              title="Cấu hình biểu mẫu cho đợt này"
+              onClick={() => onConfigureTemplates(round.id)}
+            />}
+            {canManage && round.innovationRoundStatus === "DRAFT" && (
+              <Button size="sm" variant="outline" disabled={isActivating || isDeleting}
+                aria-label={`Kích hoạt đợt ${round.name}`} className="text-emerald-800 hover:bg-emerald-50"
+                onClick={() => activateRound(round.id, {
+                  onSuccess: () => toast.success("Đã kích hoạt đợt sáng kiến"),
+                  onError: (err: any) => toast.error(err.response?.data?.message || "Không thể kích hoạt đợt sáng kiến."),
+                })}>
+                {isActivating ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}Kích hoạt
+              </Button>
+            )}
+            {canManage && onEditRound && (
+              <TableEditButton
+                title={
+                  round.innovationRoundStatus === "DRAFT"
+                    ? "Chỉnh sửa thông tin đợt (Bản nháp)"
+                    : "Chỉ đợt sáng kiến ở trạng thái Bản nháp mới được phép chỉnh sửa"
+                }
+                disabled={round.innovationRoundStatus !== "DRAFT"}
+                onClick={() => {
+                  if (round.innovationRoundStatus === "DRAFT") {
+                    onEditRound(round);
+                  } else {
+                    toast.error(
+                      "Đợt sáng kiến đã kích hoạt, không thể chỉnh sửa!"
+                    );
+                  }
+                }}
+              />
+            )}
+            {canManage && <TableDeleteButton
+              title="Xóa đợt sáng kiến"
+              onClick={() => setRoundToDelete(round)}
+            />}
+          </TableActions>
+        ),
+      },
+    ],
+    [onViewDetail, onConfigureTemplates, onEditRound, canManage, activateRound, isActivating, isDeleting]
+  );
+
+  return (
+    <div className="flex-1 min-h-0 flex flex-col space-y-4">
+      {/* ── Standard DataTableCard ── */}
+      <DataTableCard
+        title="Danh sách đợt sáng kiến"
+        icon={CalendarRange}
+        totalCount={totalElements}
+        headerActions={
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => refetch()}
+              disabled={isFetching}
+              className="h-8 text-xs text-slate-600 hover:text-[#21409A] gap-1.5"
+              title="Làm mới dữ liệu"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${
+                  isFetching ? "animate-spin text-[#21409A]" : ""
+                }`}
+              />
+              <span className="hidden sm:inline-block">Làm mới</span>
+            </Button>
+
+            {canManage && <Button
+              size="sm"
+              onClick={onCreateNew}
+              className="h-8 px-3 text-xs bg-[#21409A] hover:bg-[#1b347d] text-white shadow-2xs font-medium gap-1"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Tạo đợt mới
+            </Button>}
+          </div>
+        }
+      >
+        <DataTableToolbar
+          searchPlaceholder="Tìm kiếm theo tên đợt, năm học, mô tả..."
+          searchValue={searchKeyword}
+          onSearch={handleSearch}
+          onReset={handleResetFilters}
+          hasActiveFilters={hasActiveFilters}
+          filters={
             <Select
               value={statusFilter}
               onValueChange={(val) => {
@@ -169,265 +340,47 @@ export function RoundListTab({
                 setPage(0);
               }}
             >
-              <SelectTrigger className="h-8 bg-gray-50/70 border-gray-200 text-xs">
-                <Filter className="mr-1.5 h-3 w-3 text-gray-400" />
+              <SelectTrigger className="w-44 h-9 bg-white text-xs">
                 <SelectValue placeholder="Trạng thái" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ALL">Tất cả trạng thái</SelectItem>
-                <SelectItem value="OPEN">Đang mở</SelectItem>
-                <SelectItem value="DRAFT">Bản nháp</SelectItem>
-                <SelectItem value="ACTIVE">Đang hoạt động</SelectItem>
-                <SelectItem value="COMPLETED">Hoàn thành</SelectItem>
-                <SelectItem value="INACTIVE">Không hoạt động</SelectItem>
+                <SelectItem value="ALL" className="text-xs">
+                  Tất cả trạng thái
+                </SelectItem>
+                <SelectItem value="DRAFT" className="text-xs">
+                  Nháp
+                </SelectItem>
+                <SelectItem value="ACTIVE" className="text-xs">
+                  Đang hoạt động
+                </SelectItem>
+                <SelectItem value="COMPLETE" className="text-xs">
+                  Hoàn thành
+                </SelectItem>
+                <SelectItem value="DISABLED" className="text-xs">
+                  Đã huỷ
+                </SelectItem>
               </SelectContent>
             </Select>
-          </div>
-        </div>
+          }
+        />
 
-        {/* Action Buttons */}
-        <div className="flex items-center gap-2 shrink-0">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            className="h-8 px-2.5 text-xs text-gray-600 hover:text-gray-900 border border-gray-200"
-            title="Làm mới dữ liệu"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin text-[#21409A]" : ""}`} />
-            <span className="hidden sm:inline-block ml-1">Làm mới</span>
-          </Button>
-
-          <Button
-            size="sm"
-            onClick={onCreateNew}
-            className="h-8 px-3 text-xs bg-[#21409A] hover:bg-[#21409A]/90 text-white shadow-2xs font-medium gap-1"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Tạo đợt mới
-          </Button>
-        </div>
-      </div>
-
-      {/* ── Table Card (Scroll Table Viewport with Sticky Header & Pinned Pagination) ── */}
-      <div className="flex-1 min-h-0 flex flex-col rounded-xl border border-gray-200 bg-white shadow-xs overflow-hidden">
-        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-auto">
-          <table className="w-full text-left text-sm text-gray-600">
-            <thead className="sticky top-0 z-10 border-b border-gray-200 bg-gray-50/95 backdrop-blur-xs text-xs font-semibold uppercase tracking-wider text-gray-500 shadow-2xs">
-              <tr>
-                <th scope="col" className="px-4 py-3">Đợt sáng kiến</th>
-                <th scope="col" className="px-3 py-3">Năm học</th>
-                <th scope="col" className="px-3 py-3">Thời gian</th>
-                <th scope="col" className="px-3 py-3">Giai đoạn</th>
-                <th scope="col" className="px-3 py-3">Tiêu chí</th>
-                <th scope="col" className="px-3 py-3">Trạng thái</th>
-                <th scope="col" className="px-4 py-3 text-right">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {isLoading ? (
-                Array.from({ length: 5 }).map((_, i) => (
-                  <tr key={i} className="animate-pulse">
-                    <td colSpan={7} className="px-5 py-6">
-                      <div className="h-4 w-full rounded bg-gray-100" />
-                    </td>
-                  </tr>
-                ))
-              ) : rounds.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-5 py-12 text-center">
-                    <div className="flex flex-col items-center justify-center gap-2">
-                      <CalendarRange className="h-10 w-10 text-gray-300" />
-                      <p className="text-sm font-medium text-gray-500">
-                        Không tìm thấy đợt sáng kiến nào
-                      </p>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={onCreateNew}
-                        className="mt-2 text-xs text-[#21409A]"
-                      >
-                        <Plus className="mr-1.5 h-3.5 w-3.5" />
-                        Tạo đợt sáng kiến đầu tiên
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                rounds.map((round) => {
-                  const cfg =
-                    STATUS_CONFIG[round.innovationRoundStatus] ?? STATUS_CONFIG.INACTIVE;
-
-                  return (
-                    <tr
-                      key={round.id}
-                      className="hover:bg-blue-50/30 transition-colors group"
-                    >
-                      {/* Đợt sáng kiến */}
-                      <td className="px-5 py-4">
-                        <div className="flex flex-col">
-                          <span
-                            onClick={() => onViewDetail(round.id)}
-                            className="font-semibold text-gray-900 group-hover:text-[#21409A] transition-colors cursor-pointer"
-                          >
-                            {round.name}
-                          </span>
-                          {round.description && (
-                            <span className="line-clamp-1 text-xs text-gray-400 mt-0.5">
-                              {round.description}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Năm học */}
-                      <td className="px-4 py-4 whitespace-nowrap">
-                        {round.acedamicYear || round.academicYear ? (
-                          <Badge variant="outline" className="font-medium bg-gray-50">
-                            {round.acedamicYear || round.academicYear}
-                          </Badge>
-                        ) : (
-                          <span className="text-gray-400 text-xs">—</span>
-                        )}
-                      </td>
-
-                      {/* Thời gian */}
-                      <td className="px-4 py-4 whitespace-nowrap">
-                        <div className="flex items-center gap-1.5 text-xs text-gray-700">
-                          <CalendarRange className="h-3.5 w-3.5 text-gray-400" />
-                          <span>
-                            {round.startDate
-                              ? format(new Date(round.startDate), "dd/MM/yyyy", { locale: vi })
-                              : "?"}
-                            {" — "}
-                            {round.endDate
-                              ? format(new Date(round.endDate), "dd/MM/yyyy", { locale: vi })
-                              : "?"}
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* Giai đoạn */}
-                      <td className="px-4 py-4 whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-700">
-                          <span className="font-semibold text-[#21409A]">
-                            {round.phaseCount ?? 4}
-                          </span>{" "}
-                          giai đoạn
-                        </span>
-                      </td>
-
-                      {/* Tiêu chí */}
-                      <td className="px-4 py-4 whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-700">
-                          <span className="font-semibold text-purple-700">
-                            {round.criteriaCount ?? 3}
-                          </span>{" "}
-                          tiêu chí (100đ)
-                        </span>
-                      </td>
-
-                      {/* Trạng thái */}
-                      <td className="px-4 py-4 whitespace-nowrap">
-                        <Badge
-                          variant="outline"
-                          className={`inline-flex items-center gap-1 border px-2.5 py-0.5 text-xs font-semibold ${cfg.className}`}
-                        >
-                          {cfg.icon}
-                          {cfg.label}
-                        </Badge>
-                      </td>
-
-                      {/* Thao tác */}
-                      <td className="px-5 py-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1">
-                          {/* Xem chi tiết */}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => onViewDetail(round.id)}
-                            className="h-8 gap-1 text-xs text-[#21409A] hover:bg-[#21409A]/10 font-medium whitespace-nowrap shrink-0"
-                            title="Xem tổng quan đợt"
-                          >
-                            <Eye className="h-3.5 w-3.5" />
-                            Xem
-                          </Button>
-
-                          {/* Cấu hình biểu mẫu */}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => onConfigureTemplates(round.id)}
-                            className="h-8 gap-1 text-xs text-indigo-700 hover:bg-indigo-50 font-medium whitespace-nowrap shrink-0"
-                            title="Cấu hình biểu mẫu cho đợt này"
-                          >
-                            <FileSpreadsheet className="h-3.5 w-3.5" />
-                            Biểu mẫu
-                          </Button>
-
-                          {/* Chỉnh sửa - Chỉ cho phép khi trạng thái là DRAFT */}
-                          {onEditRound && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              disabled={round.innovationRoundStatus !== "DRAFT"}
-                              onClick={() => {
-                                if (round.innovationRoundStatus === "DRAFT") {
-                                  onEditRound(round);
-                                } else {
-                                  toast.error("Đợt sáng kiến đã kích hoạt/mở, không thể chỉnh sửa!");
-                                }
-                              }}
-                              className={`h-8 w-8 p-0 ${
-                                round.innovationRoundStatus === "DRAFT"
-                                  ? "text-gray-600 hover:text-gray-900"
-                                  : "text-gray-300 cursor-not-allowed hover:bg-transparent"
-                              }`}
-                              title={
-                                round.innovationRoundStatus === "DRAFT"
-                                  ? "Chỉnh sửa thông tin đợt (Bản nháp)"
-                                  : "Chỉ đợt sáng kiến ở trạng thái Bản nháp mới được phép chỉnh sửa"
-                              }
-                            >
-                              <Edit className="h-3.5 w-3.5" />
-                            </Button>
-                          )}
-
-                          {/* Xóa đợt sáng kiến */}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setRoundToDelete(round)}
-                            className="h-8 w-8 p-0 text-red-600 hover:bg-red-50 hover:text-red-700 transition-colors"
-                            title="Xóa đợt sáng kiến"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* ── Pagination Footer (Pinned at bottom of table card) ── */}
-        <div className="shrink-0 border-t border-gray-100 bg-white px-4 py-2.5">
-          <Pagination
-            page={page}
-            pageSize={pageSize}
-            totalElements={totalElements}
-            totalPages={totalPages}
-            onPageChange={setPage}
-            onPageSizeChange={setPageSize}
-            pageSizeOptions={[5, 10, 20, 50]}
-            disabled={isLoading}
-          />
-        </div>
-      </div>
+        <DataTable
+          columns={columns}
+          data={rounds}
+          keyExtractor={(round) => round.id}
+          isLoading={isLoading}
+          emptyMessage="Không tìm thấy đợt sáng kiến nào"
+          pagination={{
+            page,
+            totalPages,
+            totalElements,
+            pageSize,
+            onPageChange: setPage,
+            onPageSizeChange: setPageSize,
+            pageSizeOptions: [5, 10, 20, 50],
+          }}
+        />
+      </DataTableCard>
 
       {/* ── Deletion Confirmation Modal ── */}
       <Dialog
@@ -440,9 +393,9 @@ export function RoundListTab({
               <Trash2 className="h-5 w-5" />
               Xác nhận xóa đợt sáng kiến
             </DialogTitle>
-            <DialogDescription className="text-sm text-gray-600 pt-2">
+            <DialogDescription className="text-sm text-slate-600 pt-2">
               Bạn có chắc chắn muốn xóa đợt sáng kiến{" "}
-              <strong className="text-gray-900">
+              <strong className="text-slate-900">
                 "{roundToDelete?.name}"
               </strong>
               ? Toàn bộ cấu hình quyết định, tiêu chí, giai đoạn và biểu mẫu kèm theo sẽ bị xóa vĩnh viễn khỏi hệ thống.

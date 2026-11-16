@@ -1,10 +1,10 @@
-import { useState, useEffect } from "react";
-import { Navigate, Outlet, useLocation } from "react-router-dom";
-import { Loader2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { Sidebar } from "@/layouts/Sidebar";
 import { Header } from "@/layouts/Header";
+import { Sidebar } from "@/layouts/Sidebar";
 import { cn } from "@/lib/utils";
+import { Loader2 } from "lucide-react";
+import { useEffect,useState } from "react";
+import { Navigate,Outlet,useLocation } from "react-router-dom";
 
 /**
  * DashboardLayout
@@ -18,6 +18,7 @@ export function DashboardLayout() {
   const [isDesktopCollapsed, setIsDesktopCollapsed] = useState(false);
   const location = useLocation();
 
+  const innovationModule = !/^\/(evaluation|unit|party|council\/(appraisal|decision|voting|advanced))/.test(location.pathname) && !["/admin/evaluation-periods","/admin/monthly-ratings"].includes(location.pathname);
   const isVisualEditor = location.pathname.includes("/visual-editor");
 
   // Automatically collapse left desktop sidebar when navigating into visual editor
@@ -32,7 +33,7 @@ export function DashboardLayout() {
       <div className="flex min-h-screen items-center justify-center bg-[#F4F6FB]">
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="h-9 w-9 animate-spin text-[#21409A]" />
-          <p className="text-sm text-gray-400">Đang tải…</p>
+          <p className="text-sm text-slate-400">Đang tải…</p>
         </div>
       </div>
     );
@@ -68,6 +69,7 @@ export function DashboardLayout() {
         {/* Scrollable page content - smooth scroll without native scrollbar jitter */}
         <main className={cn(
           "flex-1 min-h-0",
+          innovationModule && "innovation-module",
           isVisualEditor ? "p-0 overflow-hidden flex flex-col" : "p-4 md:p-6 lg:p-8 overflow-y-auto no-scrollbar scroll-smooth"
         )}>
           <Outlet context={{ isDesktopCollapsed, setIsDesktopCollapsed }} />

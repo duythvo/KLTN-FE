@@ -1,19 +1,19 @@
-import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { Loader2, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card,CardContent,CardHeader,CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
-import { useCreateInnovation } from "../hooks/useInnovationMutations";
-import type { InnovationCreateRequest, InnovationCoInnovationRequest } from "@/services/innovation.types";
-import { toast } from "sonner";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useInnovationRounds } from "@/features/innovationRounds/hooks/useInnovationRounds";
+import { Textarea } from "@/components/ui/textarea";
 import { useInnovationOperationWindow } from "@/features/innovationRounds/hooks/useInnovationOperationWindow";
+import { useInnovationRounds } from "@/features/innovationRounds/hooks/useInnovationRounds";
+import type { InnovationCoInnovationRequest,InnovationCreateRequest } from "@/services/innovation.types";
+import { Loader2,Plus,Trash2 } from "lucide-react";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { toast } from "sonner";
+import { useCreateInnovation } from "../hooks/useInnovationMutations";
 
 interface InnovationFormProps {
   onSuccess?: (id: string) => void;
@@ -80,9 +80,9 @@ export function InnovationForm({ onSuccess, onCancel }: InnovationFormProps) {
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
       {/* Basic info */}
-      <Card className="border-gray-200 shadow-sm">
+      <Card className="border-slate-200 shadow-sm">
         <CardHeader className="pb-4">
-          <CardTitle className="text-base font-semibold text-gray-900">
+          <CardTitle className="text-base font-semibold text-slate-900">
             Thông tin cơ bản
           </CardTitle>
         </CardHeader>
@@ -136,9 +136,9 @@ export function InnovationForm({ onSuccess, onCancel }: InnovationFormProps) {
       </Card>
 
       {/* Co-innovators */}
-      <Card className="border-gray-200 shadow-sm">
+      <Card className="border-slate-200 shadow-sm">
         <CardHeader className="flex flex-row items-center justify-between pb-4">
-          <CardTitle className="text-base font-semibold text-gray-900">
+          <CardTitle className="text-base font-semibold text-slate-900">
             Đồng tác giả ({coInnovators.length})
           </CardTitle>
           <Button
@@ -154,19 +154,19 @@ export function InnovationForm({ onSuccess, onCancel }: InnovationFormProps) {
         </CardHeader>
         <CardContent className="space-y-4">
           {coInnovators.length === 0 && (
-            <p className="text-sm text-gray-400">Chưa có đồng tác giả. Nhấn "Thêm" để thêm.</p>
+            <p className="text-sm text-slate-400">Chưa có đồng tác giả. Nhấn "Thêm" để thêm.</p>
           )}
           {coInnovators.map((co, idx) => (
-            <div key={idx} className="space-y-3 rounded-lg border border-gray-100 p-4">
+            <div key={idx} className="space-y-3 rounded-lg border border-slate-100 p-4">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-gray-700">
+                <span className="text-sm font-medium text-slate-700">
                   Đồng tác giả {idx + 1}
                 </span>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7 text-gray-400 hover:text-red-500"
+                  className="h-7 w-7 text-slate-400 hover:text-red-500"
                   onClick={() => removeCoInnovator(idx)}
                 >
                   <Trash2 className="h-4 w-4" />
@@ -174,7 +174,7 @@ export function InnovationForm({ onSuccess, onCancel }: InnovationFormProps) {
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <Label className="text-xs text-gray-500">Họ tên</Label>
+                  <Label className="text-xs text-slate-500">Họ tên</Label>
                   <Input
                     placeholder="Nguyễn Văn A"
                     value={co.coInnovatorFullName}
@@ -182,7 +182,7 @@ export function InnovationForm({ onSuccess, onCancel }: InnovationFormProps) {
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs text-gray-500">Đơn vị</Label>
+                  <Label className="text-xs text-slate-500">Đơn vị</Label>
                   <Input
                     placeholder="Khoa CNTT"
                     value={co.coInnovatorDepartmentName ?? ""}
@@ -192,7 +192,7 @@ export function InnovationForm({ onSuccess, onCancel }: InnovationFormProps) {
                   />
                 </div>
                 <div className="space-y-1 sm:col-span-2">
-                  <Label className="text-xs text-gray-500">Liên hệ</Label>
+                  <Label className="text-xs text-slate-500">Liên hệ</Label>
                   <Input
                     placeholder="Email hoặc SĐT"
                     value={co.contactInfo ?? ""}

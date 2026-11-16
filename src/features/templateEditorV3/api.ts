@@ -3,12 +3,18 @@ import type { ApiResponse } from "@/services/auth.types";
 
 /** Mirrors KLTN-BE TableClassifier.TableAnalysis. */
 export interface V3TableColumn {
+  rowOffset?: number;
   gridStart: number;
   gridSpan: number;
   label: string;
   key: string;
 }
+export interface V3TableCell {
+  row: number; gridStart: number; gridSpan: number; rowSpan: number; continuation: boolean;
+  originRow: number | null; text: string; label: string; key: string; variableKey: string | null; suggested: boolean; nested: boolean;
+}
 export interface V3TableAnalysis {
+  cells?: V3TableCell[];
   index: number;
   tableKey: string;
   dataTable: boolean;
@@ -17,13 +23,14 @@ export interface V3TableAnalysis {
   gridColumns: number;
   headerRows: number;
   templateRow: number | null;
+  templateRowCount?: number;
   columns: V3TableColumn[];
   scanned: boolean;
   warnings: string[];
 }
 export interface V3ControlView {
   tag: string;
-  kind: "SCALAR" | "OPTION" | "TABLE" | "COLUMN";
+  kind: "SCALAR" | "OPTION" | "TABLE" | "COLUMN" | "REPEAT";
   key: string | null;
   option: string | null;
   tableKey: string | null;
@@ -39,6 +46,7 @@ export interface V3Analysis {
   problems: string[];
 }
 export interface V3ColumnSpec {
+  rowOffset?: number;
   gridStart: number;
   key: string;
   label: string;
@@ -66,10 +74,10 @@ export const v3TemplateApi = {
     return (await apiClient.post<ApiResponse<V3Analysis>>("/api/form-templates/v3/analyze", body)).data.result;
   },
   /** Turns the prototype row of table `index` into a repeating row with one variable per column. */
-  applyTable: async (docx: Blob, index: number, tableKey: string, columns: V3ColumnSpec[]) => {
+  applyTable: async (docx: Blob, index: number, tableKey: string, columns: V3ColumnSpec[], templateRowCount = 1, templateRow?: number) => {
     const body = new FormData();
     body.append("file", asFile(docx));
-    body.append("spec", new Blob([JSON.stringify({ tableKey, columns })], { type: "application/json" }));
+    body.append("spec", new Blob([JSON.stringify({ tableKey, columns, templateRowCount, templateRow })], { type: "application/json" }));
     const res = await apiClient.post<Blob>(`/api/form-templates/v3/tables/${index}/apply`, body, { responseType: "blob" });
     return res.data;
   },

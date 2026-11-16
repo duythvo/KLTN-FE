@@ -1,43 +1,45 @@
-import { useState, useEffect } from "react";
-import {
-  Award,
-  CheckCircle2,
-  XCircle,
-  AlertTriangle,
-  Clock,
-  Sparkles,
-  User,
-  RefreshCw,
-  Plus,
-  Trash2,
-  Download,
-  Flame,
-  Building2,
-} from "lucide-react";
-import { evaluationApi } from "@/features/evaluation/api";
-import type {
-  AdvancedAwardCheckResultDto,
-  ServicePeriodDto,
-  HistoricalAwardDto,
-  ServicePeriodType,
-} from "@/services/evaluation.types";
-import { useAuth } from "@/context/AuthContext";
-import { isAdmin } from "@/lib/roleUtils";
-import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Card,CardContent } from "@/components/ui/card";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
+Dialog,
+DialogContent,
+DialogDescription,
+DialogFooter,
+DialogHeader,
+DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { toast } from "sonner";
+import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow } from "@/components/ui/table";
+import { useAuth } from "@/context/AuthContext";
+import { evaluationApi } from "@/features/evaluation/api";
+import { isAdmin } from "@/lib/roleUtils";
 import { getErrorMessage } from "@/lib/utils";
+import type {
+AdvancedAwardCheckResultDto,
+HistoricalAwardDto,
+ServicePeriodDto,
+ServicePeriodType,
+} from "@/services/evaluation.types";
+import {
+AlertTriangle,
+Award,
+Building2,
+CheckCircle2,
+ClipboardCheck,
+Clock,
+Download,
+Flame,
+Plus,
+RefreshCw,
+Trash2,
+User,
+XCircle,
+} from "lucide-react";
+import { useEffect,useState } from "react";
+import { toast } from "sonner";
 
 export default function AdvancedAwardsPage() {
   const { user } = useAuth();
@@ -180,33 +182,16 @@ export default function AdvancedAwardsPage() {
   return (
     <div className="space-y-6">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-5">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="p-2 bg-indigo-100 text-[#21409A] rounded-lg">
-              <Award className="h-6 w-6" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                Thẩm định Danh hiệu Cấp cao & Thâm niên Kỷ niệm chương (Phase 7)
-              </h1>
-              <p className="text-sm text-slate-500">
-                Tự động kiểm tra chuỗi thành tích 3-5 năm (CV 882) và Thuật toán Interval Union tính thâm niên thực tế
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
+      <PageHeader title={"Thẩm định danh hiệu cấp cao"} breadcrumbs={[{ label: "Thẩm định danh hiệu cấp cao" }]} actions={<><div className="flex items-center gap-2">
           {isCouncilAdmin && (
             <Button
               size="sm"
               onClick={handleSeedData}
               disabled={seeding}
-              className="bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-800 hover:to-indigo-800 text-white gap-1.5 shadow-xs"
+              className="bg-[#21409A] hover:bg-[#1a347d]     text-white gap-1.5 shadow-xs"
             >
-              <Sparkles className={`h-4 w-4 ${seeding ? "animate-spin" : ""}`} />
-              {seeding ? "Đang nạp dữ liệu..." : "⚡ Nạp hồ sơ mẫu (16 năm & 5 năm CSTĐ)"}
+              <ClipboardCheck className={`h-4 w-4 ${seeding ? "animate-spin" : ""}`} />
+              {seeding ? "Đang nạp dữ liệu..." : "Nạp hồ sơ mẫu (16 năm & 5 năm CSTĐ)"}
             </Button>
           )}
           <Button
@@ -219,8 +204,7 @@ export default function AdvancedAwardsPage() {
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             Làm mới
           </Button>
-        </div>
-      </div>
+        </div></>} />
 
       {/* Candidate Selector Bar */}
       <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
@@ -291,7 +275,7 @@ export default function AdvancedAwardsPage() {
           <Clock className="h-4 w-4" />
           Thâm niên & Kỷ niệm chương (Interval Union)
           {seniority && (
-            <Badge className="ml-1 bg-emerald-600 text-white text-[10px] px-1 py-0">
+            <Badge className="ml-1 bg-emerald-600 text-white text-xs px-1 py-0">
               {seniority.roundedYears} năm
             </Badge>
           )}
@@ -580,37 +564,37 @@ export default function AdvancedAwardsPage() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm text-slate-600">
-                <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase font-semibold text-slate-700">
-                  <tr>
-                    <th className="py-3 px-4 w-12 text-center">STT</th>
-                    <th className="py-3 px-4">Năm học</th>
-                    <th className="py-3 px-4">Danh hiệu thi đua</th>
-                    <th className="py-3 px-4">Số quyết định</th>
-                    <th className="py-3 px-4">Cơ quan ban hành</th>
-                    <th className="py-3 px-4">Sáng kiến đính kèm</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
+              <Table className="w-full text-left text-sm text-slate-600">
+                <TableHeader className="bg-slate-50 border-b border-slate-200 text-sm font-semibold text-slate-700">
+                  <TableRow>
+                    <TableHead className="py-3 px-4 w-12 text-center">STT</TableHead>
+                    <TableHead className="py-3 px-4">Năm học</TableHead>
+                    <TableHead className="py-3 px-4">Danh hiệu thi đua</TableHead>
+                    <TableHead className="py-3 px-4">Số quyết định</TableHead>
+                    <TableHead className="py-3 px-4">Cơ quan ban hành</TableHead>
+                    <TableHead className="py-3 px-4">Sáng kiến đính kèm</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody className="divide-y divide-slate-100">
                   {historicalAwards.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="py-8 text-center text-slate-400">
-                        Chưa có dữ liệu lịch sử khen thưởng của cán bộ này. Bấm nút [⚡ Nạp hồ sơ mẫu] để kiểm thử.
-                      </td>
-                    </tr>
+                    <TableRow>
+                      <TableCell colSpan={6} className="py-8 text-center text-slate-400">
+                        Chưa có dữ liệu lịch sử khen thưởng của cán bộ này. Bấm nút [Nạp hồ sơ mẫu] để kiểm thử.
+                      </TableCell>
+                    </TableRow>
                   ) : (
                     historicalAwards.map((a, idx) => (
-                      <tr key={a.id || idx} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="py-3 px-4 text-center font-medium text-slate-500">{idx + 1}</td>
-                        <td className="py-3 px-4 font-bold text-slate-900 font-mono">{a.academicYear}</td>
-                        <td className="py-3 px-4">
+                      <TableRow key={a.id || idx} className="hover:bg-slate-50/70 transition-colors">
+                        <TableCell className="py-3 px-4 text-center font-medium text-slate-500">{idx + 1}</TableCell>
+                        <TableCell className="py-3 px-4 font-bold text-slate-900 font-mono">{a.academicYear}</TableCell>
+                        <TableCell className="py-3 px-4">
                           <Badge className="bg-blue-600 text-white text-xs">
                             {a.awardType}
                           </Badge>
-                        </td>
-                        <td className="py-3 px-4 font-mono text-xs">{a.decisionNumber || "—"}</td>
-                        <td className="py-3 px-4 text-xs text-slate-600">{a.awardedBy || "Trường ĐHCN TP.HCM"}</td>
-                        <td className="py-3 px-4 text-xs">
+                        </TableCell>
+                        <TableCell className="py-3 px-4 font-mono text-sm">{a.decisionNumber || "—"}</TableCell>
+                        <TableCell className="py-3 px-4 text-sm text-slate-600">{a.awardedBy || "Trường ĐHCN TP.HCM"}</TableCell>
+                        <TableCell className="py-3 px-4 text-sm">
                           {a.hasInitiative ? (
                             <div>
                               <span className="font-semibold text-emerald-700">[{a.initiativeLevel || "Cấp Trường"}]</span>{" "}
@@ -619,12 +603,12 @@ export default function AdvancedAwardsPage() {
                           ) : (
                             <span className="text-slate-400">Không có</span>
                           )}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))
                   )}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </div>
         </div>
@@ -843,43 +827,43 @@ export default function AdvancedAwardsPage() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm text-slate-600">
-                <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase font-semibold text-slate-700">
-                  <tr>
-                    <th className="py-3 px-4 w-12 text-center">STT</th>
-                    <th className="py-3 px-4">Cơ quan / Đơn vị</th>
-                    <th className="py-3 px-4">Chức danh / Vị trí</th>
-                    <th className="py-3 px-4">Thời gian bắt đầu</th>
-                    <th className="py-3 px-4">Thời gian kết thúc</th>
-                    <th className="py-3 px-4 text-center">Loại giai đoạn</th>
-                    <th className="py-3 px-4 text-center">Tính thâm niên</th>
-                    {isCouncilAdmin && <th className="py-3 px-4 text-center w-16">Thao tác</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
+              <Table className="w-full text-left text-sm text-slate-600">
+                <TableHeader className="bg-slate-50 border-b border-slate-200 text-sm font-semibold text-slate-700">
+                  <TableRow>
+                    <TableHead className="py-3 px-4 w-12 text-center">STT</TableHead>
+                    <TableHead className="py-3 px-4">Cơ quan / Đơn vị</TableHead>
+                    <TableHead className="py-3 px-4">Chức danh / Vị trí</TableHead>
+                    <TableHead className="py-3 px-4">Thời gian bắt đầu</TableHead>
+                    <TableHead className="py-3 px-4">Thời gian kết thúc</TableHead>
+                    <TableHead className="py-3 px-4 text-center">Loại giai đoạn</TableHead>
+                    <TableHead className="py-3 px-4 text-center">Tính thâm niên</TableHead>
+                    {isCouncilAdmin && <TableHead className="py-3 px-4 text-center w-16">Thao tác</TableHead>}
+                  </TableRow>
+                </TableHeader>
+                <TableBody className="divide-y divide-slate-100">
                   {servicePeriods.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="py-8 text-center text-slate-400">
-                        Chưa có dữ liệu quá trình công tác. Bấm nút [⚡ Nạp hồ sơ mẫu] để kiểm thử.
-                      </td>
-                    </tr>
+                    <TableRow>
+                      <TableCell colSpan={8} className="py-8 text-center text-slate-400">
+                        Chưa có dữ liệu quá trình công tác. Bấm nút [Nạp hồ sơ mẫu] để kiểm thử.
+                      </TableCell>
+                    </TableRow>
                   ) : (
                     servicePeriods.map((p, idx) => {
                       const isDeducted =
                         p.periodType === "UNPAID_LEAVE" || p.periodType === "DISCIPLINARY_SUSPENSION";
                       return (
-                        <tr key={p.id || idx} className="hover:bg-slate-50/70 transition-colors">
-                          <td className="py-3 px-4 text-center font-medium text-slate-500">{idx + 1}</td>
-                          <td className="py-3 px-4 font-semibold text-slate-800">
+                        <TableRow key={p.id || idx} className="hover:bg-slate-50/70 transition-colors">
+                          <TableCell className="py-3 px-4 text-center font-medium text-slate-500">{idx + 1}</TableCell>
+                          <TableCell className="py-3 px-4 font-semibold text-slate-800">
                             <div>{p.organizationName}</div>
                             {p.departmentName && (
                               <div className="text-xs text-slate-400 font-normal">{p.departmentName}</div>
                             )}
-                          </td>
-                          <td className="py-3 px-4 text-xs">{p.positionTitle || "Cán bộ"}</td>
-                          <td className="py-3 px-4 font-mono text-xs">{p.startDate}</td>
-                          <td className="py-3 px-4 font-mono text-xs">{p.endDate || "Nay"}</td>
-                          <td className="py-3 px-4 text-center">
+                          </TableCell>
+                          <TableCell className="py-3 px-4 text-sm">{p.positionTitle || "Cán bộ"}</TableCell>
+                          <TableCell className="py-3 px-4 font-mono text-sm">{p.startDate}</TableCell>
+                          <TableCell className="py-3 px-4 font-mono text-sm">{p.endDate || "Nay"}</TableCell>
+                          <TableCell className="py-3 px-4 text-center">
                             <Badge
                               variant="outline"
                               className={
@@ -890,8 +874,8 @@ export default function AdvancedAwardsPage() {
                             >
                               {p.periodType}
                             </Badge>
-                          </td>
-                          <td className="py-3 px-4 text-center">
+                          </TableCell>
+                          <TableCell className="py-3 px-4 text-center">
                             {isDeducted ? (
                               <span className="text-rose-600 font-semibold text-xs flex items-center justify-center gap-1">
                                 <XCircle className="h-3.5 w-3.5" /> Giảm trừ
@@ -901,9 +885,9 @@ export default function AdvancedAwardsPage() {
                                 <CheckCircle2 className="h-3.5 w-3.5" /> Cộng tích lũy
                               </span>
                             )}
-                          </td>
+                          </TableCell>
                           {isCouncilAdmin && (
-                            <td className="py-3 px-4 text-center">
+                            <TableCell className="py-3 px-4 text-center">
                               {p.id && (
                                 <button
                                   onClick={() => handleDeletePeriod(p.id!)}
@@ -913,14 +897,14 @@ export default function AdvancedAwardsPage() {
                                   <Trash2 className="h-4 w-4" />
                                 </button>
                               )}
-                            </td>
+                            </TableCell>
                           )}
-                        </tr>
+                        </TableRow>
                       );
                     })
                   )}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </div>
         </div>
@@ -929,7 +913,7 @@ export default function AdvancedAwardsPage() {
       {/* TAB 3: COLLECTIVE ADVANCED AWARDS EVALUATION (TẬP THỂ) */}
       {activeTab === "collective" && (
         <div className="space-y-6">
-          <div className="p-4 bg-gradient-to-r from-blue-50/60 to-indigo-50/40 border border-blue-200 rounded-xl flex items-start justify-between gap-4">
+          <div className="p-4 bg-slate-50   border border-blue-200 rounded-xl flex items-start justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
                 <Building2 className="h-5 w-5 text-[#21409A]" />
@@ -951,7 +935,7 @@ export default function AdvancedAwardsPage() {
               <CardContent className="p-5 space-y-4">
                 <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
                   <div>
-                    <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                    <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
                       MẪU 10 - TẬP THỂ
                     </span>
                     <h3 className="font-bold text-slate-800 text-sm mt-1.5 flex items-center gap-1.5">
@@ -999,7 +983,7 @@ export default function AdvancedAwardsPage() {
               <CardContent className="p-5 space-y-4">
                 <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
                   <div>
-                    <span className="text-[10px] font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded border border-red-200">
+                    <span className="text-xs font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded border border-red-200">
                       MẪU 12 - TẬP THỂ
                     </span>
                     <h3 className="font-bold text-slate-800 text-sm mt-1.5 flex items-center gap-1.5">
@@ -1047,11 +1031,11 @@ export default function AdvancedAwardsPage() {
               <CardContent className="p-5 space-y-4">
                 <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
                   <div>
-                    <span className="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200">
+                    <span className="text-xs font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200">
                       CỜ THI ĐUA - BỘ CÔNG THƯƠNG
                     </span>
                     <h3 className="font-bold text-slate-800 text-sm mt-1.5 flex items-center gap-1.5">
-                      <Sparkles className="h-4 w-4 text-purple-600" />
+                      <ClipboardCheck className="h-4 w-4 text-purple-600" />
                       Cờ Thi Đua Của Bộ Công Thương
                     </h3>
                   </div>
@@ -1095,7 +1079,7 @@ export default function AdvancedAwardsPage() {
               <CardContent className="p-5 space-y-4">
                 <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
                   <div>
-                    <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                    <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
                       MẪU 05 - TẬP THỂ
                     </span>
                     <h3 className="font-bold text-slate-800 text-sm mt-1.5 flex items-center gap-1.5">

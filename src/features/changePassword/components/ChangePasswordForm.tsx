@@ -1,10 +1,10 @@
-import { useState } from "react";
-import { Eye, EyeOff, KeyRound, Loader2, CheckCircle2, AlertCircle, Check, X } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useChangePassword } from "@/features/changePassword/hooks/useChangePassword";
+import { cn } from "@/lib/utils";
+import { AlertCircle,Check,CheckCircle2,Eye,EyeOff,KeyRound,Loader2,X } from "lucide-react";
+import { useState } from "react";
 
 function PasswordField({
   id,
@@ -27,8 +27,8 @@ function PasswordField({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id} className="text-sm font-medium text-gray-700 flex items-center gap-1.5">
-        <KeyRound className="h-4 w-4 text-gray-400" />
+      <Label htmlFor={id} className="text-sm font-medium text-slate-700 flex items-center gap-1.5">
+        <KeyRound className="h-4 w-4 text-slate-400" />
         {label}
       </Label>
       <div className="relative">
@@ -45,7 +45,7 @@ function PasswordField({
           type="button"
           aria-label={show ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
           onClick={onToggleShow}
-          className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
         >
           {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
         </button>
@@ -166,23 +166,23 @@ export function ChangePasswordForm() {
 
       {/* Realtime password requirements checklist */}
       {newPassword && (
-        <div className="rounded-lg bg-gray-50 p-3 text-xs space-y-1.5 border border-gray-100">
-          <p className="font-semibold text-gray-700 mb-1">Yêu cầu mật khẩu mới:</p>
+        <div className="rounded-lg bg-slate-50 p-3 text-xs space-y-1.5 border border-slate-100">
+          <p className="font-semibold text-slate-700 mb-1">Yêu cầu mật khẩu mới:</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-            <div className={cn("flex items-center gap-1.5", hasMinLength ? "text-green-600" : "text-gray-500")}>
-              {hasMinLength ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5 text-gray-400" />}
+            <div className={cn("flex items-center gap-1.5", hasMinLength ? "text-green-600" : "text-slate-500")}>
+              {hasMinLength ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5 text-slate-400" />}
               <span>Tối thiểu 8 ký tự</span>
             </div>
-            <div className={cn("flex items-center gap-1.5", hasUpperLower ? "text-green-600" : "text-gray-500")}>
-              {hasUpperLower ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5 text-gray-400" />}
+            <div className={cn("flex items-center gap-1.5", hasUpperLower ? "text-green-600" : "text-slate-500")}>
+              {hasUpperLower ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5 text-slate-400" />}
               <span>Chữ hoa và chữ thường</span>
             </div>
-            <div className={cn("flex items-center gap-1.5", hasNumber ? "text-green-600" : "text-gray-500")}>
-              {hasNumber ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5 text-gray-400" />}
+            <div className={cn("flex items-center gap-1.5", hasNumber ? "text-green-600" : "text-slate-500")}>
+              {hasNumber ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5 text-slate-400" />}
               <span>Ít nhất 1 chữ số</span>
             </div>
-            <div className={cn("flex items-center gap-1.5", hasSpecial ? "text-green-600" : "text-gray-500")}>
-              {hasSpecial ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5 text-gray-400" />}
+            <div className={cn("flex items-center gap-1.5", hasSpecial ? "text-green-600" : "text-slate-500")}>
+              {hasSpecial ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5 text-slate-400" />}
               <span>Ít nhất 1 ký tự đặc biệt (@, #, $...)</span>
             </div>
           </div>

@@ -1,10 +1,17 @@
-import { useState, useEffect } from "react";
-import { Plus, Calendar, Clock, AlertCircle, Lock, Unlock } from "lucide-react";
+import { useState, useEffect, useMemo } from "react";
+import { Plus, Calendar, Clock, RefreshCw } from "lucide-react";
 import { evaluationApi } from "@/features/evaluation/api";
 import type { PeriodResponseDto, PeriodStatus } from "@/services/evaluation.types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { PageHeader } from "@/components/common/PageHeader";
+import {
+  DataTableCard,
+  DataTable,
+  TableActions,
+  TableToggleButton,
+  type ColumnDef,
+} from "@/components/common";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -106,117 +113,118 @@ export default function EvaluationPeriodsPage() {
     }
   };
 
-  return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b pb-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <Calendar className="h-6 w-6 text-[#21409A]" />
-            Quản lý Đợt Đánh giá Thi đua
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Thiết lập đợt đánh giá, các mốc hạn chót nộp hồ sơ cá nhân (Mẫu 01/02) và cấp đơn vị (Mẫu 06/07) theo biểu mẫu IUH.
-          </p>
-        </div>
-        <Button
-          onClick={() => setDialogOpen(true)}
-          className="bg-[#21409A] hover:bg-[#1a347d] text-white flex items-center gap-1.5 shadow-sm"
-        >
-          <Plus className="h-4 w-4" />
-          Tạo đợt đánh giá
-        </Button>
-      </div>
+  const columns: ColumnDef<PeriodResponseDto>[] = useMemo(
+    () => [
+      {
+        header: "Năm học",
+        className: "w-32 font-semibold text-[#21409A]",
+        cell: (p) => p.academicYear,
+      },
+      {
+        header: "Tên đợt đánh giá",
+        className: "min-w-[280px]",
+        cell: (p) => (
+          <div className="flex flex-col gap-0.5">
+            <span className="font-medium text-slate-900 text-xs sm:text-sm">
+              {p.name}
+            </span>
+            <span className="text-xs text-slate-400">
+              Thời gian: {new Date(p.startDate).toLocaleDateString("vi-VN")} –{" "}
+              {new Date(p.endDate).toLocaleDateString("vi-VN")}
+            </span>
+          </div>
+        ),
+      },
+      {
+        header: "Hạn nộp Cá nhân (Mẫu 01/02)",
+        className: "w-52 text-xs text-slate-700",
+        cell: (p) => (
+          <div className="flex items-center gap-1.5">
+            <Clock className="h-4 w-4 text-amber-600 shrink-0" />
+            <span>{new Date(p.personalDeadline).toLocaleString("vi-VN")}</span>
+          </div>
+        ),
+      },
+      {
+        header: "Hạn nộp Đơn vị (Mẫu 06/07)",
+        className: "w-52 text-xs text-slate-700",
+        cell: (p) => (
+          <div className="flex items-center gap-1.5">
+            <Clock className="h-4 w-4 text-red-600 shrink-0" />
+            <span>{new Date(p.unitDeadline).toLocaleString("vi-VN")}</span>
+          </div>
+        ),
+      },
+      {
+        header: "Trạng thái",
+        className: "w-36 text-left",
+        cell: (p) => renderBadge(p.status),
+      },
+      {
+        header: "Thao tác",
+        className: "w-24 text-right pr-4",
+        cell: (p) => (
+          <TableActions>
+            <TableToggleButton
+              isOpen={p.status === "OPEN"}
+              title={p.status === "OPEN" ? "Đóng đợt đánh giá" : "Mở lại đợt đánh giá"}
+              onClick={() => handleToggleStatus(p)}
+            />
+          </TableActions>
+        ),
+      },
+    ],
+    []
+  );
 
-      {/* List Card */}
-      <Card className="border border-slate-200 shadow-xs">
-        <CardHeader className="bg-slate-50/60 border-b border-slate-100">
-          <CardTitle className="text-base text-slate-800 font-semibold">Danh sách đợt đánh giá</CardTitle>
-          <CardDescription>Các đợt xét thi đua khen thưởng toàn trường</CardDescription>
-        </CardHeader>
-        <CardContent className="p-0">
-          {loading ? (
-            <div className="py-12 text-center text-slate-500">Đang tải danh sách...</div>
-          ) : periods.length === 0 ? (
-            <div className="py-12 text-center">
-              <AlertCircle className="h-8 w-8 text-slate-400 mx-auto mb-2" />
-              <p className="text-sm text-slate-600 font-medium">Chưa có đợt đánh giá nào được tạo</p>
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-3 text-[#21409A] border-[#21409A]/30"
-                onClick={() => setDialogOpen(true)}
-              >
-                Tạo đợt đầu tiên ngay
-              </Button>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-slate-100/70 text-slate-700 font-semibold border-b border-slate-200">
-                  <tr>
-                    <th className="py-3 px-4">Năm học</th>
-                    <th className="py-3 px-4">Tên đợt đánh giá</th>
-                    <th className="py-3 px-4">Hạn nộp Cá nhân (Mẫu 01/02)</th>
-                    <th className="py-3 px-4">Hạn nộp Đơn vị (Mẫu 06/07)</th>
-                    <th className="py-3 px-4">Trạng thái</th>
-                    <th className="py-3 px-4 text-right">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-800">
-                  {periods.map((p) => (
-                    <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3 px-4 font-semibold text-[#21409A]">{p.academicYear}</td>
-                      <td className="py-3 px-4">
-                        <div className="font-medium text-slate-900">{p.name}</div>
-                        <div className="text-xs text-slate-500">
-                          Thời gian: {new Date(p.startDate).toLocaleDateString("vi-VN")} -{" "}
-                          {new Date(p.endDate).toLocaleDateString("vi-VN")}
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-1.5 text-slate-700">
-                          <Clock className="h-4 w-4 text-amber-600 shrink-0" />
-                          <span>{new Date(p.personalDeadline).toLocaleString("vi-VN")}</span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-1.5 text-slate-700">
-                          <Clock className="h-4 w-4 text-red-600 shrink-0" />
-                          <span>{new Date(p.unitDeadline).toLocaleString("vi-VN")}</span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">{renderBadge(p.status)}</td>
-                      <td className="py-3 px-4 text-right">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleToggleStatus(p)}
-                          className={
-                            p.status === "OPEN"
-                              ? "text-slate-600 hover:text-red-700 hover:border-red-300"
-                              : "text-emerald-700 hover:text-emerald-800 hover:border-emerald-300"
-                          }
-                        >
-                          {p.status === "OPEN" ? (
-                            <>
-                              <Lock className="h-3.5 w-3.5 mr-1" /> Đóng đợt
-                            </>
-                          ) : (
-                            <>
-                              <Unlock className="h-3.5 w-3.5 mr-1" /> Mở lại
-                            </>
-                          )}
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+  return (
+    <div className="mx-auto max-w-7xl space-y-6 pb-16">
+      {/* ── Page Header ── */}
+      <PageHeader
+        breadcrumbs={[
+          { label: "Quản trị Hệ thống" },
+          { label: "Quản lý Đợt đánh giá" },
+        ]}
+        title="Quản lý Đợt đánh giá"
+        actions={
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={loadPeriods}
+              disabled={loading}
+              className="h-8 text-xs text-slate-600 hover:text-[#21409A] gap-1.5"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin text-[#21409A]" : ""}`} />
+              Làm mới
+            </Button>
+            <Button
+              onClick={() => setDialogOpen(true)}
+              className="bg-[#21409A] hover:bg-[#1b347d] text-white flex items-center gap-1.5 shadow-2xs h-8 text-xs"
+            >
+              <Plus className="h-4 w-4" />
+              Tạo đợt đánh giá
+            </Button>
+          </div>
+        }
+      />
+
+      {/* ── DataTable Card ── */}
+      <DataTableCard
+        title="Danh sách đợt đánh giá"
+        icon={Calendar}
+        totalCount={periods.length}
+      >
+        <DataTable
+          columns={columns}
+          data={periods}
+          keyExtractor={(p) => p.id}
+          isLoading={loading}
+          emptyMessage="Chưa có đợt đánh giá nào được tạo"
+          emptyDescription="Bấm nút 'Tạo đợt đánh giá' ở phía trên để thiết lập đợt mới."
+          emptyIcon={Calendar}
+        />
+      </DataTableCard>
 
       {/* Modal Dialog Tạo đợt mới */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

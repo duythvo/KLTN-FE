@@ -1,18 +1,18 @@
-import {
-  Calendar,
-  CheckCircle2,
-  Clock,
-  FileText,
-  Users,
-  Award,
-  AlertCircle,
-  ArrowRight,
-  ShieldCheck,
-} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Card,CardContent } from "@/components/ui/card";
 import type { PeriodResponseDto } from "@/services/evaluation.types";
+import {
+AlertCircle,
+ArrowRight,
+Award,
+Calendar,
+CheckCircle2,
+Clock,
+FileText,
+ShieldCheck,
+Users,
+} from "lucide-react";
 
 export interface EvaluationWorkflowTrackerProps {
   period?: PeriodResponseDto | null;
@@ -108,7 +108,7 @@ export default function EvaluationWorkflowTracker({
   };
 
   return (
-    <Card className="border border-blue-100 bg-linear-to-r from-blue-50/50 via-white to-indigo-50/40 shadow-xs mb-6 overflow-hidden">
+    <Card className="border border-blue-100 bg-slate-50    shadow-xs mb-6 overflow-hidden">
       <CardContent className="p-4 sm:p-5 space-y-4">
         {/* Header timeline */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-3">

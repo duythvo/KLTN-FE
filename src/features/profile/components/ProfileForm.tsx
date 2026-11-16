@@ -1,18 +1,18 @@
-import { useState, useEffect } from "react";
-import { User, Mail, Phone, IdCard, Save, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card,CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { useProfile } from "@/features/profile/hooks/useProfile";
 import { useUpdateProfile } from "@/features/profile/hooks/useUpdateProfile";
+import { AlertCircle,CheckCircle2,IdCard,Loader2,Mail,Phone,Save,User } from "lucide-react";
+import { useEffect,useState } from "react";
 
 function FieldRow({ id, label, icon, children }: { id: string; label: string; icon: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id} className="flex items-center gap-1.5 text-sm font-medium text-gray-700">
-        <span className="text-gray-400">{icon}</span>
+      <Label htmlFor={id} className="flex items-center gap-1.5 text-sm font-medium text-slate-700">
+        <span className="text-slate-400">{icon}</span>
         {label}
       </Label>
       {children}
@@ -38,7 +38,7 @@ export function ProfileForm() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-3 py-8 text-sm text-gray-400">
+      <div className="flex items-center gap-3 py-8 text-sm text-slate-400">
         <Loader2 className="h-4 w-4 animate-spin" />
         Đang tải thông tin…
       </div>
@@ -68,7 +68,7 @@ export function ProfileForm() {
       )}
 
       <FieldRow id="personalId" label="Mã số cá nhân" icon={<IdCard className="h-4 w-4" />}>
-        <Input id="personalId" readOnly value={profile?.personalId ?? ""} className="cursor-not-allowed bg-gray-100 text-gray-500" />
+        <Input id="personalId" readOnly value={profile?.personalId ?? ""} className="cursor-not-allowed bg-slate-100 text-slate-500" />
       </FieldRow>
 
       <FieldRow id="fullName" label="Họ và tên" icon={<User className="h-4 w-4" />}>
@@ -87,7 +87,7 @@ export function ProfileForm() {
       </FieldRow>
 
       {(profile?.roles?.length ?? 0) > 0 && (
-        <Card className="border-gray-100 bg-gray-50">
+        <Card className="border-slate-100 bg-slate-50">
           <CardContent className="flex flex-wrap gap-2 pt-4">
             {profile!.roles.map((role) => (
               <Badge key={role.name} className="bg-[#21409A]/10 text-[#21409A] hover:bg-[#21409A]/15">

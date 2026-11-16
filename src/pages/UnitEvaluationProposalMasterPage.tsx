@@ -1,57 +1,58 @@
-import { useState, useEffect, useRef } from "react";
-import { useSearchParams, useNavigate } from "react-router-dom";
-import {
-  Building2,
-  Award,
-  FileText,
-  FileCheck,
-  Save,
-  Send,
-  AlertTriangle,
-  Users,
-  CheckCircle2,
-  AlertCircle,
-  UploadCloud,
-  X,
-  Link2,
-  CheckSquare,
-  ArrowRight,
-  Download,
-  Sparkles,
-  Plus,
-  Trash2,
-  History,
-  ChevronDown,
-  ChevronUp,
-  FileSpreadsheet,
-  Layers,
-  Printer,
-} from "lucide-react";
-import { exportDocxWithData } from "@/lib/docxExportHelper";
-import { exportMau04BangTongHopExcel, exportMau03TongHopKhenThuongExcel } from "@/lib/excelExportHelper";
-import { evaluationApi } from "@/features/evaluation/api";
-import { departmentApi } from "@/features/departments/api";
-import { userApi } from "@/features/users/api";
-import type {
-  PeriodResponseDto,
-  UnitEvaluationResponseDto,
-  UnitEvaluationRequestDto,
-  EmulationDossierResponseDto,
-  EmulationDossierRequestDto,
-  EmulationNominationDto,
-  UnitPrecheckSummaryDto,
-  AnnualEvaluationRating,
-  PersonalEvaluationResponseDto,
-} from "@/services/evaluation.types";
-import type { DepartmentResponse } from "@/services/department.types";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { Card,CardContent,CardHeader,CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from "@/components/ui/select";
+import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow } from "@/components/ui/table";
+import { Tabs,TabsContent,TabsList,TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { departmentApi } from "@/features/departments/api";
+import { evaluationApi } from "@/features/evaluation/api";
+import { userApi } from "@/features/users/api";
+import { exportDocxWithData } from "@/lib/docxExportHelper";
+import { exportMau03TongHopKhenThuongExcel,exportMau04BangTongHopExcel } from "@/lib/excelExportHelper";
+import type { DepartmentResponse } from "@/services/department.types";
+import type {
+AnnualEvaluationRating,
+EmulationDossierRequestDto,
+EmulationDossierResponseDto,
+EmulationNominationDto,
+PeriodResponseDto,
+PersonalEvaluationResponseDto,
+UnitEvaluationRequestDto,
+UnitEvaluationResponseDto,
+UnitPrecheckSummaryDto,
+} from "@/services/evaluation.types";
+import {
+AlertCircle,
+AlertTriangle,
+ArrowRight,
+Award,
+Building2,
+CheckCircle2,
+CheckSquare,
+ChevronDown,
+ChevronUp,
+ClipboardCheck,
+Download,
+FileSpreadsheet,
+FileText,
+History,
+Layers,
+Link2,
+Plus,
+Printer,
+Save,
+Send,
+Trash2,
+UploadCloud,
+Users,
+X
+} from "lucide-react";
+import { useEffect,useRef,useState } from "react";
+import { useNavigate,useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
 // Reusable Attachment Uploader Component
@@ -176,7 +177,7 @@ function AttachmentUploader({
           <span className="text-xs font-medium text-slate-700 block">
             Bấm vào đây để chọn file scan từ máy tính
           </span>
-          <span className="text-[10px] text-slate-400 mt-0.5 block">
+          <span className="text-xs text-slate-400 mt-0.5 block">
             Chấp nhận định dạng: .pdf, .jpg, .png (tối đa 20MB)
           </span>
         </div>
@@ -1105,31 +1106,16 @@ export default function UnitEvaluationProposalMasterPage() {
   const isReadOnly = dossier?.status === "SUBMITTED" || dossier?.status === "COUNCIL_APPROVED";
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto p-4 md:p-6">
+    <div className="mx-auto max-w-7xl space-y-6 pb-16">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <Building2 className="h-7 w-7 text-primary" />
-            <h1 className="text-2xl font-bold tracking-tight">
-              Đánh Giá & Bình Xét Thi Đua Cấp Đơn Vị (Giai Đoạn 3)
-            </h1>
-          </div>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Quy trình chuẩn: (1) Đánh giá & Bình xét cá nhân → (2) Đánh giá & Thi đua tập thể → (3) Lập Tờ trình & Nộp cấp Trường
-          </p>
-          <div className="text-xs text-muted-foreground mt-1 flex items-center gap-2">
+      <PageHeader title={"Đánh giá và bình xét thi đua đơn vị"} breadcrumbs={[{ label: "Đánh giá và bình xét thi đua đơn vị" }]} badge={<div className="text-xs text-muted-foreground mt-1 flex items-center gap-2">
             <span>Mã đơn vị: <strong>{currentDept?.departmentCode || selectedDeptId}</strong></span>
             <span>•</span>
             <span>Trạng thái:</span>
             <Badge variant="outline" className="text-[11px] font-semibold text-blue-700 bg-blue-50 border-blue-200">
               {dossier?.status || unitEval?.status || "Bản nháp (DRAFT)"}
             </Badge>
-          </div>
-        </div>
-
-        {/* Selectors */}
-        <div className="flex flex-wrap items-center gap-3">
+          </div>} actions={<><div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             <Label className="text-sm font-medium">Đơn vị:</Label>
             <Select value={selectedDeptId} onValueChange={setSelectedDeptId}>
@@ -1161,18 +1147,17 @@ export default function UnitEvaluationProposalMasterPage() {
               </SelectContent>
             </Select>
           </div>
-        </div>
-      </div>
+        </div></>} />
 
       {/* Lộ trình Giai đoạn Banner & Chuyển trang Hub */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-xl border border-blue-200 bg-linear-to-r from-blue-50/90 via-indigo-50/60 to-purple-50/40 shadow-2xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-xl border border-blue-200 bg-slate-50    shadow-2xs">
         <div className="flex items-center gap-3">
           <span className="p-2 bg-[#21409A] text-white rounded-lg shadow-2xs">
             <Layers className="h-4 w-4" />
           </span>
           <div>
             <div className="flex items-center gap-2">
-              <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white text-[10px] px-1.5 py-0 font-bold">
+              <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white text-xs px-1.5 py-0 font-bold">
                 Giai đoạn 3
               </Badge>
               <span className="text-xs font-bold text-slate-900">
@@ -1220,7 +1205,7 @@ export default function UnitEvaluationProposalMasterPage() {
         <TabsContent value="individual" className="space-y-6 pt-4">
           {/* Card Quota 15% CSTĐCS & Thống kê cá nhân */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <Card className="bg-gradient-to-br from-blue-50 to-indigo-50/40 border-blue-200">
+            <Card className="bg-slate-50   border-blue-200">
               <CardContent className="pt-5 space-y-1">
                 <span className="text-xs font-semibold text-blue-900 block">Tổng Số VC & NLĐ Đơn Vị</span>
                 <div className="text-2xl font-extrabold text-blue-700">
@@ -1230,7 +1215,7 @@ export default function UnitEvaluationProposalMasterPage() {
               </CardContent>
             </Card>
 
-            <Card className="bg-gradient-to-br from-emerald-50 to-green-50/40 border-emerald-200">
+            <Card className="bg-emerald-50   border-emerald-200">
               <CardContent className="pt-5 space-y-1">
                 <span className="text-xs font-semibold text-emerald-900 block">Cá Nhân Đạt Lao Động Tiên Tiến</span>
                 <div className="text-2xl font-extrabold text-emerald-700">{totalEligibleLdtt} cá nhân</div>
@@ -1238,7 +1223,7 @@ export default function UnitEvaluationProposalMasterPage() {
               </CardContent>
             </Card>
 
-            <Card className="bg-gradient-to-br from-amber-50 to-orange-50/40 border-amber-200">
+            <Card className="bg-amber-50   border-amber-200">
               <CardContent className="pt-5 space-y-1">
                 <span className="text-xs font-semibold text-amber-900 block">Chỉ Tiêu Trần 15% CSTĐCS</span>
                 <div className="text-2xl font-extrabold text-amber-700">{cstdcsQuota} chỉ tiêu</div>
@@ -1256,7 +1241,7 @@ export default function UnitEvaluationProposalMasterPage() {
                 </div>
                 <Badge
                   variant={isCeilingExceeded ? "destructive" : "default"}
-                  className="text-[10px] py-0 px-1.5"
+                  className="text-xs py-0 px-1.5"
                 >
                   {isCeilingExceeded ? "VƯỢT TRẦN / < 7 LĐTT" : "TRONG GIỚI HẠN TRẦN"}
                 </Badge>
@@ -1283,12 +1268,10 @@ export default function UnitEvaluationProposalMasterPage() {
             <CardHeader className="pb-3 border-b flex flex-col md:flex-row md:items-center md:justify-between gap-3">
               <div>
                 <CardTitle className="text-base flex items-center gap-2">
-                  <FileCheck className="h-5 w-5 text-primary" />
+                  
                   Danh Sách Đánh Giá & Bình Xét Thi Đua Cá Nhân Viên Chức (Mẫu 04 & Phiếu Biểu Quyết Kín)
                 </CardTitle>
-                <CardDescription>
-                  Ghi nhận mức tự nhận, xếp loại của đơn vị, danh hiệu đề xuất (LĐTT / CSTĐCS) và kết quả bỏ phiếu biểu quyết kín tại phòng họp
-                </CardDescription>
+                
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button
@@ -1336,27 +1319,27 @@ export default function UnitEvaluationProposalMasterPage() {
             </CardHeader>
             <CardContent className="pt-4">
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b text-left text-xs font-semibold text-muted-foreground bg-muted/40">
-                      <th className="py-2.5 px-3 w-12 text-center">STT</th>
-                      <th className="py-2.5 px-3">Cán bộ / Viên chức</th>
-                      <th className="py-2.5 px-3">Mức tự nhận</th>
-                      <th className="py-2.5 px-3">Đề xuất Danh hiệu</th>
-                      <th className="py-2.5 px-3 text-center">Biểu quyết kín (Đồng ý / Tổng)</th>
-                      <th className="py-2.5 px-3 text-center">Tỷ lệ</th>
-                      <th className="py-2.5 px-3 text-center">Đề nghị</th>
-                      <th className="py-2.5 px-3 text-center">Báo cáo CSTĐCS</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y text-xs">
+                <Table className="w-full text-sm">
+                  <TableHeader>
+                    <TableRow className="border-b text-left text-xs font-semibold text-muted-foreground bg-muted/40">
+                      <TableHead className="py-2.5 px-3 w-12 text-center">STT</TableHead>
+                      <TableHead className="py-2.5 px-3">Cán bộ / Viên chức</TableHead>
+                      <TableHead className="py-2.5 px-3">Mức tự nhận</TableHead>
+                      <TableHead className="py-2.5 px-3">Đề xuất Danh hiệu</TableHead>
+                      <TableHead className="py-2.5 px-3 text-center">Biểu quyết kín (Đồng ý / Tổng)</TableHead>
+                      <TableHead className="py-2.5 px-3 text-center">Tỷ lệ</TableHead>
+                      <TableHead className="py-2.5 px-3 text-center">Đề nghị</TableHead>
+                      <TableHead className="py-2.5 px-3 text-center">Báo cáo CSTĐCS</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody className="divide-y text-xs">
                     {nominations.length === 0 ? (
-                      <tr>
-                        <td colSpan={8} className="py-8 text-center text-muted-foreground">
+                      <TableRow>
+                        <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
                           <Users className="h-8 w-8 mx-auto mb-2 text-slate-300" />
                           Chưa có dữ liệu đánh giá cá nhân nào được nộp cho đợt này.
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ) : (
                       nominations.map((nom, idx) => {
                         const isCstd =
@@ -1365,17 +1348,17 @@ export default function UnitEvaluationProposalMasterPage() {
                         const isLdtt = nom.awardTitle?.toUpperCase().includes("LDTT");
 
                         return (
-                          <tr key={idx} className="hover:bg-muted/30">
-                            <td className="py-2.5 px-3 text-center text-muted-foreground font-medium">
+                          <TableRow key={idx} className="hover:bg-muted/30">
+                            <TableCell className="py-2.5 px-3 text-center text-muted-foreground font-medium">
                               {idx + 1}
-                            </td>
-                            <td className="py-2.5 px-3 font-semibold text-slate-900">
+                            </TableCell>
+                            <TableCell className="py-2.5 px-3 font-semibold text-slate-900">
                               {nom.userFullName}
                               <div className="text-[11px] font-normal text-muted-foreground">
                                 {nom.personalId || "VC"}
                               </div>
-                            </td>
-                            <td className="py-2.5 px-3">
+                            </TableCell>
+                            <TableCell className="py-2.5 px-3">
                               <Badge
                                 variant="outline"
                                 className="text-[11px] font-medium bg-slate-50 border-slate-200"
@@ -1386,8 +1369,8 @@ export default function UnitEvaluationProposalMasterPage() {
                                   ? "Hoàn thành tốt"
                                   : nom.note || "Hoàn thành tốt"}
                               </Badge>
-                            </td>
-                            <td className="py-2.5 px-3">
+                            </TableCell>
+                            <TableCell className="py-2.5 px-3">
                               <div className="flex items-center gap-1.5">
                                 <Select
                                   value={
@@ -1410,8 +1393,8 @@ export default function UnitEvaluationProposalMasterPage() {
                                   </SelectContent>
                                 </Select>
                               </div>
-                            </td>
-                            <td className="py-2.5 px-3 text-center">
+                            </TableCell>
+                            <TableCell className="py-2.5 px-3 text-center">
                               <div className="flex items-center justify-center gap-1">
                                 <Input
                                   type="number"
@@ -1443,20 +1426,20 @@ export default function UnitEvaluationProposalMasterPage() {
                                   disabled={isReadOnly}
                                 />
                               </div>
-                            </td>
-                            <td className="py-2.5 px-3 text-center font-bold text-slate-800">
+                            </TableCell>
+                            <TableCell className="py-2.5 px-3 text-center font-bold text-slate-800">
                               {nom.votePercentage ?? 100}%
-                            </td>
-                            <td className="py-2.5 px-3 text-center">
+                            </TableCell>
+                            <TableCell className="py-2.5 px-3 text-center">
                               <input
                                 type="checkbox"
                                 checked={nom.isRecommended}
                                 onChange={() => handleToggleNomination(idx)}
                                 disabled={isReadOnly}
-                                className="h-4 w-4 rounded border-gray-300 text-primary cursor-pointer"
+                                className="h-4 w-4 rounded border-slate-300 text-primary cursor-pointer"
                               />
-                            </td>
-                            <td className="py-2.5 px-3 text-center">
+                            </TableCell>
+                            <TableCell className="py-2.5 px-3 text-center">
                               {isCstd && nom.isRecommended ? (
                                 <Button
                                   size="sm"
@@ -1471,13 +1454,13 @@ export default function UnitEvaluationProposalMasterPage() {
                               ) : (
                                 <span className="text-slate-300">—</span>
                               )}
-                            </td>
-                          </tr>
+                            </TableCell>
+                          </TableRow>
                         );
                       })
                     )}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             </CardContent>
           </Card>
@@ -1504,7 +1487,7 @@ export default function UnitEvaluationProposalMasterPage() {
         <TabsContent value="collective" className="space-y-6 pt-4">
           {/* Card Khống chế kỷ luật & Điểm tổng hợp */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Card className="bg-gradient-to-br from-blue-50 to-indigo-50/40 border-blue-200">
+            <Card className="bg-slate-50   border-blue-200">
               <CardContent className="pt-5 space-y-1">
                 <span className="text-xs font-semibold text-blue-900 block">Tổng Điểm Tự Đánh Giá (Mẫu 07)</span>
                 <div className="text-3xl font-extrabold text-blue-700">{totalScore100} / 100 điểm</div>
@@ -1514,7 +1497,7 @@ export default function UnitEvaluationProposalMasterPage() {
               </CardContent>
             </Card>
 
-            <Card className="bg-gradient-to-br from-amber-50 to-orange-50/40 border-amber-200">
+            <Card className="bg-amber-50   border-amber-200">
               <CardContent className="pt-5 space-y-1">
                 <span className="text-xs font-semibold text-amber-900 block">Đề Xuất Mức Xếp Loại Đơn Vị</span>
                 <div className="text-lg font-bold text-amber-800">
@@ -1559,12 +1542,10 @@ export default function UnitEvaluationProposalMasterPage() {
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <div>
                   <CardTitle className="text-base flex items-center gap-2">
-                    <CheckSquare className="h-5 w-5 text-primary" />
+                    
                     Phiếu Tự Đánh Giá, Xếp Loại Chất Lượng Đơn Vị (Mẫu số 07)
                   </CardTitle>
-                  <CardDescription>
-                    Bộ tiêu chí chấm điểm chuẩn theo Quyết định 3122/QĐ-ĐHCN của Hiệu trưởng
-                  </CardDescription>
+                  
                 </div>
                 <div className="flex items-center gap-2 self-start sm:self-auto">
                   <Button
@@ -1817,12 +1798,10 @@ export default function UnitEvaluationProposalMasterPage() {
             <CardHeader className="pb-3 border-b flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div>
                 <CardTitle className="text-base flex items-center gap-2">
-                  <FileText className="h-5 w-5 text-primary" />
+                  
                   Báo Cáo Kết Quả Công Tác Của Đơn Vị (Mẫu số 06)
                 </CardTitle>
-                <CardDescription>
-                  Báo cáo chính thức tổng kết công tác năm học theo biểu mẫu ban hành của Nhà trường
-                </CardDescription>
+                
               </div>
               <Button
                 size="sm"
@@ -1988,12 +1967,10 @@ export default function UnitEvaluationProposalMasterPage() {
             <CardHeader className="pb-3 border-b flex flex-col md:flex-row md:items-center md:justify-between gap-3">
               <div>
                 <CardTitle className="text-base flex items-center gap-2">
-                  <Users className="h-5 w-5 text-primary" />
+                  
                   Thông Tin Cuộc Họp Toàn Thể Đơn Vị (Biên Bản Mẫu Số 08)
                 </CardTitle>
-                <CardDescription>
-                  Thông tin phiên họp trực tiếp đánh giá xếp loại đơn vị, thành phần tham dự và kết quả biểu quyết
-                </CardDescription>
+                
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button
@@ -2118,12 +2095,10 @@ export default function UnitEvaluationProposalMasterPage() {
             <CardHeader className="pb-3 border-b flex flex-col md:flex-row md:items-center md:justify-between gap-3">
               <div>
                 <CardTitle className="text-base flex items-center gap-2">
-                  <Award className="h-5 w-5 text-primary" />
+                  
                   Đề Xuất Danh Hiệu Thi Đua Cho Tập Thể Đơn Vị (Khoa / Ban / Phòng)
                 </CardTitle>
-                <CardDescription>
-                  Bình xét danh hiệu thường niên cấp Trường hoặc cấp cao trình Bộ Công Thương, Thủ tướng Chính phủ
-                </CardDescription>
+                
               </div>
               {unitTitleProposed !== "NONE" && (
                 <Button
@@ -2248,12 +2223,10 @@ export default function UnitEvaluationProposalMasterPage() {
               <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b">
                 <div>
                   <CardTitle className="text-base flex items-center gap-2 text-indigo-950">
-                    <History className="h-5 w-5 text-indigo-600" />
+                    
                     Báo Cáo Thành Tích Tập Thể ({unitTitleProposed === "TITLE_LDXS_TT" ? "Mẫu 05 - LĐXS" : "Mẫu 04 - LĐTT"}) & Lịch Sử Thi Đua
                   </CardTitle>
-                  <CardDescription>
-                    Nội dung báo cáo thành tích tập thể và chuỗi dữ liệu lịch sử thi đua khen thưởng của đơn vị qua các năm học.
-                  </CardDescription>
+                  
                 </div>
                 <div className="flex items-center gap-2">
                   <Button
@@ -2262,7 +2235,7 @@ export default function UnitEvaluationProposalMasterPage() {
                     onClick={handleExportCollectiveReportWithData}
                     className="h-8 text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200 shadow-xs font-semibold"
                   >
-                    <Sparkles className="h-3.5 w-3.5 mr-1" />
+                    <ClipboardCheck className="h-3.5 w-3.5 mr-1" />
                     Xuất Báo Cáo Điền Sẵn (Word)
                   </Button>
                   <Button
@@ -2430,19 +2403,19 @@ export default function UnitEvaluationProposalMasterPage() {
                         )}
                       </div>
                       <div className="border rounded-md overflow-hidden bg-white">
-                        <table className="w-full text-xs">
-                          <thead className="bg-slate-100 text-slate-700 font-semibold border-b">
-                            <tr>
-                              <th className="py-2 px-3 text-center w-28">Năm học</th>
-                              <th className="py-2 px-3 text-left w-48">Danh hiệu thi đua</th>
-                              <th className="py-2 px-3 text-left">Số, ngày QĐ công nhận; cơ quan ban hành</th>
-                              {!isReadOnly && <th className="py-2 px-2 text-center w-12">Xóa</th>}
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y">
+                        <Table className="w-full text-sm">
+                          <TableHeader className="bg-slate-100 text-slate-700 font-semibold border-b">
+                            <TableRow>
+                              <TableHead className="py-2 px-3 text-center w-28">Năm học</TableHead>
+                              <TableHead className="py-2 px-3 text-left w-48">Danh hiệu thi đua</TableHead>
+                              <TableHead className="py-2 px-3 text-left">Số, ngày QĐ công nhận; cơ quan ban hành</TableHead>
+                              {!isReadOnly && <TableHead className="py-2 px-2 text-center w-12">Xóa</TableHead>}
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody className="divide-y">
                             {collectiveReport.emulationHistory.map((item, idx) => (
-                              <tr key={idx} className="hover:bg-slate-50">
-                                <td className="p-1.5 text-center">
+                              <TableRow key={idx} className="hover:bg-slate-50">
+                                <TableCell className="p-1.5 text-center">
                                   <Input
                                     className="h-7 text-xs text-center bg-white"
                                     value={item.year}
@@ -2453,8 +2426,8 @@ export default function UnitEvaluationProposalMasterPage() {
                                     }}
                                     disabled={isReadOnly}
                                   />
-                                </td>
-                                <td className="p-1.5">
+                                </TableCell>
+                                <TableCell className="p-1.5">
                                   <Input
                                     className="h-7 text-xs bg-white font-medium"
                                     value={item.title}
@@ -2465,8 +2438,8 @@ export default function UnitEvaluationProposalMasterPage() {
                                     }}
                                     disabled={isReadOnly}
                                   />
-                                </td>
-                                <td className="p-1.5">
+                                </TableCell>
+                                <TableCell className="p-1.5">
                                   <Input
                                     className="h-7 text-xs bg-white"
                                     value={item.decisionInfo}
@@ -2477,9 +2450,9 @@ export default function UnitEvaluationProposalMasterPage() {
                                     }}
                                     disabled={isReadOnly}
                                   />
-                                </td>
+                                </TableCell>
                                 {!isReadOnly && (
-                                  <td className="p-1.5 text-center">
+                                  <TableCell className="p-1.5 text-center">
                                     <Button
                                       size="sm"
                                       variant="ghost"
@@ -2491,12 +2464,12 @@ export default function UnitEvaluationProposalMasterPage() {
                                     >
                                       <Trash2 className="h-3.5 w-3.5" />
                                     </Button>
-                                  </td>
+                                  </TableCell>
                                 )}
-                              </tr>
+                              </TableRow>
                             ))}
-                          </tbody>
-                        </table>
+                          </TableBody>
+                        </Table>
                       </div>
                     </div>
 
@@ -2524,19 +2497,19 @@ export default function UnitEvaluationProposalMasterPage() {
                         )}
                       </div>
                       <div className="border rounded-md overflow-hidden bg-white">
-                        <table className="w-full text-xs">
-                          <thead className="bg-slate-100 text-slate-700 font-semibold border-b">
-                            <tr>
-                              <th className="py-2 px-3 text-center w-28">Năm học</th>
-                              <th className="py-2 px-3 text-left w-48">Hình thức khen thưởng</th>
-                              <th className="py-2 px-3 text-left">Số, ngày QĐ khen thưởng; cơ quan ban hành</th>
-                              {!isReadOnly && <th className="py-2 px-2 text-center w-12">Xóa</th>}
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y">
+                        <Table className="w-full text-sm">
+                          <TableHeader className="bg-slate-100 text-slate-700 font-semibold border-b">
+                            <TableRow>
+                              <TableHead className="py-2 px-3 text-center w-28">Năm học</TableHead>
+                              <TableHead className="py-2 px-3 text-left w-48">Hình thức khen thưởng</TableHead>
+                              <TableHead className="py-2 px-3 text-left">Số, ngày QĐ khen thưởng; cơ quan ban hành</TableHead>
+                              {!isReadOnly && <TableHead className="py-2 px-2 text-center w-12">Xóa</TableHead>}
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody className="divide-y">
                             {collectiveReport.awardHistory.map((item, idx) => (
-                              <tr key={idx} className="hover:bg-slate-50">
-                                <td className="p-1.5 text-center">
+                              <TableRow key={idx} className="hover:bg-slate-50">
+                                <TableCell className="p-1.5 text-center">
                                   <Input
                                     className="h-7 text-xs text-center bg-white"
                                     value={item.year}
@@ -2547,8 +2520,8 @@ export default function UnitEvaluationProposalMasterPage() {
                                     }}
                                     disabled={isReadOnly}
                                   />
-                                </td>
-                                <td className="p-1.5">
+                                </TableCell>
+                                <TableCell className="p-1.5">
                                   <Input
                                     className="h-7 text-xs bg-white font-medium"
                                     value={item.awardForm}
@@ -2559,8 +2532,8 @@ export default function UnitEvaluationProposalMasterPage() {
                                     }}
                                     disabled={isReadOnly}
                                   />
-                                </td>
-                                <td className="p-1.5">
+                                </TableCell>
+                                <TableCell className="p-1.5">
                                   <Input
                                     className="h-7 text-xs bg-white"
                                     value={item.decisionInfo}
@@ -2571,9 +2544,9 @@ export default function UnitEvaluationProposalMasterPage() {
                                     }}
                                     disabled={isReadOnly}
                                   />
-                                </td>
+                                </TableCell>
                                 {!isReadOnly && (
-                                  <td className="p-1.5 text-center">
+                                  <TableCell className="p-1.5 text-center">
                                     <Button
                                       size="sm"
                                       variant="ghost"
@@ -2585,12 +2558,12 @@ export default function UnitEvaluationProposalMasterPage() {
                                     >
                                       <Trash2 className="h-3.5 w-3.5" />
                                     </Button>
-                                  </td>
+                                  </TableCell>
                                 )}
-                              </tr>
+                              </TableRow>
                             ))}
-                          </tbody>
-                        </table>
+                          </TableBody>
+                        </Table>
                       </div>
                     </div>
                   </div>
@@ -2628,17 +2601,15 @@ export default function UnitEvaluationProposalMasterPage() {
         ══════════════════════════════════════════════════════════════════ */}
         <TabsContent value="proposal" className="space-y-6 pt-4">
           {/* A. Xem Trước Tổng Hợp Đề Nghị Khen Thưởng */}
-          <Card className="border-indigo-100 bg-linear-to-br from-indigo-50/40 via-white to-purple-50/30">
+          <Card className="border-indigo-100 bg-slate-50   ">
             <CardHeader className="pb-3 border-b">
               <div className="flex items-center justify-between">
                 <div>
                   <CardTitle className="text-base flex items-center gap-2 text-indigo-950">
-                    <Sparkles className="h-5 w-5 text-indigo-600" />
+                    
                     Tổng Hợp Đề Nghị Khen Thưởng Của Đơn Vị (Cá Nhân & Tập Thể)
                   </CardTitle>
-                  <CardDescription>
-                    Toàn bộ danh sách đề xuất đã sẵn sàng để tổng hợp vào Mẫu 03, Biên bản 02 và Tờ trình 01 gửi lên Hội đồng Trường
-                  </CardDescription>
+                  
                 </div>
                 <Badge variant="outline" className="bg-white text-indigo-800 border-indigo-200">
                   {currentDept?.departmentName || "Đơn vị"}
@@ -2713,12 +2684,10 @@ export default function UnitEvaluationProposalMasterPage() {
             <CardHeader className="pb-3 border-b flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
                 <CardTitle className="text-base flex items-center gap-2">
-                  <Download className="h-5 w-5 text-primary" />
+                  
                   Bộ Biểu Mẫu Hồ Sơ Chính Thức Đơn Vị Nộp Cấp Trường (Word & Excel)
                 </CardTitle>
-                <CardDescription>
-                  Xuất khẩu đầy đủ các biểu mẫu tự động điền sẵn dữ liệu để in, trình ký Trưởng đơn vị và đóng dấu mộc
-                </CardDescription>
+                
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button
@@ -2758,12 +2727,10 @@ export default function UnitEvaluationProposalMasterPage() {
           <Card>
             <CardHeader className="pb-3 border-b">
               <CardTitle className="text-base flex items-center gap-2">
-                <Send className="h-5 w-5 text-primary" />
+                
                 Thông Tin Tờ Trình & Đính Kèm File Scan Minh Chứng Nộp Cấp Trường (*)
               </CardTitle>
-              <CardDescription>
-                Nhập số hiệu, ngày ký và đính kèm các bản scan minh chứng có chữ ký, mộc của đơn vị trước khi gửi Hội đồng Trường
-              </CardDescription>
+              
             </CardHeader>
             <CardContent className="space-y-6 pt-5">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-2 border-b">

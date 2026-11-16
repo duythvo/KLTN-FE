@@ -46,14 +46,19 @@ export const formTemplateApi = {
     }),
   delete: (templateId: string) =>
     apiClient.delete<ApiResponse<null>>(`/api/form-templates/${templateId}`),
+  removeFromRound: (templateId: string, roundId: string) =>
+    apiClient.delete<ApiResponse<null>>(`/api/form-templates/${templateId}/rounds/${roundId}`),
 
   /** A file attached to a "Tệp đính kèm" field of a form. */
-  uploadFile: (file: File) => {
+  downloadAttachment: (token: string, signal?: AbortSignal) =>
+    apiClient.get<Blob>(`/api/form-templates/attachments/${encodeURIComponent(token)}`, { responseType: "blob", signal }),
+  uploadFile: (file: File, signal?: AbortSignal) => {
     const formData = new FormData();
     formData.append("file", file, file.name);
-    return apiClient.post<ApiResponse<{ fileName: string; fileKey: string; fileUrl: string }>>(
+    return apiClient.post<ApiResponse<{ fileName: string; fileKey: string; fileToken: string; fileUrl: string }>>(
       "/api/form-templates/upload-file",
-      formData
+      formData,
+      { signal }
     );
   },
 };

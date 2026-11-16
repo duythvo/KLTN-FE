@@ -7,9 +7,11 @@ import type {
 } from "@/services/innovation.types";
 import type { ApiResponse } from "@/services/auth.types";
 import type { InnovationRoundResponse } from "@/services/innovationRound.types";
+import type { TemplateVersionInfo } from "@/services/formTemplate.types";
 
 /** A file generated for an innovation from its round's templates (Mẫu 1, Mẫu 2…). */
 export interface InnovationDocument {
+  innovationId?: string;
   id: string;
   fileName: string;
   templateId: string | null;
@@ -18,6 +20,12 @@ export interface InnovationDocument {
 }
 
 export const innovationApi = {
+  getSchoolPending: (params: { page?: number; size?: number; departmentId?: string; roundId?: string; keyword?: string }) =>
+    apiClient.get<ApiInnovationPageResponse>("/api/innovations/school-pending", { params }),
+
+  schoolDecision: (id: string, body: { approved: boolean; reason?: string }) =>
+    apiClient.post<ApiInnovationResponse>(`/api/innovations/${id}/school-decision`, body),
+
   /** GET /api/innovations — paginated, filtered list (my innovations) */
   getMyInnovations: (params?: {
     page?: number;
@@ -65,8 +73,11 @@ export const innovationApi = {
     apiClient.post<ApiInnovationResponse>(`/api/innovations/${id}/submit`),
 
   /** GET /api/innovations/statistics — returns Map<status, count> */
-  getStatistics: () =>
-    apiClient.get<ApiInnovationStatisticsResponse>("/api/innovations/statistics"),
+  getStatistics: (params?: { scope?: string; roundId?: string; departmentId?: string }) =>
+    apiClient.get<ApiInnovationStatisticsResponse>("/api/innovations/statistics", { params }),
+
+  getStatisticsRecords: (params: { scope: string; stage: string; page?: number; size?: number; roundId?: string; departmentId?: string; keyword?: string }) =>
+    apiClient.get<ApiInnovationPageResponse>("/api/innovations/statistics/records", { params }),
 
   /** GET /api/innovations/check-active-round */
   checkActiveRound: () =>
@@ -76,8 +87,11 @@ export const innovationApi = {
   documents: (id: string) =>
     apiClient.get<ApiResponse<InnovationDocument[]>>(`/api/documents/innovation/${id}`),
 
+  documentInput: (documentId: string) =>
+    apiClient.get<ApiResponse<{ templateId: string; version: TemplateVersionInfo; context?: import("@/services/formTemplate.types").SourceContext; values: Record<string, unknown> }>>(`/api/documents/${documentId}/input`),
+
   /** POST /api/documents/generate — fills one template for the innovation (replaces its previous file) */
-  generateDocument: (body: { innovationId: string; formTemplateId: string; templateVersionId: string; formData: Record<string, unknown> }) =>
+  generateDocument: (body: { innovationId: string; formTemplateId: string; templateVersionId: string; context?: import("@/services/formTemplate.types").SourceContext; formData: Record<string, unknown> }) =>
     apiClient.post<ApiResponse<string>>("/api/documents/generate", body),
 
   downloadDocument: (documentId: string, format: "docx" | "pdf") =>

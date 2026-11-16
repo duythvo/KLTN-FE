@@ -1,48 +1,48 @@
-import { useMemo } from "react";
-import { format, isAfter, isWithinInterval } from "date-fns";
-import {
-  CalendarRange,
-  CheckCircle2,
-  Clock,
-  Plus,
-  FileText,
-  Award,
-  Layers,
-  FileCode,
-  FileCheck2,
-  Calendar,
-  Edit,
-  Loader2,
-} from "lucide-react";
-import { ScoringCriteriaEvaluationList } from "./ScoringCriteriaEvaluationList";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+Select,
+SelectContent,
+SelectItem,
+SelectTrigger,
+SelectValue,
 } from "@/components/ui/select";
 import { StatKpiCard } from "@/features/dashboard/components/StatKpiCard";
-import {
-  useInnovationRounds,
-  useInnovationRoundDetail,
-} from "../hooks/useInnovationRounds";
+import { apiClient } from "@/lib/axios";
 import type {
-  InnovationRoundResponse,
-  InnovationRoundStatus,
-  PhaseType,
+InnovationRoundResponse,
+InnovationRoundStatus,
+PhaseType,
 } from "@/services/innovationRound.types";
 import { useQuery } from "@tanstack/react-query";
-import { apiClient } from "@/lib/axios";
+import { format,isAfter,isWithinInterval } from "date-fns";
+import {
+Award,
+Calendar,
+CalendarRange,
+CheckCircle2,
+Clock,
+Edit,
+FileCheck2,
+FileCode,
+FileText,
+Layers,
+Loader2,
+Plus,
+} from "lucide-react";
+import { useMemo } from "react";
+import {
+useInnovationRoundDetail,
+useInnovationRounds,
+} from "../hooks/useInnovationRounds";
+import { ScoringCriteriaEvaluationList } from "./ScoringCriteriaEvaluationList";
 
 const STATUS_CONFIG: Record<
   InnovationRoundStatus,
   { label: string; className: string; bgBadge: string }
 > = {
   DRAFT: {
-    label: "Bản nháp",
+    label: "Nháp",
     className: "border-amber-200 text-amber-800 bg-amber-50",
     bgBadge: "bg-amber-100 text-amber-800",
   },
@@ -51,23 +51,13 @@ const STATUS_CONFIG: Record<
     className: "border-emerald-200 text-emerald-800 bg-emerald-50",
     bgBadge: "bg-emerald-100 text-emerald-800",
   },
-  OPEN: {
-    label: "Đang mở nhận hồ sơ",
-    className: "border-blue-200 text-blue-800 bg-blue-50",
-    bgBadge: "bg-blue-100 text-blue-800",
-  },
-  INACTIVE: {
-    label: "Tạm dừng",
-    className: "border-gray-200 text-gray-700 bg-gray-50",
-    bgBadge: "bg-gray-100 text-gray-700",
-  },
-  COMPLETED: {
-    label: "Đã hoàn thành",
+  COMPLETE: {
+    label: "Hoàn thành",
     className: "border-indigo-200 text-indigo-800 bg-indigo-50",
     bgBadge: "bg-indigo-100 text-indigo-800",
   },
-  CANCELLED: {
-    label: "Đã hủy",
+  DISABLED: {
+    label: "Đã huỷ",
     className: "border-red-200 text-red-800 bg-red-50",
     bgBadge: "bg-red-100 text-red-800",
   },
@@ -102,7 +92,7 @@ export function RoundOverviewTab({
     if (selectedRoundId) return selectedRoundId;
     if (rounds.length > 0) {
       const active = rounds.find(
-        (r) => r.innovationRoundStatus === "OPEN" || r.innovationRoundStatus === "ACTIVE"
+        (r) => r.innovationRoundStatus === "ACTIVE"
       );
       return active?.id || rounds[0].id;
     }
@@ -180,7 +170,7 @@ export function RoundOverviewTab({
     if (n.includes("công bố") || n.includes("hội đồng") || n.includes("kết quả")) {
       return PHASE_TYPE_LABELS.ANNOUNCEMENT;
     }
-    return { label: "Giai đoạn", color: "bg-gray-50 text-gray-700 border-gray-200" };
+    return { label: "Giai đoạn", color: "bg-slate-50 text-slate-700 border-slate-200" };
   };
 
   // Date formatter (e.g. 6/9/2026)
@@ -206,8 +196,8 @@ export function RoundOverviewTab({
   }, [phases]);
 
   const statusCfg = selectedRound
-    ? STATUS_CONFIG[selectedRound.innovationRoundStatus] ?? STATUS_CONFIG.INACTIVE
-    : STATUS_CONFIG.INACTIVE;
+    ? STATUS_CONFIG[selectedRound.innovationRoundStatus] ?? { label: "Không xác định", className: "border-slate-200 text-slate-700 bg-slate-50", bgBadge: "bg-slate-100 text-slate-700" }
+    : { label: "Chưa chọn đợt", className: "border-slate-200 text-slate-700 bg-slate-50", bgBadge: "bg-slate-100 text-slate-700" };
 
   const isDraft = selectedRound?.innovationRoundStatus === "DRAFT";
 
@@ -228,16 +218,16 @@ export function RoundOverviewTab({
   return (
     <div className="flex flex-col gap-3 pb-8">
       {/* ── 1. Component "Đang xem đợt:" (Selector & Action Buttons) ── */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-200/90 bg-white px-3.5 py-1.5 shadow-2xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white px-3.5 py-1.5 shadow-2xs">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-gray-500 whitespace-nowrap">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
             Đang xem đợt:
           </span>
           <Select
             value={currentRoundId}
             onValueChange={(val) => onSelectRoundId(val)}
           >
-            <SelectTrigger className="h-7.5 min-w-[200px] max-w-[280px] bg-gray-50/80 font-medium text-xs text-gray-900 border-gray-300">
+            <SelectTrigger className="h-7.5 min-w-[200px] max-w-[280px] bg-slate-50/80 font-medium text-xs text-slate-900 border-slate-300">
               <SelectValue
                 placeholder={loadingRounds ? "Đang tải danh sách..." : "Chọn đợt sáng kiến"}
               />
@@ -245,9 +235,9 @@ export function RoundOverviewTab({
             <SelectContent>
               {rounds.map((r) => (
                 <SelectItem key={r.id} value={r.id}>
-                  <span className="font-semibold text-gray-900">{r.name}</span>
+                  <span className="font-semibold text-slate-900">{r.name}</span>
                   {r.acedamicYear && (
-                    <span className="ml-2 text-xs text-gray-500">
+                    <span className="ml-2 text-xs text-slate-500">
                       ({r.acedamicYear})
                     </span>
                   )}
@@ -307,27 +297,27 @@ export function RoundOverviewTab({
 
       {/* ── 2. Component Thông Tin Đợt (Hình 1) Nằm Ngay Dưới "Đang xem đợt:" ── */}
       {selectedRound && (
-        <div className="rounded-xl border border-gray-200/90 bg-white px-3.5 py-2 shadow-2xs space-y-1">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-1.5">
+        <div className="rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 shadow-2xs space-y-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
             <div className="flex items-center gap-2 min-w-0">
-              <h2 className="text-sm sm:text-base font-bold text-gray-900 tracking-tight break-words">
+              <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight break-words">
                 {selectedRound.name}
               </h2>
               {(selectedRound.academicYear || selectedRound.acedamicYear) && (
-                <Badge variant="secondary" className="bg-blue-100/70 text-blue-900 font-semibold border border-blue-200 text-[10px] whitespace-nowrap px-1.5 py-0">
+                <Badge variant="secondary" className="bg-blue-100/70 text-blue-900 font-semibold border border-blue-200 text-xs whitespace-nowrap px-1.5 py-0">
                   {selectedRound.academicYear || selectedRound.acedamicYear}
                 </Badge>
               )}
-              <Badge variant="outline" className={`px-2 py-0 text-[10px] font-semibold whitespace-nowrap ${statusCfg.className}`}>
+              <Badge variant="outline" className={`px-2 py-0 text-xs font-semibold whitespace-nowrap ${statusCfg.className}`}>
                 {statusCfg.label}
               </Badge>
-              <span className="hidden sm:inline-block text-[11px] text-gray-500 font-medium">
+              <span className="hidden sm:inline-block text-[11px] text-slate-500 font-medium">
                 • {phases.length} giai đoạn • {scoringCriteria.length} nhóm tiêu chí
               </span>
             </div>
 
             <div className="flex items-center gap-2.5">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 whitespace-nowrap">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 whitespace-nowrap">
                 <Calendar className="h-3.5 w-3.5 text-[#21409A]" />
                 <span>
                   {formatPhaseDate(selectedRound.startDate)} - {formatPhaseDate(selectedRound.endDate)}
@@ -347,10 +337,11 @@ export function RoundOverviewTab({
             </div>
           </div>
 
-          <p className="text-xs text-gray-600 leading-normal break-words">
-            {selectedRound.description ||
-              "Đợt tiếp nhận và thẩm định hồ sơ sáng kiến thường niên nhằm ghi nhận và nhân rộng các giải pháp cải tiến hiệu quả trong toàn trường."}
-          </p>
+          {selectedRound.description && (
+            <p className="text-xs text-slate-600 leading-normal break-words">
+              {selectedRound.description}
+            </p>
+          )}
         </div>
       )}
 
@@ -402,30 +393,30 @@ export function RoundOverviewTab({
       </div>
 
       {/* ── 4. Dòng Thời Gian Giai Đoạn (Rộng rãi, không bị cắt chữ, có thanh dọc & % tiến độ) ── */}
-      <div className="rounded-xl border border-gray-200/90 bg-white p-3 sm:p-3.5 shadow-2xs">
+      <div className="rounded-xl border border-slate-200/90 bg-white p-3 sm:p-3.5 shadow-2xs">
         {/* Header of Timeline with Overall Progress */}
-        <div className="border-b border-gray-100 pb-2 mb-2">
+        <div className="border-b border-slate-100 pb-2 mb-2">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Layers className="h-4 w-4 text-[#21409A]" />
-              <h3 className="text-xs sm:text-sm font-bold text-gray-900">
+              <h3 className="text-xs sm:text-sm font-bold text-slate-900">
                 Dòng thời gian giai đoạn
               </h3>
-              <span className="text-[11px] text-gray-400">
+              <span className="text-[11px] text-slate-400">
                 ({phases.length} giai đoạn)
               </span>
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500 font-medium">Tiến độ tổng thể</span>
+              <span className="text-xs text-slate-500 font-medium">Tiến độ tổng thể</span>
               <span className="text-sm font-bold text-[#21409A]">{progressPercent}%</span>
             </div>
           </div>
 
           {/* Thanh tiến trình % ở trên */}
-          <div className="mt-1.5 w-full bg-gray-100 rounded-full h-2 overflow-hidden">
+          <div className="mt-1.5 w-full bg-slate-100 rounded-full h-2 overflow-hidden">
             <div
-              className="bg-gradient-to-r from-[#21409A] to-blue-500 h-2 rounded-full transition-all duration-500"
+              className="bg-[#21409A] h-2 rounded-full transition-all duration-500"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
@@ -435,17 +426,17 @@ export function RoundOverviewTab({
         {loadingDetail ? (
           <div className="flex flex-col items-center justify-center py-8">
             <Loader2 className="h-6 w-6 animate-spin text-[#21409A]" />
-            <span className="mt-2 text-xs text-gray-500">Đang tải các giai đoạn...</span>
+            <span className="mt-2 text-xs text-slate-500">Đang tải các giai đoạn...</span>
           </div>
         ) : phases.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-8 px-4 text-center">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-50 text-[#21409A] mb-2">
               <Layers className="h-5 w-5" />
             </div>
-            <p className="text-xs sm:text-sm font-semibold text-gray-800">
+            <p className="text-xs sm:text-sm font-semibold text-slate-800">
               Chưa có giai đoạn nào trong đợt sáng kiến này
             </p>
-            <p className="text-[11px] text-gray-500 mt-0.5 max-w-md">
+            <p className="text-[11px] text-slate-500 mt-0.5 max-w-md">
               Đợt sáng kiến cần có các giai đoạn như tiếp nhận hồ sơ, chấm điểm và công bố kết quả.
             </p>
             {selectedRound && (
@@ -464,7 +455,7 @@ export function RoundOverviewTab({
           <div className="relative pl-1 sm:pl-2">
             {/* The vertical line running through all stages */}
             <div
-              className="absolute left-[16px] sm:left-[19px] top-3 bottom-6 w-0.5 bg-gradient-to-b from-emerald-500 via-blue-500 to-gray-200"
+              className="absolute left-[16px] sm:left-[19px] top-3 bottom-6 w-0.5 bg-emerald-50   "
               aria-hidden="true"
             />
 
@@ -484,7 +475,7 @@ export function RoundOverviewTab({
                           ? "bg-emerald-600 text-white"
                           : isActive
                           ? "bg-[#21409A] text-white ring-blue-100 ring-4"
-                          : "bg-gray-100 text-gray-500 border border-gray-300"
+                          : "bg-slate-100 text-slate-500 border border-slate-300"
                       }`}
                     >
                       {isCompleted ? (
@@ -500,46 +491,46 @@ export function RoundOverviewTab({
                         isActive
                           ? "border-blue-400 bg-blue-50/20 shadow-2xs ring-1 ring-blue-300/30"
                           : isCompleted
-                          ? "border-gray-200 bg-white hover:border-gray-300 shadow-2xs"
-                          : "border-gray-200/80 bg-gray-50/40"
+                          ? "border-slate-200 bg-white hover:border-slate-300 shadow-2xs"
+                          : "border-slate-200/80 bg-slate-50/40"
                       }`}
                     >
                       {/* Top row: Stage Title + Badges + Date */}
                       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <h4 className="text-xs sm:text-sm font-bold text-gray-900 break-words">
+                          <h4 className="text-xs sm:text-sm font-bold text-slate-900 break-words">
                             {phase.name}
                           </h4>
 
                           {/* Phase Type Badge */}
                           <span
-                            className={`rounded px-1.5 py-0.5 text-[10px] font-semibold border whitespace-nowrap ${typeConfig.color}`}
+                            className={`rounded px-1.5 py-0.5 text-xs font-semibold border whitespace-nowrap ${typeConfig.color}`}
                           >
                             {typeConfig.label}
                           </span>
 
                           {/* Status Badge */}
                           {isCompleted ? (
-                            <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 whitespace-nowrap">
+                            <span className="inline-flex items-center gap-0.5 text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 whitespace-nowrap">
                               <CheckCircle2 className="h-3 w-3 text-emerald-600" />
                               Hoàn thành
                             </span>
                           ) : isActive ? (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200 whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200 whitespace-nowrap">
                               <span className="h-1.5 w-1.5 rounded-full bg-blue-600 animate-pulse" />
                               Đang diễn ra
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full border border-gray-200 whitespace-nowrap">
-                              <Clock className="h-3 w-3 text-gray-400" />
+                            <span className="inline-flex items-center gap-0.5 text-xs font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200 whitespace-nowrap">
+                              <Clock className="h-3 w-3 text-slate-400" />
                               Sắp tới
                             </span>
                           )}
                         </div>
 
                         {/* Date Range: e.g. 6/9/2026 - 30/9/2026 */}
-                        <div className="flex items-center gap-1 text-xs font-semibold text-gray-700 shrink-0">
-                          <CalendarRange className="h-3.5 w-3.5 text-gray-400" />
+                        <div className="flex items-center gap-1 text-xs font-semibold text-slate-700 shrink-0">
+                          <CalendarRange className="h-3.5 w-3.5 text-slate-400" />
                           <span>
                             {formatPhaseDate(phase.startDate)} - {formatPhaseDate(phase.endDate)}
                           </span>
@@ -548,7 +539,7 @@ export function RoundOverviewTab({
 
                       {/* Description: 100% visible, no truncate, no line clamp */}
                       {phase.description && (
-                        <p className="mt-1 text-xs text-gray-600 leading-normal break-words">
+                        <p className="mt-1 text-xs text-slate-600 leading-normal break-words">
                           {phase.description}
                         </p>
                       )}
@@ -563,9 +554,9 @@ export function RoundOverviewTab({
 
       {/* ── 5. Tiêu chuẩn & Thang điểm đánh giá ── */}
       {loadingDetail ? (
-        <div className="rounded-xl border border-gray-200/90 bg-white p-6 flex items-center justify-center">
+        <div className="rounded-xl border border-slate-200/90 bg-white p-6 flex items-center justify-center">
           <Loader2 className="h-5 w-5 animate-spin text-[#21409A]" />
-          <span className="ml-2 text-xs text-gray-500">Đang tải tiêu chí đánh giá...</span>
+          <span className="ml-2 text-xs text-slate-500">Đang tải tiêu chí đánh giá...</span>
         </div>
       ) : (
         <ScoringCriteriaEvaluationList

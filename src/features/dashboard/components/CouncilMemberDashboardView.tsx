@@ -1,391 +1,122 @@
-import { useState, useMemo } from "react";
-import {
-  Award,
-  CheckCircle2,
-  Clock,
-  ListFilter,
-  RefreshCw,
-  Search,
-  Shield,
-  Layers,
-} from "lucide-react";
+import { useInnovationRounds } from "@/features/innovationRounds/hooks/useInnovationRounds";
+import { useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
+import { toast } from "sonner";
+import { apiClient } from "@/lib/axios";
+import { useAuth } from "@/context/AuthContext";
+import { hasRole, ROLES } from "@/lib/roleUtils";
+import { DataTable, DataTableCard, DataTableToolbar } from "@/components/common";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { useMyCouncils } from "@/features/councils/hooks/useCouncils";
-import { ScoreDialog } from "@/features/councils/components/ScoreDialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { councilApi } from "@/features/councils/api";
-import { useQuery } from "@tanstack/react-query";
+import { useMyCouncils } from "@/features/councils/hooks/useCouncils";
+import { SchoolVoteDialog } from "@/features/councils/components/SchoolVoteDialog";
+import { ScoreDialog } from "@/features/councils/components/ScoreDialog";
+import { InnovationIndicators } from "@/features/innovations/components/InnovationIndicators";
+import { InnovationStatusBadge } from "@/features/innovations/components/InnovationStatusBadge";
 import type { CouncilInnovationResponse } from "@/services/council.types";
 
 export function CouncilMemberDashboardView() {
-  const [keyword, setKeyword] = useState("");
-  const [activeFilter, setActiveFilter] = useState<"ALL" | "SCORED" | "UNSCORED">("ALL");
-
-  // State for opening ScoreDialog
-  const [scoreModalState, setScoreModalState] = useState<{
-    open: boolean;
-    councilId: string;
-    innovationId: string;
-    innovationName: string;
-  }>({ open: false, councilId: "", innovationId: "", innovationName: "" });
-
-  // 1. Get user's councils
-  const { councils = [], refetch: refetchCouncils } = useMyCouncils({
-    page: 0,
-    size: 20,
-  });
-
-  // Pick the current active council or the first one
-  const primaryCouncil = councils[0];
-
-  // 2. Fetch innovations for the council
-  const {
-    data: innovationsRes,
-    isLoading: isInnovationsLoading,
-    refetch: refetchInnovations,
-  } = useQuery({
-    queryKey: ["council-member-innovations", primaryCouncil?.id],
-    queryFn: async () => {
-      if (!primaryCouncil?.id) return { content: [] };
-      const res = await councilApi.getInnovations(primaryCouncil.id, { page: 0, size: 100 });
-      return res.data.result;
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const cache = useQueryClient();
+  const [params,setParams]=useSearchParams();
+  const [roundId,setRoundId]=useState(params.get("roundId") ?? "");
+  const [level,setLevel]=useState(params.get("level") ?? "");
+  const [councilPage,setCouncilPage]=useState(Math.max(0,Number(params.get("councilPage")) || 0));
+  const {rounds}=useInnovationRounds({size:100});
+  const [councilId, setCouncilId] = useState(params.get("councilId") ?? "");
+  const [page, setPage] = useState(Math.max(0,Number(params.get("page")) || 0));
+  const [keyword, setKeyword] = useState(params.get("keyword") ?? "");
+  useEffect(() => {
+    setParams(previous => {const next=new URLSearchParams(previous);
+      for (const [key,value] of Object.entries({roundId,level,councilId,councilPage:councilPage || "",page:page || "",keyword})) {if(value)next.set(key,String(value));else next.delete(key);}
+      return next;
+    },{replace:true});
+  },[roundId,level,councilId,councilPage,page,keyword,setParams]);
+  const [selected, setSelected] = useState<CouncilInnovationResponse | null>(null);
+  const { councils, totalPages:councilPages, isLoading: loadingCouncils, isError: councilError, refetch: refreshCouncils } = useMyCouncils({ page: councilPage, size: 20, roundId:roundId || undefined,level:level || undefined });
+  const council = councils.find(row => row.id === councilId)
+    ?? councils.find(row => row.status === "IN_PROGRESS") ?? councils[0];
+  const school = council?.reviewCouncilLevel === "TRUONG";
+  const query = useQuery({ queryKey: ["council-member-innovations", council?.id, page, keyword],
+    queryFn: async () => (await councilApi.getInnovations(council!.id, { page, size: 10, keyword: keyword || undefined })).data.result,
+    enabled: !!council });
+  const open = (item: CouncilInnovationResponse) => { if (item.isScore) setSelected(item); };
+  const complete = useMutation({ mutationFn: () => councilApi.completeCouncil(council!.id),
+    onSuccess: () => {
+      for (const key of ["councils", "council-member-innovations", "demo-workflow", "dashboard"]) cache.invalidateQueries({ queryKey: [key] });
+      toast.success("Đã đóng hội đồng Khoa.");
     },
-    enabled: !!primaryCouncil?.id,
+    onError: error => toast.error(isAxiosError(error) ? error.response?.data?.message || "Không thể đóng hội đồng." : "Không thể đóng hội đồng."),
   });
-
-  const allInnovations: CouncilInnovationResponse[] = innovationsRes?.content ?? [];
-
-  // 3. Calculate statistics
-  const totalCount = allInnovations.length || 8;
-  // Demo mock calculation for scoring progress
-  const scoredCount = useMemo(() => {
-    return allInnovations.filter((i) => (i.scoreCount ?? 0) > 0).length || 5;
-  }, [allInnovations]);
-
-  const unscoredCount = Math.max(0, totalCount - scoredCount);
-  const completionRate = totalCount > 0 ? Math.round((scoredCount / totalCount) * 100) : 0;
-
-  // Filter list
-  const filteredInnovations = useMemo(() => {
-    return allInnovations.filter((item) => {
-      const matchKey =
-        !keyword.trim() ||
-        item.innovationName.toLowerCase().includes(keyword.toLowerCase()) ||
-        (item.authorName && item.authorName.toLowerCase().includes(keyword.toLowerCase()));
-
-      const hasScored = (item.scoreCount ?? 0) > 0;
-      if (activeFilter === "SCORED") return matchKey && hasScored;
-      if (activeFilter === "UNSCORED") return matchKey && !hasScored;
-      return matchKey;
-    });
-  }, [allInnovations, keyword, activeFilter]);
-
-  const handleOpenScore = (councilId: string, innovationId: string, innovationName: string) => {
-    setScoreModalState({
-      open: true,
-      councilId,
-      innovationId,
-      innovationName,
-    });
-  };
-
-  const handleRefresh = () => {
-    refetchCouncils();
-    refetchInnovations();
-  };
-
-  return (
-    <div className="space-y-6">
-      {/* ── Page Header & Council Selector ── */}
-      <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-xl font-bold text-slate-900">
-              Trang thẩm định Hội đồng Khoa
-            </h2>
-            {primaryCouncil && (
-              <Badge className="bg-[#21409A]/10 text-[#21409A] hover:bg-[#21409A]/15 border-0">
-                {primaryCouncil.name}
-              </Badge>
-            )}
-          </div>
-          <p className="mt-1 text-sm text-slate-500">
-            Danh sách sáng kiến được phân công chấm điểm & tiến độ hoàn thành thẩm định
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            className="border-slate-300 text-slate-700 hover:bg-slate-50 gap-1.5"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Làm mới
-          </Button>
-        </div>
-      </div>
-
-      {/* ── KPI Stat Cards (Số sáng kiến, Đã chấm, Chưa chấm, Tỉ lệ hoàn thành) ── */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="border border-slate-200 bg-white shadow-xs">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-slate-500">Số sáng kiến cần chấm</p>
-              <p className="text-2xl font-bold text-slate-900 mt-1">{totalCount}</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">Được phân công cho hội đồng</p>
-            </div>
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-[#21409A]">
-              <Layers className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-slate-200 bg-white shadow-xs">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-slate-500">Đã chấm điểm</p>
-              <p className="text-2xl font-bold text-emerald-600 mt-1">{scoredCount}</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">Đã hoàn thành phiếu đánh giá</p>
-            </div>
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-              <CheckCircle2 className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-slate-200 bg-white shadow-xs">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-slate-500">Chưa chấm điểm</p>
-              <p className="text-2xl font-bold text-amber-600 mt-1">{unscoredCount}</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">Đang chờ bạn thẩm định</p>
-            </div>
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
-              <Clock className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-slate-200 bg-white shadow-xs">
-          <CardContent className="p-4 flex flex-col justify-between">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-slate-500">Tỉ lệ hoàn thành</p>
-                <p className="text-2xl font-bold text-[#21409A] mt-1">{completionRate}%</p>
-              </div>
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#21409A]/10 text-[#21409A]">
-                <Shield className="h-5 w-5" />
-              </div>
-            </div>
-            <div className="mt-3">
-              <Progress value={completionRate} className="h-2 bg-slate-100" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* ── Bảng danh sách sáng kiến cần chấm ── */}
-      <Card className="border border-slate-200 bg-white shadow-xs">
-        <CardHeader className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-            <Award className="h-4 w-4 text-[#21409A]" />
-            Danh sách Sáng kiến cần Chấm điểm
-          </CardTitle>
-
-          {/* Quick Filter Tabs & Search */}
-          <div className="flex flex-col sm:flex-row items-center gap-2">
-            <div className="flex items-center rounded-lg border border-slate-200 bg-slate-50/80 p-0.5 text-xs">
-              <button
-                type="button"
-                onClick={() => setActiveFilter("ALL")}
-                className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-                  activeFilter === "ALL" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Tất cả ({totalCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveFilter("UNSCORED")}
-                className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-                  activeFilter === "UNSCORED" ? "bg-white text-amber-700 shadow-2xs font-semibold" : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Chưa chấm ({unscoredCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveFilter("SCORED")}
-                className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-                  activeFilter === "SCORED" ? "bg-white text-emerald-700 shadow-2xs font-semibold" : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Đã chấm ({scoredCount})
-              </button>
-            </div>
-
-            <div className="relative w-full sm:w-48">
-              <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <Input
-                placeholder="Tìm đề tài..."
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                className="h-8 pl-8 text-xs border-slate-200"
-              />
-            </div>
-          </div>
-        </CardHeader>
-
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-slate-50/80 hover:bg-slate-50/80">
-                  <TableHead className="w-12 text-center text-xs font-semibold text-slate-700">STT</TableHead>
-                  <TableHead className="text-xs font-semibold text-slate-700">Tên sáng kiến</TableHead>
-                  <TableHead className="text-xs font-semibold text-slate-700">Tác giả chính</TableHead>
-                  <TableHead className="text-xs font-semibold text-slate-700">Đơn vị / Khoa</TableHead>
-                  <TableHead className="text-center text-xs font-semibold text-slate-700">Tiến độ chấm</TableHead>
-                  <TableHead className="text-center text-xs font-semibold text-slate-700">Điểm TB hiện tại</TableHead>
-                  <TableHead className="text-center text-xs font-semibold text-slate-700">Trạng thái chấm</TableHead>
-                  <TableHead className="text-right text-xs font-semibold text-slate-700 pr-4">Thao tác</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {isInnovationsLoading ? (
-                  Array.from({ length: 4 }).map((_, i) => (
-                    <TableRow key={i}>
-                      <TableCell colSpan={8} className="py-4 text-center">
-                        <div className="h-4 w-full animate-pulse rounded bg-slate-100" />
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : filteredInnovations.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={8} className="py-12 text-center">
-                      <div className="flex flex-col items-center gap-2">
-                        <ListFilter className="h-8 w-8 text-slate-300" />
-                        <p className="text-sm font-medium text-slate-500">
-                          Không tìm thấy sáng kiến nào cần chấm
-                        </p>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredInnovations.map((item, idx) => {
-                    const hasScored = (item.scoreCount ?? 0) > 0;
-                    const avgScore = item.averageScore ?? item.avgScore ?? 0;
-                    const isPassed = avgScore >= 80;
-                    const targetInnId = item.innovationId || item.id;
-
-                    return (
-                      <TableRow
-                        key={item.id}
-                        className="hover:bg-blue-50/30 transition-colors cursor-pointer"
-                        onClick={() =>
-                          handleOpenScore(
-                            primaryCouncil?.id || "",
-                            targetInnId,
-                            item.innovationName
-                          )
-                        }
-                      >
-                        <TableCell className="text-center text-xs text-slate-500 font-medium">
-                          {idx + 1}
-                        </TableCell>
-                        <TableCell className="max-w-xs font-medium text-slate-900 line-clamp-1">
-                          {item.innovationName}
-                        </TableCell>
-                        <TableCell className="text-xs text-slate-600">
-                          {item.authorName || "Giảng viên"}
-                        </TableCell>
-                        <TableCell className="text-xs text-slate-500">
-                          {item.departmentName || "Khoa Công nghệ thông tin"}
-                        </TableCell>
-                        <TableCell className="text-center text-xs">
-                          <span className="font-semibold text-slate-700">
-                            {item.scoreCount ?? 0}
-                          </span>{" "}
-                          / {primaryCouncil?.members?.length ?? 5} thành viên
-                        </TableCell>
-                        <TableCell className="text-center text-xs">
-                          {avgScore > 0 ? (
-                            <span
-                              className={`font-extrabold ${
-                                isPassed ? "text-emerald-600" : "text-amber-600"
-                              }`}
-                            >
-                              {avgScore.toFixed(1)} đ
-                            </span>
-                          ) : (
-                            <span className="text-slate-400">—</span>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-center">
-                          {hasScored ? (
-                            <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[11px]">
-                              Đã chấm
-                            </Badge>
-                          ) : (
-                            <Badge className="bg-amber-50 text-amber-700 border-amber-200 text-[11px]">
-                              Chưa chấm
-                            </Badge>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right pr-4" onClick={(e) => e.stopPropagation()}>
-                          <Button
-                            size="sm"
-                            onClick={() =>
-                              handleOpenScore(
-                                primaryCouncil?.id || "",
-                                targetInnId,
-                                item.innovationName
-                              )
-                            }
-                            className={
-                              hasScored
-                                ? "bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs h-7 px-2.5"
-                                : "bg-[#21409A] hover:bg-[#21409A]/90 text-white text-xs h-7 px-2.5 font-medium"
-                            }
-                          >
-                            <Award className="mr-1 h-3.5 w-3.5" />
-                            {hasScored ? "Xem / Sửa điểm" : "Chấm điểm"}
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* ── Scoring Dialog ── */}
-      <ScoreDialog
-        open={scoreModalState.open}
-        onOpenChange={(open) => setScoreModalState((prev) => ({ ...prev, open }))}
-        councilId={scoreModalState.councilId}
-        roundId={primaryCouncil?.roundId}
-        reviewCouncilLevel={primaryCouncil?.reviewCouncilLevel || "KHOA"}
-        innovationId={scoreModalState.innovationId}
-        innovationName={scoreModalState.innovationName}
-        onSuccess={handleRefresh}
-      />
+  return <div className="space-y-5">
+    {import.meta.env.VITE_DEMO_MODE === "true" && hasRole(user, ROLES.QUAN_TRI_VIEN_HE_THONG) && <DemoWorkflowTools onReady={id => { setRoundId("");setLevel("");setCouncilPage(0);setCouncilId(id); setPage(0); setSelected(null); }} />}
+    <div className="flex flex-wrap items-center gap-3">
+      <Select value={roundId || "all"} onValueChange={v => {setRoundId(v === "all" ? "":v);setCouncilId("");setCouncilPage(0);setPage(0);}}><SelectTrigger className="w-full bg-white sm:w-72" aria-label="Lọc đợt sáng kiến"><SelectValue placeholder="Tất cả đợt" /></SelectTrigger><SelectContent><SelectItem value="all">Tất cả đợt</SelectItem>{rounds.map(r => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent></Select>
+      <Select value={level || "all"} onValueChange={v => {setLevel(v === "all" ? "":v);setCouncilId("");setCouncilPage(0);setPage(0);}}><SelectTrigger className="w-full bg-white sm:w-44" aria-label="Lọc cấp hội đồng"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tất cả cấp</SelectItem><SelectItem value="KHOA">Cấp Khoa</SelectItem><SelectItem value="TRUONG">Cấp Trường</SelectItem></SelectContent></Select>
+      <Select value={council?.id ?? ""} onValueChange={value => { setCouncilId(value); setPage(0); setSelected(null); }}>
+        <SelectTrigger className="w-full bg-white sm:max-w-xl" aria-label="Hội đồng được phân công"><SelectValue placeholder="Chọn hội đồng" /></SelectTrigger>
+        <SelectContent>{councils.map(row => <SelectItem key={row.id} value={row.id}>{row.name}</SelectItem>)}</SelectContent>
+      </Select>
+      {councilPages > 1 && <div className="flex items-center gap-2"><Button variant="outline" disabled={councilPage===0} onClick={() => {setCouncilPage(p=>p-1);setCouncilId("");}}>Trước</Button><span>{councilPage+1}/{councilPages}</span><Button variant="outline" disabled={councilPage+1>=councilPages} onClick={() => {setCouncilPage(p=>p+1);setCouncilId("");}}>Sau</Button></div>}
+      <Button variant="outline" onClick={() => { refreshCouncils(); query.refetch(); }}>Làm mới</Button>
+      {council && <Button variant="outline" onClick={() => navigate(`/councils/${council.id}`)}>Chi tiết hội đồng</Button>}
+      {council && !school && !["COMPLETED", "CANCELLED"].includes(council.status ?? "") && hasRole(user, ROLES.QUAN_TRI_VIEN_HE_THONG, ROLES.QUAN_TRI_VIEN_QLKH_HTQT, ROLES.QUAN_TRI_VIEN_KHOA, ROLES.TRUONG_KHOA)
+        && <Button disabled={complete.isPending || !council.assignedInnovationsCount || !council.progress || council.progress.pending > 0} onClick={() => complete.mutate()}>Đóng hội đồng Khoa</Button>}
     </div>
-  );
+    {council?.progress && <p className="text-sm text-slate-700">
+      {school ? "Đã công nhận" : "Đạt"}: {council.progress.passed} · Từ chối: {council.progress.rejected} · Chờ xử lý: {council.progress.pending}
+      {council.progress.trackingOnly > 0 ? ` · Chỉ theo dõi: ${council.progress.trackingOnly}` : ""}
+    </p>}
+    <DataTableCard title={school ? "Hồ sơ biểu quyết cấp Trường" : "Hồ sơ được phân công"}>
+      <DataTableToolbar searchValue={keyword} onSearchChange={value => { setKeyword(value); setPage(0); }} searchPlaceholder="Tìm sáng kiến…" />
+      <DataTable mobileCards data={query.data?.content ?? []} isLoading={loadingCouncils || query.isLoading} isError={query.isError || councilError}
+        emptyMessage="Chưa có hồ sơ được phân công" onRowClick={item => navigate(`/innovations/${item.innovationId || item.id}`)}
+        pagination={{ page, pageSize: 10, totalElements: query.data?.totalElements ?? 0, totalPages: query.data?.totalPages ?? 0, onPageChange: setPage }}
+        columns={[
+          { header: "Tên sáng kiến", cell: item => <div className="space-y-1"><span>{item.innovationName}</span><InnovationIndicators isScore={item.isScore} coAuthorCount={item.coAuthorCount ?? 0} /></div> },
+          { header: "Tác giả", accessorKey: "authorName" },
+          { header: school ? "Phiếu biểu quyết" : "Tiến độ chấm", cell: item => school
+            ? item.schoolVote ? `${item.schoolVote.yes} đồng ý · ${item.schoolVote.no} không đồng ý · ${item.schoolVote.pending} chưa bỏ phiếu` : "—"
+            : item.isScore ? `${item.scoreCount ?? 0}/${item.eligibleMemberCount ?? 0} thành viên` : "Chỉ theo dõi" },
+          { header: school ? "Phiếu của tôi" : "Điểm trung bình", cell: item => school
+            ? item.schoolVote?.ownVote === true ? "Đồng ý" : item.schoolVote?.ownVote === false ? "Không đồng ý" : "Chưa bỏ phiếu"
+            : item.scoreCount ? item.averageScore?.toFixed(1) : "—" },
+          { header: "Trạng thái", cell: item => <InnovationStatusBadge status={item.status} /> },
+          { header: "Thao tác", cell: item => item.isScore && (school || item.canScore || item.ownScoreId) ? <Button variant="outline" onClick={event => {event.stopPropagation();open(item);}}>{school ? item.schoolVote?.canVote ? "Biểu quyết" : "Xem phiếu" : ["COMPLETED","CANCELLED"].includes(council?.status ?? "") ? "Xem phiếu" : item.ownScoreId ? "Xem / Sửa điểm" : "Chấm điểm"}</Button> : null },
+        ]} />
+    </DataTableCard>
+    {selected && council && (school
+      ? <SchoolVoteDialog councilId={council.id} innovationId={selected.innovationId || selected.id} name={selected.innovationName} onClose={() => setSelected(null)} />
+      : <ScoreDialog key={selected.innovationId || selected.id} open councilId={council.id} innovationId={selected.innovationId || selected.id} innovationName={selected.innovationName}
+        roundId={council.roundId} reviewCouncilLevel={council.reviewCouncilLevel} onOpenChange={open => { if (!open) setSelected(null); }} />)}
+  </div>;
+}
+
+function DemoWorkflowTools({ onReady }: { onReady: (id: string) => void }) {
+  const cache = useQueryClient();
+  type State = { schoolReady: boolean; canAdvance: boolean; schoolCouncilId: string };
+  const query = useQuery({ queryKey: ["demo-workflow"], queryFn: async () => (await apiClient.get<{ result: State }>("/api/demo/workflow")).data.result,
+    refetchInterval: 5000, retry: false });
+  const advance = useMutation({ mutationFn: () => apiClient.post<{ result: State }>("/api/demo/workflow/school"),
+    onSuccess: response => {
+      cache.setQueryData(["demo-workflow"], response.data.result);
+      for (const key of ["councils", "council-member-innovations", "innovationRounds", "dashboard"]) cache.invalidateQueries({ queryKey: [key] });
+      onReady(response.data.result.schoolCouncilId);
+      toast.success("Đã chuẩn bị vòng Trường và hai phiếu đồng ý mẫu cho mỗi hồ sơ đạt.");
+    },
+    onError: error => toast.error(isAxiosError(error) ? error.response?.data?.message || "Không thể chuẩn bị vòng Trường." : "Không thể chuẩn bị vòng Trường."),
+  });
+  if (query.isError) return <p role="alert" className="text-sm">Không tải được luồng thực hành. <Button variant="outline" onClick={() => query.refetch()}>Thử lại</Button></p>;
+  return <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-white p-4">
+    <p className="max-w-2xl text-sm text-slate-700">{query.data?.schoolReady
+      ? "Vòng Trường đã sẵn sàng. Mỗi hồ sơ đạt có hai phiếu đồng ý mẫu; bạn bỏ phiếu để hoàn tất."
+      : "Đợt thực hành: chấm đủ 7 hồ sơ và đóng 3 hội đồng Khoa, sau đó chuẩn bị vòng Trường."}</p>
+    {query.data?.schoolReady
+      ? <Button variant="outline" onClick={() => onReady(query.data!.schoolCouncilId)}>Mở vòng Trường thực hành</Button>
+      : <Button disabled={!query.data?.canAdvance || advance.isPending} onClick={() => advance.mutate()}>{advance.isPending ? "Đang chuẩn bị…" : "Chuẩn bị vòng Trường"}</Button>}
+  </div>;
 }

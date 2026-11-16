@@ -1,193 +1,79 @@
+import { useMyCouncils } from "@/features/councils/hooks/useCouncils";
 import { useState } from "react";
-import { FileText, Award, Clock, Building2, RefreshCw, BarChart3, UserCheck, Shield } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { BadgeCheck, ClipboardCheck, FileText, Vote } from "lucide-react";
 import { StatKpiCard } from "@/features/dashboard/components/StatKpiCard";
-import { MonthlyTrendAreaChart } from "@/features/dashboard/components/MonthlyTrendAreaChart";
-import { InnovationStatusDonutChart } from "@/features/dashboard/components/InnovationStatusDonutChart";
-import { FacultyDistributionBarChart } from "@/features/dashboard/components/FacultyDistributionBarChart";
-import { CriteriaRadarChart } from "@/features/dashboard/components/CriteriaRadarChart";
-import { InitiativesTable } from "@/features/dashboard/components/InitiativesTable";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PageHeader } from "@/components/common/PageHeader";
+import { useAuth } from "@/context/AuthContext";
+import { hasRole, ROLES } from "@/lib/roleUtils";
 import { useDashboardStatisticsData } from "@/features/dashboard/hooks/useDashboardStatisticsData";
+import { useInnovationRounds } from "@/features/innovationRounds/hooks/useInnovationRounds";
+import { useAllDepartments } from "@/features/departments/hooks/useDepartments";
+import { InnovationDashboardCharts } from "@/features/dashboard/components/InnovationDashboardCharts";
 import { LecturerDashboardView } from "@/features/dashboard/components/LecturerDashboardView";
 import { CouncilMemberDashboardView } from "@/features/dashboard/components/CouncilMemberDashboardView";
-import { useAuth } from "@/context/AuthContext";
-import { canManageCouncils, isCouncilMember } from "@/lib/roleUtils";
+
+function Statistics({ global }: { global: boolean }) {
+  const navigate = useNavigate();
+  const [roundId, setRoundId] = useState("ALL");
+  const [departmentId, setDepartmentId] = useState("ALL");
+  const { rounds } = useInnovationRounds({ page: 0, size: 100 });
+  const { departments } = useAllDepartments();
+  const { statistics, isLoading, isError, refetch } = useDashboardStatisticsData({
+    scope: global ? "GLOBAL" : "FACULTY", roundId: roundId === "ALL" ? undefined : roundId,
+    departmentId: global && departmentId !== "ALL" ? departmentId : undefined,
+  });
+  const open = (stage?: string, faculty?: string) => {
+    const params = new URLSearchParams();
+    if (roundId !== "ALL") params.set("roundId", roundId);
+    const selected = faculty || departmentId;
+    if (global && selected !== "ALL") params.set("departmentId", selected);
+    if (stage) params.set("status", `STAGE_${stage}`);
+    navigate(`${global ? "/admin/innovations" : "/faculty/innovations"}?${params}`);
+  };
+  const cards = [["Hồ sơ đã nộp", statistics?.submitted, FileText, "blue"],
+    ["Chờ xử lý tại Khoa", statistics?.waitingKhoa, ClipboardCheck, "amber"],
+    ["Chờ phiếu Trường", statistics?.waitingTruong, Vote, "cyan"],
+    ["Đã công nhận", statistics?.approved, BadgeCheck, "emerald"]] as const;
+  return <div className="space-y-5">
+    <div className="flex flex-wrap items-center gap-3">
+      <Select value={roundId} onValueChange={setRoundId}><SelectTrigger className="w-full bg-white sm:w-64" aria-label="Đợt sáng kiến"><SelectValue /></SelectTrigger>
+        <SelectContent><SelectItem value="ALL">Tất cả đợt sáng kiến</SelectItem>{rounds.map(round => <SelectItem key={round.id} value={round.id}>{round.name}</SelectItem>)}</SelectContent></Select>
+      {global && <Select value={departmentId} onValueChange={setDepartmentId}><SelectTrigger className="w-full bg-white sm:w-64" aria-label="Khoa"><SelectValue /></SelectTrigger>
+        <SelectContent><SelectItem value="ALL">Tất cả khoa</SelectItem>{departments.map(department => <SelectItem key={department.id} value={department.id}>{department.departmentName}</SelectItem>)}</SelectContent></Select>}
+      <Button variant="outline" onClick={() => refetch()} disabled={isLoading}>Làm mới</Button>
+    </div>
+    {isError ? <div role="alert" className="rounded-md border p-4">Không thể tải thống kê. <Button variant="outline" onClick={() => refetch()}>Thử lại</Button></div>
+      : isLoading ? <p role="status" className="py-10">Đang tải thống kê…</p> : <>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{cards.map(([label, value, icon, colorTheme]) => <StatKpiCard key={label} title={label} value={value ?? 0} icon={icon} colorTheme={colorTheme} />)}</div>
+        <p className="text-sm text-slate-600">Chỉ theo dõi: {statistics?.trackingOnly ?? 0} hồ sơ không chấm điểm.</p>
+        {statistics && <InnovationDashboardCharts data={statistics} onFaculty={row => open("faculty", row.id)} onStage={row => open(row.key)} />}
+      </>}
+  </div>;
+}
 
 export default function DashboardStatisticsPage() {
   const { user } = useAuth();
-  const { statistics, isLoading, refetch } = useDashboardStatisticsData();
-
-  const isCouncil = isCouncilMember(user);
-  const isAdmin = canManageCouncils(user);
-
-  // Default tab based on role
-  const defaultTab = isCouncil && !isAdmin
-    ? "council"
-    : isAdmin
-    ? "admin"
-    : "lecturer";
-
-  const [activeTab, setActiveTab] = useState(defaultTab);
-
-  // Map API values or fallback to realistic live demo data
-  const totalCount = statistics?.totalInnovations && statistics.totalInnovations > 0
-    ? statistics.totalInnovations
-    : 142;
-  const approvedCount = statistics?.approved && statistics.approved > 0
-    ? statistics.approved
-    : 38;
-  const pendingCount = statistics?.pending && statistics.pending > 0
-    ? statistics.pending
-    : 55;
-  const rejectedCount = statistics?.rejected && statistics.rejected > 0
-    ? statistics.rejected
-    : 16;
-
-  // If user is pure council member, show council dashboard directly
-  if (isCouncil && !isAdmin && !user?.roles?.some(r => r.name === "GIANG_VIEN")) {
-    return (
-      <div className="mx-auto max-w-7xl pb-12">
-        <CouncilMemberDashboardView />
-      </div>
-    );
-  }
-
-  // If user is pure lecturer, show lecturer dashboard directly
-  if (!isAdmin && !isCouncil) {
-    return (
-      <div className="mx-auto max-w-7xl pb-12">
-        <LecturerDashboardView />
-      </div>
-    );
-  }
-
-  return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-12">
-      {/* ── Page Header with Role Switcher Tabs for Admins/Multi-roles ── */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Bảng điều khiển Sáng kiến
-          </h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            Năm học 2026 – 2027 • Trường Đại học Công nghiệp TP. Hồ Chí Minh
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => refetch()}
-            className="h-8.5 px-3 gap-1.5 text-xs border-slate-200 hover:bg-slate-50 text-slate-700"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
-            Làm mới
-          </Button>
-        </div>
-      </div>
-
-      {/* Role View Tabs for privileged users */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="bg-slate-100 p-1 border border-slate-200">
-          <TabsTrigger value="lecturer" className="gap-1.5 text-xs">
-            <UserCheck className="h-3.5 w-3.5" />
-            Góc nhìn Giảng viên
-          </TabsTrigger>
-          <TabsTrigger value="council" className="gap-1.5 text-xs">
-            <Shield className="h-3.5 w-3.5" />
-            Thẩm định Hội đồng
-          </TabsTrigger>
-          <TabsTrigger value="admin" className="gap-1.5 text-xs">
-            <BarChart3 className="h-3.5 w-3.5" />
-            Thống kê Toàn trường
-          </TabsTrigger>
-        </TabsList>
-
-        {/* Tab 1: Góc nhìn Giảng viên */}
-        <TabsContent value="lecturer" className="mt-0">
-          <LecturerDashboardView />
-        </TabsContent>
-
-        {/* Tab 2: Thẩm định Hội đồng */}
-        <TabsContent value="council" className="mt-0">
-          <CouncilMemberDashboardView />
-        </TabsContent>
-
-        {/* Tab 3: Thống kê Toàn trường */}
-        <TabsContent value="admin" className="mt-0 space-y-6">
-          {/* KPI Stat Cards */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatKpiCard
-              title="Tổng sáng kiến"
-              value={totalCount}
-              unit="hồ sơ"
-              subtitle="Tất cả các đợt trong năm"
-              trend={{ value: 14.5, label: "so với năm trước", isPositive: true }}
-              icon={FileText}
-              colorTheme="blue"
-            />
-            <StatKpiCard
-              title="Đã công nhận"
-              value={approvedCount}
-              unit="sáng kiến"
-              subtitle="Cấp Hội đồng Trường"
-              trend={{ value: 8.2, label: "tỷ lệ đạt chuẩn", isPositive: true }}
-              icon={Award}
-              colorTheme="emerald"
-            />
-            <StatKpiCard
-              title="Đang thẩm định"
-              value={pendingCount}
-              unit="hồ sơ"
-              subtitle="HĐ Khoa & Trường chấm"
-              trend={{ value: 5.1, label: "đang chấm", isPositive: true }}
-              icon={Clock}
-              colorTheme="amber"
-            />
-            <StatKpiCard
-              title="Đơn vị tham gia"
-              value="18 / 22"
-              unit="Khoa / Viện"
-              subtitle="Hoàn tất vòng cơ sở"
-              trend={{ value: rejectedCount, label: "cần bổ sung", isPositive: false }}
-              icon={Building2}
-              colorTheme="slate"
-            />
-          </div>
-
-          {/* Charts Grid Row 1 */}
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch">
-            <div className="lg:col-span-7 flex flex-col">
-              <MonthlyTrendAreaChart data={statistics?.newPerMonth} isLoading={isLoading} />
-            </div>
-            <div className="lg:col-span-5 flex flex-col">
-              <InnovationStatusDonutChart
-                data={statistics?.byStatus?.map((s) => ({
-                  status: s.status,
-                  count: s.count,
-                  percentage: s.percentage,
-                }))}
-                isLoading={isLoading}
-              />
-            </div>
-          </div>
-
-          {/* Charts Grid Row 2 */}
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch">
-            <div className="lg:col-span-7 flex flex-col">
-              <FacultyDistributionBarChart isLoading={isLoading} />
-            </div>
-            <div className="lg:col-span-5 flex flex-col">
-              <CriteriaRadarChart isLoading={isLoading} />
-            </div>
-          </div>
-
-          {/* Table */}
-          <InitiativesTable />
-        </TabsContent>
-      </Tabs>
-    </div>
-  );
+  const global = hasRole(user, ROLES.QUAN_TRI_VIEN_HE_THONG, ROLES.QUAN_TRI_VIEN_QLKH_HTQT);
+  const faculty = hasRole(user, ROLES.TRUONG_KHOA, ROLES.QUAN_TRI_VIEN_KHOA);
+  const membership = useMyCouncils({size:1});
+  const council = membership.totalElements > 0;
+  const [selectedTab, setTab] = useState<string>();
+  const tab = selectedTab ?? (global || faculty ? "statistics" : council ? "council" : "personal");
+  return <div className="mx-auto max-w-7xl space-y-5 pb-12">
+    <PageHeader title="Dashboard sáng kiến" breadcrumbs={[{ label: "Tổng quan" }]} />
+    <Tabs value={tab} onValueChange={setTab}>
+      <TabsList className="mb-5">
+        {(global || faculty) && <TabsTrigger value="statistics">{global ? "Toàn trường" : "Khoa của tôi"}</TabsTrigger>}
+        <TabsTrigger value="personal">Cá nhân</TabsTrigger>
+        {council && <TabsTrigger value="council">Hội đồng của tôi</TabsTrigger>}
+      </TabsList>
+      {(global || faculty) && <TabsContent value="statistics"><Statistics global={global} /></TabsContent>}
+      <TabsContent value="personal"><LecturerDashboardView /></TabsContent>
+      {council && <TabsContent value="council"><CouncilMemberDashboardView /></TabsContent>}
+    </Tabs>
+  </div>;
 }

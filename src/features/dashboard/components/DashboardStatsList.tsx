@@ -1,4 +1,4 @@
-import { Card, CardContent } from "@/components/ui/card";
+import { Card,CardContent } from "@/components/ui/card";
 import { useDashboardStatisticsData } from "@/features/dashboard/hooks/useDashboardStatisticsData";
 
 // ─── Stat Card ────────────────────────────────────────────────────────────────
@@ -12,14 +12,14 @@ interface StatCardProps {
 
 function StatCard({ label, value, colorClass, icon }: StatCardProps) {
   return (
-    <Card className="border-gray-200 shadow-sm transition-shadow hover:shadow-md">
+    <Card className="border-slate-200 shadow-sm transition-shadow hover:shadow-md">
       <CardContent className="flex items-center gap-4 p-5">
         <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${colorClass}`}>
           {icon}
         </div>
         <div>
-          <p className="text-sm font-medium text-gray-500">{label}</p>
-          <p className="mt-0.5 text-2xl font-bold text-gray-900">{value}</p>
+          <p className="text-sm font-medium text-slate-500">{label}</p>
+          <p className="mt-0.5 text-2xl font-bold text-slate-900">{value}</p>
         </div>
       </CardContent>
     </Card>
@@ -28,12 +28,12 @@ function StatCard({ label, value, colorClass, icon }: StatCardProps) {
 
 function StatCardSkeleton() {
   return (
-    <Card className="border-gray-200 shadow-sm">
+    <Card className="border-slate-200 shadow-sm">
       <CardContent className="flex items-center gap-4 p-5">
-        <div className="h-12 w-12 animate-pulse rounded-xl bg-gray-100" />
+        <div className="h-12 w-12 animate-pulse rounded-xl bg-slate-100" />
         <div className="flex flex-col gap-2">
-          <div className="h-3 w-24 animate-pulse rounded bg-gray-100" />
-          <div className="h-6 w-16 animate-pulse rounded bg-gray-100" />
+          <div className="h-3 w-24 animate-pulse rounded bg-slate-100" />
+          <div className="h-6 w-16 animate-pulse rounded bg-slate-100" />
         </div>
       </CardContent>
     </Card>

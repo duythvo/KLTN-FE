@@ -7,6 +7,7 @@
  *   kltn:<key>:<option>      one checkbox of a checkbox/radio group
  *   kltn:table:<tableKey>    prototype row of a data table
  *   kltn:<tableKey>.<column> cell variable inside the prototype row
+ *   kltn:repeat:<key>       paragraph group; its nested controls keep their own tags
  */
 import type { V3WrapType } from "@/services/formTemplate.types";
 import type { DateMatch } from "./datePatterns";
@@ -14,7 +15,7 @@ import type { DateMatch } from "./datePatterns";
 export const TAG_PREFIX = "kltn:";
 export const TABLE_TAG_PREFIX = "kltn:table:";
 
-export type PlacedKind = "scalar" | "option" | "table" | "column";
+export type PlacedKind = "scalar" | "option" | "table" | "column" | "repeat";
 
 export interface PlacedVariable {
   id: string;
@@ -29,6 +30,8 @@ export interface PlacedVariable {
   text?: string;
   /** the control lives in a floating text box (dragged freely on the page) */
   floating?: boolean;
+  /** The enclosing repeat group, as reported by the document structure. */
+  groupKey?: string;
 }
 
 /** Where a variable is drawn, in points relative to its page (x) and paragraph (y). */
@@ -73,6 +76,7 @@ export interface DocxEditorAdapter {
    */
   replaceDocument(file: File): Promise<boolean>;
   getSelection(): Promise<EditorSelection | null>;
+  insertRepeatGroup(input: { key: string; label: string; selection?: unknown }): Promise<void>;
   insertVariable(input: { key: string; label: string; mode: InsertMode; controlType?: "text" | "date" | "richText"; selection?: unknown }): Promise<void>;
   /** Checkbox control placed right before the swept option label (radio/checkbox groups). */
   insertOption(input: { key: string; label: string; optionKey: string; optionLabel: string; selection?: unknown }): Promise<void>;
@@ -91,9 +95,15 @@ export interface DocxEditorAdapter {
   insertPictureVariable(input: { key: string; label: string; widthPt: number; heightPt: number; floating: boolean; wrap: V3WrapType }): Promise<void>;
   listVariables(): Promise<PlacedVariable[]>;
   deleteVariable(id: string): Promise<void>;
+  /** Delete every occurrence of one field as a single undoable document change. */
+  deleteVariables(ids: string[]): Promise<void>;
+  undo(): Promise<void>;
+  redo(): Promise<void>;
   renameVariable(id: string, tag: string, alias: string): Promise<void>;
   /** Moves the variable to the current caret (same line or another line). */
   moveVariableToCaret(id: string): Promise<void>;
+  /** Selects the variable's document content so toolbar formatting edits the saved runs. */
+  selectVariable(id: string): Promise<void>;
   revealVariable(id: string): void;
   /** On-page geometry of a variable, used to open its floating text box where the text was. */
   measureVariable(id: string): VariableGeometry | null;
@@ -116,6 +126,7 @@ export interface DocxEditorAdapter {
 /** Parses a kltn tag. Returns null for foreign content controls (they are left untouched). */
 export function parseTag(tag: string | undefined | null): Pick<PlacedVariable, "kind" | "key" | "option" | "tableKey"> | null {
   if (!tag || !tag.startsWith(TAG_PREFIX)) return null;
+  if (tag.startsWith("kltn:repeat:")) return { kind: "repeat", key: tag.slice("kltn:repeat:".length) };
   if (tag.startsWith(TABLE_TAG_PREFIX)) {
     const tableKey = tag.slice(TABLE_TAG_PREFIX.length);
     return { kind: "table", key: tableKey, tableKey };

@@ -15,14 +15,15 @@ export const dashboardKeys = {
  * Fetches and caches dashboard statistics via React Query.
  * Connected to GET /api/innovations/statistics
  */
-export function useDashboardStatisticsData() {
+export function useDashboardStatisticsData(filters: { scope?: string; roundId?: string; departmentId?: string } = {}) {
   const { data, isLoading, isError, error, refetch } = useQuery<InnovationStatisticsResult>({
-    queryKey: dashboardKeys.statistics(),
+    queryKey: [...dashboardKeys.statistics(), filters],
     queryFn: async () => {
-      const res = await innovationApi.getStatistics();
+      const res = await innovationApi.getStatistics(filters);
       return (
         res.data.result ?? {
           totalInnovations: 0,
+          submitted: 0, waitingKhoa: 0, waitingTruong: 0, trackingOnly: 0, stages: [], faculties: [],
           approved: 0,
           pending: 0,
           rejected: 0,

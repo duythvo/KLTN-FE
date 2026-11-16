@@ -5,15 +5,16 @@ import {
   BarChart3,
   ListOrdered,
   FileSpreadsheet,
-  ChevronRight,
 } from "lucide-react";
+import { PageHeader } from "@/components/common/PageHeader";
 import { RoundOverviewTab } from "@/features/innovationRounds/components/RoundOverviewTab";
 import { RoundListTab } from "@/features/innovationRounds/components/RoundListTab";
 import { RoundCreateWizard } from "@/features/innovationRounds/components/RoundCreateWizard";
 import { RoundTemplatesTab } from "@/features/innovationRounds/components/RoundTemplatesTab";
 import { RoundDetailModal } from "@/features/innovationRounds/components/RoundDetailModal";
+import { useOptionalAuth } from "@/context/AuthContext";
+import { canManageRounds } from "@/lib/roleUtils";
 import type { InnovationRoundResponse } from "@/services/innovationRound.types";
-import { Badge } from "@/components/ui/badge";
 
 export type RoundTabId = "overview" | "list" | "create" | "templates";
 
@@ -21,33 +22,33 @@ const TAB_CONFIG: Record<
   RoundTabId,
   {
     title: string;
-    subtitle: string;
     icon: React.ComponentType<{ className?: string }>;
   }
 > = {
   overview: {
     title: "Tổng quan Đợt sáng kiến",
-    subtitle: "Bảng điều khiển thông tin đợt, dòng thời gian các giai đoạn và thống kê số liệu",
+    //subtitle: "Bảng điều khiển thông tin đợt, dòng thời gian các giai đoạn và thống kê số liệu",
     icon: BarChart3,
   },
   list: {
     title: "Danh sách Đợt sáng kiến",
-    subtitle: "Quản lý tất cả các đợt sáng kiến theo năm học, theo dõi trạng thái và tiến độ thẩm định",
+    //subtitle: "Quản lý tất cả các đợt sáng kiến theo năm học, theo dõi trạng thái và tiến độ thẩm định",
     icon: ListOrdered,
   },
   create: {
     title: "Tạo Đợt sáng kiến mới",
-    subtitle: "Thiết lập thông tin đợt, quyết định ban hành, tiêu chí 100 điểm và phân chia các giai đoạn",
+    //subtitle: "Thiết lập thông tin đợt, quyết định ban hành, tiêu chí 100 điểm và phân chia các giai đoạn",
     icon: CalendarRange,
   },
   templates: {
     title: "Cấu hình Biểu mẫu Đợt sáng kiến",
-    subtitle: "Thiết lập các mẫu biểu động, trường thông minh và tài liệu áp dụng cho đợt",
+    //subtitle: "Thiết lập các mẫu biểu động, trường thông minh và tài liệu áp dụng cho đợt",
     icon: FileSpreadsheet,
   },
 };
 
 export default function InnovationRoundsPage() {
+  const canManage = canManageRounds(useOptionalAuth()?.user);
   const { subpage } = useParams<{ subpage?: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -147,12 +148,7 @@ export default function InnovationRoundsPage() {
       activeTab === "create" && editingRoundId
         ? "Chỉnh sửa Đợt sáng kiến"
         : baseMeta.title,
-    subtitle:
-      activeTab === "create" && editingRoundId
-        ? "Cập nhật thông tin đợt, quyết định pháp lý, thang điểm đánh giá và các giai đoạn"
-        : baseMeta.subtitle,
   };
-  const ActiveIcon = currentMeta.icon;
 
   const isFixedViewportTab = activeTab === "list";
 
@@ -164,37 +160,15 @@ export default function InnovationRoundsPage() {
           : "min-h-full overflow-visible pb-10"
       }`}
     >
-      {/* ── Page Header Banner with Breadcrumb (Compact 50%) ── */}
-      <div className="shrink-0 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between border-b border-gray-200/80 pb-2 mb-2.5">
-        <div>
-          {/* Breadcrumb */}
-          <div className="flex items-center gap-1.5 text-[11px] text-gray-500 mb-0.5">
-            <span>Quản lý Đợt sáng kiến</span>
-            <ChevronRight className="h-3 w-3 text-gray-400" />
-            <span className="font-semibold text-[#21409A]">{currentMeta.title}</span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#21409A]/10 text-[#21409A]">
-              <ActiveIcon className="h-3.5 w-3.5" />
-            </div>
-            <div className="flex items-baseline gap-2">
-              <h1 className="text-base sm:text-lg font-bold tracking-tight text-gray-900">
-                {currentMeta.title}
-              </h1>
-              <p className="hidden sm:inline-block text-[11px] text-gray-500">
-                — {currentMeta.subtitle}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Badge variant="outline" className="border-blue-200 bg-blue-50 text-[#21409A] font-medium text-[11px] py-0.5">
-            Đại học Công nghiệp TP.HCM (IUH)
-          </Badge>
-        </div>
-      </div>
+      {/* ── Page Header Banner with Breadcrumb ── */}
+      <PageHeader
+        breadcrumbs={[
+          { label: "Quản lý Đợt sáng kiến" },
+          { label: currentMeta.title },
+        ]}
+        title={currentMeta.title}
+        className="shrink-0 pb-3 mb-4"
+      />
 
       {/* ── Main Tab Contents ── */}
       <div className={`flex-1 flex flex-col ${isFixedViewportTab ? "min-h-0 overflow-hidden" : "overflow-visible"}`}>
@@ -207,14 +181,14 @@ export default function InnovationRoundsPage() {
               setEditingRoundId(null);
               handleTabChange("create");
             }}
-            onEditRound={handleStartEditRound}
+            onEditRound={canManage ? handleStartEditRound : undefined}
           />
         )}
 
         {activeTab === "list" && (
           <RoundListTab
             onViewDetail={handleViewDetail}
-            onEditRound={handleStartEditRound}
+            onEditRound={canManage ? handleStartEditRound : undefined}
             onConfigureTemplates={handleConfigureTemplates}
             onCreateNew={() => {
               setEditingRoundId(null);
@@ -223,7 +197,8 @@ export default function InnovationRoundsPage() {
           />
         )}
 
-        {activeTab === "create" && (
+        {activeTab === "create" && !canManage && <p role="alert">Bạn không có quyền quản lý đợt sáng kiến.</p>}
+        {activeTab === "create" && canManage && (
           <RoundCreateWizard
             editingRoundId={editingRoundId || undefined}
             onSuccess={(savedId) => {
@@ -232,7 +207,7 @@ export default function InnovationRoundsPage() {
               if (targetId) {
                 handleSelectRoundId(targetId);
               }
-              handleTabChange("overview", targetId);
+              handleTabChange("list", targetId);
             }}
             onCancel={handleCancelEdit}
           />
@@ -252,10 +227,10 @@ export default function InnovationRoundsPage() {
         roundId={viewingDetailRoundId}
         isOpen={!!viewingDetailRoundId}
         onClose={() => setViewingDetailRoundId(null)}
-        onEdit={(round) => {
+        onEdit={canManage ? (round) => {
           setViewingDetailRoundId(null);
           handleStartEditRound(round);
-        }}
+        } : undefined}
         onConfigureTemplates={(roundId) => {
           setViewingDetailRoundId(null);
           handleConfigureTemplates(roundId);

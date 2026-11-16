@@ -1,34 +1,33 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import {
-  FileText,
-  Save,
-  Send,
-  CheckCircle2,
-  ShieldAlert,
-  Award,
-  Info,
-  AlertTriangle,
-  Download,
-  Layers,
-  ArrowRight,
-} from "lucide-react";
-import { exportDocxWithData } from "@/lib/docxExportHelper";
-import { evaluationApi } from "@/features/evaluation/api";
-import type {
-  PeriodResponseDto,
-  PersonalEvaluationResponseDto,
-  PersonalEvaluationRequestDto,
-  AnnualEvaluationRating,
-  EvaluationFormType,
-  PersonalEligibilitySummaryDto,
-} from "@/services/evaluation.types";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { Card,CardContent,CardDescription,CardHeader,CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { evaluationApi } from "@/features/evaluation/api";
+import { exportDocxWithData } from "@/lib/docxExportHelper";
+import type {
+AnnualEvaluationRating,
+EvaluationFormType,
+PeriodResponseDto,
+PersonalEligibilitySummaryDto,
+PersonalEvaluationRequestDto,
+PersonalEvaluationResponseDto,
+} from "@/services/evaluation.types";
+import {
+AlertTriangle,
+ArrowRight,
+Award,
+Download,
+Info,
+Layers,
+Save,
+Send,
+ShieldAlert
+} from "lucide-react";
+import { useEffect,useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 export default function PersonalEvaluationDossierPage() {
@@ -367,20 +366,9 @@ export default function PersonalEvaluationDossierPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
+    <div className="mx-auto max-w-7xl space-y-6 pb-16">
       {/* Header */}
-      <div className="border-b pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <FileText className="h-6 w-6 text-[#21409A]" />
-            Kê khai & Tự đánh giá Cá nhân
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Phiếu tự đánh giá, xếp loại chất lượng viên chức (Mẫu 01) và người lao động (Mẫu 02) theo biểu mẫu IUH.
-          </p>
-        </div>
-
-        <div className="w-64">
+      <PageHeader title={"Tự đánh giá cá nhân"} breadcrumbs={[{ label: "Tự đánh giá cá nhân" }]} actions={<><div className="w-64">
           <Select value={selectedPeriodId} onValueChange={setSelectedPeriodId}>
             <SelectTrigger>
               <SelectValue placeholder="Chọn năm học" />
@@ -393,18 +381,17 @@ export default function PersonalEvaluationDossierPage() {
               ))}
             </SelectContent>
           </Select>
-        </div>
-      </div>
+        </div></>} />
 
       {/* Lộ trình Giai đoạn Banner & Chuyển trang Hub */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-xl border border-blue-200 bg-linear-to-r from-blue-50/90 via-indigo-50/60 to-purple-50/40 shadow-2xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-xl border border-blue-200 bg-slate-50    shadow-2xs">
         <div className="flex items-center gap-3">
           <span className="p-2 bg-[#21409A] text-white rounded-lg shadow-2xs">
             <Layers className="h-4 w-4" />
           </span>
           <div>
             <div className="flex items-center gap-2">
-              <Badge className="bg-blue-600 hover:bg-blue-600 text-white text-[10px] px-1.5 py-0 font-bold">
+              <Badge className="bg-blue-600 hover:bg-blue-600 text-white text-xs px-1.5 py-0 font-bold">
                 Giai đoạn 1
               </Badge>
               <span className="text-xs font-bold text-slate-900">
@@ -474,10 +461,10 @@ export default function PersonalEvaluationDossierPage() {
           <Card className="border border-slate-200 shadow-xs">
             <CardHeader className="bg-slate-50/70 border-b pb-3">
               <div className="flex items-center justify-between">
-                <CardTitle className="text-base text-slate-800 font-bold">1. Thông tin Hành chính Viên chức</CardTitle>
+                <CardTitle className="text-base text-slate-800 font-bold">Thông tin Hành chính Viên chức</CardTitle>
                 <div>{renderStatusBadge(dossier.status)}</div>
               </div>
-              <CardDescription>Dữ liệu nhân sự được đồng bộ tự động từ hệ thống</CardDescription>
+              
             </CardHeader>
             <CardContent className="pt-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
               <div>
@@ -704,9 +691,7 @@ export default function PersonalEvaluationDossierPage() {
               <CardTitle className="text-base text-slate-800 font-bold uppercase">
                 II. Tự nhận xét, xếp loại chất lượng
               </CardTitle>
-              <CardDescription>
-                Tự nhận xét ưu khuyết điểm, chọn mức xếp loại và đăng ký danh hiệu thi đua
-              </CardDescription>
+              
             </CardHeader>
             <CardContent className="pt-4 space-y-6">
               {/* 1. Tự nhận xét ưu, khuyết điểm */}
@@ -808,7 +793,7 @@ export default function PersonalEvaluationDossierPage() {
                           />
                           <span className="font-semibold text-sm text-slate-800">{item.label}</span>
                           {item.value === "HOAN_THANH_XUAT_SAC_NHIEM_VU" && dossier.hasActiveDiscipline && (
-                            <Badge variant="outline" className="text-[10px] text-red-600 border-red-300 ml-auto">
+                            <Badge variant="outline" className="text-xs text-red-600 border-red-300 ml-auto">
                               Đã khóa
                             </Badge>
                           )}
@@ -942,7 +927,7 @@ export default function PersonalEvaluationDossierPage() {
             <Card className="border border-indigo-200 bg-indigo-50/20 shadow-xs">
               <CardHeader className="border-b border-indigo-100 pb-3">
                 <CardTitle className="text-base text-indigo-900 font-bold flex items-center gap-2">
-                  <CheckCircle2 className="h-5 w-5 text-indigo-600" />
+                  
                   Ý kiến Nhận xét của Cấp ủy Chi bộ
                 </CardTitle>
                 <CardDescription>

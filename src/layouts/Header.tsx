@@ -1,18 +1,18 @@
-import { useNavigate } from "react-router-dom";
-import { Bell, Menu, User, KeyRound, LogOut, Loader2, ChevronDown } from "lucide-react";
-import { cn } from "@/lib/utils";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import iuhLogoWhite from "@/assets/2. Logo rút gọn/Logo rút gọn_bản vàng - trắng.png";
 import { Button } from "@/components/ui/button";
+import {
+DropdownMenu,
+DropdownMenuContent,
+DropdownMenuItem,
+DropdownMenuLabel,
+DropdownMenuSeparator,
+DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/context/AuthContext";
 import { useLogout } from "@/features/auth/hooks/useLogout";
-import iuhLogoWhite from "@/assets/2. Logo rút gọn/Logo rút gọn_bản vàng - trắng.png";
+import { cn } from "@/lib/utils";
+import { Bell,ChevronDown,KeyRound,Loader2,LogOut,Menu,User } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 interface HeaderProps {
   onMenuToggle: () => void;
@@ -63,9 +63,9 @@ export function Header({ onMenuToggle, isSidebarOpen, isDesktopCollapsed = false
       <img src={iuhLogoWhite} alt="IUH" className="h-8 w-auto object-contain md:hidden" />
 
       {/* ── System title ─────────────────────────────────────────────── */}
-      <h1 className="flex-1 text-sm font-semibold uppercase tracking-wide text-white md:text-base">
-        HỆ THỐNG QUẢN LÝ SÁNG KIẾN
-      </h1>
+      <p className="min-w-0 flex-1 text-sm font-semibold text-white md:text-base">
+        Hệ thống quản lý sáng kiến
+      </p>
 
       {/* ── Actions ──────────────────────────────────────────────────── */}
       <div className="flex items-center gap-1">
@@ -100,18 +100,18 @@ export function Header({ onMenuToggle, isSidebarOpen, isDesktopCollapsed = false
 
           <DropdownMenuContent align="end" className="w-52">
             <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
-              <span className="font-semibold text-gray-900">{displayName}</span>
-              <span className="text-xs text-gray-400">{user?.email}</span>
+              <span className="font-semibold text-slate-900">{displayName}</span>
+              <span className="text-xs text-slate-400">{user?.email}</span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
 
             <DropdownMenuItem id="menu-profile" onSelect={() => navigate("/profile")}>
-              <User className="mr-2 h-4 w-4 text-gray-400" />
+              <User className="mr-2 h-4 w-4 text-slate-400" />
               Thông tin cá nhân
             </DropdownMenuItem>
 
             <DropdownMenuItem id="menu-change-password" onSelect={() => navigate("/change-password")}>
-              <KeyRound className="mr-2 h-4 w-4 text-gray-400" />
+              <KeyRound className="mr-2 h-4 w-4 text-slate-400" />
               Đổi mật khẩu
             </DropdownMenuItem>
 

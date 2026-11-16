@@ -1,15 +1,16 @@
-import { lazy, Suspense } from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { Loader2 } from "lucide-react";
+import { RoleRoute } from "@/components/auth/RoleRoute";
+import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/context/AuthContext";
 import { DashboardLayout } from "@/layouts/DashboardLayout";
-import { Toaster } from "@/components/ui/sonner";
-import { RoleRoute } from "@/components/auth/RoleRoute";
+import { Loader2 } from "lucide-react";
+import { lazy,Suspense } from "react";
+import { BrowserRouter,Navigate,Route,Routes } from "react-router-dom";
 
 // ─── Lazy-loaded pages ────────────────────────────────────────────────────────
 // Each page is code-split automatically — the bundle only loads what the user visits.
 
 const LoginPage               = lazy(() => import("@/pages/LoginPage"));
+const FormAttachmentPage      = lazy(() => import("@/pages/FormAttachmentPage"));
 const DashboardStatisticsPage = lazy(() => import("@/pages/DashboardStatisticsPage"));
 const ProfilePage             = lazy(() => import("@/pages/ProfilePage"));
 const ChangePasswordPage      = lazy(() => import("@/pages/ChangePasswordPage"));
@@ -22,6 +23,7 @@ const InnovationDetailPage    = lazy(() => import("@/pages/InnovationDetailPage"
 const CouncilsPage            = lazy(() => import("@/pages/CouncilsPage"));
 const CreateCouncilPage       = lazy(() => import("@/pages/CreateCouncilPage"));
 const CouncilDetailPage       = lazy(() => import("@/pages/CouncilDetailPage"));
+const ScoringRuleSetsPage = lazy(() => import("@/pages/ScoringRuleSetsPage"));
 const InnovationRoundsPage    = lazy(() => import("@/pages/InnovationRoundsPage"));
 const TemplateFieldEditor     = lazy(() => import("@/pages/TemplateEditorPage"));
 const TemplateDocxEditorPage  = lazy(() => import("@/pages/TemplateDocxEditorPage"));
@@ -60,7 +62,7 @@ const AdvancedAwardsPage             = lazy(() => import("@/pages/AdvancedAwards
 
 function PageSpinner() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50">
+    <div className="flex min-h-screen items-center justify-center bg-slate-50">
       <Loader2 className="h-8 w-8 animate-spin text-[#21409A]" />
     </div>
   );
@@ -80,6 +82,7 @@ function App() {
           <Routes>
             {/* ── Public routes ──────────────────────────────────────── */}
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/form-attachments/:token" element={<FormAttachmentPage />} />
 
             {/* ── Protected routes — DashboardLayout guards the outlet ── */}
             <Route element={<DashboardLayout />}>
@@ -241,6 +244,7 @@ function App() {
 
               {/* Innovation Rounds & Templates */}
               <Route path="/innovation-rounds" element={<InnovationRoundsPage />} />
+              <Route path="/innovation-rounds/scoring-rules" element={<RoleRoute allowedRoles={["QUAN_TRI_VIEN_HE_THONG", "QUAN_TRI_VIEN_QLKH_HTQT"]}><ScoringRuleSetsPage /></RoleRoute>} />
               <Route path="/innovation-rounds/:subpage" element={<InnovationRoundsPage />} />
               <Route path="/templates" element={<Navigate to="/innovation-rounds?tab=templates" replace />} />
               <Route path="/templates/:id/visual-editor" element={<TemplateFieldEditor />} />

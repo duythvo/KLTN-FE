@@ -114,6 +114,18 @@ export function useUpdateInnovationRound() {
   });
 }
 
+/** Activate a saved draft. */
+export function useActivateInnovationRound() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => innovationRoundApi.activate(id),
+    onSuccess: (res, id) => {
+      qc.invalidateQueries({ queryKey: roundKeys.lists() });
+      qc.setQueryData(roundKeys.detail(id), res.data.result);
+    },
+  });
+}
+
 /** Delete innovation round */
 export function useDeleteInnovationRound() {
   const qc = useQueryClient();

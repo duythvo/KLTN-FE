@@ -11,9 +11,15 @@ import type {
   CouncilUpdateRequest,
   CouncilScoreRequest,
   CouncilDecisionRequest,
+  CouncilScoringContext,
 } from "@/services/council.types";
+import type { ApiResponse } from "@/services/auth.types";
 
 export const councilApi = {
+  voteSummary: (councilId: string, innovationId: string) =>
+    apiClient.get<ApiResponse<import("@/services/council.types").SchoolVoteSummary>>(`/api/councils/${councilId}/innovations/${innovationId}/vote-summary`),
+  vote: (councilId: string, innovationId: string, body: { approved: boolean; reason?: string }) =>
+    apiClient.post<ApiResponse<import("@/services/council.types").SchoolVoteSummary>>(`/api/councils/${councilId}/innovations/${innovationId}/vote`, body),
   /** 1. Create department-level council — POST /api/councils/department */
   createDepartment: (body: CouncilCreateRequest) =>
     apiClient.post<ApiCouncilResponse>("/api/councils/department", body),
@@ -35,7 +41,7 @@ export const councilApi = {
   }) => apiClient.get<ApiCouncilPageResponse>("/api/councils", { params }),
 
   /** 3. GET /api/councils/my-councils — paginated list for current logged-in user */
-  getMyCouncils: (params?: { page?: number; size?: number }) =>
+  getMyCouncils: (params?: { page?: number; size?: number; roundId?:string; level?:string }) =>
     apiClient.get<ApiCouncilPageResponse>("/api/councils/my-councils", { params }),
 
   /** GET /api/councils/{councilId} */
@@ -75,6 +81,16 @@ export const councilApi = {
     ),
 
   /** 6. POST /api/councils/{councilId}/complete — Complete / Close council */
+  getScoringContext: (councilId: string, innovationId: string) =>
+    apiClient.get<ApiResponse<CouncilScoringContext>>(
+      `/api/councils/${councilId}/innovations/${innovationId}/scoring-context`
+    ),
+
+  updateScore: (councilId: string, innovationId: string, scoreId: string, body: CouncilScoreRequest) =>
+    apiClient.put<ApiCouncilScoreResponse>(
+      `/api/councils/${councilId}/innovations/${innovationId}/scores/${scoreId}`, body
+    ),
+
   completeCouncil: (councilId: string) =>
     apiClient.post<ApiCouncilResponse>(`/api/councils/${councilId}/complete`),
 
@@ -88,6 +104,9 @@ export const councilApi = {
       `/api/councils/${councilId}/innovations/${innovationId}/decision`,
       body
     ),
+
+  publishInnovation: (councilId: string, innovationId: string) =>
+    apiClient.post<ApiCouncilDecisionResponse>(`/api/councils/${councilId}/innovations/${innovationId}/publish`),
 
   /** GET /api/councils/{councilId}/results */
   getResults: (councilId: string) =>

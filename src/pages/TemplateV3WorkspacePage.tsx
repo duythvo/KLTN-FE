@@ -1,19 +1,22 @@
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  CheckCircle2, FilePenLine, FileText, FileUp, Library, Loader2, PlayCircle, Plus, RefreshCw, Search, Trash2,
-} from "lucide-react";
-import { toast } from "sonner";
+import { DataTableToolbar } from "@/components/common/DataTableToolbar";
+import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog,DialogContent,DialogDescription,DialogFooter,DialogHeader,DialogTitle } from "@/components/ui/dialog";
+import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow } from "@/components/ui/table";
 import { formTemplateApi } from "@/features/formTemplates/api";
 import { innovationRoundApi } from "@/features/innovationRounds/api";
+import { errorMessage,forgetSavedTemplate,peekSavedTemplate,recreateState,templateTypeLabel,v3Routes,type V3UploadState } from "@/features/templateEditorV3/templateMeta";
 import type { FormTemplateListResponse } from "@/services/formTemplate.types";
-import { recreateState } from "@/features/templateEditorV3/templateMeta";
-import { errorMessage, forgetSavedTemplate, peekSavedTemplate, templateTypeLabel, v3Routes, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
+import { useMutation,useQuery,useQueryClient } from "@tanstack/react-query";
+import {
+CheckCircle2,FilePenLine,
+FileUp,Library,Loader2,PlayCircle,Plus,RefreshCw,
+Trash2
+} from "lucide-react";
+import { useEffect,useMemo,useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 
-type Tab = "v3" | "legacy";
 const input = "w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm focus:outline-2 focus:outline-[#21409A]";
 
 /**
@@ -26,7 +29,6 @@ export default function TemplateV3WorkspacePage() {
   /** template the editor just saved (highlighted once when coming back) */
   const [justSaved] = useState(peekSavedTemplate);
   useEffect(() => forgetSavedTemplate(), []);
-  const [tab, setTab] = useState<Tab>("v3");
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState("all");
   /** "Tạo biểu mẫu mới": the editor page opens at once and starts SuperDoc while the dialog is being filled in */
@@ -57,38 +59,17 @@ export default function TemplateV3WorkspacePage() {
   });
 
   const all = useMemo(() => templates.data ?? [], [templates.data]);
-  const counts = { v3: all.filter((t) => t.engineVersion === "v3").length, legacy: all.filter((t) => t.engineVersion !== "v3").length };
   const q = query.trim().toLowerCase();
-  const shown = all.filter((t) => (tab === "v3" ? t.engineVersion === "v3" : t.engineVersion !== "v3"))
+  const shown = all.filter((t) => t.engineVersion === "v3")
     .filter((t) => scope === "all" || (scope === "library" ? !t.innovationRoundId : t.innovationRoundId === scope))
     .filter((t) => !q || t.name.toLowerCase().includes(q) || (t.originalFileName ?? "").toLowerCase().includes(q));
 
   return (
     <main className="mx-auto max-w-[1400px] space-y-4" data-v3-workspace>
-      <header className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-        <div>
-          <h1 className="flex items-center gap-2 text-xl font-semibold text-slate-900"><FileText className="size-5 text-[#21409A]" />Biểu mẫu Word v3</h1>
-          <p className="mt-1 max-w-3xl text-sm text-slate-600">
-            Soạn biểu mẫu trực tiếp trên file Word: Ctrl + quét chữ để tạo biến, quét bảng, chèn ô chữ ký. File xuất ra giữ nguyên bố cục gốc.
-            Biểu mẫu định dạng cũ (v1/v2) không còn được hỗ trợ: tạo lại trên v3 từ file Word (thẻ “Định dạng cũ”).
-          </p>
-        </div>
-        <Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" onClick={() => create()}><Plus className="size-4" />Tạo biểu mẫu mới</Button>
-      </header>
+      <PageHeader title={"Biểu mẫu Word v3"} breadcrumbs={[{ label: "Biểu mẫu Word v3" }]} actions={<><Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" onClick={() => create()}><Plus className="size-4" />Tạo biểu mẫu mới</Button></>} />
 
       <div className="flex flex-wrap items-center gap-2">
-        <div role="tablist" className="flex rounded-lg border border-slate-200 bg-white p-1">
-          {([["v3", "Biểu mẫu v3"], ["legacy", "Định dạng cũ (v1/v2)"]] as const).map(([value, label]) => (
-            <button key={value} role="tab" aria-selected={tab === value} onClick={() => setTab(value)}
-              className={`rounded-md px-3 py-1.5 text-sm ${tab === value ? "bg-[#21409A] font-semibold text-white" : "text-slate-600 hover:bg-slate-100"}`}>
-              {label} <span className="ml-1 opacity-80">{counts[value]}</span>
-            </button>
-          ))}
-        </div>
-        <div className="relative min-w-[240px] flex-1">
-          <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-slate-400" />
-          <input aria-label="Tìm biểu mẫu" placeholder="Tìm theo tên biểu mẫu hoặc file…" className={`${input} pl-8`} value={query} onChange={(e) => setQuery(e.target.value)} />
-        </div>
+        <DataTableToolbar searchValue={query} onSearchChange={value => setQuery(value)} searchPlaceholder="Tìm theo tên biểu mẫu hoặc file…" className="min-w-[240px] flex-1" />
         <select aria-label="Phạm vi" className={`${input} w-auto`} value={scope} onChange={(e) => setScope(e.target.value)}>
           <option value="all">Tất cả phạm vi</option>
           <option value="library">Thư viện mẫu</option>
@@ -101,39 +82,38 @@ export default function TemplateV3WorkspacePage() {
       {templates.isError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{errorMessage(templates.error, "Không tải được danh sách biểu mẫu.")}</p>}
       {templates.isSuccess && !shown.length && (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-          {tab === "v3" ? <>Chưa có biểu mẫu v3 nào. <button className="font-medium text-[#21409A] underline" onClick={() => create()}>Tải file Word lên</button> để bắt đầu.</>
-            : "Không còn biểu mẫu định dạng cũ."}
+          Chưa có biểu mẫu v3 nào. <button className="font-medium text-[#21409A] underline" onClick={() => create()}>Tải file Word lên</button> để bắt đầu.
         </div>
       )}
 
       {shown.length > 0 && (
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs">
-          <table className="w-full min-w-[900px] text-sm" aria-label="Danh sách biểu mẫu">
-            <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-              <tr><th className="px-3 py-2">Biểu mẫu</th><th className="px-3 py-2">Phạm vi</th><th className="px-3 py-2">Loại mẫu</th><th className="px-3 py-2 text-center">Biến</th><th className="px-3 py-2">Trạng thái</th><th className="px-3 py-2 text-right">Thao tác</th></tr>
-            </thead>
-            <tbody>
+          <Table className="w-full min-w-[900px] text-sm" aria-label="Danh sách biểu mẫu">
+            <TableHeader className="bg-slate-50 text-left text-sm text-slate-500">
+              <TableRow><TableHead className="px-3 py-2">Biểu mẫu</TableHead><TableHead className="px-3 py-2">Phạm vi</TableHead><TableHead className="px-3 py-2">Loại mẫu</TableHead><TableHead className="px-3 py-2 text-center">Biến</TableHead><TableHead className="px-3 py-2">Trạng thái</TableHead><TableHead className="px-3 py-2 text-right">Thao tác</TableHead></TableRow>
+            </TableHeader>
+            <TableBody>
               {shown.map((t) => (
-                <tr key={t.id} data-template-row={t.id} data-just-saved={t.id === justSaved || undefined}
+                <TableRow key={t.id} data-template-row={t.id} data-just-saved={t.id === justSaved || undefined}
                   ref={t.id === justSaved ? (row) => row?.scrollIntoView({ block: "center" }) : undefined}
                   className={`border-t border-slate-100 align-top ${t.id === justSaved ? "bg-emerald-50 ring-2 ring-inset ring-emerald-300" : "hover:bg-slate-50/60"}`}>
-                  <td className="px-3 py-2.5">
-                    <div className="font-medium text-slate-900">{t.name}{t.id === justSaved && <span className="ml-2 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">Vừa lưu</span>}</div>
+                  <TableCell className="px-3 py-2.5">
+                    <div className="font-medium text-slate-900">{t.name}{t.id === justSaved && <span className="ml-2 rounded bg-emerald-600 px-1.5 py-0.5 text-xs font-semibold text-white">Vừa lưu</span>}</div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                       <span className={`rounded px-1.5 py-0.5 font-semibold ${t.engineVersion === "v3" ? "bg-blue-100 text-[#21409A]" : t.engineVersion === "v2" ? "bg-amber-100 text-amber-800" : "bg-slate-200 text-slate-700"}`}>{(t.engineVersion ?? "v1").toUpperCase()}</span>
                       <span className="truncate">{t.originalFileName}</span>
                       {t.createdAt && <span>· {new Date(t.createdAt).toLocaleDateString("vi-VN")}</span>}
                     </div>
-                  </td>
-                  <td className="px-3 py-2.5 text-slate-700">{t.innovationRoundName ? <>Đợt: {t.innovationRoundName}</> : <span className="inline-flex items-center gap-1"><Library className="size-3.5" />Thư viện</span>}</td>
-                  <td className="px-3 py-2.5 text-slate-700"><div>{templateTypeLabel(t.templateType)}</div><div className="text-xs text-slate-500">{t.targetAudience}</div></td>
-                  <td className="px-3 py-2.5 text-center font-semibold text-slate-800">{t.fieldCount}</td>
-                  <td className="px-3 py-2.5">
+                  </TableCell>
+                  <TableCell className="px-3 py-2.5 text-slate-700">{t.innovationRoundName ? <>Đợt: {t.innovationRoundName}</> : <span className="inline-flex items-center gap-1"><Library className="size-3.5" />Thư viện</span>}</TableCell>
+                  <TableCell className="px-3 py-2.5 text-slate-700"><div>{templateTypeLabel(t.templateType)}</div><div className="text-xs text-slate-500">{t.targetAudience}</div></TableCell>
+                  <TableCell className="px-3 py-2.5 text-center font-semibold text-slate-800">{t.fieldCount}</TableCell>
+                  <TableCell className="px-3 py-2.5">
                     <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${t.status === "ACTIVE" ? "bg-emerald-100 text-emerald-800" : t.status === "ARCHIVED" ? "bg-slate-200 text-slate-600" : "bg-amber-100 text-amber-800"}`}>
                       {t.status === "ACTIVE" ? "Đang dùng" : t.status === "ARCHIVED" ? "Lưu trữ" : "Bản nháp"}
                     </span>
-                  </td>
-                  <td className="px-3 py-2.5">
+                  </TableCell>
+                  <TableCell className="px-3 py-2.5">
                     <div className="flex flex-wrap justify-end gap-1.5">
                       {t.engineVersion === "v3" ? (
                         <>
@@ -150,11 +130,11 @@ export default function TemplateV3WorkspacePage() {
                       )}
                       <Button size="sm" variant="ghost" className="text-rose-700" aria-label={`Xoá ${t.name}`} onClick={() => setDeleting(t)}><Trash2 className="size-4" /></Button>
                     </div>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
 

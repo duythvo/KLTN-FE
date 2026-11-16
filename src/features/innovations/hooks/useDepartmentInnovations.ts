@@ -22,7 +22,9 @@ export function useDepartmentInnovations({
   const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
     queryKey: [...innovationKeys.all, "department", { page, size, roundId, status, keyword }],
     queryFn: async () => {
-      const res = await innovationApi.getDepartmentInnovations({ page, size, roundId, status, keyword });
+      const res = status?.startsWith("STAGE_")
+        ? await innovationApi.getStatisticsRecords({ scope: "FACULTY", stage: status.slice(6), page, size, roundId, keyword })
+        : await innovationApi.getDepartmentInnovations({ page, size, roundId, status, keyword });
       return res.data.result;
     },
     enabled,

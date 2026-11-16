@@ -1,7 +1,8 @@
 import type { FieldSchema } from "@/services/formTemplate.types";
+import { ADMINISTRATIVE_DATE_FORMAT } from "../dateFormats";
 
 export const REGEX_PRESETS = [
-  { label: "Tùy chỉnh (nhập tự do)", value: "" },
+  { label: "Không áp dụng", value: "" },
   { label: "Họ và tên (chỉ chữ)", value: "^[a-zA-ZÀ-ỹ\\s]+$" },
   { label: "Email", value: "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$" },
   { label: "Số điện thoại VN", value: "^(0|\\+84)[3|5|7|8|9][0-9]{8}$" },
@@ -13,6 +14,15 @@ export const REGEX_PRESETS = [
 
 interface Props { field: FieldSchema; onChange: (patch: Partial<FieldSchema>) => void; column?: boolean }
 const inputClass = "mt-1 block w-full rounded border border-slate-300 bg-white p-2 text-sm focus:outline-2 focus:outline-[#21409A]";
+
+export function FieldPlaceholderInput({ field, onChange }: Pick<Props, "field" | "onChange">) {
+  return <label className="block text-sm font-medium text-slate-700">
+    Chú thích
+    <input className={inputClass} maxLength={2000} value={field.placeholder ?? ""}
+      placeholder="Ví dụ: Nhập họ và tên đầy đủ"
+      onChange={e => onChange({ placeholder: e.target.value || undefined })} />
+  </label>;
+}
 
 export function MarkerFieldConfiguration({ field, onChange, column }: Props) {
   const matchedPreset = REGEX_PRESETS.find(p => p.value && p.value === field.pattern);
@@ -44,13 +54,13 @@ export function MarkerFieldConfiguration({ field, onChange, column }: Props) {
         </>
       )}
 
-      {/* Regex Pattern with Presets */}
       {["text", "textarea", "tel", "email", "idNumber", "number", "currency"].includes(field.type) && (
         <div className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50/50 p-2.5">
           <label className="block text-xs font-semibold text-slate-800">
-            Mẫu kiểm tra dữ liệu (Regex)
+            Mẫu kiểm tra dữ liệu
           </label>
           <select
+            aria-label="Mẫu kiểm tra dữ liệu"
             className={`text-xs ${inputClass}`}
             value={matchedPreset ? matchedPreset.value : (field.pattern ? "custom" : "")}
             onChange={e => {
@@ -64,23 +74,29 @@ export function MarkerFieldConfiguration({ field, onChange, column }: Props) {
                 {p.label}
               </option>
             ))}
-            {!matchedPreset && field.pattern && <option value="custom">Mẫu tự nhập</option>}
+            {!matchedPreset && field.pattern && <option value="custom">Mẫu đã lưu</option>}
           </select>
-          <input
-            className={`font-mono text-xs ${inputClass}`}
-            placeholder="VD: ^[0-9]{10}$"
-            value={field.pattern ?? ""}
-            onChange={e => onChange({ pattern: e.target.value || undefined })}
-          />
         </div>
       )}
 
-      {["date", "number", "currency"].includes(field.type) && (
+      {field.type === "date" && (
+        <label className="block text-xs font-medium text-slate-700">
+          Định dạng ngày khi xuất Word
+          <select className={inputClass} value={field.format === "dd/MM/yyyy" ? "" : field.format ?? ""}
+            onChange={(event) => onChange({ format: event.target.value || undefined })}>
+            <option value="">Ngày/tháng/năm (10/11/2026)</option>
+            <option value={ADMINISTRATIVE_DATE_FORMAT}>Ngày hành chính (ngày 10 tháng 11 năm 2026)</option>
+            {field.format && !["dd/MM/yyyy", ADMINISTRATIVE_DATE_FORMAT].includes(field.format)
+              && <option value={field.format}>Định dạng đã lưu</option>}
+          </select>
+        </label>
+      )}
+      {["number", "currency"].includes(field.type) && (
         <label className="block text-xs font-medium text-slate-700">
           Định dạng khi xuất Word
           <input
             className={inputClass}
-            placeholder={field.type === "date" ? "dd/MM/yyyy" : "#,##0.##"}
+            placeholder="#,##0.##"
             value={field.format ?? ""}
             onChange={e => onChange({ format: e.target.value || undefined })}
           />

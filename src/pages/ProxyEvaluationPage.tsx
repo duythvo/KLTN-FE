@@ -1,35 +1,33 @@
-import { useState, useEffect } from "react";
-import {
-  FileText,
-  Save,
-  Send,
-  Upload,
-  UserCheck,
-  Users,
-  Search,
-  CheckCircle,
-  XCircle,
-} from "lucide-react";
-import { evaluationApi } from "@/features/evaluation/api";
-import { userApi } from "@/features/users/api";
-import { departmentApi } from "@/features/departments/api";
-import type {
-  PeriodResponseDto,
-  PersonalEvaluationResponseDto,
-  PersonalEvaluationRequestDto,
-  AnnualEvaluationRating,
-  EvaluationFormType,
-} from "@/services/evaluation.types";
-import type { UserResponse } from "@/services/user.types";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { Card,CardContent,CardDescription,CardHeader,CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { toast } from "sonner";
+import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from "@/components/ui/select";
+import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import { departmentApi } from "@/features/departments/api";
+import { evaluationApi } from "@/features/evaluation/api";
+import { userApi } from "@/features/users/api";
 import { getErrorMessage } from "@/lib/utils";
+import type {
+AnnualEvaluationRating,
+EvaluationFormType,
+PeriodResponseDto,
+PersonalEvaluationRequestDto,
+PersonalEvaluationResponseDto,
+} from "@/services/evaluation.types";
+import type { UserResponse } from "@/services/user.types";
+import {
+CheckCircle,
+Save,
+Search,
+Send,
+XCircle
+} from "lucide-react";
+import { useEffect,useState } from "react";
+import { toast } from "sonner";
 
 export default function ProxyEvaluationPage() {
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
@@ -279,23 +277,9 @@ export default function ProxyEvaluationPage() {
   const selectedTargetUser = departmentUsers.find((u) => u.id === selectedTargetUserId);
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto p-4 md:p-6">
+    <div className="mx-auto max-w-7xl space-y-6 pb-16">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <UserCheck className="h-7 w-7 text-primary" />
-            <h1 className="text-2xl font-bold tracking-tight">
-              Nhập Hộ Đánh Giá Cá Nhân (Thư Ký / Quản Trị Đơn Vị)
-            </h1>
-          </div>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Hỗ trợ nhập hồ sơ tự đánh giá cho cán bộ, giảng viên theo Mẫu 01/02 (Tuân thủ biểu mẫu IUH và Công văn 882/ĐHCN-TCHC)
-          </p>
-        </div>
-
-        {/* Period Selector */}
-        <div className="flex items-center gap-3">
+      <PageHeader title={"Nhập hộ đánh giá cá nhân"} breadcrumbs={[{ label: "Nhập hộ đánh giá cá nhân" }]} actions={<><div className="flex items-center gap-3">
           <Label className="whitespace-nowrap font-medium text-sm">Đợt đánh giá:</Label>
           <Select value={selectedPeriodId} onValueChange={setSelectedPeriodId}>
             <SelectTrigger className="w-[260px]">
@@ -309,14 +293,13 @@ export default function ProxyEvaluationPage() {
               ))}
             </SelectContent>
           </Select>
-        </div>
-      </div>
+        </div></>} />
 
       {/* Target User Selection */}
       <Card className="border-blue-200 bg-blue-50/40">
         <CardHeader className="pb-3">
           <CardTitle className="text-base flex items-center gap-2 text-blue-900">
-            <Users className="h-5 w-5 text-blue-600" />
+            
             Bước 1: Chọn Cán Bộ Cần Nhập Hộ
           </CardTitle>
           <CardDescription>
@@ -415,7 +398,7 @@ export default function ProxyEvaluationPage() {
       <Card className="border-amber-300 bg-amber-50/50">
         <CardHeader className="pb-3">
           <CardTitle className="text-base flex items-center gap-2 text-amber-900">
-            <Upload className="h-5 w-5 text-amber-600" />
+            
             Bước 2: Đính Kèm Bản Scan Chữ Ký / Văn Bản Ủy Quyền
           </CardTitle>
           <CardDescription className="text-amber-800">
@@ -445,7 +428,7 @@ export default function ProxyEvaluationPage() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
-            <FileText className="h-5 w-5 text-primary" />
+            
             Bước 3: Nội Dung Tự Đánh Giá (Mẫu 01 / Mẫu 02)
           </CardTitle>
         </CardHeader>
@@ -516,7 +499,7 @@ export default function ProxyEvaluationPage() {
               >
                 <input
                   type="checkbox"
-                  className="mt-1 h-4 w-4 rounded border-gray-300 text-primary"
+                  className="mt-1 h-4 w-4 rounded border-slate-300 text-primary"
                   checked={registeredTitles.includes("TITLE_LDTT_CN")}
                   onChange={() => handleTitleToggle("TITLE_LDTT_CN")}
                 />
@@ -537,7 +520,7 @@ export default function ProxyEvaluationPage() {
               >
                 <input
                   type="checkbox"
-                  className="mt-1 h-4 w-4 rounded border-gray-300 text-primary"
+                  className="mt-1 h-4 w-4 rounded border-slate-300 text-primary"
                   checked={registeredTitles.includes("TITLE_CSTĐCS")}
                   onChange={() => handleTitleToggle("TITLE_CSTĐCS")}
                 />
@@ -620,39 +603,37 @@ export default function ProxyEvaluationPage() {
             <CardTitle className="text-base">
               Hồ Sơ Đã Nộp Trong Đơn Vị ({deptEvaluations.length})
             </CardTitle>
-            <CardDescription>
-              Theo dõi tình trạng nộp hồ sơ của toàn bộ cán bộ thuộc đơn vị trong đợt này
-            </CardDescription>
+            
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b text-left text-muted-foreground text-xs font-semibold">
-                    <th className="py-2.5 px-3">Cán bộ</th>
-                    <th className="py-2.5 px-3">Biểu mẫu</th>
-                    <th className="py-2.5 px-3">Tự xếp loại</th>
-                    <th className="py-2.5 px-3">Trạng thái</th>
-                    <th className="py-2.5 px-3">Nhập hộ</th>
-                    <th className="py-2.5 px-3 text-right">Chi tiết</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
+              <Table className="w-full text-sm">
+                <TableHeader>
+                  <TableRow className="border-b text-left text-muted-foreground text-xs font-semibold">
+                    <TableHead className="py-2.5 px-3">Cán bộ</TableHead>
+                    <TableHead className="py-2.5 px-3">Biểu mẫu</TableHead>
+                    <TableHead className="py-2.5 px-3">Tự xếp loại</TableHead>
+                    <TableHead className="py-2.5 px-3">Trạng thái</TableHead>
+                    <TableHead className="py-2.5 px-3">Nhập hộ</TableHead>
+                    <TableHead className="py-2.5 px-3 text-right">Chi tiết</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody className="divide-y">
                   {deptEvaluations.map((ev) => (
-                    <tr key={ev.id} className="hover:bg-muted/40">
-                      <td className="py-2.5 px-3 font-medium">
+                    <TableRow key={ev.id} className="hover:bg-muted/40">
+                      <TableCell className="py-2.5 px-3 font-medium">
                         {ev.fullName}
                         <div className="text-xs text-muted-foreground">{ev.personalId}</div>
-                      </td>
-                      <td className="py-2.5 px-3">
+                      </TableCell>
+                      <TableCell className="py-2.5 px-3">
                         <Badge variant="outline">
                           {ev.formType === "MAU_02_NGUOI_LAO_DONG" || ev.formType === "MAU_06_NGUOI_LAO_DONG"
                             ? "Mẫu 02 (Người lao động)"
                             : "Mẫu 01 (Viên chức)"}
                         </Badge>
-                      </td>
-                      <td className="py-2.5 px-3">{ev.selfRating || "—"}</td>
-                      <td className="py-2.5 px-3">
+                      </TableCell>
+                      <TableCell className="py-2.5 px-3">{ev.selfRating || "—"}</TableCell>
+                      <TableCell className="py-2.5 px-3">
                         <Badge
                           variant={
                             ev.status === "FINAL_APPROVED"
@@ -664,8 +645,8 @@ export default function ProxyEvaluationPage() {
                         >
                           {ev.status}
                         </Badge>
-                      </td>
-                      <td className="py-2.5 px-3">
+                      </TableCell>
+                      <TableCell className="py-2.5 px-3">
                         {ev.isProxy ? (
                           <Badge variant="destructive" className="text-xs">
                             Có (Bản scan đính kèm)
@@ -673,8 +654,8 @@ export default function ProxyEvaluationPage() {
                         ) : (
                           <span className="text-muted-foreground text-xs">Tự nộp</span>
                         )}
-                      </td>
-                      <td className="py-2.5 px-3 text-right">
+                      </TableCell>
+                      <TableCell className="py-2.5 px-3 text-right">
                         <Button
                           size="sm"
                           variant="ghost"
@@ -682,11 +663,11 @@ export default function ProxyEvaluationPage() {
                         >
                           Chọn sửa
                         </Button>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </CardContent>
         </Card>

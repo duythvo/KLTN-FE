@@ -10,6 +10,7 @@ interface UseAllInnovationsOptions {
   status?: string;
   keyword?: string;
   enabled?: boolean;
+  schoolPending?: boolean;
 }
 
 export function useAllInnovations({
@@ -20,11 +21,16 @@ export function useAllInnovations({
   status,
   keyword,
   enabled = true,
+  schoolPending = false,
 }: UseAllInnovationsOptions = {}) {
   const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
-    queryKey: [...innovationKeys.all, "all", { page, size, departmentId, roundId, status, keyword }],
+    queryKey: [...innovationKeys.all, "all", { page, size, departmentId, roundId, status, keyword, schoolPending }],
     queryFn: async () => {
-      const res = await innovationApi.getAllInnovations({ page, size, departmentId, roundId, status, keyword });
+      const res = status?.startsWith("STAGE_")
+        ? await innovationApi.getStatisticsRecords({ scope: "GLOBAL", stage: status.slice(6), page, size, departmentId, roundId, keyword })
+        : schoolPending
+        ? await innovationApi.getSchoolPending({ page, size, departmentId, roundId, keyword })
+        : await innovationApi.getAllInnovations({ page, size, departmentId, roundId, status, keyword });
       return res.data.result;
     },
     enabled,

@@ -1,14 +1,14 @@
-import { useMemo } from "react";
-import { format } from "date-fns";
-import {
-  Scale,
-  FileText,
-} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type {
-  ScoringCriteriaResponse,
-  InnovationDecisionResponse,
+InnovationDecisionResponse,
+ScoringCriteriaResponse,
 } from "@/services/innovationRound.types";
+import { format } from "date-fns";
+import {
+FileText,
+Scale,
+} from "lucide-react";
+import { useMemo } from "react";
 
 interface ScoringCriteriaEvaluationListProps {
   scoringCriteria?: ScoringCriteriaResponse[];
@@ -66,15 +66,15 @@ export function ScoringCriteriaEvaluationList({
   };
 
   return (
-    <div className="rounded-xl border border-gray-200/90 bg-white p-3.5 sm:p-4 shadow-2xs space-y-3">
+    <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 sm:p-4 shadow-2xs space-y-3">
       {/* ── Tiêu đề & Tổng điểm ── */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
         <div className="flex items-center gap-2">
           <Scale className="h-4 w-4 text-[#21409A]" />
-          <h3 className="text-xs sm:text-sm font-bold text-gray-900">
+          <h3 className="text-xs sm:text-sm font-bold text-slate-900">
             Tiêu chuẩn & Thang điểm đánh giá
           </h3>
-          <span className="text-[11px] text-gray-400">
+          <span className="text-[11px] text-slate-400">
             ({sortedCriteria.length} nhóm tiêu chí)
           </span>
         </div>
@@ -85,7 +85,7 @@ export function ScoringCriteriaEvaluationList({
               variant="outline"
               className="border-emerald-200 bg-emerald-50 text-emerald-800 font-bold text-xs"
             >
-              Tổng thang điểm: {totalMaxScore} điểm
+              Tổng thang điểm: {totalMaxScore} điểm · Ngưỡng đạt: {decision?.passingScore ?? 80}
             </Badge>
           )}
 
@@ -106,18 +106,18 @@ export function ScoringCriteriaEvaluationList({
         <div className="rounded-lg bg-blue-50/50 p-3 border border-blue-100 text-xs space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <FileText className="h-3.5 w-3.5 text-[#21409A]" />
-            <span className="font-bold text-gray-800">Căn cứ quyết định:</span>
+            <span className="font-bold text-slate-800">Căn cứ quyết định:</span>
             <span className="font-bold text-[#21409A]">
               {decision.decisionNumber || "Quy định hoạt động sáng kiến"}
             </span>
             {decision.issuedDate && (
-              <span className="text-gray-500 text-[11px]">
+              <span className="text-slate-500 text-[11px]">
                 (Ban hành ngày {formatDate(decision.issuedDate.toString())})
               </span>
             )}
           </div>
           {decision.title && (
-            <p className="text-gray-600 text-[11px] font-medium leading-relaxed">
+            <p className="text-slate-600 text-[11px] font-medium leading-relaxed">
               {decision.title}
             </p>
           )}
@@ -127,11 +127,11 @@ export function ScoringCriteriaEvaluationList({
       {/* ── Danh sách tiêu chí (Điểm từ cao tới thấp) ── */}
       {sortedCriteria.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-6 px-4 text-center">
-          <Scale className="h-8 w-8 text-gray-400 mb-1.5" />
-          <p className="text-xs font-semibold text-gray-700">
+          <Scale className="h-8 w-8 text-slate-400 mb-1.5" />
+          <p className="text-xs font-semibold text-slate-700">
             Chưa có tiêu chí đánh giá cho đợt này
           </p>
-          <p className="text-[11px] text-gray-400 mt-0.5">
+          <p className="text-[11px] text-slate-400 mt-0.5">
             Dữ liệu tiêu chí đánh giá sẽ được áp dụng cho Hội đồng thẩm định và chấm điểm sáng kiến.
           </p>
         </div>
@@ -140,16 +140,16 @@ export function ScoringCriteriaEvaluationList({
           {sortedCriteria.map((criterion, cIdx) => (
             <div
               key={criterion.id || cIdx}
-              className="rounded-lg border border-gray-200/90 bg-white p-3 flex flex-col justify-between hover:border-blue-200 transition-colors shadow-2xs"
+              className="rounded-lg border border-slate-200/90 bg-white p-3 flex flex-col justify-between hover:border-blue-200 transition-colors shadow-2xs"
             >
               <div>
                 {/* Header Tiêu chí cha */}
-                <div className="flex items-start justify-between gap-2 border-b border-gray-100 pb-2 mb-2">
+                <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2 mb-2">
                   <div className="flex items-start gap-1.5">
                     <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[#21409A] font-bold text-[11px] mt-0.5">
                       {cIdx + 1}
                     </span>
-                    <h4 className="font-bold text-xs text-gray-900 leading-tight">
+                    <h4 className="font-bold text-xs text-slate-900 leading-tight">
                       {criterion.name}
                     </h4>
                   </div>
@@ -161,6 +161,7 @@ export function ScoringCriteriaEvaluationList({
                   </Badge>
                 </div>
 
+                <p className="mb-2 text-sm text-slate-600">{criterion.scoringMode === "LEVEL" ? "Chọn một mức đánh giá":"Cộng điểm các mục con / nhập điểm trực tiếp"}</p>
                 {/* Danh sách các mức thang điểm (Điểm cao -> Điểm thấp) */}
                 {criterion.subCriteria && criterion.subCriteria.length > 0 && (
                   <div className="space-y-1.5 mt-2">
@@ -185,8 +186,8 @@ export function ScoringCriteriaEvaluationList({
                             mode === "scoring"
                               ? isSelected
                                 ? "bg-blue-50 border-blue-400 text-blue-900 cursor-pointer shadow-xs"
-                                : "bg-gray-50/70 border-gray-100 text-gray-700 hover:bg-blue-50/40 cursor-pointer"
-                              : "bg-gray-50/70 border-gray-100 text-gray-700"
+                                : "bg-slate-50/70 border-slate-100 text-slate-700 hover:bg-blue-50/40 cursor-pointer"
+                              : "bg-slate-50/70 border-slate-100 text-slate-700"
                           }`}
                         >
                           <div className="flex items-start gap-1.5">
@@ -205,7 +206,7 @@ export function ScoringCriteriaEvaluationList({
                                 className="mt-0.5 text-[#21409A] focus:ring-[#21409A]"
                               />
                             ) : (
-                              <span className="text-gray-400">•</span>
+                              <span className="text-slate-400">•</span>
                             )}
                             <span className="leading-snug">{sub.name}</span>
                           </div>

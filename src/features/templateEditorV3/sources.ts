@@ -32,7 +32,7 @@ export const SOURCE_TYPES: MarkerFieldType[] = ["text", "textarea", "date", "num
 
 export interface PrefillContext {
   user?: { fullName?: string; departmentName?: string; email?: string; phoneNumber?: string; personalId?: string } | null;
-  innovation?: { innovationName?: string } | null;
+  innovation?: { innovationName?: string; isScore?: boolean; coInnovations?: import("@/services/innovation.types").InnovationCoInnovationRequest[] } | null;
   today?: Date;
 }
 
@@ -48,7 +48,7 @@ export function prefillValue(field: FieldSchema, ctx: PrefillContext): string | 
   const today = ctx.today ?? new Date();
   switch (field.smartType as SmartType | undefined) {
     case "user_data": return ctx.user?.[field.userFieldKey as keyof NonNullable<PrefillContext["user"]>] || undefined;
-    case "innovation_data": return ctx.innovation?.[field.userFieldKey as keyof NonNullable<PrefillContext["innovation"]>] || undefined;
+    case "innovation_data": return ctx.innovation?.innovationName || undefined;
     case "academic_year": return academicYear(today);
     case "current_date": return iso(today);
     default: return undefined;
@@ -60,6 +60,12 @@ export function prefillValues(fields: FieldSchema[], ctx: PrefillContext, curren
   const out = { ...current };
   for (const field of fields) {
     const existing = current[field.name];
+    if (field.type === "repeat") {
+      const items = Array.isArray(existing) ? existing : [{}];
+      out[field.name] = items.map((item) => prefillValues(field.columns ?? [], ctx,
+        item && typeof item === "object" && !Array.isArray(item) ? item as Record<string, unknown> : {}));
+      continue;
+    }
     if (existing != null && existing !== "") continue;
     const value = prefillValue(field, ctx);
     if (value !== undefined) out[field.name] = value;
@@ -90,6 +96,7 @@ export function suggestSource(label: string): Pick<FieldSchema, "smartType" | "u
 }
 
 export function sourceLabel(field: FieldSchema): string | null {
+  if (field.source) return ({ innovation: "Dữ liệu sáng kiến", user: "Dữ liệu người dùng", reference: "Tham chiếu mẫu", score: "Điểm HĐ Khoa", innovations: "Danh sách sáng kiến" })[field.source.kind];
   const smart = field.smartType as SmartType | undefined;
   if (!smart || !(smart in SOURCE_LABELS)) return null;
   const key = [...USER_KEYS, ...INNOVATION_KEYS].find((k) => k.key === field.userFieldKey);

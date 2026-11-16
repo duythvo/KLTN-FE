@@ -1,7 +1,7 @@
-import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
-import { createPortal } from "react-dom";
-import { Search, ChevronDown, Check, X, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Check,ChevronDown,Loader2,Search,X } from "lucide-react";
+import React,{ useCallback,useEffect,useMemo,useRef,useState } from "react";
+import { createPortal } from "react-dom";
 
 export interface SearchableSelectOption {
   value: string;
@@ -270,7 +270,7 @@ export function SearchableSelect({
                 {selectedOption.label}
               </span>
               {selectedOption.badge && (
-                <span className="inline-block px-1.5 py-0.5 rounded text-[10px] bg-slate-100 text-slate-600 font-normal shrink-0">
+                <span className="inline-block px-1.5 py-0.5 rounded text-xs bg-slate-100 text-slate-600 font-normal shrink-0">
                   {selectedOption.badge}
                 </span>
               )}
@@ -391,7 +391,7 @@ export function SearchableSelect({
                         <div className="flex items-center gap-1.5">
                           <span className="truncate">{opt.label}</span>
                           {opt.badge && (
-                            <span className="px-1.5 py-0.2 rounded text-[10px] bg-slate-100 text-slate-600 font-normal shrink-0">
+                            <span className="px-1.5 py-0.2 rounded text-xs bg-slate-100 text-slate-600 font-normal shrink-0">
                               {opt.badge}
                             </span>
                           )}

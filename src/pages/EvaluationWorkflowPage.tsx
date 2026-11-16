@@ -1,43 +1,40 @@
-import { useState, useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
-import {
-  Calendar,
-  CheckCircle2,
-  Clock,
-  FileText,
-  Users,
-  Award,
-  AlertCircle,
-  ArrowRight,
-  ShieldCheck,
-  FileSpreadsheet,
-  ChevronRight,
-  Gavel,
-  Layers,
-  Sparkles,
-  Lock,
-  Info,
-} from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card,CardContent,CardHeader,CardTitle } from "@/components/ui/card";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+Select,
+SelectContent,
+SelectItem,
+SelectTrigger,
+SelectValue,
 } from "@/components/ui/select";
-import { evaluationApi } from "@/features/evaluation/api";
 import { useAuth } from "@/context/AuthContext";
+import { evaluationApi } from "@/features/evaluation/api";
 import {
-  isAdmin,
-  isDeptAdmin,
-  isDeptHead,
-  isCouncilMember,
-  isUniversityAdmin,
+isAdmin,
+isCouncilMember,
+isDeptAdmin,
+isDeptHead,
+isUniversityAdmin,
 } from "@/lib/roleUtils";
 import type { PeriodResponseDto } from "@/services/evaluation.types";
+import {
+ArrowRight,
+Award,
+Calendar,
+CheckCircle2,
+ClipboardCheck,
+Clock,
+FileText,
+Gavel,
+Info,
+Lock,
+ShieldCheck,
+Users
+} from "lucide-react";
+import { useEffect,useMemo,useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 export type WorkflowStageId =
   | "STAGE_1_INDIVIDUAL"
@@ -581,24 +578,7 @@ export default function EvaluationWorkflowPage() {
   return (
     <div className="space-y-6 pb-12">
       {/* ─── Breadcrumb & Top Bar ──────────────────────────────────────────────── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs text-slate-500 mb-1">
-            <span>Đánh giá & Thi đua</span>
-            <ChevronRight className="h-3 w-3 text-slate-400" />
-            <span className="font-semibold text-[#21409A]">Lộ trình & Quy trình theo Giai đoạn</span>
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <Layers className="h-6 w-6 text-[#21409A]" />
-            Lộ trình Quy trình Đánh giá & Thi đua
-          </h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Theo dõi chi tiết 5 giai đoạn chuẩn hóa, nắm rõ công việc của bạn và chuyển nhanh đến trang tác nghiệp.
-          </p>
-        </div>
-
-        {/* Period Selector */}
-        <div className="flex items-center gap-3 shrink-0">
+      <PageHeader title={"Quy trình đánh giá và thi đua"} breadcrumbs={[{ label: "Quy trình đánh giá và thi đua" }]} actions={<><div className="flex items-center gap-3 shrink-0">
           <div className="text-right hidden sm:block">
             <span className="text-xs text-slate-500 block">Đợt đánh giá</span>
             <span className="text-xs font-bold text-slate-800">
@@ -617,18 +597,17 @@ export default function EvaluationWorkflowPage() {
               ))}
             </SelectContent>
           </Select>
-        </div>
-      </div>
+        </div></>} />
 
       {/* ─── Active Stage Hero Banner ─────────────────────────────────────────── */}
-      <Card className="border-blue-200 bg-linear-to-r from-blue-900 via-indigo-900 to-slate-900 text-white shadow-md overflow-hidden relative">
-        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-radial from-white/10 to-transparent pointer-events-none" />
+      <Card className="border-blue-200 bg-[#21409A]    text-white shadow-md overflow-hidden relative">
+        
         <CardContent className="p-5 sm:p-6 relative z-10">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge className="bg-emerald-500 hover:bg-emerald-600 text-white border-0 text-xs px-2.5 py-0.5 font-bold uppercase tracking-wide">
-                  <Sparkles className="h-3 w-3 mr-1 inline" />
+                  <ClipboardCheck className="h-3 w-3 mr-1 inline" />
                   Đang diễn ra
                 </Badge>
                 <span className="text-xs text-blue-200">
@@ -728,7 +707,7 @@ export default function EvaluationWorkflowPage() {
                         Đã qua
                       </span>
                     ) : isCurrent ? (
-                      <Badge className="bg-[#21409A] hover:bg-[#21409A] text-[10px] h-5 px-1.5 font-bold animate-pulse">
+                      <Badge className="bg-[#21409A] hover:bg-[#21409A] text-xs h-5 px-1.5 font-bold animate-pulse">
                         Hiện tại
                       </Badge>
                     ) : (
@@ -911,7 +890,7 @@ export default function EvaluationWorkflowPage() {
                           {task.roleLabel}
                         </Badge>
                         {task.isPrimary && (
-                          <Badge className="bg-amber-500 text-white text-[10px] px-1.5 py-0 h-4 font-bold">
+                          <Badge className="bg-amber-500 text-white text-xs px-1.5 py-0 h-4 font-bold">
                             Quan trọng
                           </Badge>
                         )}
@@ -962,7 +941,7 @@ export default function EvaluationWorkflowPage() {
           <Card className="border-slate-200 shadow-2xs">
             <CardHeader className="p-4 pb-3 border-b bg-slate-50/70">
               <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 text-[#21409A]" />
+                
                 Thông tin & Quy định giai đoạn
               </CardTitle>
             </CardHeader>
@@ -999,26 +978,24 @@ export default function EvaluationWorkflowPage() {
           <Card className="border-slate-200 shadow-2xs">
             <CardHeader className="p-4 pb-3 border-b bg-slate-50/70">
               <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                
                 Văn bản & Biểu mẫu giai đoạn này ({selectedStage.docs.length})
               </CardTitle>
-              <CardDescription className="text-xs text-slate-500">
-                Các hồ sơ cần chuẩn bị hoặc xuất tự động từ hệ thống
-              </CardDescription>
+              
             </CardHeader>
             <CardContent className="p-3 divide-y divide-slate-100">
               {selectedStage.docs.map((doc, idx) => (
                 <div key={idx} className="py-2.5 first:pt-1 last:pb-1 text-xs space-y-1">
                   <div className="flex items-start justify-between gap-2">
                     <span className="font-bold text-slate-900 flex items-center gap-1.5">
-                      <span className="px-1.5 py-0.5 rounded bg-blue-100 text-[#21409A] font-extrabold text-[10px]">
+                      <span className="px-1.5 py-0.5 rounded bg-blue-100 text-[#21409A] font-extrabold text-xs">
                         {doc.code}
                       </span>
                       {doc.name}
                     </span>
                     <Badge
                       variant="outline"
-                      className={`text-[10px] shrink-0 ${
+                      className={`text-xs shrink-0 ${
                         doc.type === "Word"
                           ? "border-blue-300 text-blue-700 bg-blue-50/50"
                           : doc.type === "Excel"
@@ -1030,7 +1007,7 @@ export default function EvaluationWorkflowPage() {
                     </Badge>
                   </div>
                   <p className="text-[11px] text-slate-500 leading-tight">{doc.note}</p>
-                  <div className="text-[10px] text-slate-400 font-medium">
+                  <div className="text-xs text-slate-400 font-medium">
                     Do: <strong className="text-slate-600">{doc.creator}</strong>
                   </div>
                 </div>

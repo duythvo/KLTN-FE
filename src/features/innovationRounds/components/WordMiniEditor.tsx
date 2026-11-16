@@ -1,19 +1,19 @@
-import { useRef, useEffect } from "react";
-import {
-  Bold,
-  Italic,
-  Underline,
-  List,
-  ListOrdered,
-  AlignLeft,
-  AlignCenter,
-  AlignRight,
-  Heading1,
-  Heading2,
-  RemoveFormatting,
-  FileText,
-} from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+AlignCenter,
+AlignLeft,
+AlignRight,
+Bold,
+FileText,
+Heading1,
+Heading2,
+Italic,
+List,
+ListOrdered,
+RemoveFormatting,
+Underline,
+} from "lucide-react";
+import { useEffect,useRef } from "react";
 
 interface WordMiniEditorProps {
   value: string;
@@ -55,14 +55,14 @@ export function WordMiniEditor({
   };
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white shadow-xs focus-within:border-[#21409A] focus-within:ring-1 focus-within:ring-[#21409A] transition-all">
+    <div className="rounded-lg border border-slate-200 bg-white shadow-xs focus-within:border-[#21409A] focus-within:ring-1 focus-within:ring-[#21409A] transition-all">
       {/* ── Toolbar ── */}
-      <div className="flex flex-wrap items-center justify-between gap-1 border-b border-gray-100 bg-gray-50/70 p-2">
+      <div className="flex flex-wrap items-center justify-between gap-1 border-b border-slate-100 bg-slate-50/70 p-2">
         <div className="flex flex-wrap items-center gap-1">
           <button
             type="button"
             onClick={() => execCommand("bold")}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-200/80 hover:text-gray-900 active:bg-gray-300 transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 transition-colors"
             title="In đậm (Ctrl+B)"
           >
             <Bold className="h-4 w-4" />
@@ -70,7 +70,7 @@ export function WordMiniEditor({
           <button
             type="button"
             onClick={() => execCommand("italic")}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-200/80 hover:text-gray-900 active:bg-gray-300 transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 transition-colors"
             title="In nghiêng (Ctrl+I)"
           >
             <Italic className="h-4 w-4" />
@@ -78,18 +78,18 @@ export function WordMiniEditor({
           <button
             type="button"
             onClick={() => execCommand("underline")}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-200/80 hover:text-gray-900 active:bg-gray-300 transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 transition-colors"
             title="Gạch chân (Ctrl+U)"
           >
             <Underline className="h-4 w-4" />
           </button>
 
-          <div className="mx-1 h-4 w-[1px] bg-gray-200" />
+          <div className="mx-1 h-4 w-[1px] bg-slate-200" />
 
           <button
             type="button"
             onClick={() => execCommand("formatBlock", "<h1>")}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-200/80 hover:text-gray-900 transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-200/80 hover:text-slate-900 transition-colors"
             title="Tiêu đề 1"
           >
             <Heading1 className="h-4 w-4" />
@@ -97,18 +97,18 @@ export function WordMiniEditor({
           <button
             type="button"
             onClick={() => execCommand("formatBlock", "<h2>")}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-200/80 hover:text-gray-900 transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-200/80 hover:text-slate-900 transition-colors"
             title="Tiêu đề 2"
           >
             <Heading2 className="h-4 w-4" />
           </button>
 
-          <div className="mx-1 h-4 w-[1px] bg-gray-200" />
+          <div className="mx-1 h-4 w-[1px] bg-slate-200" />
 
           <button
             type="button"
             onClick={() => execCommand("insertUnorderedList")}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-200/80 hover:text-gray-900 transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-200/80 hover:text-slate-900 transition-colors"
             title="Danh sách dấu chấm"
           >
             <List className="h-4 w-4" />
@@ -116,18 +116,18 @@ export function WordMiniEditor({
           <button
             type="button"
             onClick={() => execCommand("insertOrderedList")}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-200/80 hover:text-gray-900 transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-200/80 hover:text-slate-900 transition-colors"
             title="Danh sách số thứ tự"
           >
             <ListOrdered className="h-4 w-4" />
           </button>
 
-          <div className="mx-1 h-4 w-[1px] bg-gray-200" />
+          <div className="mx-1 h-4 w-[1px] bg-slate-200" />
 
           <button
             type="button"
             onClick={() => execCommand("justifyLeft")}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-200/80 hover:text-gray-900 transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-200/80 hover:text-slate-900 transition-colors"
             title="Căn trái"
           >
             <AlignLeft className="h-4 w-4" />
@@ -135,7 +135,7 @@ export function WordMiniEditor({
           <button
             type="button"
             onClick={() => execCommand("justifyCenter")}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-200/80 hover:text-gray-900 transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-200/80 hover:text-slate-900 transition-colors"
             title="Căn giữa"
           >
             <AlignCenter className="h-4 w-4" />
@@ -143,18 +143,18 @@ export function WordMiniEditor({
           <button
             type="button"
             onClick={() => execCommand("justifyRight")}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-200/80 hover:text-gray-900 transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-200/80 hover:text-slate-900 transition-colors"
             title="Căn phải"
           >
             <AlignRight className="h-4 w-4" />
           </button>
 
-          <div className="mx-1 h-4 w-[1px] bg-gray-200" />
+          <div className="mx-1 h-4 w-[1px] bg-slate-200" />
 
           <button
             type="button"
             onClick={() => execCommand("removeFormat")}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-gray-200/80 hover:text-gray-900 transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-200/80 hover:text-slate-900 transition-colors"
             title="Xóa định dạng"
           >
             <RemoveFormatting className="h-4 w-4" />
@@ -183,7 +183,7 @@ export function WordMiniEditor({
         onInput={handleInput}
         onBlur={handleInput}
         data-placeholder={placeholder}
-        className="min-h-[140px] max-h-[300px] overflow-y-auto p-3 text-sm leading-relaxed text-gray-800 outline-none focus:outline-none prose prose-sm max-w-none empty:before:text-gray-400 empty:before:content-[attr(data-placeholder)]"
+        className="min-h-[140px] max-h-[300px] overflow-y-auto p-3 text-sm leading-relaxed text-slate-800 outline-none focus:outline-none prose prose-sm max-w-none empty:before:text-slate-400 empty:before:content-[attr(data-placeholder)]"
       />
     </div>
   );

@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { FilePenLine, FileUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AUDIENCES, audienceOptions, TEMPLATE_TYPES, type V3UploadState } from "./templateMeta";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { TEMPLATE_MESSAGES } from "@/constants/messages";
+import { AUDIENCES, TEMPLATE_TYPES, type V3UploadState } from "./templateMeta";
+import { TemplateTypeSelect } from "./TemplateTypeSelect";
 
-const input = "w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm focus:outline-2 focus:outline-[#21409A]";
 
 /**
  * "Tạo biểu mẫu Word v3": the Word file, name, scope, audience, type. Shown on the editor page itself, so the
@@ -16,59 +19,59 @@ export function CreateTemplateDialog({ initial, rounds, onClose, onStart }: {
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState(initial.name ?? "");
   const [round, setRound] = useState(initial.innovationRoundId ?? "");
-  const [type, setType] = useState((initial.templateType ?? "MAU_1").toUpperCase());
-  const [audience, setAudience] = useState(initial.targetAudience ?? AUDIENCES[0]);
+  const [type, setType] = useState(TEMPLATE_TYPES.find(item => item.value === initial.templateType?.toUpperCase())?.value ?? initial.templateType ?? "MAU_1");
+  const templateType = type.trim();
+  const [audience, setAudience] = useState(AUDIENCES.find(value => value === initial.targetAudience) ?? AUDIENCES[0]);
   const [error, setError] = useState("");
   const pick = (f?: File) => {
     if (!f) return;
-    if (!/\.docx$/i.test(f.name)) return setError("Chỉ hỗ trợ file Word .docx (file .doc cần mở bằng Word và lưu lại dạng .docx).");
+    if (!/\.docx$/i.test(f.name)) return setError(TEMPLATE_MESSAGES.fileRequired);
     setError("");
     setFile(f);
     if (!name.trim()) setName(f.name.replace(/\.docx$/i, ""));
   };
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="sm:max-w-xl" data-create-dialog>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl" data-create-dialog aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle>Tạo biểu mẫu Word v3</DialogTitle>
-          <DialogDescription>Tải file Word gốc lên. Bước sau bạn giữ Ctrl và quét chữ để tạo biến ngay trên trang Word.</DialogDescription>
+          <DialogTitle>Tạo biểu mẫu</DialogTitle>
         </DialogHeader>
-        <label className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed p-6 text-center ${file ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-blue-200 bg-blue-50/40 text-[#21409A]"}`}
+        <label className={`flex min-w-0 cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed p-5 text-center ${file ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-slate-300 bg-slate-50 text-[#21409A]"}`}
           onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files[0]); }}>
-          <FileUp className="size-6" />
-          <span className="font-medium">{file ? file.name : "Chọn hoặc kéo thả file Word (.docx)"}</span>
-          {file && <span className="text-xs">{Math.round(file.size / 1024)} KB · bấm để chọn file khác</span>}
+          <FileUp className="size-5" />
+          <span className="max-w-full break-words text-sm font-medium">{file ? file.name : "Chọn hoặc thả file .docx"}</span>
           <input aria-label="File Word" type="file" accept=".docx" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="text-sm font-medium text-slate-700 sm:col-span-2">Tên biểu mẫu
-            <input className={`${input} mt-1`} value={name} onChange={(e) => setName(e.target.value)} placeholder="VD: Mẫu 1 - Đơn đề nghị công nhận sáng kiến" />
+          <label className="text-sm font-medium text-slate-700 sm:col-span-2">Tên mẫu
+            <Input className="mt-1" maxLength={255} value={name} onChange={(e) => setName(e.target.value)} placeholder="Nhập tên biểu mẫu" />
           </label>
-          <label className="text-sm font-medium text-slate-700">Phạm vi
-            <select className={`${input} mt-1`} value={round} onChange={(e) => setRound(e.target.value)}>
-              <option value="">Thư viện mẫu (dùng chung)</option>
-              {rounds.map((r) => <option key={r.id} value={r.id}>Đợt: {r.name}</option>)}
-              {/* the round it was opened for, while the list of rounds is still loading */}
-              {round && !rounds.some((r) => r.id === round) && <option value={round}>Đợt đã chọn…</option>}
-            </select>
+          <label htmlFor="create-template-scope" className="min-w-0 text-sm font-medium text-slate-700">Phạm vi
+            <Select value={round || "library"} onValueChange={value => setRound(value === "library" ? "" : value)}>
+              <SelectTrigger id="create-template-scope" className="mt-1 w-full min-w-0"><SelectValue /></SelectTrigger>
+              <SelectContent className="max-w-[calc(100vw-2rem)]"><SelectItem value="library">Thư viện</SelectItem>
+                {rounds.map(r => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
+                {round && !rounds.some(r => r.id === round) && <SelectItem value={round}>Đợt đã chọn</SelectItem>}
+              </SelectContent>
+            </Select>
           </label>
-          <label className="text-sm font-medium text-slate-700">Đối tượng
-            <select className={`${input} mt-1`} value={audience} onChange={(e) => setAudience(e.target.value)}>
-              {audienceOptions(initial.targetAudience).map((a) => <option key={a}>{a}</option>)}
-            </select>
+          <label htmlFor="create-template-audience" className="min-w-0 text-sm font-medium text-slate-700">Đối tượng
+            <Select value={audience} onValueChange={setAudience}>
+              <SelectTrigger id="create-template-audience" className="mt-1 w-full min-w-0"><SelectValue /></SelectTrigger>
+              <SelectContent className="max-w-[calc(100vw-2rem)]">{AUDIENCES.map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent>
+            </Select>
           </label>
-          <label className="text-sm font-medium text-slate-700 sm:col-span-2">Loại mẫu
-            <select className={`${input} mt-1`} value={type} onChange={(e) => setType(e.target.value)}>
-              {TEMPLATE_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-            </select>
-          </label>
+          <div className="min-w-0 space-y-1 text-sm font-medium text-slate-700 sm:col-span-2">
+            <label htmlFor="create-template-type">Loại mẫu</label>
+            <TemplateTypeSelect id="create-template-type" value={type} onChange={setType} />
+          </div>
         </div>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Huỷ</Button>
-          <Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={!file || !name.trim()}
-            onClick={() => file && onStart({ file, name: name.trim(), innovationRoundId: round || null, templateType: type, targetAudience: audience })}>
-            <FilePenLine className="size-4" />Mở trình soạn thảo
+          <Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={!file || !name.trim() || !templateType}
+            onClick={() => file && templateType && onStart({ file, name: name.trim(), innovationRoundId: round || null, templateType, targetAudience: audience })}>
+            <FilePenLine className="size-4" />Soạn mẫu
           </Button>
         </DialogFooter>
       </DialogContent>

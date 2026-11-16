@@ -1,17 +1,17 @@
-import {
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+Select,
+SelectContent,
+SelectItem,
+SelectTrigger,
+SelectValue,
 } from "@/components/ui/select";
+import {
+ChevronLeft,
+ChevronRight,
+ChevronsLeft,
+ChevronsRight,
+} from "lucide-react";
 
 export interface PaginationProps {
   /** 0-indexed current page */
@@ -191,7 +191,7 @@ export function Pagination({
         </div>
 
         {/* Current page indicator on small screens */}
-        <span className="px-2 text-xs text-gray-600 sm:hidden">
+        <span className="px-2 text-xs text-slate-600 sm:hidden">
           Trang {page + 1} / {totalPages}
         </span>
 
@@ -199,7 +199,7 @@ export function Pagination({
         <Button
           variant="outline"
           size="icon"
-          className="h-8 w-8 text-gray-600 hover:text-gray-900"
+          className="h-8 w-8 text-slate-600 hover:text-slate-900"
           onClick={() => onPageChange(Math.min(totalPages - 1, page + 1))}
           disabled={page >= totalPages - 1 || disabled}
           title="Trang tiếp"
@@ -211,7 +211,7 @@ export function Pagination({
         <Button
           variant="outline"
           size="icon"
-          className="h-8 w-8 text-gray-600 hover:text-gray-900"
+          className="h-8 w-8 text-slate-600 hover:text-slate-900"
           onClick={() => onPageChange(totalPages - 1)}
           disabled={page >= totalPages - 1 || disabled}
           title="Trang cuối"

@@ -1,49 +1,49 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import {
-  Award,
-  FileCheck2,
-  Send,
-  CheckCircle2,
-  Building2,
-  Users,
-  ExternalLink,
-  Printer,
-  ArrowLeft,
-  AlertTriangle,
-  RefreshCw,
-} from "lucide-react";
-import { evaluationApi } from "@/features/evaluation/api";
-import type {
-  PeriodResponseDto,
-  EmulationDecisionResponseDto,
-  EmulationDecisionRequestDto,
-  CouncilAppraisalSummaryDto,
-  EmulationNominationDto,
-} from "@/services/evaluation.types";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { Card,CardContent,CardDescription,CardHeader,CardTitle } from "@/components/ui/card";
+import {
+Dialog,
+DialogContent,
+DialogDescription,
+DialogFooter,
+DialogHeader,
+DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from "@/components/ui/select";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+Table,
+TableBody,
+TableCell,
+TableHead,
+TableHeader,
+TableRow,
 } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import { evaluationApi } from "@/features/evaluation/api";
+import type {
+CouncilAppraisalSummaryDto,
+EmulationDecisionRequestDto,
+EmulationDecisionResponseDto,
+EmulationNominationDto,
+PeriodResponseDto,
+} from "@/services/evaluation.types";
+import {
+AlertTriangle,
+ArrowLeft,
+Award,
+Building2,
+CheckCircle2,
+ExternalLink,
+Printer,
+RefreshCw,
+Send,
+Users
+} from "lucide-react";
+import { useEffect,useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 function formatAwardTitle(title?: string) {
@@ -196,20 +196,7 @@ export default function CouncilDecisionIssuancePage() {
   return (
     <div className="space-y-6 pb-12">
       {/* Top Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <FileCheck2 className="h-7 w-7 text-[#21409A]" />
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Ban hành Quyết định Khen thưởng & Công bố Kết quả
-            </h1>
-          </div>
-          <p className="text-sm text-slate-500 mt-1">
-            Chức năng dành cho Phòng TC-HC & Hội đồng Thi đua: Ký ban hành quyết định công nhận danh hiệu năm học
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
+      <PageHeader title={"Ban hành quyết định khen thưởng"} breadcrumbs={[{ label: "Ban hành quyết định khen thưởng" }]} actions={<><div className="flex items-center gap-3">
           <Button
             variant="outline"
             size="sm"
@@ -241,8 +228,7 @@ export default function CouncilDecisionIssuancePage() {
           >
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           </Button>
-        </div>
-      </div>
+        </div></>} />
 
       {/* ─── CASE A: Decision Already Issued (Official Archive View) ─── */}
       {decision ? (
@@ -261,7 +247,7 @@ export default function CouncilDecisionIssuancePage() {
               </div>
               <p className="text-xs text-emerald-800">
                 Toàn bộ đợt đánh giá <strong>{decision.academicYear}</strong> đã chuyển sang trạng thái{" "}
-                <Badge variant="outline" className="bg-white text-emerald-900 border-emerald-400 font-bold text-[10px]">
+                <Badge variant="outline" className="bg-white text-emerald-900 border-emerald-400 font-bold text-xs">
                   ARCHIVED (Lưu trữ lịch sử)
                 </Badge>
                 . Dữ liệu danh hiệu cá nhân đã được tự động cập nhật vào lý lịch thi đua để phục vụ xét danh hiệu các năm tiếp theo.
@@ -336,7 +322,7 @@ export default function CouncilDecisionIssuancePage() {
                 </h3>
                 <div className="border rounded-md overflow-hidden">
                   <Table>
-                    <TableHeader className="bg-slate-50 text-[11px] uppercase">
+                    <TableHeader className="bg-slate-50 text-sm">
                       <TableRow>
                         <TableHead className="w-[50px] text-center">STT</TableHead>
                         <TableHead className="w-[200px]">Họ và Tên</TableHead>
@@ -348,7 +334,7 @@ export default function CouncilDecisionIssuancePage() {
                     <TableBody>
                       {!decision.awardedIndividuals || decision.awardedIndividuals.length === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={5} className="text-center py-4 text-xs text-slate-400">
+                          <TableCell colSpan={5} className="text-center py-4 text-sm text-slate-400">
                             Không có cá nhân trong danh sách khen thưởng.
                           </TableCell>
                         </TableRow>
@@ -388,7 +374,7 @@ export default function CouncilDecisionIssuancePage() {
                 </h3>
                 <div className="border rounded-md overflow-hidden">
                   <Table>
-                    <TableHeader className="bg-slate-50 text-[11px] uppercase">
+                    <TableHeader className="bg-slate-50 text-sm">
                       <TableRow>
                         <TableHead className="w-[50px] text-center">STT</TableHead>
                         <TableHead className="w-[260px]">Tên Tập thể / Đơn vị</TableHead>
@@ -399,7 +385,7 @@ export default function CouncilDecisionIssuancePage() {
                     <TableBody>
                       {!decision.awardedCollectives || decision.awardedCollectives.length === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={4} className="text-center py-4 text-xs text-slate-400">
+                          <TableCell colSpan={4} className="text-center py-4 text-sm text-slate-400">
                             Không có tập thể trong danh sách khen thưởng.
                           </TableCell>
                         </TableRow>
@@ -451,9 +437,7 @@ export default function CouncilDecisionIssuancePage() {
                   <CardTitle className="text-base font-semibold text-slate-800">
                     Thông tin Quyết định Khen thưởng
                   </CardTitle>
-                  <CardDescription className="text-xs text-slate-500">
-                    Các thông tin pháp lý được trích xuất vào văn bản và lưu trữ hồ sơ công chức, viên chức
-                  </CardDescription>
+                  
                 </CardHeader>
                 <CardContent className="pt-4 space-y-4 text-xs">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -563,7 +547,7 @@ export default function CouncilDecisionIssuancePage() {
                 </CardHeader>
                 <CardContent className="p-0 max-h-[350px] overflow-y-auto">
                   <Table>
-                    <TableHeader className="bg-slate-50 text-[10px] uppercase">
+                    <TableHeader className="bg-slate-50 text-sm">
                       <TableRow>
                         <TableHead className="w-[40px] text-center">STT</TableHead>
                         <TableHead>Họ và Tên</TableHead>
@@ -574,7 +558,7 @@ export default function CouncilDecisionIssuancePage() {
                     <TableBody>
                       {previewIndividuals.length === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={4} className="text-center py-6 text-xs text-slate-400">
+                          <TableCell colSpan={4} className="text-center py-6 text-sm text-slate-400">
                             Chưa có danh sách ứng viên từ các hồ sơ đơn vị đã nộp.
                           </TableCell>
                         </TableRow>
@@ -586,7 +570,7 @@ export default function CouncilDecisionIssuancePage() {
                             <TableCell>
                               <Badge
                                 variant="outline"
-                                className={`text-[10px] ${
+                                className={`text-xs ${
                                   n.awardTitle.includes("CSTĐCS")
                                     ? "bg-amber-50 text-amber-800 border-amber-300 font-bold"
                                     : "bg-blue-50 text-blue-800 border-blue-200"

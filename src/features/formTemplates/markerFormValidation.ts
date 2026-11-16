@@ -18,16 +18,23 @@ export function valueIssues(fields: FieldSchema[], values: MarkerFormValues, pre
     const fail = (message: string) => issues.push({ path, message: `${field.label}: ${message}` });
     if (field.required && (empty(value) || field.type === "checkbox" && !field.options && value !== true)) { fail("bắt buộc nhập"); continue; }
     if (empty(value)) continue;
-    if (field.type === "table") {
-      if (!Array.isArray(value) || value.some(row => !isRecord(row))) fail("bảng không hợp lệ");
+    if (field.type === "table" || field.type === "repeat") {
+      if (!Array.isArray(value) || value.some(row => !isRecord(row))) fail(field.type === "repeat" ? "dữ liệu nhóm không hợp lệ" : "bảng không hợp lệ");
       else value.forEach((row, index) => issues.push(...valueIssues(field.columns ?? [], row as MarkerFormValues, [...path, index])));
+      if (field.type === "repeat" && Array.isArray(value) && (value.length > 100 || field.repeatable === false && value.length > 1)) fail("số mục trong nhóm không hợp lệ");
       continue;
     }
     if (field.type === "checkbox") {
       if (field.options ? !Array.isArray(value) || value.some(v => !field.options!.includes(String(v))) : typeof value !== "boolean") fail("lựa chọn không hợp lệ");
       continue;
     }
-    if (field.type === "file") { if (!isRecord(value) || typeof value.fileKey !== "string" || typeof value.fileName !== "string") fail("tệp đính kèm không hợp lệ"); continue; }
+    if (field.type === "file") {
+      const files = Array.isArray(value) ? value : [value];
+      if (files.some(file => !isRecord(file) || typeof file.fileKey !== "string" || !file.fileKey
+        || typeof file.fileName !== "string" || !file.fileName || typeof file.fileToken !== "string" || !file.fileToken))
+        fail("vui lòng chọn và tải lại tệp đính kèm");
+      continue;
+    }
     if (field.type === "signature" || field.type === "image") { if (typeof value !== "string" || !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(value)) fail("cần ảnh PNG/JPEG hợp lệ"); continue; }
     const text = String(value);
     if (field.type === "number" || field.type === "currency") {
@@ -54,7 +61,8 @@ export function markerFormSchema(fields: FieldSchema[]) {
 export function normalizeValues(fields: FieldSchema[], values: MarkerFormValues): MarkerFormValues {
   return Object.fromEntries(fields.map(field => {
     const value = values[field.name];
-    if (field.type === "table") return [field.name, Array.isArray(value) ? value.filter(isRecord).map(row => normalizeValues(field.columns ?? [], row)) : []];
+    if (field.type === "file") return [field.name, Array.isArray(value) ? value : isRecord(value) ? [value] : []];
+    if (field.type === "table" || field.type === "repeat") return [field.name, Array.isArray(value) ? value.filter(isRecord).map(row => normalizeValues(field.columns ?? [], row)) : []];
     if (field.type === "checkbox" && !field.options) return [field.name, value === true];
     if (field.type === "number" && !empty(value)) return [field.name, Number(value)];
     if (field.type === "currency" && !empty(value)) return [field.name, String(value).trim()];

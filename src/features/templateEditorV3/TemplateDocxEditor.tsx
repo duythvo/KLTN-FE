@@ -1,9 +1,12 @@
+import { tableEditError } from "./tableScan";
+import { SourceRoundContext } from "./SourceConfiguration";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { SuperDocEditor } from "@superdoc-dev/react";
 import "@superdoc-dev/react/style.css";
 import type { SuperDoc } from "superdoc";
 import { toast } from "sonner";
-import { CalendarDays, CheckCircle2, ImageIcon, ListChecks, MousePointerClick, PenLine, SquareCheck, Table2, X } from "lucide-react";
+import { CalendarDays, CheckCircle2, ImageIcon, Layers, ListChecks, MousePointerClick, PenLine, SquareCheck, Table2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { apiClient } from "@/lib/axios";
 import type { FieldSchema, V3TextWrap } from "@/services/formTemplate.types";
@@ -11,16 +14,18 @@ import { FIELD_NAME, uniqueName, variableKey } from "@/lib/variableNames";
 import { parseTag, type DocxEditorAdapter, type InsertMode, type PlacedImage, type PlacedVariable } from "./adapter";
 import { SuperDocAdapter } from "./superDocAdapter";
 import { v3TemplateApi, type V3TableAnalysis } from "./api";
-import { badgeCss, cleanLabel, isChoiceType, isPictureType, reconcile, suggestField, tableField } from "./fields";
-import { ChoiceSweepCard, DateScanCard, FieldEditor, FieldList, PanelFrame, TablePanel, type DateCandidate, type TableEdits } from "./VariablePanel";
+import { badgeCss, changeFieldAt, cleanLabel, fieldAt, fieldEntries, isChoiceType, isPictureType, placedPath, reconcile, suggestField, tableField } from "./fields";
+import { ChoiceSweepCard, DateScanCard, FieldEditor, FieldList, PanelFrame, RepeatGroupEditor, TablePanel, type DateCandidate, type TableEdits } from "./VariablePanel";
 import { findDatePatterns, patternAt, suggestedDateName, type DateMatch } from "./datePatterns";
 import type { ParagraphText } from "./adapter";
 import { textPointAt } from "./hitTest";
 import { SUPERDOC_UI_VI, translateSuperdocUi } from "./superdocVi";
 import { useVariableDrag, type DragSource, type DropEvent } from "./useVariableDrag";
 import { suggestSource, typeForSource, type SmartType } from "./sources";
+import { useRepeatGroupOutlines } from "./useRepeatGroupOutlines";
 
 export interface TemplateDocxEditorProps {
+  roundId?: string;
   /**
    * null: SuperDoc starts on an empty document (the "Tạo biểu mẫu" dialog is shown over it); the Word file given
    * later is swapped into the running editor (~1 s) instead of starting a new one (~5 s).
@@ -38,10 +43,10 @@ export interface TemplateDocxEditorProps {
 export type EditorSnapshot = () => Promise<{ fields: FieldSchema[]; docx: Blob } | null>;
 
 /**
- * What Ctrl + sweeping (selecting text with the mouse while holding Ctrl / ⌘) does: create a variable or add a ☐ option.
+ * What Shift + sweeping (selecting text with the mouse while holding Shift) does: create a variable or add a ☐ option.
  * A plain selection is left to text editing (bold, retype, delete…).
  */
-type SweepMode = "variable" | "choice";
+type SweepMode = "variable" | "choice" | "repeat";
 /** SuperDoc options: a fixed reference (a new object would rebuild the editor) — the toolbar fits the editor width. */
 const SUPERDOC_MODULES = { toolbar: { responsiveToContainer: true } };
 /** Formatting toolbar pinned above the pages instead of scrolling away with them. */
@@ -99,7 +104,7 @@ function describeError(e: unknown): string {
 }
 const PX_PER_PT = 96 / 72;
 
-export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirty, snapshotRef }: TemplateDocxEditorProps) {
+export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSave, onDirty, snapshotRef }: TemplateDocxEditorProps) {
   const [docFile, setDocFile] = useState<File | null>(file);
   const [docKey, setDocKey] = useState(0);
   /** the Word file shown in the editor (null: still the empty start-up document) */
@@ -129,23 +134,75 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
   /** Bumped by every refresh and every editor change: a refresh overtaken by a newer one (or by a change) is dropped. */
   const refreshSeq = useRef(0);
   const docArea = useRef<HTMLDivElement>(null);
+  useRepeatGroupOutlines(docArea, ready);
+  const activeMutations = useRef(0);
+  const historyRefresh = useRef(false);
+  const seenVariables = useRef(new Set<string>());
+  const fieldArchive = useRef(new Map<string, { field: FieldSchema; index: number }>());
+  const controlArchive = useRef(new Map<string, { field: FieldSchema; index: number }>());
+  useEffect(() => {
+    const configured = new Map(fieldEntries(fields).map(({ path, field, index }) => [path, { field: structuredClone(field), index }]));
+    for (const [name, saved] of configured) fieldArchive.current.set(name, saved);
+    for (const variable of placed) {
+      if (variable.kind === "column") continue;
+      const saved = configured.get(placedPath(variable));
+      if (saved) controlArchive.current.set(variable.id, saved);
+    }
+  }, [fields, placed]);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (immediate = false) => {
     const a = adapter.current;
-    if (!a) return;
+    if (!a || activeMutations.current || (!immediate && historyRefresh.current)) return;
+    if (immediate) {
+      historyRefresh.current = true;
+      window.clearTimeout(refreshTimer.current);
+    }
     const seq = ++refreshSeq.current;
     try {
+      // History replay also schedules an editor update. Read after that update, and keep its background
+      // refresh from overtaking this one and silently dropping the restored field configuration.
+      if (immediate) await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       const [vars, imgs] = await Promise.all([a.listVariables(), a.listImages()]);
-      if (seq !== refreshSeq.current) return; // stale: the document changed while it was being read
+      if ((!immediate && seq !== refreshSeq.current) || activeMutations.current) return;
       // typing refreshes after every pause: re-render the panel and badge styles only when the variables changed
       const snapshot = JSON.stringify([vars, imgs]);
-      if (snapshot === lastSnapshot.current) return;
+      if (!immediate && snapshot === lastSnapshot.current) return;
       lastSnapshot.current = snapshot;
-      setPlaced(vars);
-      setImages(imgs);
-      setFields((prev) => reconcile(prev, vars).fields);
+      const present = new Set(vars.flatMap((variable) => variable.kind === "column" ? [] : [placedPath(variable)]));
+      const previouslySeen = new Set(seenVariables.current);
+      for (const name of present) seenVariables.current.add(name);
+      const archived = new Map(fieldArchive.current);
+      const archivedControls = new Map(controlArchive.current);
+      const applySnapshot = () => {
+        setPlaced(vars);
+        setImages(imgs);
+        setFields((prev) => {
+          // Keep intentionally unplaced fields, but remove fields whose last document occurrence was deleted.
+          const next = prev.filter((field) => present.has(field.name) || !previouslySeen.has(field.name));
+          const names = new Set(next.map((field) => field.name));
+          const restored = [...present].filter((name) => !name.includes(".") && !names.has(name)).flatMap((name) => {
+            // A deleted name may have been reused for another type; restore the original control's configuration.
+            const original = vars.find((variable) => variable.kind !== "column" && placedPath(variable) === name && archivedControls.has(variable.id));
+            const saved = original ? archivedControls.get(original.id) : archived.get(name);
+            return saved ? [{ ...saved, field: { ...saved.field, name } }] : [];
+          }).sort((a, b) => a.index - b.index);
+          for (const saved of restored) next.splice(Math.min(saved.index, next.length), 0, structuredClone(saved.field));
+          const savedFields = new Map([...archived].map(([path, saved]) => [path, saved.field]));
+          for (const variable of vars) {
+            const saved = archivedControls.get(variable.id);
+            if (saved) savedFields.set(placedPath(variable), { ...saved.field, name: variable.key });
+          }
+          return reconcile(next, vars, savedFields, previouslySeen).fields;
+        });
+        setSelected((name) => name && previouslySeen.has(name) && !present.has(name) ? null : name);
+      };
+      if (immediate) flushSync(applySnapshot);
+      else applySnapshot();
     } catch (e) {
+      if (immediate) throw e;
       console.warn("refresh variables", e);
+    } finally {
+      if (immediate) historyRefresh.current = false;
     }
   }, []);
 
@@ -177,23 +234,29 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
   useEffect(() => (ready && docArea.current ? translateSuperdocUi(docArea.current) : undefined), [ready]);
 
   const unplaced = useMemo(() => reconcile(fields, placed).unplaced, [fields, placed]);
-  const names = useMemo(() => new Set(fields.map((f) => f.name)), [fields]);
-  const selectedField = fields.find((f) => f.name === selected) ?? null;
+  const names = useMemo(() => new Set(fieldEntries(fields).map(({ field }) => field.name)), [fields]);
+  const selectedField = selected ? fieldAt(fields, selected) ?? null : null;
+  const selectedGroup = selected ? fields.find((f) => f.type === "repeat" && f.name === selected.split(".")[0]) : undefined;
   const css = useMemo(() => badgeCss(fields, selected), [fields, selected]);
 
   /** Runs an editor change with a status label. `refresh: false` = the variable list updates in the background. */
-  const run = async (label: string, action: () => Promise<void>, success?: string, opts: { refresh?: boolean } = {}) => {
+  const run = async (label: string, action: () => Promise<void>, success?: string, opts: { refresh?: boolean; immediate?: boolean } = {}) => {
     if (!adapter.current) return;
     setBusy(label);
     // a background refresh must not land in the middle of this change (it would bring back what the change removes)
     window.clearTimeout(refreshTimer.current);
     refreshSeq.current++;
     try {
-      await action();
-      onDirty?.();
+      activeMutations.current++;
+      try {
+        await action();
+      } finally {
+        activeMutations.current--;
+      }
       if (success) toast.success(success);
       if (opts.refresh === false) scheduleRefresh();
-      else await refresh();
+      else await refresh(opts.immediate);
+      onDirty?.();
     } catch (e) {
       console.warn(label, e);
       toast.error(describeError(e));
@@ -203,10 +266,17 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
   };
 
   /** Insert or replace by name: the auto-refresh may already have registered the control as a plain text field. */
-  const upsertField = (f: FieldSchema) => setFields((prev) => [...prev.filter((x) => x.name !== f.name), f]);
+  const upsertField = async (f: FieldSchema) => {
+    const variables = await adapter.current!.listVariables();
+    const owner = variables.find((p) => p.key === f.name && p.groupKey)?.groupKey;
+    setFields((prev) => owner ? prev.map((group) => group.name === owner
+      ? { ...group, columns: [...(group.columns ?? []).filter((child) => child.name !== f.name), f] } : group)
+      : [...prev.filter((x) => x.name !== f.name), f]);
+    return owner ? `${owner}.${f.name}` : f.name;
+  };
 
   const updateField = (name: string, patch: Partial<FieldSchema>) => {
-    setFields((prev) => prev.map((f) => (f.name === name ? { ...f, ...patch } : f)));
+    setFields((prev) => changeFieldAt(prev, name, (f) => ({ ...f, ...patch })));
     onDirty?.();
   };
 
@@ -214,16 +284,16 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
 
   /** Variable key of a painted content control: kltn:key, kltn:key:option, kltn:table.col, kltn:table:tableKey. */
   const keyOfTag = (tag: string) => {
-    const rest = tag.slice(5);
-    return rest.startsWith("table:") ? rest.slice(6) : rest.split(":")[0].split(".")[0];
+    const parsed = parseTag(tag);
+    return parsed?.tableKey ?? parsed?.key ?? "";
   };
 
   const selectField = (name: string, reveal = true) => {
     setSelected(name);
     setCollapsed(false);
     if (!reveal) return;
-    const f = fields.find((x) => x.name === name);
-    const first = placed.find((p) => (f?.type === "table" ? p.tableKey === name : p.key === name));
+    const f = fieldAt(fields, name);
+    const first = placed.find((p) => (f?.type === "table" ? p.tableKey === name : placedPath(p) === name));
     if (first) adapter.current?.revealVariable(first.id);
   };
 
@@ -232,6 +302,8 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
     deleteField: (name: string) => Promise<void>;
     createFromSelection: (text: string, selection?: unknown) => Promise<void>;
     addOptionFromSelection: (text: string, selection?: unknown) => Promise<void>;
+    createRepeatGroup: (selection?: unknown) => Promise<void>;
+    changeHistory: (redo: boolean) => Promise<void>;
   }>(null!);
   /** Names given to variables whose creation has not reached `fields` yet (sweeps queued back to back). */
   const reserved = useRef(new Set<string>());
@@ -247,10 +319,10 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
     const name = uniqueName(base, takenNames());
     reserved.current.add(name);
     await adapter.current!.insertDateVariable({ key: name, label, paragraph, match });
-    upsertField(match.kind === "date"
+    const path = await upsertField(match.kind === "date"
       ? { name, label, type: "date", required: false, confidence: 1, smartType: "current_date" }
       : { name, label, type: "text", required: false, confidence: 1, smartType: "academic_year" });
-    return name;
+    return path;
   };
 
   const scanDates = () => run("Đang tìm ngày tháng…", async () => {
@@ -300,36 +372,55 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
     const mode: InsertMode = leader ? "replace" : "after";
     return run("Đang tạo biến…", async () => {
       await adapter.current!.insertVariable({ key: draft.name, label: draft.label, mode, controlType: draft.type === "date" ? "date" : "text", selection });
-      upsertField(draft);
-      setSelected(draft.name);
+      const path = await upsertField(draft);
+      setSelected(path);
       setCollapsed(false);
       toast.success(`Đã tạo biến [${draft.name}]`, {
         description: "Đổi kiểu dữ liệu, nguồn dữ liệu ở cột bên phải · kéo badge để di chuyển",
-        action: { label: "Hoàn tác", onClick: () => void actions.current.deleteField(draft.name) },
+        action: { label: "Hoàn tác", onClick: () => void actions.current.deleteField(path) },
       });
     }, undefined, { refresh: false });
   };
 
+  const createRepeatGroup = (selection?: unknown) => run("Đang tạo nhóm lặp lại…", async () => {
+    const name = uniqueName("nhom_lap_lai", takenNames());
+    const before = await adapter.current!.listVariables();
+    await adapter.current!.insertRepeatGroup({ key: name, label: "Nhóm lặp lại", selection });
+    const variables = await adapter.current!.listVariables();
+    const members = new Set(variables.filter((p) => p.groupKey === name).map((p) => p.key));
+    const children = fields.filter((f) => members.has(f.name));
+    setFields((prev) => [...prev.filter((f) => !members.has(f.name) || variables.some((p) => !p.groupKey && p.key === f.name)),
+      { name, label: "Nhóm lặp lại", type: "repeat", repeatable: true, columns: children, confidence: 1 }]);
+    // The controls keep their IDs; the archive can restore their schema when wrapping is undone.
+    for (const p of before) {
+      const f = fieldAt(fields, placedPath(p));
+      if (f) controlArchive.current.set(p.id, { field: structuredClone(f), index: fields.indexOf(f) });
+    }
+    setSelected(name);
+    setCollapsed(false);
+    setSweepMode("variable");
+  });
+
   /** Sweep in "Ô lựa chọn" mode: the swept text becomes one ☐ option of the current group (a new group first). */
   const addOptionFromSelection = (text: string, selection?: unknown) => run("Đang thêm lựa chọn…", async () => {
     const optionLabel = cleanLabel(text) || text;
-    const group = fields.find((f) => f.name === choiceGroup && isChoiceType(f.type));
+    const group = fieldAt(fields, choiceGroup);
     if (!group) {
       const name = uniqueName(variableKey(`lua chon ${optionLabel}`), takenNames());
       reserved.current.add(name);
       const optionKey = variableKey(optionLabel);
       await adapter.current!.insertOption({ key: name, label: "Lựa chọn", optionKey, optionLabel, selection });
-      upsertField({ name, label: "Lựa chọn", type: "radio", options: [optionLabel], optionKeys: [optionKey], confidence: 1 });
-      setChoiceGroup(name);
-      setSelected(name);
+      const path = await upsertField({ name, label: "Lựa chọn", type: "radio", options: [optionLabel], optionKeys: [optionKey], confidence: 1 });
+      setChoiceGroup(path);
+      setSelected(path);
       toast.success(`Đã tạo nhóm lựa chọn [${name}]`, { description: "Quét tiếp các lựa chọn khác để thêm vào nhóm này." });
       return;
     }
     const optionKey = uniqueName(variableKey(optionLabel), new Set(group.optionKeys ?? []));
     await adapter.current!.insertOption({ key: group.name, label: group.label, optionKey, optionLabel, selection });
-    setFields((prev) => prev.map((x) => (x.name !== group.name || (x.optionKeys ?? []).includes(optionKey) ? x
-      : { ...x, options: [...(x.options ?? []), optionLabel], optionKeys: [...(x.optionKeys ?? []), optionKey] })));
-    setSelected(group.name);
+    setFields((prev) => changeFieldAt(prev, choiceGroup, (x) => (x.optionKeys ?? []).includes(optionKey) ? x
+      : { ...x, options: [...(x.options ?? []), optionLabel], optionKeys: [...(x.optionKeys ?? []), optionKey] }));
+    setSelected(choiceGroup);
   }, undefined, { refresh: false });
 
   /**
@@ -343,12 +434,13 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
 
   const pendingSweep = useRef<(() => void) | null>(null);
   const pressAt = useRef({ x: 0, y: 0 });
+  const keyboardVariable = useRef<string | null>(null);
 
   const onDocumentPointerUp = (e: React.PointerEvent) => {
     const a = adapter.current;
     if (!a || dragGesture.current || e.button !== 0) return;
     const badge = (e.target as HTMLElement).closest<HTMLElement>('[data-sdt-tag^="kltn:"]');
-    const create = e.ctrlKey || e.metaKey;
+    const create = e.shiftKey;
     // The selection is read a moment after the release (SuperDoc finishes it first; when it is late — busy editor,
     // slower browser — a sweep is read again for up to ~0.5 s) or at once when the next press comes sooner, before
     // that press replaces the selection.
@@ -365,15 +457,21 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
         timer = window.setTimeout(() => void read(), 40);
         return;
       }
+      if (!swept && badge?.dataset.sdtTag) {
+        const variable = placed.find((p) => p.id === badge.dataset.sdtId);
+        const key = variable ? placedPath(variable) : keyOfTag(badge.dataset.sdtTag);
+        if (fieldAt(fields, key)) selectField(key, false);
+      }
       if (!sel || sel.empty) {
-        // a click on a variable that cannot be dragged (table cell, row) still opens it on the right
-        if (badge?.dataset.sdtTag) {
-          const key = keyOfTag(badge.dataset.sdtTag);
-          if (fields.some((f) => f.name === key)) selectField(key, false);
-        }
         return;
       }
-      if (!create || badge) return; // plain selection: text editing
+      if (!create) return; // plain selection: text editing
+      if (sweepMode === "repeat") {
+        if (!swept) return;
+        enqueueSweep(() => actions.current.createRepeatGroup(sel.target));
+        return;
+      }
+      if (badge && parseTag(badge.dataset.sdtTag)?.kind !== "repeat") return;
       if (sel.text.length > 300 || sel.text.includes("\n")) {
         toast.info("Chỉ quét một đoạn chữ ngắn trong một dòng để tạo biến.");
         return;
@@ -389,7 +487,7 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
 
   /** Same variable once more, right after the original: the user drags the copy where the value repeats. */
   const duplicateField = (name: string) => run("Đang nhân bản…", async () => {
-    const mine = (await adapter.current!.listVariables()).filter((p) => p.key === name && p.kind === "scalar");
+    const mine = (await adapter.current!.listVariables()).filter((p) => placedPath(p) === name && p.kind === "scalar");
     const original = mine.find((p) => !p.floating) ?? mine[0];
     if (!original) throw new Error("Biến chưa được đặt trong văn bản.");
     await adapter.current!.duplicateVariable(original.id);
@@ -403,8 +501,8 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
     const label = type === "signature" ? "Chữ ký" : "Hình ảnh";
     const widthPt = type === "signature" ? 150 : 120, heightPt = type === "signature" ? 60 : 120;
     await adapter.current!.insertPictureVariable({ key: name, label: `${label} [${name}]`, widthPt, heightPt, floating: true, wrap: "Square" });
-    upsertField({ name, label, type, required: false, confidence: 1, signature: { widthPt } });
-    setSelected(name);
+    const path = await upsertField({ name, label, type, required: false, confidence: 1, signature: { widthPt } });
+    setSelected(path);
   }, type === "signature" ? "Đã chèn ô chữ ký tại con trỏ" : "Đã chèn ô ảnh tại con trỏ");
 
   const imageOf = (name: string) => images.find((i) => i.name === name);
@@ -412,30 +510,98 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
   // ---------------------------------------------------------------- delete / rename / move
 
   const deleteField = (name: string) => run("Đang xoá biến…", async () => {
-    const f = fields.find((x) => x.name === name);
+    const f = fieldAt(fields, name);
+    const index = fieldEntries(fields).find((entry) => entry.path === name)?.index ?? 0;
+    if (f) fieldArchive.current.set(name, { field: structuredClone(f), index });
     // read the document itself: `placed` may not list a variable created a moment ago yet (background refresh)
     const current = await adapter.current!.listVariables();
-    const own = current.filter((p) => (f?.type === "table" ? p.tableKey === name : p.key === name && p.kind !== "column"));
-    for (const p of own.filter((p) => p.kind !== "column")) await adapter.current!.deleteVariable(p.id);
-    setFields((prev) => prev.filter((x) => x.name !== name));
+    const own = current.filter((p) => (f?.type === "table" ? p.tableKey === name : placedPath(p) === name && p.kind !== "column"));
+    if (f) {
+      for (const variable of own.filter((p) => p.kind !== "column")) {
+        controlArchive.current.set(variable.id, { field: structuredClone(f), index });
+      }
+    }
+    await adapter.current!.deleteVariables(own.filter((p) => p.kind !== "column").map((p) => p.id));
+    setFields((prev) => changeFieldAt(prev, name, () => null));
     reserved.current.delete(name); // "Hoàn tác" right after a sweep: the name is free again
-    if (selected === name) setSelected(null);
+    if (selected === name || selected?.startsWith(`${name}.`)) setSelected(null);
+    docArea.current?.focus({ preventScroll: true });
   }, `Đã xoá biến [${name}]`);
-  useEffect(() => { actions.current = { deleteField, createFromSelection, addOptionFromSelection }; });
+  const changeHistory = (redo: boolean) => run(redo ? "Đang làm lại…" : "Đang hoàn tác…", async () => {
+    keyboardVariable.current = null;
+    if (redo) await adapter.current!.redo();
+    else await adapter.current!.undo();
+  }, undefined, { immediate: true });
+  useEffect(() => { actions.current = { deleteField, createFromSelection, addOptionFromSelection, createRepeatGroup, changeHistory }; });
+
+  useEffect(() => {
+    if (!ready) return;
+    const onPointerDown = (event: PointerEvent) => {
+      keyboardVariable.current = null;
+      const area = docArea.current;
+      const target = event.target;
+      if (busy || event.button !== 0 || !(target instanceof Element) || !area?.contains(target)) return;
+      const badge = target.closest<HTMLElement>('[data-sdt-tag^="kltn:"]');
+      const parsed = parseTag(badge?.dataset.sdtTag);
+      const image = target.closest<HTMLImageElement>(".superdoc-page img");
+      const imageKey = image ? /\[([A-Za-z_][A-Za-z0-9_]*)\]\s*$/.exec(image.alt ?? "")?.[1] : undefined;
+      const variable = placed.find((p) => p.id === badge?.dataset.sdtId);
+      const key = parsed && (parsed.kind === "scalar" || parsed.kind === "option") ? variable ? placedPath(variable) : parsed.key : imageKey;
+      if (!key || !fieldAt(fields, key) || fieldAt(fields, key)?.type === "table") return;
+      keyboardVariable.current = key;
+      // Text controls keep the editor's native selection; their click selects the content below.
+      if (image) area.focus({ preventScroll: true });
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target;
+      const area = docArea.current;
+      const inEditor = target instanceof Element && area?.closest(".kltn-v3-editor")?.contains(target);
+      // SuperDoc's hidden IME textarea is the document keyboard target, not a configuration input.
+      const typingInInput = target instanceof Element && !!target.closest("input, textarea, select")
+        && !target.closest("[data-v2-ime-host]");
+      const key = event.key.toLowerCase();
+      const historyKey = (event.ctrlKey || event.metaKey) && !event.altKey && (key === "z" || key === "y");
+      if (historyKey && inEditor && !typingInInput && !event.isComposing) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (!busy && !activeMutations.current && !event.repeat) void actions.current.changeHistory(key === "y" || event.shiftKey);
+        return;
+      }
+      if (event.key !== "Delete") {
+        if (!["Alt", "Control", "Meta", "Shift"].includes(event.key)) keyboardVariable.current = null;
+        return;
+      }
+      const name = keyboardVariable.current;
+      if (!name || busy || activeMutations.current || event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (typingInInput) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      keyboardVariable.current = null;
+      void actions.current.deleteField(name);
+    };
+    // Capture before SuperDoc handles Delete as a normal text edit.
+    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [ready, busy, fields, placed]);
 
   const renameField = (oldName: string, newName: string) => run("Đang đổi tên…", async () => {
     if (!FIELD_NAME.test(newName)) throw new Error("Tên biến chỉ gồm chữ không dấu, số và dấu gạch dưới.");
     if (names.has(newName)) throw new Error(`Đã có biến ${newName}.`);
-    const f = fields.find((x) => x.name === oldName);
+    const f = fieldAt(fields, oldName);
     if (!f || f.type === "table") return;
-    for (const p of placed.filter((p) => p.key === oldName && (p.kind === "scalar" || p.kind === "option"))) {
-      const tag = p.kind === "option" ? `kltn:${newName}:${p.option}` : `kltn:${newName}`;
+    const variables = await adapter.current!.listVariables();
+    for (const p of variables.filter((p) => placedPath(p) === oldName && (p.kind === "scalar" || p.kind === "option" || p.kind === "repeat"))) {
+      const tag = p.kind === "repeat" ? `kltn:repeat:${newName}` : p.kind === "option" ? `kltn:${newName}:${p.option}` : `kltn:${newName}`;
       await adapter.current!.renameVariable(p.id, tag, p.alias ?? f.label);
     }
     const img = imageOf(oldName);
     if (img) await adapter.current!.setImageName(img.imageId, newName);
-    setFields((prev) => prev.map((x) => (x.name === oldName ? { ...x, name: newName } : x)));
-    setSelected(newName);
+    setFields((prev) => changeFieldAt(prev, oldName, (x) => ({ ...x, name: newName })));
+    setSelected(oldName.includes(".") ? `${oldName.split(".")[0]}.${newName}` : newName);
   });
 
   /** Reloads the editor with a document transformed by the backend (table scan, floating text box). */
@@ -479,11 +645,11 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
     return () => { snapshotRef.current = null; };
   }, [snapshotRef, ready]);
 
-  const isFloating = (name: string) => placed.some((p) => p.key === name && p.kind === "scalar" && p.floating);
+  const isFloating = (name: string) => placed.some((p) => placedPath(p) === name && p.kind === "scalar" && p.floating);
 
   /** Text variable → floating text box (dragged freely, wraps like a picture) or back into the line. */
   const setTextLayout = (name: string, wrap: V3TextWrap, widthPt?: number, at?: { offsetXPt: number; offsetYPt: number }) => run("Đang đổi bố cục…", async () => {
-    const mine = placed.filter((p) => p.key === name && p.kind === "scalar");
+    const mine = placed.filter((p) => placedPath(p) === name && p.kind === "scalar");
     const target = mine.find((p) => p.floating) ?? mine[0];
     if (!target) throw new Error("Biến chưa được đặt trong văn bản.");
     if (wrap === "Inline" && !target.floating) return;
@@ -501,6 +667,7 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
 
   /** Painted element → draggable variable (table cells and rows stay in their table; text boxes drag natively). */
   const sourceOf = (target: HTMLElement): DragSource | null => {
+    if (sweepMode === "repeat") return null;
     const img = target.closest<HTMLImageElement>(".superdoc-page img");
     const pictureKey = img ? /\[([A-Za-z_][A-Za-z0-9_]*)\]\s*$/.exec(img.alt ?? "")?.[1] : undefined;
     if (img && pictureKey && fields.some((f) => f.name === pictureKey && isPictureType(f.type))) return { kind: "picture", key: pictureKey, element: img };
@@ -508,7 +675,8 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
     if (!el || el.closest(".superdoc-textbox-shape") || !el.dataset.sdtId) return null;
     const parsed = parseTag(el.dataset.sdtTag);
     if (!parsed || (parsed.kind !== "scalar" && parsed.kind !== "option")) return null;
-    return { kind: "inline", id: el.dataset.sdtId, key: parsed.key, element: el };
+    const variable = placed.find((p) => p.id === el.dataset.sdtId);
+    return { kind: "inline", id: el.dataset.sdtId, key: variable ? placedPath(variable) : parsed.key, element: el };
   };
 
   const pageScale = (el: Element) => {
@@ -518,6 +686,10 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
 
   const handleDrop = (ev: DropEvent) => {
     const { source } = ev;
+    if (ev.alt && source.key.includes(".")) {
+      toast.info("Biến con cần nằm trong nhóm để lặp cùng văn bản.");
+      return;
+    }
     const scale = pageScale(source.element);
     if (source.kind === "picture") {
       const img = imageOf(source.key);
@@ -585,13 +757,18 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
   const dragGesture = useVariableDrag(docArea, {
     enabled: ready && !busy,
     sourceOf,
-    onClick: (source) => selectField(source.key, false),
+    onClick: (source) => {
+      selectField(source.key, false);
+      if (source.kind === "inline") {
+        void adapter.current?.selectVariable(source.id).catch((e) => toast.error(describeError(e)));
+      }
+    },
     onDrop: handleDrop,
   });
 
   /** Text variable → signature/image frame at the same place (floating, dragged on the page). */
   const convertToPicture = (f: FieldSchema, type: "signature" | "image") => run("Đang tạo khung…", async () => {
-    const mine = placed.filter((p) => p.key === f.name && p.kind === "scalar");
+    const mine = placed.filter((p) => placedPath(p) === f.name && p.kind === "scalar");
     if (!mine.length) throw new Error("Biến chưa được đặt trong văn bản.");
     if (mine.some((p) => p.floating)) throw new Error("Chuyển biến về \"Cùng dòng với chữ\" trước khi đổi sang chữ ký/ảnh.");
     const badge = document.querySelector(`.superdoc-structured-content-inline[data-sdt-id="${CSS.escape(mine[0].id)}"]`);
@@ -603,12 +780,22 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
     const widthPt = type === "signature" ? 150 : 120, heightPt = type === "signature" ? 60 : 120;
     const label = type === "signature" ? "Chữ ký" : "Hình ảnh";
     await adapter.current!.insertPictureVariable({ key: f.name, label: `${label} [${f.name}]`, widthPt, heightPt, floating: true, wrap: "Square" });
-    upsertField({ ...f, type, smartType: undefined, userFieldKey: undefined, pattern: undefined, format: undefined, signature: { widthPt } });
+    updateField(f.name, { type, smartType: undefined, userFieldKey: undefined, pattern: undefined, format: undefined, signature: { widthPt } });
     setSelected(f.name);
   }, `Đã đổi thành khung ${type === "signature" ? "chữ ký" : "ảnh"}: kéo khung trên trang để đặt vị trí`);
 
   const changeField = (name: string, patch: Partial<FieldSchema>) => {
-    const f = fields.find((x) => x.name === name);
+    const f = fieldAt(fields, name);
+    if (f && patch.type === "repeat") {
+      const variable = placed.find((p) => placedPath(p) === name && p.kind === "scalar");
+      if (!variable) return;
+      void (async () => {
+        await adapter.current!.selectVariable(variable.id);
+        const selection = await adapter.current!.getSelection();
+        await createRepeatGroup(selection?.target);
+      })().catch((e) => toast.error(describeError(e)));
+      return;
+    }
     if (f && patch.type && isPictureType(patch.type) && !isPictureType(f.type)) {
       void convertToPicture(f, patch.type as "signature" | "image");
       return;
@@ -626,7 +813,9 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
       const existing = fields.find((f) => f.name === t.tableKey && f.type === "table");
       edits[t.index] = {
         key: t.tableKey,
-        columns: t.columns.map((c) => ({ gridStart: c.gridStart, key: c.key, label: existing?.columns?.find((x) => x.name === c.key)?.label ?? c.label })),
+        templateRow: t.templateRow ?? t.headerRows,
+        templateRowCount: t.templateRowCount ?? 1,
+        columns: t.columns.map((c) => ({ gridStart: c.gridStart, rowOffset: c.rowOffset ?? 0, key: c.key, label: existing?.columns?.find((x) => x.name === c.key)?.label ?? c.label })),
       };
     }
     setTableEdits(edits);
@@ -640,9 +829,9 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
       const t = tables?.find((x) => x.index === index);
       const edit = tableEdits[index];
       if (!t || !edit) continue;
-      for (const c of edit.columns) if (!FIELD_NAME.test(c.key)) throw new Error(`Tên cột không hợp lệ: ${c.key}`);
+      const error=tableEditError(t,edit); if(error)throw new Error(error);
       if (!FIELD_NAME.test(edit.key)) throw new Error(`Tên bảng không hợp lệ: ${edit.key}`);
-      blob = await v3TemplateApi.applyTable(blob, index, edit.key, edit.columns);
+      blob = await v3TemplateApi.applyTable(blob, index, edit.key, edit.columns, edit.templateRowCount ?? 1, edit.templateRow);
       updates.push(tableField(t, t.scanned ? t.tableKey : edit.key, edit.columns, fields.find((f) => f.name === t.tableKey)));
     }
     setFields((prev) => [...prev.filter((f) => !updates.some((u) => u.name === f.name)), ...updates]);
@@ -656,7 +845,7 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
     const issues: string[] = [];
     if (!fields.length) issues.push("Chưa có biến nào.");
     for (const name of unplaced) issues.push(`Biến [${name}] chưa có vị trí trong văn bản.`);
-    for (const f of fields) {
+    for (const { field: f } of fieldEntries(fields)) {
       if (!f.label.trim()) issues.push(`Biến [${f.name}] chưa có nhãn.`);
       if (f.type === "select" && !(f.options ?? []).length) issues.push(`Danh sách chọn [${f.name}] chưa có lựa chọn.`);
       if (isPictureType(f.type) && !imageOf(f.name)) issues.push(`Ô ảnh [${f.name}] không còn khung ảnh.`);
@@ -684,16 +873,16 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
 
   // ---------------------------------------------------------------- render
 
-  const occurrences = (name: string) => placed.filter((p) => p.key === name && (p.kind === "scalar" || p.kind === "option"));
+  const occurrences = (name: string) => placed.filter((p) => placedPath(p) === name && (p.kind === "scalar" || p.kind === "option"));
 
   return (
-    <div className={`kltn-v3-editor grid h-[calc(100vh-170px)] min-h-[640px] grid-cols-1 gap-3 ${collapsed ? "lg:grid-cols-[1fr_48px]" : "lg:grid-cols-[1fr_400px]"}`}>
+    <SourceRoundContext.Provider value={roundId}><div className={`kltn-v3-editor grid h-[calc(100vh-170px)] min-h-[640px] grid-cols-1 gap-3 ${collapsed ? "lg:grid-cols-[1fr_48px]" : "lg:grid-cols-[1fr_400px]"}`}>
       <style>{EDITOR_CSS + css}</style>
       <section className="relative flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-b border-slate-200 bg-white px-3 py-2" data-editor-actions>
           <div role="radiogroup" aria-label="Chế độ quét" className="flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs" data-sweep-mode={sweepMode}>
-            <span className="px-1.5 text-slate-500" title="Bôi đen không giữ Ctrl là sửa chữ bình thường">Ctrl + quét chữ:</span>
-            {([["variable", "Tạo biến", MousePointerClick], ["choice", "Ô lựa chọn ☐", SquareCheck]] as const).map(([mode, text, Icon]) => (
+            <span className="px-1.5 text-slate-500" title="Bôi đen không giữ Shift là sửa chữ bình thường">Shift + quét chữ:</span>
+            {([["variable", "Tạo biến", MousePointerClick], ["choice", "Ô lựa chọn ☐", SquareCheck], ["repeat", "Nhóm lặp lại", Layers]] as const).map(([mode, text, Icon]) => (
               <button key={mode} type="button" role="radio" aria-checked={sweepMode === mode} onMouseDown={(e) => e.preventDefault()}
                 onClick={() => { setSweepMode(mode); if (mode === "choice") setChoiceGroup(""); }}
                 className={`flex items-center gap-1 rounded-md px-2 py-1 ${sweepMode === mode ? "bg-white font-semibold text-[#21409A] shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>
@@ -721,7 +910,7 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
           </div>
         )}
         {busy && <div role="status" className="absolute right-3 top-14 z-20 rounded bg-slate-900/80 px-3 py-1 text-xs text-white">{busy}</div>}
-        <div ref={docArea} className="min-h-0 flex-1 overflow-auto" onPointerUp={onDocumentPointerUp} onPointerDownCapture={(e) => { pendingSweep.current?.(); pressAt.current = { x: e.clientX, y: e.clientY }; }}>
+        <div ref={docArea} tabIndex={-1} className="min-h-0 flex-1 overflow-auto" onPointerUp={onDocumentPointerUp} onPointerDownCapture={(e) => { pendingSweep.current?.(); pressAt.current = { x: e.clientX, y: e.clientY }; }}>
           <SuperDocEditor
             key={docKey}
             document={docFile ?? undefined}
@@ -753,7 +942,7 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
         )}
 
         {sweepMode === "choice" && (
-          <ChoiceSweepCard groups={fields.filter((f) => isChoiceType(f.type))} value={choiceGroup} onChange={setChoiceGroup} onClose={() => setSweepMode("variable")} />
+          <ChoiceSweepCard groups={fieldEntries(fields).filter(({ field }) => isChoiceType(field.type)).map(({ path, field }) => ({ ...field, name: path }))} value={choiceGroup} onChange={setChoiceGroup} onClose={() => setSweepMode("variable")} />
         )}
 
         {dates && (
@@ -764,19 +953,27 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
           <TablePanel tables={tables} edits={tableEdits} busy={!!busy} onEdit={setTableEdits} onApply={applyTables} onClose={() => setTables(null)} />
         )}
 
-        {selectedField && (
+        {selectedGroup && (
+          <RepeatGroupEditor key={selectedGroup.name} group={selectedGroup} busy={!!busy}
+            onChange={(patch) => updateField(selectedGroup.name, patch)}
+            onEditChild={(name) => selectField(`${selectedGroup.name}.${name}`)}
+            onDeleteChild={(name) => deleteField(`${selectedGroup.name}.${name}`)}
+            onDelete={() => deleteField(selectedGroup.name)} onClose={() => setSelected(null)} />
+        )}
+        {selectedField && selectedField.type !== "repeat" && (
           <FieldEditor
             key={selectedField.name}
             field={selectedField}
+            inRepeat={selected?.includes(".")}
             image={imageOf(selectedField.name)}
-            occurrences={occurrences(selectedField.name)}
+            occurrences={occurrences(selected!)}
             textWrap={isFloating(selectedField.name) ? textWraps[selectedField.name] ?? "Square" : "Inline"}
             onTextLayout={(wrap, widthPt) => setTextLayout(selectedField.name, wrap, widthPt)}
             busy={!!busy}
-            onChange={(patch) => changeField(selectedField.name, patch)}
-            onRename={(n) => renameField(selectedField.name, n)}
-            onDelete={() => deleteField(selectedField.name)}
-            onDuplicate={() => duplicateField(selectedField.name)}
+            onChange={(patch) => changeField(selected!, patch)}
+            onRename={(n) => renameField(selected!, n)}
+            onDelete={() => deleteField(selected!)}
+            onDuplicate={() => duplicateField(selected!)}
             onReveal={(id) => adapter.current?.revealVariable(id)}
             onClose={() => setSelected(null)}
             onWrap={(imageId, wrap) => run("Đang đổi bố cục…", () => adapter.current!.setImageWrap(imageId, wrap))}
@@ -789,6 +986,6 @@ export function TemplateDocxEditor({ file, initialFields, saving, onSave, onDirt
 
         <FieldList fields={fields} placed={placed} selected={selected} onSelect={(n) => selectField(n)} onDelete={deleteField} />
       </PanelFrame>
-    </div>
+    </div></SourceRoundContext.Provider>
   );
 }

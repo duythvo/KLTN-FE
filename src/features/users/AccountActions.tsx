@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, LockKeyhole, UnlockKeyhole } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { systemAdminApi, adminError } from "@/features/systemAdmin/api";
 import { useAuth } from "@/context/AuthContext";
+import { TableLockButton, TableKeyButton } from "@/components/common";
 import type { UserResponse } from "@/services/user.types";
 
 export function AccountActions({ account }: { account: UserResponse }) {
@@ -24,52 +24,50 @@ export function AccountActions({ account }: { account: UserResponse }) {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
+
   const close = () => {
     setAction(null);
     setPassword("");
     setConfirmPassword("");
     setError("");
   };
+
   const mutation = useMutation({
     mutationFn: () =>
       action === "password"
         ? systemAdminApi.resetPassword(account.id, password)
         : systemAdminApi.status(account.id, !account.isActive),
     onSuccess: () => {
+      const isLocking = action === "status" && account.isActive;
+      const isUnlocking = action === "status" && !account.isActive;
       close();
       void qc.invalidateQueries({ queryKey: ["users"] });
-      toast.success("Đã cập nhật tài khoản");
+      if (action === "password") {
+        toast.success("Đã cấp lại mật khẩu thành công");
+      } else if (isLocking) {
+        toast.success("Đã khóa tài khoản thành công");
+      } else if (isUnlocking) {
+        toast.success("Đã mở khóa tài khoản thành công");
+      } else {
+        toast.success("Đã cập nhật tài khoản thành công");
+      }
     },
     onError: (e) => setError(adminError(e)),
   });
+
   return (
     <>
-      <span
-        className={`whitespace-nowrap text-sm ${account.isActive ? "text-green-800" : "text-red-700"}`}
-      >
-        {account.isActive ? "Hoạt động" : "Đã khóa"}
-      </span>
-      <Button
-        size="icon"
-        variant="ghost"
+      <TableLockButton
+        isLocked={!account.isActive}
         disabled={account.id === user?.id}
-        aria-label={`${account.isActive ? "Khóa" : "Mở khóa"} ${account.personalId}`}
+        title={account.isActive ? "Khóa tài khoản" : "Mở khóa tài khoản"}
         onClick={() => setAction("status")}
-      >
-        {account.isActive ? (
-          <LockKeyhole className="h-4 w-4" />
-        ) : (
-          <UnlockKeyhole className="h-4 w-4" />
-        )}
-      </Button>
-      <Button
-        size="icon"
-        variant="ghost"
-        aria-label={`Cấp lại mật khẩu ${account.personalId}`}
+      />
+      <TableKeyButton
+        title="Cấp lại mật khẩu"
         onClick={() => setAction("password")}
-      >
-        <KeyRound className="h-4 w-4" />
-      </Button>
+      />
+
       <Dialog
         open={action !== null}
         onOpenChange={(open) => !open && !mutation.isPending && close()}
@@ -84,8 +82,11 @@ export function AccountActions({ account }: { account: UserResponse }) {
                   : "Mở khóa tài khoản"}
             </DialogTitle>
             <DialogDescription>
-              {account.fullName} ({account.personalId}). Các phiên đăng nhập
-              hiện tại sẽ hết hiệu lực.
+              {action === "password"
+                ? `Cấp lại mật khẩu cho ${account.fullName}.`
+                : account.isActive
+                  ? `Khóa tài khoản ${account.fullName} (${account.personalId})? Các phiên đăng nhập sẽ hết hiệu lực.`
+                  : `Mở khóa tài khoản ${account.fullName} (${account.personalId}) để cho phép đăng nhập lại?`}
             </DialogDescription>
           </DialogHeader>
           <form
@@ -149,8 +150,23 @@ export function AccountActions({ account }: { account: UserResponse }) {
               >
                 Hủy
               </Button>
-              <Button type="submit" disabled={mutation.isPending}>
-                {mutation.isPending ? "Đang xử lý…" : "Xác nhận"}
+              <Button
+                type="submit"
+                variant={action === "status" && account.isActive ? "destructive" : "default"}
+                disabled={mutation.isPending}
+                className={
+                  action === "status" && !account.isActive
+                    ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                    : undefined
+                }
+              >
+                {mutation.isPending
+                  ? "Đang xử lý…"
+                  : action === "password"
+                    ? "Xác nhận cấp lại"
+                    : account.isActive
+                      ? "Khóa tài khoản"
+                      : "Mở khóa tài khoản"}
               </Button>
             </DialogFooter>
           </form>

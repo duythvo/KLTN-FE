@@ -5,11 +5,9 @@ import type { PageResponse } from "./innovation.types";
 
 export type InnovationRoundStatus =
   | "ACTIVE"
-  | "INACTIVE"
   | "DRAFT"
-  | "OPEN"
-  | "COMPLETED"
-  | "CANCELLED";
+  | "COMPLETE"
+  | "DISABLED";
 
 export type PhaseType = "SCORING" | "ANNOUNCEMENT" | "SUBMISSION";
 export type ReviewCouncilLevel = "KHOA" | "TRUONG";
@@ -20,6 +18,7 @@ export interface InnovationOperationWindow {
   submissionAllowed: boolean;
   khoaScoringAllowed: boolean;
   truongScoringAllowed: boolean;
+  publicationAllowed: boolean;
 }
 
 // ─── Response shapes ──────────────────────────────────────────────────────────
@@ -38,6 +37,8 @@ export interface InnovationRoundResponse {
 }
 
 export interface InnovationDecisionResponse {
+  passingScore?: number;
+  sourceDecisionId?: string;
   innovation_decision_id: string;
   decisionNumber?: string;
   title?: string;
@@ -47,6 +48,8 @@ export interface InnovationDecisionResponse {
 }
 
 export interface ScoringCriteriaResponse {
+  scoringMode?: "LEVEL" | "SUM";
+  sortOrder?: number;
   id: string;
   name: string;
   maxScore: number;
@@ -82,12 +85,15 @@ export interface InnovationRoundCreationResponse {
 // ─── Request shapes ───────────────────────────────────────────────────────────
 
 export interface ScoringCriteriaRequest {
+  scoringMode?: "LEVEL" | "SUM";
   name: string;
   maxScore: number;
   subCriteriaRequests?: { name: string; maxScore: number }[];
 }
 
 export interface InnovationDecisionRequest {
+  passingScore?: number;
+  sourceDecisionId?: string;
   decisionNumber?: string;
   yearDecision?: number;
   issuedDate?: string;

@@ -4,6 +4,7 @@ import { Plus, Clock, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CouncilList } from "@/features/councils/components/CouncilList";
+import { PageHeader } from "@/components/common/PageHeader";
 
 export default function UniversityCouncilsPage() {
   const navigate = useNavigate();
@@ -35,28 +36,22 @@ export default function UniversityCouncilsPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-6 pb-16">
       {/* ── Page Header ── */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Hội đồng Thẩm định Cấp Trường
-            </h1>
-            <span className="rounded-full bg-purple-50 px-2.5 py-0.5 text-xs font-semibold text-purple-700 border border-purple-200">
-              Cấp Toàn trường
-            </span>
-          </div>
-          <p className="mt-1 text-sm text-slate-500">
-            Quản lý các Hội đồng thẩm định cấp Trường, đánh giá và công nhận sáng kiến cấp cơ sở
-          </p>
-        </div>
-        <Button
-          onClick={() => navigate("/councils/create?level=TRUONG")}
-          className="bg-[#21409A] hover:bg-[#1b347d] text-white shadow-xs text-xs gap-1.5 shrink-0 cursor-pointer"
-        >
-          <Plus className="h-4 w-4" />
-          Thành lập hội đồng Trường
-        </Button>
-      </div>
+      <PageHeader
+        breadcrumbs={[
+          { label: "Hội đồng Thẩm định" },
+          { label: "Hội đồng Thẩm định Cấp Trường" },
+        ]}
+        title="Hội đồng Thẩm định Cấp Trường"
+        actions={
+          <Button
+            onClick={() => navigate("/councils/create?level=TRUONG")}
+            className="bg-[#21409A] hover:bg-[#1b347d] text-white shadow-xs text-xs gap-1.5 shrink-0 cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            Thành lập hội đồng Trường
+          </Button>
+        }
+      />
 
       {/* ── Tabs Navigation ── */}
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full space-y-4">

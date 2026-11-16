@@ -100,9 +100,11 @@ export function useActivateTemplate() {
 export function useDeleteTemplate() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (templateId: string) => formTemplateApi.delete(templateId),
+    mutationFn: (target: string | { templateId: string; roundId: string }) => typeof target === "string"
+      ? formTemplateApi.delete(target)
+      : formTemplateApi.removeFromRound(target.templateId, target.roundId),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: templateKeys.lists() });
+      qc.invalidateQueries({ queryKey: templateKeys.all });
     },
   });
 }

@@ -1,37 +1,36 @@
-import { useState, useEffect, useRef } from "react";
-import {
-  Award,
-  FileCheck,
-  Save,
-  Send,
-  AlertTriangle,
-  Upload,
-  Users,
-  CheckCircle2,
-  FileText,
-  AlertCircle,
-  UploadCloud,
-  X,
-  Link2,
-} from "lucide-react";
-import { evaluationApi } from "@/features/evaluation/api";
-import { departmentApi } from "@/features/departments/api";
-import { userApi } from "@/features/users/api";
-import type {
-  PeriodResponseDto,
-  EmulationDossierResponseDto,
-  EmulationDossierRequestDto,
-  EmulationNominationDto,
-  UnitPrecheckSummaryDto,
-} from "@/services/evaluation.types";
-import type { DepartmentResponse } from "@/services/department.types";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { Card,CardContent,CardDescription,CardHeader,CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from "@/components/ui/select";
+import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import { departmentApi } from "@/features/departments/api";
+import { evaluationApi } from "@/features/evaluation/api";
+import { userApi } from "@/features/users/api";
+import type { DepartmentResponse } from "@/services/department.types";
+import type {
+EmulationDossierRequestDto,
+EmulationDossierResponseDto,
+EmulationNominationDto,
+PeriodResponseDto,
+UnitPrecheckSummaryDto,
+} from "@/services/evaluation.types";
+import {
+AlertCircle,
+AlertTriangle,
+CheckCircle2,
+FileCheck,
+Link2,
+Save,
+Send,
+Upload,
+UploadCloud,
+X
+} from "lucide-react";
+import { useEffect,useRef,useState } from "react";
 import { toast } from "sonner";
 
 interface AttachmentUploaderProps {
@@ -156,7 +155,7 @@ function AttachmentUploader({
           <span className="text-xs font-medium text-slate-700 block">
             Bấm vào đây để chọn file scan từ máy tính
           </span>
-          <span className="text-[10px] text-slate-400 mt-0.5 block">
+          <span className="text-xs text-slate-400 mt-0.5 block">
             Chấp nhận định dạng: .pdf, .jpg, .png (tối đa 20MB)
           </span>
         </div>
@@ -375,23 +374,9 @@ export default function UnitEmulationProposalPage() {
   const isReadOnly = dossier?.status === "SUBMITTED" || dossier?.status === "COUNCIL_APPROVED";
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto p-4 md:p-6">
+    <div className="mx-auto max-w-7xl space-y-6 pb-16">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <Award className="h-7 w-7 text-primary" />
-            <h1 className="text-2xl font-bold tracking-tight">
-              Bình Xét Thi Đua & Lập Tờ Trình Cấp Đơn Vị (Module 3)
-            </h1>
-          </div>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Tờ trình số 01, Biên bản họp bình xét số 02, Bảng tổng hợp Mẫu 03 và kiểm soát trần 15% CSTĐCS
-          </p>
-        </div>
-
-        {/* Selectors */}
-        <div className="flex flex-wrap items-center gap-3">
+      <PageHeader title={"Bình xét thi đua đơn vị"} breadcrumbs={[{ label: "Bình xét thi đua đơn vị" }]} actions={<><div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             <Label className="text-sm font-medium">Đơn vị:</Label>
             <Select value={selectedDeptId} onValueChange={setSelectedDeptId}>
@@ -423,8 +408,7 @@ export default function UnitEmulationProposalPage() {
               </SelectContent>
             </Select>
           </div>
-        </div>
-      </div>
+        </div></>} />
 
       {/* Realtime 15% CSTĐCS Ceiling Tracker Widget */}
       <Card
@@ -538,12 +522,10 @@ export default function UnitEmulationProposalPage() {
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base flex items-center gap-2">
-            <Users className="h-5 w-5 text-primary" />
-            1. Đề Xuất Danh Hiệu Thi Đua Cho Tập Thể Đơn Vị
+            
+            Đề Xuất Danh Hiệu Thi Đua Cho Tập Thể Đơn Vị
           </CardTitle>
-          <CardDescription>
-            Đơn vị tự chọn đề xuất danh hiệu tập thể dựa trên kết quả rà soát tiêu chuẩn
-          </CardDescription>
+          
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -644,41 +626,39 @@ export default function UnitEmulationProposalPage() {
             </span>
             <Badge variant="outline">{nominations.length} đề xuất</Badge>
           </CardTitle>
-          <CardDescription>
-            Kết quả bình xét và biểu quyết của cuộc họp Hội đồng Thi đua - Khen thưởng cấp đơn vị
-          </CardDescription>
+          
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b text-left text-xs font-semibold text-muted-foreground">
-                  <th className="py-2.5 px-3">Cá nhân</th>
-                  <th className="py-2.5 px-3">Danh hiệu đề xuất</th>
-                  <th className="py-2.5 px-3 text-center">Số phiếu đồng ý</th>
-                  <th className="py-2.5 px-3 text-center">Tỷ lệ biểu quyết</th>
-                  <th className="py-2.5 px-3 text-center">Đề nghị</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
+            <Table className="w-full text-sm">
+              <TableHeader>
+                <TableRow className="border-b text-left text-xs font-semibold text-muted-foreground">
+                  <TableHead className="py-2.5 px-3">Cá nhân</TableHead>
+                  <TableHead className="py-2.5 px-3">Danh hiệu đề xuất</TableHead>
+                  <TableHead className="py-2.5 px-3 text-center">Số phiếu đồng ý</TableHead>
+                  <TableHead className="py-2.5 px-3 text-center">Tỷ lệ biểu quyết</TableHead>
+                  <TableHead className="py-2.5 px-3 text-center">Đề nghị</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody className="divide-y">
                 {nominations.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="py-8 text-center text-muted-foreground text-xs">
+                  <TableRow>
+                    <TableCell colSpan={5} className="py-8 text-center text-muted-foreground text-sm">
                       <FileCheck className="h-8 w-8 mx-auto mb-2 text-slate-300" />
                       Chưa có cá nhân nào có hồ sơ nộp hợp lệ để đề xuất danh hiệu.
                       <div className="text-[11px] text-slate-400 mt-1">
                         (Các cá nhân có hồ sơ đang ở trạng thái Bản nháp hoặc Bị trả về sẽ không có đề xuất danh hiệu cho đến khi được hoàn thiện và nộp chính thức).
                       </div>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ) : (
                   nominations.map((nom, idx) => (
-                    <tr key={idx} className="hover:bg-muted/30">
-                      <td className="py-2.5 px-3 font-medium">
+                    <TableRow key={idx} className="hover:bg-muted/30">
+                      <TableCell className="py-2.5 px-3 font-medium">
                         {nom.userFullName}
                         <div className="text-xs text-muted-foreground">{nom.personalId}</div>
-                      </td>
-                      <td className="py-2.5 px-3">
+                      </TableCell>
+                      <TableCell className="py-2.5 px-3">
                         <Badge
                           variant={
                             nom.awardTitle.includes("CSTĐCS") || nom.awardTitle.includes("CSTDCS")
@@ -688,8 +668,8 @@ export default function UnitEmulationProposalPage() {
                         >
                           {nom.awardTitle}
                         </Badge>
-                      </td>
-                      <td className="py-2.5 px-3 text-center">
+                      </TableCell>
+                      <TableCell className="py-2.5 px-3 text-center">
                         <div className="flex items-center justify-center gap-1.5">
                           <Input
                             type="number"
@@ -711,24 +691,24 @@ export default function UnitEmulationProposalPage() {
                             disabled={isReadOnly}
                           />
                         </div>
-                      </td>
-                      <td className="py-2.5 px-3 text-center font-bold">
+                      </TableCell>
+                      <TableCell className="py-2.5 px-3 text-center font-bold">
                         {nom.votePercentage ?? 100}%
-                      </td>
-                      <td className="py-2.5 px-3 text-center">
+                      </TableCell>
+                      <TableCell className="py-2.5 px-3 text-center">
                         <input
                           type="checkbox"
                           checked={nom.isRecommended}
                           onChange={() => handleToggleNomination(idx)}
                           disabled={isReadOnly}
-                          className="h-4 w-4 rounded border-gray-300 text-primary cursor-pointer"
+                          className="h-4 w-4 rounded border-slate-300 text-primary cursor-pointer"
                         />
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))
                 )}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </CardContent>
       </Card>
@@ -737,8 +717,8 @@ export default function UnitEmulationProposalPage() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
-            <FileText className="h-5 w-5 text-primary" />
-            3. Thông Tin Tờ Trình Số 01 & Biên Bản Họp Số 02
+            
+            Thông Tin Tờ Trình Số 01 & Biên Bản Họp Số 02
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">

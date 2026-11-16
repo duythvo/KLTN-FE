@@ -1,34 +1,26 @@
-import { useState, useEffect } from "react";
-import { format } from "date-fns";
-import {
-  Loader2,
-  Edit,
-  Save,
-} from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+Dialog,
+DialogContent,
+DialogFooter,
+DialogHeader,
+DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { useUpdateInnovationRound } from "../hooks/useInnovationRounds";
 import type {
-  InnovationRoundResponse,
-  InnovationRoundStatus,
+InnovationRoundResponse,
 } from "@/services/innovationRound.types";
+import { format } from "date-fns";
+import {
+Edit,
+Loader2,
+Save,
+} from "lucide-react";
+import { useEffect,useState } from "react";
 import { toast } from "sonner";
+import { useUpdateInnovationRound } from "../hooks/useInnovationRounds";
 
 interface EditRoundDialogProps {
   round: InnovationRoundResponse | null;
@@ -42,7 +34,6 @@ export function EditRoundDialog({ round, isOpen, onClose }: EditRoundDialogProps
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [description, setDescription] = useState("");
-  const [status, setStatus] = useState<InnovationRoundStatus>("DRAFT");
 
   const { mutate: updateRound, isPending } = useUpdateInnovationRound();
 
@@ -57,7 +48,6 @@ export function EditRoundDialog({ round, isOpen, onClose }: EditRoundDialogProps
         round.endDate ? format(new Date(round.endDate), "yyyy-MM-dd") : ""
       );
       setDescription(round.description || "");
-      setStatus(round.innovationRoundStatus || "DRAFT");
     }
   }, [round]);
 
@@ -80,7 +70,7 @@ export function EditRoundDialog({ round, isOpen, onClose }: EditRoundDialogProps
           startDate: startDate || undefined,
           endDate: endDate || undefined,
           description: description || undefined,
-          innovationRoundStatus: status,
+          innovationRoundStatus: "DRAFT",
         },
       },
       {
@@ -110,7 +100,7 @@ export function EditRoundDialog({ round, isOpen, onClose }: EditRoundDialogProps
         <form onSubmit={handleSubmit} className="space-y-4 py-2">
           {/* Tên đợt */}
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-gray-800">
+            <Label className="text-xs font-semibold text-slate-800">
               Tên đợt sáng kiến <span className="text-red-500">*</span>
             </Label>
             <Input
@@ -123,7 +113,7 @@ export function EditRoundDialog({ round, isOpen, onClose }: EditRoundDialogProps
           <div className="grid grid-cols-2 gap-4">
             {/* Năm học */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-800">
+              <Label className="text-xs font-semibold text-slate-800">
                 Năm học
               </Label>
               <Input
@@ -134,33 +124,12 @@ export function EditRoundDialog({ round, isOpen, onClose }: EditRoundDialogProps
               />
             </div>
 
-            {/* Trạng thái */}
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-800">
-                Trạng thái đợt
-              </Label>
-              <Select
-                value={status}
-                onValueChange={(val: InnovationRoundStatus) => setStatus(val)}
-              >
-                <SelectTrigger className="bg-white">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="DRAFT">Bản nháp</SelectItem>
-                  <SelectItem value="OPEN">Đang mở nhận hồ sơ</SelectItem>
-                  <SelectItem value="ACTIVE">Đang hoạt động</SelectItem>
-                  <SelectItem value="COMPLETED">Đã hoàn thành</SelectItem>
-                  <SelectItem value="INACTIVE">Tạm dừng</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
           </div>
 
           {/* Ngày bắt đầu - Ngày kết thúc */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-800">
+              <Label className="text-xs font-semibold text-slate-800">
                 Ngày bắt đầu
               </Label>
               <Input
@@ -171,7 +140,7 @@ export function EditRoundDialog({ round, isOpen, onClose }: EditRoundDialogProps
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-gray-800">
+              <Label className="text-xs font-semibold text-slate-800">
                 Ngày kết thúc
               </Label>
               <Input
@@ -185,7 +154,7 @@ export function EditRoundDialog({ round, isOpen, onClose }: EditRoundDialogProps
 
           {/* Mô tả */}
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-gray-800">Mô tả</Label>
+            <Label className="text-xs font-semibold text-slate-800">Mô tả</Label>
             <Textarea
               rows={3}
               value={description}

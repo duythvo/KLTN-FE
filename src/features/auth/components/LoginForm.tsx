@@ -1,11 +1,11 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { returnPath } from "@/lib/sessionGuard";
-import { Eye, EyeOff, IdCard, Loader2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLogin } from "@/features/auth/hooks/useLogin";
+import { returnPath } from "@/lib/sessionGuard";
+import { AlertCircle,Eye,EyeOff,IdCard,Loader2 } from "lucide-react";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 export function LoginForm() {
   const navigate = useNavigate();
@@ -39,11 +39,11 @@ export function LoginForm() {
 
       {/* PersonalID */}
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="personalId" className="text-sm font-medium text-gray-700">
+        <Label htmlFor="personalId" className="text-sm font-medium text-slate-700">
           Mã số cá nhân
         </Label>
         <div className="relative">
-          <IdCard className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 pointer-events-none" />
+          <IdCard className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 pointer-events-none" />
           <Input
             id="personalId"
             type="text"
@@ -59,7 +59,7 @@ export function LoginForm() {
 
       {/* Password */}
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="password" className="text-sm font-medium text-gray-700">
+        <Label htmlFor="password" className="text-sm font-medium text-slate-700">
           Mật khẩu
         </Label>
         <div className="relative">
@@ -78,7 +78,7 @@ export function LoginForm() {
             id="toggle-password"
             aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
             onClick={() => setShowPassword((p) => !p)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
           >
             {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>

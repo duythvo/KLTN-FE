@@ -6,11 +6,9 @@ export type InnovationStatus =
   | "DRAFT"
   | "SUBMITTED"
   | "PENDING_KHOA_REVIEW"
-  | "KHOA_REVIEWED"
   | "KHOA_APPROVED"
   | "KHOA_REJECTED"
   | "PENDING_TRUONG_REVIEW"
-  | "TRUONG_REVIEWED"
   | "TRUONG_APPROVED"
   | "TRUONG_REJECTED"
   | "FINAL_APPROVED";
@@ -21,8 +19,11 @@ export interface InnovationResponse {
   id: string;
   innovationName: string;
   basicText?: string;
+  authorId?: string; authorName?: string; authorEmail?: string; departmentName?: string;
   status: InnovationStatus;
   isScore?: boolean;
+  coInnovations?: InnovationCoInnovationRequest[];
+  coAuthorCount?: number;
   createdAt: string;
   updatedAt?: string;
   createdBy?: string;
@@ -40,6 +41,7 @@ export interface InnovationAttachmentRequest {
 }
 
 export interface InnovationCoInnovationRequest {
+  userId?: string;
   coInnovatorFullName: string;
   coInnovatorDepartmentName?: string;
   contactInfo?: string;
@@ -92,6 +94,12 @@ export interface StatusCountItem {
 }
 
 export interface InnovationStatisticsResult {
+  submitted: number;
+  waitingKhoa: number;
+  waitingTruong: number;
+  trackingOnly: number;
+  stages: { key: string; label: string; count: number; statuses: string[] }[];
+  faculties: { id: string; name: string; passed: number; rejected: number; pending: number; provisional: boolean }[];
   totalInnovations: number;
   approved: number;
   pending: number;

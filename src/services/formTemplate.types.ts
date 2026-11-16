@@ -3,22 +3,34 @@ import type { ApiResponse } from "./auth.types";
 /** Field schema of a template (shared with KLTN-BE MarkerFieldSchema). */
 export const MARKER_FIELD_TYPES = [
   "text", "textarea", "date", "number", "currency", "tel", "email", "idNumber",
-  "select", "radio", "checkbox", "signature", "table", "image", "file",
+  "select", "radio", "checkbox", "signature", "table", "image", "file", "repeat",
 ] as const;
 export type MarkerFieldType = typeof MARKER_FIELD_TYPES[number];
 export interface FieldTextStyle { fontSizePt?:12|13; lineSpacing?:number }
 /** Frontend source operation, materialized as w:pPr in the compiled DOCX. */
 export interface SignatureSlotSpacing { heightPt:number; beforePt:number; afterPt:number }
 
+export interface FieldSource {
+  kind: "innovation" | "user" | "reference" | "score" | "innovations";
+  key?: string; templateId?: string; paths?: string[]; displayFormat?: string;
+  statuses?: string[]; isScore?: boolean; roundId?: string; criterionId?: string;
+}
+export interface SourceContext { innovationId?: string | null; roundId?: string | null; departmentId?: string | null; rowBindings?: Record<string, string[]> }
+export interface SourceIssue { path: string; message: string; required: boolean }
+export interface ResolvedSources { values: Record<string, unknown>; context: SourceContext; warnings: SourceIssue[]; lockedPaths: string[] }
 export interface FieldSchema {
+  source?: FieldSource;
   name: string;
   label: string;
+  placeholder?: string;
   type: MarkerFieldType;
   required?: boolean;
   options?: string[];
   /** Stable marker keys, parallel to options; labels may change without moving a slot. */
   optionKeys?: string[];
+  /** Table columns or repeat-group child fields; fixed text stays in the DOCX. */
   columns?: FieldSchema[];
+  repeatable?: boolean;
   pattern?: string;
   format?: string;
   signature?: { widthPt?: number; align?: "left" | "center" | "right" };

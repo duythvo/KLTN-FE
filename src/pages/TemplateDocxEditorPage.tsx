@@ -15,7 +15,9 @@ import { onBeforeSignOut } from "@/lib/sessionGuard";
 import { CreateTemplateDialog } from "@/features/templateEditorV3/CreateTemplateDialog";
 import { innovationRoundApi } from "@/features/innovationRounds/api";
 import type { FieldSchema, MarkerTemplateSaveRequest } from "@/services/formTemplate.types";
-import { AUDIENCES, audienceOptions, rememberSavedTemplate, TEMPLATE_TYPES, V3_BASE, v3Routes, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
+import { AUDIENCES, rememberSavedTemplate, V3_BASE, v3Routes, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
+import { TemplateTypeSelect } from "@/features/templateEditorV3/TemplateTypeSelect";
+import { TEMPLATE_MESSAGES } from "@/constants/messages";
 
 /**
  * Engine v3 template editor: the uploaded Word file is edited as Word (SuperDoc), variables are content controls.
@@ -45,8 +47,8 @@ export default function TemplateDocxEditorPage() {
     queryKey: ["templates-v3", "rounds"], enabled: creating,
     queryFn: async () => (await innovationRoundApi.getAll({ page: 0, size: 100 })).data.result.content,
   });
-  const [templateType, setTemplateType] = useState((state.templateType ?? "MAU_1").toUpperCase());
-  const [audience, setAudience] = useState(state.targetAudience ?? AUDIENCES[0]);
+  const [templateType, setTemplateType] = useState(state.templateType ?? "MAU_1");
+  const [audience, setAudience] = useState(AUDIENCES.find(value => value === state.targetAudience) ?? AUDIENCES[0]);
   const [loading, setLoading] = useState(!!id);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -130,7 +132,7 @@ export default function TemplateDocxEditorPage() {
     setName(d.name);
     setRound(d.innovationRoundId);
     setTemplateType(d.templateType);
-    setAudience(d.targetAudience);
+    setAudience(AUDIENCES.find(value => value === d.targetAudience) ?? AUDIENCES[0]);
     setDirty(true);
     setDraftSavedAt(d.savedAt);
     setRestoreSeq((n) => n + 1);
@@ -147,6 +149,8 @@ export default function TemplateDocxEditorPage() {
     let canceled = false;
     void (async () => {
       const detail = (await formTemplateApi.getById(id)).data.result;
+      const expectedRoundId = params.get("roundId");
+      if (expectedRoundId && detail.innovationRoundId !== expectedRoundId) throw new Error(TEMPLATE_MESSAGES.templateRoundMismatch);
       if (detail.engineVersion !== "v3" || !detail.version) throw new Error("Template này không dùng trình soạn thảo Word v3.");
       const version = detail.version;
       const [orig, compiled] = await Promise.all([
@@ -155,8 +159,9 @@ export default function TemplateDocxEditorPage() {
       ]);
       if (canceled) return;
       setName(detail.name);
-      setTemplateType((detail.templateType || "MAU_1").toUpperCase());
-      setAudience(detail.targetAudience || AUDIENCES[0]);
+      setRound(detail.innovationRoundId ?? null);
+      setTemplateType(detail.templateType || "MAU_1");
+      setAudience(AUDIENCES.find(value => value === detail.targetAudience) ?? AUDIENCES[0]);
       setOriginal(new File([orig.data], detail.originalFileName || "template.docx"));
       setStoredOriginalSha(version.originalSha256 ?? null);
       setVersionId(version.id);
@@ -166,7 +171,7 @@ export default function TemplateDocxEditorPage() {
       .catch((e) => !canceled && setError(e instanceof Error ? e.message : "Không mở được template."))
       .finally(() => !canceled && setLoading(false));
     return () => { canceled = true; };
-  }, [id]);
+  }, [id, params]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -188,6 +193,7 @@ export default function TemplateDocxEditorPage() {
   const save = async (schema: FieldSchema[], compiled: Blob) => {
     if (!original) throw new Error("Chưa có file Word.");
     if (!name.trim()) throw new Error("Vui lòng nhập tên template.");
+    if (!templateType.trim()) throw new Error(TEMPLATE_MESSAGES.typeRequired);
     // a new version of an opened template: the original is unchanged, only its hash is sent
     const reuse = !!id && !!storedOriginalSha;
     if ((reuse ? 0 : original.size) + compiled.size > 9.5 * 1024 * 1024) throw new Error("Tổng hai file vượt giới hạn upload 10 MB của hệ thống.");
@@ -195,7 +201,7 @@ export default function TemplateDocxEditorPage() {
     try {
       const metadata: MarkerTemplateSaveRequest = {
         name: name.trim(), engineVersion: "v3", schemaVersion: 2, fields: schema,
-        innovationRoundId: round || null, templateType, targetAudience: audience,
+        innovationRoundId: round || null, templateType: templateType.trim(), targetAudience: audience,
         ...(reuse ? { originalSha256: storedOriginalSha! } : {}),
       };
       const addVersion = async () => {
@@ -240,11 +246,9 @@ export default function TemplateDocxEditorPage() {
             value={name}
             onChange={(e) => { setName(e.target.value); setDirty(true); }}
           />
-          <select aria-label="Loại mẫu" className="rounded border border-slate-300 p-2 text-sm" value={templateType} onChange={(e) => { setTemplateType(e.target.value); setDirty(true); }}>
-            {TEMPLATE_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-          </select>
+          <TemplateTypeSelect value={templateType} onChange={value => { setTemplateType(value); setDirty(true); }} />
           <select aria-label="Đối tượng" className="rounded border border-slate-300 p-2 text-sm" value={audience} onChange={(e) => { setAudience(e.target.value); setDirty(true); }}>
-            {audienceOptions(audience).map((a) => <option key={a}>{a}</option>)}
+            {AUDIENCES.map((a) => <option key={a}>{a}</option>)}
           </select>
           {dirty && <span className="rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs text-amber-800">Chưa lưu</span>}
           {dirty && draftSavedAt && (
@@ -288,13 +292,14 @@ export default function TemplateDocxEditorPage() {
             if (start.name) setName(start.name);
             setRound(start.innovationRoundId ?? null);
             if (start.templateType) setTemplateType(start.templateType);
-            if (start.targetAudience) setAudience(start.targetAudience);
+            setAudience(AUDIENCES.find(value => value === start.targetAudience) ?? AUDIENCES[0]);
           }}
         />
       )}
 
       {(working || creating) && !loading && !error && (
         <TemplateDocxEditor
+          roundId={round ?? undefined}
           // a new template keeps the editor it started behind the dialog; an opened one is mounted with its file
           key={`${id && working ? `${working.name}.${working.size}.${working.lastModified}` : "editor"}#${restoreSeq}`}
           file={working}

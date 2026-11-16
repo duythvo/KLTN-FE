@@ -1,21 +1,20 @@
-import { useState } from "react";
+import { Pagination } from "@/components/common/Pagination";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card,CardContent } from "@/components/ui/card";
+import type { InnovationRoundStatus } from "@/services/innovationRound.types";
 import { format } from "date-fns";
 import { vi } from "date-fns/locale";
 import {
-  CalendarRange,
-  Clock,
-  CheckCircle2,
-  XCircle,
-  AlertCircle,
-  RefreshCw,
-  Loader2,
+AlertCircle,
+CalendarRange,
+CheckCircle2,
+Loader2,
+RefreshCw,
+XCircle,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { useState } from "react";
 import { useInnovationRounds } from "../hooks/useInnovationRounds";
-import { Pagination } from "@/components/common/Pagination";
-import type { InnovationRoundStatus } from "@/services/innovationRound.types";
 
 const STATUS_CONFIG: Record<
   InnovationRoundStatus,
@@ -23,7 +22,7 @@ const STATUS_CONFIG: Record<
 > = {
   DRAFT: {
     label: "Nháp",
-    className: "bg-gray-100 text-gray-600",
+    className: "bg-slate-100 text-slate-600",
     icon: <AlertCircle className="h-3 w-3" />,
   },
   ACTIVE: {
@@ -31,23 +30,13 @@ const STATUS_CONFIG: Record<
     className: "bg-emerald-50 text-emerald-700",
     icon: <CheckCircle2 className="h-3 w-3" />,
   },
-  OPEN: {
-    label: "Đang mở",
-    className: "bg-blue-50 text-blue-700",
-    icon: <CheckCircle2 className="h-3 w-3" />,
-  },
-  INACTIVE: {
-    label: "Không hoạt động",
-    className: "bg-amber-50 text-amber-700",
-    icon: <Clock className="h-3 w-3" />,
-  },
-  COMPLETED: {
+  COMPLETE: {
     label: "Hoàn thành",
     className: "bg-[#21409A]/10 text-[#21409A]",
     icon: <CheckCircle2 className="h-3 w-3" />,
   },
-  CANCELLED: {
-    label: "Đã hủy",
+  DISABLED: {
+    label: "Đã huỷ",
     className: "bg-red-50 text-red-600",
     icon: <XCircle className="h-3 w-3" />,
   },
@@ -77,11 +66,11 @@ export function RoundList({ onRoundClick, createButton }: RoundListProps) {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <p className="text-sm text-gray-500">
-            Tổng: <strong className="text-gray-900">{totalElements}</strong> đợt
+          <p className="text-sm text-slate-500">
+            Tổng: <strong className="text-slate-900">{totalElements}</strong> đợt
           </p>
           {isFetching && !isLoading && (
-            <span className="flex items-center gap-1 text-xs text-gray-400">
+            <span className="flex items-center gap-1 text-xs text-slate-400">
               <Loader2 className="h-3 w-3 animate-spin text-[#21409A]" />
               Đang tải...
             </span>
@@ -115,28 +104,28 @@ export function RoundList({ onRoundClick, createButton }: RoundListProps) {
       >
         {isLoading &&
           Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-40 animate-pulse rounded-xl bg-gray-100" />
+            <div key={i} className="h-40 animate-pulse rounded-xl bg-slate-100" />
           ))}
 
         {!isLoading && rounds.length === 0 && (
           <div className="col-span-full flex flex-col items-center gap-3 py-12">
-            <CalendarRange className="h-12 w-12 text-gray-200" />
-            <p className="text-sm text-gray-400">Chưa có đợt sáng kiến nào</p>
+            <CalendarRange className="h-12 w-12 text-slate-200" />
+            <p className="text-sm text-slate-400">Chưa có đợt sáng kiến nào</p>
           </div>
         )}
 
         {rounds.map((round) => {
           const cfg =
-            STATUS_CONFIG[round.innovationRoundStatus] ?? STATUS_CONFIG.INACTIVE;
+            STATUS_CONFIG[round.innovationRoundStatus] ?? { label: "Không xác định", className: "bg-slate-100 text-slate-700", icon: <AlertCircle className="size-3" /> };
           return (
             <Card
               key={round.id}
-              className="group cursor-pointer border-gray-200 shadow-sm transition-all hover:border-[#21409A]/30 hover:shadow-md"
+              className="group cursor-pointer border-slate-200 shadow-sm transition-all hover:border-[#21409A]/30 hover:shadow-md"
               onClick={() => onRoundClick?.(round.id)}
             >
               <CardContent className="p-5">
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="line-clamp-2 text-sm font-semibold text-gray-900 group-hover:text-[#21409A] transition-colors flex-1">
+                  <h3 className="line-clamp-2 text-sm font-semibold text-slate-900 group-hover:text-[#21409A] transition-colors flex-1">
                     {round.name}
                   </h3>
                   <Badge
@@ -149,16 +138,16 @@ export function RoundList({ onRoundClick, createButton }: RoundListProps) {
                 </div>
 
                 {round.acedamicYear && (
-                  <p className="mt-2 text-xs text-gray-400">
+                  <p className="mt-2 text-xs text-slate-400">
                     Năm học:{" "}
-                    <span className="font-medium text-gray-700">
+                    <span className="font-medium text-slate-700">
                       {round.acedamicYear}
                     </span>
                   </p>
                 )}
 
                 {(round.startDate || round.endDate) && (
-                  <div className="mt-2 flex items-center gap-1.5 text-xs text-gray-500">
+                  <div className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
                     <CalendarRange className="h-3.5 w-3.5 shrink-0" />
                     {round.startDate
                       ? format(new Date(round.startDate), "dd/MM/yyyy", {
@@ -175,7 +164,7 @@ export function RoundList({ onRoundClick, createButton }: RoundListProps) {
                 )}
 
                 {round.description && (
-                  <p className="mt-2 line-clamp-2 text-xs text-gray-400">
+                  <p className="mt-2 line-clamp-2 text-xs text-slate-400">
                     {round.description}
                   </p>
                 )}

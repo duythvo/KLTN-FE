@@ -1,37 +1,37 @@
-import { useState, useEffect } from "react";
-import {
-  Users,
-  Eye,
-  RotateCcw,
-  CheckCircle2,
-  AlertTriangle,
-  Clock,
-  Search,
-} from "lucide-react";
-import { evaluationApi } from "@/features/evaluation/api";
-import { departmentApi } from "@/features/departments/api";
-import { userApi } from "@/features/users/api";
-import type {
-  PeriodResponseDto,
-  PersonalEvaluationResponseDto,
-  AnnualEvaluationRating,
-} from "@/services/evaluation.types";
-import type { DepartmentResponse } from "@/services/department.types";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DataTableToolbar } from "@/components/common/DataTableToolbar";
+import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { Card,CardContent,CardHeader,CardTitle } from "@/components/ui/card";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
+Dialog,
+DialogContent,
+DialogDescription,
+DialogFooter,
+DialogHeader,
+DialogTitle,
 } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from "@/components/ui/select";
+import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import { departmentApi } from "@/features/departments/api";
+import { evaluationApi } from "@/features/evaluation/api";
+import { userApi } from "@/features/users/api";
+import type { DepartmentResponse } from "@/services/department.types";
+import type {
+AnnualEvaluationRating,
+PeriodResponseDto,
+PersonalEvaluationResponseDto,
+} from "@/services/evaluation.types";
+import {
+AlertTriangle,
+CheckCircle2,
+Clock,
+Eye,
+RotateCcw
+} from "lucide-react";
+import { useEffect,useState } from "react";
 import { toast } from "sonner";
 
 export default function UnitStaffEvaluationsPage() {
@@ -221,23 +221,9 @@ export default function UnitStaffEvaluationsPage() {
   });
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto p-4 md:p-6">
+    <div className="mx-auto max-w-7xl space-y-6 pb-16">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <Users className="h-7 w-7 text-primary" />
-            <h1 className="text-2xl font-bold tracking-tight">
-              Duyệt Hồ Sơ Tự Đánh Giá Cá Nhân (Mẫu 01 / Mẫu 02)
-            </h1>
-          </div>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Thẩm tra nội dung tự đánh giá của cán bộ, giảng viên trong đơn vị; phê duyệt hoặc trả về yêu cầu sửa
-          </p>
-        </div>
-
-        {/* Filters */}
-        <div className="flex flex-wrap items-center gap-3">
+      <PageHeader title={"Duyệt hồ sơ tự đánh giá"} breadcrumbs={[{ label: "Duyệt hồ sơ tự đánh giá" }]} actions={<><div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             <Label className="text-sm font-medium">Đơn vị:</Label>
             <Select value={selectedDeptId} onValueChange={setSelectedDeptId}>
@@ -269,8 +255,7 @@ export default function UnitStaffEvaluationsPage() {
               </SelectContent>
             </Select>
           </div>
-        </div>
-      </div>
+        </div></>} />
 
       {/* Overview KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
@@ -332,19 +317,9 @@ export default function UnitStaffEvaluationsPage() {
               <CardTitle className="text-base font-bold text-slate-800">
                 Danh Sách Hồ Sơ Đánh Giá Cán Bộ - Giảng Viên
               </CardTitle>
-              <CardDescription>
-                Bấm "Xem hồ sơ" để kiểm tra toàn bộ tiêu chí Phần I & Phần II hoặc bấm "Trả về" nếu kê khai sai
-              </CardDescription>
+              
             </div>
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
-              <Input
-                placeholder="Tìm mã hoặc tên cán bộ..."
-                className="pl-9 h-9 text-xs"
-                value={searchKeyword}
-                onChange={(e) => setSearchKeyword(e.target.value)}
-              />
-            </div>
+            <DataTableToolbar searchValue={searchKeyword} onSearchChange={value => setSearchKeyword(value)} searchPlaceholder="Tìm mã hoặc tên cán bộ..." className="w-full sm:w-64" />
           </div>
 
           {/* Quick Filter Tabs */}
@@ -381,47 +356,47 @@ export default function UnitStaffEvaluationsPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b text-left text-xs font-semibold text-slate-500 bg-slate-50/30">
-                    <th className="py-3 px-4">Cán bộ</th>
-                    <th className="py-3 px-4">Biểu mẫu</th>
-                    <th className="py-3 px-4">Tự xếp loại</th>
-                    <th className="py-3 px-4">Danh hiệu đăng ký</th>
-                    <th className="py-3 px-4 text-center">Trạng thái</th>
-                    <th className="py-3 px-4 text-right">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
+              <Table className="w-full text-sm">
+                <TableHeader>
+                  <TableRow className="border-b text-left text-xs font-semibold text-slate-500 bg-slate-50/30">
+                    <TableHead className="py-3 px-4">Cán bộ</TableHead>
+                    <TableHead className="py-3 px-4">Biểu mẫu</TableHead>
+                    <TableHead className="py-3 px-4">Tự xếp loại</TableHead>
+                    <TableHead className="py-3 px-4">Danh hiệu đăng ký</TableHead>
+                    <TableHead className="py-3 px-4 text-left">Trạng thái</TableHead>
+                    <TableHead className="py-3 px-4 text-right">Thao tác</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody className="divide-y divide-slate-100">
                   {filteredEvals.map((item) => (
-                    <tr key={item.id} className="hover:bg-slate-50/60 transition-colors">
-                      <td className="py-3 px-4">
+                    <TableRow key={item.id} className="hover:bg-slate-50/60 transition-colors">
+                      <TableCell className="py-3 px-4">
                         <div className="font-semibold text-slate-800">{item.fullName}</div>
                         <div className="text-xs font-mono text-slate-400">{item.personalId}</div>
                         <div className="flex gap-1.5 mt-1">
                           {item.isManager && (
-                            <span className="px-1.5 py-0.2 rounded text-[10px] bg-purple-100 text-purple-700 font-medium">
+                            <span className="px-1.5 py-0.2 rounded text-xs bg-purple-100 text-purple-700 font-medium">
                               Quản lý
                             </span>
                           )}
                           {item.isPartyMember && (
-                            <span className="px-1.5 py-0.2 rounded text-[10px] bg-rose-100 text-rose-700 font-medium">
+                            <span className="px-1.5 py-0.2 rounded text-xs bg-rose-100 text-rose-700 font-medium">
                               Đảng viên
                             </span>
                           )}
                         </div>
-                      </td>
-                      <td className="py-3 px-4">
+                      </TableCell>
+                      <TableCell className="py-3 px-4">
                         <span className="text-xs font-medium text-slate-700">
                           {item.formType === "MAU_02_NGUOI_LAO_DONG" ? "Mẫu 02 (NLĐ)" : "Mẫu 01 (VC)"}
                         </span>
-                      </td>
-                      <td className="py-3 px-4">
+                      </TableCell>
+                      <TableCell className="py-3 px-4">
                         <span className="text-xs font-medium text-slate-800">
                           {formatRatingText(item.selfRating)}
                         </span>
-                      </td>
-                      <td className="py-3 px-4">
+                      </TableCell>
+                      <TableCell className="py-3 px-4">
                         <div className="flex flex-wrap gap-1">
                           {item.registeredTitles?.map((t) => (
                             <Badge
@@ -437,16 +412,16 @@ export default function UnitStaffEvaluationsPage() {
                             </Badge>
                           ))}
                         </div>
-                      </td>
-                      <td className="py-3 px-4 text-center">
+                      </TableCell>
+                      <TableCell className="py-3 px-4 text-left">
                         <div className="inline-block">{renderStatusBadge(item.status)}</div>
                         {item.status === "RETURNED" && item.returnReason && (
                           <div className="text-[11px] text-rose-600 mt-1 max-w-xs truncate" title={item.returnReason}>
                             Lý do: {item.returnReason}
                           </div>
                         )}
-                      </td>
-                      <td className="py-3 px-4 text-right">
+                      </TableCell>
+                      <TableCell className="py-3 px-4 text-right">
                         <div className="flex items-center justify-end gap-2">
                           <Button
                             variant="outline"
@@ -473,11 +448,11 @@ export default function UnitStaffEvaluationsPage() {
                             </Button>
                           )}
                         </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           )}
         </CardContent>

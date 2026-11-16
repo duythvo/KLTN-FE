@@ -1,21 +1,17 @@
-import { useState, useEffect } from "react";
-import { Loader2, AlertTriangle, CheckCircle2, XCircle, Award } from "lucide-react";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
-import { useScoreInnovation } from "../hooks/useCouncils";
-import type { CouncilScoreRequest } from "@/services/council.types";
-import { toast } from "sonner";
-import { useInnovationOperationWindow } from "@/features/innovationRounds/hooks/useInnovationOperationWindow";
+import { councilApi } from "../api";
+import { councilKeys } from "../hooks/useCouncils";
+import { readScoreContent } from "../scoring";
+import type { CouncilCriterionScore, CouncilScoreRequest, CouncilScoringContext } from "@/services/council.types";
 
 interface ScoreDialogProps {
   open: boolean;
@@ -28,279 +24,142 @@ interface ScoreDialogProps {
   onSuccess?: () => void;
 }
 
-interface Criterion {
-  id: string;
-  name: string;
-  maxScore: number;
-  score: number;
-}
-
-const DEFAULT_CRITERIA: Criterion[] = [
-  { id: "crit-1", name: "1. Tính mới, tính sáng tạo và khả năng ứng dụng thực tế", maxScore: 35, score: 30 },
-  { id: "crit-2", name: "2. Hiệu quả kinh tế – xã hội hoặc cải tiến quản lý / giảng dạy", maxScore: 35, score: 30 },
-  { id: "crit-3", name: "3. Khả năng nhân rộng và chất lượng báo cáo mô tả", maxScore: 30, score: 25 },
-];
-
-export function ScoreDialog({
-  open,
-  onOpenChange,
-  councilId,
-  roundId,
-  reviewCouncilLevel,
-  innovationId,
-  innovationName,
-  onSuccess,
-}: ScoreDialogProps) {
-  const { mutate: score, isPending } = useScoreInnovation(councilId, innovationId);
-  const { data: operationWindow, refetch: refreshWindow } = useInnovationOperationWindow(roundId);
-  const scoringAllowed = reviewCouncilLevel === "KHOA" ? operationWindow?.khoaScoringAllowed : operationWindow?.truongScoringAllowed;
-
-  const [criteria, setCriteria] = useState<Criterion[]>(DEFAULT_CRITERIA);
-  const [decision, setDecision] = useState<"THONG_QUA" | "KHONG_THONG_QUA">("THONG_QUA");
-  const [comment, setComment] = useState("");
-  const [hasViolation, setHasViolation] = useState(false);
-  const [violationDetail, setViolationDetail] = useState("");
-
-  // Calculate total score dynamically from criteria
-  const totalScore = criteria.reduce((sum, c) => sum + (Number(c.score) || 0), 0);
-
-  // Automatically adjust decision if score is >= 80
-  useEffect(() => {
-    if (totalScore >= 80 && !hasViolation) {
-      setDecision("THONG_QUA");
-    } else {
-      setDecision("KHONG_THONG_QUA");
-    }
-  }, [totalScore, hasViolation]);
-
-  const handleCriterionScoreChange = (id: string, value: number, max: number) => {
-    const safeVal = Math.min(Math.max(0, value), max);
-    setCriteria((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, score: safeVal } : c))
-    );
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const refreshed = await refreshWindow();
-    const current = refreshed.data;
-    if (refreshed.isError || !(reviewCouncilLevel === "KHOA" ? current?.khoaScoringAllowed : current?.truongScoringAllowed)) {
-      toast.error("Hiện không trong giai đoạn chấm điểm của cấp hội đồng.");
-      return;
-    }
-
-    if (totalScore < 0 || totalScore > 100) {
-      toast.error("Tổng điểm phải nằm trong khoảng từ 0 đến 100");
-      return;
-    }
-
-    if (hasViolation && !violationDetail.trim()) {
-      toast.error("Vui lòng ghi rõ nội dung vi phạm");
-      return;
-    }
-
-    const payloadContent = {
-      decision,
-      comment: comment.trim(),
-      hasViolation,
-      violation: hasViolation ? violationDetail.trim() : null,
-      criteriaScores: criteria,
-      evaluatedAt: new Date().toISOString(),
-    };
-
-    const body: CouncilScoreRequest = {
-      actualScore: totalScore,
-      scoreLevel: totalScore >= 80 && decision === "THONG_QUA" ? "DAT" : "KHONG_DAT",
-      content: payloadContent as any,
-    };
-
-    score(body, {
-      onSuccess: () => {
-        toast.success(`Đã lưu phiếu chấm điểm thành công: ${totalScore} điểm (${decision === "THONG_QUA" ? "Thông qua" : "Không thông qua"})`);
-        onOpenChange(false);
-        onSuccess?.();
-      },
-      onError: (err: any) => {
-        toast.error(err.response?.data?.message || "Chấm điểm thất bại");
-      },
-    });
-  };
+export function ScoreDialog(props: ScoreDialogProps) {
+  const context = useQuery({
+    queryKey: [...councilKeys.all, "scoring-context", props.councilId, props.innovationId],
+    queryFn: async () => (await councilApi.getScoringContext(props.councilId, props.innovationId)).data.result,
+    enabled: props.open && !!props.innovationId,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+  });
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <div className="flex items-center gap-2">
-            <Award className="h-5 w-5 text-[#21409A]" />
-            <DialogTitle className="text-lg font-bold text-slate-900">
-              Phiếu Chấm điểm & Thẩm định Sáng kiến
-            </DialogTitle>
-          </div>
-          <DialogDescription className="text-xs text-slate-500 line-clamp-2 mt-1">
-            Đề tài: <span className="font-semibold text-slate-800">{innovationName}</span>
-          </DialogDescription>
+          <DialogTitle>{context.data?.ownScore ? "Phiếu chấm đã lưu" : "Chấm điểm"}</DialogTitle>
+          <DialogDescription className="text-sm text-slate-700">{props.innovationName}</DialogDescription>
         </DialogHeader>
-
-        <form onSubmit={handleSubmit} className="space-y-5 pt-2">
-          {!scoringAllowed && <p role="status" className="rounded-md border border-slate-200 p-3 text-sm text-slate-700">
-            Hiện không trong giai đoạn chấm điểm của cấp hội đồng. Giai đoạn công bố đã khóa thay đổi phiếu chấm.
-          </p>}
-          <fieldset disabled={!scoringAllowed || isPending} className="min-w-0 space-y-5">
-          {/* ── Tiêu chí chấm điểm của đợt ── */}
-          <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/50 p-4">
-            <div className="flex items-center justify-between border-b border-slate-200/80 pb-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                Tiêu chí chấm điểm theo thang điểm đợt
-              </span>
-              <span className="text-xs text-slate-500">Thang điểm 100</span>
-            </div>
-
-            <div className="space-y-3">
-              {criteria.map((c) => (
-                <div
-                  key={c.id}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg bg-white p-3 border border-slate-200 shadow-2xs"
-                >
-                  <div className="flex-1 pr-2">
-                    <p className="text-sm font-medium text-slate-800">{c.name}</p>
-                    <p className="text-xs text-slate-400 mt-0.5">Điểm tối đa: {c.maxScore} điểm</p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <Input
-                      type="number"
-                      min={0}
-                      max={c.maxScore}
-                      value={c.score}
-                      onChange={(e) =>
-                        handleCriterionScoreChange(c.id, Number(e.target.value), c.maxScore)
-                      }
-                      className="w-20 text-center font-bold text-slate-900"
-                    />
-                    <span className="text-xs text-slate-500">/ {c.maxScore}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Total score box */}
-            <div className="flex items-center justify-between rounded-lg bg-blue-50/80 p-3.5 border border-blue-200">
-              <div>
-                <span className="text-sm font-semibold text-[#21409A]">Tổng điểm thẩm định:</span>
-                <p className="text-xs text-slate-500">Chuẩn thông qua: từ 80 điểm trở lên</p>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-2xl font-extrabold text-[#21409A]">{totalScore}</span>
-                <span className="text-xs font-medium text-slate-500">/ 100 điểm</span>
-              </div>
-            </div>
+        {context.isFetching ? <p role="status">Đang tải phiếu chấm…</p> : context.isError ? (
+          <div role="alert" className="space-y-3">
+            <p>Không thể tải phiếu chấm.</p>
+            <Button variant="outline" onClick={() => context.refetch()}>Thử lại</Button>
           </div>
-
-          {/* ── Quyết định thông qua ── */}
-          <div className="space-y-2">
-            <Label className="text-sm font-semibold text-slate-800">
-              Quyết định của thành viên hội đồng <span className="text-red-500">*</span>
-            </Label>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setDecision("THONG_QUA")}
-                className={`flex items-center justify-center gap-2 rounded-lg border p-3 text-sm font-medium transition-all ${
-                  decision === "THONG_QUA"
-                    ? "border-emerald-600 bg-emerald-50/80 text-emerald-800 font-bold ring-2 ring-emerald-600/20"
-                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                }`}
-              >
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                Thông qua (Đạt yêu cầu)
-              </button>
-              <button
-                type="button"
-                onClick={() => setDecision("KHONG_THONG_QUA")}
-                className={`flex items-center justify-center gap-2 rounded-lg border p-3 text-sm font-medium transition-all ${
-                  decision === "KHONG_THONG_QUA"
-                    ? "border-red-500 bg-red-50/80 text-red-700 font-bold ring-2 ring-red-500/20"
-                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                }`}
-              >
-                <XCircle className="h-4 w-4 text-red-500" />
-                Không thông qua
-              </button>
-            </div>
-            {totalScore >= 80 && decision === "KHONG_THONG_QUA" && (
-              <p className="text-xs text-amber-600 flex items-center gap-1 mt-1">
-                <AlertTriangle className="h-3 w-3 shrink-0" />
-                Lưu ý: Sáng kiến đạt {totalScore} điểm (&ge; 80đ) nhưng bạn đang chọn Không thông qua. Vui lòng ghi rõ lý do vào phần nhận xét.
-              </p>
-            )}
-          </div>
-
-          {/* ── Nhận xét đánh giá ── */}
-          <div className="space-y-1.5">
-            <Label htmlFor="council-comment" className="text-sm font-medium text-slate-800">
-              Nhận xét & Đánh giá chuyên môn
-            </Label>
-            <Textarea
-              id="council-comment"
-              rows={3}
-              placeholder="Nhận xét ưu điểm, hạn chế, tính thực tiễn và đóng góp của sáng kiến..."
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              className="resize-none text-sm"
-            />
-          </div>
-
-          {/* ── Ghi nhận vi phạm (nếu có) ── */}
-          <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3.5 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="space-y-0.5">
-                <Label htmlFor="has-violation" className="text-sm font-medium text-slate-900 cursor-pointer">
-                  Có vi phạm quy chế sáng kiến / NCKH không?
-                </Label>
-                <p className="text-xs text-slate-500">
-                  Ví dụ: Trùng lặp nội dung, thiếu tài liệu minh chứng, vi phạm đạo đức nghiên cứu...
-                </p>
-              </div>
-              <Switch
-                id="has-violation"
-                checked={hasViolation}
-                onCheckedChange={setHasViolation}
-              />
-            </div>
-
-            {hasViolation && (
-              <div className="pt-2 border-t border-slate-200 space-y-1.5">
-                <Label htmlFor="violation-detail" className="text-xs font-semibold text-red-600">
-                  Chi tiết nội dung vi phạm <span className="text-red-500">*</span>
-                </Label>
-                <Textarea
-                  id="violation-detail"
-                  rows={2}
-                  placeholder="Mô tả cụ thể hành vi hoặc điều khoản vi phạm..."
-                  value={violationDetail}
-                  onChange={(e) => setViolationDetail(e.target.value)}
-                  className="border-red-300 focus-visible:ring-red-400 text-sm"
-                />
-              </div>
-            )}
-          </div>
-
-          </fieldset>
-          {/* ── Action Buttons ── */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Hủy
-            </Button>
-            <Button
-              type="submit"
-              disabled={isPending || !scoringAllowed}
-              className="bg-[#21409A] hover:bg-[#21409A]/90 text-white min-w-[140px]"
-            >
-              {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Lưu phiếu chấm điểm
-            </Button>
-          </div>
-        </form>
+        ) : props.open && context.data ? (
+          <ScoreForm key={`${props.innovationId}:${context.dataUpdatedAt}`} {...props} context={context.data} />
+        ) : null}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ScoreForm({ context, councilId, innovationId, onOpenChange, onSuccess }: ScoreDialogProps & { context: CouncilScoringContext }) {
+  const cache = useQueryClient();
+  const saved = readScoreContent(context.ownScore?.content);
+  const [scores, setScores] = useState<Record<string, string>>(() => {
+    const values: Record<string, string> = {};
+    for (const criterion of saved.criteriaScores ?? []) {
+      if (criterion.score !== undefined) values[criterion.id] = String(criterion.score);
+      for (const child of criterion.subCriteriaScores ?? []) values[child.id] = String(child.score);
+    }
+    return values;
+  });
+  const [levels, setLevels] = useState<Record<string,string>>(() => Object.fromEntries((saved.criteriaScores ?? []).filter(c => c.selectedLevelId).map(c => [c.id,c.selectedLevelId!])));
+  const threshold = context.passingScore ?? 80;
+  const [comment, setComment] = useState(saved.comment ?? "");
+  const [hasViolation, setHasViolation] = useState(saved.hasViolation ?? false);
+  const [violation, setViolation] = useState(saved.violation ?? "");
+  const leaves = context.criteria.filter(c => c.scoringMode !== "LEVEL").flatMap(c => c.subCriteria.length ? c.subCriteria : [c]);
+  const complete = context.criteria.length > 0 && context.criteria.filter(c => c.scoringMode === "LEVEL").every(c => c.subCriteria.some(l => l.id === levels[c.id])) && leaves.every(c => scores[c.id]?.trim() !== ""
+    && scores[c.id] !== undefined && Number.isInteger(Number(scores[c.id]))
+    && Number(scores[c.id]) >= 0 && Number(scores[c.id]) <= c.maxScore);
+  const total = leaves.reduce((sum, c) => sum + (Number(scores[c.id]) || 0), 0) + context.criteria.filter(c => c.scoringMode === "LEVEL").reduce((sum,c) => sum + (c.subCriteria.find(l => l.id === levels[c.id])?.maxScore ?? 0),0);
+  const save = useMutation({
+    mutationFn: (body: CouncilScoreRequest) => context.ownScore?.id
+      ? councilApi.updateScore(councilId, innovationId, context.ownScore.id, body)
+      : councilApi.scoreInnovation(councilId, innovationId, body),
+    onSuccess: () => {
+      onOpenChange(false);
+      cache.invalidateQueries({ queryKey: councilKeys.all });
+      cache.invalidateQueries({ queryKey: ["council-member-innovations"] });
+      cache.invalidateQueries({ queryKey: ["dashboard"] });
+      cache.invalidateQueries({ queryKey: ["innovation-reviews"] });
+      cache.invalidateQueries({ queryKey: ["council-innovation-scores", councilId, innovationId] });
+      toast.success("Đã lưu phiếu chấm.");
+      onSuccess?.();
+    },
+    onError: error => toast.error(isAxiosError(error) ? error.response?.data?.message || "Không thể lưu phiếu chấm." : "Không thể lưu phiếu chấm."),
+  });
+
+  const scoreInput = (criterion: { id: string; name: string; maxScore: number }) => (
+    <div key={criterion.id} className="flex items-center justify-between gap-4 py-2">
+      <Label htmlFor={`score-${criterion.id}`} className="min-w-0 text-sm leading-relaxed">{criterion.name}</Label>
+      <div className="flex shrink-0 items-center gap-2">
+        <Input id={`score-${criterion.id}`} type="number" min={0} max={criterion.maxScore} step={1} required
+          value={scores[criterion.id] ?? ""} onChange={event => setScores(previous => ({ ...previous, [criterion.id]: event.target.value }))}
+          className="w-20 text-center" />
+        <span className="w-10 text-sm text-slate-600">/ {criterion.maxScore}</span>
+      </div>
+    </div>
+  );
+
+  return (
+    <form className="space-y-4" onSubmit={event => {
+      event.preventDefault();
+      if (!context.canScore || !complete || save.isPending) return;
+      const criteriaScores: CouncilCriterionScore[] = context.criteria.map(c => c.scoringMode === "LEVEL" ? { id: c.id, selectedLevelId: levels[c.id] } : c.subCriteria.length
+        ? { id: c.id, subCriteriaScores: c.subCriteria.map(sub => ({ id: sub.id, score: Number(scores[sub.id]) })) }
+        : { id: c.id, score: Number(scores[c.id]) });
+      save.mutate({ actualScore: total, scoreLevel: total >= threshold ? "DAT" : "KHONG_DAT", content: {
+        ...saved, criteriaScores, comment: comment.trim(), hasViolation, violation: hasViolation ? violation.trim() : null,
+        decision: total >= threshold ? "THONG_QUA" : "KHONG_THONG_QUA", evaluatedAt: new Date().toISOString(),
+      } });
+    }}>
+      {!context.canScore && <p role="status" className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm">{context.blockedReason}</p>}
+      {context.ownScore && !saved.criteriaScores && <p role="status" className="text-sm text-slate-700">
+        Phiếu cũ: {context.ownScore.actualScore}/100 điểm. Nhập lại điểm theo tiêu chí để cập nhật.
+      </p>}
+      <fieldset disabled={!context.canScore || save.isPending} className="min-w-0 space-y-4">
+        {context.criteria.map(c => c.scoringMode === "LEVEL" ? (
+          <fieldset key={c.id} className="space-y-2 rounded-md border border-slate-200 p-3">
+            <legend className="px-1 font-semibold text-[#21409A]">{c.name} ({c.maxScore} điểm)</legend>
+            {c.subCriteria.map(level => <label key={level.id} className="flex cursor-pointer items-start gap-3 rounded-md border border-slate-200 p-3 transition-colors has-[:checked]:border-[#21409A] has-[:checked]:bg-blue-50">
+              <input type="radio" name={`criterion-${c.id}`} value={level.id} checked={levels[c.id] === level.id} onChange={() => setLevels(previous => ({...previous,[c.id]:level.id}))} className="mt-1 accent-[#21409A]" />
+              <span className="min-w-0 flex-1 text-sm leading-relaxed">{level.name}</span><span className="shrink-0 font-semibold tabular-nums">{level.maxScore} đ</span>
+            </label>)}
+          </fieldset>
+        ) : c.subCriteria.length ? (
+          <section key={c.id} className="rounded-md border border-slate-200 p-3">
+            <h3 className="font-semibold text-[#21409A]">{c.name} <span className="whitespace-nowrap">({c.maxScore} điểm)</span></h3>
+            {c.subCriteria.reduce((sum, sub) => sum + sub.maxScore, 0) < c.maxScore && <p className="mt-1 text-sm text-slate-600">
+              Các mục con cho phép đạt tối đa {c.subCriteria.reduce((sum, sub) => sum + sub.maxScore, 0)} điểm.
+            </p>}
+            {c.subCriteria.map(scoreInput)}
+          </section>
+        ) : scoreInput(c))}
+        <div className="flex flex-wrap justify-between gap-2 border-t border-slate-200 pt-3 font-semibold">
+          <span>Tổng điểm: {total}/100</span>
+          <span className={total >= threshold ? "text-emerald-700" : "text-slate-600"}>{total >= threshold ? `Đạt ngưỡng ${threshold} điểm` : `Chưa đạt ${threshold} điểm`}</span>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="council-comment">Nhận xét</Label>
+          <Textarea id="council-comment" rows={3} maxLength={10000} value={comment} onChange={event => setComment(event.target.value)} />
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <Label htmlFor="has-violation">Có vi phạm quy chế</Label>
+          <Switch id="has-violation" checked={hasViolation} onCheckedChange={setHasViolation} />
+        </div>
+        {hasViolation && <div className="space-y-2">
+          <Label htmlFor="violation-detail">Nội dung vi phạm</Label>
+          <Textarea id="violation-detail" required rows={2} maxLength={10000} value={violation} onChange={event => setViolation(event.target.value)} />
+        </div>}
+      </fieldset>
+      <div className="flex justify-end gap-3 border-t border-slate-200 pt-4">
+        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Đóng</Button>
+        <Button type="submit" disabled={!context.canScore || !complete || save.isPending || (hasViolation && !violation.trim())}>
+          {save.isPending ? "Đang lưu…" : context.ownScore ? "Lưu thay đổi" : "Lưu phiếu"}
+        </Button>
+      </div>
+    </form>
   );
 }

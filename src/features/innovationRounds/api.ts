@@ -33,6 +33,9 @@ export const innovationRoundApi = {
   update: (id: string, body: InnovationRoundCreationRequest) =>
     apiClient.put<ApiInnovationRoundCreationResponse>(`/api/innovation-rounds/${id}`, body),
 
+  activate: (id: string) =>
+    apiClient.patch<ApiInnovationRoundCreationResponse>(`/api/innovation-rounds/${id}/activate`),
+
   /** DELETE /api/innovation-rounds/{id} */
   delete: (id: string) =>
     apiClient.delete<ApiResponse<void>>(`/api/innovation-rounds/${id}`),

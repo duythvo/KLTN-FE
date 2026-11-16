@@ -83,8 +83,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // back on the page the expired session was on: done
   useEffect(() => {
-    if (returnPath() === location.pathname + location.search) clearReturnPath();
-  }, [location.pathname, location.search]);
+    if (token && user && returnPath() === location.pathname + location.search) clearReturnPath();
+  }, [location.pathname, location.search, token, user]);
 
   const login = useCallback(
     async (credentials: AuthenticationRequest) => {

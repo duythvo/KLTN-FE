@@ -14,7 +14,7 @@ const templates = {
 };
 const listItem = (t) => ({ ...t, fieldCount: 1, version: undefined });
 let roundTemplates = [listItem(templates.t1)]; // first: Mẫu 2 missing
-const calls = { created: [], generated: [], submitted: [] };
+const calls = { created: [], generated: [], submitted: [], updated: [] };
 
 const server = await createServer({ server: { host: "127.0.0.1", port: 0 }, logLevel: "error" });
 let browser;
@@ -33,6 +33,7 @@ try {
     if (templates[p.split("/").pop()] && p.startsWith("/api/form-templates/")) return json(templates[p.split("/").pop()]);
     if (p === "/api/innovations" && req.method === "POST") { calls.created.push(await body()); return json({ id: "i1", status: "DRAFT" }); }
     if (p === "/api/documents/generate") { calls.generated.push(await body()); return json(`doc-${calls.generated.length}`); }
+    if (p === "/api/innovations/i1" && req.method === "PUT") { calls.updated.push(await body()); return json({ id: "i1", status: "DRAFT" }); }
     if (p === "/api/innovations/i1/submit") { calls.submitted.push("i1"); return json({ id: "i1", status: "SUBMITTED" }); }
     if (p === "/api/documents/innovation/i1") return json([
       { id: "d1", fileName: "Mẫu 1 - Đề nghị.docx", templateId: "t1", templateType: "MAU_1", createdAt: "2026-11-11T08:00:00Z" },
@@ -67,19 +68,27 @@ try {
   await page.getByText("Vui lòng nhập tên sáng kiến.").waitFor();
   await page.getByPlaceholder("Nhập tên sáng kiến").fill("Ứng dụng AI chấm bài");
   await next.click();
+  await page.getByText("Vui lòng chọn có chấm điểm hoặc không chấm điểm.").waitFor();
+  await page.getByRole("radio", { name: "Có chấm điểm", exact: true }).check();
+  await page.getByRole("button", { name: "Thêm người ngoài hệ thống" }).click();
+  await page.getByLabel("Họ tên đồng tác giả 1").fill("Nguyễn Đồng Tác Giả");
+  await next.click();
   assert.equal(await page.getByLabel(/^Tên sáng kiến/).inputValue(), "Ứng dụng AI chấm bài", "Mẫu 1 tự điền tên sáng kiến");
   assert.equal(await page.getByRole("button", { name: /Xem trước bản Word|Tạo & tải Word/ }).filter({ visible: true }).count(), 0, "không có xem trước Word");
   await next.click();
   await page.getByText("Mô tả giải pháp", { exact: false }).first().waitFor();
   await page.getByRole("button", { name: "Nộp hồ sơ" }).click();
   await page.getByRole("alert").filter({ hasText: /Mô tả giải pháp/ }).waitFor();
-  assert.equal(calls.created.length, 0, "thiếu trường bắt buộc: chưa nộp");
+  assert.equal(calls.created.length, 1, "lưu nháp trước khi điền biểu mẫu");
+  assert.equal(calls.submitted.length, 0, "thiếu trường bắt buộc: chưa nộp");
+  assert.equal(calls.created[0].isScore, true);
+  assert.equal(calls.created[0].coInnovations[0].coInnovatorFullName, "Nguyễn Đồng Tác Giả");
   await page.getByLabel(/^Mô tả giải pháp/).fill("Chấm tự động bài tự luận");
   await page.getByRole("button", { name: "Nộp hồ sơ" }).click();
   await page.waitForURL(/\/innovations\/i1$/);
   assert.deepEqual(calls.created.map((c) => [c.innovationRoundId, c.innovationName]), [["r1", "Ứng dụng AI chấm bài"]]);
   assert.deepEqual(calls.generated.map((g) => [g.formTemplateId, g.templateVersionId, Object.values(g.formData)[0]]),
-    [["t1", "t1-v", "Ứng dụng AI chấm bài"], ["t2", "t2-v", "Chấm tự động bài tự luận"]]);
+    [["t1", "t1-v", "Ứng dụng AI chấm bài"], ["t1", "t1-v", "Ứng dụng AI chấm bài"], ["t2", "t2-v", "Chấm tự động bài tự luận"]]);
   assert.deepEqual(calls.submitted, ["i1"]);
   log("3 bước: tên → Mẫu 1 (tự điền tên) → Mẫu 2; kiểm tra bắt buộc; nộp = tạo + sinh 2 file + submit");
 
@@ -89,9 +98,9 @@ try {
   assert.deepEqual(await cards.locator("p.font-semibold").allInnerTexts(), ["Mẫu 1 - Đề nghị.docx", "Mẫu 2 - Báo cáo.docx"]);
   const [tab] = await Promise.all([context.waitForEvent("page"), cards.first().getByRole("button", { name: "Xem" }).click()]);
   await tab.waitForURL(/^blob:/);
-  const [pdf] = await Promise.all([page.waitForEvent("download"), cards.first().getByRole("button", { name: "Tải PDF" }).click()]);
+  const [pdf] = await Promise.all([page.waitForEvent("download"), cards.first().getByRole("button", { name: /Tải file PDF/ }).click()]);
   assert.equal(pdf.suggestedFilename(), "Mẫu 1 - Đề nghị.pdf");
-  const [word] = await Promise.all([page.waitForEvent("download"), cards.first().getByRole("button", { name: "Tải Word" }).click()]);
+  const [word] = await Promise.all([page.waitForEvent("download"), cards.first().getByRole("button", { name: /Tải file Word/ }).click()]);
   assert.equal(word.suggestedFilename(), "Mẫu 1 - Đề nghị.docx");
   log("Chi tiết: 2 card tên file; Xem mở PDF ở tab mới; Tải PDF / Tải Word");
 

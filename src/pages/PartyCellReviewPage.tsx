@@ -1,24 +1,23 @@
-import { useState, useEffect } from "react";
-import {
-  Award,
-  AlertCircle,
-  Send,
-  RotateCcw,
-  UserCheck,
-} from "lucide-react";
+import { PageHeader } from "@/components/common/PageHeader";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card,CardContent,CardDescription,CardHeader,CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { evaluationApi } from "@/features/evaluation/api";
 import type {
-  PeriodResponseDto,
-  PersonalEvaluationResponseDto,
-  PartyCellReviewRequestDto,
-  AnnualEvaluationRating,
+AnnualEvaluationRating,
+PartyCellReviewRequestDto,
+PeriodResponseDto,
+PersonalEvaluationResponseDto,
 } from "@/services/evaluation.types";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
+import {
+AlertCircle,
+RotateCcw,
+Send
+} from "lucide-react";
+import { useEffect,useState } from "react";
 import { toast } from "sonner";
 
 const PARTY_CELLS = [
@@ -145,23 +144,9 @@ export default function PartyCellReviewPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto p-4 md:p-6">
+    <div className="mx-auto max-w-7xl space-y-6 pb-16">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <Award className="h-7 w-7 text-red-600" />
-            <h1 className="text-2xl font-bold tracking-tight">
-              Nhận Xét Của Cấp Ủy Chi Bộ (Cán Bộ Quản Lý Là Đảng Viên)
-            </h1>
-          </div>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Quy trình bắt buộc theo CV 882/ĐHCN-TCHC: Cán bộ giữ chức vụ quản lý (Mẫu 06) là Đảng viên phải có nhận xét của Chi bộ trước khi Hội đồng Đơn vị họp.
-          </p>
-        </div>
-
-        {/* Filters */}
-        <div className="flex flex-wrap items-center gap-3">
+      <PageHeader title={"Nhận xét của chi bộ"} breadcrumbs={[{ label: "Nhận xét của chi bộ" }]} actions={<><div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             <Label className="text-sm font-medium">Chi bộ:</Label>
             <Select value={partyCellId} onValueChange={setPartyCellId}>
@@ -197,8 +182,7 @@ export default function PartyCellReviewPage() {
           <Button size="sm" variant="outline" onClick={loadPartyEvaluations} disabled={loading}>
             Tải lại
           </Button>
-        </div>
-      </div>
+        </div></>} />
 
       {/* Main Content Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -210,9 +194,7 @@ export default function PartyCellReviewPage() {
                 <span>Danh Sách Cán Bộ Quản Lý</span>
                 <Badge variant="outline">{evaluations.length}</Badge>
               </CardTitle>
-              <CardDescription>
-                Cán bộ quản lý thuộc diện Đảng viên cần Chi bộ nhận xét
-              </CardDescription>
+              
             </CardHeader>
             <CardContent className="p-0">
               {evaluations.length === 0 ? (
@@ -240,11 +222,11 @@ export default function PartyCellReviewPage() {
                         <div className="flex items-start justify-between gap-2">
                           <div className="font-semibold text-sm">{ev.fullName}</div>
                           {hasReviewed ? (
-                            <Badge variant="default" className="text-[10px] bg-green-600">
+                            <Badge variant="default" className="text-xs bg-green-600">
                               Đã nhận xét
                             </Badge>
                           ) : (
-                            <Badge variant="secondary" className="text-[10px]">
+                            <Badge variant="secondary" className="text-xs">
                               Chưa nhận xét
                             </Badge>
                           )}
@@ -335,12 +317,10 @@ export default function PartyCellReviewPage() {
               <Card className="border-red-200">
                 <CardHeader className="pb-3 bg-red-50/40 border-b border-red-100">
                   <CardTitle className="text-base text-red-900 flex items-center gap-2">
-                    <UserCheck className="h-5 w-5 text-red-600" />
+                    
                     Biểu Mẫu Nhận Xét Của Cấp Ủy Chi Bộ
                   </CardTitle>
-                  <CardDescription>
-                    Ghi ý kiến nhận xét chính thức của Chi ủy / Bí thư Chi bộ vào hồ sơ đánh giá
-                  </CardDescription>
+                  
                 </CardHeader>
                 <CardContent className="space-y-5 pt-4">
                   {/* Rating proposal */}

@@ -1,90 +1,112 @@
-import { useState, useMemo } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import {
-  Award,
-  CheckCircle2,
-  XCircle,
-  Plus,
-  Loader2,
-  ArrowLeft,
-  Lock,
-  Building2,
-  Users,
-  Clock,
-  Layers,
-  FileText,
-  Trash2,
-  UserPlus,
-  Eye,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useInnovationRoundDetail } from "@/features/innovationRounds/hooks/useInnovationRounds";
+import { SchoolVoteDialog } from "@/features/councils/components/SchoolVoteDialog";
+import { InnovationIndicators } from "@/features/innovations/components/InnovationIndicators";
+import { InnovationStatusBadge } from "@/features/innovations/components/InnovationStatusBadge";
+import { PageHeader } from "@/components/common/PageHeader";
+import { DataTableToolbar } from "@/components/common/DataTableToolbar";
+import { Pagination } from "@/components/common/Pagination";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import { Card,CardContent,CardHeader,CardTitle } from "@/components/ui/card";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
+Dialog,
+DialogContent,
+DialogDescription,
+DialogHeader,
+DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Progress } from "@/components/ui/progress";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+Select,
+SelectContent,
+SelectItem,
+SelectTrigger,
+SelectValue,
 } from "@/components/ui/select";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+Table,
+TableBody,
+TableCell,
+TableHead,
+TableHeader,
+TableRow,
 } from "@/components/ui/table";
-import {
-  useCouncil,
-  useCouncilInnovations,
-  useAssignInnovations,
-  useCompleteCouncil,
-  useAddCouncilMember,
-  useRemoveCouncilMember,
-} from "@/features/councils/hooks/useCouncils";
+import { Tabs,TabsContent,TabsList,TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { COUNCIL_MESSAGES } from "@/constants/messages";
+import { useAuth } from "@/context/AuthContext";
+import { councilApi } from "@/features/councils/api";
 import { ScoreDialog } from "@/features/councils/components/ScoreDialog";
-import { SearchableSelect } from "@/components/ui/searchable-select";
+import {
+useAddCouncilMember,
+useAssignInnovations,
+useCompleteCouncil,
+useCouncil,
+useCouncilInnovations,
+useRemoveCouncilMember,
+} from "@/features/councils/hooks/useCouncils";
 import { useInnovationOperationWindow } from "@/features/innovationRounds/hooks/useInnovationOperationWindow";
 import { useUsers } from "@/features/users/hooks/useUsers";
-import { councilApi } from "@/features/councils/api";
+import { canManageCouncils } from "@/lib/roleUtils";
+import type { CouncilInnovationResponse,CouncilMemberResponse } from "@/services/council.types";
+import { useMutation,useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { vi } from "date-fns/locale";
+import {
+ArrowLeft,
+Award,
+Building2,
+CheckCircle2,
+Eye,
+FileText,
+Loader2,
+Lock,
+Plus,
+Trash2,
+UserPlus,
+Users
+} from "lucide-react";
+import { useMemo,useState } from "react";
+import { useNavigate,useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { useAuth } from "@/context/AuthContext";
-import { canManageCouncils, isCouncilMember } from "@/lib/roleUtils";
-import type { CouncilMemberResponse, CouncilInnovationResponse } from "@/services/council.types";
 
 export default function CouncilDetailPage() {
   const { id = "" } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
   const canManage = canManageCouncils(user);
+  const cache = useQueryClient();
+  const resultAction = useMutation({
+    mutationFn: ({ innovationId, publish, approved }: { innovationId: string; publish: boolean; approved: boolean }) => publish
+      ? councilApi.publishInnovation(id, innovationId)
+      : councilApi.makeDecision(id, innovationId, { decision: approved ? "APPROVED" : "REJECTED" }),
+    onSuccess: (_, action) => {
+      toast.success(action.publish ? COUNCIL_MESSAGES.published : COUNCIL_MESSAGES.resultSaved);
+      cache.invalidateQueries();
+    },
+    onError: () => toast.error(COUNCIL_MESSAGES.resultFailed),
+  });
 
   const [activeTab, setActiveTab] = useState("overview");
 
   // Council queries
   const { data: council, isLoading, isError, refetch: refetchCouncil } = useCouncil(id);
+  const {data:roundDetail}=useInnovationRoundDetail(council?.roundId);
+  const passingScore=roundDetail?.innovationDecisionResponse?.passingScore ?? 80;
   const members: CouncilMemberResponse[] = useMemo(() => council?.members ?? [], [council?.members]);
   const { data: operationWindow } = useInnovationOperationWindow(council?.roundId);
   const scoringAllowed = !!operationWindow && (council?.reviewCouncilLevel === "KHOA"
     ? operationWindow.khoaScoringAllowed : operationWindow.truongScoringAllowed);
+  const [innovationPage, setInnovationPage] = useState(0);
+  const [innovationKeyword, setInnovationKeyword] = useState("");
+  const innovationPageSize = 10;
   const {
     data: innovationsData,
     isLoading: isInnovationsLoading,
     refetch: refetchInnovations,
-  } = useCouncilInnovations(id);
+  } = useCouncilInnovations(id, { page: innovationPage, size: innovationPageSize, keyword: innovationKeyword || undefined });
 
   // Mutations
   const { mutate: assignInnovations, isPending: isAssigning } = useAssignInnovations(id);
@@ -145,7 +167,7 @@ export default function CouncilDetailPage() {
   }, [users, members, council?.reviewCouncilLevel, council?.departmentName]);
 
   // Kiểm tra thành viên hiện tại có thuộc hội đồng này không để hiển thị quyền chấm điểm
-  const isMemberOfCouncil = members.some((m) => m.userId === user?.id) || isCouncilMember(user);
+  const isMemberOfCouncil = members.some((m) => m.userId === user?.id);
 
   if (isLoading) {
     return (
@@ -172,11 +194,35 @@ export default function CouncilDetailPage() {
   const chairMember = members.find((m) => m.role === "CHU_TICH");
 
   // Calculate scoring progress (Mục 1.4: Tiến độ chấm điểm)
-  const totalInnovations = innovations.length;
-  const scoredInnovations = innovations.filter((i) => (i.scoreCount ?? 0) >= members.length).length;
-  const unscoredInnovations = totalInnovations - scoredInnovations;
-  const completionPercentage =
-    totalInnovations > 0 ? Math.round((scoredInnovations / totalInnovations) * 100) : 0;
+  const totalInnovations = council.assignedInnovationsCount ?? innovationsData?.totalElements ?? 0;
+  const progress = council.progress;
+  const totalToScore = progress ? progress.passed + progress.rejected + progress.pending : 0;
+  const scoredInnovations = progress ? progress.passed + progress.rejected : 0;
+  const completionPercentage = totalToScore > 0 ? Math.round(scoredInnovations / totalToScore * 100) : 0;
+  const progressSummary = (
+    <Card className="border border-slate-200 bg-white shadow-xs">
+      <CardHeader className="p-4 border-b border-slate-100">
+        <CardTitle className="text-lg font-semibold text-slate-900">Tiến độ đánh giá{!isCompleted ? " (tạm tính)" : ""}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4 p-4">
+        {progress ? <>
+          <div className="grid grid-cols-3 gap-4">
+            <div><p className="text-sm text-slate-600">Đạt</p><p className="text-2xl font-semibold text-emerald-700">{progress.passed}</p></div>
+            <div><p className="text-sm text-slate-600">Từ chối</p><p className="text-2xl font-semibold text-red-700">{progress.rejected}</p></div>
+            <div><p className="text-sm text-slate-600">Chờ</p><p className="text-2xl font-semibold text-slate-900">{progress.pending}</p></div>
+          </div>
+          <p className="text-sm text-slate-600">{council.reviewCouncilLevel === "TRUONG" ? "Đã chốt biểu quyết" : "Đã chấm đủ"} {scoredInnovations}/{totalToScore} sáng kiến · {progress.trackingOnly} sáng kiến chỉ theo dõi</p>
+          <Progress value={completionPercentage} className="h-2 bg-slate-100" />
+        </> : <p role="status">Chưa có dữ liệu tiến độ.</p>}
+      </CardContent>
+    </Card>
+  );
+  const innovationToolbar = <DataTableToolbar searchPlaceholder="Tìm theo tên sáng kiến..."
+    searchValue={innovationKeyword} onSearch={value => { setInnovationKeyword(value); setInnovationPage(0); }}
+    hasActiveFilters={!!innovationKeyword} onReset={() => { setInnovationKeyword(""); setInnovationPage(0); }} />;
+  const innovationPagination = <Pagination page={innovationPage} pageSize={innovationPageSize}
+    totalElements={innovationsData?.totalElements ?? 0} totalPages={innovationsData?.totalPages ?? 0}
+    onPageChange={setInnovationPage} disabled={isInnovationsLoading} />;
 
   // Handlers
   const handleAssignSubmit = (e: React.FormEvent) => {
@@ -245,7 +291,7 @@ export default function CouncilDetailPage() {
     ) {
       completeCouncil(undefined, {
         onSuccess: () => {
-          toast.success("Đã đóng hội đồng và công bố kết quả thẩm định thành công");
+          toast.success("Đã đóng hội đồng và khóa phiếu chấm");
           refetchCouncil();
         },
         onError: (err: any) =>
@@ -279,7 +325,7 @@ export default function CouncilDetailPage() {
           memberEmail: m.email || "—",
           role: m.role,
           actualScore: foundScore ? foundScore.actualScore : null,
-          decision: content.decision || (foundScore?.actualScore >= 80 ? "THONG_QUA" : "KHONG_THONG_QUA"),
+          decision: content.decision || (foundScore?.actualScore >= passingScore ? "THONG_QUA" : "KHONG_THONG_QUA"),
           comment: content.comment || foundScore?.scoreLevel || "Chưa có nhận xét",
           hasViolation: content.hasViolation || false,
           violation: content.violation || null,
@@ -303,100 +349,103 @@ export default function CouncilDetailPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-6 pb-16">
       {/* ── Top Bar & Actions ── */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-4">
-        <div className="flex items-center gap-3">
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => navigate("/councils")}
-            className="h-8 w-8 text-slate-500"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold tracking-tight text-slate-900">{council.name}</h1>
-              {council.code && (
-                <Badge variant="outline" className="text-xs bg-slate-50">
-                  {council.code}
-                </Badge>
-              )}
-              {isCompleted ? (
-                <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200">
-                  <CheckCircle2 className="mr-1 h-3 w-3" /> Đã kết thúc
-                </Badge>
-              ) : (
-                <Badge className="bg-blue-50 text-[#21409A] border-blue-200">
-                  Đang hoạt động
-                </Badge>
-              )}
-            </div>
-            <p className="mt-0.5 text-xs text-slate-500">
-              {council.reviewCouncilLevel === "KHOA" ? "Hội đồng Cấp Khoa" : "Hội đồng Cấp Trường"} •{" "}
-              {council.departmentName || "Khoa Công nghệ thông tin"}
-            </p>
+      <PageHeader
+        breadcrumbs={[
+          { label: "Hội đồng Thẩm định", href: "/councils" },
+          { label: council.name },
+        ]}
+        title={council.name}
+        badge={
+          <div className="flex items-center gap-2">
+            {council.code && (
+              <Badge variant="outline" className="text-xs bg-slate-50">
+                {council.code}
+              </Badge>
+            )}
+            {isCompleted ? (
+              <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200">
+                <CheckCircle2 className="mr-1 h-3 w-3" /> Đã kết thúc
+              </Badge>
+            ) : (
+              <Badge className="bg-blue-50 text-[#21409A] border-blue-200">
+                Đang hoạt động
+              </Badge>
+            )}
           </div>
-        </div>
-
-        {canManage && !isCompleted && (
+        }
+        actions={
           <div className="flex items-center gap-2">
             <Button
-              onClick={() => setShowAssignModal(true)}
               variant="outline"
               size="sm"
-              className="text-xs border-[#21409A] text-[#21409A] hover:bg-blue-50"
+              onClick={() => navigate("/councils")}
+              className="h-8 px-2.5 text-xs text-slate-600 gap-1"
             >
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
-              Phân công sáng kiến
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Quay lại
             </Button>
-            <Button
-              onClick={handleCompleteCouncil}
-              disabled={isCompleting}
-              size="sm"
-              className="bg-[#21409A] hover:bg-[#21409A]/90 text-white text-xs"
-            >
-              {isCompleting ? (
-                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Lock className="mr-1.5 h-3.5 w-3.5" />
-              )}
-              Đóng Hội đồng
-            </Button>
+            {canManage && !isCompleted && (
+              <>
+                {council.reviewCouncilLevel !== "KHOA" && <Button
+                  onClick={() => setShowAssignModal(true)}
+                  disabled={!scoringAllowed || council.status === "CANCELLED"}
+                  title={scoringAllowed ? undefined : "Ch? ???c ph?n c?ng trong giai ?o?n ch?m ?i?m ??ng c?p h?i ??ng"}
+                  variant="outline"
+                  size="sm"
+                  className="text-xs border-[#21409A] text-[#21409A] hover:bg-blue-50 h-8"
+                >
+                  <Plus className="mr-1 h-3.5 w-3.5" />
+                  Phân công sáng kiến
+                </Button>}
+                <Button
+                  onClick={handleCompleteCouncil}
+                  disabled={isCompleting || council.status === "CANCELLED" || !progress || progress.pending > 0 || totalInnovations === 0}
+                  size="sm"
+                  className="bg-[#21409A] hover:bg-[#21409A]/90 text-white text-xs h-8"
+                >
+                  {isCompleting ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Lock className="mr-1.5 h-3.5 w-3.5" />
+                  )}
+                  Đóng Hội đồng
+                </Button>
+              </>
+            )}
           </div>
-        )}
-      </div>
+        }
+      />
 
       {/* ── 4 Key Functional Tabs ── */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <TabsList className="bg-slate-100 p-1 border border-slate-200 w-full sm:w-auto grid grid-cols-2 sm:grid-cols-4">
           <TabsTrigger value="overview" className="gap-1.5 text-xs font-medium">
             <Building2 className="h-3.5 w-3.5" />
-            1.1 Tổng quan & Tiến độ
+            Tổng quan & Tiến độ
           </TabsTrigger>
           <TabsTrigger value="members" className="gap-1.5 text-xs font-medium">
             <Users className="h-3.5 w-3.5" />
-            1.2 Thành viên ({members.length})
+            Thành viên ({members.length})
           </TabsTrigger>
           <TabsTrigger value="innovations" className="gap-1.5 text-xs font-medium">
             <FileText className="h-3.5 w-3.5" />
-            1.3 Sáng kiến ({totalInnovations})
+            Sáng kiến ({totalInnovations})
           </TabsTrigger>
           <TabsTrigger value="results" className="gap-1.5 text-xs font-medium">
             <Award className="h-3.5 w-3.5" />
-            3. Kết quả Hội đồng
+            Kết quả thẩm định
           </TabsTrigger>
         </TabsList>
 
         {/* ══════════════════════════════════════════════════════════════════ */}
-        {/* MỤC 1.1 TỔNG QUAN & MỤC 1.4 TIẾN ĐỘ CHẤM ĐIỂM                       */}
+        {/* TỔNG QUAN & TIẾN ĐỘ CHẤM ĐIỂM                                       */}
         {/* ══════════════════════════════════════════════════════════════════ */}
         <TabsContent value="overview" className="space-y-6 mt-0">
-          {/* 1.1 Thông tin cơ bản */}
           <Card className="border border-slate-200 bg-white shadow-xs">
             <CardHeader className="p-4 border-b border-slate-100">
               <CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
-                <Layers className="h-4 w-4 text-[#21409A]" />
-                1.1 Thông tin cơ bản Hội đồng
+
+                Thông tin cơ bản Hội đồng
               </CardTitle>
             </CardHeader>
             <CardContent className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -434,7 +483,7 @@ export default function CouncilDetailPage() {
           <Card className="border border-slate-200 bg-white shadow-xs">
             <CardHeader className="p-4 border-b border-slate-100">
               <CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
-                <Clock className="h-4 w-4 text-[#21409A]" />
+
                 Thông tin chi tiết quản trị
               </CardTitle>
             </CardHeader>
@@ -473,44 +522,7 @@ export default function CouncilDetailPage() {
             </CardContent>
           </Card>
 
-          {/* 1.4 Tiến độ chấm điểm */}
-          <Card className="border border-slate-200 bg-white shadow-xs">
-            <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
-              <CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
-                <Award className="h-4 w-4 text-[#21409A]" />
-                1.4 Tiến độ chấm điểm của Hội đồng
-              </CardTitle>
-              <span className="text-xs font-extrabold text-[#21409A]">
-                {completionPercentage}% Hoàn thành
-              </span>
-            </CardHeader>
-            <CardContent className="p-5 space-y-5">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="p-3.5 rounded-lg bg-blue-50/70 border border-blue-100">
-                  <p className="text-xs text-slate-500 font-medium">Tổng sáng kiến cần chấm</p>
-                  <p className="text-2xl font-extrabold text-[#21409A] mt-1">{totalInnovations}</p>
-                </div>
-
-                <div className="p-3.5 rounded-lg bg-emerald-50/70 border border-emerald-100">
-                  <p className="text-xs text-slate-500 font-medium">Số sáng kiến đã chấm đủ</p>
-                  <p className="text-2xl font-extrabold text-emerald-600 mt-1">{scoredInnovations}</p>
-                </div>
-
-                <div className="p-3.5 rounded-lg bg-amber-50/70 border border-amber-100">
-                  <p className="text-xs text-slate-500 font-medium">Số sáng kiến chưa chấm</p>
-                  <p className="text-2xl font-extrabold text-amber-600 mt-1">{unscoredInnovations}</p>
-                </div>
-              </div>
-
-              <div className="space-y-1.5 pt-2">
-                <div className="flex justify-between text-xs text-slate-600">
-                  <span>Tiến độ tổng thể hội đồng:</span>
-                  <span className="font-semibold">{scoredInnovations} / {totalInnovations} sáng kiến</span>
-                </div>
-                <Progress value={completionPercentage} className="h-2.5 bg-slate-100" />
-              </div>
-            </CardContent>
-          </Card>
+          {progressSummary}
         </TabsContent>
 
         {/* ══════════════════════════════════════════════════════════════════ */}
@@ -521,7 +533,7 @@ export default function CouncilDetailPage() {
             <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-                  <Users className="h-4 w-4 text-[#21409A]" />
+
                   1.2 Danh sách Thành viên Hội đồng ({members.length})
                 </CardTitle>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -545,12 +557,12 @@ export default function CouncilDetailPage() {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-slate-50/80 hover:bg-slate-50/80">
-                    <TableHead className="w-12 text-center text-xs font-semibold text-slate-700">STT</TableHead>
-                    <TableHead className="text-xs font-semibold text-slate-700">Tên thành viên</TableHead>
-                    <TableHead className="text-xs font-semibold text-slate-700">Email</TableHead>
-                    <TableHead className="text-xs font-semibold text-slate-700">Vai trò trong HĐ</TableHead>
+                    <TableHead className="w-12 text-center text-sm font-semibold text-slate-700">STT</TableHead>
+                    <TableHead className="text-sm font-semibold text-slate-700">Tên thành viên</TableHead>
+                    <TableHead className="text-sm font-semibold text-slate-700">Email</TableHead>
+                    <TableHead className="text-sm font-semibold text-slate-700">Vai trò trong HĐ</TableHead>
                     {canManage && !isCompleted && (
-                      <TableHead className="text-right text-xs font-semibold text-slate-700 pr-4">
+                      <TableHead className="text-right text-sm font-semibold text-slate-700 pr-4">
                         Chỉnh sửa
                       </TableHead>
                     )}
@@ -559,13 +571,13 @@ export default function CouncilDetailPage() {
                 <TableBody>
                   {members.map((m, idx) => (
                     <TableRow key={m.userId || idx} className="hover:bg-slate-50/60">
-                      <TableCell className="text-center text-xs font-medium text-slate-500">
+                      <TableCell className="text-center text-sm font-medium text-slate-500">
                         {idx + 1}
                       </TableCell>
                       <TableCell className="font-semibold text-slate-900 text-sm">
                         {m.fullName}
                       </TableCell>
-                      <TableCell className="text-xs text-slate-500">
+                      <TableCell className="text-sm text-slate-500">
                         {m.email || `${m.userId.slice(0, 8)}@iuh.edu.vn`}
                       </TableCell>
                       <TableCell>
@@ -615,18 +627,20 @@ export default function CouncilDetailPage() {
             <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-[#21409A]" />
+
                   1.3 Danh sách Sáng kiến cần Thẩm định ({totalInnovations})
                 </CardTitle>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Dành cho các sáng kiến đăng ký có chấm điểm thi đua
+                  Bao gồm sáng kiến có chấm điểm và sáng kiến chỉ theo dõi
                 </p>
               </div>
 
-              {canManage && !isCompleted && (
+              {canManage && !isCompleted && council.reviewCouncilLevel !== "KHOA" && (
                 <Button
                   size="sm"
                   onClick={() => setShowAssignModal(true)}
+                  disabled={!scoringAllowed || council.status === "CANCELLED"}
+                  title={scoringAllowed ? undefined : "Ch? ???c ph?n c?ng trong giai ?o?n ch?m ?i?m ??ng c?p h?i ??ng"}
                   className="bg-[#21409A] hover:bg-[#21409A]/90 text-white text-xs gap-1.5"
                 >
                   <Plus className="h-3.5 w-3.5" />
@@ -636,16 +650,17 @@ export default function CouncilDetailPage() {
             </CardHeader>
 
             <CardContent className="p-0">
+              {innovationToolbar}
               <Table>
                 <TableHeader>
                   <TableRow className="bg-slate-50/80 hover:bg-slate-50/80">
-                    <TableHead className="w-12 text-center text-xs font-semibold text-slate-700">STT</TableHead>
-                    <TableHead className="text-xs font-semibold text-slate-700">Tên sáng kiến</TableHead>
-                    <TableHead className="text-xs font-semibold text-slate-700">Tác giả chính</TableHead>
-                    <TableHead className="text-xs font-semibold text-slate-700">Trạng thái của sáng kiến</TableHead>
-                    <TableHead className="text-center text-xs font-semibold text-slate-700">Tiến độ chấm</TableHead>
-                    <TableHead className="text-center text-xs font-semibold text-slate-700">Điểm trung bình</TableHead>
-                    <TableHead className="text-right text-xs font-semibold text-slate-700 pr-4">Thao tác</TableHead>
+                    <TableHead className="w-12 text-center text-sm font-semibold text-slate-700">STT</TableHead>
+                    <TableHead className="text-sm font-semibold text-slate-700">Tên sáng kiến</TableHead>
+                    <TableHead className="text-sm font-semibold text-slate-700">Tác giả chính</TableHead>
+                    <TableHead className="text-sm font-semibold text-slate-700">Trạng thái của sáng kiến</TableHead>
+                    <TableHead className="text-center text-sm font-semibold text-slate-700">Tiến độ chấm</TableHead>
+                    <TableHead className="text-center text-sm font-semibold text-slate-700">Điểm trung bình</TableHead>
+                    <TableHead className="text-right text-sm font-semibold text-slate-700 pr-4">Thao tác</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -669,26 +684,27 @@ export default function CouncilDetailPage() {
                       const targetInnId = item.innovationId || item.id;
                       return (
                         <TableRow key={item.id} className="hover:bg-slate-50/60">
-                          <TableCell className="text-center text-xs font-medium text-slate-500">
-                            {idx + 1}
+                          <TableCell className="text-center text-sm font-medium text-slate-500">
+                            {innovationPage * innovationPageSize + idx + 1}
                           </TableCell>
                           <TableCell className="font-semibold text-slate-900 text-sm max-w-xs">
-                            {item.innovationName}
+                            <div className="flex flex-col items-start gap-1">
+                              <span>{item.innovationName}</span>
+                              <InnovationIndicators isScore={item.isScore} coAuthorCount={item.coAuthorCount ?? item.coInnovations?.length ?? 0} />
+                            </div>
                           </TableCell>
-                          <TableCell className="text-xs text-slate-600">
+                          <TableCell className="text-sm text-slate-600">
                             {item.authorName || "Giảng viên hướng dẫn"}
                           </TableCell>
                           <TableCell>
-                            <Badge variant="outline" className="text-[11px] bg-slate-50">
-                              {item.status}
-                            </Badge>
+                            {item.isScore ? <InnovationStatusBadge status={item.status} /> : <span className="text-sm text-slate-600">Chỉ theo dõi</span>}
                           </TableCell>
-                          <TableCell className="text-center text-xs">
-                            <span className="font-bold text-[#21409A]">{item.scoreCount ?? 0}</span> / {members.length} thành viên
+                          <TableCell className="text-center text-sm">
+                            {council.reviewCouncilLevel === "TRUONG" ? "Xem phiếu biểu quyết" : item.isScore ? <><span className="font-bold text-[#21409A]">{item.scoreCount ?? 0}</span> / {item.eligibleMemberCount ?? 0} thành viên đủ điều kiện</> : "—"}
                           </TableCell>
-                          <TableCell className="text-center text-xs">
-                            {avg > 0 ? (
-                              <span className={`font-bold ${avg >= 80 ? "text-emerald-600" : "text-amber-600"}`}>
+                          <TableCell className="text-center text-sm">
+                            {item.isScore && (item.scoreCount ?? 0) > 0 ? (
+                              <span className={`font-bold ${avg >= passingScore ? "text-emerald-600" : "text-amber-600"}`}>
                                 {avg.toFixed(1)} đ
                               </span>
                             ) : (
@@ -706,11 +722,11 @@ export default function CouncilDetailPage() {
                                 <Eye className="mr-1 h-3.5 w-3.5" />
                                 Xem
                               </Button>
-                              {!isCompleted && council.status !== "CANCELLED" && isMemberOfCouncil && (
+                              {item.isScore && !isCompleted && council.status !== "CANCELLED" && isMemberOfCouncil && (
                                 <Button
                                   size="sm"
-                                  disabled={!scoringAllowed}
-                                  title={scoringAllowed ? "Chấm điểm sáng kiến" : "Chưa đến hoặc đã hết giai đoạn chấm điểm của cấp hội đồng"}
+                                  disabled={council.reviewCouncilLevel !== "TRUONG" && (!scoringAllowed || !item.canScore)}
+                                   title={council.reviewCouncilLevel === "TRUONG" ? "Xem phiếu và quyền biểu quyết" : !item.canScore ? "Tác giả và đồng tác giả không được tự chấm" : scoringAllowed ? "Chấm điểm sáng kiến" : "Ngoài thời gian chấm điểm"}
                                   onClick={() =>
                                     setScoreModalState({
                                       open: true,
@@ -721,7 +737,7 @@ export default function CouncilDetailPage() {
                                   className="h-7 text-xs bg-[#21409A] text-white hover:bg-[#21409A]/90"
                                 >
                                   <Award className="mr-1 h-3.5 w-3.5" />
-                                  Chấm
+                                   {council.reviewCouncilLevel === "TRUONG" ? item.schoolVote?.canVote ? "Biểu quyết" : "Xem phiếu" : item.ownScoreId ? "Sửa phiếu" : "Chấm"}
                                 </Button>
                               )}
                             </div>
@@ -732,6 +748,7 @@ export default function CouncilDetailPage() {
                   )}
                 </TableBody>
               </Table>
+              {innovationPagination}
             </CardContent>
           </Card>
         </TabsContent>
@@ -741,80 +758,57 @@ export default function CouncilDetailPage() {
         {/* ══════════════════════════════════════════════════════════════════ */}
         <TabsContent value="results" className="space-y-6 mt-0">
           {/* Thống kê kết quả */}
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-            <Card className="border border-slate-200 bg-white p-4">
-              <span className="text-xs text-slate-500 font-medium">Tổng sáng kiến</span>
-              <p className="text-2xl font-bold text-slate-900 mt-1">{totalInnovations}</p>
-            </Card>
-            <Card className="border border-slate-200 bg-white p-4">
-              <span className="text-xs text-slate-500 font-medium">Đã chấm xong</span>
-              <p className="text-2xl font-bold text-emerald-600 mt-1">{scoredInnovations}</p>
-            </Card>
-            <Card className="border border-slate-200 bg-white p-4">
-              <span className="text-xs text-slate-500 font-medium">Chưa hoàn tất chấm</span>
-              <p className="text-2xl font-bold text-amber-600 mt-1">{unscoredInnovations}</p>
-            </Card>
-            <Card className="border border-slate-200 bg-white p-4">
-              <span className="text-xs text-slate-500 font-medium">Thời gian làm việc</span>
-              <p className="text-sm font-bold text-slate-900 mt-2">
-                {council.startDate && council.endDate
-                  ? `${format(new Date(council.startDate), "dd/MM/yyyy", { locale: vi })} – ${format(new Date(council.endDate), "dd/MM/yyyy", { locale: vi })}`
-                  : council.finishAt
-                  ? format(new Date(council.finishAt), "dd/MM/yyyy", { locale: vi })
-                  : "Chưa quy định"}
-              </p>
-            </Card>
-          </div>
+          {progressSummary}
 
-          {/* Bảng danh sách sáng kiến & Nút xem chi tiết phiếu chấm */}
           <Card className="border border-slate-200 bg-white shadow-xs">
             <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-                  <Award className="h-4 w-4 text-[#21409A]" />
+
                   Bảng tổng hợp Kết quả Thẩm định Sáng kiến
                 </CardTitle>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Nhấn "Chi tiết" để xem bảng điểm, quyết định, nhận xét và vi phạm của từng thành viên
-                </p>
               </div>
             </CardHeader>
 
             <CardContent className="p-0">
+              {innovationToolbar}
               <Table>
                 <TableHeader>
                   <TableRow className="bg-slate-50/80 hover:bg-slate-50/80">
-                    <TableHead className="w-12 text-center text-xs font-semibold text-slate-700">STT</TableHead>
-                    <TableHead className="text-xs font-semibold text-slate-700">Tên sáng kiến</TableHead>
-                    <TableHead className="text-xs font-semibold text-slate-700">Tác giả</TableHead>
-                    <TableHead className="text-center text-xs font-semibold text-slate-700">Lượt chấm</TableHead>
-                    <TableHead className="text-center text-xs font-semibold text-slate-700">Điểm TB (Chuẩn &ge; 80đ)</TableHead>
-                    <TableHead className="text-center text-xs font-semibold text-slate-700">Kết luận</TableHead>
-                    <TableHead className="text-right text-xs font-semibold text-slate-700 pr-4">Hành động</TableHead>
+                    <TableHead className="w-12 text-center text-sm font-semibold text-slate-700">STT</TableHead>
+                    <TableHead className="text-sm font-semibold text-slate-700">Tên sáng kiến</TableHead>
+                    <TableHead className="text-sm font-semibold text-slate-700">Tác giả</TableHead>
+                    <TableHead className="text-center text-sm font-semibold text-slate-700">Lượt chấm</TableHead>
+                    <TableHead className="text-center text-sm font-semibold text-slate-700">Điểm TB (Chuẩn ≥ {passingScore}đ)</TableHead>
+                    <TableHead className="text-center text-sm font-semibold text-slate-700">Kết luận</TableHead>
+                    <TableHead className="text-right text-sm font-semibold text-slate-700 pr-4">Hành động</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {innovations.map((item, idx) => {
                     const avg = item.averageScore ?? item.avgScore ?? 0;
                     const targetInnId = item.innovationId || item.id;
-                    const isPassed = avg >= 80;
+                    const isPassed = avg >= passingScore;
 
                     return (
                       <TableRow key={item.id} className="hover:bg-slate-50/60">
-                        <TableCell className="text-center text-xs font-medium text-slate-500">
-                          {idx + 1}
+                        <TableCell className="text-center text-sm font-medium text-slate-500">
+                          {innovationPage * innovationPageSize + idx + 1}
                         </TableCell>
                         <TableCell className="font-semibold text-slate-900 text-sm max-w-sm">
-                          {item.innovationName}
+                          <div className="flex flex-col items-start gap-1">
+                            <span>{item.innovationName}</span>
+                            <InnovationIndicators isScore={item.isScore} coAuthorCount={item.coAuthorCount ?? item.coInnovations?.length ?? 0} />
+                          </div>
                         </TableCell>
-                        <TableCell className="text-xs text-slate-600">
+                        <TableCell className="text-sm text-slate-600">
                           {item.authorName || "Giảng viên"}
                         </TableCell>
-                        <TableCell className="text-center text-xs">
-                          {item.scoreCount ?? 0} / {members.length} phiếu
+                        <TableCell className="text-center text-sm">
+                          {council.reviewCouncilLevel === "TRUONG" ? "Biểu quyết >50%" : item.isScore ? `${item.scoreCount ?? 0} / ${item.eligibleMemberCount ?? 0} phiếu` : "Chỉ theo dõi"}
                         </TableCell>
-                        <TableCell className="text-center text-xs">
-                          {avg > 0 ? (
+                        <TableCell className="text-center text-sm">
+                          {item.isScore && (item.scoreCount ?? 0) > 0 ? (
                             <span className={`font-extrabold text-sm ${isPassed ? "text-emerald-600" : "text-amber-600"}`}>
                               {avg.toFixed(1)} đ
                             </span>
@@ -823,35 +817,29 @@ export default function CouncilDetailPage() {
                           )}
                         </TableCell>
                         <TableCell className="text-center">
-                          {avg >= 80 ? (
-                            <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs">
-                              <CheckCircle2 className="mr-1 h-3 w-3" /> Thông qua
-                            </Badge>
-                          ) : avg > 0 ? (
-                            <Badge className="bg-amber-50 text-amber-700 border-amber-200 text-xs">
-                              <XCircle className="mr-1 h-3 w-3" /> Chưa đạt 80đ
-                            </Badge>
-                          ) : (
-                            <Badge variant="outline" className="text-xs text-slate-400">
-                              Chờ chấm
-                            </Badge>
-                          )}
+                          {!item.isScore ? <span className="text-sm text-slate-600">Chỉ theo dõi</span> : isCompleted || council.reviewCouncilLevel === "TRUONG" ? <InnovationStatusBadge status={item.status} /> : <span className="text-sm">{(item.eligibleMemberCount ?? 0) > 0 && (item.scoreCount ?? 0) >= (item.eligibleMemberCount ?? 0) ? isPassed ? "Đạt (tạm tính)" : "Từ chối (tạm tính)" : "Chờ"}</span>}
                         </TableCell>
                         <TableCell className="text-right pr-4">
-                          <Button
+                          <div className="flex flex-wrap justify-end gap-2">
+                          {canManage && council.reviewCouncilLevel === "KHOA" && isCompleted && ["PENDING_KHOA_REVIEW", "PENDING_TRUONG_REVIEW"].includes(item.status) && <Button size="sm" disabled={resultAction.isPending || !(item.scoreCount ?? 0)}
+                            onClick={() => resultAction.mutate({ innovationId: targetInnId, publish: false, approved: isPassed })}>Xác nhận kết quả</Button>}
+
+                          {item.isScore && <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => handleOpenResultDetail(targetInnId, item.innovationName)}
+                            onClick={() => council.reviewCouncilLevel === "TRUONG" ? setScoreModalState({ open: true, innovationId: targetInnId, innovationName: item.innovationName }) : handleOpenResultDetail(targetInnId, item.innovationName)}
                             className="h-7 text-xs border-[#21409A] text-[#21409A] hover:bg-blue-50"
                           >
                             Xem chi tiết →
-                          </Button>
+                          </Button>}
+                          </div>
                         </TableCell>
                       </TableRow>
                     );
                   })}
                 </TableBody>
               </Table>
+              {innovationPagination}
             </CardContent>
           </Card>
         </TabsContent>
@@ -886,22 +874,22 @@ export default function CouncilDetailPage() {
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-slate-50">
-                      <TableHead className="text-xs font-semibold text-slate-700">Thành viên</TableHead>
-                      <TableHead className="text-xs font-semibold text-slate-700">Vai trò</TableHead>
-                      <TableHead className="text-center text-xs font-semibold text-slate-700">Điểm</TableHead>
-                      <TableHead className="text-center text-xs font-semibold text-slate-700">Quyết định</TableHead>
-                      <TableHead className="text-xs font-semibold text-slate-700 min-w-[180px]">Nhận xét</TableHead>
-                      <TableHead className="text-xs font-semibold text-slate-700">Vi phạm</TableHead>
-                      <TableHead className="text-xs font-semibold text-slate-700">Thời gian</TableHead>
+                      <TableHead className="text-sm font-semibold text-slate-700">Thành viên</TableHead>
+                      <TableHead className="text-sm font-semibold text-slate-700">Vai trò</TableHead>
+                      <TableHead className="text-center text-sm font-semibold text-slate-700">Điểm</TableHead>
+                      <TableHead className="text-center text-sm font-semibold text-slate-700">Quyết định</TableHead>
+                      <TableHead className="text-sm font-semibold text-slate-700 min-w-[180px]">Nhận xét</TableHead>
+                      <TableHead className="text-sm font-semibold text-slate-700">Vi phạm</TableHead>
+                      <TableHead className="text-sm font-semibold text-slate-700">Thời gian</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {resultDetailModal.scores.map((sc, idx) => (
                       <TableRow key={idx} className="hover:bg-slate-50/60">
-                        <TableCell className="font-semibold text-slate-900 text-xs">
+                        <TableCell className="font-semibold text-slate-900 text-sm">
                           {sc.memberName}
                         </TableCell>
-                        <TableCell className="text-xs text-slate-500">
+                        <TableCell className="text-sm text-slate-500">
                           {sc.role === "CHU_TICH"
                             ? "Chủ tịch"
                             : sc.role === "THU_KY"
@@ -913,30 +901,30 @@ export default function CouncilDetailPage() {
                         </TableCell>
                         <TableCell className="text-center">
                           {sc.decision === "THONG_QUA" ? (
-                            <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px]">
+                            <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs">
                               Thông qua
                             </Badge>
                           ) : sc.actualScore !== null ? (
-                            <Badge className="bg-red-50 text-red-700 border-red-200 text-[10px]">
+                            <Badge className="bg-red-50 text-red-700 border-red-200 text-xs">
                               Không thông qua
                             </Badge>
                           ) : (
-                            <Badge variant="outline" className="text-[10px] text-slate-400">
+                            <Badge variant="outline" className="text-xs text-slate-400">
                               Chưa chấm
                             </Badge>
                           )}
                         </TableCell>
-                        <TableCell className="text-xs text-slate-700 leading-snug">
+                        <TableCell className="text-sm text-slate-700 leading-snug">
                           {sc.comment}
                         </TableCell>
-                        <TableCell className="text-xs">
+                        <TableCell className="text-sm">
                           {sc.hasViolation ? (
                             <span className="text-red-600 font-semibold">{sc.violation}</span>
                           ) : (
                             <span className="text-slate-400">Không vi phạm</span>
                           )}
                         </TableCell>
-                        <TableCell className="text-xs text-slate-400 whitespace-nowrap">
+                        <TableCell className="text-sm text-slate-400 whitespace-nowrap">
                           {sc.evaluatedAt
                             ? format(new Date(sc.evaluatedAt), "dd/MM/yyyy HH:mm")
                             : "—"}
@@ -1025,7 +1013,7 @@ export default function CouncilDetailPage() {
               <Button type="button" size="sm" variant="outline" onClick={() => setShowAssignModal(false)}>
                 Hủy
               </Button>
-              <Button type="submit" size="sm" disabled={isAssigning} className="bg-[#21409A] text-white">
+              <Button type="submit" size="sm" disabled={isAssigning || !scoringAllowed} className="bg-[#21409A] text-white">
                 {isAssigning && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
                 Xác nhận phân công
               </Button>
@@ -1035,7 +1023,9 @@ export default function CouncilDetailPage() {
       </Dialog>
 
       {/* ── Score Dialog ── */}
-      <ScoreDialog
+      {council.reviewCouncilLevel === "TRUONG" ? scoreModalState.open && <SchoolVoteDialog councilId={id}
+        innovationId={scoreModalState.innovationId} name={scoreModalState.innovationName}
+        onClose={() => setScoreModalState(prev => ({ ...prev, open: false }))} /> : <ScoreDialog
         open={scoreModalState.open}
         onOpenChange={(open) => setScoreModalState((prev) => ({ ...prev, open }))}
         councilId={id}
@@ -1047,7 +1037,7 @@ export default function CouncilDetailPage() {
           refetchInnovations();
           refetchCouncil();
         }}
-      />
+      />}
     </div>
   );
 }

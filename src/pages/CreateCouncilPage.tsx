@@ -2,24 +2,13 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { format } from "date-fns";
-import {
-  ArrowLeft,
-  Shield,
-  Building2,
-  Users,
-  FileText,
-  Plus,
-  Trash2,
-  CheckCircle2,
-  AlertCircle,
-  Loader2,
-  Calendar,
-} from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin, isUniversityAdmin } from "@/lib/roleUtils";
 import { useInnovationRounds, useInnovationRoundDetail } from "@/features/innovationRounds/hooks/useInnovationRounds";
@@ -35,7 +24,10 @@ import type {
   CouncilMemberRoleRequest,
 } from "@/services/council.types";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
+import { isAxiosError } from "axios";
+import { useInnovationOperationWindow } from "@/features/innovationRounds/hooks/useInnovationOperationWindow";
+import { COUNCIL_MESSAGES } from "@/constants/messages";
+
 
 interface CouncilFormValues {
   code?: string;
@@ -83,6 +75,7 @@ export default function CreateCouncilPage() {
   // Chi tiết đợt sáng kiến đang chọn để lấy các giai đoạn (phases)
   const { data: roundDetail, isLoading: isLoadingRoundDetail } =
     useInnovationRoundDetail(selectedRoundId);
+  const { data: operationWindow } = useInnovationOperationWindow(selectedRoundId);
 
   // Giai đoạn chấm điểm tương ứng với cấp hội đồng hiện tại
   const scoringPhase = useMemo(() => {
@@ -184,8 +177,6 @@ export default function CreateCouncilPage() {
     return (rounds || []).map((r) => ({
       value: r.id,
       label: r.name,
-      sublabel: r.academicYear ? `Năm học: ${r.academicYear}` : undefined,
-      badge: r.academicYear || undefined,
     }));
   }, [rounds]);
 
@@ -193,7 +184,7 @@ export default function CreateCouncilPage() {
   useEffect(() => {
     if (!selectedRoundId && rounds && rounds.length > 0) {
       const openRound =
-        rounds.find((r) => r.innovationRoundStatus === "OPEN") || rounds[0];
+        rounds.find((r) => r.innovationRoundStatus === "ACTIVE") || rounds[0];
       if (openRound) {
         setSelectedRoundId(openRound.id);
       }
@@ -205,8 +196,6 @@ export default function CreateCouncilPage() {
     return (departmentsList || []).map((d) => ({
       value: d.id,
       label: d.departmentName,
-      sublabel: d.departmentCode ? `Mã đơn vị: ${d.departmentCode}` : undefined,
-      badge: d.departmentCode || undefined,
     }));
   }, [departmentsList]);
 
@@ -234,14 +223,13 @@ export default function CreateCouncilPage() {
           )
       )
       .map((u) => {
-        const details = [u.personalId, u.email, u.departmentName]
+        const details = [u.personalId, u.email]
           .filter(Boolean)
           .join(" • ");
         return {
           value: u.id,
           label: u.fullName || u.email || u.personalId || "Chưa đặt tên",
           sublabel: details || undefined,
-          badge: u.departmentName || undefined,
         };
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -271,28 +259,6 @@ export default function CreateCouncilPage() {
     );
   };
 
-  // Selected user details for fast summary
-  const chairUser = useMemo(
-    () => users.find((u) => u.id === chairUserId),
-    [users, chairUserId]
-  );
-  const secretaryUser = useMemo(
-    () => users.find((u) => u.id === secretaryUserId),
-    [users, secretaryUserId]
-  );
-  const validMemberCount = useMemo(
-    () => memberUserIds.filter((id) => id.trim() !== "").length,
-    [memberUserIds]
-  );
-
-  const totalMembersCount = useMemo(() => {
-    let count = 0;
-    if (chairUserId) count++;
-    if (secretaryUserId) count++;
-    count += validMemberCount;
-    return count;
-  }, [chairUserId, secretaryUserId, validMemberCount]);
-
   // Auto suggest council name when level, department or round changes
   useEffect(() => {
     if (!councilName) {
@@ -319,39 +285,44 @@ export default function CreateCouncilPage() {
   // Handle Form Submit
   const onSubmit = (data: CouncilFormValues) => {
     if (!selectedRoundId) {
-      toast.error("Vui lòng chọn đợt sáng kiến áp dụng");
+      toast.error(COUNCIL_MESSAGES.roundRequired);
+      return;
+    }
+
+    if (level === "KHOA" && !operationWindow?.khoaScoringAllowed) {
+      toast.error("Chỉ được thành lập hội đồng Khoa trong giai đoạn chấm cấp Khoa của đợt.");
       return;
     }
 
     if (level === "KHOA" && !selectedDepartmentId) {
-      toast.error("Vui lòng chọn Khoa / Đơn vị thẩm định");
+      toast.error(COUNCIL_MESSAGES.departmentRequired);
       return;
     }
 
     if (!chairUserId) {
-      toast.error("Vui lòng chọn Chủ tịch Hội đồng");
+      toast.error(COUNCIL_MESSAGES.chairRequired);
       return;
     }
 
     if (!secretaryUserId) {
-      toast.error("Vui lòng chọn Thư ký Hội đồng");
+      toast.error(COUNCIL_MESSAGES.secretaryRequired);
       return;
     }
 
     if (chairUserId === secretaryUserId) {
-      toast.error("Chủ tịch và Thư ký không được là cùng một người");
+      toast.error(COUNCIL_MESSAGES.duplicateLeader);
       return;
     }
 
     const validMemberIds = memberUserIds.filter((m) => m.trim() !== "");
     if (validMemberIds.length === 0) {
-      toast.error("Hội đồng phải có ít nhất 1 Ủy viên");
+      toast.error(COUNCIL_MESSAGES.memberRequired);
       return;
     }
 
     // Kiểm tra tính hợp lệ của thời gian làm việc so với giai đoạn chấm điểm
     if (data.startDate && data.endDate && data.startDate > data.endDate) {
-      toast.error("Ngày bắt đầu không được sau ngày kết thúc làm việc");
+      toast.error(COUNCIL_MESSAGES.invalidDateOrder);
       return;
     }
 
@@ -392,7 +363,7 @@ export default function CreateCouncilPage() {
     const allSelectedIds = [chairUserId, secretaryUserId, ...validMemberIds];
     const uniqueIds = new Set(allSelectedIds);
     if (uniqueIds.size < allSelectedIds.length) {
-      toast.error("Một nhân sự không thể đảm nhiệm nhiều vai trò hoặc được chọn lặp lại trong cùng hội đồng");
+      toast.error(COUNCIL_MESSAGES.duplicateMember);
       return;
     }
 
@@ -427,7 +398,7 @@ export default function CreateCouncilPage() {
     const mutate = level === "KHOA" ? createDept : createUniv;
     mutate(body, {
       onSuccess: (res) => {
-        toast.success("Thành lập hội đồng thẩm định thành công");
+        toast.success(COUNCIL_MESSAGES.created);
         const newId = res.data?.result?.id;
         if (newId) {
           navigate(`/councils/${newId}`);
@@ -437,539 +408,100 @@ export default function CreateCouncilPage() {
           navigate("/university/councils");
         }
       },
-      onError: (err: any) => {
-        toast.error(
-          err.response?.data?.message || "Tạo hội đồng thất bại. Vui lòng thử lại."
-        );
-      },
+      onError: error => toast.error(isAxiosError(error) ? error.response?.data?.message || COUNCIL_MESSAGES.createFailed : COUNCIL_MESSAGES.createFailed),
     });
   };
 
+  const selectedIds = [chairUserId, secretaryUserId, ...memberUserIds].filter(Boolean);
+  const optionsFor = (current: string) => userOptions.filter(option => option.value === current || !selectedIds.includes(option.value));
+  const membersDisabled = isPending || isLoadingUsers || (level === "KHOA" && !selectedDepartmentId);
+  const backPath = level === "KHOA" ? "/faculty/councils" : "/university/councils";
+
   return (
-    <div className="mx-auto max-w-6xl space-y-6 pb-20">
-      {/* ── Page Header & Navigation ── */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-4">
-        <div>
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            className="inline-flex items-center text-xs font-medium text-slate-500 hover:text-[#21409A] transition-colors mb-2 cursor-pointer"
-          >
-            <ArrowLeft className="h-3.5 w-3.5 mr-1" />
-            Quay lại danh sách hội đồng
-          </button>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <Shield className="h-6 w-6 text-[#21409A]" />
-            Thành lập Hội đồng Thẩm định Sáng kiến
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Thiết lập thông tin chung, chọn đợt áp dụng và chỉ định nhân sự (Chủ tịch, Thư ký, Ủy viên) cho hội đồng thẩm định.
-          </p>
-        </div>
-      </div>
-
-      <form onSubmit={handleSubmit(onSubmit)}>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-          {/* ── Left Column: Form Fields (2 Cols) ── */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* CARD 1: CẤU HÌNH HỘI ĐỒNG */}
-            <Card className="rounded-xl border-slate-200 shadow-xs">
-              <CardHeader className="pb-4 border-b border-slate-100">
-                <CardTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <Building2 className="h-4 w-4 text-[#21409A]" />
-                  1. Thông tin Chung & Phạm vi Hội đồng
-                </CardTitle>
-                <CardDescription className="text-xs text-slate-500">
-                  Xác định cấp thẩm định, đợt sáng kiến áp dụng và thông tin nhận diện hội đồng.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="pt-5 space-y-4">
-                {/* Cấp Hội đồng: Selector */}
-                <div className="space-y-2">
-                  <Label className="text-xs font-semibold text-slate-700">
-                    Cấp Hội đồng thẩm định <span className="text-red-500">*</span>
-                  </Label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setLevel("KHOA")}
-                      className={cn(
-                        "p-3.5 rounded-xl border text-left flex items-start gap-3 transition-all cursor-pointer",
-                        level === "KHOA"
-                          ? "border-[#21409A] bg-blue-50/50 shadow-xs ring-1 ring-[#21409A]"
-                          : "border-slate-200 hover:border-slate-300 bg-white"
-                      )}
-                    >
-                      <div
-                        className={cn(
-                          "p-2 rounded-lg shrink-0",
-                          level === "KHOA"
-                            ? "bg-[#21409A] text-white"
-                            : "bg-slate-100 text-slate-600"
-                        )}
-                      >
-                        <Building2 className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <span className="font-semibold text-xs text-slate-900 block">
-                          Hội đồng Cấp Khoa / Đơn vị
-                        </span>
-                        <span className="text-[11px] text-slate-500 mt-0.5 block leading-relaxed">
-                          Thẩm định, đánh giá sơ loại sáng kiến trực thuộc Khoa/Viện.
-                        </span>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setLevel("TRUONG")}
-                      className={cn(
-                        "p-3.5 rounded-xl border text-left flex items-start gap-3 transition-all cursor-pointer",
-                        level === "TRUONG"
-                          ? "border-[#21409A] bg-blue-50/50 shadow-xs ring-1 ring-[#21409A]"
-                          : "border-slate-200 hover:border-slate-300 bg-white"
-                      )}
-                    >
-                      <div
-                        className={cn(
-                          "p-2 rounded-lg shrink-0",
-                          level === "TRUONG"
-                            ? "bg-[#21409A] text-white"
-                            : "bg-slate-100 text-slate-600"
-                        )}
-                      >
-                        <Shield className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <span className="font-semibold text-xs text-slate-900 block">
-                          Hội đồng Cấp Trường
-                        </span>
-                        <span className="text-[11px] text-slate-500 mt-0.5 block leading-relaxed">
-                          Thẩm định chung khảo cấp toàn Trường cho các sáng kiến đã đạt vòng Khoa.
-                        </span>
-                      </div>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Đợt sáng kiến & Khoa/Đơn vị */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Đợt sáng kiến áp dụng */}
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-slate-700">
-                      Đợt sáng kiến áp dụng <span className="text-red-500">*</span>
-                    </Label>
-                    <SearchableSelect
-                      value={selectedRoundId}
-                      onChange={setSelectedRoundId}
-                      options={roundOptions}
-                      placeholder={isLoadingRounds ? "Đang tải đợt sáng kiến..." : "Chọn hoặc gõ tìm kiếm đợt..."}
-                      searchPlaceholder="Gõ tên đợt, năm học..."
-                      emptyMessage="Không tìm thấy đợt sáng kiến phù hợp"
-                      clearable={true}
-                      isLoading={isLoadingRounds}
-                    />
-                  </div>
-
-                  {/* Khoa/Đơn vị (Chỉ khi Cấp Khoa) */}
-                  {level === "KHOA" && (
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold text-[#21409A]">
-                        Khoa / Viện thẩm định <span className="text-red-500">*</span>
-                      </Label>
-                      <SearchableSelect
-                        value={selectedDepartmentId}
-                        onChange={setSelectedDepartmentId}
-                        options={departmentOptions}
-                        placeholder={isLoadingDepts ? "Đang tải danh sách khoa..." : "Chọn hoặc gõ tìm kiếm khoa..."}
-                        searchPlaceholder="Gõ tên khoa, mã đơn vị..."
-                        emptyMessage="Không tìm thấy khoa/đơn vị phù hợp"
-                        clearable={true}
-                        isLoading={isLoadingDepts}
-                      />
-                    </div>
-                  )}
-                </div>
-
-                {/* Tên hội đồng */}
-                <div className="space-y-1.5">
-                  <Label htmlFor="council-name" className="text-xs font-semibold text-slate-700">
-                    Tên Hội đồng Thẩm định <span className="text-red-500">*</span>
-                  </Label>
-                  <Input
-                    id="council-name"
-                    placeholder="Ví dụ: Hội đồng Thẩm định Sáng kiến Khoa CNTT 2026 – 2027"
-                    {...register("name", {
-                      required: "Vui lòng nhập tên hội đồng thẩm định",
-                    })}
-                    className="h-9 text-xs"
-                  />
-                  {errors.name && (
-                    <p className="text-xs text-red-500">{errors.name.message}</p>
-                  )}
-                </div>
-
-                {/* Thông tin giai đoạn chấm của đợt */}
-                {scoringPhase ? (
-                  <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-3.5 flex items-start gap-3">
-                    <div className="p-1.5 rounded-lg bg-blue-100 text-[#21409A] shrink-0 mt-0.5">
-                      <Calendar className="h-4 w-4" />
-                    </div>
-                    <div className="space-y-0.5">
-                      <p className="text-xs font-bold text-[#21409A]">
-                        Giai đoạn chấm điểm {level === "KHOA" ? "Cấp Khoa" : "Cấp Trường"} của đợt:
-                      </p>
-                      <p className="text-xs text-slate-700">
-                        Từ ngày <strong className="text-slate-900">{formatDisplayDate(scoringPhase.startDate)}</strong> đến ngày{" "}
-                        <strong className="text-slate-900">{formatDisplayDate(scoringPhase.endDate)}</strong>
-                      </p>
-                      <p className="text-[11px] text-slate-500">
-                        Thời gian làm việc của hội đồng phải nằm trong khung thời gian giai đoạn này.
-                      </p>
-                    </div>
-                  </div>
-                ) : (
-                  selectedRoundId && !isLoadingRoundDetail && (
-                    <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 flex items-center gap-2 text-xs text-amber-800">
-                      <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
-                      <span>Đợt sáng kiến này chưa có cấu hình giai đoạn chấm cho cấp {level === "KHOA" ? "Khoa" : "Trường"}.</span>
-                    </div>
-                  )
-                )}
-
-                {/* Mã hội đồng, Ngày bắt đầu & Ngày kết thúc */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="council-code" className="text-xs font-semibold text-slate-700">
-                      Mã hội đồng (tùy chọn)
-                    </Label>
-                    <Input
-                      id="council-code"
-                      placeholder="Tự sinh nếu để trống"
-                      {...register("code")}
-                      className="h-9 text-xs"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="council-startDate" className="text-xs font-semibold text-slate-700">
-                      Ngày bắt đầu làm việc
-                    </Label>
-                    <Input
-                      id="council-startDate"
-                      type="date"
-                      min={scoringPhase?.startDate ? toInputDate(scoringPhase.startDate) : undefined}
-                      max={scoringPhase?.endDate ? toInputDate(scoringPhase.endDate) : undefined}
-                      {...register("startDate")}
-                      className="h-9 text-xs"
-                    />
-                    <p className="text-[10px] text-slate-500">
-                      {scoringPhase?.startDate ? `Từ: ${formatDisplayDate(scoringPhase.startDate)}` : "Mặc định từ ngày mở chấm"}
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="council-endDate" className="text-xs font-semibold text-slate-700">
-                      Ngày kết thúc làm việc <span className="text-red-500">*</span>
-                    </Label>
-                    <Input
-                      id="council-endDate"
-                      type="date"
-                      min={formStartDate || (scoringPhase?.startDate ? toInputDate(scoringPhase.startDate) : undefined)}
-                      max={scoringPhase?.endDate ? toInputDate(scoringPhase.endDate) : undefined}
-                      {...register("endDate", {
-                        required: "Vui lòng chọn ngày kết thúc làm việc của hội đồng",
-                      })}
-                      className="h-9 text-xs"
-                    />
-                    <p className="text-[10px] text-slate-500">
-                      {scoringPhase?.endDate ? `Đến: ${formatDisplayDate(scoringPhase.endDate)}` : "Hạn nộp kết quả"}
-                    </p>
-                    {errors.endDate && (
-                      <p className="text-xs text-red-500">{errors.endDate.message}</p>
-                    )}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* CARD 2: NHÂN SỰ HỘI ĐỒNG (CHỦ TỊCH, THƯ KÝ, ỦY VIÊN) */}
-            <Card className="rounded-xl border-slate-200 shadow-xs">
-              <CardHeader className="pb-4 border-b border-slate-100">
-                <CardTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <Users className="h-4 w-4 text-[#21409A]" />
-                  2. Cơ cấu Nhân sự Hội đồng Thẩm định
-                </CardTitle>
-                <CardDescription className="text-xs text-slate-500">
-                  Chỉ định Chủ tịch, Thư ký và các Ủy viên thẩm định. Tìm kiếm nhanh theo họ tên, email, mã nhân sự.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="pt-5 space-y-4">
-                {/* Chủ tịch hội đồng */}
-                <div className="p-3.5 rounded-xl border border-purple-200/80 bg-purple-50/30 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-xs font-bold text-purple-800 flex items-center gap-1.5">
-                      <Shield className="h-4 w-4 text-purple-600" />
-                      Chủ tịch Hội đồng <span className="text-red-500">*</span>
-                    </Label>
-                    {chairUser && (
-                      <span className="text-[11px] text-purple-700 font-medium">
-                        {chairUser.departmentName || "Thành viên"}
-                      </span>
-                    )}
-                  </div>
-                  <SearchableSelect
-                    value={chairUserId}
-                    onChange={setChairUserId}
-                    options={userOptions}
-                    placeholder={isLoadingUsers ? "Đang tải danh sách nhân sự..." : "-- Tìm và chọn Chủ tịch Hội đồng --"}
-                    searchPlaceholder="Tìm theo tên, email, mã số cán bộ..."
-                    emptyMessage="Không tìm thấy nhân sự phù hợp"
-                    clearable={true}
-                    isLoading={isLoadingUsers}
-                  />
-                  {chairUserId && secretaryUserId && chairUserId === secretaryUserId && (
-                    <p className="text-[11px] text-red-600 flex items-center gap-1">
-                      <AlertCircle className="h-3 w-3" />
-                      Chủ tịch và Thư ký không được trùng nhau
-                    </p>
-                  )}
-                </div>
-
-                {/* Thư ký hội đồng */}
-                <div className="p-3.5 rounded-xl border border-blue-200/80 bg-blue-50/30 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-xs font-bold text-blue-800 flex items-center gap-1.5">
-                      <FileText className="h-4 w-4 text-blue-600" />
-                      Thư ký Hội đồng <span className="text-red-500">*</span>
-                    </Label>
-                    {secretaryUser && (
-                      <span className="text-[11px] text-blue-700 font-medium">
-                        {secretaryUser.departmentName || "Thành viên"}
-                      </span>
-                    )}
-                  </div>
-                  <SearchableSelect
-                    value={secretaryUserId}
-                    onChange={setSecretaryUserId}
-                    options={userOptions}
-                    placeholder={isLoadingUsers ? "Đang tải danh sách nhân sự..." : "-- Tìm và chọn Thư ký Hội đồng --"}
-                    searchPlaceholder="Tìm theo tên, email, mã số cán bộ..."
-                    emptyMessage="Không tìm thấy nhân sự phù hợp"
-                    clearable={true}
-                    isLoading={isLoadingUsers}
-                  />
-                </div>
-
-                {/* Ủy viên hội đồng */}
-                <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/40 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                        <Users className="h-4 w-4 text-slate-600" />
-                        Danh sách Ủy viên Hội đồng ({validMemberCount}){" "}
-                        <span className="text-red-500">*</span>
-                      </Label>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        Tối thiểu 1 Ủy viên để đảm bảo hội đồng có ít nhất 3 thành viên.
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={addMemberRow}
-                      className="h-7 text-xs border-slate-300 text-[#21409A] hover:bg-blue-50 cursor-pointer"
-                    >
-                      <Plus className="mr-1 h-3.5 w-3.5" /> Thêm ủy viên
-                    </Button>
-                  </div>
-
-                  {/* List of Member Rows */}
-                  <div className="space-y-2.5 pt-1">
-                    {memberUserIds.map((userId, index) => {
-                      const isDuplicate =
-                        (userId && userId === chairUserId) ||
-                        (userId && userId === secretaryUserId) ||
-                        (userId &&
-                          memberUserIds.filter((id) => id === userId).length > 1);
-
-                      return (
-                        <div
-                          key={index}
-                          className="flex items-center gap-2 bg-white p-2 rounded-lg border border-slate-200 shadow-2xs"
-                        >
-                          <span className="w-16 text-[11px] font-semibold text-slate-600 shrink-0 text-center bg-slate-100 py-1 rounded">
-                            Ủy viên {index + 1}
-                          </span>
-                          <div className="flex-1 min-w-0">
-                            <SearchableSelect
-                              value={userId}
-                              onChange={(val) => updateMemberUser(index, val)}
-                              options={userOptions}
-                              placeholder="-- Tìm và chọn ủy viên --"
-                              searchPlaceholder="Tìm theo tên, email, mã số..."
-                              emptyMessage="Không tìm thấy nhân sự phù hợp"
-                              clearable={true}
-                              error={!!isDuplicate}
-                              isLoading={isLoadingUsers}
-                            />
-                            {isDuplicate && (
-                              <p className="text-[10px] text-red-500 mt-1">
-                                Nhân sự này đã được chọn trong hội đồng
-                              </p>
-                            )}
-                          </div>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-slate-400 hover:text-red-500 hover:bg-red-50 shrink-0 cursor-pointer"
-                            onClick={() => removeMemberRow(index)}
-                            disabled={memberUserIds.length === 1 && index === 0 && !userId}
-                            title="Xóa ủy viên"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* ── Right Column: Overview Card & Submit (1 Col) ── */}
-          <div className="space-y-6">
-            {/* THỐNG KÊ & TIÊU CHUẨN */}
-            <Card className="rounded-xl border-slate-200 shadow-xs sticky top-4">
-              <CardHeader className="pb-4 border-b border-slate-100">
-                <CardTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-[#21409A]" />
-                  Tổng kết Hội đồng
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="pt-4 space-y-4">
-                {/* Level Tag */}
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                  <span className="text-xs text-slate-500">Cấp hội đồng:</span>
-                  <span
-                    className={cn(
-                      "px-2.5 py-1 rounded-full text-xs font-semibold",
-                      level === "KHOA"
-                        ? "bg-blue-100 text-[#21409A]"
-                        : "bg-purple-100 text-purple-800"
-                    )}
-                  >
-                    {level === "KHOA" ? "Cấp Khoa / Đơn vị" : "Cấp Trường"}
-                  </span>
-                </div>
-
-                {/* Total Members Count Metric */}
-                <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 space-y-1.5">
-                  <span className="text-[11px] text-slate-500 font-medium">
-                    Tổng số thành viên:
-                  </span>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-2xl font-black text-[#21409A]">
-                      {totalMembersCount}
-                    </span>
-                    <span className="text-xs text-slate-500">thành viên</span>
-                  </div>
-                  <div className="pt-1">
-                    {totalMembersCount >= 3 ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                        <CheckCircle2 className="h-3 w-3" />
-                        Đạt chuẩn quy định (≥ 3 người)
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-                        <AlertCircle className="h-3 w-3" />
-                        Cần thêm thành viên (Tối thiểu 3 người)
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Working Dates Summary */}
-                {(formStartDate || formEndDate) && (
-                  <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-3 space-y-1 text-xs">
-                    <span className="text-[11px] text-[#21409A] font-semibold flex items-center gap-1">
-                      <Calendar className="h-3.5 w-3.5" /> Thời gian làm việc:
-                    </span>
-                    <span className="font-semibold text-slate-900 block text-xs">
-                      {formStartDate ? formatDisplayDate(formStartDate) : "Từ đầu đợt"} –{" "}
-                      {formEndDate ? formatDisplayDate(formEndDate) : "Chưa chọn"}
-                    </span>
-                  </div>
-                )}
-
-                {/* Personnel Breakdown */}
-                <div className="space-y-2 text-xs">
-                  <span className="font-semibold text-slate-700 block">
-                    Cơ cấu nhân sự:
-                  </span>
-                  <ul className="space-y-1.5 text-slate-600">
-                    <li className="flex items-center justify-between">
-                      <span className="text-slate-500 flex items-center gap-1">
-                        <Shield className="h-3 w-3 text-purple-600" /> Chủ tịch:
-                      </span>
-                      <span className="font-medium text-slate-900 truncate max-w-[150px]">
-                        {chairUser?.fullName || "Chưa chọn"}
-                      </span>
-                    </li>
-                    <li className="flex items-center justify-between">
-                      <span className="text-slate-500 flex items-center gap-1">
-                        <FileText className="h-3 w-3 text-blue-600" /> Thư ký:
-                      </span>
-                      <span className="font-medium text-slate-900 truncate max-w-[150px]">
-                        {secretaryUser?.fullName || "Chưa chọn"}
-                      </span>
-                    </li>
-                    <li className="flex items-center justify-between">
-                      <span className="text-slate-500 flex items-center gap-1">
-                        <Users className="h-3 w-3 text-slate-500" /> Ủy viên:
-                      </span>
-                      <span className="font-medium text-slate-900">
-                        {validMemberCount} người
-                      </span>
-                    </li>
-                  </ul>
-                </div>
-
-                {/* Submit Actions */}
-                <div className="pt-3 border-t border-slate-100 space-y-2">
-                  <Button
-                    type="submit"
-                    disabled={isPending || totalMembersCount < 3}
-                    className="w-full bg-[#21409A] hover:bg-[#1b347d] text-white text-xs h-9 font-semibold shadow-xs transition-colors cursor-pointer"
-                  >
-                    {isPending ? (
-                      <>
-                        <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-                        Đang thành lập...
-                      </>
-                    ) : (
-                      <>
-                        <Shield className="mr-1.5 h-4 w-4" />
-                        Thành lập Hội đồng
-                      </>
-                    )}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => navigate(-1)}
-                    disabled={isPending}
-                    className="w-full border-slate-200 text-slate-600 hover:bg-slate-100 text-xs h-9 cursor-pointer"
-                  >
-                    Hủy bỏ
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
+    <div className="mx-auto max-w-4xl space-y-6 pb-8">
+      <PageHeader breadcrumbs={[{ label: "Hội đồng", href: backPath }, { label: "Tạo hội đồng" }]}
+        title={`Tạo hội đồng ${level === "KHOA" ? "Khoa" : "Trường"}`}
+        actions={<Button variant="outline" onClick={() => navigate(backPath)}><ArrowLeft className="size-4" />Trở lại</Button>} />
+      <form onSubmit={handleSubmit(onSubmit)} className="rounded-xl border border-slate-200 bg-white">
+        <fieldset disabled={isPending} className="min-w-0 space-y-8 p-4 sm:p-6">
+          <section aria-labelledby="council-info" className="space-y-5">
+            <h2 id="council-info" className="text-base font-semibold text-slate-900">Thông tin hội đồng</h2>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="council-level">Cấp hội đồng</Label>
+                <Select value={level} onValueChange={value => setLevel(value as ReviewCouncilLevel)} disabled={isPending}>
+                  <SelectTrigger id="council-level"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="KHOA">Khoa</SelectItem><SelectItem value="TRUONG">Trường</SelectItem></SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="council-round">Đợt sáng kiến *</Label>
+                <SearchableSelect id="council-round" value={selectedRoundId} onChange={setSelectedRoundId} options={roundOptions}
+                  placeholder="Chọn đợt" isLoading={isLoadingRounds} disabled={isPending} />
+              </div>
+              {level === "KHOA" && <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="council-department">Khoa / Đơn vị *</Label>
+                <SearchableSelect id="council-department" value={selectedDepartmentId} onChange={setSelectedDepartmentId}
+                  options={departmentOptions} placeholder="Chọn đơn vị" isLoading={isLoadingDepts}
+                  disabled={isPending || (!isAdmin(user) && !isUniversityAdmin(user))} />
+              </div>}
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="council-name">Tên hội đồng *</Label>
+                <Input id="council-name" {...register("name", { required: COUNCIL_MESSAGES.nameRequired, validate: value => !!value.trim() || COUNCIL_MESSAGES.nameRequired })} aria-invalid={!!errors.name} />
+                {errors.name && <p role="alert" className="text-sm text-rose-700">{errors.name.message}</p>}
+              </div>
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="council-code">Mã hội đồng</Label>
+                <Input id="council-code" placeholder="Tự tạo nếu để trống" {...register("code")} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="council-start">Ngày bắt đầu *</Label>
+                <Input id="council-start" type="date" min={scoringPhase?.startDate ? toInputDate(scoringPhase.startDate) : undefined}
+                  max={scoringPhase?.endDate ? toInputDate(scoringPhase.endDate) : undefined}
+                  {...register("startDate", { required: COUNCIL_MESSAGES.startRequired })} aria-invalid={!!errors.startDate} />
+                {errors.startDate && <p role="alert" className="text-sm text-rose-700">{errors.startDate.message}</p>}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="council-end">Ngày kết thúc *</Label>
+                <Input id="council-end" type="date" min={formStartDate || (scoringPhase?.startDate ? toInputDate(scoringPhase.startDate) : undefined)}
+                  max={scoringPhase?.endDate ? toInputDate(scoringPhase.endDate) : undefined}
+                  {...register("endDate", { required: COUNCIL_MESSAGES.endRequired })} aria-invalid={!!errors.endDate} />
+                {errors.endDate && <p role="alert" className="text-sm text-rose-700">{errors.endDate.message}</p>}
+              </div>
+            </div>
+            {isLoadingRoundDetail ? <p role="status" className="text-sm text-slate-600">Đang tải lịch chấm…</p>
+              : scoringPhase ? <p className="text-sm text-slate-600">Lịch chấm: {formatDisplayDate(scoringPhase.startDate)} – {formatDisplayDate(scoringPhase.endDate)}</p>
+              : selectedRoundId && <p role="alert" className="text-sm text-amber-800">Đợt này chưa có lịch chấm cấp {level === "KHOA" ? "Khoa" : "Trường"}. Hãy cấu hình lịch hoặc chọn đợt khác.</p>}
+          </section>
+          <section aria-labelledby="council-members" className="space-y-5 border-t border-slate-200 pt-6">
+            <h2 id="council-members" className="text-base font-semibold text-slate-900">Thành viên</h2>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div className="space-y-2"><Label htmlFor="council-chair">Chủ tịch *</Label>
+                <SearchableSelect id="council-chair" value={chairUserId} onChange={setChairUserId} options={optionsFor(chairUserId)}
+                  placeholder="Chọn chủ tịch" isLoading={isLoadingUsers} disabled={membersDisabled} /></div>
+              <div className="space-y-2"><Label htmlFor="council-secretary">Thư ký *</Label>
+                <SearchableSelect id="council-secretary" value={secretaryUserId} onChange={setSecretaryUserId} options={optionsFor(secretaryUserId)}
+                  placeholder="Chọn thư ký" isLoading={isLoadingUsers} disabled={membersDisabled} /></div>
+            </div>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-medium text-slate-900">Ủy viên *</h3>
+                <Button type="button" variant="outline" size="sm" onClick={addMemberRow} disabled={membersDisabled}><Plus className="size-4" />Thêm ủy viên</Button></div>
+              {memberUserIds.map((userId, index) => <div key={index} className="flex min-w-0 items-center gap-2">
+                <div className="min-w-0 flex-1"><Label htmlFor={`council-member-${index}`} className="sr-only">Ủy viên {index + 1}</Label>
+                  <SearchableSelect id={`council-member-${index}`} value={userId} onChange={value => updateMemberUser(index, value)}
+                    options={optionsFor(userId)} placeholder="Chọn ủy viên" isLoading={isLoadingUsers} disabled={membersDisabled} /></div>
+                <Button type="button" variant="ghost" size="icon" aria-label={`Xóa ủy viên ${index + 1}`} className="shrink-0 text-rose-700 hover:bg-rose-50"
+                  onClick={() => removeMemberRow(index)} disabled={isPending || memberUserIds.length === 1}><Trash2 className="size-4" /></Button>
+              </div>)}
+            </div>
+          </section>
+        </fieldset>
+        <div className="flex justify-end gap-3 border-t border-slate-200 p-4 sm:px-6">
+          {level === "KHOA" && selectedRoundId && !operationWindow?.khoaScoringAllowed && <p role="status" className="mr-auto text-sm text-slate-600">Chưa trong giai đoạn chấm cấp Khoa của đợt.</p>}
+          <Button type="button" variant="outline" onClick={() => navigate(backPath)} disabled={isPending}>Hủy</Button>
+          <Button type="submit" className="bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={isPending || isLoadingRoundDetail || !scoringPhase || isLoadingUsers || level === "KHOA" && !operationWindow?.khoaScoringAllowed}>
+            {isPending && <Loader2 className="size-4 animate-spin" />}Tạo hội đồng
+          </Button>
         </div>
       </form>
     </div>

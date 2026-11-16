@@ -1,3 +1,4 @@
+import { useAuth } from "@/context/AuthContext";
 import { useEffect } from "react";
 import {
   useQuery,
@@ -106,61 +107,13 @@ export function useCouncils({
 }
 
 /** 3. My councils — GET /api/councils/my-councils */
-export function useMyCouncils({
-  page = 0,
-  size = 10,
-  enabled = true,
-}: { page?: number; size?: number; enabled?: boolean } = {}) {
-  const qc = useQueryClient();
-
-  const { data, isLoading, isFetching, isPlaceholderData, isError, error, refetch } = useQuery({
-    queryKey: councilKeys.myCouncils({ page, size }),
-    queryFn: async () => {
-      const res = await councilApi.getMyCouncils({ page, size });
-      return res.data.result;
-    },
-    enabled,
-    staleTime: 5 * 60 * 1000,
-    gcTime: 10 * 60 * 1000,
-    placeholderData: keepPreviousData,
-  });
-
-  useEffect(() => {
-    if (data && data.hasNext) {
-      qc.prefetchQuery({
-        queryKey: councilKeys.myCouncils({ page: page + 1, size }),
-        queryFn: async () => {
-          const res = await councilApi.getMyCouncils({ page: page + 1, size });
-          return res.data.result;
-        },
-        staleTime: 5 * 60 * 1000,
-      });
-    }
-    if (page > 0) {
-      qc.prefetchQuery({
-        queryKey: councilKeys.myCouncils({ page: page - 1, size }),
-        queryFn: async () => {
-          const res = await councilApi.getMyCouncils({ page: page - 1, size });
-          return res.data.result;
-        },
-        staleTime: 5 * 60 * 1000,
-      });
-    }
-  }, [data, page, size, qc]);
-
-  return {
-    councils: data?.content ?? [],
-    totalElements: data?.totalElements ?? 0,
-    totalPages: data?.totalPages ?? 0,
-    hasNext: data?.hasNext ?? false,
-    hasPrevious: data?.hasPrevious ?? false,
-    isLoading,
-    isFetching,
-    isPlaceholderData,
-    isError,
-    error,
-    refetch,
-  };
+export function useMyCouncils({page=0,size=10,enabled=true,roundId,level}: {page?:number;size?:number;enabled?:boolean;roundId?:string;level?:string} = {}) {
+  const {user}=useAuth();
+  const query=useQuery({queryKey:councilKeys.myCouncils({userId:user?.id,page,size,roundId,level}),
+    queryFn:async () => (await councilApi.getMyCouncils({page,size,roundId,level})).data.result,
+    enabled:enabled && !!user,staleTime:30000});
+  return {councils:query.data?.content ?? [],totalElements:query.data?.totalElements ?? 0,totalPages:query.data?.totalPages ?? 0,
+    hasNext:query.data?.hasNext ?? false,hasPrevious:query.data?.hasPrevious ?? false,...query};
 }
 
 /** Single council detail — GET /api/councils/{id} */
@@ -232,8 +185,7 @@ export function useAssignInnovations(councilId: string) {
     mutationFn: (innovationIds: string[]) =>
       councilApi.assignInnovations(councilId, { innovationIds }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: councilKeys.detail(councilId) });
-      qc.invalidateQueries({ queryKey: councilKeys.innovations(councilId) });
+      qc.invalidateQueries();
     },
   });
 }
@@ -257,7 +209,7 @@ export function useCompleteCouncil(councilId: string) {
   return useMutation({
     mutationFn: () => councilApi.completeCouncil(councilId),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: councilKeys.all });
+      qc.invalidateQueries();
     },
   });
 }

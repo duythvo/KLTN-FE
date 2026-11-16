@@ -1,48 +1,49 @@
-import { useState, useEffect } from "react";
-import { NavLink, useLocation } from "react-router-dom";
-import {
-  LayoutDashboard,
-  Vote,
-  Medal,
-  Lightbulb,
-  PlusCircle,
-  ClipboardCheck,
-  Award,
-  FileSpreadsheet,
-  FileText,
-  UserCheck,
-  ShieldCheck,
-  Gavel,
-  ListOrdered,
-  BarChart3,
-  Files,
-  CalendarRange,
-  Landmark,
-  Users,
-  Building2,
-  Database,
-  UserCircle,
-  KeyRound,
-  ChevronDown,
-  HelpCircle,
-  X,
-  Layers,
-} from "lucide-react";
-import { cn } from "@/lib/utils";
+import { useMyCouncils } from "@/features/councils/hooks/useCouncils";
 import iuhLogo from "@/assets/1. Logo chính thức/Logo chính thức.png";
 import iuhLogoMini from "@/assets/2. Logo rút gọn/Logo rút gọn.png";
 import { useAuth } from "@/context/AuthContext";
 import {
-  canCreateInnovation,
-  canScore,
-  isAdmin,
-  isDeptAdmin,
-  isDeptHead,
-  isUniversityAdmin,
-  isCouncilMember,
-  isStaff,
-  getRoleLabel,
+canCreateInnovation,
+canScore,
+getRoleLabel,
+isAdmin,
+isCouncilMember,
+isDeptAdmin,
+isDeptHead,
+isStaff,
+isUniversityAdmin,
 } from "@/lib/roleUtils";
+import { cn } from "@/lib/utils";
+import {
+Award,
+BarChart3,
+Building2,
+CalendarRange,
+ChevronDown,
+ClipboardCheck,
+Database,
+Files,
+FileSpreadsheet,
+FileText,
+Gavel,
+HelpCircle,
+KeyRound,
+Landmark,
+Layers,
+LayoutDashboard,
+Lightbulb,
+ListOrdered,
+Medal,
+PlusCircle,
+ShieldCheck,
+UserCheck,
+UserCircle,
+Users,
+Vote,
+X,
+} from "lucide-react";
+import { useEffect,useState } from "react";
+import { NavLink,useLocation } from "react-router-dom";
 
 export type NavModule = "INNOVATION" | "EVALUATION";
 
@@ -393,7 +394,8 @@ export function Sidebar({
   const isUniversityAdminUser = isUniversityAdmin(user) || isSuperUser;
   const isEvaluationCouncilUser = canScore(user) || isCouncilMember(user) || isSuperUser;
   // Bất kỳ người dùng hệ thống nào cũng có thể được phân công làm thành viên hội đồng sáng kiến
-  const isInnovationCouncilUser = Boolean(user);
+  const membership = useMyCouncils({ size: 1, enabled: !!user });
+  const isInnovationCouncilUser = membership.totalElements > 0;
   const isStaffUser = canCreateInnovation(user) || isStaff(user) || isSuperUser;
   const isSystemAdminUser = isAdmin(user) || isSuperUser;
   const isFacultySecretaryUser = isFacultyAdminUser || user?.roles?.some(r => r.name === "THU_KY" || r.name === "QUAN_TRI_VIEN_KHOA");
@@ -553,7 +555,7 @@ export function Sidebar({
           label: "Danh sách sáng kiến",
           to: "/faculty/innovations",
           icon: FileSpreadsheet,
-          show: isFacultyAdminUser,
+          show: isFacultyAdminUser && !isSuperUser,
           isMatch: (p: string) => p === "/faculty/innovations",
         },
         {
@@ -622,6 +624,10 @@ export function Sidebar({
               icon: PlusCircle,
               isMatch: (p: string, s: string) =>
                 p === "/innovation-rounds/create" || (p === "/innovation-rounds" && s.includes("tab=create")),
+            },
+            {
+              label: "Thư viện bộ điểm", to: "/innovation-rounds/scoring-rules", icon: FileText,
+              isMatch: (p: string) => p === "/innovation-rounds/scoring-rules",
             },
             {
               label: "Cấu hình biểu mẫu",
@@ -1024,7 +1030,7 @@ export function Sidebar({
                   <HelpCircle className="h-[18px] w-[18px] shrink-0" />
                   <span>Hướng dẫn sử dụng</span>
                 </button>
-                <p className="mt-1 text-center text-[10px] text-slate-300">
+                <p className="mt-1 text-center text-xs text-slate-300">
                   © {new Date().getFullYear()} ĐH Công nghiệp TP.HCM
                 </p>
               </div>

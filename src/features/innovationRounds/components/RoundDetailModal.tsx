@@ -1,29 +1,29 @@
-import { useMemo } from "react";
-import { format, isAfter, isWithinInterval } from "date-fns";
-import {
-  Calendar,
-  Layers,
-  FileSpreadsheet,
-  Edit,
-  Clock,
-  AlertCircle,
-  Loader2,
-} from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+Dialog,
+DialogContent,
+DialogHeader,
+DialogTitle,
+} from "@/components/ui/dialog";
+import type {
+InnovationRoundResponse,
+InnovationRoundStatus,
+PhaseType,
+} from "@/services/innovationRound.types";
+import { format,isAfter,isWithinInterval } from "date-fns";
+import {
+AlertCircle,
+Calendar,
+Clock,
+Edit,
+FileSpreadsheet,
+Layers,
+Loader2,
+} from "lucide-react";
+import { useMemo } from "react";
 import { useInnovationRoundDetail } from "../hooks/useInnovationRounds";
 import { ScoringCriteriaEvaluationList } from "./ScoringCriteriaEvaluationList";
-import type {
-  InnovationRoundResponse,
-  InnovationRoundStatus,
-  PhaseType,
-} from "@/services/innovationRound.types";
 
 interface RoundDetailModalProps {
   roundId: string | null;
@@ -38,27 +38,19 @@ const STATUS_CONFIG: Record<
   { label: string; className: string }
 > = {
   DRAFT: {
-    label: "Bản nháp",
+    label: "Nháp",
     className: "border-amber-200 text-amber-800 bg-amber-50",
   },
   ACTIVE: {
     label: "Đang hoạt động",
     className: "border-emerald-200 text-emerald-800 bg-emerald-50",
   },
-  OPEN: {
-    label: "Đang mở nhận hồ sơ",
-    className: "border-blue-200 text-blue-800 bg-blue-50",
-  },
-  INACTIVE: {
-    label: "Tạm dừng",
-    className: "border-gray-200 text-gray-700 bg-gray-50",
-  },
-  COMPLETED: {
-    label: "Đã hoàn thành",
+  COMPLETE: {
+    label: "Hoàn thành",
     className: "border-indigo-200 text-indigo-800 bg-indigo-50",
   },
-  CANCELLED: {
-    label: "Đã hủy",
+  DISABLED: {
+    label: "Đã huỷ",
     className: "border-red-200 text-red-800 bg-red-50",
   },
 };
@@ -107,7 +99,7 @@ export function RoundDetailModal({
   };
 
   const getPhaseStatus = (startDate?: string, endDate?: string) => {
-    if (!startDate || !endDate) return { status: "UPCOMING" as const, label: "Sắp tới", color: "text-gray-500 bg-gray-100" };
+    if (!startDate || !endDate) return { status: "UPCOMING" as const, label: "Sắp tới", color: "text-slate-500 bg-slate-100" };
     const now = new Date();
     const s = new Date(startDate);
     const e = new Date(endDate);
@@ -136,18 +128,18 @@ export function RoundDetailModal({
     if (n.includes("công bố") || n.includes("hội đồng") || n.includes("kết quả")) {
       return PHASE_TYPE_LABELS.ANNOUNCEMENT;
     }
-    return { label: "Giai đoạn", color: "bg-gray-50 text-gray-700 border-gray-200" };
+    return { label: "Giai đoạn", color: "bg-slate-50 text-slate-700 border-slate-200" };
   };
 
   const statusCfg = round
-    ? STATUS_CONFIG[round.innovationRoundStatus] || STATUS_CONFIG.INACTIVE
-    : STATUS_CONFIG.INACTIVE;
+    ? STATUS_CONFIG[round.innovationRoundStatus] || { label: "Không xác định", className: "border-slate-200 text-slate-700 bg-slate-50" }
+    : { label: "Chưa chọn đợt", className: "border-slate-200 text-slate-700 bg-slate-50" };
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto p-0 gap-0 rounded-2xl border-gray-200/90 shadow-2xl">
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto p-0 gap-0 rounded-2xl border-slate-200/90 shadow-2xl">
         {/* Header Banner */}
-        <div className="sticky top-0 z-20 bg-white border-b border-gray-200/90 px-6 py-4 flex items-center justify-between">
+        <div className="sticky top-0 z-20 bg-white border-b border-slate-200/90 px-6 py-4 flex items-center justify-between">
           <DialogHeader className="space-y-1 text-left">
             <div className="flex items-center gap-2">
               <Badge variant="outline" className={`text-xs font-semibold px-2 py-0.5 ${statusCfg.className}`}>
@@ -159,48 +151,48 @@ export function RoundDetailModal({
                 </Badge>
               )}
             </div>
-            <DialogTitle className="text-lg sm:text-xl font-bold text-gray-900 tracking-tight">
+            <DialogTitle className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
               {isLoading ? "Đang tải thông tin đợt sáng kiến..." : round?.name || "Chi tiết đợt sáng kiến"}
             </DialogTitle>
           </DialogHeader>
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 space-y-6 bg-gray-50/50">
+        <div className="p-6 space-y-6 bg-slate-50/50">
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-16">
               <Loader2 className="h-8 w-8 animate-spin text-[#21409A]" />
-              <p className="mt-3 text-xs text-gray-500 font-medium">Đang tải đầy đủ thông tin đợt sáng kiến...</p>
+              <p className="mt-3 text-xs text-slate-500 font-medium">Đang tải đầy đủ thông tin đợt sáng kiến...</p>
             </div>
           ) : !round ? (
             <div className="text-center py-12">
               <AlertCircle className="h-10 w-10 text-amber-500 mx-auto mb-2" />
-              <p className="text-sm font-semibold text-gray-800">Không tìm thấy thông tin đợt sáng kiến</p>
+              <p className="text-sm font-semibold text-slate-800">Không tìm thấy thông tin đợt sáng kiến</p>
             </div>
           ) : (
             <>
               {/* 1. THÔNG TIN CHUNG & THỜI GIAN */}
-              <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-2xs space-y-3">
-                <div className="flex items-center gap-2 border-b border-gray-100 pb-2">
+              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3">
+                <div className="flex items-center gap-2 border-b border-slate-100 pb-2">
                   <Calendar className="h-4 w-4 text-[#21409A]" />
-                  <h3 className="text-sm font-bold text-gray-900">Thời gian & Mô tả đợt</h3>
+                  <h3 className="text-sm font-bold text-slate-900">Thời gian & Mô tả đợt</h3>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                  <div className="rounded-lg bg-gray-50 p-2.5 border border-gray-100">
-                    <span className="text-gray-500 block font-medium">Ngày bắt đầu</span>
-                    <span className="font-semibold text-gray-900 mt-0.5 block">
+                  <div className="rounded-lg bg-slate-50 p-2.5 border border-slate-100">
+                    <span className="text-slate-500 block font-medium">Ngày bắt đầu</span>
+                    <span className="font-semibold text-slate-900 mt-0.5 block">
                       {formatDate(round.startDate)}
                     </span>
                   </div>
-                  <div className="rounded-lg bg-gray-50 p-2.5 border border-gray-100">
-                    <span className="text-gray-500 block font-medium">Ngày kết thúc</span>
-                    <span className="font-semibold text-gray-900 mt-0.5 block">
+                  <div className="rounded-lg bg-slate-50 p-2.5 border border-slate-100">
+                    <span className="text-slate-500 block font-medium">Ngày kết thúc</span>
+                    <span className="font-semibold text-slate-900 mt-0.5 block">
                       {formatDate(round.endDate)}
                     </span>
                   </div>
-                  <div className="rounded-lg bg-gray-50 p-2.5 border border-gray-100">
-                    <span className="text-gray-500 block font-medium">Quy mô thiết lập</span>
+                  <div className="rounded-lg bg-slate-50 p-2.5 border border-slate-100">
+                    <span className="text-slate-500 block font-medium">Quy mô thiết lập</span>
                     <span className="font-semibold text-[#21409A] mt-0.5 block">
                       {phases.length} giai đoạn • {scoringCriteria.length} nhóm tiêu chí
                     </span>
@@ -208,26 +200,26 @@ export function RoundDetailModal({
                 </div>
 
                 {round.description && (
-                  <div className="mt-2 text-xs text-gray-600 bg-blue-50/40 rounded-lg p-3 border border-blue-100/60 leading-relaxed">
-                    <span className="font-semibold text-gray-700 block mb-0.5">Mục đích / Mô tả đợt:</span>
+                  <div className="mt-2 text-xs text-slate-600 bg-blue-50/40 rounded-lg p-3 border border-blue-100/60 leading-relaxed">
+                    <span className="font-semibold text-slate-700 block mb-0.5">Mục đích / Mô tả đợt:</span>
                     {round.description}
                   </div>
                 )}
               </div>
 
               {/* 2. DÒNG THỜI GIAN CÁC GIAI ĐOẠN */}
-              <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-2xs space-y-3">
-                <div className="flex items-center justify-between border-b border-gray-100 pb-2">
+              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                   <div className="flex items-center gap-2">
                     <Layers className="h-4 w-4 text-[#21409A]" />
-                    <h3 className="text-sm font-bold text-gray-900">
+                    <h3 className="text-sm font-bold text-slate-900">
                       Các giai đoạn thực hiện ({phases.length} giai đoạn)
                     </h3>
                   </div>
                 </div>
 
                 {phases.length === 0 ? (
-                  <p className="text-xs text-gray-500 py-3 text-center italic">
+                  <p className="text-xs text-slate-500 py-3 text-center italic">
                     Chưa có giai đoạn nào được cấu hình cho đợt này.
                   </p>
                 ) : (
@@ -239,36 +231,36 @@ export function RoundDetailModal({
                       return (
                         <div
                           key={phase.id || idx}
-                          className="rounded-lg border border-gray-200/90 bg-white p-3 hover:border-blue-200 transition-colors"
+                          className="rounded-lg border border-slate-200/90 bg-white p-3 hover:border-blue-200 transition-colors"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
                               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-100 text-[#21409A] text-[11px] font-bold">
                                 {idx + 1}
                               </span>
-                              <span className="font-bold text-xs text-gray-900">
+                              <span className="font-bold text-xs text-slate-900">
                                 {phase.name}
                               </span>
-                              <Badge variant="outline" className={`text-[10px] py-0 px-1.5 font-medium ${typeCfg.color}`}>
+                              <Badge variant="outline" className={`text-xs py-0 px-1.5 font-medium ${typeCfg.color}`}>
                                 {typeCfg.label}
                               </Badge>
                             </div>
 
                             <div className="flex items-center gap-2">
-                              <Badge variant="outline" className={`text-[10px] py-0 px-1.5 font-semibold ${phaseSt.color}`}>
+                              <Badge variant="outline" className={`text-xs py-0 px-1.5 font-semibold ${phaseSt.color}`}>
                                 {phaseSt.label}
                               </Badge>
                               {phase.reviewCouncilLevel && (
-                                <Badge variant="outline" className="text-[10px] py-0 px-1.5 bg-gray-50 text-gray-600 border-gray-200">
+                                <Badge variant="outline" className="text-xs py-0 px-1.5 bg-slate-50 text-slate-600 border-slate-200">
                                   Hội đồng: {phase.reviewCouncilLevel}
                                 </Badge>
                               )}
                             </div>
                           </div>
 
-                          <div className="mt-2 flex flex-wrap items-center gap-4 text-[11px] text-gray-600">
+                          <div className="mt-2 flex flex-wrap items-center gap-4 text-[11px] text-slate-600">
                             <div className="flex items-center gap-1 font-medium">
-                              <Clock className="h-3.5 w-3.5 text-gray-400" />
+                              <Clock className="h-3.5 w-3.5 text-slate-400" />
                               <span>{formatDate(phase.startDate)} — {formatDate(phase.endDate)}</span>
                             </div>
 
@@ -286,7 +278,7 @@ export function RoundDetailModal({
                           </div>
 
                           {phase.description && (
-                            <p className="mt-1.5 text-[11px] text-gray-500 italic bg-gray-50 p-2 rounded">
+                            <p className="mt-1.5 text-[11px] text-slate-500 italic bg-slate-50 p-2 rounded">
                               {phase.description}
                             </p>
                           )}
@@ -307,12 +299,12 @@ export function RoundDetailModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="sticky bottom-0 z-20 bg-white border-t border-gray-200 px-6 py-3 flex items-center justify-between">
+        <div className="sticky bottom-0 z-20 bg-white border-t border-slate-200 px-6 py-3 flex items-center justify-between">
           <Button
             variant="outline"
             size="sm"
             onClick={onClose}
-            className="text-xs text-gray-700"
+            className="text-xs text-slate-700"
           >
             Đóng
           </Button>

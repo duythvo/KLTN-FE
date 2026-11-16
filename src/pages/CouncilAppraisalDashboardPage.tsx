@@ -1,53 +1,53 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import {
-  Gavel,
-  AlertTriangle,
-  CheckCircle2,
-  XCircle,
-  FileText,
-  FileCheck,
-  Building2,
-  Users,
-  Award,
-  RefreshCw,
-  ExternalLink,
-  Eye,
-  Vote,
-  Save,
-  ArrowRight,
-} from "lucide-react";
-import { evaluationApi } from "@/features/evaluation/api";
-import type {
-  PeriodResponseDto,
-  CouncilAppraisalSummaryDto,
-  DepartmentAppraisalItemDto,
-  PaperBallotResultDto,
-} from "@/services/evaluation.types";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { Card,CardContent,CardDescription,CardHeader,CardTitle } from "@/components/ui/card";
+import {
+Dialog,
+DialogContent,
+DialogDescription,
+DialogFooter,
+DialogHeader,
+DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from "@/components/ui/select";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+Table,
+TableBody,
+TableCell,
+TableHead,
+TableHeader,
+TableRow,
 } from "@/components/ui/table";
+import { Tabs,TabsContent,TabsList,TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { evaluationApi } from "@/features/evaluation/api";
+import type {
+CouncilAppraisalSummaryDto,
+DepartmentAppraisalItemDto,
+PaperBallotResultDto,
+PeriodResponseDto,
+} from "@/services/evaluation.types";
+import {
+AlertTriangle,
+ArrowRight,
+Award,
+Building2,
+CheckCircle2,
+ExternalLink,
+Eye,
+FileCheck,
+FileText,
+RefreshCw,
+Save,
+Users,
+Vote,
+XCircle
+} from "lucide-react";
+import { useEffect,useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 export default function CouncilAppraisalDashboardPage() {
@@ -265,20 +265,7 @@ export default function CouncilAppraisalDashboardPage() {
   return (
     <div className="space-y-6 pb-12">
       {/* Top Banner / Navigation */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <Gavel className="h-7 w-7 text-[#21409A]" />
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Thẩm định Hồ sơ Thi đua Cấp Toàn trường
-            </h1>
-          </div>
-          <p className="text-sm text-slate-500 mt-1">
-            Thường trực Hội đồng TĐ-KT Thẩm định cuốn chiếu hồ sơ đơn vị, kiểm soát trần 15% & trần 20% CSTĐCS toàn trường
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
+      <PageHeader title={"Thẩm định hồ sơ thi đua"} breadcrumbs={[{ label: "Thẩm định hồ sơ thi đua" }]} actions={<><div className="flex items-center gap-3">
           <Select value={selectedPeriodId} onValueChange={setSelectedPeriodId}>
             <SelectTrigger className="w-[260px] bg-white">
               <SelectValue placeholder="Chọn đợt thi đua..." />
@@ -309,8 +296,7 @@ export default function CouncilAppraisalDashboardPage() {
             <span>Ban hành Quyết định</span>
             <ArrowRight className="h-4 w-4" />
           </Button>
-        </div>
-      </div>
+        </div></>} />
 
       {/* Metric Cards Banner */}
       {summary && (
@@ -442,7 +428,7 @@ export default function CouncilAppraisalDashboardPage() {
             </CardHeader>
             <CardContent className="p-0 overflow-x-auto">
               <Table>
-                <TableHeader className="bg-slate-50 text-slate-700 text-xs uppercase">
+                <TableHeader className="bg-slate-50 text-slate-700 text-sm">
                   <TableRow>
                     <TableHead className="w-[180px]">Đơn vị</TableHead>
                     <TableHead className="w-[140px]">Tờ trình / Biên bản</TableHead>
@@ -450,7 +436,7 @@ export default function CouncilAppraisalDashboardPage() {
                     <TableHead className="text-center w-[140px]">CSTĐCS (ĐX / Chỉ tiêu)</TableHead>
                     <TableHead className="text-center w-[100px]">Tỷ lệ CSTĐCS</TableHead>
                     <TableHead className="text-center w-[160px]">Cảnh báo / Giải trình</TableHead>
-                    <TableHead className="text-center w-[140px]">Trạng thái HĐ</TableHead>
+                    <TableHead className="text-left w-[140px]">Trạng thái HĐ</TableHead>
                     <TableHead className="text-right w-[200px]">Thao tác Thẩm định</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -487,7 +473,7 @@ export default function CouncilAppraisalDashboardPage() {
                           </TableCell>
 
                           {/* Proposal & Minutes */}
-                          <TableCell className="text-xs space-y-1">
+                          <TableCell className="text-sm space-y-1">
                             <div>
                               <span className="text-slate-500">Số TT: </span>
                               <span className="font-medium text-slate-700">{dept.proposalNumber || "---"}</span>
@@ -563,14 +549,14 @@ export default function CouncilAppraisalDashboardPage() {
                           <TableCell className="text-center">
                             {isExceeded ? (
                               <div className="flex flex-col items-center gap-1">
-                                <Badge className="animate-pulse bg-red-600 hover:bg-red-700 text-white font-bold text-[10px] tracking-wide uppercase px-2 py-0.5 shadow-xs">
+                                <Badge className="animate-pulse bg-red-600 hover:bg-red-700 text-white font-bold text-xs tracking-wide uppercase px-2 py-0.5 shadow-xs">
                                   CẢNH BÁO VƯỢT TRẦN
                                 </Badge>
                                 <span className="text-[11px] text-red-700 font-semibold">
                                   Vượt {dept.cstdcsNominatedCount - dept.cstdcsQuota} người
                                 </span>
                                 {hasException && (
-                                  <span className="text-[10px] text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded-sm">
+                                  <span className="text-xs text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded-sm">
                                     Có đơn giải trình
                                   </span>
                                 )}
@@ -583,7 +569,7 @@ export default function CouncilAppraisalDashboardPage() {
                           </TableCell>
 
                           {/* Status */}
-                          <TableCell className="text-center">
+                          <TableCell className="text-left">
                             {reviewStatus === "APPROVED" || dept.status === "COUNCIL_APPROVED" ? (
                               <Badge className="bg-emerald-600 text-white text-xs">Đã duyệt thông qua</Badge>
                             ) : reviewStatus === "EXCEPTION_ACCEPTED" ? (
@@ -678,12 +664,10 @@ export default function CouncilAppraisalDashboardPage() {
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                   <CardTitle className="text-base font-semibold text-slate-800 flex items-center gap-2">
-                    <Vote className="h-5 w-5 text-[#21409A]" />
+                    
                     <span>Nhập Kết quả Bỏ phiếu Giấy Hội đồng Toàn trường</span>
                   </CardTitle>
-                  <CardDescription className="text-xs text-slate-500 mt-1">
-                    Nhập số phiếu tán thành cho từng ứng viên đề xuất danh hiệu CSTĐCS và upload biên bản kiểm phiếu scan
-                  </CardDescription>
+                  
                 </div>
                 <Button
                   onClick={handleSaveBallots}
@@ -712,7 +696,7 @@ export default function CouncilAppraisalDashboardPage() {
 
             <CardContent className="p-0 overflow-x-auto">
               <Table>
-                <TableHeader className="bg-slate-50 text-slate-700 text-xs uppercase">
+                <TableHeader className="bg-slate-50 text-slate-700 text-sm">
                   <TableRow>
                     <TableHead className="w-[50px] text-center">STT</TableHead>
                     <TableHead className="w-[180px]">Họ và Tên</TableHead>
@@ -739,16 +723,16 @@ export default function CouncilAppraisalDashboardPage() {
 
                       return (
                         <TableRow key={idx} className="hover:bg-slate-50">
-                          <TableCell className="text-center font-medium text-slate-500 text-xs">
+                          <TableCell className="text-center font-medium text-slate-500 text-sm">
                             {idx + 1}
                           </TableCell>
-                          <TableCell className="font-semibold text-slate-900 text-xs">
+                          <TableCell className="font-semibold text-slate-900 text-sm">
                             {ballot.nomineeName}
                           </TableCell>
-                          <TableCell className="text-slate-600 text-xs">
+                          <TableCell className="text-slate-600 text-sm">
                             {ballot.departmentName || "---"}
                           </TableCell>
-                          <TableCell className="text-xs font-medium text-slate-700">
+                          <TableCell className="text-sm font-medium text-slate-700">
                             <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 text-[11px]">
                               {ballot.awardTitle}
                             </Badge>
@@ -782,12 +766,12 @@ export default function CouncilAppraisalDashboardPage() {
                           </TableCell>
 
                           {/* Disagree votes (auto) */}
-                          <TableCell className="text-center text-xs font-medium text-slate-500">
+                          <TableCell className="text-center text-sm font-medium text-slate-500">
                             {ballot.disagreeVotes}
                           </TableCell>
 
                           {/* Ratio */}
-                          <TableCell className="text-center text-xs font-bold text-slate-800">
+                          <TableCell className="text-center text-sm font-bold text-slate-800">
                             {ratio.toFixed(1)}%
                           </TableCell>
 
@@ -917,7 +901,7 @@ export default function CouncilAppraisalDashboardPage() {
                 </h4>
                 <div className="border rounded-md overflow-hidden">
                   <Table>
-                    <TableHeader className="bg-slate-50 text-[11px] uppercase">
+                    <TableHeader className="bg-slate-50 text-sm">
                       <TableRow>
                         <TableHead className="w-[50px] text-center">STT</TableHead>
                         <TableHead>Họ và Tên</TableHead>
@@ -930,7 +914,7 @@ export default function CouncilAppraisalDashboardPage() {
                     <TableBody>
                       {inspectDept.nominations.length === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={6} className="text-center py-4 text-xs text-slate-400">
+                          <TableCell colSpan={6} className="text-center py-4 text-sm text-slate-400">
                             Không có ứng viên nào.
                           </TableCell>
                         </TableRow>

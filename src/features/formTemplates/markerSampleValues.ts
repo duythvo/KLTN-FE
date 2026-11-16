@@ -16,6 +16,7 @@ export function sampleValue(field: FieldSchema, image?: string, today = new Date
     case "checkbox": return field.options?.length ? [field.options[0]] : true;
     case "signature": case "image": return image ?? "";
     case "file": return "";
+    case "repeat": return (field.repeatable === false ? [1] : [1, 2]).map(() => sampleValues(field.columns ?? [], {}, image, today));
     case "table": return [1, 2].map((i) => Object.fromEntries((field.columns ?? []).map((c) => [c.name, c.type === "number" || /^stt$/.test(c.name) ? String(i) : sampleValue(c, image, today)])));
     case "textarea": return `Nội dung mẫu cho mục "${field.label}".`;
     default:
@@ -34,6 +35,11 @@ export function sampleValues(fields: FieldSchema[], current: MarkerFormValues = 
   const out: MarkerFormValues = { ...current };
   for (const field of fields) {
     const existing = current[field.name];
+    if (field.type === "repeat" && Array.isArray(existing) && existing.length) {
+      out[field.name] = existing.map(item => sampleValues(field.columns ?? [],
+        item && typeof item === "object" && !Array.isArray(item) ? item as MarkerFormValues : {}, image, today));
+      continue;
+    }
     if (existing != null && existing !== "" && !(Array.isArray(existing) && existing.length === 0)) continue;
     const value = sampleValue(field, image, today);
     out[field.name] = valueIssues([field], { [field.name]: value }).length ? (field.type === "table" ? [] : "") : value;

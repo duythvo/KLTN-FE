@@ -1,31 +1,32 @@
-import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Navigate } from "react-router-dom";
-import { Download, RefreshCw, Trash2 } from "lucide-react";
-import { toast } from "sonner";
-import { useAuth } from "@/context/AuthContext";
-import { isAdmin } from "@/lib/roleUtils";
+import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
+import {
+Dialog,
+DialogContent,
+DialogDescription,
+DialogFooter,
+DialogHeader,
+DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+Table,
+TableBody,
+TableCell,
+TableHead,
+TableHeader,
+TableRow,
 } from "@/components/ui/table";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { systemAdminApi, adminError } from "@/features/systemAdmin/api";
-import type { BackupType, SystemBackup } from "@/services/systemAdmin.types";
+import { useAuth } from "@/context/AuthContext";
+import { adminError,systemAdminApi } from "@/features/systemAdmin/api";
+import { isAdmin } from "@/lib/roleUtils";
+import type { BackupType,SystemBackup } from "@/services/systemAdmin.types";
+import { useMutation,useQuery,useQueryClient } from "@tanstack/react-query";
+import { Download,RefreshCw,Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Navigate } from "react-router-dom";
+import { toast } from "sonner";
 
 const types: Record<BackupType, string> = {
   DATABASE: "Cơ sở dữ liệu",
@@ -124,15 +125,10 @@ function BackupWorkspace() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 pb-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-slate-900">
-          Sao lưu và nhật ký hệ thống
-        </h1>
-        <Button variant="outline" onClick={refresh}>
+      <PageHeader title={"Sao lưu và nhật ký hệ thống"} breadcrumbs={[{ label: "Sao lưu và nhật ký hệ thống" }]} actions={<><Button variant="outline" onClick={refresh}>
           <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
           Làm mới
-        </Button>
-      </div>
+        </Button></>} />
       <nav className="flex gap-2 border-b pb-3" aria-label="Quản trị hệ thống">
         <Button
           variant={tab === "backups" ? "default" : "outline"}

@@ -1,8 +1,8 @@
+import { useAuth } from "@/context/AuthContext";
+import { LoginForm } from "@/features/auth/components/LoginForm";
+import { returnPath } from "@/lib/sessionGuard";
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { returnPath } from "@/lib/sessionGuard";
-import { LoginForm } from "@/features/auth/components/LoginForm";
-import { useAuth } from "@/context/AuthContext";
 // Real IUH official logos
 import iuhLogoFull from "@/assets/1. Logo chính thức/Logo chính thức.png";
 import iuhLogoMark from "@/assets/2. Logo rút gọn/Logo rút gọn.png";
@@ -68,16 +68,16 @@ function LoginPage() {
       <div className="flex flex-1 flex-col items-center justify-center bg-[#F4F6FB] px-4 py-8 sm:px-8">
 
         {/* Card */}
-        <div className="w-full max-w-md rounded-2xl bg-white shadow-lg ring-1 ring-gray-200">
+        <div className="w-full max-w-md rounded-2xl bg-white shadow-lg ring-1 ring-slate-200">
 
           {/* Card header — IUH official logo */}
-          <div className="flex flex-col items-center border-b border-gray-100 px-8 pt-8 pb-6">
+          <div className="flex flex-col items-center border-b border-slate-100 px-8 pt-8 pb-6">
             <img
               src={iuhLogoFull}
               alt="Industrial University of Ho Chi Minh City"
               className="h-16 w-auto object-contain"
             />
-            <p className="mt-3 text-center text-xs text-gray-400 leading-relaxed">
+            <p className="mt-3 text-center text-xs text-slate-400 leading-relaxed">
               Hệ thống Quản lý Sáng kiến
             </p>
           </div>
@@ -85,8 +85,8 @@ function LoginPage() {
           {/* Form body */}
           <div className="px-8 py-7">
             <div className="mb-6">
-              <h1 className="text-xl font-bold text-gray-900">Đăng nhập</h1>
-              <p className="mt-1 text-sm text-gray-500">
+              <h1 className="text-xl font-bold text-slate-900">Đăng nhập</h1>
+              <p className="mt-1 text-sm text-slate-500">
                 Nhập thông tin tài khoản để tiếp tục
               </p>
             </div>
@@ -94,8 +94,8 @@ function LoginPage() {
           </div>
 
           {/* Card footer */}
-          <div className="border-t border-gray-100 px-8 py-4 text-center">
-            <p className="text-[11px] text-gray-400">
+          <div className="border-t border-slate-100 px-8 py-4 text-center">
+            <p className="text-[11px] text-slate-400">
               © {new Date().getFullYear()} Đại học Công nghiệp TP.HCM
             </p>
           </div>

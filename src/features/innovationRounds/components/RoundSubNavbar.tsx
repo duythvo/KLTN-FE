@@ -1,11 +1,11 @@
-import React from "react";
-import {
-  LayoutDashboard,
-  CalendarRange,
-  PlusCircle,
-  FileSpreadsheet,
-} from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+CalendarRange,
+FileSpreadsheet,
+LayoutDashboard,
+PlusCircle,
+} from "lucide-react";
+import React from "react";
 
 export type RoundTabId = "overview" | "list" | "create" | "templates";
 
@@ -59,7 +59,7 @@ export function RoundSubNavbar({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-gray-200/90 bg-white/80 p-1.5 shadow-xs backdrop-blur-md",
+        "rounded-2xl border border-slate-200/90 bg-white/80 p-1.5 shadow-xs backdrop-blur-md",
         className
       )}
     >
@@ -81,13 +81,13 @@ export function RoundSubNavbar({
                 "group relative flex items-center justify-center gap-2.5 rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-200 sm:justify-start",
                 isActive
                   ? "bg-[#21409A] text-white shadow-md shadow-[#21409A]/20"
-                  : "text-gray-600 hover:bg-gray-100 hover:text-gray-900 active:scale-[0.98]"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 active:scale-[0.98]"
               )}
             >
               <Icon
                 className={cn(
                   "h-4 w-4 shrink-0 transition-transform duration-200 group-hover:scale-110",
-                  isActive ? "text-white" : "text-gray-400 group-hover:text-[#21409A]"
+                  isActive ? "text-white" : "text-slate-400 group-hover:text-[#21409A]"
                 )}
               />
               <span className="truncate">{tab.label}</span>

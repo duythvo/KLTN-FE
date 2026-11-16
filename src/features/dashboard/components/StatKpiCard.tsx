@@ -19,24 +19,46 @@ export interface StatKpiCardProps {
   compact?: boolean;
 }
 
-const THEME_ACCENTS: Record<string, { iconBg: string; iconColor: string }> = {
+const THEME_ACCENTS: Record<string, { surface: string; borderColor: string; iconBg: string; iconColor: string }> = {
   blue: {
-    iconBg: "bg-blue-50 border border-blue-100/80",
+    borderColor: "#21409A",
+    surface: "border-blue-200 border-l-[#21409A] bg-blue-50/70",
+    iconBg: "bg-white/90 border border-blue-200",
     iconColor: "text-[#21409A]",
   },
   emerald: {
-    iconBg: "bg-emerald-50 border border-emerald-100/80",
+    borderColor: "#27845e",
+    surface: "border-emerald-200 border-l-emerald-600 bg-emerald-50/70",
+    iconBg: "bg-white/90 border border-emerald-200",
     iconColor: "text-emerald-700",
   },
   amber: {
-    iconBg: "bg-amber-50 border border-amber-100/80",
-    iconColor: "text-amber-700",
+    borderColor: "#FDB924",
+    surface: "border-amber-200 border-l-[#FDB924] bg-amber-50/80",
+    iconBg: "bg-white/90 border border-amber-200",
+    iconColor: "text-amber-800",
+  },
+  cyan: {
+    borderColor: "#38a5cf",
+    surface: "border-sky-200 border-l-sky-500 bg-sky-50/80",
+    iconBg: "bg-white/90 border border-sky-200",
+    iconColor: "text-sky-800",
+  },
+  rose: {
+    borderColor: "#b64040",
+    surface: "border-rose-200 border-l-rose-600 bg-rose-50/70",
+    iconBg: "bg-white/90 border border-rose-200",
+    iconColor: "text-rose-800",
   },
   purple: {
+    borderColor: "#21409A",
+    surface: "border-slate-200 border-l-[#21409A] bg-slate-50",
     iconBg: "bg-slate-100 border border-slate-200/80",
     iconColor: "text-[#21409A]",
   },
   slate: {
+    borderColor: "#64748b",
+    surface: "border-slate-200 border-l-slate-500 bg-slate-50",
     iconBg: "bg-slate-100 border border-slate-200/80",
     iconColor: "text-slate-700",
   },
@@ -57,8 +79,10 @@ export function StatKpiCard({
 
   return (
     <Card
+      style={{ borderLeftColor: accent.borderColor }}
       className={cn(
-        "rounded-xl border border-slate-200/90 bg-white shadow-2xs transition-all duration-200 hover:border-slate-300 hover:shadow-xs",
+        "rounded-xl border border-l-4 shadow-2xs transition-shadow duration-200 hover:shadow-sm",
+        accent.surface,
         className
       )}
     >
@@ -80,13 +104,13 @@ export function StatKpiCard({
         </div>
 
         <div className="mt-2.5 flex items-baseline gap-1.5">
-          <span className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+          <span className={cn("text-2xl sm:text-3xl font-bold tracking-tight tabular-nums", accent.iconColor)}>
             {value}
           </span>
           {unit && <span className="text-xs text-slate-500 font-normal">{unit}</span>}
         </div>
 
-        <div className="mt-2 flex items-center justify-between gap-2 text-xs">
+        {(subtitle || trend) && <div className="mt-2 flex items-center justify-between gap-2 text-xs">
           {subtitle && (
             <span className="text-slate-500 truncate text-[13px]">{subtitle}</span>
           )}
@@ -107,7 +131,7 @@ export function StatKpiCard({
               {trend.value > 0 ? `+${trend.value}%` : `${trend.value}%`}
             </span>
           )}
-        </div>
+        </div>}
       </CardContent>
     </Card>
   );

@@ -1,33 +1,29 @@
-import { useState, useEffect } from "react";
-import {
-  Building2,
-  FileText,
-  Save,
-  Send,
-  CheckCircle2,
-  ShieldAlert,
-  Users,
-  Calculator,
-} from "lucide-react";
-import { evaluationApi } from "@/features/evaluation/api";
-import { departmentApi } from "@/features/departments/api";
-import { userApi } from "@/features/users/api";
-import type {
-  PeriodResponseDto,
-  UnitEvaluationResponseDto,
-  UnitEvaluationRequestDto,
-  UnitPrecheckSummaryDto,
-  AnnualEvaluationRating,
-} from "@/services/evaluation.types";
-import type { DepartmentResponse } from "@/services/department.types";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { Card,CardContent,CardDescription,CardHeader,CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from "@/components/ui/select";
+import { Tabs,TabsContent,TabsList,TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { departmentApi } from "@/features/departments/api";
+import { evaluationApi } from "@/features/evaluation/api";
+import { userApi } from "@/features/users/api";
+import type { DepartmentResponse } from "@/services/department.types";
+import type {
+AnnualEvaluationRating,
+PeriodResponseDto,
+UnitEvaluationRequestDto,
+UnitEvaluationResponseDto,
+UnitPrecheckSummaryDto,
+} from "@/services/evaluation.types";
+import {
+Save,
+Send,
+ShieldAlert
+} from "lucide-react";
+import { useEffect,useState } from "react";
 import { toast } from "sonner";
 
 export default function UnitQualityEvaluationPage() {
@@ -191,23 +187,9 @@ export default function UnitQualityEvaluationPage() {
   const isReadOnly = evaluation?.status === "SUBMITTED" || evaluation?.status === "APPROVED";
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto p-4 md:p-6">
+    <div className="mx-auto max-w-7xl space-y-6 pb-16">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <Building2 className="h-7 w-7 text-primary" />
-            <h1 className="text-2xl font-bold tracking-tight">
-              Đánh Giá Chất Lượng Tập Thể Đơn Vị (Mẫu 06, 07, 08)
-            </h1>
-          </div>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Quy trình đánh giá, phân loại tập thể đơn vị hàng năm theo Công văn 882/ĐHCN-TCHC
-          </p>
-        </div>
-
-        {/* Selectors */}
-        <div className="flex flex-wrap items-center gap-3">
+      <PageHeader title={"Đánh giá chất lượng đơn vị"} breadcrumbs={[{ label: "Đánh giá chất lượng đơn vị" }]} actions={<><div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             <Label className="text-sm font-medium">Đơn vị:</Label>
             <Select value={selectedDeptId} onValueChange={setSelectedDeptId}>
@@ -239,8 +221,7 @@ export default function UnitQualityEvaluationPage() {
               </SelectContent>
             </Select>
           </div>
-        </div>
-      </div>
+        </div></>} />
 
       {/* Disciplinary & Rating Cap Alert Banner ("Worst-case wins") */}
       {precheck?.isRatingCapped && (
@@ -294,7 +275,7 @@ export default function UnitQualityEvaluationPage() {
         <Card className="border-green-300 bg-green-50/50">
           <CardHeader className="pb-2">
             <CardTitle className="text-base text-green-900 flex items-center gap-2">
-              <CheckCircle2 className="h-5 w-5 text-green-600" />
+              
               Kết Quả Thẩm Định Của Ban TCHC / Ban Giám Hiệu
             </CardTitle>
           </CardHeader>
@@ -327,12 +308,10 @@ export default function UnitQualityEvaluationPage() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
-                <FileText className="h-5 w-5 text-primary" />
+                
                 Mẫu 06: Báo Cáo Tổng Kết Công Tác Năm Học Của Đơn Vị
               </CardTitle>
-              <CardDescription>
-                Tóm tắt kết quả thực hiện nhiệm vụ chính trị, chuyên môn, đào tạo, NCKH và các mặt công tác khác
-              </CardDescription>
+              
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
@@ -358,7 +337,7 @@ export default function UnitQualityEvaluationPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <CardTitle className="text-base flex items-center gap-2">
-                    <Calculator className="h-5 w-5 text-primary" />
+                    
                     Mẫu 07: Phiếu Tự Chấm Điểm Đánh Giá Chất Lượng Đơn Vị
                   </CardTitle>
                   <CardDescription>
@@ -479,12 +458,10 @@ export default function UnitQualityEvaluationPage() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
-                <Users className="h-5 w-5 text-primary" />
+                
                 Mẫu 08: Biên Bản Họp Đánh Giá, Phân Loại Tập Thể Đơn Vị
               </CardTitle>
-              <CardDescription>
-                Ghi nhận diễn biến, kết quả thảo luận và biểu quyết của toàn thể cán bộ, giảng viên trong đơn vị
-              </CardDescription>
+              
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">

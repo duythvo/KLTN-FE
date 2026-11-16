@@ -133,6 +133,39 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     return { ...target, start: point, end: point };
   }
 
+  async insertRepeatGroup({ key, label, selection }: { key: string; label: string; selection?: unknown }) {
+    const at = await this.caretTarget("replace", selection);
+    if (at.start.kind !== "text" || at.end.kind !== "text") throw new Error("Hãy quét vùng văn bản cần tạo nhóm.");
+    const rangeControls = await this.doc.contentControls.listInRange({ startBlockId: at.start.blockId, endBlockId: at.end.blockId });
+    if (rangeControls.items.some((c) => ["repeat", "table", "column"].includes(parseTag(c.properties.tag)?.kind ?? "")))
+      throw new Error("Hãy chọn vùng không chứa nhóm lặp lại hoặc bảng dữ liệu đã quét.");
+    // Omitting content wraps the existing paragraphs, including their runs and nested controls.
+    const result = ensure(await this.doc.create.contentControl({
+      kind: "block", controlType: "richText", lockMode: "unlocked", tag: `kltn:repeat:${key}`, alias: label, at,
+    }), "Không tạo được nhóm lặp lại");
+    const target = (result as { contentControl: ControlTarget }).contentControl;
+    if (await this.enclosingGroup(target)) {
+      await this.doc.contentControls.unwrap({ target });
+      throw new Error("Hãy chọn vùng nằm ngoài nhóm hiện có để tạo nhóm mới.");
+    }
+    // The group is a boundary around editable text. Do not leave its whole range selected for the next sweep.
+    this.captured = null;
+    await this.setSelection({ kind: "selection", start: at.start, end: at.start }).catch(() => {
+      // Wrapping already succeeded; a temporarily unavailable keyboard host must not discard the group schema.
+      this.captured = null;
+    });
+  }
+
+  private async enclosingGroup(target: ControlTarget): Promise<string | undefined> {
+    let parent = await this.doc.contentControls.getParent({ target });
+    while (parent) {
+      const parsed = parseTag(parent.properties.tag);
+      if (parsed?.kind === "repeat") return parsed.key;
+      parent = await this.doc.contentControls.getParent({ target: parent.target });
+    }
+    return undefined;
+  }
+
   async insertVariable({ key, label, mode, controlType = "text", selection }: { key: string; label: string; mode: InsertMode; controlType?: "text" | "date" | "richText"; selection?: unknown }) {
     const at = await this.caretTarget(mode, selection);
     const input = { kind: "inline", controlType, tag: TAG_PREFIX + key, alias: label, at, content: `[${key}]` } as CreateControlInput;
@@ -226,6 +259,7 @@ export class SuperDocAdapter implements DocxEditorAdapter {
 
   async listVariables(): Promise<PlacedVariable[]> {
     const res = await this.doc.contentControls.list();
+    const hasGroups = res.items.some((c) => parseTag(c.properties.tag)?.kind === "repeat");
     const out: PlacedVariable[] = [];
     for (const c of res.items) {
       const parsed = parseTag(c.properties?.tag);
@@ -234,20 +268,68 @@ export class SuperDocAdapter implements DocxEditorAdapter {
         id: c.id, tag: c.properties.tag as string, ...parsed,
         alias: c.properties?.alias, controlType: c.controlType, text: c.text,
         floating: (c.target as { story?: { storyType?: string } }).story?.storyType === "textbox",
+        groupKey: hasGroups ? await this.enclosingGroup(c.target) : undefined,
       });
     }
     return out;
   }
 
-  private async targetOf(id: string): Promise<ControlTarget> {
+  private async controlOf(id: string) {
     const res = await this.doc.contentControls.list();
     const found = res.items.find((c) => c.id === id);
     if (!found) throw new Error("Không tìm thấy biến trong tài liệu (có thể đã bị xoá).");
-    return found.target;
+    return found;
+  }
+
+  private async targetOf(id: string): Promise<ControlTarget> {
+    return (await this.controlOf(id)).target;
   }
 
   async deleteVariable(id: string) {
     ensure(await this.doc.contentControls.delete({ target: await this.targetOf(id) }), "Không xoá được biến");
+  }
+
+  async deleteVariables(ids: string[]) {
+    if (!ids.length) return;
+    const controls = await this.doc.contentControls.list();
+    const selected = [...new Set(ids)].map((id) => {
+      const control = controls.items.find((item) => item.id === id);
+      if (!control) throw new Error("Không tìm thấy biến cần xoá trong tài liệu.");
+      return control;
+    });
+    const groups = selected.filter((control) => parseTag(control.properties.tag)?.kind === "repeat");
+    const groupKeys = new Set(groups.map((control) => parseTag(control.properties.tag)!.key));
+    const deleted = new Set(selected.filter((control) => !groups.includes(control)).map((control) => control.id));
+    if (groups.length) {
+      for (const control of controls.items) {
+        const tag = parseTag(control.properties.tag);
+        if (!tag || tag.kind === "repeat") continue;
+        const owner = await this.enclosingGroup(control.target);
+        if (owner && groupKeys.has(owner)) deleted.add(control.id);
+      }
+    }
+    // Remove only the child variables, then unwrap the group: ordinary paragraphs and runs survive.
+    // One atomic plan also makes a single Ctrl+Z restore the group, its children and their configuration.
+    const entries = [
+      ...controls.items.filter((control) => deleted.has(control.id))
+        .map((control) => ({ operationId: "contentControls.delete", input: { target: control.target } })),
+      ...groups.map((control) => ({ operationId: "contentControls.unwrap", input: { target: control.target } })),
+    ];
+    const result = await this.doc.plan.execute({ atomic: true, entries });
+    if (result.failure) throw new Error(`Không xoá được biến: ${result.failure.message}`);
+    this.captured = null;
+  }
+
+  async undo() {
+    const result = await this.doc.history.undo();
+    if (result.status === "rejected" || result.status === "partial") throw new Error("Không hoàn tác được toàn bộ thay đổi.");
+    this.captured = null;
+  }
+
+  async redo() {
+    const result = await this.doc.history.redo();
+    if (result.status === "rejected" || result.status === "partial") throw new Error("Không làm lại được toàn bộ thay đổi.");
+    this.captured = null;
   }
 
   async duplicateVariable(id: string) {
@@ -258,7 +340,16 @@ export class SuperDocAdapter implements DocxEditorAdapter {
   }
 
   async renameVariable(id: string, tag: string, alias: string) {
-    ensure(await this.doc.contentControls.patch({ target: await this.targetOf(id), tag, alias }), "Không đổi tên được biến");
+    const control = await this.controlOf(id);
+    const previous = parseTag(control.properties.tag);
+    const next = parseTag(tag);
+    ensure(await this.doc.contentControls.patch({ target: control.target, tag, alias }), "Không đổi tên được biến");
+    // The tag is metadata; Word paints the control's content, which patch() leaves untouched.
+    if (previous?.kind === "scalar" && next?.kind === "scalar" && control.text === `[${previous.key}]`) {
+      ensure(await this.doc.contentControls.replaceContent({
+        target: await this.targetOf(id), content: `[${next.key}]`, format: "text",
+      }), "Không cập nhật được tên biến trong văn bản");
+    }
   }
 
   private async caretParagraph() {
@@ -326,17 +417,28 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     ensure(await this.doc.images.setSize({ imageId, size: { width: widthPx, height: heightPx, unit: "px" } }), "Không đổi được kích thước");
   }
 
-  async setCaret({ blockId, offset, story }: { blockId: string; offset: number; story?: { kind: "story"; storyType: string; textboxId?: string } }) {
-    const point = { kind: "text", blockId, offset, story: story ?? { kind: "story", storyType: "body" } };
+  async selectVariable(id: string) {
+    const control = await this.controlOf(id);
+    if (!control.selectionTarget) throw new Error("Không xác định được nội dung biến để định dạng.");
+    await this.setSelection(control.selectionTarget);
+  }
+
+  private async setSelection(target: SelectionTarget) {
     const authoring = (this.superdoc as unknown as { activeEditor?: { authoring?: { setSelectionTarget(i: { target: unknown; focus?: boolean }): Promise<{ ok: boolean; reason?: string }> } } }).activeEditor?.authoring;
     if (!authoring) throw new Error("Trình soạn thảo chưa sẵn sàng.");
     // "host-not-ready" is transient (the page is briefly busy, e.g. while the draft is exported): try again shortly
-    let res = await authoring.setSelectionTarget({ target: { kind: "selection", start: point, end: point }, focus: true });
+    let res = await authoring.setSelectionTarget({ target, focus: true });
     for (let attempt = 0; !res.ok && res.reason === "host-not-ready" && attempt < 30; attempt++) {
       await new Promise((r) => setTimeout(r, 50));
-      res = await authoring.setSelectionTarget({ target: { kind: "selection", start: point, end: point }, focus: true });
+      res = await authoring.setSelectionTarget({ target, focus: true });
     }
-    if (!res.ok) throw new Error(`Không đặt được vị trí thả (${res.reason ?? "?"}).`);
+    if (!res.ok) throw new Error(`Không chọn được nội dung trong văn bản (${res.reason ?? "?"}).`);
+    this.captured = target;
+  }
+
+  async setCaret({ blockId, offset, story }: { blockId: string; offset: number; story?: { kind: "story"; storyType: string; textboxId?: string } }) {
+    const point = { kind: "text" as const, blockId, offset, story: story ?? { kind: "story" as const, storyType: "body" } };
+    await this.setSelection({ kind: "selection", start: point, end: point } as SelectionTarget);
     this.captured = null;
   }
 

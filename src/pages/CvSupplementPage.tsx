@@ -1,34 +1,34 @@
-import React, { useState, useEffect } from "react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
+import {
+Card,
+CardContent,
+CardDescription,
+CardHeader,
+CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+Select,
+SelectContent,
+SelectItem,
+SelectTrigger,
+SelectValue,
 } from "@/components/ui/select";
-import {
-  UserCheck,
-  FileText,
-  Download,
-  Save,
-  ShieldCheck,
-  Lock,
-  Sparkles,
-} from "lucide-react";
-import { toast } from "sonner";
+import { Textarea } from "@/components/ui/textarea";
 import { evaluationApi } from "@/features/evaluation/api";
 import { exportDocxWithData } from "@/lib/docxExportHelper";
-import type { PeriodResponseDto, PersonalCvDto, CvFormType } from "@/services/evaluation.types";
+import type { CvFormType,PeriodResponseDto,PersonalCvDto } from "@/services/evaluation.types";
+import {
+ClipboardCheck,
+Download,
+FileText,
+Lock,
+Save,
+ShieldCheck
+} from "lucide-react";
+import React,{ useEffect,useState } from "react";
+import { toast } from "sonner";
 
 export const CvSupplementPage: React.FC = () => {
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
@@ -232,20 +232,9 @@ export const CvSupplementPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
+    <div className="mx-auto max-w-7xl space-y-6 pb-16">
       {/* Top Header */}
-      <div className="border-b pb-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <UserCheck className="h-6 w-6 text-[#21409A]" />
-            Phiếu Bổ Sung Lý Lịch Định Kỳ
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Kê khai bổ sung lý lịch hàng năm theo Mẫu số 09 (Viên chức) & Mẫu số 10 (Người lao động) của Trường Đại học Công nghiệp TP.HCM.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
+      <PageHeader title={"Bổ sung lý lịch"} breadcrumbs={[{ label: "Bổ sung lý lịch" }]} actions={<><div className="flex items-center gap-3">
           <div className="w-52">
             <Select value={selectedAcademicYear} onValueChange={setSelectedAcademicYear}>
               <SelectTrigger>
@@ -260,11 +249,10 @@ export const CvSupplementPage: React.FC = () => {
               </SelectContent>
             </Select>
           </div>
-        </div>
-      </div>
+        </div></>} />
 
       {/* Action / Export Toolbar (Dual-Mode) */}
-      <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
+      <div className="bg-slate-50   border border-blue-200 rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
         <div className="flex items-center gap-3">
           <div className="p-2 bg-blue-600 rounded-lg text-white">
             <FileText className="h-5 w-5" />
@@ -296,7 +284,7 @@ export const CvSupplementPage: React.FC = () => {
             disabled={exporting}
             className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs"
           >
-            <Sparkles className="h-4 w-4 mr-1.5" />
+            <ClipboardCheck className="h-4 w-4 mr-1.5" />
             {exporting ? "Đang xuất file..." : "Xuất File Word Điền Sẵn Dữ Liệu"}
           </Button>
 
@@ -329,7 +317,7 @@ export const CvSupplementPage: React.FC = () => {
             <CardHeader className="bg-slate-50/70 border-b pb-3">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <CardTitle className="text-base text-slate-800 font-bold">
-                  1. Đối tượng áp dụng & Chế độ kê khai
+                  Đối tượng áp dụng & Chế độ kê khai
                 </CardTitle>
                 <div className="w-64">
                   <Select value={cvType} onValueChange={(v) => setCvType(v as CvFormType)}>
@@ -383,11 +371,9 @@ export const CvSupplementPage: React.FC = () => {
           <Card className="border border-slate-200">
             <CardHeader className="bg-slate-50/70 border-b pb-3">
               <CardTitle className="text-base text-slate-800 font-bold">
-                2. Chức danh công tác & Bậc lương hiện tại
+                Chức danh công tác & Bậc lương hiện tại
               </CardTitle>
-              <CardDescription>
-                Thông tin ngạch, bậc, hệ số và chức vụ quản lý đang đảm nhiệm
-              </CardDescription>
+              
             </CardHeader>
             <CardContent className="pt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
@@ -445,7 +431,7 @@ export const CvSupplementPage: React.FC = () => {
           <Card className="border border-slate-200">
             <CardHeader className="bg-slate-50/70 border-b pb-3">
               <CardTitle className="text-base text-slate-800 font-bold uppercase">
-                3. Các nội dung phát sinh bổ sung trong năm học {selectedAcademicYear}
+                Các nội dung phát sinh bổ sung trong năm học {selectedAcademicYear}
               </CardTitle>
               <CardDescription>
                 Chỉ kê khai những thay đổi mới phát sinh. Nếu không có biến động, ghi rõ "Không có".
@@ -579,7 +565,7 @@ export const CvSupplementPage: React.FC = () => {
                 disabled={exporting}
                 className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
               >
-                <Sparkles className="h-4 w-4 mr-1.5" />
+                <ClipboardCheck className="h-4 w-4 mr-1.5" />
                 {exporting ? "Đang xuất..." : "Xuất File Word Điền Sẵn Dữ Liệu"}
               </Button>
               <Button

@@ -1,35 +1,34 @@
-import { useState } from "react";
-import {
-  Users,
-  Search,
-  Loader2,
-  Mail,
-  Phone,
-  Shield,
-  ExternalLink,
-  Building2,
-} from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DataTableToolbar } from "@/components/common/DataTableToolbar";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+Dialog,
+DialogContent,
+DialogFooter,
+DialogHeader,
+DialogTitle,
+} from "@/components/ui/dialog";
+import {
+Table,
+TableBody,
+TableCell,
+TableHead,
+TableHeader,
+TableRow,
 } from "@/components/ui/table";
 import { useUsers } from "@/features/users/hooks/useUsers";
 import { getRoleLabel } from "@/lib/roleUtils";
 import type { DepartmentResponse } from "@/services/department.types";
+import {
+Building2,
+ExternalLink,
+Loader2,
+Mail,
+Phone,
+Shield,
+Users
+} from "lucide-react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 interface DepartmentUsersDialogProps {
@@ -81,15 +80,7 @@ export function DepartmentUsersDialog({
 
         {/* Search Input */}
         <div className="py-3 flex items-center justify-between gap-3">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-            <Input
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              placeholder="Tìm theo tên, mã hoặc email nhân sự..."
-              className="pl-8 h-8 text-xs"
-            />
-          </div>
+          <DataTableToolbar searchValue={keyword} onSearchChange={value => setKeyword(value)} searchPlaceholder="Tìm theo tên, mã hoặc email nhân sự..." className="flex-1 max-w-sm" />
 
           <Button
             variant="outline"
@@ -107,11 +98,11 @@ export function DepartmentUsersDialog({
           <Table>
             <TableHeader className="bg-slate-50 sticky top-0 z-10">
               <TableRow>
-                <TableHead className="w-12 text-center text-xs font-semibold text-slate-600">STT</TableHead>
-                <TableHead className="w-36 text-xs font-semibold text-slate-600">Mã nhân sự</TableHead>
-                <TableHead className="text-xs font-semibold text-slate-600">Họ và tên</TableHead>
-                <TableHead className="text-xs font-semibold text-slate-600">Liên hệ</TableHead>
-                <TableHead className="text-xs font-semibold text-slate-600">Vai trò / Chức danh</TableHead>
+                <TableHead className="w-12 text-center text-sm font-semibold text-slate-600">STT</TableHead>
+                <TableHead className="w-36 text-sm font-semibold text-slate-600">Mã nhân sự</TableHead>
+                <TableHead className="text-sm font-semibold text-slate-600">Họ và tên</TableHead>
+                <TableHead className="text-sm font-semibold text-slate-600">Liên hệ</TableHead>
+                <TableHead className="text-sm font-semibold text-slate-600">Vai trò / Chức danh</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -139,16 +130,16 @@ export function DepartmentUsersDialog({
               ) : (
                 users.map((u, idx) => (
                   <TableRow key={u.id} className="hover:bg-slate-50/70 transition-colors">
-                    <TableCell className="text-center text-xs font-medium text-slate-500">
+                    <TableCell className="text-center text-sm font-medium text-slate-500">
                       {idx + 1}
                     </TableCell>
-                    <TableCell className="text-xs font-mono font-semibold text-slate-700">
+                    <TableCell className="text-sm font-mono font-semibold text-slate-700">
                       {u.personalId}
                     </TableCell>
-                    <TableCell className="text-xs font-medium text-slate-900">
+                    <TableCell className="text-sm font-medium text-slate-900">
                       {u.fullName}
                     </TableCell>
-                    <TableCell className="text-xs text-slate-600">
+                    <TableCell className="text-sm text-slate-600">
                       <div className="space-y-0.5">
                         {u.email && (
                           <div className="flex items-center gap-1 text-[11px] text-slate-500">
@@ -170,7 +161,7 @@ export function DepartmentUsersDialog({
                           <Badge
                             key={r.name}
                             variant="secondary"
-                            className="bg-slate-100 text-slate-700 text-[10px] px-1.5 py-0 font-normal border-slate-200"
+                            className="bg-slate-100 text-slate-700 text-xs px-1.5 py-0 font-normal border-slate-200"
                           >
                             <Shield className="mr-0.5 h-2.5 w-2.5 text-slate-400" />
                             {getRoleLabel(r.name)}

@@ -4,6 +4,10 @@ import type { PageResponse } from "./innovation.types";
 // ─── Enums ────────────────────────────────────────────────────────────────────
 
 export type ReviewCouncilLevel = "KHOA" | "TRUONG";
+export interface SchoolVoteSummary {
+  eligibleCount: number; yes: number; no: number; pending: number; requiredYes: number;
+  ownVote: boolean | null; canVote: boolean; status: string; blockedReason: string | null;
+}
 export type CouncilMemberRole = "CHU_TICH" | "THU_KY" | "UY_VIEN";
 export type CouncilDecisionType = "APPROVED" | "REJECTED";
 
@@ -20,6 +24,7 @@ export interface CouncilMemberResponse {
 }
 
 export interface CouncilResponse {
+  progress?: { passed: number; rejected: number; pending: number; trackingOnly: number };
   id: string;
   code?: string;
   name: string;
@@ -41,6 +46,10 @@ export interface CouncilResponse {
 }
 
 export interface CouncilInnovationResponse {
+  schoolVote?: SchoolVoteSummary | null;
+  isScore?: boolean;
+  coAuthorCount?: number;
+  coInnovations?: import("./innovation.types").InnovationCoInnovationRequest[];
   id: string;
   innovationId?: string;
   innovationName: string;
@@ -52,6 +61,9 @@ export interface CouncilInnovationResponse {
   averageScore?: number;
   avgScore?: number;
   scoreCount?: number;
+  eligibleMemberCount?: number;
+  canScore?: boolean;
+  ownScoreId?: string | null;
   createdBy?: string;
   createdAt?: string;
 }
@@ -84,6 +96,29 @@ export interface CouncilDecisionResponse {
   decision: CouncilDecisionType;
   newStatus: string;
   note?: string;
+}
+
+export interface CouncilCriterion {
+  scoringMode?: "LEVEL" | "SUM";
+  id: string;
+  name: string;
+  maxScore: number;
+  subCriteria: { id: string; name: string; maxScore: number }[];
+}
+
+export interface CouncilCriterionScore {
+  selectedLevelId?: string;
+  id: string;
+  score?: number;
+  subCriteriaScores?: { id: string; score: number }[];
+}
+
+export interface CouncilScoringContext {
+  passingScore?: number;
+  criteria: CouncilCriterion[];
+  ownScore: CouncilScoreResponse | null;
+  canScore: boolean;
+  blockedReason: string | null;
 }
 
 // ─── Request shapes ───────────────────────────────────────────────────────────
