@@ -14,6 +14,7 @@ RemoveFormatting,
 Underline,
 } from "lucide-react";
 import { useEffect,useRef } from "react";
+import DOMPurify from "dompurify";
 
 interface WordMiniEditorProps {
   value: string;
@@ -36,7 +37,7 @@ export function WordMiniEditor({
   useEffect(() => {
     if (editorRef.current && editorRef.current.innerHTML !== value) {
       if (document.activeElement !== editorRef.current) {
-        editorRef.current.innerHTML = value || "";
+        editorRef.current.innerHTML = DOMPurify.sanitize(value || ""); // value may come from the server (previous decisions)
       }
     }
   }, [value]);

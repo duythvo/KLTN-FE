@@ -34,7 +34,7 @@ export function AccountActions({ account }: { account: UserResponse }) {
   };
 
   const mutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (): Promise<unknown> =>
       action === "password"
         ? systemAdminApi.resetPassword(account.id, password)
         : systemAdminApi.status(account.id, !account.isActive),
