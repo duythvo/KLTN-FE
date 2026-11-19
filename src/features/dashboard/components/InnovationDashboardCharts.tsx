@@ -83,13 +83,14 @@ export function InnovationDashboardCharts({ data, onFaculty, onStage }: {
   const narrow = useNarrow();
   const months = useMemo(() => (data.newPerMonth ?? []).map((row) => ({ ...row, label: monthLabel(row.month) })), [data.newPerMonth]);
   const hasMonths = months.some((row) => row.count > 0);
-  const shortName = (name: string) => (narrow ? name.replace(/^Khoa\s+/, "").replace(/^Công nghệ\s+/, "CN ") : name);
+  // Cards are one-third width on xl, so always shorten; the tooltip and table keep the full name.
+  const shortName = (name: string) => name.replace(/^Khoa\s+/, "").replace(/^Công nghệ\s+/, "CN ");
   // Single-line tick labels: size the axis to the longest name (~7px per char at 12px).
   const yWidth = Math.min(narrow ? 140 : 320, Math.max(80, ...faculties.map((row) => shortName(row.name).length * 7 + 12)));
 
   return (
-    <div className="grid gap-5 xl:grid-cols-5">
-      <Reveal index={0} className="xl:col-span-3">
+    <div className="grid gap-5 xl:grid-cols-3">
+      <Reveal index={0}>
         <Card className="h-full border-slate-200 shadow-2xs">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold text-slate-900">Hồ sơ nộp theo tháng</CardTitle>
@@ -128,19 +129,19 @@ export function InnovationDashboardCharts({ data, onFaculty, onStage }: {
         </Card>
       </Reveal>
 
-      <Reveal index={1} className="xl:col-span-2">
+      <Reveal index={1}>
         <StagePipeline stages={stages} onStage={onStage} />
       </Reveal>
 
-      <Reveal index={2} className="xl:col-span-5">
-        <Card className="border-slate-200 shadow-2xs">
+      <Reveal index={2}>
+        <Card className="h-full border-slate-200 shadow-2xs">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold text-slate-900">Kết quả đánh giá theo khoa</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {faculties.length ? (
               <>
-                <div style={{ height: Math.max(220, faculties.length * 44 + 70) }}>
+                <div style={{ height: Math.max(220, faculties.length * 34 + 60) }}>
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={faculties} layout="vertical" margin={{ top: 4, right: 16, left: 0, bottom: 0 }} barCategoryGap={10}>
                       <CartesianGrid horizontal={false} stroke={GRID} />
@@ -209,7 +210,7 @@ export function InnovationDashboardCharts({ data, onFaculty, onStage }: {
 }
 
 /** Donut: part-to-whole of scored submissions across processing steps. */
-const DONUT = { size: 220, radius: 80, stroke: 26, gap: 1.5 };
+const DONUT = { size: 180, radius: 66, stroke: 22, gap: 1.5 };
 
 function StagePipeline({ stages, onStage }: { stages: Stage[]; onStage: (row: Stage) => void }) {
   const reduced = useReducedMotion();
@@ -302,7 +303,7 @@ function StagePipeline({ stages, onStage }: { stages: Stage[]; onStage: (row: St
                       onMouseLeave={() => setHovered(null)}
                       onFocus={() => row.count > 0 && setHovered(row.key)}
                       onBlur={() => setHovered(null)}
-                      className={`flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm transition-colors hover:bg-slate-50 ${isActive ? "bg-slate-50" : ""}`}
+                      className={`flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-slate-50 ${isActive ? "bg-slate-50" : ""}`}
                     >
                       <span className={`h-2.5 w-2.5 shrink-0 rounded-full transition-transform ${isActive ? "scale-150" : ""}`}
                         style={{ backgroundColor: STAGE_COLORS[row.key] ?? "#21409A" }} />
