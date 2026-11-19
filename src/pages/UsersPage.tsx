@@ -1,10 +1,13 @@
 import { useAuth } from "@/context/AuthContext";
 import { adminError } from "@/features/systemAdmin/api";
 import { AccountActions } from "@/features/users/AccountActions";
+import { PartyCellsDialog } from "@/features/users/PartyCells";
+import { usePartyCells } from "@/features/users/hooks/usePartyCells";
 import { isAdmin } from "@/lib/roleUtils";
 import {
 Building2,
 Edit2,
+Flag,
 Loader2,
 Mail,
 Phone,
@@ -63,6 +66,10 @@ const AVAILABLE_ROLES = [
   { value: "TV_HOI_DONG_TRUONG", label: "TV Hội đồng Trường" },
   { value: "CHU_TICH_HD_TRUONG", label: "Chủ tịch HĐ Trường" },
   { value: "QUAN_TRI_VIEN_HE_THONG", label: "Quản trị viên Hệ thống" },
+  { value: "ADMIN_TCHC", label: "Quản trị viên Phòng TCHC" },
+  { value: "TRUONG_DON_VI", label: "Trưởng đơn vị" },
+  { value: "THU_KY_DON_VI", label: "Thư ký đơn vị" },
+  { value: "BI_THU_CHI_BO", label: "Bí thư Chi bộ" },
   { value: "USER", label: "Người dùng (USER)" },
 ];
 
@@ -232,6 +239,13 @@ function EditUserForm({
   const [selectedRoles, setSelectedRoles] = useState<string[]>(
     user.roles?.map((r) => r.name) ?? [],
   );
+  const { data: partyCells = [] } = usePartyCells();
+  const [staff, setStaff] = useState({
+    isManager: user.isManager ?? false,
+    isPartyMember: user.isPartyMember ?? false,
+    partyCellId: user.partyCellId ?? "",
+    hireDate: user.hireDate ?? "",
+  });
 
   const {
     register,
@@ -270,6 +284,10 @@ function EditUserForm({
           email: data.email,
           phoneNumber: data.phoneNumber,
           roles: selectedRoles,
+          isManager: staff.isManager,
+          isPartyMember: staff.isPartyMember,
+          partyCellId: staff.isPartyMember ? staff.partyCellId : "",
+          ...(staff.hireDate ? { hireDate: staff.hireDate } : {}),
         },
       },
       {
@@ -359,6 +377,66 @@ function EditUserForm({
         </div>
       </div>
 
+      {/* Evaluation module: manager / party member / hire date */}
+      <div className="space-y-2">
+        <Label className="text-sm font-medium flex items-center gap-1.5">
+          <Flag className="h-4 w-4 text-[#21409A]" />
+          Thông tin thi đua – khen thưởng
+        </Label>
+        <div className="space-y-3 rounded-lg border border-slate-100 p-2.5 bg-slate-50/50">
+          <div className="flex flex-wrap gap-4 text-xs font-medium text-slate-700">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={staff.isManager}
+                onChange={(e) => setStaff({ ...staff, isManager: e.target.checked })}
+                className="rounded border-slate-300 text-[#21409A] focus:ring-[#21409A]"
+              />
+              Cán bộ quản lý
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={staff.isPartyMember}
+                onChange={(e) => setStaff({ ...staff, isPartyMember: e.target.checked })}
+                className="rounded border-slate-300 text-[#21409A] focus:ring-[#21409A]"
+              />
+              Đảng viên
+            </label>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-partyCell" className="text-xs">Chi bộ</Label>
+              <Select
+                value={staff.partyCellId || "__none__"}
+                onValueChange={(v) => setStaff({ ...staff, partyCellId: v === "__none__" ? "" : v })}
+                disabled={!staff.isPartyMember}
+              >
+                <SelectTrigger id="edit-partyCell" className="h-9 text-xs bg-white">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__" className="text-xs">Chưa chọn</SelectItem>
+                  {partyCells.map((c) => (
+                    <SelectItem key={c.id} value={c.id} className="text-xs">{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-hireDate" className="text-xs">Ngày tuyển dụng</Label>
+              <Input
+                id="edit-hireDate"
+                type="date"
+                className="h-9 text-xs bg-white"
+                value={staff.hireDate}
+                onChange={(e) => setStaff({ ...staff, hireDate: e.target.value })}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
         <Button type="button" variant="outline" onClick={onCancel}>
           Hủy
@@ -389,6 +467,7 @@ function UsersWorkspace() {
 
   const [showCreate, setShowCreate] = useState(false);
   const [editingUser, setEditingUser] = useState<UserResponse | null>(null);
+  const [showPartyCells, setShowPartyCells] = useState(false);
 
   const { departments = [] } = useAllDepartments();
 
@@ -557,6 +636,15 @@ function UsersWorkspace() {
               Làm mới
             </Button>
             <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowPartyCells(true)}
+              className="h-8 text-xs gap-1.5"
+            >
+              <Flag className="h-3.5 w-3.5" />
+              Quản lý Chi bộ
+            </Button>
+            <Button
               id="btn-create-user"
               onClick={() => setShowCreate(true)}
               className="bg-[#21409A] hover:bg-[#1b347d] text-white shadow-2xs h-8 text-xs font-medium whitespace-nowrap shrink-0 gap-1.5"
@@ -689,6 +777,8 @@ function UsersWorkspace() {
           />
         </DialogContent>
       </Dialog>
+
+      <PartyCellsDialog open={showPartyCells} onOpenChange={setShowPartyCells} />
 
       {/* ── Dialog Edit User ── */}
       {editingUser && (

@@ -49,6 +49,8 @@ export interface UserResponse {
   isManager?: boolean;
   isPartyMember?: boolean;
   partyCellId?: string;
+  /** yyyy-MM-dd */
+  hireDate?: string;
   isActive: boolean;
   /** Set semantics — unique role entries */
   roles: RoleResponse[];
@@ -79,6 +81,28 @@ export interface UserUpdateRequest {
   phoneNumber?: string;
   /** Array of role name strings to assign to the user */
   roles?: string[];
+  /** Admin only (evaluation module). Omit to keep; partyCellId "" removes the party cell. */
+  isManager?: boolean;
+  isPartyMember?: boolean;
+  partyCellId?: string;
+  /** yyyy-MM-dd */
+  hireDate?: string;
+}
+
+/** A party cell (Chi bộ); members are assigned on the user account. */
+export interface PartyCell {
+  id: string;
+  code: string;
+  name: string;
+  description?: string;
+  secretaryId?: string;
+}
+
+export interface PartyCellRequest {
+  code: string;
+  name: string;
+  description?: string;
+  secretaryId?: string;
 }
 
 /**
