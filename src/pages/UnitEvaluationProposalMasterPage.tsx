@@ -1,3 +1,4 @@
+import { IndividualReviewPanel } from "@/features/evaluation/meeting/IndividualReviewPanel";
 import { useState, useEffect, useRef } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import {
@@ -11,40 +12,29 @@ import {
   UploadCloud,
   X,
   Link2,
-  CheckSquare,
   ArrowRight,
   ArrowLeft,
   Download,
-  ListChecks,
   Plus,
   Trash2,
   ChevronDown,
   ChevronUp,
-  FileSpreadsheet,
-  Printer,
-  Vote,
   Lock,
   FileSignature,
   Pen,
   FolderDown,
   FlaskConical,
   MessageSquareText,
-  QrCode,
-  StopCircle,
-  RefreshCw,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import SignatureCaptureModal from "@/components/common/SignatureCaptureModal";
-import { VotingQrDialog } from "@/components/evaluation/VotingQrDialog";
 import { PageHeader } from "@/components/common/PageHeader";
 import { cn, getErrorMessage } from "@/lib/utils";
 import { UNIT_PROPOSAL_MESSAGES as MSG } from "@/constants/messages-unit-proposal";
 import JSZip from "jszip";
 import { saveAs } from "file-saver";
 import { exportDocxWithData, generateDocxBlobWithData } from "@/lib/docxExportHelper";
-import * as XLSX from "xlsx";
 import {
-  exportMau04BangTongHopExcel,
   exportMau03TongHopKhenThuongExcel,
   generateMau03TongHopKhenThuongExcelBuffer,
 } from "@/lib/excelExportHelper";
@@ -65,13 +55,6 @@ import type {
 } from "@/services/evaluation.types";
 import type { DepartmentResponse } from "@/services/department.types";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -81,7 +64,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
@@ -318,11 +300,8 @@ export default function UnitEvaluationProposalMasterPage() {
   const [unitLeaderSignature, setUnitLeaderSignature] = useState<string>("");
   const [unitLeaderName, setUnitLeaderName] = useState<string>("");
   const [openLeaderSigModal, setOpenLeaderSigModal] = useState<boolean>(false);
-  const [openVotingQrModal, setOpenVotingQrModal] = useState<boolean>(false);
 
   // Trạng thái cuộc họp & phiên bỏ phiếu kín của đơn vị
-  const [meetingSessionStatus, setMeetingSessionStatus] = useState<"NOT_STARTED" | "OPEN" | "CLOSED">("NOT_STARTED");
-  const [voterProgress, setVoterProgress] = useState<{ voted: number; total: number }>({ voted: 0, total: 0 });
 
 
   // Sync tab from URL if changed externally
@@ -383,12 +362,12 @@ export default function UnitEvaluationProposalMasterPage() {
 
   // ── THÔNG TIN CUỘC HỌP CHUNG CỦA ĐƠN VỊ (Mẫu 05, 08 & Biên bản 02) ────
   const [meetingDate, setMeetingDate] = useState("");
-  const [meetingLocation, setMeetingLocation] = useState("");
+  const [meetingLocation] = useState("");
   const [totalStaffCount, setTotalStaffCount] = useState<number>(0);
   const [attendeeCount, setAttendeeCount] = useState<number>(0);
   const [absentCount, setAbsentCount] = useState<number>(0);
-  const [meetingChairman, setMeetingChairman] = useState("");
-  const [meetingSecretary, setMeetingSecretary] = useState("");
+  const [meetingChairman] = useState("");
+  const [meetingSecretary] = useState("");
   // Aliases used by the Word/ZIP exports (Mẫu 05/08, Biên bản 02)
   const activePeriod = selectedPeriod;
   const chairmanFullName = meetingChairman;
@@ -527,36 +506,12 @@ export default function UnitEvaluationProposalMasterPage() {
         }
       }
 
-      // Đọc kết quả bỏ phiếu kín từ UnitVotingPage (nếu có)
-      const syncKey = `unit_voting_sync_result_${selectedPeriodId}_${deptId}`;
-      const syncDataStr = localStorage.getItem(syncKey);
-      let syncMap: Record<string, { voteCount: number; voteTotal: number; votePercentage: number }> = {};
-      let syncedAttendeeCount = 0;
-      if (syncDataStr) {
-        try {
-          const parsedSync = JSON.parse(syncDataStr);
-          syncedAttendeeCount = parsedSync.attendeeCount || 0;
-          if (Array.isArray(parsedSync.nominations)) {
-            parsedSync.nominations.forEach((item: any) => {
-              if (item.personalId) {
-                syncMap[item.personalId] = {
-                  voteCount: item.voteCount,
-                  voteTotal: item.voteTotal,
-                  votePercentage: item.votePercentage,
-                };
-              }
-            });
-          }
-        } catch {
-          // ignore
-        }
-      }
 
       // Cuộc họp chung
       const dateCommon = dossierData.meetingDate || evalData.meetingDate;
       setMeetingDate(dateCommon ? dateCommon.split("T")[0] : "");
       const defaultStaffCount = (staffEvals && staffEvals.length > 0) ? staffEvals.length : (precheckData.totalStaff || 0);
-      const effectiveAttendees = syncedAttendeeCount || dossierData.attendeeCount || evalData.attendeeCount || defaultStaffCount;
+      const effectiveAttendees = dossierData.attendeeCount || evalData.attendeeCount || defaultStaffCount;
       setAttendeeCount(effectiveAttendees);
       setTotalStaffCount(evalData.totalStaffCount || precheckData.totalStaff || defaultStaffCount);
       setAbsentCount(dossierData.absentCount || 0);
@@ -588,86 +543,13 @@ export default function UnitEvaluationProposalMasterPage() {
       setProposalDate(dossierData.proposalDate ? dossierData.proposalDate.split("T")[0] : "");
       setUnitTitleProposed(dossierData.unitTitleProposed || "TITLE_LDXS_TT");
       setMeetingMinutesNumber(dossierData.meetingMinutesNumber || `.../BB-FIT`);
-      if (dossierData.nominations && dossierData.nominations.length > 0) {
-        // Áp dụng số phiếu từ UnitVotingPage nếu có
-        const updatedNoms = dossierData.nominations.map((n) => {
-          const synced = syncMap[n.personalId || ""];
-          if (synced) {
-            return {
-              ...n,
-              voteCount: synced.voteCount,
-              voteTotal: synced.voteTotal,
-              votePercentage: synced.votePercentage,
-            };
-          }
-          return n;
-        });
-        setNominations(updatedNoms);
-      } else if (staffEvals && staffEvals.length > 0) {
-        const derived: EmulationNominationDto[] = staffEvals.map((s) => {
-          const hasCstdcs =
-            s.registeredTitles?.some((t) => t.includes("CSTD") || t.includes("CSTĐCS")) ||
-            s.selfRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU";
-          const title = hasCstdcs
-            ? "TITLE_CSTDCS"
-            : s.registeredTitles?.[0] || "TITLE_LDTT_CN";
-          const synced = syncMap[s.personalId || ""];
-          const vCount = synced ? synced.voteCount : (hasCstdcs ? effectiveAttendees : 0);
-          const vTotal = synced ? synced.voteTotal : effectiveAttendees;
-          const vPct = synced ? synced.votePercentage : (hasCstdcs ? 100 : 0);
-          return {
-            userId: s.userId,
-            personalId: s.personalId || "",
-            userFullName: s.fullName || "",
-            nominationType: "INDIVIDUAL",
-            awardTitle: title,
-            voteCount: vCount,
-            voteTotal: vTotal,
-            votePercentage: vPct,
-            isRecommended: s.isEligibleForEmulation ?? true,
-            note: s.selfRating || "",
-          };
-        });
-        setNominations(derived);
-      } else {
-        setNominations([]);
-      }
+      // nominations (with the unit meeting's CSTĐCS votes) come from the server dossier
+      setNominations(dossierData.nominations ?? []);
 
       setHasExceptionExplanation(dossierData.hasExceptionExplanation || false);
       setExceptionExplanationText(dossierData.exceptionExplanationText || "");
       setExceptionAttachmentUrl(dossierData.exceptionAttachmentUrl || "");
 
-      // Kiểm tra trạng thái phiên họp & tiến độ bỏ phiếu kín
-      const sessionKey = `unit_vote_session_${periodId}_${deptId}`;
-      const savedSessionStr = localStorage.getItem(sessionKey);
-      if (savedSessionStr) {
-        try {
-          const parsedSession = JSON.parse(savedSessionStr);
-          if (parsedSession.status) {
-            setMeetingSessionStatus(parsedSession.status);
-          }
-        } catch {
-          // ignore
-        }
-      } else {
-        setMeetingSessionStatus("NOT_STARTED");
-      }
-
-      const votersKey = `unit_voters_state_${periodId}_${deptId}`;
-      const savedVotersStr = localStorage.getItem(votersKey);
-      if (savedVotersStr) {
-        try {
-          const parsedVoters = JSON.parse(savedVotersStr);
-          if (Array.isArray(parsedVoters)) {
-            const vCount = parsedVoters.filter((v: any) => v.hasVoted).length;
-            setVoterProgress({ voted: vCount, total: parsedVoters.length });
-          }
-        } catch {
-          // ignore
-        }
-      } else {
-        setVoterProgress({ voted: 0, total: staffEvals?.length || defaultStaffCount });
-      }
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, MSG.loadDataFailed));
     }
@@ -737,55 +619,13 @@ export default function UnitEvaluationProposalMasterPage() {
     nominatedLdttCount
   );
 
-  // Quota = floor(LĐTT * 15%), nếu dưới 7 LĐTT thì trần = 0 (theo CV 882)
-  const cstdcsQuota =
-    precheck?.cstdcsQuota && precheck.cstdcsQuota > 0
-      ? precheck.cstdcsQuota
-      : totalEligibleLdtt >= 7
-      ? Math.floor((totalEligibleLdtt * 15) / 100)
-      : 0;
-
-  const isCeilingExceeded = cstdcsNominatedCount > cstdcsQuota || (totalEligibleLdtt < 7 && cstdcsNominatedCount > 0);
+  // quota = 15% of the unit's members (rounded down), computed by the server
+  const cstdcsQuota = precheck?.cstdcsQuota ?? dossier?.cstdcsQuota ?? 0;
+  const isCeilingExceeded = cstdcsNominatedCount > cstdcsQuota;
 
 
-  const handleUpdateVote = (index: number, count: number, total: number) => {
-    setNominations((prev) => {
-      const updated = [...prev];
-      const percentage = total > 0 ? (count * 100) / total : 0;
-      const roundedPercent = Math.round(percentage * 10) / 10;
-      updated[index] = {
-        ...updated[index],
-        voteCount: count,
-        voteTotal: total,
-        votePercentage: roundedPercent,
-        isRecommended: roundedPercent >= 70,
-      };
-      return updated;
-    });
-  };
 
-  const excelInputRef = useRef<HTMLInputElement>(null);
 
-  const handleSetAwardTitle = (index: number, title: string) => {
-    setNominations((prev) => {
-      const updated = [...prev];
-      const isCstd = title === "TITLE_CSTDCS" || title === "TITLE_CSTĐCS";
-      const isLdtt = title === "TITLE_LDTT_CN";
-      const curAttendee = Number(attendeeCount) || updated[index].voteTotal || 10;
-      const initialVote = isCstd ? (updated[index].voteCount ?? curAttendee) : updated[index].voteCount;
-      const initialPercent = isCstd ? Math.round(((initialVote ?? curAttendee) / curAttendee) * 100) : updated[index].votePercentage;
-
-      updated[index] = {
-        ...updated[index],
-        awardTitle: title,
-        isRecommended: isCstd ? (initialPercent ?? 100) >= 70 : isLdtt,
-        voteCount: initialVote,
-        voteTotal: curAttendee,
-        votePercentage: initialPercent,
-      };
-      return updated;
-    });
-  };
 
   // Xuất trọn gói toàn bộ hồ sơ thi đua (.ZIP) theo CV 882 nộp về Trường
   const handleDownloadAllZipPackage = async () => {
@@ -973,52 +813,9 @@ export default function UnitEvaluationProposalMasterPage() {
     }
   };
 
-  const handleSetUnitRating = (index: number, rating: string) => {
-    setNominations((prev) => {
-      const updated = [...prev];
-      updated[index] = { ...updated[index], unitRating: rating, note: rating };
-      return updated;
-    });
-  };
 
-  const handleStartMeeting = () => {
-    if (!selectedPeriodId || !selectedDeptId) {
-      toast.warning(MSG.selectPeriodDeptFirst);
-      return;
-    }
-    const sessionKey = `unit_vote_session_${selectedPeriodId}_${selectedDeptId}`;
-    const newSession = {
-      status: "OPEN",
-      durationMinutes: 15,
-      startedAt: Date.now(),
-      expiresAt: Date.now() + 15 * 60 * 1000,
-    };
-    localStorage.setItem(sessionKey, JSON.stringify(newSession));
-    setMeetingSessionStatus("OPEN");
-    if (!meetingDate) {
-      setMeetingDate(new Date().toISOString().split("T")[0]);
-    }
-    setOpenVotingQrModal(true);
-    toast.success(MSG.meetingStarted);
-  };
 
-  const handleCloseMeeting = async () => {
-    if (!selectedPeriodId || !selectedDeptId) return;
-    const sessionKey = `unit_vote_session_${selectedPeriodId}_${selectedDeptId}`;
-    const closedSession = {
-      status: "CLOSED",
-      durationMinutes: 15,
-      closedAt: Date.now(),
-    };
-    localStorage.setItem(sessionKey, JSON.stringify(closedSession));
-    setMeetingSessionStatus("CLOSED");
-    toast.success(MSG.meetingClosed);
-    await loadData(selectedPeriodId, selectedDeptId);
-  };
 
-  const handleReopenMeeting = () => {
-    handleStartMeeting();
-  };
 
   const handleDevSeedStaff = async () => {
     if (!selectedPeriodId) return;
@@ -1053,83 +850,6 @@ export default function UnitEvaluationProposalMasterPage() {
     }
   };
 
-  const handleImportMau04Excel = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      try {
-        const bstr = evt.target?.result;
-        const wb = XLSX.read(bstr, { type: "binary" });
-        const sheetName = wb.SheetNames[0];
-        const ws = wb.Sheets[sheetName];
-        const rows: any[][] = XLSX.utils.sheet_to_json(ws, { header: 1 });
-
-        let headerRowIndex = -1;
-        for (let r = 0; r < Math.min(rows.length, 15); r++) {
-          const rowText = (rows[r] || []).join(" ").toLowerCase();
-          if (rowText.includes("mã nhân sự") || (rowText.includes("stt") && rowText.includes("họ và tên"))) {
-            headerRowIndex = r;
-            break;
-          }
-        }
-
-        if (headerRowIndex === -1) {
-          toast.error(MSG.excelInvalidStructure);
-          return;
-        }
-
-        const dataRows = rows.slice(headerRowIndex + 1);
-        const importedNominations: EmulationNominationDto[] = [];
-
-        dataRows.forEach((row, i) => {
-          if (!row || row.length < 3) return;
-          const personalId = String(row[1] || "").trim();
-          const fullName = String(row[2] || "").trim();
-          if (!fullName || fullName.toLowerCase().includes("trưởng đơn vị") || fullName.toLowerCase().includes("ngày")) return;
-
-          const isXs = String(row[5] || "").toLowerCase().includes("x");
-          const isTot = String(row[6] || "").toLowerCase().includes("x");
-          const isHt = String(row[7] || "").toLowerCase().includes("x");
-          const isKht = String(row[8] || "").toLowerCase().includes("x");
-
-          let detectedRating = "HOAN_THANH_TOT_NHIEM_VU";
-          if (isXs) detectedRating = "HOAN_THANH_XUAT_SAC_NHIEM_VU";
-          else if (isTot) detectedRating = "HOAN_THANH_TOT_NHIEM_VU";
-          else if (isHt) detectedRating = "HOAN_THANH_NHIEM_VU";
-          else if (isKht) detectedRating = "KHONG_HOAN_THANH_NHIEM_VU";
-
-          const existing = nominations.find((n) => n.personalId === personalId);
-          importedNominations.push({
-            userId: existing?.userId || `user_${personalId}`,
-            personalId: personalId || `VC${i + 1}`,
-            userFullName: fullName,
-            nominationType: existing?.nominationType || "INDIVIDUAL",
-            awardTitle: existing?.awardTitle || (isXs ? "TITLE_CSTDCS" : "TITLE_LDTT_CN"),
-            unitRating: detectedRating,
-            note: detectedRating,
-            voteCount: existing?.voteCount ?? (attendeeCount || 10),
-            voteTotal: existing?.voteTotal ?? (attendeeCount || 10),
-            votePercentage: 100,
-            isRecommended: true,
-          });
-        });
-
-        if (importedNominations.length > 0) {
-          setNominations(importedNominations);
-          setScannedSummaryListUrl(`https://storage.iuh.edu.vn/dossiers/2026-2027/${file.name}`);
-          toast.success(MSG.importExcelSuccess);
-        } else {
-          toast.warning(MSG.excelNoRows);
-        }
-      } catch (err: unknown) {
-        console.error(err);
-        toast.error(MSG.importExcelFailed);
-      }
-    };
-    reader.readAsBinaryString(file);
-  };
 
   const buildEvaluationRequestDto = (): UnitEvaluationRequestDto => {
     const reportData = {
@@ -1363,49 +1083,6 @@ export default function UnitEvaluationProposalMasterPage() {
     }
   };
 
-  const handleExportMauBienBanHop = async () => {
-    try {
-      const now = new Date(meetingDate || Date.now());
-      const signDay = String(now.getDate()).padStart(2, "0");
-      const signMonth = String(now.getMonth() + 1).padStart(2, "0");
-      const signYear = String(now.getFullYear());
-
-      const countXuatSac = staffEvaluations.filter((s) => s.selfRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU").length;
-      const countTot = staffEvaluations.filter((s) => s.selfRating === "HOAN_THANH_TOT_NHIEM_VU").length;
-      const countHoanThanh = staffEvaluations.filter((s) => s.selfRating === "HOAN_THANH_NHIEM_VU").length;
-      const countKhongHoanThanh = staffEvaluations.filter((s) => s.selfRating === "KHONG_HOAN_THANH_NHIEM_VU").length;
-
-      const dataToMerge: Record<string, unknown> = {
-        departmentName: currentDept?.departmentName || "Khoa Công nghệ Thông tin",
-        academicYear: selectedPeriod?.academicYear || "2026 - 2027",
-        meetingDate: meetingDate || `${signDay}/${signMonth}/${signYear}`,
-        meetingLocation: meetingLocation || "Văn phòng Khoa",
-        totalStaffCount: totalStaffCount || precheck?.totalStaff || staffEvaluations.length || 0,
-        attendeeCount: attendeeCount || staffEvaluations.length || 0,
-        absentCount: absentCount || 0,
-        meetingChairman: meetingChairman || "Trưởng Đơn vị",
-        meetingSecretary: meetingSecretary || "Thư ký Đơn vị",
-        countXuatSac,
-        countTot,
-        countHoanThanh,
-        countKhongHoanThanh,
-        voteRatio: 100,
-        signDay,
-        signMonth,
-        signYear,
-      };
-
-      await exportDocxWithData(
-        "/templates/05. MauBienbanhop_template.docx",
-        dataToMerge,
-        `05_MauBienBanHop_${currentDept?.departmentName || "DonVi"}.docx`
-      );
-      toast.success(MSG.exportMau05Success);
-    } catch (err: unknown) {
-      console.error(err);
-      toast.error(MSG.exportMau05Failed);
-    }
-  };
 
 
   const handleExportBienBanThiDuaDonVi = async () => {
@@ -1508,24 +1185,6 @@ export default function UnitEvaluationProposalMasterPage() {
     }
   };
 
-  const handleExportMau04Excel = () => {
-    const staffRows = staffEvaluations.map((s, idx) => ({
-      stt: idx + 1,
-      personalId: s.personalId || "",
-      fullName: s.fullName || "",
-      departmentName: currentDept?.departmentName || "Khoa Công nghệ Thông tin",
-      position: "Viên chức / Giảng viên",
-      rating: s.selfRating || "HOAN_THANH_TOT_NHIEM_VU",
-      note: s.status === "FINAL_APPROVED" ? "Đã duyệt" : "",
-    }));
-
-    exportMau04BangTongHopExcel(
-      currentDept?.departmentName || "Khoa Công nghệ Thông tin",
-      selectedPeriod?.academicYear || "2026 - 2027",
-      staffRows
-    );
-    toast.success(MSG.exportMau04Success);
-  };
 
   const handleExportMau03Excel = () => {
     const nomRows = nominations.map((n, idx) => ({
@@ -1551,133 +1210,8 @@ export default function UnitEvaluationProposalMasterPage() {
   };
 
 
-  const handleDownloadMauPhieuBinhXet = () => {
-    const link = document.createElement("a");
-    link.href = "/templates/Mau phieu binh xet danh hieu thi dua.docx";
-    link.download = `Mau_phieu_binh_xet_danh_hieu_thi_dua_${currentDept?.departmentName || "DonVi"}.docx`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast.success(MSG.downloadBallotSuccess);
-  };
 
-  const handleDownloadBaoCaoCstdcs = async (nom: EmulationNominationDto) => {
-    try {
-      const staff = staffEvaluations.find(
-        (s) =>
-          (nom.personalId && s.personalId === nom.personalId) ||
-          (nom.userId && s.userId === nom.userId) ||
-          (nom.userFullName && s.fullName === nom.userFullName)
-      );
 
-      let cstdcsData: any = {};
-      if (staff?.cstdcsReportJson) {
-        try {
-          cstdcsData =
-            typeof staff.cstdcsReportJson === "string"
-              ? JSON.parse(staff.cstdcsReportJson)
-              : staff.cstdcsReportJson;
-        } catch {
-          cstdcsData = {};
-        }
-      }
-
-      const now = new Date(staff?.submittedAt || Date.now());
-      const signDay = String(now.getDate()).padStart(2, "0");
-      const signMonth = String(now.getMonth() + 1).padStart(2, "0");
-      const signYear = String(now.getFullYear());
-
-      const ratingsHistory =
-        cstdcsData.ratingsHistory && cstdcsData.ratingsHistory.length > 0
-          ? cstdcsData.ratingsHistory
-          : [
-              {
-                year: "2023 - 2024",
-                content: "Hoàn thành xuất sắc nhiệm vụ",
-                decision: "Quyết định của Trường ĐH Công nghiệp TP.HCM",
-              },
-            ];
-
-      const titlesHistory =
-        cstdcsData.titlesHistory && cstdcsData.titlesHistory.length > 0
-          ? cstdcsData.titlesHistory
-          : [
-              {
-                year: "2023 - 2024",
-                content: "Chiến sĩ thi đua cơ sở",
-                decision: "Quyết định của Trường ĐH Công nghiệp TP.HCM",
-              },
-            ];
-
-      const awardsHistory =
-        cstdcsData.awardsHistory && cstdcsData.awardsHistory.length > 0
-          ? cstdcsData.awardsHistory
-          : [
-              {
-                year: "2023 - 2024",
-                content: "Giấy khen của Hiệu trưởng",
-                decision: "Quyết định của Trường ĐH Công nghiệp TP.HCM",
-              },
-            ];
-
-      const dataToMerge: Record<string, unknown> = {
-        fullName: (nom.userFullName || staff?.fullName || "Cán bộ").toUpperCase(),
-        departmentName: currentDept?.departmentName || staff?.departmentName || "Khoa Công nghệ Thông tin",
-        position: staff?.isManager ? "Trưởng đơn vị / Cán bộ quản lý" : "Giảng viên",
-        birthDate: cstdcsData.birthDate || "...",
-        gender: cstdcsData.gender || "Nam/Nữ",
-        ethnicity: cstdcsData.ethnicity || "Kinh",
-        homeTown: cstdcsData.homeTown || "...",
-        residence: cstdcsData.residence || "...",
-        educationLevel: cstdcsData.educationLevel || "Đại học",
-        degree: cstdcsData.degree || "Tiến sĩ",
-        duties:
-          cstdcsData.duties ||
-          "Thực hiện đầy đủ nhiệm vụ giảng dạy, NCKH và công tác chuyên môn được giao theo kế hoạch năm học.",
-        results:
-          cstdcsData.results ||
-          "Hoàn thành xuất sắc nhiệm vụ chuyên môn và nghiên cứu khoa học theo định mức của Nhà trường.",
-        initiativeName:
-          cstdcsData.initiativeName ||
-          "Sáng kiến đổi mới phương pháp giảng dạy và ứng dụng công nghệ thông tin",
-        decisionNumber: cstdcsData.decisionNumber || "Số ... /QĐ-ĐHCN",
-        initiativeSummary:
-          cstdcsData.initiativeSummary ||
-          "Sáng kiến đã được áp dụng hiệu quả vào công tác đào tạo và nghiên cứu khoa học của Khoa và Nhà trường.",
-        ratingsHistory,
-        titlesHistory,
-        awardsHistory,
-        signDay,
-        signMonth,
-        signYear,
-        signatureImage: staff?.signatureUrl || "",
-      };
-
-      await exportDocxWithData(
-        "/templates/6 Bao cao thanh tich danh hieu CSTD Co So_template.docx",
-        dataToMerge,
-        `06_Bao_cao_CSTDCS_${nom.personalId || "can_bo"}.docx`
-      );
-      toast.success(MSG.exportMau06Success);
-    } catch (err: unknown) {
-      console.error(err);
-      toast.error(MSG.exportMau06Failed);
-    }
-  };
-
-  const handleAgreeWithAllSelfRatings = () => {
-    const effectiveTotal = attendeeCount || totalStaffCount || precheck?.totalStaff || 10;
-    setNominations((prev) =>
-      prev.map((n) => ({
-        ...n,
-        isRecommended: true,
-        voteCount: effectiveTotal,
-        voteTotal: effectiveTotal,
-        votePercentage: 100,
-      }))
-    );
-    toast.success(MSG.agreeAllSuccess);
-  };
 
   const isDossierFinal =
     dossier?.status === "SUBMITTED" ||
@@ -1747,52 +1281,7 @@ export default function UnitEvaluationProposalMasterPage() {
   };
 
 
-  const handleAutoFillVotes = (percentage: number = 100) => {
-    const total = attendeeCount || totalStaffCount || precheck?.totalStaff || staffEvaluations.length || 10;
-    const count = Math.round((total * percentage) / 100);
-    setNominations((prev) =>
-      prev.map((nom) => {
-        const isCstd =
-          nom.awardTitle?.toUpperCase() === "TITLE_CSTDCS" ||
-          nom.awardTitle?.toUpperCase() === "TITLE_CSTĐCS";
-        if (isCstd) {
-          return {
-            ...nom,
-            voteCount: count,
-            voteTotal: total,
-            votePercentage: percentage,
-            isRecommended: true,
-          };
-        }
-        return {
-          ...nom,
-          voteCount: undefined,
-          voteTotal: undefined,
-          votePercentage: undefined,
-          isRecommended: nom.isRecommended ?? true,
-        };
-      })
-    );
-    toast.success(MSG.autoFillVotesSuccess);
-  };
 
-  const handleCompleteStep1 = async () => {
-    if (!attendeeCount || attendeeCount <= 0) {
-      toast.warning(MSG.attendeeMissing);
-    }
-    if (nominations.length === 0) {
-      toast.error(MSG.noNominations);
-      return;
-    }
-    const invalidVote = nominations.find((n) => (n.voteCount ?? 0) > Number(attendeeCount || totalStaffCount || 10));
-    if (invalidVote) {
-      toast.error(MSG.voteExceeded(invalidVote.userFullName || "cán bộ"));
-      return;
-    }
-    await handleSaveDraft();
-    handleTabChange("collective");
-    toast.success(MSG.step1Done);
-  };
 
   const handleCompleteStep2 = async () => {
     if (!proposedRating) {
@@ -1835,9 +1324,6 @@ export default function UnitEvaluationProposalMasterPage() {
     }
   })();
 
-  const votingRoomUrl = `/evaluation/unit-voting?deptId=${selectedDeptId}&periodId=${selectedPeriodId}`;
-  const voterTotal = voterProgress.total || attendeeCount;
-  const voterPercent = Math.round((voterProgress.voted / (voterProgress.total || attendeeCount || 1)) * 100);
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 pb-16">
@@ -1963,601 +1449,14 @@ export default function UnitEvaluationProposalMasterPage() {
             BƯỚC 1: CUỘC HỌP ĐƠN VỊ & BÌNH XÉT CÁ NHÂN VIÊN CHỨC
         ══════════════════════════════════════════════════════════════════ */}
         <TabsContent value="meeting_individual" className="space-y-6 pt-4">
-          {/* Điều hành phiên họp & bỏ phiếu kín */}
-          <Card className="border-slate-200 shadow-xs">
-            <CardHeader className="flex flex-col gap-3 border-b border-slate-200 pb-3 sm:flex-row sm:items-center sm:justify-between">
-              <CardTitle className="text-base font-semibold text-slate-900">Phiên họp bỏ phiếu kín</CardTitle>
-              {meetingSessionStatus === "NOT_STARTED" ? (
-                <Badge variant="outline" className="border-slate-200 bg-slate-50 text-xs font-medium text-slate-700">
-                  Chưa mở
-                </Badge>
-              ) : meetingSessionStatus === "OPEN" ? (
-                <Badge variant="outline" className="border-amber-200 bg-amber-50 text-xs font-medium text-amber-700">
-                  Đang mở hòm phiếu
-                </Badge>
-              ) : (
-                <Badge variant="outline" className="gap-1 border-emerald-200 bg-emerald-50 text-xs font-medium text-emerald-700">
-                  <Lock className="h-4 w-4" />
-                  Đã khóa hòm phiếu
-                </Badge>
-              )}
-            </CardHeader>
-            <CardContent className="pt-4">
-              {meetingSessionStatus === "NOT_STARTED" ? (
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-sm text-slate-700">
-                    Mở phòng bỏ phiếu để cán bộ quét mã QR và bỏ phiếu trên điện thoại.
-                  </p>
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={handleStartMeeting}
-                      disabled={isReadOnly}
-                      title="Chỉ tạo mã QR tại chỗ mà không chuyển trang"
-                    >
-                      <QrCode className="h-4 w-4" />
-                      Chiếu mã QR
-                    </Button>
-                    <Button
-                      type="button"
-                      onClick={() => {
-                        handleStartMeeting();
-                        navigate(votingRoomUrl);
-                      }}
-                      disabled={isReadOnly}
-                      className="bg-[#21409A] text-white hover:bg-[#1a347d]"
-                    >
-                      <Vote className="h-4 w-4" />
-                      Mở phòng bỏ phiếu
-                    </Button>
-                  </div>
-                </div>
-              ) : meetingSessionStatus === "OPEN" ? (
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                  <div className="w-full max-w-md space-y-2">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="font-medium text-slate-700">Đã bỏ phiếu</span>
-                      <span className="font-semibold text-slate-900">
-                        {voterProgress.voted} / {voterTotal} ({voterPercent}%)
-                      </span>
-                    </div>
-                    <Progress value={voterPercent} />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button type="button" variant="outline" onClick={() => navigate(votingRoomUrl)}>
-                      <Vote className="h-4 w-4" />
-                      Vào phòng bỏ phiếu
-                    </Button>
-                    <Button type="button" variant="outline" onClick={() => setOpenVotingQrModal(true)}>
-                      <QrCode className="h-4 w-4" />
-                      Chiếu mã QR
-                    </Button>
-                    <Button type="button" variant="destructive" onClick={handleCloseMeeting}>
-                      <StopCircle className="h-4 w-4" />
-                      Khóa hòm phiếu
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-sm text-slate-700">Kết quả bỏ phiếu đã cập nhật vào bảng bình xét bên dưới.</p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button type="button" variant="outline" size="sm" onClick={() => navigate(votingRoomUrl)}>
-                      <Vote className="h-4 w-4" />
-                      Xem phòng bỏ phiếu
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleReopenMeeting}
-                      disabled={isReadOnly}
-                    >
-                      <RefreshCw className="h-4 w-4" />
-                      Mở lại hòm phiếu
-                    </Button>
-                    <Button type="button" variant="outline" size="sm" onClick={() => setOpenVotingQrModal(true)}>
-                      <QrCode className="h-4 w-4" />
-                      Xem mã QR
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Thông tin phiên họp & thành phần tham dự */}
-          <Card className="border-slate-200 shadow-xs">
-            <CardHeader className="border-b border-slate-200 pb-3">
-              <CardTitle className="text-base font-semibold text-slate-900">Thông tin phiên họp</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4 pt-4">
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-slate-700">
-                    Ngày họp <span className="text-red-600">*</span>
-                  </Label>
-                  <Input
-                    type="date"
-                    value={meetingDate}
-                    onChange={(e) => setMeetingDate(e.target.value)}
-                    disabled={isReadOnly}
-                    className="h-8 bg-white text-xs"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-slate-700">Địa điểm</Label>
-                  <Input
-                    value={meetingLocation}
-                    onChange={(e) => setMeetingLocation(e.target.value)}
-                    disabled={isReadOnly}
-                    placeholder="VD: Văn phòng Khoa"
-                    className="h-8 bg-white text-xs font-medium"
-                  />
-                  {!isReadOnly && (
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {[
-                        `Văn phòng ${currentDept?.departmentName || "Khoa"} (Nhà H)`,
-                        "Phòng họp A.2 (Nhà A)",
-                        "Hội trường E4",
-                        "Trực tuyến qua MS Teams",
-                        "Trực tiếp kết hợp MS Teams",
-                      ].map((loc) => (
-                        <button
-                          key={loc}
-                          type="button"
-                          onClick={() => setMeetingLocation(loc)}
-                          className="cursor-pointer rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-slate-700 transition-colors hover:bg-slate-100"
-                        >
-                          {loc}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 border-t border-slate-200 pt-3 md:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-slate-700">Chủ trì</Label>
-                  <div className="flex items-center gap-2">
-                    <Input
-                      value={meetingChairman}
-                      onChange={(e) => setMeetingChairman(e.target.value)}
-                      disabled={isReadOnly}
-                      placeholder="Họ tên - Chức vụ"
-                      className="h-8 bg-white text-xs font-semibold text-slate-900"
-                    />
-                    {!isReadOnly && staffEvaluations.length > 0 && (
-                      <Select
-                        onValueChange={(val) => {
-                          const s = staffEvaluations.find((x) => x.fullName === val || x.personalId === val);
-                          if (s) {
-                            setMeetingChairman(`${s.isManager ? "TS. " : ""}${s.fullName} - ${s.isManager ? "Trưởng Khoa" : "Giảng viên"}`);
-                          }
-                        }}
-                      >
-                        <SelectTrigger className="h-8 w-[140px] shrink-0 bg-white text-xs" aria-label="Chọn chủ trì">
-                          <SelectValue placeholder="Chọn nhanh" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {staffEvaluations.map((s) => (
-                            <SelectItem key={s.personalId || s.id} value={s.personalId || s.fullName || ""} className="text-xs">
-                              {s.fullName} {s.isManager ? "(Trưởng ĐV)" : ""}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-slate-700">Thư ký</Label>
-                  <div className="flex items-center gap-2">
-                    <Input
-                      value={meetingSecretary}
-                      onChange={(e) => setMeetingSecretary(e.target.value)}
-                      disabled={isReadOnly}
-                      placeholder="Họ tên - Chức vụ"
-                      className="h-8 bg-white text-xs font-semibold text-slate-900"
-                    />
-                    {!isReadOnly && staffEvaluations.length > 0 && (
-                      <Select
-                        onValueChange={(val) => {
-                          const s = staffEvaluations.find((x) => x.fullName === val || x.personalId === val);
-                          if (s) {
-                            setMeetingSecretary(`ThS. ${s.fullName} - Giảng viên (Thư ký)`);
-                          }
-                        }}
-                      >
-                        <SelectTrigger className="h-8 w-[140px] shrink-0 bg-white text-xs" aria-label="Chọn thư ký">
-                          <SelectValue placeholder="Chọn nhanh" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {staffEvaluations.map((s) => (
-                            <SelectItem key={s.personalId || s.id} value={s.personalId || s.fullName || ""} className="text-xs">
-                              {s.fullName}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs sm:grid-cols-3">
-                <div>
-                  <Label className="text-xs font-medium text-slate-500">Tổng triệu tập</Label>
-                  <Input
-                    type="number"
-                    value={totalStaffCount === 0 ? "" : totalStaffCount}
-                    onChange={(e) => setTotalStaffCount(e.target.value === "" ? 0 : Number(e.target.value))}
-                    disabled={isReadOnly}
-                    className="mt-1 h-8 bg-white text-center text-xs font-semibold"
-                  />
-                </div>
-                <div>
-                  <Label className="text-xs font-medium text-slate-500">Có mặt</Label>
-                  <Input
-                    type="number"
-                    value={attendeeCount === 0 ? "" : attendeeCount}
-                    onChange={(e) => setAttendeeCount(e.target.value === "" ? 0 : Number(e.target.value))}
-                    disabled={isReadOnly}
-                    className="mt-1 h-8 bg-white text-center text-xs font-semibold"
-                  />
-                </div>
-                <div>
-                  <Label className="text-xs font-medium text-slate-500">Vắng mặt</Label>
-                  <Input
-                    type="number"
-                    value={absentCount === 0 ? "" : absentCount}
-                    onChange={(e) => setAbsentCount(e.target.value === "" ? 0 : Number(e.target.value))}
-                    disabled={isReadOnly}
-                    className="mt-1 h-8 bg-white text-center text-xs font-semibold"
-                  />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Chỉ tiêu trần 15% CSTĐCS & thống kê biểu quyết */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-2xs">
-              <span className="block text-xs font-medium text-slate-500">Đại biểu dự họp</span>
-              <div className="mt-1 text-2xl font-bold text-slate-900">
-                {attendeeCount || totalStaffCount || precheck?.totalStaff || staffEvaluations.length || 0}
-              </div>
-            </div>
-
-            <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-2xs">
-              <span className="block text-xs font-medium text-slate-500">Cá nhân đạt LĐTT</span>
-              <div className="mt-1 text-2xl font-bold text-slate-900">{totalEligibleLdtt}</div>
-            </div>
-
-            <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-2xs">
-              <span className="block text-xs font-medium text-slate-500">Chỉ tiêu CSTĐCS (15%)</span>
-              <div className="mt-1 text-2xl font-bold text-slate-900">{cstdcsQuota}</div>
-              {totalEligibleLdtt < 7 && (
-                <p className="mt-0.5 text-xs text-slate-500">Dưới 7 LĐTT → chỉ tiêu = 0</p>
-              )}
-            </div>
-
-            <div
-              className={cn(
-                "rounded-lg border p-4 shadow-2xs",
-                isCeilingExceeded ? "border-red-200 bg-red-50" : "border-slate-200 bg-white"
-              )}
-            >
-              <span className="block text-xs font-medium text-slate-500">CSTĐCS đề xuất</span>
-              <div className={cn("mt-1 text-2xl font-bold", isCeilingExceeded ? "text-red-600" : "text-slate-900")}>
-                {cstdcsNominatedCount} / {cstdcsQuota}
-              </div>
-              <Badge
-                variant="outline"
-                className={cn(
-                  "mt-1 text-xs font-medium",
-                  isCeilingExceeded
-                    ? "border-red-200 bg-red-50 text-red-600"
-                    : "border-emerald-200 bg-emerald-50 text-emerald-700"
-                )}
-              >
-                {isCeilingExceeded ? "Vượt trần" : "Trong giới hạn"}
-              </Badge>
-            </div>
-          </div>
-
-          {isCeilingExceeded && (
-            <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>
-                Đề xuất <strong>{cstdcsNominatedCount}</strong> CSTĐCS vượt chỉ tiêu <strong>{cstdcsQuota}</strong>: cần
-                đính kèm văn bản giải trình đặc cách ở bước tổng hợp & ký nộp.
-              </span>
-            </div>
-          )}
-
-          {/* Bảng bình xét & biểu quyết */}
-          <Card className="border-slate-200 shadow-xs">
-            <CardHeader className="flex flex-col gap-3 border-b border-slate-200 pb-3 md:flex-row md:items-center md:justify-between">
-              <CardTitle className="text-base font-semibold text-slate-900">Bình xét cá nhân</CardTitle>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setOpenVotingQrModal(true)}
-                  title="Mở mã QR hòm phiếu kín để cán bộ quét bằng điện thoại"
-                >
-                  <QrCode className="h-4 w-4" />
-                  Chiếu mã QR
-                </Button>
-
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button size="sm" variant="outline">
-                      Tiện ích
-                      <ChevronDown className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-56 text-xs">
-                    <DropdownMenuItem
-                      onClick={handleAgreeWithAllSelfRatings}
-                      disabled={isReadOnly || nominations.length === 0}
-                      className="cursor-pointer"
-                    >
-                      <CheckSquare className="mr-2 h-4 w-4" />
-                      Đồng ý tất cả mức tự nhận
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() => handleAutoFillVotes(100)}
-                      disabled={isReadOnly || nominations.length === 0}
-                      className="cursor-pointer"
-                    >
-                      <ListChecks className="mr-2 h-4 w-4" />
-                      Điền 100% biểu quyết
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      onClick={() => excelInputRef.current?.click()}
-                      disabled={isReadOnly}
-                      className="cursor-pointer"
-                    >
-                      <UploadCloud className="mr-2 h-4 w-4" />
-                      Nhập Excel Mẫu 04
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={handleExportMau04Excel} className="cursor-pointer">
-                      <FileSpreadsheet className="mr-2 h-4 w-4" />
-                      Xuất Excel Mẫu 04
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={handleDownloadMauPhieuBinhXet} className="cursor-pointer">
-                      <Printer className="mr-2 h-4 w-4" />
-                      In phiếu bầu giấy
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={handleExportMauBienBanHop} className="cursor-pointer">
-                      <Download className="mr-2 h-4 w-4" />
-                      Xuất Biên bản Mẫu 05
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    handleStartMeeting();
-                    navigate(votingRoomUrl);
-                  }}
-                  className="bg-[#21409A] text-white hover:bg-[#1a347d]"
-                  title="Mở phòng bỏ phiếu kín để phát động biểu quyết"
-                >
-                  <Vote className="h-4 w-4" />
-                  Mở phòng bỏ phiếu
-                </Button>
-
-                <input
-                  type="file"
-                  ref={excelInputRef}
-                  accept=".xls,.xlsx"
-                  className="hidden"
-                  onChange={handleImportMau04Excel}
-                />
-              </div>
-            </CardHeader>
-            <CardContent className="pt-4">
-              <Table className="text-xs">
-                <TableHeader>
-                  <TableRow className="bg-slate-50 hover:bg-slate-50">
-                    <TableHead className="w-10 text-center">STT</TableHead>
-                    <TableHead className="min-w-[160px]">Cán bộ / Viên chức</TableHead>
-                    <TableHead className="w-32">Tự nhận xét</TableHead>
-                    <TableHead className="w-40">Đơn vị xếp loại</TableHead>
-                    <TableHead className="w-44">Danh hiệu đề xuất</TableHead>
-                    <TableHead className="min-w-[160px] text-center">Phiếu CSTĐCS (Đồng ý / Sĩ số)</TableHead>
-                    <TableHead className="w-20 text-center">Tỷ lệ</TableHead>
-                    <TableHead className="w-28 text-center">Kết luận</TableHead>
-                    <TableHead className="w-28 text-center">Mẫu 06</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {nominations.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={9} className="py-8 text-center text-slate-500">
-                        <Users className="mx-auto mb-2 h-5 w-5 text-slate-300" />
-                        Chưa có đánh giá cá nhân nào trong đợt này.
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    nominations.map((nom, idx) => {
-                      const isCstd =
-                        nom.awardTitle?.toUpperCase() === "TITLE_CSTDCS" ||
-                        nom.awardTitle?.toUpperCase() === "TITLE_CSTĐCS";
-                      const isLdtt = nom.awardTitle?.toUpperCase().includes("LDTT");
-                      const currentAttendee = Number(attendeeCount) || staffEvaluations.length || 10;
-                      const isVoteExceeded = (nom.voteCount ?? 0) > currentAttendee;
-
-                      return (
-                        <TableRow key={idx}>
-                          <TableCell className="text-center font-medium text-slate-500">{idx + 1}</TableCell>
-                          <TableCell className="font-semibold text-slate-900">
-                            {nom.userFullName}
-                            <div className="font-mono text-xs font-normal text-slate-500">{nom.personalId || "VC"}</div>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className="border-slate-200 bg-slate-50 text-xs font-medium text-slate-700">
-                              {nom.note === "HOAN_THANH_XUAT_SAC_NHIEM_VU"
-                                ? "Xuất sắc"
-                                : nom.note === "HOAN_THANH_TOT_NHIEM_VU"
-                                ? "Hoàn thành tốt"
-                                : nom.note === "HOAN_THANH_NHIEM_VU"
-                                ? "Hoàn thành NV"
-                                : nom.note || "Hoàn thành tốt"}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            <Select
-                              value={nom.unitRating || nom.note || "HOAN_THANH_TOT_NHIEM_VU"}
-                              onValueChange={(val) => handleSetUnitRating(idx, val)}
-                              disabled={isReadOnly}
-                            >
-                              <SelectTrigger className="h-8 w-[140px] bg-white text-xs font-medium">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="HOAN_THANH_XUAT_SAC_NHIEM_VU">Xuất sắc nhiệm vụ</SelectItem>
-                                <SelectItem value="HOAN_THANH_TOT_NHIEM_VU">Hoàn thành tốt</SelectItem>
-                                <SelectItem value="HOAN_THANH_NHIEM_VU">Hoàn thành nhiệm vụ</SelectItem>
-                                <SelectItem value="KHONG_HOAN_THANH_NHIEM_VU">Không hoàn thành</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </TableCell>
-                          <TableCell>
-                            <Select
-                              value={isCstd ? "TITLE_CSTDCS" : isLdtt ? "TITLE_LDTT_CN" : "NONE"}
-                              onValueChange={(val) => handleSetAwardTitle(idx, val)}
-                              disabled={isReadOnly}
-                            >
-                              <SelectTrigger className="h-8 w-[150px] bg-white text-xs">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="TITLE_LDTT_CN">Lao động tiên tiến</SelectItem>
-                                <SelectItem value="TITLE_CSTDCS">Chiến sĩ thi đua cơ sở</SelectItem>
-                                <SelectItem value="NONE">Không đề xuất danh hiệu</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </TableCell>
-                          <TableCell className="text-center">
-                            {isCstd ? (
-                              <div className="flex flex-col items-center">
-                                <div className="flex items-center justify-center gap-1">
-                                  <Input
-                                    type="number"
-                                    className={cn(
-                                      "h-8 w-14 bg-white text-center text-xs font-semibold",
-                                      isVoteExceeded && "border-red-200 bg-red-50 text-red-600"
-                                    )}
-                                    value={nom.voteCount === 0 ? "" : (nom.voteCount ?? 0)}
-                                    placeholder="0"
-                                    aria-label="Số phiếu đồng ý"
-                                    onChange={(e) =>
-                                      handleUpdateVote(
-                                        idx,
-                                        e.target.value === "" ? 0 : Number(e.target.value),
-                                        nom.voteTotal ?? currentAttendee
-                                      )
-                                    }
-                                    disabled={isReadOnly}
-                                  />
-                                  <span className="text-slate-400">/</span>
-                                  <Input
-                                    type="number"
-                                    className="h-8 w-14 bg-white text-center text-xs text-slate-700"
-                                    value={nom.voteTotal === 0 ? "" : (nom.voteTotal ?? currentAttendee)}
-                                    placeholder="0"
-                                    aria-label="Sĩ số"
-                                    onChange={(e) =>
-                                      handleUpdateVote(
-                                        idx,
-                                        nom.voteCount ?? 0,
-                                        e.target.value === "" ? 0 : Number(e.target.value)
-                                      )
-                                    }
-                                    disabled={isReadOnly}
-                                  />
-                                </div>
-                                {isVoteExceeded && (
-                                  <span className="mt-0.5 block text-xs font-medium text-red-600">
-                                    Vượt sĩ số ({currentAttendee})
-                                  </span>
-                                )}
-                              </div>
-                            ) : (
-                              <span className="text-slate-400">—</span>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-center font-semibold text-slate-900">
-                            {isCstd ? `${nom.votePercentage ?? 100}%` : "—"}
-                          </TableCell>
-                          <TableCell className="text-center">
-                            {isCstd ? (
-                              (nom.votePercentage ?? 100) >= 70 ? (
-                                <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-xs font-medium text-emerald-700">
-                                  Đạt (≥ 70%)
-                                </Badge>
-                              ) : (
-                                <Badge variant="outline" className="border-red-200 bg-red-50 text-xs font-medium text-red-600">
-                                  Không đạt
-                                </Badge>
-                              )
-                            ) : (
-                              <Badge variant="outline" className="border-slate-200 bg-slate-50 text-xs font-medium text-slate-700">
-                                Đạt chuẩn LĐTT
-                              </Badge>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-center">
-                            {isCstd && nom.isRecommended ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="h-8 px-2 text-xs text-[#21409A]"
-                                onClick={() => handleDownloadBaoCaoCstdcs(nom)}
-                                title="Tải Mẫu 06 Báo cáo thành tích Chiến sĩ thi đua cơ sở"
-                              >
-                                <Download className="h-4 w-4" />
-                                Mẫu 06
-                              </Button>
-                            ) : (
-                              <span className="text-slate-300">—</span>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })
-                  )}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-
-          <div className="flex items-center justify-between pt-2">
-            <Button type="button" variant="outline" onClick={handleSaveDraft} disabled={saving || isReadOnly}>
-              <Save className="h-4 w-4" />
-              Lưu nháp
-            </Button>
-            <Button
-              type="button"
-              onClick={handleCompleteStep1}
-              disabled={saving || isReadOnly}
-              className="bg-[#21409A] text-white hover:bg-[#1a347d]"
-            >
-              Hoàn thành & tiếp tục
-              <ArrowRight className="h-4 w-4" />
-            </Button>
-          </div>
+          <IndividualReviewPanel
+            periodId={selectedPeriodId}
+            departmentId={selectedDeptId}
+            evaluations={staffEvaluations}
+            readOnly={isReadOnly}
+            onChanged={() => void loadData(selectedPeriodId, selectedDeptId)}
+            onDone={() => { void loadData(selectedPeriodId, selectedDeptId); handleTabChange("collective"); }}
+          />
         </TabsContent>
 
         {/* ══════════════════════════════════════════════════════════════════
@@ -3729,15 +2628,6 @@ export default function UnitEvaluationProposalMasterPage() {
         description="Vẽ hoặc tải ảnh chữ ký để chèn vào báo cáo thành tích tập thể và biểu mẫu đề xuất."
       />
 
-      <VotingQrDialog
-        open={openVotingQrModal}
-        onOpenChange={setOpenVotingQrModal}
-        periodId={selectedPeriodId}
-        departmentId={selectedDeptId}
-        periodName={selectedPeriod?.name}
-        departmentName={currentDept?.departmentName}
-        attendeeCount={Number(attendeeCount) || staffEvaluations.length || 10}
-      />
     </div>
   );
 }

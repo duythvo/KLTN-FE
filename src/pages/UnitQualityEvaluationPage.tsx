@@ -1,3 +1,5 @@
+import { StatKpiCard } from "@/features/dashboard/components/StatKpiCard";
+import { Users, FileCheck2, UserCheck, Award } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,7 +28,7 @@ ShieldAlert
 import { useEffect,useState } from "react";
 import { toast } from "sonner";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
-import { getErrorMessage } from "@/lib/utils";
+import { getErrorMessage, scrollPageToTop } from "@/lib/utils";
 
 export default function UnitQualityEvaluationPage() {
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
@@ -175,6 +177,7 @@ export default function UnitQualityEvaluationPage() {
     try {
       const submitted = await evaluationApi.submitUnitEvaluation(buildRequestDto());
       setEvaluation(submitted);
+      scrollPageToTop(); // show the success state at the top
       toast.success(COMMON_UI_MESSAGES.unitEvaluationSubmitted);
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.unitEvaluationSubmitFailed));
@@ -243,30 +246,12 @@ export default function UnitQualityEvaluationPage() {
 
       {/* Overview KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card className="p-4">
-          <div className="text-xs text-muted-foreground">Tổng nhân sự đơn vị</div>
-          <div className="text-2xl font-bold mt-1 text-blue-600">
-            {precheck?.totalStaff ?? 0}
-          </div>
-        </Card>
-        <Card className="p-4">
-          <div className="text-xs text-muted-foreground">Đã nộp hồ sơ cá nhân</div>
-          <div className="text-2xl font-bold mt-1 text-indigo-600">
-            {precheck?.submittedStaffCount ?? 0} / {precheck?.totalStaff ?? 0}
-          </div>
-        </Card>
-        <Card className="p-4">
-          <div className="text-xs text-muted-foreground">Đủ điều kiện LĐTT</div>
-          <div className="text-2xl font-bold mt-1 text-emerald-600">
-            {precheck?.eligibleLdttCount ?? 0}
-          </div>
-        </Card>
-        <Card className="p-4">
-          <div className="text-xs text-muted-foreground">Chỉ tiêu trần CSTĐCS (15%)</div>
-          <div className="text-2xl font-bold mt-1 text-amber-600">
-            {precheck?.cstdcsQuota ?? 0}
-          </div>
-        </Card>
+        <StatKpiCard compact title="Tổng nhân sự đơn vị" value={precheck?.totalStaff ?? 0} unit="người" icon={Users} colorTheme="blue" />
+        <StatKpiCard compact title="Đã nộp hồ sơ cá nhân" value={`${precheck?.submittedStaffCount ?? 0} / ${precheck?.totalStaff ?? 0}`}
+          icon={FileCheck2} colorTheme="cyan"
+          share={precheck?.totalStaff ? (precheck.submittedStaffCount ?? 0) / precheck.totalStaff : undefined} shareLabel="đã nộp" />
+        <StatKpiCard compact title="Đủ điều kiện LĐTT" value={precheck?.eligibleLdttCount ?? 0} unit="người" icon={UserCheck} colorTheme="emerald" />
+        <StatKpiCard compact title="Chỉ tiêu CSTĐCS (15%)" value={precheck?.cstdcsQuota ?? 0} unit="người" icon={Award} colorTheme="amber" />
       </div>
 
       {/* Appraisal Result if already appraised by School */}

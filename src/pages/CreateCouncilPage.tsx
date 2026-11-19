@@ -420,7 +420,7 @@ export default function CreateCouncilPage() {
   const backPath = level === "KHOA" ? "/faculty/councils" : "/university/councils";
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-8">
+    <div className="mx-auto max-w-4xl xl:max-w-6xl space-y-6 pb-8">
       <PageHeader breadcrumbs={[{ label: "Hội đồng", href: backPath }, { label: "Tạo hội đồng" }]}
         title={`Tạo hội đồng ${level === "KHOA" ? "Khoa" : "Trường"}`}
         actions={<Button variant="outline" onClick={() => navigate(backPath)}><ArrowLeft className="size-4" />Trở lại</Button>} />
@@ -498,8 +498,8 @@ export default function CreateCouncilPage() {
             </div>
           </section>
         </fieldset>
-        <div className="flex justify-end gap-3 border-t border-slate-200 p-4 sm:px-6">
-          {level === "KHOA" && selectedRoundId && !operationWindow?.khoaScoringAllowed && <p role="status" className="mr-auto text-sm text-slate-600">Chưa trong giai đoạn chấm cấp Khoa của đợt.</p>}
+        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 p-4 sm:px-6">
+          {level === "KHOA" && selectedRoundId && !operationWindow?.khoaScoringAllowed && <p role="status" className="w-full text-sm text-slate-600 sm:mr-auto sm:w-auto">Chưa trong giai đoạn chấm cấp Khoa của đợt.</p>}
           <Button type="button" variant="outline" onClick={() => navigate(backPath)} disabled={isPending}>Hủy</Button>
           <Button type="submit" className="bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={isPending || isLoadingRoundDetail || !scoringPhase || isLoadingUsers || level === "KHOA" && !operationWindow?.khoaScoringAllowed}>
             {isPending && <Loader2 className="size-4 animate-spin" />}Tạo hội đồng

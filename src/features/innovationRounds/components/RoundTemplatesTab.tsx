@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { BookOpen, Check, Copy, History, Loader2, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -8,50 +8,21 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { DataTableToolbar } from "@/components/common/DataTableToolbar";
-import { FormTemplateCard } from "@/features/formTemplates/components/FormTemplateCard";
 import { templateAppearance } from "@/features/formTemplates/templateAppearance";
 import { useCloneTemplate, useCloneTemplateToRound, useDeleteTemplate, useFormTemplates, useLibraryTemplates, useToggleLibraryTemplate } from "@/features/formTemplates/hooks/useFormTemplates";
-import { AUDIENCES, recreateState, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
+import { recreateState, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
 import { TEMPLATE_MESSAGES as M } from "@/constants/messages";
 import type { FormTemplateListResponse } from "@/services/formTemplate.types";
 import { useInnovationRounds } from "../hooks/useInnovationRounds";
+import { filterTemplates } from "../templateFilter";
+import { LibraryTemplatePicker, TemplateFilters, TemplateGrid } from "./LibraryTemplatePicker";
 
-const grid = "grid grid-cols-1 gap-3";
 const primary = "bg-[#21409A] text-white hover:bg-[#1a347d]";
 type View = "library" | "round";
 const roundStatusLabels = { DRAFT: "Nháp", ACTIVE: "Đang hoạt động", COMPLETE: "Hoàn thành", DISABLED: "Đã huỷ" };
 // Temporary: allow adding templates to active rounds while the workflow is being tried out.
 const ALLOW_ACTIVE_ROUND_TEMPLATE_ADDITIONS = true;
 const acceptsTemplates = (status?: string) => status === "DRAFT" || ALLOW_ACTIVE_ROUND_TEMPLATE_ADDITIONS && status === "ACTIVE";
-const audienceKey = (value: string) => value.replace(/\s*\/\s*/g, "/").trim().toLocaleLowerCase("vi");
-
-function filterTemplates(templates: FormTemplateListResponse[], keyword: string, audience: string) {
-  const query = keyword.trim().toLocaleLowerCase("vi");
-  return templates.filter(template => (audience === "ALL" || audienceKey(template.targetAudience || "ALL") === audienceKey(audience))
-    && (!query || [template.name, template.templateType, template.originalFileName].some(value => value?.toLocaleLowerCase("vi").includes(query))));
-}
-
-function TemplateFilters({ keyword, onKeyword, audience, onAudience }: {
-  keyword: string; onKeyword: (value: string) => void; audience: string; onAudience: (value: string) => void;
-}) {
-  return <DataTableToolbar searchValue={keyword} onSearch={onKeyword} searchPlaceholder="Tìm tên hoặc loại mẫu…"
-    hasActiveFilters={!!keyword || audience !== "ALL"} onReset={() => { onKeyword(""); onAudience("ALL"); }}
-    filters={<Select value={audience} onValueChange={onAudience}>
-      <SelectTrigger aria-label="Lọc đối tượng" className="h-9 w-full bg-white text-sm lg:w-64"><SelectValue placeholder="Đối tượng" /></SelectTrigger>
-      <SelectContent><SelectItem value="ALL">Tất cả đối tượng</SelectItem>{AUDIENCES.map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent>
-    </Select>} />;
-}
-
-function TemplateGrid({ templates, loading, error, empty, actions }: {
-  templates: FormTemplateListResponse[]; loading?: boolean; error?: boolean; empty: string; actions: (template: FormTemplateListResponse) => ReactNode;
-}) {
-  if (loading) return <div role="status" className="flex items-center justify-center gap-2 py-10 text-sm text-slate-600"><Loader2 className="size-4 animate-spin" />Đang tải…</div>;
-  if (error) return <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{M.loadFailed}</p>;
-  if (!templates.length) return <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-600">{empty}</p>;
-  return <div className={grid}>{templates.map(template => <FormTemplateCard key={template.id} template={template} actions={actions(template)} />)}</div>;
-}
-
 interface RoundTemplatesTabProps {
   selectedRoundId?: string;
   onSelectRoundId: (id: string) => void;
@@ -63,6 +34,12 @@ export function RoundTemplatesTab({ selectedRoundId, onSelectRoundId }: RoundTem
   const [view, setView] = useState<View>(selectedRoundId ? "round" : "library");
   useEffect(() => { if (selectedRoundId) setView("round"); }, [selectedRoundId]);
   const { rounds, isLoading: loadingRounds } = useInnovationRounds({ size: 100 });
+  // Open on the current round's templates instead of waiting for a round to be picked
+  useEffect(() => {
+    if (selectedRoundId || !rounds.length) return;
+    const current = rounds.find(r => r.innovationRoundStatus === "ACTIVE") ?? rounds.find(r => r.innovationRoundStatus === "DRAFT") ?? rounds[0];
+    onSelectRoundId(current.id);
+  }, [rounds, selectedRoundId, onSelectRoundId]);
   const activeRound = rounds.find(round => round.id === selectedRoundId);
   const isDraftRound = activeRound?.innovationRoundStatus === "DRAFT";
   const canAddToRound = acceptsTemplates(activeRound?.innovationRoundStatus);
@@ -79,9 +56,8 @@ export function RoundTemplatesTab({ selectedRoundId, onSelectRoundId }: RoundTem
   const busy = isCloning || isDuplicating || isDeleting || isSavingLibrary || inheriting;
   const [keyword, setKeyword] = useState("");
   const [audience, setAudience] = useState("ALL");
-  const [pickerKeyword, setPickerKeyword] = useState("");
-  const [pickerAudience, setPickerAudience] = useState("ALL");
   const [showLibrary, setShowLibrary] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
   const [showInherit, setShowInherit] = useState(false);
   const [sourceRoundId, setSourceRoundId] = useState("");
   const source = useFormTemplates(showInherit ? sourceRoundId : "");
@@ -114,6 +90,14 @@ export function RoundTemplatesTab({ selectedRoundId, onSelectRoundId }: RoundTem
       toast.success(M.added);
       return true;
     } catch { toast.error(M.addFailed); return false; }
+  };
+  // adds every picked library template to the round, one after another
+  const addPicked = async () => {
+    const chosen = libraryTemplates.filter(t => picked.includes(t.id));
+    let added = 0;
+    for (const template of chosen) if (await addToRound(template, selectedRoundId || "")) added++;
+    if (added === chosen.length) { setPicked([]); setShowLibrary(false); }
+    else setPicked(chosen.filter((_, i) => i >= added).map(t => t.id));
   };
   const applyToRound = async () => {
     if (!applyTemplate) return;
@@ -205,7 +189,7 @@ export function RoundTemplatesTab({ selectedRoundId, onSelectRoundId }: RoundTem
           </Select>
         </div>
         <div className="flex shrink-0 items-center gap-2 overflow-x-auto pb-1 lg:pb-0">
-          <Button variant="outline" className="h-9 shrink-0 whitespace-nowrap px-2 sm:px-3" disabled={!canAddToRound || busy} onClick={() => { setPickerKeyword(""); setPickerAudience("ALL"); setShowLibrary(true); }}><BookOpen className="hidden size-4 sm:block" />Thư viện</Button>
+          <Button variant="outline" className="h-9 shrink-0 whitespace-nowrap px-2 sm:px-3" disabled={!canAddToRound || busy} onClick={() => { setPicked([]); setShowLibrary(true); }}><BookOpen className="hidden size-4 sm:block" />Thư viện</Button>
           <Button variant="outline" className="h-9 shrink-0 whitespace-nowrap px-2 sm:px-3" disabled={!canAddToRound || busy} onClick={() => { setFailedInheritIds([]); setShowInherit(true); }}><History className="hidden size-4 sm:block" />Kế thừa</Button>
           <Button className={`${primary} h-9 shrink-0 whitespace-nowrap px-2 sm:px-3`} disabled={!canAddToRound || busy} onClick={() => openUpload("round")}><Plus className="hidden size-4 sm:block" />Thêm mẫu</Button>
         </div>
@@ -224,14 +208,13 @@ export function RoundTemplatesTab({ selectedRoundId, onSelectRoundId }: RoundTem
     <Dialog open={showLibrary} onOpenChange={open => { if (!busy) setShowLibrary(open); }}>
       <DialogContent className="flex max-h-[90dvh] flex-col overflow-hidden sm:max-w-5xl" aria-describedby={undefined}>
         <DialogHeader><DialogTitle>Chọn mẫu thư viện</DialogTitle></DialogHeader>
-        <TemplateFilters keyword={pickerKeyword} onKeyword={setPickerKeyword} audience={pickerAudience} onAudience={setPickerAudience} />
         <div className="min-h-0 overflow-y-auto">
-          <TemplateGrid templates={filterTemplates(libraryTemplates, pickerKeyword, pickerAudience)} loading={library.isLoading} error={library.isError}
-            empty={libraryTemplates.length ? M.noMatches : M.emptyLibrary} actions={template => <>
-              <Button className={`${templateAppearance(template.templateType).buttonClassName} h-9 whitespace-nowrap`} disabled={busy || !canAddToRound} onClick={async () => { if (await addToRound(template, selectedRoundId || "")) setShowLibrary(false); }}><Check className="size-4" />Sử dụng</Button>
-            </>} />
+          <LibraryTemplatePicker templates={libraryTemplates} loading={library.isLoading} error={library.isError} disabled={busy || !canAddToRound}
+            selected={picked} onToggle={id => setPicked(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id])} />
         </div>
-        <DialogFooter><Button variant="outline" disabled={busy} onClick={() => setShowLibrary(false)}>Đóng</Button></DialogFooter>
+        <DialogFooter><Button variant="outline" disabled={busy} onClick={() => setShowLibrary(false)}>Đóng</Button>
+          <Button className={primary} disabled={busy || !canAddToRound || picked.length === 0} onClick={() => void addPicked()}>
+            {isCloning && <Loader2 className="size-4 animate-spin" />}Áp dụng {picked.length || ""} mẫu</Button></DialogFooter>
       </DialogContent>
     </Dialog>
     <Dialog open={!!applyTemplate} onOpenChange={open => { if (!open && !busy) setApplyTemplate(null); }}>

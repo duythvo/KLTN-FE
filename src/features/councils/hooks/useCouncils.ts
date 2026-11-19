@@ -132,7 +132,7 @@ export function useCouncil(id: string) {
 /** Council innovations — GET /api/councils/{id}/innovations */
 export function useCouncilInnovations(
   councilId: string,
-  params?: { page?: number; size?: number; keyword?: string }
+  params?: { page?: number; size?: number; keyword?: string; status?: string }
 ) {
   return useQuery({
     queryKey: councilKeys.innovations(councilId, params),

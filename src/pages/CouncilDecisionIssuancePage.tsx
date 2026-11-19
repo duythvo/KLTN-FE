@@ -2,14 +2,7 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card,CardContent,CardDescription,CardHeader,CardTitle } from "@/components/ui/card";
-import {
-Dialog,
-DialogContent,
-DialogDescription,
-DialogFooter,
-DialogHeader,
-DialogTitle,
-} from "@/components/ui/dialog";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from "@/components/ui/select";
@@ -46,7 +39,7 @@ import { useEffect,useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
-import { getErrorMessage } from "@/lib/utils";
+import { getErrorMessage, scrollPageToTop } from "@/lib/utils";
 
 function formatAwardTitle(title?: string) {
   if (!title) return "—";
@@ -88,7 +81,7 @@ export default function CouncilDecisionIssuancePage() {
     "Về việc công nhận danh hiệu thi đua và khen thưởng cho các tập thể và cá nhân có thành tích xuất sắc trong năm học."
   );
 
-  const [confirmModalOpen, setConfirmModalOpen] = useState(false);
+  const [confirm, confirmDialog] = useConfirmDialog();
   const [issuing, setIssuing] = useState(false);
 
   // Load periods
@@ -137,7 +130,7 @@ export default function CouncilDecisionIssuancePage() {
     }
   };
 
-  const handleOpenConfirm = () => {
+  const handleOpenConfirm = async () => {
     if (!decisionNumber.trim()) {
       toast.warning("Vui lòng nhập số quyết định");
       return;
@@ -150,7 +143,13 @@ export default function CouncilDecisionIssuancePage() {
       toast.warning("Vui lòng nhập họ tên người ký");
       return;
     }
-    setConfirmModalOpen(true);
+    const ok = await confirm({
+      title: "Ban hành quyết định?",
+      description: <>Quyết định <strong className="text-slate-900">{decisionNumber.trim()}</strong> (ký ngày {signDate}) có hiệu lực chính thức và đợt thi đua sẽ chuyển sang lưu trữ.</>,
+      confirmText: "Ban hành",
+      destructive: false,
+    });
+    if (ok) await handleConfirmIssuance();
   };
 
   const handleConfirmIssuance = async () => {
@@ -169,7 +168,7 @@ export default function CouncilDecisionIssuancePage() {
 
       const issued = await evaluationApi.issueEmulationDecision(payload);
       setDecision(issued);
-      setConfirmModalOpen(false);
+      scrollPageToTop(); // show the success state at the top
       toast.success(COMMON_UI_MESSAGES.decisionIssued);
       await loadPeriodData(selectedPeriodId);
     } catch (err: any) {
@@ -243,7 +242,7 @@ export default function CouncilDecisionIssuancePage() {
                 <h4 className="text-sm font-bold uppercase tracking-wider text-emerald-900">
                   Quyết định khen thưởng đã được ban hành chính thức
                 </h4>
-                <Badge className="bg-emerald-700 text-white text-[11px] font-bold">
+                <Badge className="bg-emerald-700 text-white text-xs font-bold">
                   {decision.status}
                 </Badge>
               </div>
@@ -302,17 +301,17 @@ export default function CouncilDecisionIssuancePage() {
                 <div className="p-3 bg-blue-50/60 rounded-lg border border-blue-200 text-center">
                   <span className="text-xs font-medium text-slate-600 block">Lao động tiên tiến</span>
                   <span className="text-2xl font-bold text-blue-800">{decision.totalLdttCount}</span>
-                  <span className="text-[11px] text-slate-500 block">cán bộ / viên chức</span>
+                  <span className="text-xs text-slate-500 block">cán bộ / viên chức</span>
                 </div>
                 <div className="p-3 bg-amber-50/60 rounded-lg border border-amber-200 text-center">
                   <span className="text-xs font-medium text-slate-600 block">Chiến sĩ thi đua cơ sở</span>
                   <span className="text-2xl font-bold text-amber-800">{decision.totalCstdcsCount}</span>
-                  <span className="text-[11px] text-slate-500 block">đạt phiếu tín nhiệm</span>
+                  <span className="text-xs text-slate-500 block">đạt phiếu tín nhiệm</span>
                 </div>
                 <div className="p-3 bg-emerald-50/60 rounded-lg border border-emerald-200 text-center">
                   <span className="text-xs font-medium text-slate-600 block">Tập thể Lao động tiên tiến</span>
                   <span className="text-2xl font-bold text-emerald-800">{decision.totalCollectiveCount}</span>
-                  <span className="text-[11px] text-slate-500 block">đơn vị / bộ môn</span>
+                  <span className="text-xs text-slate-500 block">đơn vị / bộ môn</span>
                 </div>
               </div>
 
@@ -424,10 +423,6 @@ export default function CouncilDecisionIssuancePage() {
               <h4 className="text-sm font-bold uppercase tracking-wider text-[#21409A]">
                 Chuẩn bị Ban hành Quyết định khen thưởng
               </h4>
-              <p className="text-xs text-slate-700">
-                Sau khi Thường trực Hội đồng hoàn tất thẩm định và bỏ phiếu giấy cho các đơn vị, Phòng TC-HC nhập thông tin quyết định chính thức và ký công bố.
-                Thao tác này sẽ đóng và lưu trữ đợt thi đua (<code>ARCHIVED</code>).
-              </p>
             </div>
           </div>
 
@@ -527,11 +522,12 @@ export default function CouncilDecisionIssuancePage() {
 
                   <div className="pt-2 flex justify-end">
                     <Button
-                      onClick={handleOpenConfirm}
+                      onClick={() => void handleOpenConfirm()}
+                      disabled={issuing}
                       className="bg-[#21409A] hover:bg-[#1a337d] text-white gap-2 font-semibold shadow-xs"
                     >
                       <Send className="h-4 w-4" />
-                      <span>Ban hành quyết định</span>
+                      <span>{issuing ? "Đang ban hành…" : "Ban hành quyết định"}</span>
                     </Button>
                   </div>
                 </CardContent>
@@ -625,7 +621,7 @@ export default function CouncilDecisionIssuancePage() {
                     </span>
                   </div>
 
-                  <div className="pt-2 border-t text-[11px] text-slate-500">
+                  <div className="pt-2 border-t text-xs text-slate-500">
                     <p className="font-semibold text-slate-700 mb-1">Quy định xử lý sau ban hành:</p>
                     <ul className="list-disc pl-4 space-y-1">
                       <li>Đợt đánh giá được đóng băng và chuyển sang <code>ARCHIVED</code>.</li>
@@ -640,43 +636,7 @@ export default function CouncilDecisionIssuancePage() {
         </div>
       )}
 
-      {/* ─── CONFIRMATION MODAL ─────────────────────────────────────── */}
-      <Dialog open={confirmModalOpen} onOpenChange={setConfirmModalOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-amber-600" />
-              <span>Xác nhận Ban hành Quyết định Khen thưởng</span>
-            </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500 pt-1">
-              Vui lòng kiểm tra kỹ trước khi xác nhận. Thao tác này có hiệu lực chính thức và sẽ đóng đợt thi đua.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="p-3 bg-amber-50 rounded-lg border border-amber-200 text-xs text-amber-900 space-y-2">
-            <p className="font-semibold">
-              "Hệ thống sẽ gửi thông báo kết quả thi đua đến toàn thể cán bộ, giảng viên trong trường và chuyển trạng thái đợt đánh giá sang ARCHIVED (Lưu trữ lịch sử)."
-            </p>
-            <p className="text-slate-600">
-              Số Quyết định: <strong>{decisionNumber}</strong> - Ký ngày: <strong>{signDate}</strong>
-            </p>
-          </div>
-
-          <DialogFooter className="gap-2">
-            <Button variant="outline" size="sm" onClick={() => setConfirmModalOpen(false)}>
-              Hủy bỏ
-            </Button>
-            <Button
-              size="sm"
-              className="bg-[#21409A] hover:bg-[#1a337d] text-white"
-              onClick={handleConfirmIssuance}
-              disabled={issuing}
-            >
-              {issuing ? "Đang ban hành..." : "Xác nhận Ban hành"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {confirmDialog}
     </div>
   );
 }

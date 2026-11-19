@@ -17,7 +17,7 @@ export function LecturerDashboardView() {
       : isLoading ? <div role="status" aria-label="Đang tải thống kê" className="grid gap-4 sm:grid-cols-3">{[0, 1, 2].map(i => <div key={i} className="h-[120px] animate-pulse rounded-xl border border-slate-200 bg-slate-50" />)}</div> : <div className="grid gap-4 sm:grid-cols-3">
         {([["Tổng hồ sơ", statistics?.totalInnovations, Files, "blue"], ["Đang xử lý", statistics?.pending, Clock3, "amber"], ["Đã công nhận", statistics?.approved, BadgeCheck, "emerald"]] as const).map(([label, value, icon, colorTheme], index) => <StatKpiCard key={label} index={index} title={label} value={value ?? 0} icon={icon} colorTheme={colorTheme} />)}
       </div>}
-    <DataTableCard title="Hồ sơ gần đây"><DataTable data={innovations} isLoading={loadingIdeas} emptyMessage="Bạn chưa có sáng kiến nào"
+    <DataTableCard title="Hồ sơ gần đây"><DataTable mobileCards data={innovations} isLoading={loadingIdeas} emptyMessage="Bạn chưa có sáng kiến nào"
       onRowClick={item => navigate(`/innovations/${item.id}`)} columns={[
         { header: "Tên sáng kiến", accessorKey: "innovationName" },
         { header: "Đợt", cell: item => item.innovationRoundResponse?.name || "—" },

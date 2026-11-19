@@ -171,8 +171,29 @@ export const ROLE_LABELS: Record<string, string> = {
   [ROLES.TV_HOI_DONG_TRUONG]: "TV Hội đồng Trường",
   [ROLES.CHU_TICH_HD_TRUONG]: "Chủ tịch HĐ Trường",
   [ROLES.QUAN_TRI_VIEN_HE_THONG]: "Quản trị viên Hệ thống",
+  ADMIN: "Quản trị viên Hệ thống",
+  ADMIN_TCHC: "Quản trị viên Phòng TCHC",
+  TRUONG_DON_VI: "Trưởng đơn vị",
+  THU_KY_DON_VI: "Thư ký đơn vị",
+  BI_THU_CHI_BO: "Bí thư Chi bộ",
+  CHI_UY_VIEN: "Chi ủy viên",
+  USER: "Người dùng",
 };
 
 export function getRoleLabel(roleName: string): string {
   return ROLE_LABELS[roleName] ?? roleName;
+}
+
+// Highest role first — roles come from a Set on the backend, so their order is random.
+const ROLE_PRIORITY = [
+  "ADMIN", ROLES.QUAN_TRI_VIEN_HE_THONG, "ADMIN_TCHC", ROLES.CHU_TICH_HD_TRUONG, ROLES.TV_HOI_DONG_TRUONG,
+  ROLES.QUAN_TRI_VIEN_QLKH_HTQT, ROLES.TRUONG_KHOA, "TRUONG_DON_VI", ROLES.QUAN_TRI_VIEN_KHOA, "BI_THU_CHI_BO",
+  "CHI_UY_VIEN", ROLES.THU_KY, "THU_KY_DON_VI", ROLES.TV_HOI_DONG, ROLES.GIANG_VIEN, "USER",
+];
+
+export function getPrimaryRoleLabel(user: UserResponse | null | undefined): string {
+  const names = user?.roles?.map((r) => r.name) ?? [];
+  const rank = (n: string) => (ROLE_PRIORITY.indexOf(n) + 1 || ROLE_PRIORITY.length + 1);
+  const top = [...names].sort((a, b) => rank(a) - rank(b))[0];
+  return top ? getRoleLabel(top) : "";
 }

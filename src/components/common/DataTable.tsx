@@ -92,7 +92,7 @@ export function DataTable<T>({
       <div className={cn("overflow-x-auto rounded-lg border border-slate-200 bg-white", mobileCards && !isLoading && !isError && data.length>0 && "hidden md:block")}>
         <Table>
           {columns.length > 0 && (
-            <TableHeader>
+            <TableHeader className={cn(mobileCards && data.length === 0 && "max-md:hidden")}>
               <TableRow className="bg-slate-50/80 hover:bg-slate-50/80 border-b border-slate-200">
                 {columns.map((col, cIdx) => {
                   const alignClass =

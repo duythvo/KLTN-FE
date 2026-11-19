@@ -3,7 +3,6 @@ import { Button } from "@/components/ui/button";
 import {
 Card,
 CardContent,
-CardDescription,
 CardHeader,
 CardTitle,
 } from "@/components/ui/card";
@@ -25,12 +24,11 @@ Download,
 FileText,
 Lock,
 Save,
-ShieldCheck
 } from "lucide-react";
 import React,{ useEffect,useState } from "react";
 import { toast } from "sonner";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
-import { getErrorMessage } from "@/lib/utils";
+import { getErrorMessage, scrollPageToTop } from "@/lib/utils";
 
 export const CvSupplementPage: React.FC = () => {
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
@@ -159,6 +157,7 @@ export const CvSupplementPage: React.FC = () => {
       };
 
       await evaluationApi.savePersonalCv(payload);
+      scrollPageToTop(); // show the success state at the top
       toast.success(COMMON_UI_MESSAGES.cvSupplementSaved);
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.cvSupplementSaveFailed));
@@ -262,9 +261,6 @@ export const CvSupplementPage: React.FC = () => {
             <h3 className="font-semibold text-slate-800 text-sm">
               Biểu mẫu áp dụng: {cvType === "NGUOI_LAO_DONG" ? "Mẫu số 10 (Người lao động)" : "Mẫu số 09 (Viên chức)"}
             </h3>
-            <p className="text-xs text-slate-500">
-              Có thể tải bản mẫu Word trống hoặc xuất file Word đã tự động điền sẵn dữ liệu.
-            </p>
           </div>
         </div>
 
@@ -302,12 +298,6 @@ export const CvSupplementPage: React.FC = () => {
       </div>
 
       {/* Security notice AES-256 */}
-      <div className="flex items-center gap-2 px-3 py-2 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-800 text-xs font-medium">
-        <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-        <span>
-          Tuân thủ Nghị định 13/2023/NĐ-CP: Các mục tài sản, sức khỏe, lương, thân nhân được mã hóa AES-256 cấp ngân hàng khi lưu trữ.
-        </span>
-      </div>
 
       {loading ? (
         <div className="py-16 text-center text-slate-500">Đang tải thông tin lý lịch...</div>
@@ -345,9 +335,6 @@ export const CvSupplementPage: React.FC = () => {
                   <strong className="text-xs text-amber-900 block font-semibold">
                     Không có phát sinh thay đổi so với năm học trước
                   </strong>
-                  <span className="text-xs text-amber-700">
-                    Đánh dấu nếu trong năm học qua bạn không có biến động về chức vụ, đào tạo, lương, tài sản, kỷ luật.
-                  </span>
                 </div>
               </label>
 
@@ -434,9 +421,6 @@ export const CvSupplementPage: React.FC = () => {
               <CardTitle className="text-base text-slate-800 font-bold uppercase">
                 Các nội dung phát sinh bổ sung trong năm học {selectedAcademicYear}
               </CardTitle>
-              <CardDescription>
-                Chỉ kê khai những thay đổi mới phát sinh. Nếu không có biến động, ghi rõ "Không có".
-              </CardDescription>
             </CardHeader>
             <CardContent className="pt-4 space-y-4">
               <div>
@@ -547,9 +531,6 @@ export const CvSupplementPage: React.FC = () => {
 
           {/* Bottom Action Footer */}
           <div className="flex items-center justify-between p-4 bg-white border border-slate-200 rounded-xl shadow-xs">
-            <div className="text-xs text-slate-500">
-              Dữ liệu được tự động đồng bộ vào hồ sơ đánh giá và lý lịch nhân sự của Nhà trường.
-            </div>
             <div className="flex items-center gap-3">
               <Button
                 variant="outline"

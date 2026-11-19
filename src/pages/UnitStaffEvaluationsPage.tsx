@@ -1,3 +1,6 @@
+import { exportMau06 } from "@/features/evaluation/exportDossier";
+import { StatKpiCard } from "@/features/dashboard/components/StatKpiCard";
+import { Users, Undo2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin } from "@/lib/roleUtils";
@@ -15,7 +18,6 @@ import { getErrorMessage } from "@/lib/utils";
 import { PageHeader } from "@/components/common/PageHeader";
 import { UNIT_REVIEW_MESSAGES } from "@/constants/messages-unit-review";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { exportDocxWithData } from "@/lib/docxExportHelper";
 import { evaluationApi } from "@/features/evaluation/api";
 import { departmentApi } from "@/features/departments/api";
 import { userApi } from "@/features/users/api";
@@ -26,7 +28,6 @@ import type {
 } from "@/services/evaluation.types";
 import type { DepartmentResponse } from "@/services/department.types";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -55,7 +56,7 @@ export default function UnitStaffEvaluationsPage() {
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
   const [searchKeyword, setSearchKeyword] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("PENDING"); // PENDING | RETURNED | REVIEWED | DRAFT | ALL
+  const [statusFilter, setStatusFilter] = useState<string>("PENDING"); // PENDING | RETURNED | REVIEWED | ALL
 
   // Dialog xem chi tiết
   const [viewingEval, setViewingEval] = useState<PersonalEvaluationResponseDto | null>(null);
@@ -132,52 +133,7 @@ export default function UnitStaffEvaluationsPage() {
 
   const handleExportCstdcsDocx = async (item: PersonalEvaluationResponseDto) => {
     try {
-      let reportData: any = {};
-      if (item.cstdcsReportJson) {
-        try {
-          reportData =
-            typeof item.cstdcsReportJson === "string"
-              ? JSON.parse(item.cstdcsReportJson)
-              : item.cstdcsReportJson;
-        } catch {
-          reportData = {};
-        }
-      }
-
-      const now = new Date(item.submittedAt || Date.now());
-      const signDay = String(now.getDate()).padStart(2, "0");
-      const signMonth = String(now.getMonth() + 1).padStart(2, "0");
-      const signYear = String(now.getFullYear());
-
-      const dataToMerge: Record<string, unknown> = {
-        fullName: (item.fullName || "Cán bộ").toUpperCase(),
-        departmentName: item.departmentName || "Khoa Công nghệ Thông tin",
-        position: item.isManager ? "Trưởng đơn vị / Cán bộ quản lý" : "Giảng viên",
-        birthDate: "...",
-        gender: "Nam/Nữ",
-        ethnicity: "Kinh",
-        homeTown: "...",
-        residence: "...",
-        educationLevel: "Đại học",
-        degree: "Tiến sĩ",
-        initiativeName:
-          reportData.initiativeName ||
-          "Sáng kiến đổi mới phương pháp giảng dạy và ứng dụng công nghệ thông tin",
-        decisionNumber: reportData.decisionNumber || "Số ... /QĐ-ĐHCN",
-        initiativeSummary:
-          reportData.initiativeSummary ||
-          "Sáng kiến đã được áp dụng hiệu quả vào công tác đào tạo và nghiên cứu khoa học của Khoa và Nhà trường.",
-        signDay,
-        signMonth,
-        signYear,
-        signatureImage: item.signatureUrl || "",
-      };
-
-      await exportDocxWithData(
-        "/templates/6 Bao cao thanh tich danh hieu CSTD Co So_template.docx",
-        dataToMerge,
-        `06_Bao_cao_CSTDCS_${item.personalId || "can_bo"}.docx`
-      );
+      await exportMau06(item);
       toast.success(UNIT_REVIEW_MESSAGES.exportCstdcsSuccess);
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, UNIT_REVIEW_MESSAGES.exportCstdcsFailed));
@@ -252,15 +208,16 @@ export default function UnitStaffEvaluationsPage() {
     }
   };
 
-  const countTotal = evaluations.length;
+  // Reviewers only see submitted dossiers — drafts are still the staff member's private work
+  const reviewable = evaluations.filter((e) => e.status !== "DRAFT");
+  const countTotal = reviewable.length;
   const countPending = evaluations.filter((e) => e.status === "SUBMITTED" || e.status === "PARTY_REVIEWED").length;
-  const countDraft = evaluations.filter((e) => e.status === "DRAFT").length;
   const countReturned = evaluations.filter((e) => e.status === "RETURNED").length;
   const countReviewed = evaluations.filter(
     (e) => e.status === "UNIT_REVIEWED" || e.status === "FINAL_APPROVED"
   ).length;
 
-  const filteredEvals = evaluations.filter((e) => {
+  const filteredEvals = reviewable.filter((e) => {
     if (searchKeyword.trim()) {
       const kw = searchKeyword.toLowerCase();
       const match =
@@ -277,9 +234,6 @@ export default function UnitStaffEvaluationsPage() {
     }
     if (statusFilter === "REVIEWED") {
       return e.status === "UNIT_REVIEWED" || e.status === "FINAL_APPROVED";
-    }
-    if (statusFilter === "DRAFT") {
-      return e.status === "DRAFT";
     }
     return true; // "ALL"
   });
@@ -334,52 +288,15 @@ export default function UnitStaffEvaluationsPage() {
       />
 
       {/* Overview KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <Card
-          onClick={() => setStatusFilter("ALL")}
-          className={`p-3.5 shadow-xs cursor-pointer transition-all ${
-            statusFilter === "ALL" ? "border-[#21409A] ring-2 ring-[#21409A]/20" : "border-slate-200 hover:border-slate-300"
-          }`}
-        >
-          <div className="text-xs text-slate-500">Tất cả nhân sự</div>
-          <div className="text-xl font-bold mt-1 text-slate-900">{countTotal}</div>
-        </Card>
-        <Card
-          onClick={() => setStatusFilter("PENDING")}
-          className={`p-3.5 shadow-xs cursor-pointer transition-all ${
-            statusFilter === "PENDING" ? "border-[#21409A] ring-2 ring-[#21409A]/20" : "border-slate-200 hover:border-slate-300"
-          }`}
-        >
-          <div className="text-xs text-slate-500">Chờ duyệt</div>
-          <div className="text-xl font-bold mt-1 text-amber-700">{countPending}</div>
-        </Card>
-        <Card
-          onClick={() => setStatusFilter("RETURNED")}
-          className={`p-3.5 shadow-xs cursor-pointer transition-all ${
-            statusFilter === "RETURNED" ? "border-[#21409A] ring-2 ring-[#21409A]/20" : "border-slate-200 hover:border-slate-300"
-          }`}
-        >
-          <div className="text-xs text-slate-500">Bị trả về</div>
-          <div className="text-xl font-bold mt-1 text-red-600">{countReturned}</div>
-        </Card>
-        <Card
-          onClick={() => setStatusFilter("REVIEWED")}
-          className={`p-3.5 shadow-xs cursor-pointer transition-all ${
-            statusFilter === "REVIEWED" ? "border-[#21409A] ring-2 ring-[#21409A]/20" : "border-slate-200 hover:border-slate-300"
-          }`}
-        >
-          <div className="text-xs text-slate-500">Khoa đã bình xét</div>
-          <div className="text-xl font-bold mt-1 text-emerald-700">{countReviewed}</div>
-        </Card>
-        <Card
-          onClick={() => setStatusFilter("DRAFT")}
-          className={`p-3.5 shadow-xs cursor-pointer transition-all ${
-            statusFilter === "DRAFT" ? "border-[#21409A] ring-2 ring-[#21409A]/20" : "border-slate-200 hover:border-slate-300"
-          }`}
-        >
-          <div className="text-xs text-slate-500">Bản nháp</div>
-          <div className="text-xl font-bold mt-1 text-slate-500">{countDraft}</div>
-        </Card>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <StatKpiCard compact title="Tất cả nhân sự" value={countTotal} icon={Users} colorTheme="slate"
+          onClick={() => setStatusFilter("ALL")} selected={statusFilter === "ALL"} />
+        <StatKpiCard compact title="Chờ duyệt" value={countPending} icon={Clock} colorTheme="amber"
+          onClick={() => setStatusFilter("PENDING")} selected={statusFilter === "PENDING"} />
+        <StatKpiCard compact title="Bị trả về" value={countReturned} icon={Undo2} colorTheme="rose"
+          onClick={() => setStatusFilter("RETURNED")} selected={statusFilter === "RETURNED"} />
+        <StatKpiCard compact title="Khoa đã bình xét" value={countReviewed} icon={CheckCircle2} colorTheme="emerald"
+          onClick={() => setStatusFilter("REVIEWED")} selected={statusFilter === "REVIEWED"} />
       </div>
 
       {/* Main Table */}
@@ -548,7 +465,6 @@ export default function UnitStaffEvaluationsPage() {
                   { id: "PENDING", label: `Chờ duyệt (${countPending})` },
                   { id: "RETURNED", label: `Bị trả về (${countReturned})` },
                   { id: "REVIEWED", label: `Khoa đã bình xét (${countReviewed})` },
-                  { id: "DRAFT", label: `Bản nháp (${countDraft})` },
                   { id: "ALL", label: `Tất cả (${countTotal})` },
                 ].map((tab) => (
                   <TabsTrigger key={tab.id} value={tab.id} className="text-xs">

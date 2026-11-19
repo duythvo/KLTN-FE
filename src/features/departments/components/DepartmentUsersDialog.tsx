@@ -121,7 +121,7 @@ export function DepartmentUsersDialog({
                     <div className="flex flex-col items-center justify-center gap-1.5">
                       <Users className="h-8 w-8 text-slate-300" />
                       <p className="text-xs font-medium text-slate-600">Khoa chưa có nhân sự nào</p>
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-xs text-slate-400">
                         {keyword ? "Không tìm thấy nhân sự phù hợp với từ khóa" : "Bạn có thể phân công nhân sự vào khoa này tại trang Người dùng"}
                       </p>
                     </div>
@@ -142,13 +142,13 @@ export function DepartmentUsersDialog({
                     <TableCell className="text-sm text-slate-600">
                       <div className="space-y-0.5">
                         {u.email && (
-                          <div className="flex items-center gap-1 text-[11px] text-slate-500">
+                          <div className="flex items-center gap-1 text-xs text-slate-500">
                             <Mail className="h-3 w-3 shrink-0 text-slate-400" />
                             <span className="truncate max-w-[180px]">{u.email}</span>
                           </div>
                         )}
                         {u.phoneNumber && (
-                          <div className="flex items-center gap-1 text-[11px] text-slate-500">
+                          <div className="flex items-center gap-1 text-xs text-slate-500">
                             <Phone className="h-3 w-3 shrink-0 text-slate-400" />
                             <span>{u.phoneNumber}</span>
                           </div>

@@ -1,6 +1,7 @@
 import { InnovationReviews } from "./InnovationReviews";
 import { useInnovationReviews } from "../hooks/useInnovationReviews";
 import { InnovationIndicators } from "./InnovationIndicators";
+import { InnovationStatusBadge } from "./InnovationStatusBadge";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -275,7 +276,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
 
             Thông tin cơ bản hồ sơ sáng kiến
           </CardTitle>
-          <Badge variant="outline" className="text-[11px] bg-blue-50 text-[#21409A] border-blue-200">
+          <Badge variant="outline" className="text-xs bg-blue-50 text-[#21409A] border-blue-200">
             Hồ sơ năm học {academicYear}
           </Badge>
         </CardHeader>
@@ -419,9 +420,9 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
 
         {/* ── THẺ 1: TỔNG QUAN ────────────────────────────────────────────── */}
         <TabsContent value="overview" className="space-y-4 mt-0">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
             {/* Component 1 (Số người tham gia dạng thẻ: tên, mail, khoa) */}
-            <div className="lg:col-span-8 space-y-3">
+            <div className="xl:col-span-8 space-y-3">
               <Card className="border border-slate-200 bg-white shadow-xs">
                 <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
                   <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
@@ -554,7 +555,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
             </div>
 
             {/* Component 2 (Thống kê: số tài liệu, số đánh giá) */}
-            <div className="lg:col-span-4 space-y-4">
+            <div className="xl:col-span-4 space-y-4">
               <Card className="border border-slate-200 bg-white shadow-xs">
                 <CardHeader className="p-4 border-b border-slate-100">
                   <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
@@ -576,32 +577,43 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
                     </Badge>
                   </div>
 
-                  <div className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-100">
-                    <div className="flex items-center gap-2.5">
-                      <Award className="h-5 w-5 text-emerald-600" />
-                      <div>
-                        <p className="text-xs font-medium text-slate-500">Số lượt đánh giá</p>
-                        <p className="text-lg font-bold text-slate-900">{reviewsQuery.data?.reduce((sum,g) => sum+g.submittedCount,0) ?? 0} lượt</p>
+                  {/* one row per council that reviewed it: faculty scores, school votes */}
+                  {reviewsQuery.data?.length ? reviewsQuery.data.map(g => (
+                    <div key={g.councilId} className="flex items-center justify-between gap-2 p-3 rounded-lg bg-slate-50 border border-slate-100">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <Award className={`h-5 w-5 shrink-0 ${g.level === "KHOA" ? "text-emerald-600" : "text-[#21409A]"}`} />
+                        <div className="min-w-0">
+                          <p className="text-xs font-medium text-slate-500">{g.level === "KHOA" ? "Phiếu chấm" : "Phiếu biểu quyết"}</p>
+                          <p className="text-lg font-bold text-slate-900">{g.submittedCount}/{g.eligibleCount} phiếu</p>
+                          <p className="text-xs text-slate-600">
+                            {g.level === "KHOA"
+                              ? g.averageScore != null ? `Điểm TB ${g.averageScore.toFixed(1)}đ · chuẩn ≥ ${g.passingScore}đ` : "Chưa có điểm"
+                              : `${g.yes} đồng ý · ${g.no} không đồng ý`}
+                          </p>
+                        </div>
                       </div>
+                      <Badge variant="outline" className={`shrink-0 text-xs ${g.level === "KHOA" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-blue-50 text-[#21409A] border-blue-200"}`}>
+                        {g.level === "KHOA" ? "HĐ Khoa" : "HĐ Trường"}
+                      </Badge>
                     </div>
-                    <Badge variant="outline" className="text-xs bg-emerald-50 text-emerald-700 border-emerald-200">
-                      HĐ Khoa
-                    </Badge>
-                  </div>
+                  )) : (
+                    <div className="flex items-center gap-2.5 p-3 rounded-lg bg-slate-50 border border-slate-100">
+                      <Award className="h-5 w-5 text-slate-400" />
+                      <p className="text-sm text-slate-600">{reviewsQuery.isPending && !isNew ? "Đang tải đánh giá…" : "Chưa được hội đồng đánh giá"}</p>
+                    </div>
+                  )}
 
                   <div className="pt-2 border-t border-slate-100 space-y-2">
                     <div className="flex justify-between text-xs">
                       <span className="text-slate-500">Trạng thái hiện tại:</span>
-                      <span className="font-semibold text-slate-800">
-                        {existingInnovation?.status || "Bản nháp (DRAFT)"}
-                      </span>
+                      {existingInnovation?.status ? <InnovationStatusBadge status={existingInnovation.status} /> : <span className="font-semibold text-slate-800">Bản nháp</span>}
                     </div>
                     <div className="flex justify-between text-xs">
                       <span className="text-slate-500">Thời gian tạo:</span>
                       <span className="text-slate-700">
                         {existingInnovation?.createdAt
                           ? format(new Date(existingInnovation.createdAt), "dd/MM/yyyy")
-                          : format(new Date(), "dd/MM/yyyy")}
+                          : "\u2014"}
                       </span>
                     </div>
                   </div>

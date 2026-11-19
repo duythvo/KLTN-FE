@@ -20,7 +20,11 @@ TableHeader,
 TableRow,
 } from "@/components/ui/table";
 import { useAuth } from "@/context/AuthContext";
-import { adminError,systemAdminApi } from "@/features/systemAdmin/api";
+import { adminError,PAGE_SIZE,systemAdminApi } from "@/features/systemAdmin/api";
+import { DataTableToolbar } from "@/components/common/DataTableToolbar";
+import { Pagination } from "@/components/common/Pagination";
+import { Badge } from "@/components/ui/badge";
+import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from "@/components/ui/select";
 import { isAdmin } from "@/lib/roleUtils";
 import type { BackupType,SystemBackup } from "@/services/systemAdmin.types";
 import { useMutation,useQuery,useQueryClient } from "@tanstack/react-query";
@@ -35,11 +39,26 @@ const types: Record<BackupType, string> = {
   STORAGE: "Kho tệp",
   FULL: "CSDL và kho tệp",
 };
-const statuses = {
+const statuses: Record<SystemBackup["status"], string> = {
   IN_PROGRESS: "Đang sao lưu",
   COMPLETED: "Hoàn tất",
   FAILED: "Thất bại",
 };
+const statusTone: Record<SystemBackup["status"], string> = {
+  IN_PROGRESS: "border-amber-200 bg-amber-50 text-amber-800",
+  COMPLETED: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  FAILED: "border-red-200 bg-red-50 text-red-700",
+};
+const ALL = "ALL";
+const filterSelect = (label: string, value: string, onChange: (value: string) => void, options: Record<string, string>, allLabel: string) => (
+  <Select value={value} onValueChange={onChange}>
+    <SelectTrigger className="h-9 w-full bg-white text-xs sm:w-48" aria-label={label}><SelectValue /></SelectTrigger>
+    <SelectContent>
+      <SelectItem value={ALL} className="text-xs">{allLabel}</SelectItem>
+      {Object.entries(options).map(([key, text]) => <SelectItem key={key} value={key} className="text-xs">{text}</SelectItem>)}
+    </SelectContent>
+  </Select>
+);
 const actions: Record<string, string> = {
   ACCOUNT_CREATED: "Cấp tài khoản",
   ACCOUNT_UPDATED: "Sửa tài khoản",
@@ -64,16 +83,27 @@ function BackupWorkspace() {
   const [downloading, setDownloading] = useState<string | null>(null);
   const [operationError, setOperationError] = useState("");
   const [tab, setTab] = useState<"backups" | "audit">("backups");
+  const [backupFilter, setBackupFilter] = useState({ keyword: "", type: ALL, status: ALL });
+  const [auditFilter, setAuditFilter] = useState({ keyword: "", action: ALL });
   const backups = useQuery({
-    queryKey: ["admin-backups", page],
-    queryFn: async () => (await systemAdminApi.backups(page)).data.result,
+    queryKey: ["admin-backups", page, backupFilter],
+    queryFn: async () => (await systemAdminApi.backups(page, {
+      keyword: backupFilter.keyword || undefined,
+      type: backupFilter.type === ALL ? undefined : backupFilter.type as BackupType,
+      status: backupFilter.status === ALL ? undefined : backupFilter.status as SystemBackup["status"],
+    })).data.result,
     refetchInterval: 3000,
   });
   const audit = useQuery({
-    queryKey: ["admin-audit", auditPage],
-    queryFn: async () => (await systemAdminApi.audit(auditPage)).data.result,
+    queryKey: ["admin-audit", auditPage, auditFilter],
+    queryFn: async () => (await systemAdminApi.audit(auditPage, {
+      keyword: auditFilter.keyword || undefined,
+      action: auditFilter.action === ALL ? undefined : auditFilter.action,
+    })).data.result,
     enabled: tab === "audit",
   });
+  const setBackupFilterAndReset = (next: Partial<typeof backupFilter>) => { setBackupFilter(f => ({ ...f, ...next })); setPage(0); };
+  const setAuditFilterAndReset = (next: Partial<typeof auditFilter>) => { setAuditFilter(f => ({ ...f, ...next })); setAuditPage(0); };
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["admin-backups"] });
     void qc.invalidateQueries({ queryKey: ["admin-audit"] });
@@ -211,11 +241,28 @@ function BackupWorkspace() {
         </section>
       )}
       <section
-        className="overflow-x-auto rounded-lg border bg-white"
+        className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
         aria-label={
           tab === "backups" ? "Danh sách bản sao lưu" : "Nhật ký quản trị"
         }
       >
+        {tab === "backups" ? (
+          <DataTableToolbar searchPlaceholder="Tìm theo tên tệp, ghi chú, người tạo…"
+            searchValue={backupFilter.keyword} onSearch={keyword => setBackupFilterAndReset({ keyword })}
+            hasActiveFilters={!!backupFilter.keyword || backupFilter.type !== ALL || backupFilter.status !== ALL}
+            onReset={() => setBackupFilterAndReset({ keyword: "", type: ALL, status: ALL })}
+            filters={<>
+              {filterSelect("Loại sao lưu", backupFilter.type, type => setBackupFilterAndReset({ type }), types, "Tất cả loại")}
+              {filterSelect("Trạng thái sao lưu", backupFilter.status, status => setBackupFilterAndReset({ status }), statuses, "Tất cả trạng thái")}
+            </>} />
+        ) : (
+          <DataTableToolbar searchPlaceholder="Tìm theo tài khoản, đối tượng…"
+            searchValue={auditFilter.keyword} onSearch={keyword => setAuditFilterAndReset({ keyword })}
+            hasActiveFilters={!!auditFilter.keyword || auditFilter.action !== ALL}
+            onReset={() => setAuditFilterAndReset({ keyword: "", action: ALL })}
+            filters={filterSelect("Thao tác", auditFilter.action, action => setAuditFilterAndReset({ action }), actions, "Tất cả thao tác")} />
+        )}
+        <div className="overflow-x-auto rounded-lg border border-slate-200">
         {data.isPending ? (
           <p role="status" className="p-6 text-sm">
             Đang tải…
@@ -231,11 +278,11 @@ function BackupWorkspace() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Bản sao lưu</TableHead>
-                <TableHead>Người tạo / Thời gian</TableHead>
-                <TableHead>Trạng thái</TableHead>
-                <TableHead>Dung lượng</TableHead>
-                <TableHead>Thao tác</TableHead>
+                <TableHead className="bg-slate-50">Bản sao lưu</TableHead>
+                <TableHead className="bg-slate-50">Người tạo / Thời gian</TableHead>
+                <TableHead className="bg-slate-50">Trạng thái</TableHead>
+                <TableHead className="bg-slate-50">Dung lượng</TableHead>
+                <TableHead className="bg-slate-50 text-right">Thao tác</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -270,17 +317,7 @@ function BackupWorkspace() {
                       </time>
                     </TableCell>
                     <TableCell>
-                      <span
-                        className={
-                          b.status === "FAILED"
-                            ? "text-red-700"
-                            : b.status === "COMPLETED"
-                              ? "text-emerald-800"
-                              : "text-amber-800"
-                        }
-                      >
-                        {statuses[b.status]}
-                      </span>
+                      <Badge variant="outline" className={`text-xs ${statusTone[b.status]}`}>{statuses[b.status]}</Badge>
                       {b.error && (
                         <p className="mt-1 max-w-xs text-sm text-red-700">
                           {b.error}
@@ -293,7 +330,7 @@ function BackupWorkspace() {
                         : "—"}
                     </TableCell>
                     <TableCell>
-                      <div className="flex gap-2">
+                      <div className="flex justify-end gap-2">
                         <Button
                           variant="outline"
                           size="icon"
@@ -327,10 +364,10 @@ function BackupWorkspace() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Thời gian</TableHead>
-                <TableHead>Tài khoản</TableHead>
-                <TableHead>Thao tác</TableHead>
-                <TableHead>Đối tượng</TableHead>
+                <TableHead className="bg-slate-50">Thời gian</TableHead>
+                <TableHead className="bg-slate-50">Tài khoản</TableHead>
+                <TableHead className="bg-slate-50">Thao tác</TableHead>
+                <TableHead className="bg-slate-50">Đối tượng</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -347,7 +384,7 @@ function BackupWorkspace() {
                       {new Date(e.createdAt).toLocaleString("vi-VN")}
                     </TableCell>
                     <TableCell>{e.actor}</TableCell>
-                    <TableCell>{actions[e.action] ?? e.action}</TableCell>
+                    <TableCell><Badge variant="outline" className="border-blue-200 bg-blue-50 text-xs text-[#21409A]">{actions[e.action] ?? e.action}</Badge></TableCell>
                     <TableCell className="break-all">{e.target}</TableCell>
                   </TableRow>
                 ))
@@ -355,32 +392,15 @@ function BackupWorkspace() {
             </TableBody>
           </Table>
         )}
+        </div>
+        {tab === "backups" ? (
+          <Pagination page={page} pageSize={PAGE_SIZE} totalElements={backups.data?.totalElements ?? 0}
+            totalPages={backups.data?.totalPages ?? 0} onPageChange={setPage} disabled={backups.isFetching && !backups.data} />
+        ) : (
+          <Pagination page={auditPage} pageSize={PAGE_SIZE} totalElements={audit.data?.totalElements ?? 0}
+            totalPages={audit.data?.totalPages ?? 0} onPageChange={setAuditPage} disabled={audit.isFetching && !audit.data} />
+        )}
       </section>
-      <div className="flex items-center justify-end gap-3 text-sm">
-        <Button
-          variant="outline"
-          disabled={(tab === "backups" ? page : auditPage) === 0}
-          onClick={() =>
-            tab === "backups"
-              ? setPage((p) => p - 1)
-              : setAuditPage((p) => p - 1)
-          }
-        >
-          Trước
-        </Button>
-        <span>Trang {(tab === "backups" ? page : auditPage) + 1}</span>
-        <Button
-          variant="outline"
-          disabled={!data.data?.hasNext}
-          onClick={() =>
-            tab === "backups"
-              ? setPage((p) => p + 1)
-              : setAuditPage((p) => p + 1)
-          }
-        >
-          Sau
-        </Button>
-      </div>
       <Dialog
         open={deleting !== null}
         onOpenChange={(open) => !open && !remove.isPending && setDeleting(null)}

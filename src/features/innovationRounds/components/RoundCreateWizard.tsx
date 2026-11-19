@@ -1,3 +1,4 @@
+import { StepperBar } from "@/components/common/StepperBar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card,CardContent } from "@/components/ui/card";
@@ -11,7 +12,7 @@ SelectTrigger,
 SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { cn, getErrorMessage } from "@/lib/utils";
+import { getErrorMessage } from "@/lib/utils";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 import type {
@@ -27,8 +28,12 @@ ArrowLeft,
 ArrowRight,
 Check,
 CheckCircle2,
+ClipboardList,
+ExternalLink,
+FileStack,
 FileText,
 Layers,
+Scale,
 Loader2,
 RotateCcw,
 Save,
@@ -48,6 +53,11 @@ import { useQuery } from "@tanstack/react-query";
 import { scoringRuleApi, type ScoringRuleSet } from "../scoringRuleApi";
 import { ScoringCriteriaEditor } from "./ScoringCriteriaEditor";
 import { WordMiniEditor } from "./WordMiniEditor";
+import { SectionHeader } from "@/components/common/SectionHeader";
+import { LibraryTemplatePicker } from "./LibraryTemplatePicker";
+import { phaseTypeLabel } from "../roundDisplay";
+import { useFormTemplates, useLibraryTemplates } from "@/features/formTemplates/hooks/useFormTemplates";
+import { formTemplateApi } from "@/features/formTemplates/api";
 
 // ── Default Criteria Template (Exact 100 Points) ──────────────────────────────
 
@@ -68,6 +78,8 @@ interface CriterionState {
 }
 
 const LOCAL_STORAGE_DRAFT_KEY = "kltn_innovation_round_wizard_draft";
+const WIZARD_STEPS = ["Thông tin cơ bản", "Quyết định & Tiêu chí", "Giai đoạn & Thời gian", "Biểu mẫu", "Xem lại & Hoàn tất"];
+const LAST_STEP = WIZARD_STEPS.length;
 
 function addDays(dateStr: string, days: number): string {
   if (!dateStr) return "";
@@ -172,6 +184,13 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       initialDraft?.phases || createInitialPhases()
   );
   const [selectedPhaseIndex, setSelectedPhaseIndex] = useState<number>(0);
+
+  // ── Step 4: library templates copied (and activated) into the round once it is created ──
+  const [selectedTemplateIds, setSelectedTemplateIds] = useState<string[]>(() => initialDraft?.selectedTemplateIds || []);
+  const libraryTemplates = useLibraryTemplates();
+  const roundTemplates = useFormTemplates(isEditMode ? editingRoundId || "" : "");
+  const selectedTemplates = (libraryTemplates.data ?? []).filter(t => selectedTemplateIds.includes(t.id));
+  const missingForms = (["MAU_1", "MAU_2"] as const).filter(type => !selectedTemplates.some(t => t.templateType?.toUpperCase() === type));
 
   // ── Mutations ──
   const { mutate: createRound, isPending: isCreating } = useCreateInnovationRound();
@@ -329,6 +348,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       criteriaList,
       passingScore,
       phases,
+      selectedTemplateIds,
       currentStep,
       timestamp: Date.now(),
     };
@@ -354,6 +374,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     criteriaList,
     passingScore,
     phases,
+    selectedTemplateIds,
     currentStep,
   ]);
 
@@ -373,6 +394,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       if (rule) applyRule(rule);
       setPhases(createInitialPhases());
       setSelectedPhaseIndex(0);
+      setSelectedTemplateIds([]);
       setCurrentStep(1);
       toast.info(COMMON_UI_MESSAGES.roundDraftCleared);
     }
@@ -476,7 +498,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       const prefix = `GĐ ${i + 1} ("${p.name || "Chưa đặt tên"}")`;
       if (!p.phaseType) errors.push(`${prefix}: Chưa chọn loại giai đoạn`);
       if (p.phaseType === "SCORING" && !p.reviewCouncilLevel) errors.push(`${prefix}: Chưa chọn cấp hội đồng`);
-      if ((p.isDeadline || p.allowLateSubmission) && p.phaseType !== "SUBMISSION") errors.push(`${prefix}: Deadline và nộp quá hạn chỉ áp dụng cho nộp hồ sơ`);
+      if ((p.isDeadline || p.allowLateSubmission) && p.phaseType !== "SUBMISSION") errors.push(`${prefix}: Hạn chót và nộp trễ chỉ áp dụng cho giai đoạn nộp hồ sơ`);
       if (p.isDeadline && p.allowLateSubmission) errors.push(`${prefix}: Hạn chót ràng buộc không cho phép nộp quá hạn`);
       if (!p.name.trim()) errors.push(`${prefix}: Chưa nhập tên giai đoạn`);
       if (i > 0 && phaseOrder(p.phaseType, p.reviewCouncilLevel) < phaseOrder(phases[i - 1].phaseType, phases[i - 1].reviewCouncilLevel)) {
@@ -506,14 +528,21 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
 
   const isStep3Valid = step3Errors.length === 0;
 
-  const isCurrentStepValid =
-    currentStep === 1
-      ? isStep1Valid
-      : currentStep === 2
-      ? isStep2Valid
-      : currentStep === 3
-      ? isStep3Valid
-      : true;
+  // Phase 1 starts with the round. When a phase's end date changes, the next phase starts the day after it
+  // (only if that start is empty or would overlap); phases added later keep empty dates until set.
+  const chainPhases = (next: PhaseItemState[], previous: PhaseItemState[] = phases) =>
+    next.reduce<PhaseItemState[]>((out, phase, i) => {
+      const before = out[i - 1];
+      let start = phase.startDate;
+      if (i === 0 && !start && startDate) start = startDate;
+      if (before?.endDate && previous[i - 1]?.id === before.id && previous[i - 1]?.endDate !== before.endDate
+          && (!start || start <= before.endDate)) {
+        start = addDays(before.endDate, 1);
+      }
+      out.push(start === phase.startDate ? phase : { ...phase, startDate: start });
+      return out;
+    }, []);
+  const handlePhasesChange = (next: PhaseItemState[]) => setPhases(chainPhases(next));
 
   const handleAddPhase = () => {
     const defaultType: PhaseType = (["SUBMISSION", "SCORING", "ANNOUNCEMENT"] as const)
@@ -522,21 +551,14 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       phases.some(p => p.phaseType === "SCORING" && p.reviewCouncilLevel === "KHOA") ? "TRUONG" : "KHOA";
     const nextIndex = phases.findIndex(p => phaseOrder(p.phaseType, p.reviewCouncilLevel) > phaseOrder(defaultType, newLevel));
     const insertAt = nextIndex < 0 ? phases.length : nextIndex;
-    const previousEnd = phases[insertAt - 1]?.endDate;
-    const nextStart = phases[insertAt]?.startDate;
-    const newStart = previousEnd ? addDays(previousEnd, 1) : startDate;
-    const upperBound = nextStart ? addDays(nextStart, -1) : endDate;
-    if (newStart && upperBound && newStart > upperBound) {
-      toast.error(COMMON_UI_MESSAGES.phaseNoFreeDay);
-      return;
-    }
+    // a new phase starts with empty dates: pre-filled dates would have to be corrected one by one
     const newPhase: PhaseItemState = {
         id: `phase-${Date.now()}`,
         name: defaultPhaseName(defaultType, newLevel),
         phaseType: defaultType,
         reviewCouncilLevel: newLevel,
-        startDate: newStart,
-        endDate: upperBound,
+        startDate: "",
+        endDate: "",
         description: "",
         isDeadline: false,
         allowLateSubmission: false,
@@ -570,11 +592,21 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       }
     }
 
-    setCurrentStep((prev) => Math.min(prev + 1, 4));
+    if (currentStep === 2) setPhases(chainPhases(phases)); // the first phase starts with the round
+    setCurrentStep((prev) => Math.min(prev + 1, LAST_STEP));
   };
 
   const handlePrevStep = () => {
     setCurrentStep((prev) => Math.max(prev - 1, 1));
+  };
+
+  // Scoring only (criteria + passing score) from a library rule set; the decision fields stay as they are.
+  const handleApplyScoring = (refId: string) => {
+    const rule = library.data?.find(d => d.id === refId);
+    if (!rule) return;
+    setPassingScore(rule.passingScore);
+    setCriteriaList(rule.scoringCriteria.map((c,i) => ({...c,code:String(i+1),subCriteria:(c.subCriteria ?? []).map((child,j) => ({...child,code:`${i+1}.${j+1}`}))})));
+    toast.success(`Đã áp dụng bộ điểm ${rule.decisionNumber}`);
   };
 
   // ── Handle Reference Decision Selection ──
@@ -582,6 +614,20 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     setSelectedRefDecision(refId);
     const found = library.data?.find(d => d.id === refId);
     if (found) applyRule(found);
+  };
+
+  const attachTemplates = async (roundId: string) => {
+    const failed: string[] = [];
+    for (const template of selectedTemplates) {
+      try {
+        const cloned = (await formTemplateApi.cloneToRound(template.id, roundId)).data.result;
+        await formTemplateApi.activate(cloned.id);
+      } catch {
+        failed.push(template.name);
+      }
+    }
+    if (failed.length) toast.error(`Chưa gắn/kích hoạt được: ${failed.join(", ")}. Kiểm tra lại ở tab Biểu mẫu.`);
+    else toast.success(`Đã gắn và kích hoạt ${selectedTemplates.length} biểu mẫu cho đợt.`);
   };
 
   // Activation is a separate action in the rounds table.
@@ -658,12 +704,14 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     }
 
     createRound(payload, {
-      onSuccess: (res) => {
+      onSuccess: async (res) => {
         localStorage.removeItem(LOCAL_STORAGE_DRAFT_KEY);
         toast.success(res.data.result?.innovationRound?.innovationRoundStatus === "ACTIVE"
           ? COMMON_UI_MESSAGES.roundCreatedAndActivated
           : COMMON_UI_MESSAGES.roundCreated);
-        onSuccess(res.data.result?.innovationRound?.id);
+        const roundId = res.data.result?.innovationRound?.id;
+        if (roundId && selectedTemplates.length) await attachTemplates(roundId);
+        onSuccess(roundId);
       },
       onError: (err: any) => {
         toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.roundCreateFailed));
@@ -737,15 +785,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
               </h3>
               <span className="text-[13px] font-medium text-[#21409A]">
                 {isEditMode && <span className="text-amber-700 font-bold mr-1">[Chỉnh sửa]</span>}
-                Bước {currentStep}/4: {
-                  currentStep === 1
-                    ? "Thông tin cơ bản"
-                    : currentStep === 2
-                    ? "Quyết định & Tiêu chí"
-                    : currentStep === 3
-                    ? "Giai đoạn & Thời gian"
-                    : "Xem lại & Hoàn tất"
-                }
+                Bước {currentStep}/{LAST_STEP}: {WIZARD_STEPS[currentStep - 1]}
               </span>
             </div>
           </div>
@@ -785,7 +825,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
               </Button>
             )}
 
-            {currentStep < 4 && <Button
+            {currentStep < LAST_STEP && <Button
               type="button"
               variant="outline"
               size="sm"
@@ -797,19 +837,8 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
               {isEditMode ? "Lưu bản nháp" : "Lưu nháp"}
             </Button>}
 
-            {/* Quick Next Button on top bar */}
-            {currentStep < 4 ? (
-              <Button
-                type="button"
-                size="sm"
-                onClick={handleNextStep}
-                disabled={!isCurrentStepValid}
-                className="h-9 px-3 bg-[#21409A] hover:bg-[#21409A]/90 text-white font-semibold text-sm gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Tiếp theo
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Button>
-            ) : (
+            {/* Only the last step has an action up here; each step keeps its own "Tiếp theo" at the bottom */}
+            {currentStep === LAST_STEP && (
               <Button
                 type="button"
                 size="sm"
@@ -830,104 +859,20 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
           </div>
         </div>
 
-        {/* Stepper with Connector Line Segments strictly BETWEEN circles (never overlapping numbers) */}
-        <div className="relative pt-1 pb-1">
-          {/* Connector Line Segments between nodes */}
-          {[1, 2, 3].map((segIndex) => {
-            const isCompleted = currentStep > segIndex;
-            return (
-              <div
-                key={segIndex}
-                className="absolute top-4 sm:top-4.5 -translate-y-1/2 h-0.5 pointer-events-none transition-colors duration-300"
-                style={{
-                  left: `calc(${(segIndex - 0.5) * 25}% + 20px)`,
-                  width: `calc(25% - 40px)`,
-                }}
-              >
-                <div
-                  className={`w-full h-full transition-colors duration-300 ${
-                    isCompleted ? "bg-[#21409A]" : "bg-slate-200"
-                  }`}
-                />
-              </div>
-            );
-          })}
-
-          {/* Step Nodes */}
-          <div className="grid grid-cols-4 relative z-10">
-            {[
-              { step: 1, label: "Thông tin cơ bản" },
-              { step: 2, label: "Quyết định & Tiêu chí" },
-              { step: 3, label: "Giai đoạn & Thời gian" },
-              { step: 4, label: "Xem lại & Hoàn tất" },
-            ].map((s) => {
-              const isActive = currentStep === s.step;
-              const isDone = currentStep > s.step;
-              const canClick =
-                s.step === 1 ||
-                (s.step === 2 && isStep1Valid) ||
-                (s.step === 3 && isStep1Valid && isStep2Valid) ||
-                (s.step === 4 && isStep1Valid && isStep2Valid && isStep3Valid);
-
-              return (
-                <button
-                  key={s.step}
-                  type="button"
-                  disabled={!canClick && !isActive}
-                  onClick={() => {
-                    if (canClick) setCurrentStep(s.step);
-                  }}
-                  className={`group flex flex-col items-center text-center transition-all ${
-                    canClick || isActive ? "cursor-pointer" : "cursor-not-allowed"
-                  }`}
-                >
-                  <div
-                    className={cn(
-                      "relative z-10 flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition-all duration-200 shadow-xs",
-                      isDone && "bg-emerald-600 text-white shadow-emerald-200 ring-4 ring-emerald-50 hover:bg-emerald-700",
-                      isActive && "bg-[#21409A] text-white ring-4 ring-blue-100 shadow-blue-200 scale-105",
-                      !isDone && !isActive && "bg-white text-slate-500 border-2 border-slate-300 ring-4 ring-white"
-                    )}
-                  >
-                    {isDone ? (
-                      <CheckCircle2 className="h-4.5 w-4.5 text-white" />
-                    ) : (
-                      <span className={isActive ? "text-white font-bold" : "text-slate-500 font-bold"}>
-                        {s.step}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="mt-1.5 flex flex-col items-center px-0.5">
-                    <span
-                      className={`text-sm font-medium leading-snug transition-colors ${
-                        isActive
-                          ? "text-[#21409A]"
-                          : isDone
-                          ? "text-emerald-700"
-                          : "text-slate-600"
-                      }`}
-                    >
-                      {s.label}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <StepperBar
+          steps={WIZARD_STEPS}
+          current={currentStep}
+          onStep={setCurrentStep}
+          canGoTo={step => step === 1 || (step === 2 && isStep1Valid) || (step === 3 && isStep1Valid && isStep2Valid)
+            || (step >= 4 && isStep1Valid && isStep2Valid && isStep3Valid)}
+        />
       </div>
 
       {/* ── STEP 1: THÔNG TIN CƠ BẢN (Bố cục input đều & cân xứng 2 cột, gộp nút điều hướng vào Card) ── */}
       {currentStep === 1 && (
         <Card className="border-slate-200/90 shadow-2xs bg-white">
           <CardContent className="space-y-2 p-4 sm:p-5">
-            <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
-              <Layers className="h-4 w-4 text-[#21409A]" />
-              <h3 className="text-sm font-bold text-slate-900">
-                Bước 1: Thiết lập thông tin cơ bản đợt sáng kiến
-              </h3>
-            </div>
+            <SectionHeader icon={Layers} title="Thông tin cơ bản" />
 
             {/* Symmetrical Balanced Grid Layout */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
@@ -1053,7 +998,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
 
               <div className="flex items-center gap-3">
                 {!isStep1Valid && (startDate || endDate || customName) && (
-                  <span className="text-[11px] text-amber-600 font-medium flex items-center gap-1">
+                  <span className="text-xs text-amber-600 font-medium flex items-center gap-1">
                     <AlertCircle className="h-3.5 w-3.5 text-amber-500 shrink-0" />
                     {step1Errors[0]}
                   </span>
@@ -1082,15 +1027,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
           {/* Section A: Quyết định ban hành */}
           <Card className="border-slate-200/90 shadow-2xs bg-white">
             <CardContent className="space-y-3 p-3.5 sm:p-4">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b pb-3">
-                <div className="flex items-center gap-2">
-                  <FileText className="h-5 w-5 text-[#21409A]" />
-                  <h3 className="text-base font-bold text-slate-900">
-                    A. Thông tin quyết định ban hành & tham chiếu
-                  </h3>
-                </div>
-
-                {/* Tham chiếu từ đợt trước */}
+              <SectionHeader icon={FileText} title="Thông tin quyết định" actions={
                 <div className="w-full sm:w-80">
                   <Select
                     value={selectedRefDecision}
@@ -1108,7 +1045,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                     </SelectContent>
                   </Select>
                 </div>
-              </div>
+              } />
 
               <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
                 <div className="space-y-1.5">
@@ -1184,13 +1121,13 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                 </div>
               </div>
 
-              {/* B. Nội dung hướng dẫn (Điều 4) - Rich Text Word Mini Editor */}
-              <div className="space-y-2 pt-2">
-                <div className="flex items-center justify-between">
-                  <Label className="text-xs font-bold text-slate-800 uppercase tracking-wide">
-                    Nội dung hướng dẫn tiêu chuẩn công nhận (Điều 4)
-                  </Label>
-                </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-slate-200/90 shadow-2xs bg-white">
+            <CardContent className="space-y-3 p-3.5 sm:p-4">
+              <SectionHeader icon={ClipboardList} title="Nội dung hướng dẫn (Điều 4)" />
+              <div>
                 <WordMiniEditor
                   value={contentGuide}
                   onChange={setContentGuide}
@@ -1205,8 +1142,23 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
             </CardContent>
           </Card>
 
-          <Card className="border-slate-200 bg-white"><CardContent className="space-y-4 p-4 sm:p-6">
-            <h3 className="font-semibold text-[#21409A]">Thang điểm của đợt</h3>
+          <Card className="border-slate-200/90 shadow-2xs bg-white"><CardContent className="space-y-4 p-3.5 sm:p-4">
+            <SectionHeader icon={Scale} title="Thang điểm của đợt" actions={
+              <div className="w-full sm:w-80">
+                <Select value="" onValueChange={handleApplyScoring}>
+                  <SelectTrigger className="h-9 bg-blue-50/50 text-xs border-blue-200 text-[#21409A] font-medium" aria-label="Lấy bộ điểm từ thư viện">
+                    <SelectValue placeholder="Lấy bộ điểm từ thư viện…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(library.data ?? []).map((ref) => (
+                      <SelectItem key={ref.id} value={ref.id}>
+                        {ref.decisionNumber} · {ref.scoringCriteria.length} tiêu chí · đạt ≥ {ref.passingScore}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            } />
             <p className="text-sm text-slate-600">Mỗi đợt lưu một bản sao riêng. Điều chỉnh ở đây chỉ áp dụng cho đợt này.</p>
             {library.isError && <p role="alert" className="text-red-700">Không tải được thư viện bộ điểm. <button type="button" onClick={() => library.refetch()}>Thử lại</button></p>}
             <ScoringCriteriaEditor passingScore={passingScore} onPassingScore={setPassingScore}
@@ -1227,7 +1179,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
 
                 <div className="flex items-center gap-3">
                   {!isStep2Valid && (
-                    <span className="text-[11px] text-amber-600 font-medium flex items-center gap-1">
+                    <span className="text-xs text-amber-600 font-medium flex items-center gap-1">
                       <AlertCircle className="h-3.5 w-3.5 text-amber-500 shrink-0" />
                       {step2Errors[0]}
                     </span>
@@ -1255,19 +1207,13 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       {currentStep === 3 && (
         <Card className="border-slate-200/90 shadow-2xs bg-white">
           <CardContent className="space-y-3 p-3.5 sm:p-4">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b pb-3">
-              <div>
-                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <Layers className="h-5 w-5 text-[#21409A]" />
-                  Bước 3: Thiết lập các giai đoạn & dòng thời gian
-                </h3>
-                <p className="mt-1 text-sm text-slate-700">
+            <SectionHeader icon={Layers} title="Giai đoạn & thời gian" />
+            <div>
+                <p className="text-sm text-slate-700">
                   Thời gian giai đoạn phải nằm trong khung thời gian của đợt sáng kiến (
                   {startDate ? format(new Date(startDate), "dd/MM/yyyy") : "?"} đến{" "}
                   {endDate ? format(new Date(endDate), "dd/MM/yyyy") : "?"}).
                 </p>
-              </div>
-
             </div>
 
             <RoundPhaseEditor
@@ -1277,7 +1223,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
               endDate={endDate}
               errors={step3Errors}
               onSelect={setSelectedPhaseIndex}
-              onChange={setPhases}
+              onChange={handlePhasesChange}
               onAdd={handleAddPhase}
             />
 
@@ -1296,7 +1242,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
 
               <div className="flex items-center gap-3">
                 {!isStep3Valid && (
-                  <span className="text-[11px] text-amber-600 font-medium flex items-center gap-1">
+                  <span className="text-xs text-amber-600 font-medium flex items-center gap-1">
                     <AlertCircle className="h-3.5 w-3.5 text-amber-500 shrink-0" />
                     {step3Errors[0]}
                   </span>
@@ -1320,17 +1266,88 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       {/* ─────────────────────────────────────────────────────────────────────────── */}
       {/* ── STEP 4: XEM LẠI & XUẤT BẢN ─────────────────────────────────────────── */}
       {/* ─────────────────────────────────────────────────────────────────────────── */}
+      {/* ─────────────────────────────────────────────────────────────────────────── */}
+      {/* ── STEP 4: BIỂU MẪU ÁP DỤNG ───────────────────────────────────────────── */}
+      {/* ─────────────────────────────────────────────────────────────────────────── */}
       {currentStep === 4 && (
         <Card className="border-slate-200/90 shadow-2xs bg-white">
           <CardContent className="space-y-3 p-3.5 sm:p-4">
-            <div className="flex items-center gap-2 border-b pb-3">
-              <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-              <div>
-                <h3 className="text-base font-bold text-slate-900">
-                  Bước 4: Xem lại & Xác nhận thông tin đợt sáng kiến
-                </h3>
+            <SectionHeader icon={FileStack} title="Biểu mẫu áp dụng" actions={!isEditMode && (
+                <>
+                  <Button type="button" variant="outline" size="sm" onClick={() => void libraryTemplates.refetch()} className="gap-1.5">
+                    <RotateCcw className="h-4 w-4" aria-hidden />Làm mới
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" className="gap-1.5 text-[#21409A]"
+                    onClick={() => window.open("/innovation-rounds?tab=templates", "_blank", "noopener")}>
+                    <ExternalLink className="h-4 w-4" aria-hidden />Cấu hình biểu mẫu
+                  </Button>
+                </>
+              )} />
+
+            {isEditMode ? (
+              <div className="space-y-2 text-sm text-slate-700">
+                <p>Biểu mẫu của đợt đang chỉnh sửa được quản lý ở tab Biểu mẫu.</p>
+                <ul className="list-disc pl-5">
+                  {(roundTemplates.data ?? []).map(t => <li key={t.id}>{t.name}</li>)}
+                  {!roundTemplates.data?.length && <li>Chưa gắn biểu mẫu nào.</li>}
+                </ul>
+              </div>
+            ) : (
+              <>
+                <p className="text-sm text-slate-700">
+                  Chọn mẫu trong thư viện. Sau khi tạo đợt, các mẫu được sao chép vào đợt và <strong>kích hoạt</strong>; trạng thái của đợt không đổi.
+                </p>
+                {selectedTemplates.length > 0 && missingForms.length > 0 && (
+                  <p role="status" className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                    <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+                    Chưa chọn {missingForms.map(t => t === "MAU_1" ? "Mẫu 1" : "Mẫu 2").join(" và ")} — giảng viên cần cả Mẫu 1 và Mẫu 2 để nộp sáng kiến.
+                  </p>
+                )}
+                <LibraryTemplatePicker
+                  templates={libraryTemplates.data ?? []}
+                  loading={libraryTemplates.isLoading}
+                  error={libraryTemplates.isError}
+                  selected={selectedTemplateIds}
+                  onToggle={id => setSelectedTemplateIds(ids => ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id])}
+                  empty={
+                    <div className="space-y-3">
+                      <p>Thư viện chưa có biểu mẫu nào.</p>
+                      <Button type="button" size="sm" className="gap-1.5 bg-[#21409A] text-white hover:bg-[#1a347d]"
+                        onClick={() => window.open("/innovation-rounds?tab=templates", "_blank", "noopener")}>
+                        <ExternalLink className="h-4 w-4" aria-hidden />Tạo biểu mẫu
+                      </Button>
+                      <p className="text-xs text-slate-500">Trang cấu hình mở ở tab mới; quay lại đây, danh sách tự cập nhật.</p>
+                    </div>
+                  }
+                />
+              </>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3.5 mt-4">
+              <Button type="button" variant="outline" size="sm" onClick={handlePrevStep} className="h-8 gap-1.5 text-xs font-medium">
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Quay lại bước 3
+              </Button>
+              <div className="flex items-center gap-3">
+                {!isEditMode && <span className="text-xs text-slate-600">Đã chọn {selectedTemplates.length} mẫu</span>}
+                <Button type="button" size="sm" onClick={handleNextStep}
+                  className="h-8 bg-[#21409A] hover:bg-[#21409A]/90 text-white font-semibold text-xs gap-1.5 shadow-2xs px-4">
+                  Tiếp theo
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
               </div>
             </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* ─────────────────────────────────────────────────────────────────────────── */}
+      {/* ── STEP 5: XEM LẠI & HOÀN TẤT ─────────────────────────────────────────── */}
+      {/* ─────────────────────────────────────────────────────────────────────────── */}
+      {currentStep === LAST_STEP && (
+        <Card className="border-slate-200/90 shadow-2xs bg-white">
+          <CardContent className="space-y-3 p-3.5 sm:p-4">
+            <SectionHeader icon={CheckCircle2} title="Xem lại thông tin đợt" />
 
             {/* General Info Card */}
             <div className="rounded-xl border border-blue-100 bg-blue-50/30 p-5 space-y-3">
@@ -1390,7 +1407,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
 
               {/* Criteria Summary List */}
               <div className="space-y-2 pt-1">
-                <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                <p className="text-xs font-semibold text-slate-500 uppercase">
                   Bảng tiêu chí thẩm định:
                 </p>
                 <div className="space-y-1.5">
@@ -1436,13 +1453,28 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                         {p.endDate ? format(new Date(p.endDate), "dd/MM/yyyy") : "?"}
                       </span>
                       <Badge variant="outline" className="text-xs">
-                        {p.phaseType}
+                        {phaseTypeLabel(p)}{p.phaseType === "SCORING" ? ` · ${p.reviewCouncilLevel === "TRUONG" ? "Trường" : "Khoa"}` : ""}
                       </Badge>
                     </div>
                   </div>
                 ))}
               </div>
             </div>
+
+            {!isEditMode && (
+              <div className="rounded-xl border border-slate-200 p-5 space-y-3">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                  Biểu mẫu áp dụng ({selectedTemplates.length})
+                </span>
+                {selectedTemplates.length ? (
+                  <ul className="space-y-1.5 text-sm text-slate-800">
+                    {selectedTemplates.map(t => <li key={t.id} className="flex items-center gap-2"><FileText className="h-4 w-4 text-[#21409A]" aria-hidden />{t.name}</li>)}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-amber-800">Chưa chọn biểu mẫu — có thể gắn sau ở tab Biểu mẫu.</p>
+                )}
+              </div>
+            )}
 
             {/* ── Nút điều hướng gộp trực tiếp vào bên trong Card ── */}
             <div className="flex items-center justify-between border-t border-slate-100 pt-3.5 mt-4">
@@ -1454,7 +1486,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                 className="h-8 gap-1.5 text-xs font-medium"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                Quay lại bước 3
+                Quay lại bước 4
               </Button>
 
               <div className="flex items-center gap-2">

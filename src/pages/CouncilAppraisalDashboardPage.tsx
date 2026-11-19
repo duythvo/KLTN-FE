@@ -1,7 +1,8 @@
+import { StatKpiCard } from "@/features/dashboard/components/StatKpiCard";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card,CardContent,CardDescription,CardHeader,CardTitle } from "@/components/ui/card";
+import { Card,CardContent,CardHeader,CardTitle } from "@/components/ui/card";
 import {
 Dialog,
 DialogContent,
@@ -303,75 +304,16 @@ export default function CouncilAppraisalDashboardPage() {
       {/* Metric Cards Banner */}
       {summary && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card className="shadow-xs border-slate-200">
-            <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-medium text-slate-500 flex items-center justify-between">
-                <span>Số Đơn vị đã nộp hồ sơ</span>
-                <Building2 className="h-4 w-4 text-blue-600" />
-              </CardDescription>
-              <CardTitle className="text-2xl font-bold text-slate-800">
-                {summary.totalDossiersSubmitted} / {summary.totalDepartments}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-xs text-slate-500">Đơn vị hoàn tất nộp Tờ trình 01 & Biên bản</p>
-            </CardContent>
-          </Card>
-
-          <Card className="shadow-xs border-slate-200">
-            <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-medium text-slate-500 flex items-center justify-between">
-                <span>Tổng LĐTT toàn trường</span>
-                <Users className="h-4 w-4 text-emerald-600" />
-              </CardDescription>
-              <CardTitle className="text-2xl font-bold text-emerald-700">
-                {summary.totalEligibleLdttAllSchool}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-xs text-slate-500">Cơ sở tính trần 20% CSTĐCS toàn trường</p>
-            </CardContent>
-          </Card>
-
-          <Card className={`shadow-xs border-slate-200 ${summary.isSchoolCeilingExceeded ? "border-red-400 bg-red-50/50" : ""}`}>
-            <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-medium text-slate-500 flex items-center justify-between">
-                <span>Trần CSTĐCS Toàn trường (20%)</span>
-                <Award className={`h-4 w-4 ${summary.isSchoolCeilingExceeded ? "text-red-600" : "text-amber-600"}`} />
-              </CardDescription>
-              <CardTitle className={`text-2xl font-bold ${summary.isSchoolCeilingExceeded ? "text-red-700" : "text-slate-800"}`}>
-                Tối đa {summary.schoolCstdcsCeiling} người
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-xs text-slate-600 font-medium">
-                Công thức: ⌊{summary.totalEligibleLdttAllSchool} × 20%⌋ = {summary.schoolCstdcsCeiling}
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card className={`shadow-xs border-slate-200 ${summary.isSchoolCeilingExceeded ? "border-red-400 bg-red-50" : "bg-blue-50/50"}`}>
-            <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-medium text-slate-500 flex items-center justify-between">
-                <span>Tổng CSTĐCS Đề xuất</span>
-                <AlertTriangle className={`h-4 w-4 ${summary.isSchoolCeilingExceeded ? "text-red-600 animate-bounce" : "text-blue-600"}`} />
-              </CardDescription>
-              <CardTitle className={`text-2xl font-bold ${summary.isSchoolCeilingExceeded ? "text-red-700" : "text-blue-800"}`}>
-                {summary.totalCstdcsNominatedAllSchool} ứng viên
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {summary.isSchoolCeilingExceeded ? (
-                <span className="text-xs text-red-700 font-semibold flex items-center gap-1">
-                  <AlertTriangle className="h-3 w-3" /> Vượt trần {summary.totalCstdcsNominatedAllSchool - summary.schoolCstdcsCeiling} người!
-                </span>
-              ) : (
-                <span className="text-xs text-emerald-600 font-medium flex items-center gap-1">
-                  <CheckCircle2 className="h-3 w-3" /> Trong hạn mức trần 20%
-                </span>
-              )}
-            </CardContent>
-          </Card>
+          <StatKpiCard compact title="Đơn vị đã nộp hồ sơ" value={`${summary.totalDossiersSubmitted} / ${summary.totalDepartments}`}
+            icon={Building2} colorTheme="blue"
+            share={summary.totalDepartments ? summary.totalDossiersSubmitted / summary.totalDepartments : undefined} shareLabel="đơn vị" />
+          <StatKpiCard compact title="Tổng LĐTT toàn trường" value={summary.totalEligibleLdttAllSchool} unit="người" icon={Users} colorTheme="emerald" />
+          <StatKpiCard compact title="Trần CSTĐCS (20%)" value={summary.schoolCstdcsCeiling} unit="người tối đa" icon={Award} colorTheme="amber" />
+          <StatKpiCard compact title="CSTĐCS đề xuất" value={summary.totalCstdcsNominatedAllSchool} unit="ứng viên" icon={AlertTriangle}
+            colorTheme="cyan" alert={summary.isSchoolCeilingExceeded}
+            subtitle={summary.isSchoolCeilingExceeded
+              ? `Vượt trần ${summary.totalCstdcsNominatedAllSchool - summary.schoolCstdcsCeiling} người`
+              : "Trong hạn mức trần 20%"} />
         </div>
       )}
 
@@ -414,9 +356,6 @@ export default function CouncilAppraisalDashboardPage() {
                   <CardTitle className="text-base font-semibold text-slate-800">
                     Bảng Tổng hợp Thẩm định Hồ sơ Đơn vị
                   </CardTitle>
-                  <CardDescription className="text-xs text-slate-500">
-                    Kiểm soát hồ sơ, minh chứng và trần 15% CSTĐCS của từng khoa/viện/phòng ban
-                  </CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs">
@@ -468,7 +407,7 @@ export default function CouncilAppraisalDashboardPage() {
                           <TableCell className="font-semibold text-slate-900">
                             <div className="flex flex-col">
                               <span>{dept.departmentName}</span>
-                              <span className="text-[11px] text-slate-400 font-normal">
+                              <span className="text-xs text-slate-400 font-normal">
                                 {dept.nominations.length} ứng viên đề xuất
                               </span>
                             </div>
@@ -490,7 +429,7 @@ export default function CouncilAppraisalDashboardPage() {
                                   href={dept.scannedProposalUrl}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="text-[11px] text-blue-600 hover:underline inline-flex items-center gap-0.5"
+                                  className="text-xs text-blue-600 hover:underline inline-flex items-center gap-0.5"
                                 >
                                   <FileText className="h-3 w-3" /> Tờ trình scan
                                 </a>
@@ -500,7 +439,7 @@ export default function CouncilAppraisalDashboardPage() {
                                   href={dept.scannedMinutesUrl}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="text-[11px] text-blue-600 hover:underline inline-flex items-center gap-0.5"
+                                  className="text-xs text-blue-600 hover:underline inline-flex items-center gap-0.5"
                                 >
                                   <FileCheck className="h-3 w-3" /> BB họp
                                 </a>
@@ -523,7 +462,7 @@ export default function CouncilAppraisalDashboardPage() {
                               >
                                 {dept.cstdcsNominatedCount} / {dept.cstdcsQuota}
                               </span>
-                              <span className="text-[11px] text-slate-500">
+                              <span className="text-xs text-slate-500">
                                 (Đề xuất / Tối đa)
                               </span>
                             </div>
@@ -554,7 +493,7 @@ export default function CouncilAppraisalDashboardPage() {
                                 <Badge className="animate-pulse bg-red-600 hover:bg-red-700 text-white font-bold text-xs tracking-wide uppercase px-2 py-0.5 shadow-xs">
                                   CẢNH BÁO VƯỢT TRẦN
                                 </Badge>
-                                <span className="text-[11px] text-red-700 font-semibold">
+                                <span className="text-xs text-red-700 font-semibold">
                                   Vượt {dept.cstdcsNominatedCount - dept.cstdcsQuota} người
                                 </span>
                                 {hasException && (
@@ -735,7 +674,7 @@ export default function CouncilAppraisalDashboardPage() {
                             {ballot.departmentName || "---"}
                           </TableCell>
                           <TableCell className="text-sm font-medium text-slate-700">
-                            <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 text-[11px]">
+                            <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 text-xs">
                               {ballot.awardTitle}
                             </Badge>
                           </TableCell>
@@ -780,11 +719,11 @@ export default function CouncilAppraisalDashboardPage() {
                           {/* Pass/Fail badge */}
                           <TableCell className="text-center">
                             {passed ? (
-                              <Badge className="bg-emerald-600 text-white text-[11px]">
+                              <Badge className="bg-emerald-600 text-white text-xs">
                                 Đạt ({ratio.toFixed(0)}%)
                               </Badge>
                             ) : (
-                              <Badge variant="destructive" className="text-[11px]">
+                              <Badge variant="destructive" className="text-xs">
                                 Không đạt
                               </Badge>
                             )}
@@ -841,7 +780,7 @@ export default function CouncilAppraisalDashboardPage() {
                   </span>
                 </div>
                 <div className="mt-1 text-slate-600">
-                  Tổng số LĐTT đơn vị: <strong>{inspectDept.totalEligibleLdtt}</strong> người. Trần CSTĐCS = ⌊{inspectDept.totalEligibleLdtt} × 15%⌋ = <strong>{inspectDept.cstdcsQuota}</strong> người.
+                  Tổng số LĐTT đơn vị: <strong>{inspectDept.totalEligibleLdtt}</strong> người. Trần CSTĐCS (15% số thành viên đơn vị) = <strong>{inspectDept.cstdcsQuota}</strong> người.
                 </div>
               </div>
 
@@ -929,7 +868,7 @@ export default function CouncilAppraisalDashboardPage() {
                             <TableCell>
                               <Badge
                                 variant="outline"
-                                className={`text-[11px] ${
+                                className={`text-xs ${
                                   nom.awardTitle.includes("CSTĐCS")
                                     ? "bg-amber-50 text-amber-800 border-amber-300 font-bold"
                                     : "bg-blue-50 text-blue-800 border-blue-200"

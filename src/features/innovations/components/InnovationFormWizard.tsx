@@ -17,6 +17,7 @@ import { useRef,useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { innovationApi } from "../api";
+import { innovationRoundApi } from "@/features/innovationRounds/api";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 import { getErrorMessage } from "@/lib/utils";
 
@@ -81,6 +82,29 @@ const NO_ROUND = "Hiện không có đợt sáng kiến nào đang nhận hồ s
 const blocked = (message: string) =>
   <p role="alert" data-wizard-blocked className="m-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">{message}</p>;
 
+/** No round accepts submissions today: say which published rounds open later, and when. */
+function NoOpenRound() {
+  const upcoming = useQuery({
+    queryKey: ["upcoming-rounds"],
+    queryFn: async () => (await innovationRoundApi.getAll({ status: "ACTIVE", size: 20 })).data.result?.content ?? [],
+    retry: false,
+  });
+  const today = new Date().toISOString().slice(0, 10);
+  const later = (upcoming.data ?? []).filter(r => r.startDate && r.startDate.slice(0, 10) > today)
+    .sort((a, b) => (a.startDate ?? "").localeCompare(b.startDate ?? ""));
+  const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("vi-VN") : "");
+  return (
+    <div role="alert" data-wizard-blocked className="m-6 space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+      <p className="font-medium">{NO_ROUND}</p>
+      {later.length > 0 && (
+        <ul className="list-disc space-y-1 pl-5">
+          {later.map(r => <li key={r.id}><strong>{r.name}</strong> sẽ bắt đầu từ ngày {day(r.startDate)}.</li>)}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function InnovationFormWizard({ innovationId }: { innovationId?: string }) {
   // a new innovation goes to a round accepting submissions; with several open the author picks one
   const rounds = useQuery({ queryKey: ["accepting-rounds"], queryFn: async () => (await innovationApi.acceptingRounds()).data.result ?? [],
@@ -93,7 +117,7 @@ export function InnovationFormWizard({ innovationId }: { innovationId?: string }
   if (!innovationId) {
     if (rounds.isPending) return <p role="status" className="p-6 text-sm text-slate-600">Đang tải đợt sáng kiến…</p>;
     if (rounds.isError) return blocked(getErrorMessage(rounds.error, COMMON_UI_MESSAGES.formTemplateOpenFailed));
-    if (!rounds.data.length) return blocked(NO_ROUND);
+    if (!rounds.data.length) return <NoOpenRound />;
     if (rounds.data.length > 1 && !picked) return (
       <main className="w-full min-w-0 space-y-5 p-4">
         <PageHeader title="Đăng ký sáng kiến mới" breadcrumbs={[{ label: "Đăng ký sáng kiến mới" }]} />

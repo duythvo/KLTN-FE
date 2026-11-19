@@ -1,3 +1,4 @@
+import { StatKpiCard } from "@/features/dashboard/components/StatKpiCard";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -540,9 +541,6 @@ export default function AdvancedAwardsPage() {
                 <h3 className="text-base font-bold text-slate-900">
                   Lịch sử khen thưởng & Thành tích các năm trước
                 </h3>
-                <p className="text-xs text-slate-500">
-                  Dữ liệu nền tảng làm căn cứ xét chuỗi thành tích liên tục (Mã bảng: ees_historical_awards)
-                </p>
               </div>
             </div>
 
@@ -562,7 +560,7 @@ export default function AdvancedAwardsPage() {
                   {historicalAwards.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={6} className="py-8 text-center text-slate-400">
-                        Chưa có dữ liệu lịch sử khen thưởng của cán bộ này. Bấm nút [Nạp hồ sơ mẫu] để kiểm thử.
+                        Chưa có dữ liệu lịch sử khen thưởng của cán bộ này.
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -602,73 +600,12 @@ export default function AdvancedAwardsPage() {
         <div className="space-y-6">
           {/* Seniority Metrics Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Card className="border-slate-200 shadow-xs">
-              <CardContent className="p-4 flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-slate-500">Thâm niên thực tế (Net)</p>
-                  <p className="text-2xl font-bold text-slate-900 mt-1">
-                    {seniority.years} năm {seniority.months} tháng
-                  </p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    Tổng số: {seniority.netServiceDays} ngày công tác
-                  </p>
-                </div>
-                <div className="p-2.5 bg-blue-50 text-[#21409A] rounded-xl">
-                  <Clock className="h-5 w-5" />
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="border-slate-200 shadow-xs">
-              <CardContent className="p-4 flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-slate-500">Làm tròn xét thi đua</p>
-                  <p className="text-2xl font-bold text-emerald-700 mt-1">
-                    {seniority.roundedYears} năm
-                  </p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    {seniority.months >= 6 ? "Đủ ≥ 6 tháng tính tròn 1 năm" : "Chưa đủ 6 tháng để làm tròn"}
-                  </p>
-                </div>
-                <div className="p-2.5 bg-emerald-50 text-emerald-700 rounded-xl">
-                  <CheckCircle2 className="h-5 w-5" />
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="border-slate-200 shadow-xs">
-              <CardContent className="p-4 flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-slate-500">Điều kiện lao động</p>
-                  <p className="text-base font-bold text-slate-900 mt-1">
-                    {seniority.isHazardousJob ? "Nặng nhọc, độc hại" : "Bình thường"}
-                  </p>
-                  <p className="text-[11px] text-indigo-700 mt-0.5">
-                    {seniority.isHazardousJob ? "Giảm 5 năm Kỷ niệm chương" : "Theo ngưỡng chuẩn"}
-                  </p>
-                </div>
-                <div className="p-2.5 bg-amber-50 text-amber-700 rounded-xl">
-                  <Flame className="h-5 w-5" />
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="border-slate-200 shadow-xs">
-              <CardContent className="p-4 flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-slate-500">Thời gian giảm trừ</p>
-                  <p className="text-2xl font-bold text-rose-600 mt-1">
-                    {seniority.totalDeductedDays} ngày
-                  </p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    Nghỉ không lương / Kỷ luật
-                  </p>
-                </div>
-                <div className="p-2.5 bg-rose-50 text-rose-600 rounded-xl">
-                  <AlertTriangle className="h-5 w-5" />
-                </div>
-              </CardContent>
-            </Card>
+            <StatKpiCard compact title="Thâm niên thực tế" value={`${seniority.years} năm ${seniority.months} tháng`} icon={Clock} colorTheme="blue"
+              subtitle={`${seniority.netServiceDays} ngày công tác`} />
+            <StatKpiCard compact title="Làm tròn xét thi đua" value={seniority.roundedYears} unit="năm" icon={CheckCircle2} colorTheme="emerald" />
+            <StatKpiCard compact title="Điều kiện lao động" value={seniority.isHazardousJob ? "Nặng nhọc, độc hại" : "Bình thường"}
+              icon={Flame} colorTheme="amber" subtitle={seniority.isHazardousJob ? "Giảm 5 năm Kỷ niệm chương" : undefined} />
+            <StatKpiCard compact title="Thời gian giảm trừ" value={seniority.totalDeductedDays} unit="ngày" icon={AlertTriangle} colorTheme="rose" />
           </div>
 
           {/* 2 Medals Evaluation Cards */}
@@ -827,7 +764,7 @@ export default function AdvancedAwardsPage() {
                   {servicePeriods.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={8} className="py-8 text-center text-slate-400">
-                        Chưa có dữ liệu quá trình công tác. Bấm nút [Nạp hồ sơ mẫu] để kiểm thử.
+                        Chưa có dữ liệu quá trình công tác.
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -947,7 +884,7 @@ export default function AdvancedAwardsPage() {
                 </div>
 
                 <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-[11px] text-slate-500 italic">Căn cứ Khoản 1 Điều 74 Luật TĐKT</span>
+                  <span className="text-xs text-slate-500 italic">Căn cứ Khoản 1 Điều 74 Luật TĐKT</span>
                   <Button
                     size="sm"
                     variant="outline"
@@ -995,7 +932,7 @@ export default function AdvancedAwardsPage() {
                 </div>
 
                 <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-[11px] text-slate-500 italic">Căn cứ Điều 73 Luật TĐKT</span>
+                  <span className="text-xs text-slate-500 italic">Căn cứ Điều 73 Luật TĐKT</span>
                   <Button
                     size="sm"
                     variant="outline"
@@ -1043,7 +980,7 @@ export default function AdvancedAwardsPage() {
                 </div>
 
                 <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-[11px] text-slate-500 italic">Căn cứ Điều 26 Luật TĐKT</span>
+                  <span className="text-xs text-slate-500 italic">Căn cứ Điều 26 Luật TĐKT</span>
                   <Button
                     size="sm"
                     variant="outline"
@@ -1091,7 +1028,7 @@ export default function AdvancedAwardsPage() {
                 </div>
 
                 <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-[11px] text-slate-500 italic">Căn cứ Điều 27 Luật TĐKT &amp; CV 882</span>
+                  <span className="text-xs text-slate-500 italic">Căn cứ Điều 27 Luật TĐKT &amp; CV 882</span>
                   <Button
                     size="sm"
                     variant="outline"

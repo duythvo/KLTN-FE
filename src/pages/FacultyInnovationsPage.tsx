@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/axios";
 import { InnovationIndicators } from "@/features/innovations/components/InnovationIndicators";
-import { InnovationStageTabs } from "@/features/innovations/components/InnovationStageTabs";
+import { InnovationStageSelect } from "@/features/innovations/components/InnovationStageTabs";
 import { useStageCounts } from "@/features/innovations/hooks/useStageCounts";
-import { FACULTY_STAGES, initialStage } from "@/features/innovations/listStages";
+import { ALL_STAGE, initialStage, stageOf, stageParam } from "@/features/innovations/listStages";
 import { INNOVATION_STATUS_CONFIG } from "@/features/innovations/status";
 import {
 DataTable,
@@ -47,7 +47,7 @@ export default function FacultyInnovationsPage() {
   const [initial] = useState(() => initialStage("FACULTY", searchParams));
   const [stage, setStage] = useState(initial.stage);
   const [status, setStatus] = useState(initial.status);
-  const currentStage = FACULTY_STAGES.find(s => s.key === stage) ?? FACULTY_STAGES[0];
+  const currentStage = stageOf("FACULTY", stage);
   const [roundId, setRoundId] = useState(searchParams.get("roundId") || "ALL");
 
   const { rounds = [] } = useInnovationRounds({ page: 0, size: 50 });
@@ -68,7 +68,7 @@ export default function FacultyInnovationsPage() {
     status: queryStatus,
     roundId: queryRoundId,
     keyword: keyword || undefined,
-    stage,
+    stage: stageParam(stage),
   });
   const counts = useStageCounts("FACULTY", { roundId: queryRoundId });
 
@@ -79,6 +79,7 @@ export default function FacultyInnovationsPage() {
     setKeyword("");
     setStatus("ALL");
     setRoundId("ALL");
+    setStage(ALL_STAGE);
     setPage(0);
   };
 
@@ -110,9 +111,6 @@ export default function FacultyInnovationsPage() {
         className="mb-0"
       />
 
-      <InnovationStageTabs scope="FACULTY" value={stage} counts={counts.data}
-        onChange={next => { setStage(next); setStatus("ALL"); setPage(0); }} />
-
       <DataTableCard
         title={currentStage.label}
         titleIcon={FileText}
@@ -140,9 +138,11 @@ export default function FacultyInnovationsPage() {
             }}
             searchPlaceholder="Tìm theo tên sáng kiến, tác giả..."
             onReset={handleResetFilters}
-            hasActiveFilters={Boolean(keyword || status !== "ALL" || roundId !== "ALL")}
+            hasActiveFilters={Boolean(keyword || status !== "ALL" || roundId !== "ALL" || stage !== ALL_STAGE)}
             filters={
               <>
+                <InnovationStageSelect scope="FACULTY" value={stage} counts={counts.data}
+                  onChange={next => { setStage(next); setStatus("ALL"); setPage(0); }} />
                 {currentStage.statuses.length > 0 && <Select value={status} onValueChange={(v) => { setStatus(v); setPage(0); }}>
                   <SelectTrigger className="w-full sm:w-44 h-9 text-xs bg-white" aria-label="Trạng thái">
                     <SelectValue placeholder="Trạng thái" />
@@ -251,7 +251,7 @@ export default function FacultyInnovationsPage() {
           onRowClick={(item) => navigate(`/innovations/${item.id}`)}
           emptyMessage="Chưa có sáng kiến nào phù hợp"
           emptyDescription={
-            keyword || status !== "ALL" || roundId !== "ALL"
+            keyword || status !== "ALL" || roundId !== "ALL" || stage !== ALL_STAGE
               ? "Không tìm thấy sáng kiến phù hợp với bộ lọc"
               : `Chưa có sáng kiến ở mục "${currentStage.label}"`
           }

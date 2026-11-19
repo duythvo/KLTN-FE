@@ -15,7 +15,7 @@ import {
   Lock,
   RefreshCw,
 } from "lucide-react";
-import { cn, getErrorMessage } from "@/lib/utils";
+import { cn, getErrorMessage, scrollPageToTop } from "@/lib/utils";
 import { PageHeader } from "@/components/common/PageHeader";
 import { UNIT_REVIEW_MESSAGES } from "@/constants/messages-unit-review";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -394,7 +394,7 @@ export default function PartyCellReviewPage() {
         signatureUrl: secretarySignature,
       };
       await evaluationApi.submitPartyCellReview(req);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      scrollPageToTop();
       toast.success(UNIT_REVIEW_MESSAGES.submitReviewSuccess);
       await loadPartyEvaluations();
     } catch (err: unknown) {

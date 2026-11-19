@@ -1,3 +1,6 @@
+import { OpenVoteBanner } from "@/features/evaluation/meeting/OpenVoteBanner";
+import { StatKpiCard } from "@/features/dashboard/components/StatKpiCard";
+import { Target, Users, Award } from "lucide-react";
 import { useState, useEffect } from "react";
 import {
   Vote,
@@ -411,6 +414,8 @@ export default function VotingRoomPage() {
         }
       />
 
+      <OpenVoteBanner />
+
       {/* Session Selection / Status Bar */}
       <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-white p-4 rounded-lg border border-slate-200 shadow-xs">
         <div className="flex flex-wrap items-center gap-3">
@@ -596,68 +601,18 @@ export default function VotingRoomPage() {
 
           {/* KPI Metrics */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Card className="border-slate-200 shadow-xs">
-              <CardContent className="p-4">
-                <p className="text-xs font-medium text-slate-500">Tiêu chuẩn trúng cử</p>
-                <p className="text-xl font-bold text-slate-900 mt-1">
-                  ≥ {sessionDetail.passingRatio || 84}%
-                </p>
-                <p className="text-xs text-slate-500 mt-0.5">Theo Điều 13 NĐ 98/2023</p>
-              </CardContent>
-            </Card>
-
-            <Card className="border-slate-200 shadow-xs">
-              <CardContent className="p-4">
-                <p className="text-xs font-medium text-slate-500">Quy mô Hội đồng</p>
-                <p className="text-xl font-bold text-slate-900 mt-1">{eligibleVoters} thành viên</p>
-              </CardContent>
-            </Card>
-
-            <Card className="border-slate-200 shadow-xs">
-              <CardContent className="p-4">
-                <p className="text-xs font-medium text-slate-500">Tiến độ thu phiếu</p>
-                <p className="text-xl font-bold text-slate-900 mt-1">
-                  {participatedVoters} / {eligibleVoters}{" "}
-                  <span className="text-xs font-normal text-slate-500">
-                    ({participationPercent}%)
-                  </span>
-                </p>
-                <Progress
-                  value={participationPercent}
-                  className="mt-1.5 h-1.5 w-full [&>div]:bg-emerald-600"
-                />
-              </CardContent>
-            </Card>
-
-            <Card className="border-slate-200 shadow-xs">
-              <CardContent className="p-4">
-                <p className="text-xs font-medium text-slate-500">
-                  {hasResults ? "Kết quả trúng cử" : "Trạng thái của bạn"}
-                </p>
-                {hasResults ? (
-                  <>
-                    <p className="text-xl font-bold text-emerald-700 mt-1">
-                      {passedCandidates.length} / {sessionDetail.candidates?.length || 0}
-                    </p>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {failedCandidates.length} ứng viên không đạt
-                    </p>
-                  </>
-                ) : (
-                  <p className="text-sm font-semibold text-slate-900 mt-1">
-                    {sessionDetail.hasVoted ? (
-                      <span className="text-emerald-700 flex items-center gap-1">
-                        <Check className="h-4 w-4" /> Đã nộp phiếu
-                      </span>
-                    ) : (
-                      <span className="text-amber-700 flex items-center gap-1">
-                        <Clock className="h-4 w-4" /> Chưa bỏ phiếu
-                      </span>
-                    )}
-                  </p>
-                )}
-              </CardContent>
-            </Card>
+            <StatKpiCard compact title="Tiêu chuẩn trúng cử" value={`≥ ${sessionDetail.passingRatio || 84}%`} icon={Target} colorTheme="blue"
+              subtitle="Điều 13 NĐ 98/2023" />
+            <StatKpiCard compact title="Quy mô Hội đồng" value={eligibleVoters} unit="thành viên" icon={Users} colorTheme="slate" />
+            <StatKpiCard compact title="Tiến độ thu phiếu" value={`${participatedVoters} / ${eligibleVoters}`} icon={Vote} colorTheme="emerald"
+              share={participationPercent / 100} shareLabel="đã bỏ phiếu" />
+            {hasResults ? (
+              <StatKpiCard compact title="Kết quả trúng cử" value={`${passedCandidates.length} / ${sessionDetail.candidates?.length || 0}`}
+                icon={Award} colorTheme="emerald" subtitle={`${failedCandidates.length} ứng viên không đạt`} />
+            ) : (
+              <StatKpiCard compact title="Trạng thái của bạn" value={sessionDetail.hasVoted ? "Đã nộp phiếu" : "Chưa bỏ phiếu"}
+                icon={sessionDetail.hasVoted ? Check : Clock} colorTheme={sessionDetail.hasVoted ? "emerald" : "amber"} />
+            )}
           </div>
 
           {/* Voted notification banner for open session */}

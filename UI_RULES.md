@@ -81,6 +81,11 @@
     - Tiêu đề hộp thoại: **≤ 6 từ** (ví dụ: *"Xác nhận xóa sáng kiến?"*).
     - Nội dung xác nhận: Đúng **1 câu** rõ ràng (ví dụ: *"Hành động này sẽ xóa vĩnh viễn bản nháp và không thể hoàn tác."*).
     - Nút hành động: Chỉ gồm 2 nút: `"Hủy"` (variant outline/ghost) và `"Xóa"` (variant destructive).
+  - **Bố cục bắt buộc** — dùng `useConfirmDialog()` (`src/components/common/ConfirmDialog.tsx`), không tự dựng Dialog xác nhận riêng:
+    - Đầu hộp thoại: tiêu đề (câu hỏi, ví dụ *"Xóa đợt sáng kiến?"*) ở góc trái, nút đóng **X** góc phải, **đường kẻ** ngăn cách bên dưới.
+    - Thân: đúng 1 câu; được in đậm tên đối tượng (ví dụ tên đợt).
+    - Chân: căn phải — `"Hủy"` dạng chữ (ghost, màu thương hiệu) rồi nút hành động có nền (đỏ `destructive` khi xóa).
+    - Không thêm icon vào tiêu đề, không dùng "Hủy bỏ"/"Xác nhận xóa" — dùng "Hủy" và động từ cụ thể ("Xóa", "Xóa đợt").
 - **Quản lý thông báo tập trung:**
   - Toàn bộ câu thông báo (message) phải được định nghĩa tập trung trong tệp hằng số: `src/constants/messages.ts`.
   - **KHÔNG** hard-code rải rác các chuỗi thông báo tự do trong từng component.
@@ -121,3 +126,22 @@
   - Tuyệt đối không hardcode fallback dữ liệu giả (ví dụ: gán sẵn `total = 6`, `approved = 3`, hoặc gán sẵn `85 điểm` trong phiếu chấm) khi backend trả về rỗng hoặc bằng 0.
 - **Bắt buộc có EmptyState chân thực:**
   - Khi người dùng chưa có dữ liệu, hiển thị component `EmptyState` với thông điệp rõ ràng và nút kêu gọi hành động (CTA) hướng dẫn tạo mới (ví dụ: *"Bạn chưa đăng ký sáng kiến nào. Bắt đầu tạo sáng kiến đầu tiên"*).
+
+---
+
+## 8. Tiêu đề mục trong Card / Form (Section Header)
+
+- Mọi mục bên trong card, form nhiều bước hoặc trang cấu hình dùng **một kiểu tiêu đề duy nhất**: component `SectionHeader` (`src/components/common/SectionHeader.tsx`).
+  - Icon thương hiệu `h-5 w-5 text-[#21409A]` + tiêu đề `text-base font-semibold text-slate-900`, đường kẻ dưới (`border-b pb-3`).
+  - Hành động của mục (Select tham chiếu, nút "Làm mới", "Lấy từ thư viện"…) đặt ở prop `actions` bên phải tiêu đề.
+- **KHÔNG** trộn các kiểu: chữ in hoa nhỏ (`uppercase text-xs`), chữ màu xanh không icon, tiền tố "A./B.", "Bước N:" (tên bước đã có trên stepper).
+- Mỗi nhóm nội dung lớn là **một Card riêng** với `SectionHeader` của nó (ví dụ: Thông tin quyết định / Nội dung hướng dẫn / Thang điểm).
+
+---
+
+## 9. Bộ lọc danh sách (List Filters)
+
+- Phân loại danh sách (giai đoạn, trạng thái, đợt, khoa…) đặt trong **thanh bộ lọc** (`DataTableToolbar` → `filters`) dưới dạng `Select`, không dùng hàng Tabs riêng phía trên bảng.
+- Giá trị mặc định luôn là **"Tất cả …"**; có thể kèm số lượng từng nhóm trong nhãn lựa chọn (ví dụ *"Đã chuyển Trường (3)"*).
+- Lọc ở **backend**: giá trị bộ lọc gửi thành tham số API (ví dụ `stage`, `status`, `roundId`); "Tất cả" = không gửi tham số. **CẤM** tải toàn bộ dữ liệu về rồi lọc/ẩn ở frontend.
+- Nút "Đặt lại" phải đưa mọi bộ lọc (kể cả giai đoạn) về "Tất cả".

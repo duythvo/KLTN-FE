@@ -12,8 +12,8 @@ import { Button } from "@/components/ui/button";
 export interface ConfirmOptions {
   /** ≤ 6 words, e.g. "Xác nhận xóa sáng kiến?" */
   title: string;
-  /** Exactly one sentence. */
-  description?: string;
+  /** Exactly one sentence (may bold the object, e.g. a name). */
+  description?: ReactNode;
   /** Default "Xóa" when destructive, otherwise "Xác nhận". */
   confirmText?: string;
   cancelText?: string;
@@ -48,18 +48,25 @@ export function useConfirmDialog(): [(options: ConfirmOptions) => Promise<boolea
   };
 
   const destructive = options?.destructive ?? true;
+  // Layout (UI_RULES §4): title top-left + close X, divider, one-sentence body, actions bottom-right
   const dialog = (
     <Dialog open={options !== null} onOpenChange={(open) => !open && close(false)}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{options?.title}</DialogTitle>
-          {options?.description && <DialogDescription>{options.description}</DialogDescription>}
+      <DialogContent className="gap-0 p-0 sm:max-w-md [&>button:last-child]:top-3.5 [&>button:last-child]:rounded-full [&>button:last-child]:bg-slate-100 [&>button:last-child]:p-1.5">
+        <DialogHeader className="border-b border-slate-200 px-5 py-3.5 pr-12 text-left">
+          <DialogTitle className={destructive ? "text-lg font-semibold text-red-600" : "text-lg font-semibold text-slate-900"}>
+            {options?.title}
+          </DialogTitle>
         </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => close(false)}>
+        {options?.description && (
+          <DialogDescription asChild>
+            <div className="px-5 py-4 text-sm leading-relaxed text-slate-700">{options.description}</div>
+          </DialogDescription>
+        )}
+        <DialogFooter className="gap-2 px-5 pb-4 pt-1 sm:gap-2">
+          <Button variant="ghost" className="font-semibold text-[#21409A] hover:bg-blue-50 hover:text-[#21409A]" onClick={() => close(false)}>
             {options?.cancelText ?? "Hủy"}
           </Button>
-          <Button variant={destructive ? "destructive" : "default"} onClick={() => close(true)}>
+          <Button variant={destructive ? "destructive" : "default"} className="min-w-28 font-semibold" onClick={() => close(true)}>
             {options?.confirmText ?? (destructive ? "Xóa" : "Xác nhận")}
           </Button>
         </DialogFooter>

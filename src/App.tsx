@@ -1,3 +1,4 @@
+import { ROUTE_ROLES } from "@/lib/routeAccess";
 import { RoleRoute } from "@/components/auth/RoleRoute";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/context/AuthContext";
@@ -23,6 +24,7 @@ const InnovationDetailPage    = lazy(() => import("@/pages/InnovationDetailPage"
 const CouncilsPage            = lazy(() => import("@/pages/CouncilsPage"));
 const CreateCouncilPage       = lazy(() => import("@/pages/CreateCouncilPage"));
 const CouncilDetailPage       = lazy(() => import("@/pages/CouncilDetailPage"));
+const CouncilScoreSheetsPage  = lazy(() => import("@/pages/CouncilScoreSheetsPage"));
 const ScoringRuleSetsPage = lazy(() => import("@/pages/ScoringRuleSetsPage"));
 const InnovationRoundsPage    = lazy(() => import("@/pages/InnovationRoundsPage"));
 const TemplateFieldEditor     = lazy(() => import("@/pages/TemplateEditorPage"));
@@ -46,6 +48,7 @@ const EvaluationWorkflowPage         = lazy(() => import("@/pages/EvaluationWork
 const EvaluationPeriodsPage          = lazy(() => import("@/pages/EvaluationPeriodsPage"));
 const MonthlyRatingsImportPage       = lazy(() => import("@/pages/MonthlyRatingsImportPage"));
 const MyEligibilityPage              = lazy(() => import("@/pages/MyEligibilityPage"));
+const MyEmulationHistoryPage         = lazy(() => import("@/pages/MyEmulationHistoryPage"));
 const PersonalEvaluationDossierPage  = lazy(() => import("@/pages/PersonalEvaluationDossierPage"));
 const CvSupplementPage              = lazy(() => import("@/pages/CvSupplementPage"));
 const ProxyEvaluationPage            = lazy(() => import("@/pages/ProxyEvaluationPage"));
@@ -54,7 +57,6 @@ const UnitStaffEvaluationsPage      = lazy(() => import("@/pages/UnitStaffEvalua
 const UnitEvaluationProposalMasterPage = lazy(() => import("@/pages/UnitEvaluationProposalMasterPage"));
 const CouncilAppraisalDashboardPage  = lazy(() => import("@/pages/CouncilAppraisalDashboardPage"));
 const CouncilDecisionIssuancePage    = lazy(() => import("@/pages/CouncilDecisionIssuancePage"));
-const AuditLogsPage                  = lazy(() => import("@/pages/AuditLogsPage"));
 const VotingRoomPage                 = lazy(() => import("@/pages/VotingRoomPage"));
 const UnitVotingPage                 = lazy(() => import("@/pages/UnitVotingPage"));
 const AdvancedAwardsPage             = lazy(() => import("@/pages/AdvancedAwardsPage"));
@@ -71,12 +73,6 @@ function PageSpinner() {
 
 // ─── App ─────────────────────────────────────────────────────────────────────
 
-
-// Route role lists mirroring the backend permissions.
-const ROUND_ADMINS = ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "QUAN_TRI_VIEN_QLKH_HTQT"];
-const FACULTY_ADMINS = ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "TRUONG_KHOA", "QUAN_TRI_VIEN_KHOA"];
-const SCHOOL_COUNCIL_ADMINS = ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "QUAN_TRI_VIEN_QLKH_HTQT", "CHU_TICH_HD_TRUONG"];
-const COUNCIL_CREATORS = ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "QUAN_TRI_VIEN_QLKH_HTQT", "TRUONG_KHOA", "QUAN_TRI_VIEN_KHOA", "CHU_TICH_HD_TRUONG"];
 
 function App() {
   return (
@@ -113,25 +109,25 @@ function App() {
               <Route path="/council/evaluations" element={<CouncilEvaluationsPage />} />
 
               {/* Faculty Admin Specific */}
-              <Route path="/faculty/innovations" element={<RoleRoute allowedRoles={FACULTY_ADMINS}><FacultyInnovationsPage /></RoleRoute>} />
-              <Route path="/faculty/councils" element={<RoleRoute allowedRoles={FACULTY_ADMINS}><FacultyCouncilsPage /></RoleRoute>} />
+              <Route path="/faculty/innovations" element={<RoleRoute allowedRoles={ROUTE_ROLES["/faculty/innovations"]}><FacultyInnovationsPage /></RoleRoute>} />
+              <Route path="/faculty/councils" element={<RoleRoute allowedRoles={ROUTE_ROLES["/faculty/councils"]}><FacultyCouncilsPage /></RoleRoute>} />
 
               {/* University Admin Specific */}
               <Route
                 path="/admin/innovations"
                 element={
-                  <RoleRoute allowedRoles={["ADMIN", "QUAN_TRI_VIEN_QLKH_HTQT", "QUAN_TRI_VIEN_HE_THONG"]}>
+                  <RoleRoute allowedRoles={ROUTE_ROLES["/admin/innovations"]}>
                     <AllInnovationsPage />
                   </RoleRoute>
                 }
               />
-              <Route path="/university/councils" element={<RoleRoute allowedRoles={SCHOOL_COUNCIL_ADMINS}><UniversityCouncilsPage /></RoleRoute>} />
+              <Route path="/university/councils" element={<RoleRoute allowedRoles={ROUTE_ROLES["/university/councils"]}><UniversityCouncilsPage /></RoleRoute>} />
 
               {/* Evaluation & Emulation (EES Phase 1, 2, 3, 4, 5) */}
               <Route
                 path="/admin/evaluation-periods"
                 element={
-                  <RoleRoute allowedRoles={["ADMIN", "ADMIN_TCHC", "QUAN_TRI_VIEN_HE_THONG", "QUAN_TRI_VIEN_QLKH_HTQT"]}>
+                  <RoleRoute allowedRoles={ROUTE_ROLES["/admin/evaluation-periods"]}>
                     <EvaluationPeriodsPage />
                   </RoleRoute>
                 }
@@ -139,23 +135,14 @@ function App() {
               <Route
                 path="/admin/monthly-ratings"
                 element={
-                  <RoleRoute allowedRoles={["ADMIN", "ADMIN_TCHC", "QUAN_TRI_VIEN_HE_THONG", "QUAN_TRI_VIEN_QLKH_HTQT"]}>
+                  <RoleRoute allowedRoles={ROUTE_ROLES["/admin/monthly-ratings"]}>
                     <MonthlyRatingsImportPage />
-                  </RoleRoute>
-                }
-              />
-              <Route
-                path="/admin/audit-logs"
-                element={
-                  <RoleRoute allowedRoles={["ADMIN", "ADMIN_TCHC", "QUAN_TRI_VIEN_HE_THONG"]}>
-                    <AuditLogsPage />
                   </RoleRoute>
                 }
               />
 
               {/* Friendly aliases for URL direct entry according to Manual Test */}
               <Route path="/admin/periods" element={<Navigate to="/admin/evaluation-periods" replace />} />
-              <Route path="/audit-logs" element={<Navigate to="/admin/audit-logs" replace />} />
 
               {/* Evaluation workflow hub & stages */}
               <Route path="/evaluation/workflow" element={<EvaluationWorkflowPage />} />
@@ -164,16 +151,18 @@ function App() {
 
               {/* Staff evaluation pages */}
               <Route path="/evaluation/my-eligibility" element={<MyEligibilityPage />} />
+              <Route path="/evaluation/my-history" element={<MyEmulationHistoryPage />} />
               <Route path="/evaluation/my-dossier" element={<PersonalEvaluationDossierPage />} />
               <Route path="/evaluation/cv-supplement" element={<CvSupplementPage />} />
-              <Route path="/evaluation/unit-voting" element={<UnitVotingPage />} />
+              <Route path="/evaluation/unit-voting" element={<RoleRoute allowedRoles={ROUTE_ROLES["/evaluation/unit-voting"]}><UnitVotingPage /></RoleRoute>} />
 
               {/* Unit level evaluation pages */}
-              <Route path="/unit/voting-room" element={<UnitVotingPage />} />
+              {/* unit managers run the meeting rounds from "Họp & bình xét cá nhân" */}
+              <Route path="/unit/voting-room" element={<Navigate to="/unit/quality-evaluation?tab=meeting_individual" replace />} />
               <Route
                 path="/unit/proxy-evaluation"
                 element={
-                  <RoleRoute allowedRoles={["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "TRUONG_KHOA", "TRUONG_DON_VI", "QUAN_TRI_VIEN_KHOA", "THU_KY"]}>
+                  <RoleRoute allowedRoles={ROUTE_ROLES["/unit/proxy-evaluation"]}>
                     <ProxyEvaluationPage />
                   </RoleRoute>
                 }
@@ -181,7 +170,7 @@ function App() {
               <Route
                 path="/party/evaluation-reviews"
                 element={
-                  <RoleRoute allowedRoles={["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "BI_THU_CHI_BO", "CHI_UY_VIEN", "TRUONG_KHOA"]}>
+                  <RoleRoute allowedRoles={ROUTE_ROLES["/party/evaluation-reviews"]}>
                     <PartyCellReviewPage />
                   </RoleRoute>
                 }
@@ -189,7 +178,7 @@ function App() {
               <Route
                 path="/unit/staff-evaluations"
                 element={
-                  <RoleRoute allowedRoles={["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "TRUONG_KHOA", "TRUONG_DON_VI", "QUAN_TRI_VIEN_KHOA", "THU_KY"]}>
+                  <RoleRoute allowedRoles={ROUTE_ROLES["/unit/staff-evaluations"]}>
                     <UnitStaffEvaluationsPage />
                   </RoleRoute>
                 }
@@ -199,7 +188,7 @@ function App() {
               <Route
                 path="/unit/quality-evaluation"
                 element={
-                  <RoleRoute allowedRoles={["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "TRUONG_KHOA", "TRUONG_DON_VI", "QUAN_TRI_VIEN_KHOA", "THU_KY"]}>
+                  <RoleRoute allowedRoles={ROUTE_ROLES["/unit/quality-evaluation"]}>
                     <UnitEvaluationProposalMasterPage />
                   </RoleRoute>
                 }
@@ -207,7 +196,7 @@ function App() {
               <Route
                 path="/unit/emulation-proposal"
                 element={
-                  <RoleRoute allowedRoles={["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "TRUONG_KHOA", "TRUONG_DON_VI", "QUAN_TRI_VIEN_KHOA", "THU_KY"]}>
+                  <RoleRoute allowedRoles={ROUTE_ROLES["/unit/emulation-proposal"]}>
                     <UnitEvaluationProposalMasterPage />
                   </RoleRoute>
                 }
@@ -217,7 +206,7 @@ function App() {
               <Route
                 path="/council/appraisal-dashboard"
                 element={
-                  <RoleRoute allowedRoles={["ADMIN", "ADMIN_TCHC", "QUAN_TRI_VIEN_HE_THONG", "CHU_TICH_HD_TRUONG", "TV_HOI_DONG_TRUONG", "TV_HOI_DONG", "THU_KY"]}>
+                  <RoleRoute allowedRoles={ROUTE_ROLES["/council/appraisal-dashboard"]}>
                     <CouncilAppraisalDashboardPage />
                   </RoleRoute>
                 }
@@ -225,7 +214,7 @@ function App() {
               <Route
                 path="/council/decision-issuance"
                 element={
-                  <RoleRoute allowedRoles={["ADMIN", "ADMIN_TCHC", "QUAN_TRI_VIEN_HE_THONG", "CHU_TICH_HD_TRUONG", "TV_HOI_DONG_TRUONG"]}>
+                  <RoleRoute allowedRoles={ROUTE_ROLES["/council/decision-issuance"]}>
                     <CouncilDecisionIssuancePage />
                   </RoleRoute>
                 }
@@ -233,7 +222,7 @@ function App() {
               <Route
                 path="/council/voting-room"
                 element={
-                  <RoleRoute allowedRoles={["ADMIN", "ADMIN_TCHC", "QUAN_TRI_VIEN_HE_THONG", "CHU_TICH_HD_TRUONG", "TV_HOI_DONG_TRUONG", "TV_HOI_DONG"]}>
+                  <RoleRoute allowedRoles={ROUTE_ROLES["/council/voting-room"]}>
                     <VotingRoomPage />
                   </RoleRoute>
                 }
@@ -241,38 +230,39 @@ function App() {
               <Route
                 path="/council/advanced-awards"
                 element={
-                  <RoleRoute allowedRoles={["ADMIN", "ADMIN_TCHC", "QUAN_TRI_VIEN_HE_THONG", "CHU_TICH_HD_TRUONG", "TV_HOI_DONG_TRUONG", "TV_HOI_DONG"]}>
+                  <RoleRoute allowedRoles={ROUTE_ROLES["/council/advanced-awards"]}>
                     <AdvancedAwardsPage />
                   </RoleRoute>
                 }
               />
 
               {/* Councils (General / Legacy) */}
-              <Route path="/councils" element={<CouncilsPage />} />
-              <Route path="/councils/create" element={<RoleRoute allowedRoles={COUNCIL_CREATORS}><CreateCouncilPage /></RoleRoute>} />
+              <Route path="/councils" element={<RoleRoute allowedRoles={ROUTE_ROLES["/councils"]}><CouncilsPage /></RoleRoute>} />
+              <Route path="/councils/create" element={<RoleRoute allowedRoles={ROUTE_ROLES["/councils/create"]}><CreateCouncilPage /></RoleRoute>} />
               <Route path="/councils/:id" element={<CouncilDetailPage />} />
+              <Route path="/councils/:id/innovations/:innovationId/scores" element={<CouncilScoreSheetsPage />} />
 
               {/* Innovation Rounds & Templates */}
-              <Route path="/innovation-rounds" element={<RoleRoute allowedRoles={ROUND_ADMINS}><InnovationRoundsPage /></RoleRoute>} />
-              <Route path="/innovation-rounds/scoring-rules" element={<RoleRoute allowedRoles={["QUAN_TRI_VIEN_HE_THONG", "QUAN_TRI_VIEN_QLKH_HTQT"]}><ScoringRuleSetsPage /></RoleRoute>} />
-              <Route path="/innovation-rounds/:subpage" element={<RoleRoute allowedRoles={ROUND_ADMINS}><InnovationRoundsPage /></RoleRoute>} />
+              <Route path="/innovation-rounds" element={<RoleRoute allowedRoles={ROUTE_ROLES["/innovation-rounds"]}><InnovationRoundsPage /></RoleRoute>} />
+              <Route path="/innovation-rounds/scoring-rules" element={<RoleRoute allowedRoles={ROUTE_ROLES["/innovation-rounds/scoring-rules"]}><ScoringRuleSetsPage /></RoleRoute>} />
+              <Route path="/innovation-rounds/:subpage" element={<RoleRoute allowedRoles={ROUTE_ROLES["/innovation-rounds/:subpage"]}><InnovationRoundsPage /></RoleRoute>} />
               <Route path="/templates" element={<Navigate to="/innovation-rounds?tab=templates" replace />} />
-              <Route path="/templates/:id/visual-editor" element={<RoleRoute allowedRoles={ROUND_ADMINS}><TemplateFieldEditor /></RoleRoute>} />
-              <Route path="/templates/new" element={<RoleRoute allowedRoles={ROUND_ADMINS}><TemplateDocxEditorPage /></RoleRoute>} />
-              <Route path="/templates/:id/test-form" element={<RoleRoute allowedRoles={ROUND_ADMINS}><TemplateTestFormPage /></RoleRoute>} />
-              <Route path="/templates/:id/form" element={<RoleRoute allowedRoles={ROUND_ADMINS}><TemplateTestFormPage /></RoleRoute>} />
+              <Route path="/templates/:id/visual-editor" element={<RoleRoute allowedRoles={ROUTE_ROLES["/templates/:id/visual-editor"]}><TemplateFieldEditor /></RoleRoute>} />
+              <Route path="/templates/new" element={<RoleRoute allowedRoles={ROUTE_ROLES["/templates/new"]}><TemplateDocxEditorPage /></RoleRoute>} />
+              <Route path="/templates/:id/test-form" element={<RoleRoute allowedRoles={ROUTE_ROLES["/templates/:id/test-form"]}><TemplateTestFormPage /></RoleRoute>} />
+              <Route path="/templates/:id/form" element={<RoleRoute allowedRoles={ROUTE_ROLES["/templates/:id/form"]}><TemplateTestFormPage /></RoleRoute>} />
               {/* Biểu mẫu Word v3 (SuperDoc editor, content controls) */}
-              <Route path="/templates-v3" element={<RoleRoute allowedRoles={ROUND_ADMINS}><TemplateV3WorkspacePage /></RoleRoute>} />
-              <Route path="/templates-v3/new" element={<RoleRoute allowedRoles={ROUND_ADMINS}><TemplateDocxEditorPage /></RoleRoute>} />
-              <Route path="/templates-v3/:id" element={<RoleRoute allowedRoles={ROUND_ADMINS}><TemplateDocxEditorPage /></RoleRoute>} />
-              <Route path="/templates-v3/:id/fill" element={<RoleRoute allowedRoles={ROUND_ADMINS}><TemplateTestFormPage /></RoleRoute>} />
+              <Route path="/templates-v3" element={<RoleRoute allowedRoles={ROUTE_ROLES["/templates-v3"]}><TemplateV3WorkspacePage /></RoleRoute>} />
+              <Route path="/templates-v3/new" element={<RoleRoute allowedRoles={ROUTE_ROLES["/templates-v3/new"]}><TemplateDocxEditorPage /></RoleRoute>} />
+              <Route path="/templates-v3/:id" element={<RoleRoute allowedRoles={ROUTE_ROLES["/templates-v3/:id"]}><TemplateDocxEditorPage /></RoleRoute>} />
+              <Route path="/templates-v3/:id/fill" element={<RoleRoute allowedRoles={ROUTE_ROLES["/templates-v3/:id/fill"]}><TemplateTestFormPage /></RoleRoute>} />
               <Route path="/documents/generate" element={<Navigate to="/innovation-rounds?tab=templates" replace />} />
 
               {/* Users & System Admin */}
               <Route
                 path="/users"
                 element={
-                  <RoleRoute allowedRoles={["ADMIN", "QUAN_TRI_VIEN_HE_THONG"]}>
+                  <RoleRoute allowedRoles={ROUTE_ROLES["/users"]}>
                     <UsersPage />
                   </RoleRoute>
                 }
@@ -280,7 +270,7 @@ function App() {
               <Route
                 path="/departments"
                 element={
-                  <RoleRoute allowedRoles={["ADMIN", "QUAN_TRI_VIEN_HE_THONG"]}>
+                  <RoleRoute allowedRoles={ROUTE_ROLES["/departments"]}>
                     <DepartmentManagementPage />
                   </RoleRoute>
                 }
@@ -288,7 +278,7 @@ function App() {
               <Route
                 path="/system-backup"
                 element={
-                  <RoleRoute allowedRoles={["ADMIN", "QUAN_TRI_VIEN_HE_THONG"]}>
+                  <RoleRoute allowedRoles={ROUTE_ROLES["/system-backup"]}>
                     <SystemBackupPage />
                   </RoleRoute>
                 }

@@ -1,22 +1,27 @@
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { stagesOf, type ListScope } from "../listStages";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ALL_STAGE, stagesOf, type ListScope } from "../listStages";
 
-/** One tab per list stage, with its count; each innovation of the page is in exactly one tab. */
-export function InnovationStageTabs({ scope, value, counts, onChange }: {
+/**
+ * Stage filter of the faculty/school innovation lists ("Tất cả" by default), with each stage's count.
+ * The chosen stage is sent to the API; nothing is filtered in the browser.
+ */
+export function InnovationStageSelect({ scope, value, counts, onChange }: {
   scope: ListScope; value: string; counts?: Record<string, number>; onChange: (stage: string) => void;
 }) {
+  const stages = stagesOf(scope);
+  const total = counts ? stages.reduce((sum, s) => sum + (counts[s.key] ?? 0), 0) : undefined;
+  const label = (text: string, n?: number) => `${text}${n === undefined ? "" : ` (${n})`}`;
   return (
-    <Tabs value={value} onValueChange={onChange}>
-      <TabsList className="h-auto flex-wrap justify-start">
-        {stagesOf(scope).map(stage => (
-          <TabsTrigger key={stage.key} value={stage.key} className="gap-1.5">
-            {stage.label}
-            <span className="rounded-full bg-slate-200/70 px-1.5 text-xs font-medium tabular-nums text-slate-700">
-              {counts?.[stage.key] ?? "–"}
-            </span>
-          </TabsTrigger>
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger className="h-9 w-full bg-white text-xs sm:w-52" aria-label="Giai đoạn">
+        <SelectValue placeholder="Giai đoạn" />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ALL_STAGE} className="text-xs">{label("Tất cả giai đoạn", total)}</SelectItem>
+        {stages.map(stage => (
+          <SelectItem key={stage.key} value={stage.key} className="text-xs">{label(stage.label, counts?.[stage.key])}</SelectItem>
         ))}
-      </TabsList>
-    </Tabs>
+      </SelectContent>
+    </Select>
   );
 }

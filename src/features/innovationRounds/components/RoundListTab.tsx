@@ -12,14 +12,6 @@ type ColumnDef,
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-Dialog,
-DialogContent,
-DialogDescription,
-DialogFooter,
-DialogHeader,
-DialogTitle,
-} from "@/components/ui/dialog";
-import {
 Select,
 SelectContent,
 SelectItem,
@@ -31,6 +23,7 @@ import { canManageRounds } from "@/lib/roleUtils";
 import { getErrorMessage } from "@/lib/utils";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 import { ExtendRoundDialog } from "./ExtendRoundDialog";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import type {
 InnovationRoundResponse,
 InnovationRoundStatus,
@@ -44,10 +37,9 @@ CheckCircle2,
 Loader2,
 Plus,
 RefreshCw,
-Trash2,
 XCircle,
 } from "lucide-react";
-import { useMemo,useState } from "react";
+import { useCallback,useMemo,useState } from "react";
 import { toast } from "sonner";
 import {
 useActivateInnovationRound,
@@ -101,8 +93,7 @@ export function RoundListTab({
   const [searchKeyword, setSearchKeyword] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
 
-  // Deletion modal state
-  const [roundToDelete, setRoundToDelete] = useState<InnovationRoundResponse | null>(null);
+  const [confirm, confirmDialog] = useConfirmDialog();
   const [roundToExtend, setRoundToExtend] = useState<string>();
 
   const {
@@ -121,18 +112,22 @@ export function RoundListTab({
 
   const { mutate: deleteRound, isPending: isDeleting } = useDeleteInnovationRound();
 
-  const handleConfirmDelete = () => {
-    if (!roundToDelete) return;
-    deleteRound(roundToDelete.id, {
+  const handleDelete = useCallback(async (round: InnovationRoundResponse) => {
+    const ok = await confirm({
+      title: "Xóa đợt sáng kiến?",
+      description: <><strong className="text-slate-900">{round.name}</strong> cùng quyết định, tiêu chí, giai đoạn và biểu mẫu kèm theo sẽ bị xóa vĩnh viễn.</>,
+      confirmText: "Xóa đợt",
+    });
+    if (!ok) return;
+    deleteRound(round.id, {
       onSuccess: () => {
         toast.success(COMMON_UI_MESSAGES.roundDeleted);
-        setRoundToDelete(null);
       },
       onError: (err: unknown) => {
         toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.roundDeleteFailed));
       },
     });
-  };
+  }, [confirm, deleteRound]);
 
   const handleSearch = (term: string) => {
     setSearchKeyword(term);
@@ -281,13 +276,13 @@ export function RoundListTab({
             )}
             {canManage && <TableDeleteButton
               title="Xóa đợt sáng kiến"
-              onClick={() => setRoundToDelete(round)}
+              onClick={() => void handleDelete(round)}
             />}
           </TableActions>
         ),
       },
     ],
-    [onViewDetail, onConfigureTemplates, onEditRound, canManage, activateRound, isActivating, isDeleting]
+    [onViewDetail, onConfigureTemplates, onEditRound, canManage, activateRound, isActivating, isDeleting, handleDelete]
   );
 
   return (
@@ -364,7 +359,7 @@ export function RoundListTab({
           }
         />
 
-        <DataTable
+        <DataTable mobileCards
           columns={columns}
           data={rounds}
           keyExtractor={(round) => round.id}
@@ -382,47 +377,7 @@ export function RoundListTab({
         />
       </DataTableCard>
 
-      {/* ── Deletion Confirmation Modal ── */}
-      <Dialog
-        open={!!roundToDelete}
-        onOpenChange={(open) => !open && setRoundToDelete(null)}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-red-600 flex items-center gap-2">
-              <Trash2 className="h-5 w-5" />
-              Xác nhận xóa đợt sáng kiến
-            </DialogTitle>
-            <DialogDescription className="text-sm text-slate-600 pt-2">
-              Bạn có chắc chắn muốn xóa đợt sáng kiến{" "}
-              <strong className="text-slate-900">
-                "{roundToDelete?.name}"
-              </strong>
-              ? Toàn bộ cấu hình quyết định, tiêu chí, giai đoạn và biểu mẫu kèm theo sẽ bị xóa vĩnh viễn khỏi hệ thống.
-            </DialogDescription>
-          </DialogHeader>
-
-          <DialogFooter className="mt-4 gap-2 sm:gap-0">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setRoundToDelete(null)}
-              disabled={isDeleting}
-            >
-              Hủy bỏ
-            </Button>
-            <Button
-              type="button"
-              onClick={handleConfirmDelete}
-              disabled={isDeleting}
-              className="bg-red-600 hover:bg-red-700 text-white font-medium gap-1.5"
-            >
-              {isDeleting && <Loader2 className="h-4 w-4 animate-spin" />}
-              Xác nhận xóa
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {confirmDialog}
       <ExtendRoundDialog roundId={roundToExtend} open={!!roundToExtend} onOpenChange={open => { if (!open) setRoundToExtend(undefined); }} />
     </div>
   );

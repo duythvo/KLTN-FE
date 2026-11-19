@@ -8,10 +8,12 @@ import type {
   SystemBackup,
 } from "@/services/systemAdmin.types";
 
+export const PAGE_SIZE = 10;
+
 export const systemAdminApi = {
-  backups: (page: number) =>
+  backups: (page: number, filters: { keyword?: string; type?: BackupType; status?: SystemBackup["status"] } = {}) =>
     apiClient.get<ApiResponse<PageResponse<SystemBackup>>>("/admin/backups", {
-      params: { page, size: 20 },
+      params: { page, size: PAGE_SIZE, ...filters },
     }),
   create: (type: BackupType, description: string) =>
     apiClient.post<ApiResponse<SystemBackup>>("/admin/backups", {
@@ -24,9 +26,9 @@ export const systemAdminApi = {
       responseType: "blob",
       timeout: 300_000,
     }),
-  audit: (page: number) =>
+  audit: (page: number, filters: { keyword?: string; action?: string } = {}) =>
     apiClient.get<ApiResponse<PageResponse<AdminAuditEvent>>>("/admin/audit", {
-      params: { page, size: 20 },
+      params: { page, size: PAGE_SIZE, ...filters },
     }),
   status: (id: string, active: boolean) =>
     apiClient.put(`/admin/users/${id}/status`, { active }),

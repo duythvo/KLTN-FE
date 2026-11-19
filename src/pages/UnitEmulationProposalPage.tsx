@@ -33,7 +33,7 @@ X
 import { useEffect,useRef,useState } from "react";
 import { toast } from "sonner";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
-import { getErrorMessage } from "@/lib/utils";
+import { getErrorMessage, scrollPageToTop } from "@/lib/utils";
 
 interface AttachmentUploaderProps {
   label: string;
@@ -95,7 +95,7 @@ function AttachmentUploader({
           <button
             type="button"
             onClick={() => setShowUrlInput(!showUrlInput)}
-            className="text-[11px] text-blue-600 hover:text-blue-800 flex items-center gap-1 underline underline-offset-2"
+            className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1 underline underline-offset-2"
           >
             <Link2 className="h-3 w-3" />
             {showUrlInput ? "Ẩn nhập link" : "Nhập URL trực tiếp"}
@@ -118,7 +118,7 @@ function AttachmentUploader({
             <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
             <div className="truncate">
               <div className="font-semibold text-emerald-950 truncate">{displayName}</div>
-              <div className="text-[11px] text-emerald-700 truncate">{value}</div>
+              <div className="text-xs text-emerald-700 truncate">{value}</div>
             </div>
           </div>
           {!disabled && (
@@ -175,7 +175,7 @@ function AttachmentUploader({
         </div>
       )}
 
-      {helpText && <p className="text-[11px] text-muted-foreground">{helpText}</p>}
+      {helpText && <p className="text-xs text-muted-foreground">{helpText}</p>}
     </div>
   );
 }
@@ -361,6 +361,7 @@ export default function UnitEmulationProposalPage() {
       if (submitted.status === "PENDING_COUNCIL_EXCEPTION") {
         toast.info(COMMON_UI_MESSAGES.emulationSubmittedWithException);
       } else {
+        scrollPageToTop(); // show the success state at the top
         toast.success(COMMON_UI_MESSAGES.emulationSubmitted);
       }
     } catch (err: unknown) {
@@ -642,7 +643,7 @@ export default function UnitEmulationProposalPage() {
                     <TableCell colSpan={5} className="py-8 text-center text-muted-foreground text-sm">
                       <FileCheck className="h-8 w-8 mx-auto mb-2 text-slate-300" />
                       Chưa có cá nhân nào có hồ sơ nộp hợp lệ để đề xuất danh hiệu.
-                      <div className="text-[11px] text-slate-400 mt-1">
+                      <div className="text-xs text-slate-400 mt-1">
                         (Các cá nhân có hồ sơ đang ở trạng thái Bản nháp hoặc Bị trả về sẽ không có đề xuất danh hiệu cho đến khi được hoàn thiện và nộp chính thức).
                       </div>
                     </TableCell>

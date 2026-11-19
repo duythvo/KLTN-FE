@@ -28,3 +28,9 @@ function isUserFacingMessage(message: string): boolean {
   if (!text || text.length > 200) return false;
   return !/(exception|java\.|org\.|sql|jdbc|hibernate|constraint|stack|\bat\s+\w+\.|status code|network error|timeout of|undefined|null pointer|[{}[\]<>])/i.test(text);
 }
+
+/** Pages scroll inside DashboardLayout's <main>, not window — scroll both to be safe. */
+export function scrollPageToTop() {
+  document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}

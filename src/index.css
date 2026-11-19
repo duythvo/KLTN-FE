@@ -563,6 +563,19 @@ html {
   .innovation-module [role="tab"] { white-space:normal; min-height:2.5rem; }
   body:has(.innovation-module) [role="dialog"] { max-width:calc(100vw - 1.5rem); max-height:92dvh; overflow-y:auto; }
 }
+/* Large monitors (≥ 24"): page roots fill the content area instead of a 1280px centre column,
+   and the rem scale grows so text and controls keep a comfortable reading size. */
+@media (min-width:1280px) {
+  .innovation-module > .max-w-7xl { max-width:none; }
+}
+@media (min-width:1920px) {
+  html:has(.innovation-module) { font-size:17px; }
+  .innovation-module { padding:2.25rem 2.5rem; }
+}
+@media (min-width:2400px) {
+  html:has(.innovation-module) { font-size:19px; }
+  .innovation-module { padding:2.5rem 3.5rem; }
+}
 @media (prefers-reduced-motion:reduce) {
-  .innovation-module, .innovation-module *, body:has(.innovation-module) [role="dialog"] { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
+  .innovation-module,.innovation-module *, body:has(.innovation-module) [role="dialog"] { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
 }

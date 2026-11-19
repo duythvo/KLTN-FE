@@ -1,7 +1,8 @@
+import { exportMau0102, exportMau06, type DossierForExport } from "@/features/evaluation/exportDossier";
+import { historyApi, toDossierTables } from "@/features/evaluation/history";
 import { useState, useEffect } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
-  FileText,
   Save,
   Send,
   CheckCircle2,
@@ -14,12 +15,7 @@ import {
   ClipboardList,
   FlaskConical,
   Pen,
-  Plus,
-  Trash2,
-  History,
-  Eye,
   FileDown,
-  RefreshCw,
   Unlock,
   Users,
 } from "lucide-react";
@@ -27,8 +23,7 @@ import SignatureCaptureModal from "@/components/common/SignatureCaptureModal";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { DOSSIER_MESSAGES } from "@/constants/messages-dossier";
-import { getErrorMessage } from "@/lib/utils";
-import { exportDocxWithData } from "@/lib/docxExportHelper";
+import { getErrorMessage, scrollPageToTop } from "@/lib/utils";
 import { evaluationApi } from "@/features/evaluation/api";
 import type {
   PeriodResponseDto,
@@ -40,21 +35,12 @@ import type {
 } from "@/services/evaluation.types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { toast } from "sonner";
 
 export interface HistoryRecord {
@@ -63,30 +49,6 @@ export interface HistoryRecord {
   decision: string;
 }
 
-export interface EvaluationHistoryItem {
-  id: string;
-  academicYear: string;
-  formType: "Mẫu 01 (Viên chức)" | "Mẫu 02 (Người lao động)";
-  selfRating: string;
-  partyRating: string;
-  unitRating: string;
-  finalRating: string;
-  registeredTitle: string;
-  finalTitle: string;
-  decisionNumber: string;
-  status: "FINAL_APPROVED" | "UNIT_REVIEWED" | "SUBMITTED";
-  submittedAt: string;
-  politicalIdeology: string;
-  ethicsLifestyle: string;
-  workStyle: string;
-  disciplineSense: string;
-  taskPerformance: string;
-  strengths: string;
-  weaknesses: string;
-  remedies: string;
-}
-
-const DEFAULT_HISTORY_RECORDS: EvaluationHistoryItem[] = [];
 
 export interface CstdcsReportState {
   birthDate?: string;
@@ -132,7 +94,6 @@ export default function PersonalEvaluationDossierPage() {
   const [searchParams] = useSearchParams();
   const queryPeriodId = searchParams.get("periodId");
 
-  const [activeMainTab, setActiveMainTab] = useState<"current" | "history">("current");
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>("");
   const [dossier, setDossier] = useState<PersonalEvaluationResponseDto | null>(null);
@@ -165,139 +126,15 @@ export default function PersonalEvaluationDossierPage() {
   const [openSigModal, setOpenSigModal] = useState<boolean>(false);
   const [cstdcsReport, setCstdcsReport] = useState<CstdcsReportState>(initialCstdcsReport);
 
-  // Lịch sử kê khai
-  const [historyRecords, setHistoryRecords] = useState<EvaluationHistoryItem[]>(() => {
-    try {
-      const stored = localStorage.getItem("evaluation_history_records");
-      return stored ? JSON.parse(stored) : DEFAULT_HISTORY_RECORDS;
-    } catch {
-      return DEFAULT_HISTORY_RECORDS;
-    }
-  });
-  const [selectedHistoryDetail, setSelectedHistoryDetail] = useState<EvaluationHistoryItem | null>(null);
-  const [isAddingPastYear, setIsAddingPastYear] = useState<boolean>(false);
-  const [newPastYear, setNewPastYear] = useState({
-    academicYear: "",
-    selfRating: "Hoàn thành tốt nhiệm vụ",
-    finalRating: "Hoàn thành tốt nhiệm vụ",
-    finalTitle: "Lao động tiên tiến",
-    decisionNumber: "",
-    strengths: "",
-  });
-
-  const handleSaveHistoryRecords = (newRecords: EvaluationHistoryItem[]) => {
-    setHistoryRecords(newRecords);
-    try {
-      localStorage.setItem("evaluation_history_records", JSON.stringify(newRecords));
-    } catch {
-      // ignore
-    }
-  };
-
-  const handleSyncAllHistoryToCstdcs = () => {
-    const ratings: HistoryRecord[] = historyRecords.map((r) => ({
-      year: r.academicYear,
-      content: r.finalRating,
-      decision: r.decisionNumber,
-    }));
-    const titles: HistoryRecord[] = historyRecords
-      .filter((r) => r.finalTitle && r.finalTitle !== "Không")
-      .map((r) => ({
-        year: r.academicYear,
-        content: r.finalTitle,
-        decision: r.decisionNumber,
-      }));
-    const awards: HistoryRecord[] = historyRecords
-      .slice(0, 3)
-      .map((r) => ({
-        year: r.academicYear,
-        content: r.finalRating === "Hoàn thành xuất sắc nhiệm vụ" ? "Giấy khen của Hiệu trưởng" : "Đạt danh hiệu thi đua cấp Trường",
-        decision: r.decisionNumber,
-      }));
-
-    setCstdcsReport((prev) => ({
-      ...prev,
-      ratingsHistory: ratings,
-      titlesHistory: titles,
-      awardsHistory: awards,
-    }));
-    toast.success(DOSSIER_MESSAGES.syncHistorySuccess);
-  };
-
-  const handleExportHistoricalDocx = async (item: EvaluationHistoryItem) => {
-    try {
-      const dataToMerge: Record<string, unknown> = {
-        academicYear: item.academicYear,
-        fullName: (dossier?.fullName || "").toUpperCase(),
-        position: item.formType.includes("lao động") ? "Nhân viên / Người lao động" : "Giảng viên",
-        departmentName: dossier?.departmentName || "",
-        politicalIdeology: item.politicalIdeology || "Chấp hành tốt đường lối của Đảng, chính sách pháp luật của Nhà nước.",
-        ethicsLifestyle: item.ethicsLifestyle || "Giữ gìn phẩm chất đạo đức nhà giáo, lối sống lành mạnh, trung thực.",
-        workStyle: item.workStyle || "Có tinh thần trách nhiệm, tác phong làm việc khoa học, đúng giờ.",
-        disciplineSense: item.disciplineSense || "Chấp hành tốt kỷ luật lao động và nội quy quy chế của Nhà trường.",
-        taskPerformance: item.taskPerformance || "Hoàn thành đầy đủ khối lượng giảng dạy và chỉ tiêu nghiên cứu khoa học được giao.",
-        serviceAttitude: "Tận tình, chu đáo, đúng chuẩn mực văn hóa ứng xử sư phạm.",
-        unitOperationResult: "Không áp dụng",
-        leadershipCapacity: "Không áp dụng",
-        solidarityCapacity: "Đoàn kết nội bộ vững mạnh.",
-        strengths: item.strengths || "Hoàn thành tốt mọi nhiệm vụ được giao.",
-        weaknesses: item.weaknesses || "Đôi lúc còn chưa chủ động trong công tác tự nghiên cứu.",
-        remedies: item.remedies || "Tiếp tục trau dồi chuyên môn, nâng cao kỹ năng sư phạm.",
-        strengthsWeaknessesRemedies: `1. Ưu điểm nổi bật:\n${item.strengths}\n\n2. Tồn tại, hạn chế:\n${item.weaknesses}\n\n3. Phương hướng khắc phục:\n${item.remedies}`,
-        selfRating: item.selfRating,
-        signDay: "15",
-        signMonth: "06",
-        signYear: item.academicYear.split("-")[0]?.trim() || "2025",
-        signatureImage: signatureUrl || dossier?.signatureUrl || "",
-      };
-
-      const tpl = item.formType.includes("lao động")
-        ? "/templates/02.MauNguoiLaodong_template.docx"
-        : "/templates/01.MauVienChuc_template.docx";
-
-      await exportDocxWithData(
-        tpl,
-        dataToMerge,
-        `Phieu_danh_gia_${item.academicYear.replace(/[^a-zA-Z0-9]/g, "_")}_${dossier?.personalId || "can_bo"}.docx`
-      );
-      toast.success(DOSSIER_MESSAGES.exportFormSuccess);
-    } catch (err: unknown) {
-      toast.error(getErrorMessage(err, DOSSIER_MESSAGES.exportFormFailed));
-    }
-  };
-
-  const handleAddNewPastYear = () => {
-    if (!newPastYear.academicYear.trim()) {
-      toast.error(DOSSIER_MESSAGES.academicYearRequired);
-      return;
-    }
-    const record: EvaluationHistoryItem = {
-      id: "hist-" + Date.now(),
-      academicYear: newPastYear.academicYear,
-      formType: "Mẫu 01 (Viên chức)",
-      selfRating: newPastYear.selfRating,
-      partyRating: newPastYear.selfRating,
-      unitRating: newPastYear.finalRating,
-      finalRating: newPastYear.finalRating,
-      registeredTitle: newPastYear.finalTitle,
-      finalTitle: newPastYear.finalTitle,
-      decisionNumber: newPastYear.decisionNumber,
-      status: "FINAL_APPROVED",
-      submittedAt: new Date().toISOString(),
-      politicalIdeology: "Chấp hành tốt đường lối của Đảng, chính sách pháp luật.",
-      ethicsLifestyle: "Giữ gìn phẩm chất đạo đức, lối sống lành mạnh.",
-      workStyle: "Tác phong làm việc khoa học, đúng giờ.",
-      disciplineSense: "Chấp hành tốt nội quy quy chế của Nhà trường.",
-      taskPerformance: "Hoàn thành nhiệm vụ công tác năm học được giao.",
-      strengths: newPastYear.strengths,
-      weaknesses: "Cần nâng cao trình độ ngoại ngữ và nghiên cứu khoa học.",
-      remedies: "Tiếp tục tự bồi dưỡng chuyên môn nghiệp vụ.",
-    };
-
-    handleSaveHistoryRecords([record, ...historyRecords]);
-    setIsAddingPastYear(false);
-    toast.success(DOSSIER_MESSAGES.addPastYearSuccess);
-  };
+  // the three CSTĐCS history tables mirror "Lịch sử thi đua" (/evaluation/my-history) while the dossier is editable
+  useEffect(() => {
+    if (!dossier || (dossier.status !== "DRAFT" && dossier.status !== "RETURNED")) return;
+    let cancelled = false;
+    historyApi.mine().then((items) => {
+      if (!cancelled) setCstdcsReport((prev) => ({ ...prev, ...toDossierTables(items) }));
+    }).catch(() => { /* keep what the dossier already holds */ });
+    return () => { cancelled = true; };
+  }, [dossier?.id, dossier?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     evaluationApi
@@ -452,9 +289,13 @@ export default function PersonalEvaluationDossierPage() {
   const isPeriodClosed = selectedPeriod?.status === "CLOSED";
 
   // Form is editable as long as it is a DRAFT or RETURNED and period is not CLOSED
+  // declaring needs all 12 monthly ratings of the period (enforced by the server too)
+  const missingRatedMonths =
+    !!dossier && (dossier.status === "DRAFT" || dossier.status === "RETURNED") &&
+    dossier.ratedMonths != null && dossier.ratedMonths < 12;
   const isReadOnly =
     (dossier ? dossier.status !== "DRAFT" && dossier.status !== "RETURNED" : false) ||
-    isPeriodClosed;
+    isPeriodClosed || missingRatedMonths;
 
   // Auto-save draft to LocalStorage when user changes inputs
   useEffect(() => {
@@ -618,66 +459,6 @@ export default function PersonalEvaluationDossierPage() {
     return registeredTitles;
   };
 
-  const addHistoryRow = (table: "ratings" | "titles" | "awards") => {
-    if (isReadOnly) return;
-    const newRow: HistoryRecord = { year: "", content: "", decision: "" };
-    if (table === "ratings") {
-      setCstdcsReport((prev) => ({ ...prev, ratingsHistory: [...(prev.ratingsHistory || []), newRow] }));
-    } else if (table === "titles") {
-      setCstdcsReport((prev) => ({ ...prev, titlesHistory: [...(prev.titlesHistory || []), newRow] }));
-    } else {
-      setCstdcsReport((prev) => ({ ...prev, awardsHistory: [...(prev.awardsHistory || []), newRow] }));
-    }
-  };
-
-  const removeHistoryRow = (table: "ratings" | "titles" | "awards", index: number) => {
-    if (isReadOnly) return;
-    if (table === "ratings") {
-      setCstdcsReport((prev) => ({
-        ...prev,
-        ratingsHistory: prev.ratingsHistory.filter((_, i) => i !== index),
-      }));
-    } else if (table === "titles") {
-      setCstdcsReport((prev) => ({
-        ...prev,
-        titlesHistory: prev.titlesHistory.filter((_, i) => i !== index),
-      }));
-    } else {
-      setCstdcsReport((prev) => ({
-        ...prev,
-        awardsHistory: prev.awardsHistory.filter((_, i) => i !== index),
-      }));
-    }
-  };
-
-  const updateHistoryRow = (
-    table: "ratings" | "titles" | "awards",
-    index: number,
-    field: keyof HistoryRecord,
-    val: string
-  ) => {
-    if (isReadOnly) return;
-    if (table === "ratings") {
-      setCstdcsReport((prev) => {
-        const next = [...prev.ratingsHistory];
-        next[index] = { ...next[index], [field]: val };
-        return { ...prev, ratingsHistory: next };
-      });
-    } else if (table === "titles") {
-      setCstdcsReport((prev) => {
-        const next = [...prev.titlesHistory];
-        next[index] = { ...next[index], [field]: val };
-        return { ...prev, titlesHistory: next };
-      });
-    } else {
-      setCstdcsReport((prev) => {
-        const next = [...prev.awardsHistory];
-        next[index] = { ...next[index], [field]: val };
-        return { ...prev, awardsHistory: next };
-      });
-    }
-  };
-
   const getCriteriaScoresJson = () => {
     return JSON.stringify({
       politicalIdeology,
@@ -775,7 +556,7 @@ export default function PersonalEvaluationDossierPage() {
       }
 
       // Smooth scroll to top to see completion banner
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      scrollPageToTop();
 
       if (dossier?.isPartyMember) {
         toast.success(DOSSIER_MESSAGES.submitSuccessParty);
@@ -904,7 +685,8 @@ export default function PersonalEvaluationDossierPage() {
     setRemedies(
       "Ứng dụng thêm công nghệ số trong quản lý công việc và cân đối quỹ thời gian hợp lý hơn."
     );
-    setCstdcsReport({
+    setCstdcsReport((prev) => ({
+      ...prev,
       birthDate: "15/05/1988",
       gender: "Nữ",
       ethnicity: "Kinh",
@@ -918,21 +700,7 @@ export default function PersonalEvaluationDossierPage() {
       initiativeName: "Giải pháp ứng dụng trí tuệ nhân tạo (AI) trong tự động hóa đánh giá và phân loại bài thực hành lập trình tại Trường Đại học Công nghiệp TP.HCM",
       decisionNumber: "128/QĐ-ĐHCN ngày 15/03/2025 của Hiệu trưởng Trường ĐH Công nghiệp TP.HCM",
       initiativeSummary: "Sáng kiến ứng dụng LLM và Unit Testing tự động giúp nâng cao 85% hiệu suất chấm bài thực hành lập trình cho hơn 1.200 sinh viên Khoa CNTT, phát hiện gian lận mã nguồn và cung cấp phản hồi học tập tức thì cho người học.",
-      ratingsHistory: [
-        { year: "2024 - 2025", content: "Hoàn thành xuất sắc nhiệm vụ", decision: "QĐ số 1045/QĐ-ĐHCN ngày 18/07/2025" },
-        { year: "2023 - 2024", content: "Hoàn thành tốt nhiệm vụ", decision: "QĐ số 892/QĐ-ĐHCN ngày 15/07/2024" },
-        { year: "2022 - 2023", content: "Hoàn thành tốt nhiệm vụ", decision: "QĐ số 768/QĐ-ĐHCN ngày 20/07/2023" },
-      ],
-      titlesHistory: [
-        { year: "2024 - 2025", content: "Chiến sĩ thi đua cơ sở", decision: "QĐ số 1045/QĐ-ĐHCN ngày 18/07/2025" },
-        { year: "2023 - 2024", content: "Lao động tiên tiến", decision: "QĐ số 915/QĐ-ĐHCN ngày 20/07/2024" },
-        { year: "2022 - 2023", content: "Lao động tiên tiến", decision: "QĐ số 780/QĐ-ĐHCN ngày 22/07/2023" },
-      ],
-      awardsHistory: [
-        { year: "2024 - 2025", content: "Giấy khen của Hiệu trưởng", decision: "QĐ số 1050/QĐ-ĐHCN ngày 30/08/2025" },
-        { year: "2023 - 2024", content: "Giấy khen của Hiệu trưởng", decision: "QĐ số 899/QĐ-ĐHCN ngày 28/08/2024" },
-      ],
-    });
+    }));
     if (!signatureUrl) {
       setSignatureUrl(generateMockSignaturePng("Tran Thi Dang Vien", "#C026D3"));
     }
@@ -969,72 +737,16 @@ export default function PersonalEvaluationDossierPage() {
     }
   };
 
+  // the Word forms use the unsaved state of the page, in the same shape as a saved dossier
+  const exportSource = () => ({
+    ...dossier, academicYear: selectedPeriod?.academicYear, formType, selfRating: selfRating || undefined, strengths, weaknesses, remedies,
+    criteriaScoresJson: getCriteriaScoresJson(), cstdcsReportJson: JSON.stringify(cstdcsReport),
+    signatureUrl: signatureUrl || dossier?.signatureUrl,
+  } as DossierForExport);
+
   const handleExportFilledDocx = async () => {
     try {
-      const isNld =
-        formType === "MAU_02_NGUOI_LAO_DONG" || formType === "MAU_06_NGUOI_LAO_DONG";
-      const templatePath = isNld
-        ? "/templates/02.MauNguoiLaodong_template.docx"
-        : "/templates/01.MauVienChuc_template.docx";
-
-      const ratingLabelMap: Record<string, string> = {
-        HOAN_THANH_XUAT_SAC_NHIEM_VU: "Hoàn thành xuất sắc nhiệm vụ",
-        HOAN_THANH_TOT_NHIEM_VU: "Hoàn thành tốt nhiệm vụ",
-        HOAN_THANH_NHIEM_VU: "Hoàn thành nhiệm vụ",
-        KHONG_HOAN_THANH_NHIEM_VU: "Không hoàn thành nhiệm vụ",
-      };
-
-      const selfRatingLabel = selfRating ? (ratingLabelMap[selfRating] || selfRating) : "Hoàn thành tốt nhiệm vụ";
-
-      const combinedStrengths = [
-        strengths ? `1. Ưu điểm nổi bật:\n${strengths}` : "",
-        weaknesses ? `2. Tồn tại, hạn chế:\n${weaknesses}` : "",
-        remedies ? `3. Phương hướng khắc phục:\n${remedies}` : "",
-      ]
-        .filter(Boolean)
-        .join("\n\n");
-
-      const now = new Date(dossier?.submittedAt || Date.now());
-      const signDay = String(now.getDate()).padStart(2, "0");
-      const signMonth = String(now.getMonth() + 1).padStart(2, "0");
-      const signYear = String(now.getFullYear());
-
-      const isManager = Boolean(dossier?.isManager);
-      const positionLabel = isNld
-        ? "Nhân viên / Người lao động"
-        : isManager
-        ? "Cán bộ quản lý / Trưởng đơn vị"
-        : "Giảng viên";
-
-      const dataToMerge: Record<string, unknown> = {
-        academicYear: selectedPeriod?.academicYear || "",
-        fullName: (dossier?.fullName || "").toUpperCase(),
-        position: positionLabel,
-        departmentName: dossier?.departmentName || "",
-        politicalIdeology: politicalIdeology || "Chấp hành tốt đường lối của Đảng, chính sách pháp luật của Nhà nước.",
-        ethicsLifestyle: ethicsLifestyle || "Giữ gìn phẩm chất đạo đức nhà giáo, lối sống lành mạnh, trung thực.",
-        workStyle: workStyle || "Có tinh thần trách nhiệm, tác phong làm việc khoa học, đúng giờ.",
-        disciplineSense: disciplineSense || "Chấp hành tốt kỷ luật lao động và nội quy quy chế của Nhà trường.",
-        taskPerformance: taskPerformance || "Hoàn thành đầy đủ khối lượng giảng dạy và chỉ tiêu nghiên cứu khoa học được giao.",
-        serviceAttitude: serviceAttitude || "Tận tình, chu đáo, đúng chuẩn mực văn hóa ứng xử sư phạm.",
-        unitOperationResult: isManager ? (unitOperationResult || "Đơn vị hoàn thành kế hoạch năm.") : "Không áp dụng (Không giữ chức vụ quản lý)",
-        leadershipCapacity: isManager ? (leadershipCapacity || "Lãnh đạo, điều hành đơn vị đạt chỉ tiêu.") : "Không áp dụng (Không giữ chức vụ quản lý)",
-        solidarityCapacity: isManager ? (solidarityCapacity || "Đoàn kết nội bộ vững mạnh.") : "Không áp dụng (Không giữ chức vụ quản lý)",
-        strengths: strengths || "Hoàn thành tốt mọi nhiệm vụ được giao, có tinh thần trách nhiệm và tích cực tham gia các phong trào.",
-        weaknesses: weaknesses || "Đôi lúc tiến độ một số báo cáo chuyên môn còn phải chờ đôn đốc.",
-        remedies: remedies || "Chủ động sắp xếp thời gian khoa học hơn, tiếp tục nghiên cứu đổi mới phương pháp giảng dạy.",
-        strengthsWeaknessesRemedies: combinedStrengths || "Hoàn thành tốt mọi nhiệm vụ được giao.",
-        selfRating: selfRatingLabel,
-        signDay,
-        signMonth,
-        signYear,
-        signatureImage: signatureUrl || dossier?.signatureUrl || "",
-      };
-
-      const outPrefix = isNld ? "02_Phieu_danh_gia_NLD" : "01_Phieu_danh_gia_VC";
-      const outFileName = `${outPrefix}_${dossier?.personalId || "can_bo"}.docx`;
-
-      await exportDocxWithData(templatePath, dataToMerge, outFileName);
+      await exportMau0102(exportSource());
       toast.success(DOSSIER_MESSAGES.exportFormSuccess);
     } catch (err) {
       toast.error(getErrorMessage(err, DOSSIER_MESSAGES.exportFormFailed));
@@ -1043,72 +755,7 @@ export default function PersonalEvaluationDossierPage() {
 
   const handleExportCstdcsDocx = async () => {
     try {
-      const now = new Date(dossier?.submittedAt || Date.now());
-      const signDay = String(now.getDate()).padStart(2, "0");
-      const signMonth = String(now.getMonth() + 1).padStart(2, "0");
-      const signYear = String(now.getFullYear());
-
-      // Chuẩn bị dữ liệu cho 3 bảng trong Báo cáo CSTĐCS Mẫu 06
-      const ratings = (cstdcsReport.ratingsHistory && cstdcsReport.ratingsHistory.length > 0)
-        ? cstdcsReport.ratingsHistory
-        : historyRecords.map((r) => ({
-            year: r.academicYear,
-            content: r.finalRating,
-            decision: r.decisionNumber,
-          }));
-
-      const titles = (cstdcsReport.titlesHistory && cstdcsReport.titlesHistory.length > 0)
-        ? cstdcsReport.titlesHistory
-        : historyRecords
-            .filter((r) => r.finalTitle && r.finalTitle !== "Không")
-            .map((r) => ({
-              year: r.academicYear,
-              content: r.finalTitle,
-              decision: r.decisionNumber,
-            }));
-
-      const awards = (cstdcsReport.awardsHistory && cstdcsReport.awardsHistory.length > 0)
-        ? cstdcsReport.awardsHistory
-        : historyRecords.slice(0, 3).map((r) => ({
-            year: r.academicYear,
-            content: r.finalRating === "Hoàn thành xuất sắc nhiệm vụ" ? "Giấy khen của Hiệu trưởng" : "Đạt danh hiệu thi đua cấp Trường",
-            decision: r.decisionNumber,
-          }));
-
-      const finalRatingsHistory = ratings;
-      const finalTitlesHistory = titles;
-      const finalAwardsHistory = awards;
-
-      const dataToMerge: Record<string, unknown> = {
-        fullName: (dossier?.fullName || "").toUpperCase(),
-        departmentName: dossier?.departmentName || "",
-        position: cstdcsReport.position || (dossier?.isManager ? "Trưởng đơn vị / Cán bộ quản lý" : "Giảng viên"),
-        birthDate: cstdcsReport.birthDate || "",
-        gender: cstdcsReport.gender || "",
-        ethnicity: cstdcsReport.ethnicity || "",
-        homeTown: cstdcsReport.homeTown || "",
-        residence: cstdcsReport.residence || "",
-        educationLevel: cstdcsReport.educationLevel || "",
-        degree: cstdcsReport.degree || "",
-        duties: cstdcsReport.duties || "Thực hiện đầy đủ nhiệm vụ giảng dạy, NCKH và công tác chuyên môn được giao.",
-        results: cstdcsReport.results || "Hoàn thành xuất sắc nhiệm vụ giảng dạy và nghiên cứu khoa học theo định mức của Nhà trường.",
-        initiativeName: cstdcsReport.initiativeName || "Sáng kiến đổi mới phương pháp giảng dạy và ứng dụng công nghệ thông tin",
-        decisionNumber: cstdcsReport.decisionNumber || "Số ... /QĐ-ĐHCN",
-        initiativeSummary: cstdcsReport.initiativeSummary || "Sáng kiến đã được áp dụng hiệu quả vào công tác đào tạo và nghiên cứu khoa học của Khoa và Nhà trường.",
-        ratingsHistory: finalRatingsHistory,
-        titlesHistory: finalTitlesHistory,
-        awardsHistory: finalAwardsHistory,
-        signDay,
-        signMonth,
-        signYear,
-        signatureImage: signatureUrl || dossier?.signatureUrl || "",
-      };
-
-      await exportDocxWithData(
-        "/templates/6 Bao cao thanh tich danh hieu CSTD Co So_template.docx",
-        dataToMerge,
-        `06_Bao_cao_CSTDCS_${dossier?.personalId || "can_bo"}.docx`
-      );
+      await exportMau06(exportSource());
       toast.success(DOSSIER_MESSAGES.exportCstdcsSuccess);
     } catch (err) {
       toast.error(getErrorMessage(err, DOSSIER_MESSAGES.exportCstdcsFailed));
@@ -1135,33 +782,9 @@ export default function PersonalEvaluationDossierPage() {
     }
   };
 
-  const historyStatusLabel: Record<EvaluationHistoryItem["status"], string> = {
-    FINAL_APPROVED: "Trường đã phê duyệt",
-    UNIT_REVIEWED: "Đơn vị đã đánh giá",
-    SUBMITTED: "Đã nộp",
-  };
-
-  const renderCstdcsHistoryTable = (
-    table: "ratings" | "titles" | "awards",
-    label: string,
-    contentHeader: string,
-    rows: HistoryRecord[] | undefined
-  ) => (
+  const renderCstdcsHistoryTable = (label: string, contentHeader: string, rows: HistoryRecord[] | undefined) => (
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <Label className="text-xs font-semibold text-slate-900">{label}</Label>
-        {!isReadOnly && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => addHistoryRow(table)}
-            className="h-7 gap-1 border-slate-200 bg-white px-2 text-xs text-slate-700"
-          >
-            <Plus className="h-4 w-4" /> Thêm dòng
-          </Button>
-        )}
-      </div>
+      <Label className="text-xs font-semibold text-slate-900">{label}</Label>
       <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
         <Table className="text-xs">
           <TableHeader>
@@ -1170,7 +793,6 @@ export default function PersonalEvaluationDossierPage() {
               <TableHead className="w-36 text-xs">Năm học</TableHead>
               <TableHead className="text-xs">{contentHeader}</TableHead>
               <TableHead className="text-xs">Số QĐ, ngày ký</TableHead>
-              {!isReadOnly && <TableHead className="w-12 text-center text-xs">Xóa</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -1178,52 +800,14 @@ export default function PersonalEvaluationDossierPage() {
               rows.map((row, idx) => (
                 <TableRow key={idx}>
                   <TableCell className="text-center text-slate-500">{idx + 1}</TableCell>
-                  <TableCell>
-                    <Input
-                      value={row.year}
-                      disabled={isReadOnly}
-                      onChange={(e) => updateHistoryRow(table, idx, "year", e.target.value)}
-                      placeholder="2024 - 2025"
-                      className="h-8 text-xs"
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <Input
-                      value={row.content}
-                      disabled={isReadOnly}
-                      onChange={(e) => updateHistoryRow(table, idx, "content", e.target.value)}
-                      className="h-8 text-xs"
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <Input
-                      value={row.decision}
-                      disabled={isReadOnly}
-                      onChange={(e) => updateHistoryRow(table, idx, "decision", e.target.value)}
-                      className="h-8 text-xs"
-                    />
-                  </TableCell>
-                  {!isReadOnly && (
-                    <TableCell className="text-center">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label="Xóa dòng"
-                        onClick={() => removeHistoryRow(table, idx)}
-                        className="h-8 w-8 text-red-600 hover:bg-red-50 hover:text-red-700"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </TableCell>
-                  )}
+                  <TableCell>{row.year}</TableCell>
+                  <TableCell>{row.content}</TableCell>
+                  <TableCell className="text-slate-600">{row.decision}</TableCell>
                 </TableRow>
               ))
             ) : (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={isReadOnly ? 4 : 5} className="py-4 text-center text-xs text-slate-500">
-                  Chưa có dữ liệu
-                </TableCell>
+                <TableCell colSpan={4} className="py-4 text-center text-xs text-slate-500">Chưa có dữ liệu</TableCell>
               </TableRow>
             )}
           </TableBody>
@@ -1278,350 +862,7 @@ export default function PersonalEvaluationDossierPage() {
         </p>
       )}
 
-      <Tabs
-        value={activeMainTab}
-        onValueChange={(v) => setActiveMainTab(v as "current" | "history")}
-        className="w-full space-y-4"
-      >
-        <TabsList className="rounded-xl border border-slate-200 bg-slate-100 p-1">
-          <TabsTrigger value="current" className="gap-1.5 rounded-lg text-xs font-semibold">
-            <FileText className="h-4 w-4" />
-            Đợt hiện tại
-          </TabsTrigger>
-          <TabsTrigger value="history" className="gap-1.5 rounded-lg text-xs font-semibold">
-            <History className="h-4 w-4" />
-            Lịch sử các năm
-          </TabsTrigger>
-        </TabsList>
-
-      {activeMainTab === "history" ? (
-        <div className="space-y-6">
-          {/* Summary KPI Cards */}
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            <Card className="border border-slate-200 bg-white shadow-2xs">
-              <CardContent className="p-4">
-                <span className="block text-xs font-medium text-slate-500">Số năm đã đánh giá</span>
-                <div className="mt-1 text-2xl font-semibold text-slate-900">{historyRecords.length}</div>
-              </CardContent>
-            </Card>
-
-            <Card className="border border-slate-200 bg-white shadow-2xs">
-              <CardContent className="p-4">
-                <span className="block text-xs font-medium text-slate-500">Hoàn thành xuất sắc</span>
-                <div className="mt-1 text-2xl font-semibold text-emerald-700">
-                  {historyRecords.filter((r) => r.finalRating.toLowerCase().includes("xuất sắc")).length}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="border border-slate-200 bg-white shadow-2xs">
-              <CardContent className="p-4">
-                <span className="block text-xs font-medium text-slate-500">Chiến sĩ thi đua cơ sở</span>
-                <div className="mt-1 text-2xl font-semibold text-slate-900">
-                  {historyRecords.filter((r) => r.finalTitle.toLowerCase().includes("cơ sở")).length}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="border border-slate-200 bg-white shadow-2xs">
-              <CardContent className="p-4">
-                <span className="block text-xs font-medium text-slate-500">Lao động tiên tiến</span>
-                <div className="mt-1 text-2xl font-semibold text-slate-900">
-                  {historyRecords.filter((r) => r.finalTitle.toLowerCase().includes("tiên tiến")).length}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Action Toolbar */}
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleSyncAllHistoryToCstdcs}
-              disabled={historyRecords.length === 0}
-              className="h-8 gap-1.5 border-slate-200 text-xs text-slate-700"
-              title="Điền lịch sử các năm vào 3 bảng của Báo cáo CSTĐCS"
-            >
-              <RefreshCw className="h-4 w-4" />
-              Đồng bộ sang CSTĐCS
-            </Button>
-
-            <Button
-              size="sm"
-              onClick={() => setIsAddingPastYear(true)}
-              className="h-8 gap-1.5 bg-[#21409A] text-xs text-white hover:bg-[#1a337a]"
-            >
-              <Plus className="h-4 w-4" />
-              Thêm năm học
-            </Button>
-          </div>
-
-          {/* Timeline Cards */}
-          {historyRecords.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-200 bg-white px-6 py-12 text-center shadow-2xs">
-              <p className="text-sm text-slate-700">Chưa có dữ liệu đánh giá các năm trước.</p>
-              <Button
-                size="sm"
-                onClick={() => setIsAddingPastYear(true)}
-                className="mt-4 h-8 gap-1.5 bg-[#21409A] text-xs text-white hover:bg-[#1a337a]"
-              >
-                <Plus className="h-4 w-4" />
-                Thêm năm học
-              </Button>
-            </div>
-          ) : (
-          <div className="space-y-4">
-            {historyRecords.map((item, idx) => (
-              <div
-                key={item.id || idx}
-                className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-2xs"
-              >
-                <div className="flex flex-col justify-between gap-2 border-b border-slate-100 pb-3 sm:flex-row sm:items-center">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-base font-semibold text-slate-900">
-                      Năm học {item.academicYear}
-                    </span>
-                    <Badge variant="outline" className="border-slate-200 bg-slate-50 text-xs font-normal">
-                      {item.formType}
-                    </Badge>
-                    <Badge
-                      variant="outline"
-                      className={
-                        item.status === "FINAL_APPROVED"
-                          ? "border-emerald-200 bg-emerald-50 text-xs font-medium text-emerald-700"
-                          : "border-amber-200 bg-amber-50 text-xs font-medium text-amber-700"
-                      }
-                    >
-                      {historyStatusLabel[item.status] ?? item.status}
-                    </Badge>
-                  </div>
-                  {item.decisionNumber && (
-                    <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs text-slate-500">
-                      {item.decisionNumber}
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 md:grid-cols-4">
-                  <div className="rounded-lg border border-slate-100 bg-slate-50 p-2.5">
-                    <span className="mb-0.5 block text-slate-500">Tự xếp loại</span>
-                    <strong className="text-[13px] text-slate-900">{item.selfRating}</strong>
-                  </div>
-                  <div className="rounded-lg border border-slate-100 bg-slate-50 p-2.5">
-                    <span className="mb-0.5 block text-slate-500">Đơn vị xếp loại</span>
-                    <strong className="text-[13px] text-slate-900">{item.unitRating}</strong>
-                  </div>
-                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2.5">
-                    <span className="mb-0.5 block text-emerald-700">Trường phê chuẩn</span>
-                    <strong className="text-[13px] font-semibold text-emerald-700">{item.finalRating}</strong>
-                  </div>
-                  <div className="rounded-lg border border-slate-100 bg-slate-50 p-2.5">
-                    <span className="mb-0.5 block text-slate-500">Danh hiệu đạt được</span>
-                    <strong className="text-[13px] font-semibold text-slate-900">{item.finalTitle}</strong>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setSelectedHistoryDetail(item)}
-                    className="h-8 gap-1 border-slate-200 text-xs text-slate-700"
-                  >
-                    <Eye className="h-4 w-4" />
-                    Xem chi tiết
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={() => handleExportHistoricalDocx(item)}
-                    className="h-8 gap-1 bg-[#21409A] text-xs text-white hover:bg-[#1a337a]"
-                  >
-                    <FileDown className="h-4 w-4" />
-                    Tải Word
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-          )}
-
-          {/* Modal Xem chi tiết hồ sơ lịch sử */}
-          {selectedHistoryDetail && (
-            <Dialog open={Boolean(selectedHistoryDetail)} onOpenChange={(open) => !open && setSelectedHistoryDetail(null)}>
-              <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
-                <DialogHeader>
-                  <DialogTitle className="text-base font-semibold text-slate-900">
-                    Phiếu đánh giá năm học {selectedHistoryDetail.academicYear}
-                  </DialogTitle>
-                  <DialogDescription>
-                    {selectedHistoryDetail.formType}
-                    {selectedHistoryDetail.decisionNumber ? ` - ${selectedHistoryDetail.decisionNumber}` : ""}
-                  </DialogDescription>
-                </DialogHeader>
-
-                <div className="space-y-4 py-2 text-sm text-slate-700">
-                  <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                    <div>
-                      <span className="block text-xs text-slate-500">Xếp loại chất lượng</span>
-                      <strong className="text-sm font-semibold text-emerald-700">{selectedHistoryDetail.finalRating}</strong>
-                    </div>
-                    <div>
-                      <span className="block text-xs text-slate-500">Danh hiệu thi đua</span>
-                      <strong className="text-sm font-semibold text-slate-900">{selectedHistoryDetail.finalTitle}</strong>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <h4 className="text-sm font-semibold text-slate-900">I. Tiêu chuẩn đánh giá</h4>
-                    <div className="space-y-1.5 border-l-2 border-slate-200 pl-3">
-                      <div>
-                        <strong>Tư tưởng chính trị:</strong> {selectedHistoryDetail.politicalIdeology}
-                      </div>
-                      <div>
-                        <strong>Đạo đức, lối sống:</strong> {selectedHistoryDetail.ethicsLifestyle}
-                      </div>
-                      <div>
-                        <strong>Tác phong, lề lối làm việc:</strong> {selectedHistoryDetail.workStyle}
-                      </div>
-                      <div>
-                        <strong>Ý thức tổ chức kỷ luật:</strong> {selectedHistoryDetail.disciplineSense}
-                      </div>
-                      <div>
-                        <strong>Kết quả thực hiện chức trách, nhiệm vụ:</strong> {selectedHistoryDetail.taskPerformance}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <h4 className="text-sm font-semibold text-slate-900">II. Tự nhận xét ưu, khuyết điểm</h4>
-                    <div className="space-y-1.5 border-l-2 border-slate-200 pl-3">
-                      <div>
-                        <strong>Ưu điểm:</strong> {selectedHistoryDetail.strengths}
-                      </div>
-                      <div>
-                        <strong>Tồn tại, hạn chế:</strong> {selectedHistoryDetail.weaknesses}
-                      </div>
-                      <div>
-                        <strong>Phương hướng khắc phục:</strong> {selectedHistoryDetail.remedies}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <DialogFooter className="flex items-center sm:justify-between">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setSelectedHistoryDetail(null)}
-                  >
-                    Đóng
-                  </Button>
-                  <Button
-                    size="sm"
-                    className="gap-1.5 bg-[#21409A] text-xs text-white hover:bg-[#1a337a]"
-                    onClick={() => {
-                      if (selectedHistoryDetail) handleExportHistoricalDocx(selectedHistoryDetail);
-                    }}
-                  >
-                    <Download className="h-4 w-4" />
-                    Tải Word
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-          )}
-
-          {/* Modal Thêm bản ghi năm học trước */}
-          {isAddingPastYear && (
-            <Dialog open={isAddingPastYear} onOpenChange={setIsAddingPastYear}>
-              <DialogContent className="max-w-md">
-                <DialogHeader>
-                  <DialogTitle className="text-base font-semibold text-slate-900">
-                    Thêm năm học trước
-                  </DialogTitle>
-                </DialogHeader>
-
-                <div className="space-y-3 py-2 text-xs">
-                  <div>
-                    <Label className="mb-1 block text-xs font-semibold text-slate-900">Năm học</Label>
-                    <Input
-                      value={newPastYear.academicYear}
-                      onChange={(e) => setNewPastYear({ ...newPastYear, academicYear: e.target.value })}
-                      placeholder="Ví dụ: 2021 - 2022"
-                      className="h-8 text-xs"
-                    />
-                  </div>
-
-                  <div>
-                    <Label className="mb-1 block text-xs font-semibold text-slate-900">Kết quả xếp loại</Label>
-                    <Select
-                      value={newPastYear.finalRating}
-                      onValueChange={(val) => setNewPastYear({ ...newPastYear, finalRating: val, selfRating: val })}
-                    >
-                      <SelectTrigger className="h-8 text-xs">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Hoàn thành xuất sắc nhiệm vụ">Hoàn thành xuất sắc nhiệm vụ</SelectItem>
-                        <SelectItem value="Hoàn thành tốt nhiệm vụ">Hoàn thành tốt nhiệm vụ</SelectItem>
-                        <SelectItem value="Hoàn thành nhiệm vụ">Hoàn thành nhiệm vụ</SelectItem>
-                        <SelectItem value="Không hoàn thành nhiệm vụ">Không hoàn thành nhiệm vụ</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div>
-                    <Label className="mb-1 block text-xs font-semibold text-slate-900">Danh hiệu đạt được</Label>
-                    <Select
-                      value={newPastYear.finalTitle}
-                      onValueChange={(val) => setNewPastYear({ ...newPastYear, finalTitle: val })}
-                    >
-                      <SelectTrigger className="h-8 text-xs">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Chiến sĩ thi đua cơ sở">Chiến sĩ thi đua cơ sở</SelectItem>
-                        <SelectItem value="Lao động tiên tiến">Lao động tiên tiến</SelectItem>
-                        <SelectItem value="Không">Không</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div>
-                    <Label className="mb-1 block text-xs font-semibold text-slate-900">Số quyết định</Label>
-                    <Input
-                      value={newPastYear.decisionNumber}
-                      onChange={(e) => setNewPastYear({ ...newPastYear, decisionNumber: e.target.value })}
-                      placeholder="QĐ số .../QĐ-ĐHCN ngày ..."
-                      className="h-8 text-xs"
-                    />
-                  </div>
-
-                  <div>
-                    <Label className="mb-1 block text-xs font-semibold text-slate-900">Ưu điểm nổi bật</Label>
-                    <Textarea
-                      value={newPastYear.strengths}
-                      onChange={(e) => setNewPastYear({ ...newPastYear, strengths: e.target.value })}
-                      rows={2}
-                      className="text-xs"
-                    />
-                  </div>
-                </div>
-
-                <DialogFooter>
-                  <Button variant="outline" size="sm" onClick={() => setIsAddingPastYear(false)}>
-                    Hủy
-                  </Button>
-                  <Button size="sm" onClick={handleAddNewPastYear} className="bg-[#21409A] text-white hover:bg-[#1a337a]">
-                    Lưu
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-          )}
-        </div>
-      ) : loading ? (
+      {loading ? (
         <div className="py-16 text-center text-sm text-slate-500">Đang tải hồ sơ...</div>
       ) : !dossier ? (
         <div className="rounded-xl border border-dashed border-slate-200 bg-white py-16 text-center text-sm text-slate-500">
@@ -1692,6 +933,16 @@ export default function PersonalEvaluationDossierPage() {
               <div>
                 <strong className="block text-sm font-semibold">Hồ sơ bị trả về</strong>
                 <p className="mt-0.5 text-sm">{dossier.returnReason || "Vui lòng xem lại nội dung tự đánh giá và nộp lại."}</p>
+              </div>
+            </div>
+          )}
+
+          {missingRatedMonths && (
+            <div role="alert" className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-800 shadow-2xs">
+              <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />
+              <div>
+                <strong className="block text-sm font-semibold">Chưa đủ 12 tháng xếp loại ({dossier.ratedMonths}/12)</strong>
+                <p className="mt-0.5 text-sm">Chỉ được kê khai khi đã có xếp loại đủ 12 tháng của năm học.</p>
               </div>
             </div>
           )}
@@ -2210,7 +1461,7 @@ export default function PersonalEvaluationDossierPage() {
                         />
                         <span className="text-xs font-semibold text-slate-900">Không đăng ký</span>
                       </div>
-                      <span className="ml-6 mt-1 text-[11px] text-slate-500">Chỉ xét xếp loại mức độ hoàn thành nhiệm vụ</span>
+                      <span className="ml-6 mt-1 text-xs text-slate-500">Chỉ xét xếp loại mức độ hoàn thành nhiệm vụ</span>
                     </div>
 
                     {/* Option 2: Lao động tiên tiến */}
@@ -2254,7 +1505,7 @@ export default function PersonalEvaluationDossierPage() {
                           </Badge>
                         )}
                       </div>
-                      <span className="ml-6 mt-1 text-[11px] text-slate-500">
+                      <span className="ml-6 mt-1 text-xs text-slate-500">
                         {canSelectLdtt
                           ? "Đạt loại Hoàn thành tốt trở lên & đủ tháng công tác"
                           : "Yêu cầu xếp loại Hoàn thành tốt trở lên & hồ sơ đạt chuẩn"}
@@ -2309,7 +1560,7 @@ export default function PersonalEvaluationDossierPage() {
                           </Badge>
                         )}
                       </div>
-                      <span className="ml-6 mt-1 text-[11px] text-slate-500">
+                      <span className="ml-6 mt-1 text-xs text-slate-500">
                         {canSelectCstdcs
                           ? "Yêu cầu có sáng kiến & không quá 15% trần đơn vị"
                           : isRatingGoodOnly
@@ -2511,20 +1762,23 @@ export default function PersonalEvaluationDossierPage() {
 
                         {/* 3 bảng lịch sử trong Mẫu 06 */}
                         <div className="space-y-4 border-t border-slate-200 pt-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs text-slate-500">Lấy từ trang Lịch sử thi đua</span>
+                            <Button asChild type="button" size="sm" variant="outline" className="h-7 text-xs">
+                              <Link to="/evaluation/my-history">Cập nhật ở Lịch sử thi đua</Link>
+                            </Button>
+                          </div>
                           {renderCstdcsHistoryTable(
-                            "ratings",
                             "Kết quả đánh giá, xếp loại qua các năm",
                             "Mức xếp loại chất lượng",
                             cstdcsReport.ratingsHistory
                           )}
                           {renderCstdcsHistoryTable(
-                            "titles",
                             "Danh hiệu thi đua qua các năm",
                             "Danh hiệu thi đua đạt được",
                             cstdcsReport.titlesHistory
                           )}
                           {renderCstdcsHistoryTable(
-                            "awards",
                             "Hình thức khen thưởng qua các năm",
                             "Hình thức khen thưởng",
                             cstdcsReport.awardsHistory
@@ -2692,7 +1946,6 @@ export default function PersonalEvaluationDossierPage() {
           />
         </div>
       )}
-      </Tabs>
 
       {confirmDialog}
     </div>

@@ -62,7 +62,7 @@ export const councilApi = {
   /** GET /api/councils/{councilId}/innovations */
   getInnovations: (
     councilId: string,
-    params?: { page?: number; size?: number; keyword?: string }
+    params?: { page?: number; size?: number; keyword?: string; status?: string }
   ) =>
     apiClient.get<ApiCouncilInnovationPageResponse>(
       `/api/councils/${councilId}/innovations`,

@@ -71,3 +71,14 @@ export function scoreRating(total: number, passingScore: number): ScoreRating {
   if (total >= Math.max(80, passingScore)) return "TOT";
   return "DAT";
 }
+
+export const MEMBER_ROLE_LABELS: Record<string, string> = { CHU_TICH: "Chủ tịch", THU_KY: "Thư ký" };
+export const memberRoleLabel = (role?: string) => (role && MEMBER_ROLE_LABELS[role]) || "Ủy viên";
+
+/** One row per council member with that member's score sheet (null when not scored yet). */
+export function memberScoreSheets<M extends { id?: string; fullName?: string }>(members: M[], scores: CouncilScoreResponse[]) {
+  return members.map(member => {
+    const score = scores.find(s => (!!member.id && s.councilMemberId === member.id) || (!!member.fullName && s.councilMemberName === member.fullName)) ?? null;
+    return { member, score, content: readScoreContent(score?.content) };
+  });
+}

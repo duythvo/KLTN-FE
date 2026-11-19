@@ -1,4 +1,14 @@
+import { StepperBar } from "@/components/common/StepperBar";
+import { PhaseTimeline } from "@/components/common/PhaseTimeline";
+import { evaluationProgress, evaluationStageItems } from "@/features/evaluation/stages";
+import { StatKpiCard } from "@/features/dashboard/components/StatKpiCard";
 import { useState, useEffect, useMemo } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { DataTableCard } from "@/components/common/DataTableCard";
+import { DataTableToolbar } from "@/components/common/DataTableToolbar";
+import { DataTable, type ColumnDef } from "@/components/common/DataTable";
+import { TableActions } from "@/components/common/TableActions";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useNavigate } from "react-router-dom";
 import {
   Calendar,
@@ -10,15 +20,7 @@ import {
   RotateCcw,
   CheckCircle2,
   Plus,
-  Search,
-  LayoutGrid,
-  Table as TableIcon,
-  ShieldCheck,
-  Award,
-  Users,
-  FileText,
   Layers,
-  CheckCircle,
 } from "lucide-react";
 import { evaluationApi } from "@/features/evaluation/api";
 import type { PeriodResponseDto, PeriodStatus } from "@/services/evaluation.types";
@@ -35,7 +37,6 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
@@ -43,67 +44,28 @@ import { cn, getErrorMessage } from "@/lib/utils";
 import { EVALUATION_ADMIN_MESSAGES as MSG } from "@/constants/messages-evaluation-admin";
 
 // 5 Giai đoạn chuẩn theo quy chế IUH
-const WORKFLOW_STAGES = [
-  {
-    id: "STAGE_1_INDIVIDUAL",
-    step: 1,
-    name: "Cá nhân kê khai",
-    shortName: "GĐ 1: Cá nhân",
-    desc: "Viên chức nộp Mẫu 01/02 & bổ sung lý lịch Mẫu 09/10",
-    icon: FileText,
-    color: "blue",
-  },
-  {
-    id: "STAGE_2_PARTY_REVIEW",
-    step: 2,
-    name: "Chi bộ nhận xét",
-    shortName: "GĐ 2: Chi bộ",
-    desc: "Cấp ủy nhận xét Đảng viên & đơn vị sơ duyệt hồ sơ",
-    icon: ShieldCheck,
-    color: "purple",
-  },
-  {
-    id: "STAGE_3_UNIT_MEETING",
-    step: 3,
-    name: "Đơn vị bình xét",
-    shortName: "GĐ 3: Đơn vị",
-    desc: "Khoa họp, bỏ phiếu kín CSTĐCS & xuất trọn bộ tờ trình",
-    icon: Users,
-    color: "amber",
-  },
-  {
-    id: "STAGE_4_COUNCIL_APPRAISAL",
-    step: 4,
-    name: "Hội đồng trường",
-    shortName: "GĐ 4: Hội đồng",
-    desc: "Thẩm định trần 20% & bỏ phiếu tín nhiệm điện tử",
-    icon: Award,
-    color: "indigo",
-  },
-  {
-    id: "STAGE_5_DECISION_ARCHIVE",
-    step: 5,
-    name: "Quyết định & Lưu trữ",
-    shortName: "GĐ 5: Hoàn tất",
-    desc: "Ban hành Quyết định khen thưởng và lưu hồ sơ",
-    icon: CheckCircle2,
-    color: "emerald",
-  },
-];
 
 export default function EvaluationPeriodsPage() {
   const navigate = useNavigate();
 
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [, setLoading] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [createStep, setCreateStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [confirm, confirmDialog] = useConfirmDialog();
 
   // Filters & Views
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "OPEN" | "CLOSED">("ALL");
-  const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
+  // management table: searched, filtered and paged by the server (newest first)
+  const [keyword, setKeyword] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "DRAFT" | "OPEN" | "CLOSED">("ALL");
+  const [tablePage, setTablePage] = useState(0);
+  const [tablePageSize, setTablePageSize] = useState(10);
+  const table = useQuery({
+    queryKey: ["evaluation-periods-page", keyword, statusFilter, tablePage, tablePageSize],
+    queryFn: () => evaluationApi.searchPeriods({ keyword: keyword || undefined, status: statusFilter === "ALL" ? undefined : statusFilter, page: tablePage, size: tablePageSize }),
+    placeholderData: keepPreviousData,
+  });
 
   // Stage Control & Deadline Edit State
   const [stageDialogOpen, setStageDialogOpen] = useState(false);
@@ -142,6 +104,7 @@ export default function EvaluationPeriodsPage() {
     try {
       const data = await evaluationApi.getPeriods();
       setPeriods(data || []);
+      void table.refetch();
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, MSG.loadPeriodsFailed));
     } finally {
@@ -158,19 +121,6 @@ export default function EvaluationPeriodsPage() {
     return periods.find((p) => p.status === "OPEN") || null;
   }, [periods]);
 
-  // Bộ lọc dữ liệu
-  const filteredPeriods = useMemo(() => {
-    return periods.filter((p) => {
-      const matchesSearch =
-        p.academicYear.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.name.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesStatus =
-        statusFilter === "ALL" ||
-        (statusFilter === "OPEN" && p.status === "OPEN") ||
-        (statusFilter === "CLOSED" && (p.status === "CLOSED" || p.status === "ARCHIVED"));
-      return matchesSearch && matchesStatus;
-    });
-  }, [periods, searchQuery, statusFilter]);
 
   // Thông tin giai đoạn hiển thị
   const getStageInfo = (p: PeriodResponseDto) => {
@@ -334,8 +284,20 @@ export default function EvaluationPeriodsPage() {
     }
   };
 
+  const createStep1Valid = !!formData.academicYear.trim() && /^\d{4}-\d{4}$/.test(formData.academicYear.trim()) && !!formData.name.trim();
+  const createStep2Valid = !!formData.startDate && !!formData.personalDeadline && !!formData.unitDeadline && !!formData.endDate
+    && new Date(formData.startDate) < new Date(formData.personalDeadline)
+    && new Date(formData.personalDeadline) <= new Date(formData.unitDeadline)
+    && new Date(formData.unitDeadline) <= new Date(formData.endDate);
+  const openCreateDialog = () => { setCreateStep(1); setDialogOpen(true); };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (createStep < 3) {
+      if ((createStep === 1 && createStep1Valid) || (createStep === 2 && createStep2Valid)) setCreateStep(createStep + 1);
+      else toast.error(createStep === 1 ? "Nhập năm học (vd 2026-2027) và tên đợt." : "Các mốc phải theo thứ tự: bắt đầu → hạn cá nhân → hạn đơn vị → kết thúc.");
+      return;
+    }
     if (!formData.academicYear || !formData.name) {
       toast.error(MSG.periodRequiredFields);
       return;
@@ -376,6 +338,13 @@ export default function EvaluationPeriodsPage() {
             confirmText: "Đóng đợt",
             destructive: false,
           }
+        : period.status === "DRAFT"
+        ? {
+            title: "Mở đợt đánh giá?",
+            description: `Đợt đánh giá năm học ${period.academicYear} sẽ bắt đầu tiếp nhận hồ sơ. Hãy chắc chắn các mốc thời gian đã đúng.`,
+            confirmText: "Mở đợt",
+            destructive: false,
+          }
         : {
             title: "Mở lại đợt đánh giá?",
             description: `Đợt đánh giá năm học ${period.academicYear} sẽ tiếp nhận hồ sơ trở lại.`,
@@ -396,8 +365,51 @@ export default function EvaluationPeriodsPage() {
 
   const nextDeadline = getNextDeadlineInfo(activePeriod);
 
+  const periodColumns: ColumnDef<PeriodResponseDto>[] = [
+    { header: "Năm học", cell: p => <span className="whitespace-nowrap font-semibold text-[#21409A]">{p.academicYear}</span> },
+    { header: "Tên đợt", className: "max-w-xs", cell: p => (
+      <div>
+        <div className="truncate font-medium text-slate-900" title={p.name}>{p.name}</div>
+        <div className="text-xs text-slate-500">{new Date(p.startDate).toLocaleDateString("vi-VN")} – {new Date(p.endDate).toLocaleDateString("vi-VN")}</div>
+      </div>
+    ) },
+    { header: "Trạng thái", cell: p => (
+      <Badge variant={p.status === "OPEN" ? "success" : p.status === "DRAFT" ? "secondary" : "outline"} className="whitespace-nowrap text-xs">
+        {p.status === "OPEN" ? "Đang mở" : p.status === "DRAFT" ? "Bản nháp" : "Đã đóng"}
+      </Badge>
+    ) },
+    { header: "Giai đoạn", cell: p => { const info = getStageInfo(p); return <Badge variant="outline" className={cn("whitespace-nowrap text-xs", info.badgeClass)}>{info.label}</Badge>; } },
+    { header: "Hạn cá nhân", cell: p => <span className="whitespace-nowrap text-xs">{new Date(p.personalDeadline).toLocaleDateString("vi-VN")}</span> },
+    { header: "Hạn đơn vị", cell: p => <span className="whitespace-nowrap text-xs">{new Date(p.unitDeadline).toLocaleDateString("vi-VN")}</span> },
+    { header: "Thao tác", align: "right", cell: p => {
+      const isOpen = p.status === "OPEN";
+      return (
+        <TableActions>
+          <Button variant="ghost" size="sm" onClick={() => handleOpenStageDialog(p, "stages")} className="text-[#21409A]" title="Điều phối giai đoạn" aria-label="Điều phối giai đoạn">
+            <FastForward className="h-4 w-4" />
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => handleOpenStageDialog(p, "deadlines")} className="text-slate-600" title="Sửa mốc thời gian" aria-label="Sửa mốc thời gian">
+            <Pencil className="h-4 w-4" />
+          </Button>
+          {p.status === "DRAFT" ? (
+            <Button size="sm" onClick={() => handleToggleStatus(p)} className="gap-1.5 bg-emerald-600 text-xs text-white hover:bg-emerald-700">
+              <Unlock className="h-4 w-4" />Mở đợt
+            </Button>
+          ) : (
+            <Button variant="ghost" size="sm" onClick={() => handleToggleStatus(p)}
+              className={isOpen ? "text-slate-600 hover:text-red-600" : "text-emerald-700 hover:bg-emerald-50"}
+              title={isOpen ? "Đóng đợt" : "Mở lại đợt"} aria-label={isOpen ? "Đóng đợt" : "Mở lại đợt"}>
+              {isOpen ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
+            </Button>
+          )}
+        </TableActions>
+      );
+    } },
+  ];
+
   const openCount = periods.filter((p) => p.status === "OPEN").length;
-  const closedCount = periods.filter((p) => p.status !== "OPEN").length;
+  const closedCount = periods.filter((p) => p.status === "CLOSED" || p.status === "ARCHIVED").length;
+  const draftCount = periods.filter((p) => p.status === "DRAFT").length;
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 pb-16">
@@ -410,7 +422,7 @@ export default function EvaluationPeriodsPage() {
               <Layers className="h-4 w-4" />
               Xem quy trình
             </Button>
-            <Button size="sm" onClick={() => setDialogOpen(true)} className="gap-1.5 bg-[#21409A] hover:bg-[#1a347d] text-white">
+            <Button size="sm" onClick={() => openCreateDialog()} className="gap-1.5 bg-[#21409A] hover:bg-[#1a347d] text-white">
               <Plus className="h-4 w-4" />
               Tạo đợt
             </Button>
@@ -420,88 +432,16 @@ export default function EvaluationPeriodsPage() {
 
       {/* ─── Metric Cards ────────────────────────────────────── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="border border-slate-200 shadow-xs">
-          <CardContent className="p-4 space-y-1">
-            <span className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-              <Calendar className="h-4 w-4 text-slate-400" />
-              Đợt đang mở
-            </span>
-            {activePeriod ? (
-              <>
-                <div className="text-xl font-bold text-[#21409A]">{activePeriod.academicYear}</div>
-                <p className="text-xs text-slate-500 truncate" title={activePeriod.name}>
-                  {activePeriod.name}
-                </p>
-              </>
-            ) : (
-              <>
-                <div className="text-base font-semibold text-slate-500 pt-1">Không có đợt mở</div>
-                <p className="text-xs text-amber-700">Tất cả các đợt đang đóng</p>
-              </>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="border border-slate-200 shadow-xs">
-          <CardContent className="p-4 space-y-1">
-            <span className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-              <FastForward className="h-4 w-4 text-slate-400" />
-              Giai đoạn hiện tại
-            </span>
-            {activePeriod ? (
-              <div className="text-sm font-semibold text-slate-900 flex items-center gap-1.5 pt-1">
-                <span className={cn("h-2 w-2 rounded-full shrink-0", getStageInfo(activePeriod).indicatorClass)} />
-                <span className="truncate">{getStageInfo(activePeriod).label}</span>
-              </div>
-            ) : (
-              <div className="text-sm font-semibold text-slate-500 pt-1">Không hoạt động</div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="border border-slate-200 shadow-xs">
-          <CardContent className="p-4 space-y-1">
-            <span className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-              <Clock className="h-4 w-4 text-slate-400" />
-              Mốc hạn kế tiếp
-            </span>
-            {activePeriod ? (
-              <>
-                <div className="text-base font-semibold text-slate-900">{nextDeadline.label}</div>
-                <p className="text-xs text-slate-500">
-                  {nextDeadline.targetDate ? (
-                    <span
-                      className={cn(
-                        "font-medium",
-                        nextDeadline.diffDays <= 3 && !nextDeadline.isPassed ? "text-red-600 font-semibold" : "text-slate-600"
-                      )}
-                    >
-                      {nextDeadline.isPassed ? "Đã kết thúc mốc" : `Còn ${nextDeadline.diffDays} ngày`} (
-                      {new Date(nextDeadline.targetDate).toLocaleDateString("vi-VN")})
-                    </span>
-                  ) : (
-                    "Chưa xác định"
-                  )}
-                </p>
-              </>
-            ) : (
-              <div className="text-base font-semibold text-slate-500 pt-1">Không có hạn chót</div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="border border-slate-200 shadow-xs">
-          <CardContent className="p-4 space-y-1">
-            <span className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-              <Layers className="h-4 w-4 text-slate-400" />
-              Tổng số đợt
-            </span>
-            <div className="text-xl font-bold text-slate-900">{periods.length}</div>
-            <p className="text-xs text-slate-500">
-              <span className="text-emerald-700 font-medium">{openCount} đang mở</span> • <span>{closedCount} đã đóng</span>
-            </p>
-          </CardContent>
-        </Card>
+        <StatKpiCard compact title="Đợt đang mở" value={activePeriod ? activePeriod.academicYear : "Không có"} icon={Calendar} colorTheme="blue"
+          subtitle={activePeriod?.name} />
+        <StatKpiCard compact title="Giai đoạn hiện tại" value={activePeriod ? getStageInfo(activePeriod).label : "—"} icon={FastForward} colorTheme="cyan" />
+        <StatKpiCard compact title="Mốc hạn kế tiếp" value={activePeriod ? nextDeadline.label : "—"} icon={Clock} colorTheme="amber"
+          alert={!!activePeriod && !!nextDeadline.targetDate && !nextDeadline.isPassed && nextDeadline.diffDays <= 3}
+          subtitle={activePeriod && nextDeadline.targetDate
+            ? `${nextDeadline.isPassed ? "Đã qua" : `Còn ${nextDeadline.diffDays} ngày`} · ${new Date(nextDeadline.targetDate).toLocaleDateString("vi-VN")}`
+            : undefined} />
+        <StatKpiCard compact title="Tổng số đợt" value={periods.length} icon={Layers} colorTheme="slate"
+          subtitle={`${openCount} đang mở · ${draftCount} nháp · ${closedCount} đã đóng`} />
       </div>
 
       {/* ─── Active Period ────────────────────────── */}
@@ -555,92 +495,10 @@ export default function EvaluationPeriodsPage() {
             </div>
           </CardHeader>
 
-          <CardContent className="pt-5 pb-6">
-            {/* 5-Stage Stepper */}
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
-              {WORKFLOW_STAGES.map((stg) => {
-                const currentStageStep = getStageInfo(activePeriod).step;
-                const isCompleted = currentStageStep > stg.step;
-                const isCurrent = currentStageStep === stg.step;
-                const isUpcoming = currentStageStep < stg.step;
-
-                const IconComp = stg.icon;
-
-                return (
-                  <div
-                    key={stg.id}
-                    className={cn(
-                      "flex flex-col justify-between p-3.5 rounded-lg border text-left",
-                      isCurrent && "bg-blue-50 border-[#21409A] shadow-xs",
-                      isCompleted && "bg-emerald-50 border-emerald-200",
-                      isUpcoming && "bg-slate-50 border-slate-200"
-                    )}
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span
-                          className={cn(
-                            "h-6 w-6 rounded-full text-xs font-semibold flex items-center justify-center",
-                            isCurrent && "bg-[#21409A] text-white",
-                            isCompleted && "bg-emerald-600 text-white",
-                            isUpcoming && "bg-slate-200 text-slate-600"
-                          )}
-                        >
-                          {isCompleted ? <CheckCircle className="h-4 w-4" /> : stg.step}
-                        </span>
-
-                        <Badge
-                          variant={isCurrent ? "iuh" : isCompleted ? "success" : "outline"}
-                          className="text-xs"
-                        >
-                          {isCurrent ? "Đang chạy" : isCompleted ? "Đã xong" : "Sắp tới"}
-                        </Badge>
-                      </div>
-
-                      <div>
-                        <div
-                          className={cn(
-                            "font-semibold text-xs leading-tight flex items-center gap-1.5",
-                            isCurrent && "text-[#21409A]",
-                            isCompleted && "text-slate-900",
-                            isUpcoming && "text-slate-500"
-                          )}
-                        >
-                          <IconComp className="h-4 w-4 shrink-0" />
-                          <span>{stg.name}</span>
-                        </div>
-                        <p className="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">{stg.desc}</p>
-                      </div>
-                    </div>
-
-                    <div className="pt-3 mt-2 border-t border-slate-200 text-xs flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                      {stg.step === 1 && (
-                        <span className="text-slate-600 truncate">
-                          Hạn: {new Date(activePeriod.personalDeadline).toLocaleDateString("vi-VN")}
-                        </span>
-                      )}
-                      {stg.step === 3 && (
-                        <span className="text-slate-600 truncate">
-                          Hạn: {new Date(activePeriod.unitDeadline).toLocaleDateString("vi-VN")}
-                        </span>
-                      )}
-                      {stg.step === 5 && (
-                        <span className="text-slate-600 truncate">
-                          Hạn: {new Date(activePeriod.endDate).toLocaleDateString("vi-VN")}
-                        </span>
-                      )}
-                      {(stg.step === 2 || stg.step === 4) && (
-                        <span className="text-slate-400 truncate">Theo phân công</span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </CardContent>
         </Card>
-      ) : (
+      ) : null}
+      {activePeriod && <PhaseTimeline items={evaluationStageItems(activePeriod)} progress={evaluationProgress(activePeriod)} />}
+      {activePeriod ? null : (
         <Card className="border border-slate-200 bg-slate-50 shadow-xs">
           <CardContent className="p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
@@ -654,7 +512,7 @@ export default function EvaluationPeriodsPage() {
             </div>
 
             <Button
-              onClick={() => setDialogOpen(true)}
+              onClick={() => openCreateDialog()}
               size="sm"
               className="gap-1.5 bg-[#21409A] hover:bg-[#1a347d] text-white shrink-0"
             >
@@ -665,262 +523,62 @@ export default function EvaluationPeriodsPage() {
         </Card>
       )}
 
-      {/* ─── List of Periods: Filter & View Controls ───────────────────────── */}
-      <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <Tabs value={statusFilter} onValueChange={(v) => setStatusFilter(v as "ALL" | "OPEN" | "CLOSED")}>
-            <TabsList className="bg-slate-100 p-1 border border-slate-200 rounded-lg">
-              <TabsTrigger value="ALL" className="rounded-md text-xs font-semibold">
-                Tất cả ({periods.length})
-              </TabsTrigger>
-              <TabsTrigger value="OPEN" className="rounded-md text-xs font-semibold">
-                Đang mở ({openCount})
-              </TabsTrigger>
-              <TabsTrigger value="CLOSED" className="rounded-md text-xs font-semibold">
-                Đã đóng ({closedCount})
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-
-          <div className="flex items-center gap-2.5">
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              <Input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm năm học hoặc tên đợt..."
-                className="pl-8 text-xs h-9 bg-white border-slate-200 shadow-xs"
-              />
-            </div>
-
-            <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as "cards" | "table")}>
-              <TabsList className="bg-slate-100 p-1 border border-slate-200 rounded-lg">
-                <TabsTrigger value="cards" className="rounded-md px-2" title="Dạng thẻ" aria-label="Dạng thẻ">
-                  <LayoutGrid className="h-4 w-4" />
-                </TabsTrigger>
-                <TabsTrigger value="table" className="rounded-md px-2" title="Dạng bảng" aria-label="Dạng bảng">
-                  <TableIcon className="h-4 w-4" />
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
-          </div>
-        </div>
-
-        {/* ─── Periods View: Cards or Table ──────────────────────────────── */}
-        {loading ? (
-          <div className="py-16 text-center text-slate-500">
-            <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#21409A] border-t-transparent mx-auto mb-3" />
-            <p className="text-sm">Đang tải danh sách đợt đánh giá...</p>
-          </div>
-        ) : filteredPeriods.length === 0 ? (
-          <Card className="border border-dashed border-slate-300 shadow-none">
-            <CardContent className="py-12 text-center">
-              <h3 className="text-sm font-semibold text-slate-900">
-                {searchQuery || statusFilter !== "ALL" ? "Không có đợt phù hợp với bộ lọc" : "Chưa có đợt đánh giá nào"}
-              </h3>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setSearchQuery("");
-                  setStatusFilter("ALL");
-                  setDialogOpen(true);
-                }}
-                className="mt-4 gap-1.5 text-[#21409A]"
-              >
-                <Plus className="h-4 w-4" />
-                Tạo đợt
-              </Button>
-            </CardContent>
-          </Card>
-        ) : viewMode === "cards" ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredPeriods.map((p) => {
-              const stageInfo = getStageInfo(p);
-              const isOpen = p.status === "OPEN";
-
-              return (
-                <Card
-                  key={p.id}
-                  className={cn(
-                    "border border-slate-200 shadow-xs flex flex-col justify-between overflow-hidden",
-                    isOpen ? "bg-white" : "bg-slate-50"
-                  )}
-                >
-                  <div>
-                    <div className="p-4 border-b border-slate-100 flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-base text-[#21409A]">Năm học {p.academicYear}</span>
-                          <Badge variant={isOpen ? "success" : "outline"} className="text-xs">
-                            {isOpen ? "Đang mở" : "Đã đóng"}
-                          </Badge>
-                        </div>
-                        <h3 className="text-xs text-slate-700 mt-1 line-clamp-2 leading-snug">{p.name}</h3>
-                      </div>
-
-                      <Badge variant="outline" className={cn("text-xs shrink-0", stageInfo.badgeClass)}>
-                        {stageInfo.label}
-                      </Badge>
-                    </div>
-
-                    <div className="p-4 space-y-2 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-500">Thời gian</span>
-                        <span className="font-medium text-slate-900">
-                          {new Date(p.startDate).toLocaleDateString("vi-VN")} - {new Date(p.endDate).toLocaleDateString("vi-VN")}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-500">Hạn cá nhân (01/02)</span>
-                        <span className="font-medium text-slate-900">{new Date(p.personalDeadline).toLocaleString("vi-VN")}</span>
-                      </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-500">Hạn đơn vị (06/07)</span>
-                        <span className="font-medium text-slate-900">{new Date(p.unitDeadline).toLocaleString("vi-VN")}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="p-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleOpenStageDialog(p, "deadlines")}
-                      className="gap-1.5 text-xs text-slate-600"
-                    >
-                      <Pencil className="h-4 w-4" />
-                      Sửa mốc
-                    </Button>
-
-                    <div className="flex items-center gap-1.5">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleOpenStageDialog(p, "stages")}
-                        className="gap-1.5 text-xs text-[#21409A]"
-                      >
-                        <FastForward className="h-4 w-4" />
-                        Giai đoạn
-                      </Button>
-
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => handleToggleStatus(p)}
-                        className={cn("px-2.5", isOpen ? "text-slate-600 hover:text-red-600" : "text-emerald-700 hover:bg-emerald-50")}
-                        title={isOpen ? "Đóng đợt" : "Mở lại đợt"}
-                        aria-label={isOpen ? "Đóng đợt" : "Mở lại đợt"}
-                      >
-                        {isOpen ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
-                      </Button>
-                    </div>
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
-        ) : (
-          <Card className="border border-slate-200 shadow-xs overflow-hidden">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Năm học</TableHead>
-                  <TableHead>Tên đợt</TableHead>
-                  <TableHead>Giai đoạn</TableHead>
-                  <TableHead>Hạn cá nhân (01/02)</TableHead>
-                  <TableHead>Hạn đơn vị (06/07)</TableHead>
-                  <TableHead>Trạng thái</TableHead>
-                  <TableHead className="text-right">Thao tác</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredPeriods.map((p) => {
-                  const stageInfo = getStageInfo(p);
-                  const isOpen = p.status === "OPEN";
-
-                  return (
-                    <TableRow key={p.id}>
-                      <TableCell className="font-semibold text-[#21409A] whitespace-nowrap">{p.academicYear}</TableCell>
-                      <TableCell className="max-w-xs">
-                        <div className="font-medium text-slate-900 truncate" title={p.name}>
-                          {p.name}
-                        </div>
-                        <div className="text-xs text-slate-500">
-                          {new Date(p.startDate).toLocaleDateString("vi-VN")} - {new Date(p.endDate).toLocaleDateString("vi-VN")}
-                        </div>
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        <Badge variant="outline" className={cn("text-xs", stageInfo.badgeClass)}>
-                          {stageInfo.label}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-xs">
-                        {new Date(p.personalDeadline).toLocaleString("vi-VN")}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-xs">
-                        {new Date(p.unitDeadline).toLocaleString("vi-VN")}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        <Badge variant={isOpen ? "success" : "outline"} className="text-xs">
-                          {isOpen ? "Đang mở" : "Đã đóng"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleOpenStageDialog(p, "stages")}
-                            className="gap-1.5 text-xs text-[#21409A]"
-                            title="Điều phối giai đoạn"
-                          >
-                            <FastForward className="h-4 w-4" />
-                            Giai đoạn
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleOpenStageDialog(p, "deadlines")}
-                            className="text-slate-600"
-                            title="Sửa mốc thời gian"
-                            aria-label="Sửa mốc thời gian"
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleToggleStatus(p)}
-                            className={isOpen ? "text-slate-600 hover:text-red-600" : "text-emerald-700 hover:bg-emerald-50"}
-                            title={isOpen ? "Đóng đợt" : "Mở lại đợt"}
-                            aria-label={isOpen ? "Đóng đợt" : "Mở lại đợt"}
-                          >
-                            {isOpen ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </Card>
-        )}
-      </div>
+      <DataTableCard
+        title="Danh sách đợt đánh giá"
+        icon={Layers}
+        totalCount={table.data?.totalElements ?? 0}
+        toolbar={
+          <DataTableToolbar
+            searchPlaceholder="Tìm năm học hoặc tên đợt…"
+            searchValue={keyword}
+            onSearch={(value: string) => { setKeyword(value); setTablePage(0); }}
+            hasActiveFilters={!!keyword || statusFilter !== "ALL"}
+            onReset={() => { setKeyword(""); setStatusFilter("ALL"); setTablePage(0); }}
+            filters={
+              <Select value={statusFilter} onValueChange={v => { setStatusFilter(v as typeof statusFilter); setTablePage(0); }}>
+                <SelectTrigger className="h-9 w-full bg-white text-xs sm:w-44" aria-label="Trạng thái đợt"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL" className="text-xs">Tất cả trạng thái</SelectItem>
+                  <SelectItem value="DRAFT" className="text-xs">Bản nháp</SelectItem>
+                  <SelectItem value="OPEN" className="text-xs">Đang mở</SelectItem>
+                  <SelectItem value="CLOSED" className="text-xs">Đã đóng</SelectItem>
+                </SelectContent>
+              </Select>
+            }
+          />
+        }
+      >
+        <DataTable
+          columns={periodColumns}
+          data={table.data?.content ?? []}
+          keyExtractor={p => p.id}
+          isLoading={table.isLoading}
+          isError={table.isError}
+          emptyMessage={keyword || statusFilter !== "ALL" ? "Không có đợt phù hợp với bộ lọc" : "Chưa có đợt đánh giá nào"}
+          pagination={{
+            page: tablePage,
+            totalPages: table.data?.totalPages ?? 0,
+            totalElements: table.data?.totalElements ?? 0,
+            pageSize: tablePageSize,
+            onPageChange: setTablePage,
+            onPageSizeChange: size => { setTablePageSize(size); setTablePage(0); },
+            pageSizeOptions: [5, 10, 20, 50],
+          }}
+        />
+      </DataTableCard>
 
       {/* ─── Modal: Tạo Đợt Đánh Giá Mới ───────────────────────────────── */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-[620px]" aria-describedby={undefined}>
+        <DialogContent className="sm:max-w-[680px]" aria-describedby={undefined}>
           <form onSubmit={handleCreate} className="space-y-4">
             <DialogHeader>
               <DialogTitle className="text-base font-semibold text-slate-900">Tạo đợt đánh giá</DialogTitle>
             </DialogHeader>
+            <StepperBar steps={["Thông tin đợt", "Mốc thời gian", "Xem lại"]} current={createStep} onStep={setCreateStep}
+              canGoTo={step => step === 1 || (step === 2 && createStep1Valid) || (step === 3 && createStep1Valid && createStep2Valid)} />
 
-            <div className="space-y-4 max-h-[70vh] overflow-y-auto">
-              <div className="space-y-3">
-                <h4 className="text-sm font-semibold text-slate-900 border-b border-slate-200 pb-1.5">Thông tin chung</h4>
+            <div className="space-y-4 max-h-[60vh] overflow-y-auto">
+              {createStep === 1 && <div className="space-y-3">
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
@@ -951,10 +609,9 @@ export default function EvaluationPeriodsPage() {
                     />
                   </div>
                 </div>
-              </div>
+              </div>}
 
-              <div className="space-y-3 pt-2">
-                <h4 className="text-sm font-semibold text-slate-900 border-b border-slate-200 pb-1.5">Mốc thời gian</h4>
+              {createStep === 2 && <div className="space-y-3">
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
@@ -1013,15 +670,25 @@ export default function EvaluationPeriodsPage() {
                     />
                   </div>
                 </div>
-                <p className="text-xs text-slate-500">
-                  Quy ước IUH: bắt đầu tháng 6 → hạn cá nhân 10/07 → hạn đơn vị 20/07 → kết thúc 31/07.
-                </p>
-              </div>
+              </div>}
+
+              {createStep === 3 && (
+                <div className="space-y-3">
+                  <dl className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm sm:grid-cols-2">
+                    <div><dt className="text-xs text-slate-500">Năm học</dt><dd className="font-semibold text-[#21409A]">{formData.academicYear}</dd></div>
+                    <div><dt className="text-xs text-slate-500">Tên đợt</dt><dd className="font-medium text-slate-900">{formData.name}</dd></div>
+                  </dl>
+                  <PhaseTimeline title="Các giai đoạn" progress={0} items={evaluationStageItems({
+                    id: "new", academicYear: formData.academicYear, name: formData.name, status: "DRAFT", createdAt: "",
+                    startDate: formData.startDate, personalDeadline: formData.personalDeadline, unitDeadline: formData.unitDeadline, endDate: formData.endDate,
+                  })} />
+                </div>
+              )}
             </div>
 
             <DialogFooter>
-              <Button type="button" variant="outline" size="sm" onClick={() => setDialogOpen(false)}>
-                Hủy
+              <Button type="button" variant="outline" size="sm" onClick={() => (createStep > 1 ? setCreateStep(createStep - 1) : setDialogOpen(false))}>
+                {createStep > 1 ? "Quay lại" : "Hủy"}
               </Button>
               <Button
                 type="submit"
@@ -1029,7 +696,7 @@ export default function EvaluationPeriodsPage() {
                 size="sm"
                 className="bg-[#21409A] hover:bg-[#1a347d] text-white font-semibold"
               >
-                {submitting ? "Đang lưu..." : "Tạo đợt"}
+                {createStep < 3 ? "Tiếp theo" : submitting ? "Đang lưu..." : "Tạo đợt"}
               </Button>
             </DialogFooter>
           </form>

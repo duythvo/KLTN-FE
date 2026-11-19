@@ -25,6 +25,13 @@ export interface StatKpiCardProps {
   index?: number;
   className?: string;
   compact?: boolean;
+  /** Makes the card a toggle button (e.g. a list filter); `selected` marks the active one. */
+  onClick?: () => void;
+  selected?: boolean;
+  /** Warning state (e.g. a quota is exceeded): red border and background. */
+  alert?: boolean;
+  /** Extra content under the value (a progress bar, a status line). */
+  children?: React.ReactNode;
 }
 
 /** Flat IUH colours (validated for colour-blind separation); text always stays slate. */
@@ -51,6 +58,10 @@ export function StatKpiCard({
   index = 0,
   className,
   compact = false,
+  onClick,
+  selected = false,
+  alert = false,
+  children,
 }: StatKpiCardProps) {
   const color = KPI_COLORS[colorTheme] ?? KPI_COLORS.blue;
   const reduced = useReducedMotion();
@@ -65,15 +76,22 @@ export function StatKpiCard({
     >
       <Card
         className={cn(
-          "relative h-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs transition-shadow duration-200 hover:shadow-sm",
+          "relative h-full min-h-[150px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs transition-shadow duration-200 hover:shadow-sm",
+          alert && "border-red-300 bg-red-50/60",
+          onClick && "cursor-pointer",
+          selected && "ring-2 ring-[#21409A]/30 border-[#21409A]",
           className
         )}
       >
-        <span aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ backgroundColor: color.accent }} />
+        {onClick && (
+          <button type="button" onClick={onClick} aria-pressed={selected} aria-label={title}
+            className="absolute inset-0 z-10 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#21409A]/40" />
+        )}
+        <span aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ backgroundColor: alert ? KPI_COLORS.rose.accent : color.accent }} />
         <CardContent className={compact ? "p-4" : "p-5"}>
           <div className="flex items-start justify-between gap-3">
             <p className="text-sm font-medium text-slate-600">{title}</p>
-            <span className={cn("flex shrink-0 items-center justify-center rounded-lg ring-1", compact ? "h-8 w-8" : "h-9 w-9", color.chip)}>
+            <span className={cn("flex shrink-0 items-center justify-center rounded-lg ring-1", compact ? "h-8 w-8" : "h-9 w-9", alert ? KPI_COLORS.rose.chip : color.chip)}>
               <Icon className="h-4 w-4" />
             </span>
           </div>
@@ -82,10 +100,10 @@ export function StatKpiCard({
             {typeof value === "number" ? (
               <AnimatedNumber
                 value={value}
-                className={cn("font-bold tracking-tight tabular-nums text-slate-900", compact ? "text-2xl" : "text-3xl")}
+                className={cn("font-bold tracking-tight tabular-nums", alert ? "text-red-700" : "text-slate-900", compact ? "text-2xl" : "text-3xl")}
               />
             ) : (
-              <span className={cn("font-bold tracking-tight tabular-nums text-slate-900", compact ? "text-2xl" : "text-3xl")}>{value}</span>
+              <span className={cn("font-bold tracking-tight tabular-nums", alert ? "text-red-700" : "text-slate-900", compact ? "text-2xl" : "text-3xl")}>{value}</span>
             )}
             {unit && <span className="text-xs text-slate-500">{unit}</span>}
           </div>
@@ -125,6 +143,7 @@ export function StatKpiCard({
               )}
             </div>
           )}
+          {children && <div className="mt-2 text-sm">{children}</div>}
         </CardContent>
       </Card>
     </motion.div>

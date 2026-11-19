@@ -2,6 +2,7 @@ import { useAuth } from "@/context/AuthContext";
 import { Header } from "@/layouts/Header";
 import { Sidebar } from "@/layouts/Sidebar";
 import { cn } from "@/lib/utils";
+import { rememberReturnPath } from "@/lib/sessionGuard";
 import { Loader2 } from "lucide-react";
 import { useEffect,useState } from "react";
 import { Navigate,Outlet,useLocation } from "react-router-dom";
@@ -40,6 +41,8 @@ export function DashboardLayout() {
   }
 
   if (!isAuthenticated) {
+    // deep links (e.g. the voting QR) return here right after login
+    if (location.pathname !== "/") rememberReturnPath(location.pathname + location.search);
     return <Navigate to="/login" replace />;
   }
 

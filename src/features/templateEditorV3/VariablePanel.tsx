@@ -487,7 +487,7 @@ export function TablePanel({ tables, edits, busy, onEdit, onApply, onClose }: {
             <label className="mt-2 block text-sm">Hàng bắt đầu lặp<input aria-label={`Hàng bắt đầu cụm bảng ${t.index+1}`} type="number" min={1} max={t.rowCount+(t.templateRow===null?1:0)} className={input} value={(edit.templateRow??t.templateRow??t.headerRows)+1} onChange={e=>setRange(Number(e.target.value)-1,edit.templateRowCount??1)} /></label>
             <label className="mt-2 block text-sm">Số hàng trong một cụm mẫu<input aria-label={`Số dòng cụm mẫu bảng ${t.index+1}`} type="number" min={1} max={100} className={input} value={edit.templateRowCount ?? 1} onChange={e => setRange(edit.templateRow??t.templateRow??t.headerRows,Number(e.target.value))} /></label>
             {t.cells?.length ? <div className="mt-3"><TableScanPreview table={t} edit={edit} onChange={setEdit}/></div> : <>
-            <div className="mt-2 grid grid-cols-2 gap-1 text-[11px] font-medium text-slate-500"><span>Tiêu đề cột</span><span>Mã biến</span></div>
+            <div className="mt-2 grid grid-cols-2 gap-1 text-xs font-medium text-slate-500"><span>Tiêu đề cột</span><span>Mã biến</span></div>
             {edit.columns.map((c, i) => (
               <div key={`${c.gridStart}.${i}`} className="mb-1 flex flex-wrap gap-1 text-xs">
                 <input className="w-1/2 rounded border border-slate-300 p-1" value={c.label}

@@ -187,6 +187,9 @@ export interface PersonalEvaluationResponseDto {
   isPartyMember?: boolean;
   partyCellId?: string;
   returnReason?: string;
+  /** Rating confirmed by the unit meeting (round 1 vote or re-rating). */
+  unitRating?: AnnualEvaluationRating;
+  unitRatingNote?: string;
   submittedAt?: string;
   createdAt: string;
   updatedAt: string;
@@ -194,6 +197,8 @@ export interface PersonalEvaluationResponseDto {
 
   // Điều kiện bình xét thi đua & Kỷ luật
   workingMonths?: number;
+  /** Months of the period with a monthly rating; 12 are required before declaring. */
+  ratedMonths?: number;
   isUnderSixMonths?: boolean;
   hasActiveDiscipline?: boolean;
   activeDisciplineReason?: string;
@@ -484,30 +489,6 @@ export interface EmulationDecisionResponseDto {
   awardedCollectives: EmulationNominationDto[];
 }
 
-export interface AuditLogDto {
-  id: string;
-  actorId: string;
-  actorRole?: string;
-  actionType: string;
-  targetEntityType: string;
-  targetEntityId: string;
-  ipAddress?: string;
-  userAgent?: string;
-  status: string;
-  detailsJson?: string;
-  createdAt: string;
-}
-
-export interface AuditLogPageResponse {
-  content: AuditLogDto[];
-  totalElements: number;
-  totalPages: number;
-  size: number;
-  number: number;
-  first: boolean;
-  last: boolean;
-}
-
 // =============================================================================
 // PHASE 6: ANONYMOUS ELECTRONIC VOTING TYPES (ADR-010)
 // =============================================================================
@@ -531,6 +512,9 @@ export interface VoteCandidateDto {
   voteRatio?: number;
   isPassed?: boolean;
   orderIndex?: number;
+  /** Unit meeting rounds: the evaluation voted on and (round 1) the self rating. */
+  evaluationId?: string;
+  rating?: AnnualEvaluationRating;
 }
 
 export interface VoteSessionResponseDto {
@@ -548,6 +532,10 @@ export interface VoteSessionResponseDto {
   closedAt?: string;
   publishedAt?: string;
   note?: string;
+  departmentId?: string;
+  expiresAt?: string;
+  /** Unit meeting round; absent for the school council vote. */
+  kind?: "UNIT_RATING" | "UNIT_CSTDCS";
   hasVoted: boolean;
   votedAt?: string;
   candidates: VoteCandidateDto[];

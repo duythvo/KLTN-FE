@@ -5,12 +5,12 @@
 export const EVALUATION_ADMIN_MESSAGES = {
   // Đợt đánh giá
   loadPeriodsFailed: "Không thể tải danh sách đợt đánh giá",
-  createPeriodSuccess: "Tạo đợt đánh giá thành công",
+  createPeriodSuccess: "Đã tạo bản nháp đợt đánh giá. Kiểm tra mốc thời gian rồi bấm \"Mở đợt\"",
   createPeriodFailed: "Không thể tạo đợt đánh giá",
   periodRequiredFields: "Vui lòng nhập năm học và tên đợt",
   endBeforeStart: "Ngày kết thúc phải sau ngày bắt đầu",
   closePeriodSuccess: "Đóng đợt đánh giá thành công",
-  openPeriodSuccess: "Mở lại đợt đánh giá thành công",
+  openPeriodSuccess: "Mở đợt đánh giá thành công",
   updatePeriodStatusFailed: "Không thể cập nhật trạng thái đợt",
   saveDeadlinesSuccess: "Lưu mốc thời gian thành công",
   saveDeadlinesFailed: "Không thể lưu mốc thời gian",

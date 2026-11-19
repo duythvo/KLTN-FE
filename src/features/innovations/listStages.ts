@@ -31,6 +31,16 @@ export const SCHOOL_STAGES: ListStage[] = [
 
 export const stagesOf = (scope: ListScope) => (scope === "FACULTY" ? FACULTY_STAGES : SCHOOL_STAGES);
 
+/** "All" is the default filter: no stage is sent, so the server lists every non-draft innovation. */
+export const ALL_STAGE = "ALL";
+const NON_DRAFT: InnovationStatus[] = ["SUBMITTED", "PENDING_KHOA_REVIEW", "KHOA_APPROVED", "KHOA_REJECTED",
+  "PENDING_TRUONG_REVIEW", "TRUONG_APPROVED", "TRUONG_REJECTED", "FINAL_APPROVED"];
+export const stageOf = (scope: ListScope, key: string): ListStage =>
+  key === ALL_STAGE ? { key: ALL_STAGE, label: "Tất cả sáng kiến", statuses: NON_DRAFT }
+    : stagesOf(scope).find(s => s.key === key) ?? stagesOf(scope)[0];
+/** The stage to send to the API (undefined = all). */
+export const stageParam = (key: string) => (key === ALL_STAGE ? undefined : key);
+
 /** Dashboard links (`?status=STAGE_<key>`) and plain status links land on the tab that holds those innovations. */
 const DASHBOARD_TARGETS: Record<ListScope, Record<string, { stage: string; status?: InnovationStatus }>> = {
   FACULTY: {
@@ -75,5 +85,5 @@ export function initialStage(scope: ListScope, params: URLSearchParams): { stage
   }
   const owner = OWNER_OF_STATUS[scope][status as InnovationStatus];
   if (owner) return { stage: owner, status: stages.find(s => s.key === owner)!.statuses.includes(status as InnovationStatus) ? status : "ALL" };
-  return { stage: stages[0].key, status: "ALL" };
+  return { stage: ALL_STAGE, status: NON_DRAFT.includes(status as InnovationStatus) ? status : "ALL" };
 }

@@ -1,0 +1,52 @@
+import { useState, type ReactNode } from "react";
+import { Loader2 } from "lucide-react";
+import { DataTableToolbar } from "@/components/common/DataTableToolbar";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { FormTemplateCard } from "@/features/formTemplates/components/FormTemplateCard";
+import { AUDIENCES } from "@/features/templateEditorV3/templateMeta";
+import { TEMPLATE_MESSAGES as M } from "@/constants/messages";
+import type { FormTemplateListResponse } from "@/services/formTemplate.types";
+import { filterTemplates } from "../templateFilter";
+
+export function TemplateFilters({ keyword, onKeyword, audience, onAudience }: {
+  keyword: string; onKeyword: (value: string) => void; audience: string; onAudience: (value: string) => void;
+}) {
+  return <DataTableToolbar searchValue={keyword} onSearch={onKeyword} searchPlaceholder="Tìm tên hoặc loại mẫu…"
+    hasActiveFilters={!!keyword || audience !== "ALL"} onReset={() => { onKeyword(""); onAudience("ALL"); }}
+    filters={<Select value={audience} onValueChange={onAudience}>
+      <SelectTrigger aria-label="Lọc đối tượng" className="h-9 w-full bg-white text-sm lg:w-64"><SelectValue placeholder="Đối tượng" /></SelectTrigger>
+      <SelectContent><SelectItem value="ALL">Tất cả đối tượng</SelectItem>{AUDIENCES.map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent>
+    </Select>} />;
+}
+
+export function TemplateGrid({ templates, loading, error, empty, actions }: {
+  templates: FormTemplateListResponse[]; loading?: boolean; error?: boolean; empty: ReactNode; actions: (template: FormTemplateListResponse) => ReactNode;
+}) {
+  if (loading) return <div role="status" className="flex items-center justify-center gap-2 py-10 text-sm text-slate-600"><Loader2 className="size-4 animate-spin" />Đang tải…</div>;
+  if (error) return <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{M.loadFailed}</p>;
+  if (!templates.length) return <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-600">{empty}</div>;
+  return <div className="grid grid-cols-1 gap-3">{templates.map(template => <FormTemplateCard key={template.id} template={template} actions={actions(template)} />)}</div>;
+}
+
+/** Library templates with search, audience filter and a checkbox per template (several can be picked at once). */
+export function LibraryTemplatePicker({ templates, loading, error, selected, onToggle, disabled, empty }: {
+  templates: FormTemplateListResponse[]; loading?: boolean; error?: boolean;
+  selected: string[]; onToggle: (id: string) => void; disabled?: boolean; empty?: ReactNode;
+}) {
+  const [keyword, setKeyword] = useState("");
+  const [audience, setAudience] = useState("ALL");
+  return <div className="space-y-3">
+    <TemplateFilters keyword={keyword} onKeyword={setKeyword} audience={audience} onAudience={setAudience} />
+    <TemplateGrid templates={filterTemplates(templates, keyword, audience)} loading={loading} error={error}
+      empty={templates.length ? M.noMatches : (empty ?? M.emptyLibrary)}
+      actions={template => {
+        const checked = selected.includes(template.id);
+        return <label className={`flex h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors ${
+          checked ? "border-[#21409A] bg-blue-50 text-[#21409A]" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>
+          <input type="checkbox" className="size-4 accent-[#21409A]" checked={checked} disabled={disabled} onChange={() => onToggle(template.id)}
+            aria-label={`Chọn mẫu ${template.name}`} />
+          {checked ? "Đã chọn" : "Chọn"}
+        </label>;
+      }} />
+  </div>;
+}

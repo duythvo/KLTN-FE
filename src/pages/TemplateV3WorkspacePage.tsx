@@ -66,7 +66,7 @@ export default function TemplateV3WorkspacePage() {
     .filter((t) => !q || t.name.toLowerCase().includes(q) || (t.originalFileName ?? "").toLowerCase().includes(q));
 
   return (
-    <main className="mx-auto max-w-[1400px] space-y-4" data-v3-workspace>
+    <main className="mx-auto w-full max-w-[1400px] xl:max-w-none space-y-4" data-v3-workspace>
       <PageHeader title={"Biểu mẫu Word v3"} breadcrumbs={[{ label: "Biểu mẫu Word v3" }]} actions={<><Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" onClick={() => create()}><Plus className="size-4" />Tạo biểu mẫu</Button></>} />
 
       <div className="flex flex-wrap items-center gap-2">

@@ -484,7 +484,7 @@ function UsersWorkspace() {
               <Badge
                 key={r.name}
                 variant="secondary"
-                className="text-[11px] bg-[#21409A]/8 text-[#21409A] hover:bg-[#21409A]/12 border-0 font-medium"
+                className="text-xs bg-[#21409A]/8 text-[#21409A] hover:bg-[#21409A]/12 border-0 font-medium"
               >
                 {getRoleLabel(r.name)}
               </Badge>
@@ -576,7 +576,7 @@ function UsersWorkspace() {
         totalCount={totalElements}
         headerActions={
           isFetching && !isLoading ? (
-            <span className="flex items-center gap-1 text-[11px] text-slate-400 font-normal">
+            <span className="flex items-center gap-1 text-xs text-slate-400 font-normal">
               <Loader2 className="h-3 w-3 animate-spin text-[#21409A]" />
               Đang đồng bộ...
             </span>

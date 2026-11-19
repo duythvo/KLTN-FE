@@ -24,7 +24,6 @@ import type {
   PaperBallotResultDto,
   EmulationDecisionRequestDto,
   EmulationDecisionResponseDto,
-  AuditLogPageResponse,
   VoteSessionResponseDto,
   CreateVoteSessionRequest,
   SubmitBallotRequest,
@@ -44,6 +43,12 @@ export interface ApiResponse<T> {
 
 export const evaluationApi = {
   // Evaluation Periods
+  /** Paged + filtered period list for the management table (newest first; CLOSED includes ARCHIVED). */
+  searchPeriods: async (params: { keyword?: string; status?: string; page: number; size: number }): Promise<import("@/services/innovation.types").PageResponse<PeriodResponseDto>> => {
+    const res = await apiClient.get<ApiResponse<import("@/services/innovation.types").PageResponse<PeriodResponseDto>>>("/api/ees/v1/periods/page", { params });
+    return res.data.result;
+  },
+
   getPeriods: async (): Promise<PeriodResponseDto[]> => {
     const res = await apiClient.get<ApiResponse<PeriodResponseDto[]>>("/api/ees/v1/periods");
     return res.data.result;
@@ -373,21 +378,6 @@ export const evaluationApi = {
   ): Promise<EmulationDecisionResponseDto> => {
     const res = await apiClient.get<ApiResponse<EmulationDecisionResponseDto>>(
       `/api/ees/v1/council/decision?periodId=${periodId}`
-    );
-    return res.data.result;
-  },
-
-  // Audit Logs (Phase 5)
-  getAuditLogs: async (params?: {
-    actionType?: string;
-    actorId?: string;
-    status?: string;
-    page?: number;
-    size?: number;
-  }): Promise<AuditLogPageResponse> => {
-    const res = await apiClient.get<ApiResponse<AuditLogPageResponse>>(
-      "/api/ees/v1/audit-logs",
-      { params }
     );
     return res.data.result;
   },

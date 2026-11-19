@@ -95,7 +95,7 @@ function LoginPage() {
 
           {/* Card footer */}
           <div className="border-t border-slate-100 px-8 py-4 text-center">
-            <p className="text-[11px] text-slate-400">
+            <p className="text-xs text-slate-400">
               © {new Date().getFullYear()} Đại học Công nghiệp TP.HCM
             </p>
           </div>

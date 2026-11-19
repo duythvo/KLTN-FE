@@ -1,0 +1,47 @@
+import type { PhaseItem } from "@/components/common/PhaseTimeline";
+import type { PeriodResponseDto } from "@/services/evaluation.types";
+
+/** The five stages of an evaluation period, in order. */
+export const EVALUATION_STAGES = [
+  { key: "STAGE_1_INDIVIDUAL", title: "Cá nhân kê khai" },
+  { key: "STAGE_2_PARTY_REVIEW", title: "Chi bộ nhận xét" },
+  { key: "STAGE_3_UNIT_MEETING", title: "Đơn vị bình xét" },
+  { key: "STAGE_4_COUNCIL_APPRAISAL", title: "Hội đồng trường thẩm định" },
+  { key: "STAGE_5_DECISION_ARCHIVE", title: "Quyết định & lưu trữ" },
+] as const;
+
+const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("vi-VN") : "");
+
+/** Index of the running stage; 5 once the period is closed (all done), -1 for a draft. */
+export function evaluationStageIndex(period?: Pick<PeriodResponseDto, "status" | "activeStage"> | null): number {
+  if (!period || period.status === "DRAFT") return -1;
+  if (period.status === "CLOSED" || period.status === "ARCHIVED") return EVALUATION_STAGES.length;
+  const i = EVALUATION_STAGES.findIndex(s => s.key === period.activeStage);
+  return i < 0 ? 0 : i;
+}
+
+/** Done stages count fully, the running one half; 100% once closed. */
+export function evaluationProgress(period?: PeriodResponseDto | null): number {
+  const i = evaluationStageIndex(period);
+  if (i < 0) return 0;
+  return Math.min(100, Math.round(((i + (i < EVALUATION_STAGES.length ? 0.5 : 0)) / EVALUATION_STAGES.length) * 100));
+}
+
+/** Stage cards for PhaseTimeline; each stage shows the deadline window it works in. */
+export function evaluationStageItems(period?: PeriodResponseDto | null): PhaseItem[] {
+  const current = evaluationStageIndex(period);
+  const windows = period ? [
+    `${day(period.startDate)} – ${day(period.personalDeadline)}`,
+    `${day(period.personalDeadline)} – ${day(period.unitDeadline)}`,
+    `${day(period.personalDeadline)} – ${day(period.unitDeadline)}`,
+    `${day(period.unitDeadline)} – ${day(period.endDate)}`,
+    `Hạn ${day(period.endDate)}`,
+  ] : [];
+  return EVALUATION_STAGES.map((stage, i) => ({
+    key: stage.key,
+    eyebrow: `Giai đoạn ${i + 1}`,
+    title: stage.title,
+    dateText: windows[i],
+    status: i < current ? "COMPLETED" : i === current ? "ACTIVE" : "UPCOMING",
+  }));
+}

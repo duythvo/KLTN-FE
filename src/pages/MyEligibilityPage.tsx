@@ -285,7 +285,7 @@ export default function MyEligibilityPage() {
                       key={label}
                       className="p-2 rounded-lg border border-slate-200 bg-slate-50 flex flex-col items-center justify-between gap-1"
                     >
-                      <span className="text-[11px] font-medium text-slate-500">{label.replace("Tháng ", "T")}</span>
+                      <span className="text-xs font-medium text-slate-500">{label.replace("Tháng ", "T")}</span>
                       <div>{getGradeBadge(grade)}</div>
                     </div>
                   );

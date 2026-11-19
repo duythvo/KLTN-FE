@@ -149,7 +149,7 @@ export function CouncilList({
               {council.name}
             </span>
             {council.code && (
-              <span className="font-mono text-[11px] text-slate-400">
+              <span className="font-mono text-xs text-slate-400">
                 Mã: {council.code}
               </span>
             )}

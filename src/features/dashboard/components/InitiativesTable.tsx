@@ -36,7 +36,7 @@ export function InitiativesTable() {
           </Select>
         }
       />
-      <DataTable
+      <DataTable mobileCards
         data={innovations}
         isLoading={isLoading}
         isError={isError}

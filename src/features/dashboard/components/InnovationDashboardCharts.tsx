@@ -28,7 +28,7 @@ export const STAGE_COLORS: Record<string, string> = {
   "truong-rejected": "#9F1239",
 };
 const RESULT_SERIES = [
-  { key: "passed", name: "Đạt", color: "#059669" },
+  { key: "passed", name: "Đạt", color: "#21409A" },
   { key: "pending", name: "Chờ", color: "#E0A100" },
   { key: "rejected", name: "Từ chối", color: "#DC2626" },
 ] as const;
@@ -83,6 +83,9 @@ export function InnovationDashboardCharts({ data, onFaculty, onStage }: {
   const narrow = useNarrow();
   const months = useMemo(() => (data.newPerMonth ?? []).map((row) => ({ ...row, label: monthLabel(row.month) })), [data.newPerMonth]);
   const hasMonths = months.some((row) => row.count > 0);
+  const shortName = (name: string) => (narrow ? name.replace(/^Khoa\s+/, "").replace(/^Công nghệ\s+/, "CN ") : name);
+  // Single-line tick labels: size the axis to the longest name (~7px per char at 12px).
+  const yWidth = Math.min(narrow ? 140 : 320, Math.max(80, ...faculties.map((row) => shortName(row.name).length * 7 + 12)));
 
   return (
     <div className="grid gap-5 xl:grid-cols-5">
@@ -142,8 +145,10 @@ export function InnovationDashboardCharts({ data, onFaculty, onStage }: {
                     <BarChart data={faculties} layout="vertical" margin={{ top: 4, right: 16, left: 0, bottom: 0 }} barCategoryGap={10}>
                       <CartesianGrid horizontal={false} stroke={GRID} />
                       <XAxis type="number" allowDecimals={false} tick={AXIS_TICK} tickLine={false} axisLine={{ stroke: GRID }} />
-                      <YAxis type="category" dataKey="name" width={narrow ? 112 : 200} tick={{ ...AXIS_TICK, fill: "#334155" }} tickLine={false} axisLine={false}
-                        tickFormatter={(name: string) => (narrow ? name.replace(/^Khoa\s+/, "").replace(/^Công nghệ\s+/, "CN ") : name)} />
+                      <YAxis type="category" dataKey="name" width={yWidth} tickLine={false} axisLine={false}
+                        tick={({ x, y, payload }: { x: number | string; y: number | string; payload: { value: string } }) => (
+                          <text x={x} y={y} dy={4} textAnchor="end" fontSize={12} fill="#334155">{shortName(payload.value)}</text>
+                        )} />
                       <Tooltip {...tooltipStyle} cursor={{ fill: "#21409A", fillOpacity: 0.05 }} />
                       <Legend itemSorter={null} iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 13, color: "#334155", paddingTop: 8 }} />
                       {RESULT_SERIES.map((series, index) => (
@@ -203,60 +208,111 @@ export function InnovationDashboardCharts({ data, onFaculty, onStage }: {
   );
 }
 
-/** Tall segmented bar: part-to-whole of scored submissions across processing steps. */
+/** Donut: part-to-whole of scored submissions across processing steps. */
+const DONUT = { size: 220, radius: 80, stroke: 26, gap: 1.5 };
+
 function StagePipeline({ stages, onStage }: { stages: Stage[]; onStage: (row: Stage) => void }) {
   const reduced = useReducedMotion();
+  const [hovered, setHovered] = useState<string | null>(null);
   const total = stages.reduce((sum, row) => sum + row.count, 0);
   const visible = stages.filter((row) => row.count > 0);
+  const circumference = 2 * Math.PI * DONUT.radius;
+  const center = DONUT.size / 2;
+  const active = visible.find((row) => row.key === hovered);
+
+  const gap = visible.length > 1 ? DONUT.gap : 0;
+  const segments = visible.map((row, index) => {
+    const before = visible.slice(0, index).reduce((sum, item) => sum + item.count, 0);
+    const length = (row.count / total) * circumference;
+    return { row, index, dash: Math.max(length - gap, 0.5), start: (before / total) * circumference };
+  });
 
   return (
     <Card className="h-full border-slate-200 shadow-2xs">
       <CardHeader className="pb-2">
         <CardTitle className="text-base font-semibold text-slate-900">Hồ sơ chấm điểm theo bước</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-5">
+      <CardContent className="space-y-4">
         {total > 0 ? (
           <>
-            <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-bold tabular-nums text-slate-900">{total}</span>
-              <span className="text-sm text-slate-500">hồ sơ</span>
-            </div>
-            <div className="flex h-10 w-full gap-0.5 overflow-hidden rounded-lg bg-slate-100" role="img"
-              aria-label={visible.map((row) => `${row.label}: ${row.count}`).join(", ")}>
-              {visible.map((row, index) => {
-                const percent = (row.count / total) * 100;
-                return (
-                  <motion.button
-                    key={row.key}
-                    type="button"
-                    title={`${row.label}: ${row.count}`}
-                    onClick={() => onStage(row)}
-                    className="flex h-full min-w-0 items-center justify-center text-xs font-semibold text-white outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-[#21409A]"
-                    style={{ backgroundColor: STAGE_COLORS[row.key] ?? "#21409A" }}
-                    initial={reduced ? false : { width: 0 }}
-                    animate={{ width: `${percent}%` }}
-                    transition={{ duration: 0.8, delay: 0.45 + index * 0.12, ease: EASE }}
-                  >
-                    {percent >= 12 && <span className="truncate px-1 tabular-nums">{Math.round(percent)}%</span>}
-                  </motion.button>
-                );
-              })}
+            <div className="relative mx-auto" style={{ width: DONUT.size, height: DONUT.size }}>
+              <svg viewBox={`0 0 ${DONUT.size} ${DONUT.size}`} className="h-full w-full -rotate-90 overflow-visible" role="img"
+                aria-label={visible.map((row) => `${row.label}: ${row.count}`).join(", ")}>
+                <circle cx={center} cy={center} r={DONUT.radius} fill="none" stroke="#f1f5f9" strokeWidth={DONUT.stroke} />
+                {segments.map(({ row, index, dash, start }) => {
+                  const color = STAGE_COLORS[row.key] ?? "#21409A";
+                  const isActive = hovered === row.key;
+                  const dimmed = hovered !== null && !isActive;
+                  return (
+                    <motion.circle
+                      key={row.key}
+                      cx={center}
+                      cy={center}
+                      r={DONUT.radius}
+                      fill="none"
+                      stroke={color}
+                      strokeDashoffset={-start}
+                      className="cursor-pointer outline-none"
+                      style={{ filter: isActive ? `drop-shadow(0 4px 10px ${color}66)` : undefined }}
+                      initial={reduced ? false : { strokeDasharray: `0 ${circumference}`, strokeWidth: DONUT.stroke }}
+                      animate={{
+                        strokeDasharray: `${dash} ${circumference}`,
+                        strokeWidth: isActive ? DONUT.stroke + 10 : DONUT.stroke,
+                        opacity: dimmed ? 0.35 : 1,
+                      }}
+                      transition={{
+                        strokeDasharray: { duration: 0.9, delay: 0.45 + index * 0.15, ease: EASE },
+                        strokeWidth: { type: "spring", stiffness: 320, damping: 22 },
+                        opacity: { duration: 0.2 },
+                      }}
+                      onMouseEnter={() => setHovered(row.key)}
+                      onMouseLeave={() => setHovered(null)}
+                      onClick={() => onStage(row)}
+                    >
+                      <title>{`${row.label}: ${row.count}`}</title>
+                    </motion.circle>
+                  );
+                })}
+              </svg>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                <motion.span
+                  key={active?.key ?? "total"}
+                  initial={reduced ? false : { opacity: 0, scale: 0.85 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ duration: 0.25, ease: EASE }}
+                  className="text-4xl font-bold tabular-nums"
+                  style={{ color: active ? STAGE_COLORS[active.key] ?? "#21409A" : "#0f172a" }}
+                >
+                  {active ? active.count : total}
+                </motion.span>
+                <span className="mt-0.5 max-w-[120px] text-xs leading-tight text-slate-500">
+                  {active ? `${active.label} · ${Math.round((active.count / total) * 100)}%` : "hồ sơ chấm điểm"}
+                </span>
+              </div>
             </div>
             <ul className="divide-y divide-slate-100">
-              {stages.map((row) => (
-                <li key={row.key}>
-                  <button
-                    type="button"
-                    onClick={() => onStage(row)}
-                    className="flex w-full items-center gap-3 rounded-md px-1 py-2 text-left text-sm transition-colors hover:bg-slate-50"
-                  >
-                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: STAGE_COLORS[row.key] ?? "#21409A" }} />
-                    <span className="flex-1 text-slate-700">{row.label}</span>
-                    <span className="font-semibold tabular-nums text-slate-900">{row.count}</span>
-                    <span className="w-10 text-right text-xs tabular-nums text-slate-500">{Math.round((row.count / total) * 100)}%</span>
-                  </button>
-                </li>
-              ))}
+              {stages.map((row) => {
+                const isActive = hovered === row.key;
+                return (
+                  <li key={row.key}>
+                    <button
+                      type="button"
+                      onClick={() => onStage(row)}
+                      onMouseEnter={() => row.count > 0 && setHovered(row.key)}
+                      onMouseLeave={() => setHovered(null)}
+                      onFocus={() => row.count > 0 && setHovered(row.key)}
+                      onBlur={() => setHovered(null)}
+                      className={`flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm transition-colors hover:bg-slate-50 ${isActive ? "bg-slate-50" : ""}`}
+                    >
+                      <span className={`h-2.5 w-2.5 shrink-0 rounded-full transition-transform ${isActive ? "scale-150" : ""}`}
+                        style={{ backgroundColor: STAGE_COLORS[row.key] ?? "#21409A" }} />
+                      <span className="flex-1 text-slate-700">{row.label}</span>
+                      <span className="font-semibold tabular-nums text-slate-900">{row.count}</span>
+                      <span className="w-10 text-right text-xs tabular-nums text-slate-500">{Math.round((row.count / total) * 100)}%</span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </>
         ) : (

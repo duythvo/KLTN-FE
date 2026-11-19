@@ -1,12 +1,14 @@
+import { canAccessPath } from "@/lib/routeAccess";
 import { useMyCouncils } from "@/features/councils/hooks/useCouncils";
 import iuhLogo from "@/assets/1. Logo chính thức/Logo chính thức.png";
 import iuhLogoMini from "@/assets/2. Logo rút gọn/Logo rút gọn.png";
 import { useAuth } from "@/context/AuthContext";
+import { History as HistoryIcon } from "lucide-react";
 import {
 canCreateCouncil,
 canCreateInnovation,
 canScore,
-getRoleLabel,
+getPrimaryRoleLabel,
 isAdmin,
 isCouncilMember,
 isDeptAdmin,
@@ -387,7 +389,7 @@ export function Sidebar({
   const location = useLocation();
 
   // Role-aware display name
-  const roleNames = user?.roles?.map((r) => getRoleLabel(r.name)).slice(0, 1).join("") ?? "";
+  const roleNames = getPrimaryRoleLabel(user);
 
   // Check if current user is Super Admin / Full Role / System Admin
   const isSuperUser = isAdmin(user) || user?.roles?.some(r => r.name === "ADMIN" || r.name === "QUAN_TRI_VIEN_HE_THONG");
@@ -475,13 +477,6 @@ export function Sidebar({
           show: isSystemAdminUser,
           isMatch: (p: string) => p === "/system-backup",
         },
-        {
-          label: "Nhật ký kiểm toán",
-          to: "/admin/audit-logs",
-          icon: ShieldCheck,
-          show: isSystemAdminUser || isUniversityAdminUser || isSuperUser,
-          isMatch: (p: string) => p === "/admin/audit-logs" || p === "/audit-logs",
-        },
       ].filter((i) => i.show),
     },
     {
@@ -559,7 +554,7 @@ export function Sidebar({
           label: "Danh sách sáng kiến",
           to: "/faculty/innovations",
           icon: FileSpreadsheet,
-          show: isFacultyAdminUser && !isSuperUser,
+          show: isFacultyAdminUser,
           isMatch: (p: string) => p === "/faculty/innovations",
         },
         {
@@ -710,6 +705,13 @@ export function Sidebar({
           isMatch: (p: string) => p === "/evaluation/my-dossier",
         },
         {
+          label: "Lịch sử thi đua",
+          to: "/evaluation/my-history",
+          icon: HistoryIcon,
+          show: isStaffUser || isSuperUser,
+          isMatch: (p: string) => p === "/evaluation/my-history",
+        },
+        {
           label: "Bổ sung lý lịch (09/10)",
           to: "/evaluation/cv-supplement",
           icon: UserCheck,
@@ -747,7 +749,7 @@ export function Sidebar({
               isMatch: (p: string) => p === "/unit/staff-evaluations" || p === "/unit/dossier" || p === "/unit/dossiers",
             },
             {
-              label: "Phòng bỏ phiếu cuộc họp đơn vị",
+              label: "Họp & bình xét cá nhân",
               to: "/unit/voting-room",
               icon: Vote,
               isMatch: (p: string) => p === "/unit/voting-room",
@@ -828,7 +830,14 @@ export function Sidebar({
   ];
 
   // Select groups based on active module and filter out empty groups
+  // hide links the user's roles can't open (same table as the route guards), then drop emptied items/groups
   const navGroups: NavGroup[] = (activeModule === "INNOVATION" ? innovationGroups : evaluationGroups)
+    .map((g) => ({
+      ...g,
+      items: g.items
+        .map((item) => (item.children ? { ...item, children: item.children.filter((c) => canAccessPath(user, c.to)) } : item))
+        .filter((item) => (item.children ? item.children.length > 0 : !item.to || canAccessPath(user, item.to))),
+    }))
     .filter((g) => g.items.length > 0);
 
   return (
@@ -836,7 +845,7 @@ export function Sidebar({
       {/* Mobile overlay */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-20 bg-black/30 backdrop-blur-sm md:hidden animate-in fade-in duration-300"
+          className="fixed inset-0 z-20 bg-black/30 backdrop-blur-sm lg:hidden animate-in fade-in duration-300"
           onClick={onClose}
           aria-hidden="true"
         />
@@ -851,10 +860,10 @@ export function Sidebar({
           "bg-white border-r border-slate-200",
           "transition-[width,transform] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] will-change-[width,transform] transform-gpu",
           isOpen ? "translate-x-0 w-64" : "-translate-x-full w-64",
-          "md:static md:translate-x-0 md:z-auto",
+          "lg:static lg:translate-x-0 lg:z-auto",
           isDesktopCollapsed
-            ? "md:w-[72px] md:opacity-100"
-            : "md:w-64 md:opacity-100",
+            ? "lg:w-[72px] lg:opacity-100"
+            : "lg:w-64 lg:opacity-100",
           className
         )}
       >
@@ -886,7 +895,7 @@ export function Sidebar({
               type="button"
               aria-label="Đóng menu"
               onClick={onClose}
-              className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-600 md:hidden"
+              className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-600 lg:hidden"
             >
               <X className="h-4 w-4" />
             </button>
@@ -981,7 +990,7 @@ export function Sidebar({
                   isDesktopCollapsed ? (
                     gi > 0 && <div className="my-2 border-t border-slate-200/80 mx-2" />
                   ) : (
-                    <p className="px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 truncate whitespace-nowrap select-none">
+                    <p className="px-3 py-1 text-xs font-bold uppercase tracking-wider text-slate-400 truncate whitespace-nowrap select-none">
                       {group.label}
                     </p>
                   )
@@ -1021,7 +1030,7 @@ export function Sidebar({
                 aria-label={isDesktopCollapsed ? "Mở rộng menu" : "Thu gọn menu"}
                 title={isDesktopCollapsed ? "Mở rộng menu" : "Thu gọn menu"}
                 className={cn(
-                  "hidden md:flex w-full items-center rounded-xl p-2.5 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-[#21409A] transition-colors cursor-pointer",
+                  "hidden lg:flex w-full items-center rounded-xl p-2.5 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-[#21409A] transition-colors cursor-pointer",
                   isDesktopCollapsed ? "justify-center" : "gap-3"
                 )}
               >

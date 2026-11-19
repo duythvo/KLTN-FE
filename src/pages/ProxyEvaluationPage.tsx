@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { departmentApi } from "@/features/departments/api";
 import { evaluationApi } from "@/features/evaluation/api";
 import { userApi } from "@/features/users/api";
-import { getErrorMessage } from "@/lib/utils";
+import { getErrorMessage, scrollPageToTop } from "@/lib/utils";
 import type {
 AnnualEvaluationRating,
 EvaluationFormType,
@@ -264,6 +264,7 @@ export default function ProxyEvaluationPage() {
         proxySignatureScanUrl: proxySignatureScanUrl.trim(),
       };
       await evaluationApi.submitEvaluation(req);
+      scrollPageToTop(); // show the success state at the top
       toast.success(COMMON_UI_MESSAGES.proxyEvaluationSubmitted);
       loadDeptEvaluations();
     } catch (err: unknown) {
@@ -401,7 +402,7 @@ export default function ProxyEvaluationPage() {
             Bước 2: Đính Kèm Bản Scan Chữ Ký / Văn Bản Ủy Quyền
           </CardTitle>
           <CardDescription className="text-amber-800">
-            Theo quy định, nhập hộ bắt buộc phải có đường dẫn file ảnh scan chữ ký hoặc biên bản đồng thuận của cán bộ.
+            Bắt buộc có bản scan chữ ký hoặc biên bản đồng thuận của cán bộ.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -416,9 +417,6 @@ export default function ProxyEvaluationPage() {
               onChange={(e) => setProxySignatureScanUrl(e.target.value)}
               className="bg-white"
             />
-            <p className="text-xs text-muted-foreground">
-              Nhập link tài liệu lưu trữ nội bộ của đơn vị (Drive / Cloud / Server IUH).
-            </p>
           </div>
         </CardContent>
       </Card>

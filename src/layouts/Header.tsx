@@ -48,7 +48,7 @@ export function Header({ onMenuToggle, isSidebarOpen, isDesktopCollapsed = false
         aria-label="Thu gọn hoặc mở rộng menu bên trái"
         title={isDesktopCollapsed ? "Mở menu bên trái" : "Thu gọn menu bên trái"}
         onClick={() => {
-          if (window.innerWidth >= 768 && onToggleDesktop) {
+          if (window.innerWidth >= 1024 && onToggleDesktop) {
             onToggleDesktop();
           } else {
             onMenuToggle();
@@ -60,7 +60,7 @@ export function Header({ onMenuToggle, isSidebarOpen, isDesktopCollapsed = false
       </Button>
 
       {/* ── IUH logo (mobile) ────────────────────────────────────────── */}
-      <img src={iuhLogoWhite} alt="IUH" className="h-8 w-auto object-contain md:hidden" />
+      <img src={iuhLogoWhite} alt="IUH" className="h-8 w-auto object-contain lg:hidden" />
 
       {/* ── System title ─────────────────────────────────────────────── */}
       <p className="min-w-0 flex-1 text-sm font-semibold text-white md:text-base">

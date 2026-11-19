@@ -1,7 +1,7 @@
 import { InnovationIndicators } from "@/features/innovations/components/InnovationIndicators";
-import { InnovationStageTabs } from "@/features/innovations/components/InnovationStageTabs";
+import { InnovationStageSelect } from "@/features/innovations/components/InnovationStageTabs";
 import { useStageCounts } from "@/features/innovations/hooks/useStageCounts";
-import { SCHOOL_STAGES, initialStage } from "@/features/innovations/listStages";
+import { ALL_STAGE, initialStage, stageOf, stageParam } from "@/features/innovations/listStages";
 import { INNOVATION_STATUS_CONFIG } from "@/features/innovations/status";
 import { useState, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -39,7 +39,7 @@ export default function AllInnovationsPage() {
   const [searchParams] = useSearchParams();
   const [initial] = useState(() => initialStage("SCHOOL", searchParams));
   const [stage, setStage] = useState(initial.stage);
-  const currentStage = SCHOOL_STAGES.find(s => s.key === stage) ?? SCHOOL_STAGES[0];
+  const currentStage = stageOf("SCHOOL", stage);
   const [page, setPage] = useState(0);
   const pageSize = 10;
   const [keyword, setKeyword] = useState("");
@@ -68,7 +68,7 @@ export default function AllInnovationsPage() {
     roundId: queryRoundId,
     status: queryStatus,
     keyword: keyword || undefined,
-    stage,
+    stage: stageParam(stage),
   });
   const counts = useStageCounts("SCHOOL", { roundId: queryRoundId, departmentId: queryDepartmentId });
 
@@ -82,11 +82,12 @@ export default function AllInnovationsPage() {
     setStatus("ALL");
     setRoundId("ALL");
     setDepartmentId("ALL");
+    setStage(ALL_STAGE);
     setPage(0);
   };
 
   const hasActiveFilters = Boolean(
-    keyword || status !== "ALL" || roundId !== "ALL" || departmentId !== "ALL"
+    keyword || status !== "ALL" || roundId !== "ALL" || departmentId !== "ALL" || stage !== ALL_STAGE
   );
 
   const columns: ColumnDef<InnovationResponse>[] = useMemo(
@@ -175,8 +176,6 @@ export default function AllInnovationsPage() {
         className="mb-0"
       />
 
-      <InnovationStageTabs scope="SCHOOL" value={stage} counts={counts.data}
-        onChange={next => { setStage(next); setStatus("ALL"); setPage(0); }} />
       <DataTableCard
         title={currentStage.label}
         icon={FileText}
@@ -202,6 +201,8 @@ export default function AllInnovationsPage() {
           hasActiveFilters={hasActiveFilters}
           filters={
             <>
+              <InnovationStageSelect scope="SCHOOL" value={stage} counts={counts.data}
+                onChange={next => { setStage(next); setStatus("ALL"); setPage(0); }} />
               {/* Lọc theo Khoa */}
               <Select
                 value={departmentId}
