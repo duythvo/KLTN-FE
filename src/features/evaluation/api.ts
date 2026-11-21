@@ -1,15 +1,20 @@
 import { apiClient } from "@/lib/axios";
+
+/** Các API xét lại điều kiện cả đơn vị (chạy engine CV 882 cho từng người) — lần đầu có thể > 15 giây với DB từ xa. */
+export const HEAVY_TIMEOUT = 60_000;
 import type {
   PeriodResponseDto,
   CreatePeriodRequest,
   EndStageEarlyRequestDto,
   UpdatePeriodRequestDto,
   PeriodStatus,
+  MonthlyRatingBatchDto,
   MonthlyRatingImportResultDto,
   MonthlyRatingResponseDto,
   PersonalEligibilitySummaryDto,
   PersonalEvaluationRequestDto,
   PersonalEvaluationResponseDto,
+  ApproveBatchResultDto,
   PartyCellReviewRequestDto,
   PartyCellReviewResponseDto,
   UnitEvaluationRequestDto,
@@ -88,10 +93,12 @@ export const evaluationApi = {
   },
 
   // Monthly Ratings
-  importMonthlyRatings: async (file: File, periodId: string): Promise<MonthlyRatingImportResultDto> => {
+  /** allowAfterFreeze: TC-HC xác nhận vẫn nạp sau khi danh sách bình xét đã chốt (backend trả mã 3018 nếu chưa xác nhận). */
+  importMonthlyRatings: async (file: File, periodId: string, allowAfterFreeze = false): Promise<MonthlyRatingImportResultDto> => {
     const formData = new FormData();
     formData.append("file", file);
     formData.append("periodId", periodId);
+    if (allowAfterFreeze) formData.append("allowAfterFreeze", "true");
 
     const res = await apiClient.post<ApiResponse<MonthlyRatingImportResultDto>>(
       "/api/ees/v1/monthly-ratings/import",
@@ -104,6 +111,63 @@ export const evaluationApi = {
       }
     );
     return res.data.result;
+  },
+
+  /** Lô nạp điểm tháng của đợt (Thư ký Khoa chỉ thấy đơn vị mình). */
+  listMonthlyRatingBatches: async (periodId: string): Promise<MonthlyRatingBatchDto[]> => {
+    const res = await apiClient.get<ApiResponse<MonthlyRatingBatchDto[]>>("/api/ees/v1/monthly-ratings/batches", { params: { periodId } });
+    return res.data.result;
+  },
+
+  /** Chi tiết lô kèm danh sách điểm (xem trước khi ban hành). */
+  getMonthlyRatingBatch: async (batchId: string): Promise<MonthlyRatingBatchDto> => {
+    const res = await apiClient.get<ApiResponse<MonthlyRatingBatchDto>>(`/api/ees/v1/monthly-ratings/batches/${batchId}`);
+    return res.data.result;
+  },
+
+  /** TC-HC ban hành lô: điểm có hiệu lực và cán bộ nhận thông báo. */
+  publishMonthlyRatingBatch: async (batchId: string, allowAfterFreeze = false): Promise<MonthlyRatingBatchDto> => {
+    const res = await apiClient.post<ApiResponse<MonthlyRatingBatchDto>>(`/api/ees/v1/monthly-ratings/batches/${batchId}/publish`,
+      undefined, { params: allowAfterFreeze ? { allowAfterFreeze: true } : undefined });
+    return res.data.result;
+  },
+
+  /** TC-HC trả lại lô kèm lý do (bắt buộc). */
+  rejectMonthlyRatingBatch: async (batchId: string, reason: string): Promise<MonthlyRatingBatchDto> => {
+    const res = await apiClient.post<ApiResponse<MonthlyRatingBatchDto>>(`/api/ees/v1/monthly-ratings/batches/${batchId}/reject`, { reason });
+    return res.data.result;
+  },
+
+  /** Tải file mẫu nhập điểm tháng (lưu trên MinIO, qua API có kiểm tra quyền). */
+  downloadMonthlyRatingTemplate: async (): Promise<void> => {
+    const res = await apiClient.get<Blob>("/api/ees/v1/monthly-ratings/template", { responseType: "blob" });
+    const url = URL.createObjectURL(res.data);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "danh_gia_thang_chuan.xlsx";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
+
+  /** Tải lên bản scan chữ ký khi nộp hộ (PDF/JPG/PNG ≤ 10 MB); trả về object key để gửi kèm khi lưu / nộp. */
+  uploadProxySignature: async (file: File, periodId: string): Promise<{ objectKey: string; fileName: string }> => {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("periodId", periodId);
+    const res = await apiClient.post<ApiResponse<{ objectKey: string; fileName: string }>>(
+      "/api/ees/v1/personal-evaluations/proxy-signature",
+      formData,
+      { headers: { "Content-Type": "multipart/form-data" } }
+    );
+    return res.data.result;
+  },
+
+  /** Mở bản scan chữ ký nộp hộ đã lưu của một hồ sơ trong tab mới. */
+  openProxySignature: async (evaluationId: string): Promise<void> => {
+    const res = await apiClient.get<Blob>(`/api/ees/v1/personal-evaluations/${evaluationId}/proxy-signature`, { responseType: "blob" });
+    const url = URL.createObjectURL(res.data);
+    window.open(url, "_blank", "noopener");
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   },
 
   getMonthlyRatings: async (periodId: string, userId?: string): Promise<MonthlyRatingResponseDto[]> => {
@@ -180,6 +244,22 @@ export const evaluationApi = {
     return res.data.result;
   },
 
+  /** Trưởng đơn vị duyệt hồ sơ → vào danh sách bình xét thi đua cá nhân. */
+  approveEvaluation: async (id: string): Promise<PersonalEvaluationResponseDto> => {
+    const res = await apiClient.post<ApiResponse<PersonalEvaluationResponseDto>>(
+      `/api/ees/v1/personal-evaluations/${id}/approve`
+    );
+    return res.data.result;
+  },
+
+  /** Duyệt hàng loạt; hồ sơ không duyệt được bị bỏ qua kèm lý do. */
+  approveEvaluations: async (ids: string[]): Promise<ApproveBatchResultDto> => {
+    const res = await apiClient.post<ApiResponse<ApproveBatchResultDto>>(
+      `/api/ees/v1/personal-evaluations/approve-batch`, ids
+    );
+    return res.data.result;
+  },
+
   getDepartmentEvaluations: async (
     departmentId: string,
     periodId: string
@@ -237,7 +317,8 @@ export const evaluationApi = {
     departmentId: string
   ): Promise<UnitPrecheckSummaryDto> => {
     const res = await apiClient.get<ApiResponse<UnitPrecheckSummaryDto>>(
-      `/api/ees/v1/unit-evaluations/precheck-summary?periodId=${periodId}&departmentId=${departmentId}`
+      `/api/ees/v1/unit-evaluations/precheck-summary?periodId=${periodId}&departmentId=${departmentId}`,
+      { timeout: HEAVY_TIMEOUT }
     );
     return res.data.result;
   },
@@ -276,7 +357,8 @@ export const evaluationApi = {
     departmentId: string
   ): Promise<EmulationDossierResponseDto> => {
     const res = await apiClient.get<ApiResponse<EmulationDossierResponseDto>>(
-      `/api/ees/v1/emulation-dossiers?periodId=${periodId}&departmentId=${departmentId}`
+      `/api/ees/v1/emulation-dossiers?periodId=${periodId}&departmentId=${departmentId}`,
+      { timeout: HEAVY_TIMEOUT }
     );
     return res.data.result;
   },
@@ -311,6 +393,65 @@ export const evaluationApi = {
     );
     return res.data.result;
   },
+
+  /** Tải bản scan có chữ ký của hồ sơ đơn vị (PDF/JPG/PNG) — trả key lưu vào các trường scanned*Url (PHASE-10 WP3). */
+  uploadDossierScan: async (file: File, periodId: string, departmentId: string): Promise<{ objectKey: string; fileName: string }> => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("periodId", periodId);
+    form.append("departmentId", departmentId);
+    const res = await apiClient.post<ApiResponse<{ objectKey: string; fileName: string }>>(
+      "/api/ees/v1/emulation-dossiers/scans", form, { headers: { "Content-Type": "multipart/form-data" } });
+    return res.data.result;
+  },
+
+  /** Mở bản scan đã tải lên (cần đăng nhập nên tải qua blob). */
+  openDossierScan: async (key: string): Promise<void> => {
+    const res = await apiClient.get<Blob>("/api/ees/v1/emulation-dossiers/scans", { params: { key }, responseType: "blob" });
+    window.open(URL.createObjectURL(res.data), "_blank");
+  },
+
+  // PHASE-14: thư ký cuộc họp ký biên bản bằng chữ ký Profile
+  requestMinutesSignature: async (periodId: string, departmentId: string): Promise<EmulationDossierResponseDto> =>
+    (await apiClient.post<ApiResponse<EmulationDossierResponseDto>>(
+      `/api/ees/v1/emulation-dossiers/minutes/request?periodId=${periodId}&departmentId=${departmentId}`)).data.result,
+  getMinutes: async (dossierId: string): Promise<MinutesInfo> =>
+    (await apiClient.get<ApiResponse<MinutesInfo>>(`/api/ees/v1/emulation-dossiers/${dossierId}/minutes`)).data.result,
+  signMinutes: async (dossierId: string, signature?: string): Promise<MinutesInfo> =>
+    (await apiClient.post<ApiResponse<MinutesInfo>>(`/api/ees/v1/emulation-dossiers/${dossierId}/minutes/sign`, { signature })).data.result,
+  rejectMinutes: async (dossierId: string, reason: string): Promise<MinutesInfo> =>
+    (await apiClient.post<ApiResponse<MinutesInfo>>(`/api/ees/v1/emulation-dossiers/${dossierId}/minutes/reject`, { reason })).data.result,
+
+  // PHASE-14: nhận xét của lãnh đạo (Mẫu 01/02 III)
+  getLeaderComments: async (periodId: string, departmentId: string): Promise<LeaderComments> =>
+    (await apiClient.get<ApiResponse<LeaderComments>>(`/api/ees/v1/emulation-dossiers/leader-comments?periodId=${periodId}&departmentId=${departmentId}`)).data.result,
+  applyLeaderComment: async (body: { periodId: string; departmentId: string; evaluationIds: string[]; comment: string }): Promise<LeaderComments> =>
+    (await apiClient.put<ApiResponse<LeaderComments>>("/api/ees/v1/emulation-dossiers/leader-comments", body)).data.result,
+
+  // PHASE-15 ①: Nhà trường thẩm định từng khoa
+  getSchoolPeople: async (dossierId: string): Promise<SchoolPeople> =>
+    (await apiClient.get<ApiResponse<SchoolPeople>>(`/api/ees/v1/council/dossiers/${dossierId}/people`, { timeout: HEAVY_TIMEOUT })).data.result,
+  applySchoolReview: async (body: { dossierId: string; evaluationIds: string[]; comment?: string | null; rating?: string | null; ratingNote?: string }): Promise<SchoolPeople> =>
+    (await apiClient.put<ApiResponse<SchoolPeople>>("/api/ees/v1/council/school-review", body, { timeout: HEAVY_TIMEOUT })).data.result,
+  markSchoolReviewed: async (dossierId: string, evaluationId: string, reviewed: boolean): Promise<SchoolPeople> =>
+    (await apiClient.put<ApiResponse<SchoolPeople>>("/api/ees/v1/council/school-review/reviewed", { dossierId, evaluationId, reviewed }, { timeout: HEAVY_TIMEOUT })).data.result,
+
+  getSchoolCollective: async (dossierId: string): Promise<SchoolCollective> =>
+    (await apiClient.get<ApiResponse<SchoolCollective>>(`/api/ees/v1/council/dossiers/${dossierId}/collective`)).data.result,
+  saveSchoolCollective: async (body: { dossierId: string; schoolCriteriaJson: string; rating: string; ratingNote: string; title: string; titleNote: string }): Promise<SchoolCollective> =>
+    (await apiClient.put<ApiResponse<SchoolCollective>>("/api/ees/v1/council/dossiers/collective", body)).data.result,
+  getSchoolMissing: async (dossierId: string): Promise<string[]> =>
+    (await apiClient.get<ApiResponse<string[]>>(`/api/ees/v1/council/dossiers/${dossierId}/missing`, { timeout: HEAVY_TIMEOUT })).data.result ?? [],
+  concludeSchoolReview: async (dossierId: string, approve: boolean, reason: string) =>
+    (await apiClient.post<ApiResponse<{ status: string }>>("/api/ees/v1/council/dossiers/conclude", { dossierId, approve, reason }, { timeout: HEAVY_TIMEOUT })).data.result,
+
+  // PHASE-15 ③④
+  getFinalList: async (periodId: string): Promise<FinalList> =>
+    (await apiClient.get<ApiResponse<FinalList>>("/api/ees/v1/council/final-list", { params: { periodId }, timeout: HEAVY_TIMEOUT })).data.result,
+  getDecision: async (periodId: string): Promise<SchoolDecision | null> =>
+    (await apiClient.get<ApiResponse<SchoolDecision | null>>("/api/ees/v1/council/decision", { params: { periodId } })).data.result ?? null,
+  issueDecision: async (body: { periodId: string; decisionNumber: string; signerTitle?: string; summary?: string }): Promise<SchoolDecision> =>
+    (await apiClient.post<ApiResponse<SchoolDecision>>("/api/ees/v1/council/decision", body, { timeout: HEAVY_TIMEOUT })).data.result,
 
   returnEmulationDossier: async (
     id: string,
@@ -595,3 +736,123 @@ export const evaluationApi = {
     return res.data.result;
   },
 };
+
+/** Biên bản họp thi đua để thư ký cuộc họp xem và ký (PHASE-14). */
+export interface MinutesInfo {
+  dossierId: string;
+  periodName: string;
+  academicYear: string;
+  departmentName: string;
+  meetingDate: string;
+  meetingLocation: string;
+  meetingEndTime: string;
+  agreeCount: string;
+  attendeeCount: number | null;
+  absentCount: number | null;
+  unitTitleProposed: string | null;
+  ldttCount: number;
+  cstdcsCount: number;
+  chairmanName: string;
+  secretaryName: string;
+  requested: boolean;
+  signed: boolean;
+  signedAt: string | null;
+  rejectReason: string | null;
+  editable: boolean;
+}
+
+/** Nhận xét của lãnh đạo / ý kiến tập thể từng người (Mẫu 01/02 III). */
+export interface LeaderCommentRow {
+  evaluationId: string;
+  userId: string;
+  fullName: string;
+  personalId: string;
+  rating: string | null;
+  rerated: boolean;
+  cstdcs: boolean;
+  collectiveOpinion: string;
+  leaderComment: string | null;
+}
+export interface LeaderComments {
+  meetingFinished: boolean;
+  editable: boolean;
+  leaderName: string;
+  rows: LeaderCommentRow[];
+}
+
+/** PHASE-15: một cá nhân trong hồ sơ khoa khi Nhà trường thẩm định. */
+export interface SchoolPersonRow {
+  evaluationId: string;
+  userId: string;
+  fullName: string;
+  personalId: string;
+  formType: string;
+  unitRating: string | null;
+  ldtt: boolean;
+  /** A: khoa đề nghị (trong suất 15%); B: đạt > 50% ở khoa nhưng trượt suất. */
+  cstdcsGroup: "A" | "B" | null;
+  unitVoteRatio: number | null;
+  hasMau06: boolean;
+  ldttCheck: { eligible: boolean; reasons: string[] };
+  cstdcsCheck: { eligible: boolean; reasons: string[] };
+  schoolRating: string | null;
+  schoolComment: string | null;
+  schoolRatingNote: string | null;
+  schoolReviewed: boolean;
+}
+export interface SchoolPeople {
+  dossierId: string;
+  periodId: string;
+  departmentId: string;
+  status: string;
+  editable: boolean;
+  rows: SchoolPersonRow[];
+}
+
+/** PHASE-15 ①b: phiếu đơn vị (Mẫu 07) khi Nhà trường thẩm định. */
+export interface SchoolCollective {
+  editable: boolean;
+  unitCriteriaJson: string | null;
+  proposedRating: string | null;
+  ratingCap: string | null;
+  capReason: string | null;
+  schoolCriteriaJson: string | null;
+  schoolRating: string | null;
+  schoolRatingNote: string | null;
+  unitTitleProposed: string;
+  schoolTitle: string | null;
+  schoolTitleNote: string | null;
+  collectiveReportJson: string | null;
+}
+
+/** PHASE-15 ④: quyết định đã ký (chữ ký dùng điền QĐ, mục IV Mẫu 01/02, phần BGH Mẫu 07). */
+export interface SchoolDecision {
+  id: string;
+  periodId: string;
+  academicYear: string;
+  decisionNumber: string;
+  signDate: string;
+  signerName: string;
+  signerTitle: string;
+  signature: string;
+  summary?: string;
+  totalLdttCount: number;
+  totalCstdcsCount: number;
+  totalCollectiveCount: number;
+}
+export interface FinalPerson extends SchoolPersonRow {
+  departmentId: string;
+  departmentName: string;
+  finalRating: string | null;
+  isLdtt: boolean;
+  isCstdcs: boolean;
+}
+export interface FinalList {
+  pool: import("@/features/evaluation/meeting/schoolVoteApi").SchoolPool;
+  voteFinished: boolean;
+  meetingDate: string | null;
+  attendeeCount: number | null;
+  candidates: { evaluationId: string; fullName: string; departmentName: string; agree: number; ratio: number; passed: boolean | null }[];
+  people: FinalPerson[];
+  collectives: { departmentId: string; departmentName: string; rating: string | null; title: string | null; titleLabel: string | null }[];
+}

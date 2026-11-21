@@ -20,7 +20,7 @@ export const UNIT_REVIEW_MESSAGES = {
   // Party cell review
   reviewRequiredFields: "Vui lòng nhập đủ các mục nhận xét bắt buộc",
   signatureRequired: "Vui lòng ký xác nhận trước khi gửi nhận xét",
-  signatureSaved: "Lưu chữ ký thành công",
+  signatureSaved: "Đã áp chữ ký vào biểu mẫu",
   submitReviewSuccess: "Gửi nhận xét Chi bộ thành công",
   submitReviewFailed: "Không thể gửi nhận xét Chi bộ",
   seedPartyReviewsSuccess: "Điền nhận xét mẫu thành công",
@@ -32,6 +32,9 @@ export const UNIT_REVIEW_MESSAGES = {
   returnReasonRequired: "Vui lòng nhập lý do trả về",
   returnSuccess: "Trả về hồ sơ thành công",
   returnFailed: "Không thể trả về hồ sơ",
+  approveSuccess: "Đã duyệt hồ sơ — hồ sơ được đưa vào danh sách bình xét",
+  approveFailed: "Không thể duyệt hồ sơ",
+  approveBatchNone: "Chưa chọn hồ sơ nào để duyệt",
 
   // Unit voting (meeting ballot box)
   ballotBoxExpired: "Hòm phiếu đã hết hạn và tự động khóa",

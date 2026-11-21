@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Award, FileDown, PlayCircle, StopCircle, TimerReset, Users } from "lucide-react";
+import { AlertTriangle, ArrowRight, Award, ClipboardList, FileDown, Loader2, Lock, PlayCircle, QrCode, RotateCcw, StopCircle, TimerReset, UserCheck, Users } from "lucide-react";
+import { VotingQrDialog } from "@/components/evaluation/VotingQrDialog";
 import { toast } from "sonner";
 import { SectionHeader } from "@/components/common/SectionHeader";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -8,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -15,16 +17,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { exportMau0102, exportMau06, RATING_LABELS } from "@/features/evaluation/exportDossier";
 import { getErrorMessage } from "@/lib/utils";
 import type { AnnualEvaluationRating, PersonalEvaluationResponseDto, VoteSessionResponseDto } from "@/services/evaluation.types";
-import { meetingApi, mmss, ROUND_TITLES, useSecondsLeft, type RoundKind } from "./api";
+import { meetingApi, mmss, ROUND_TITLES, useSecondsLeft, type CstdcsPreviewItem, type RoundKind } from "./api";
 
 const DURATIONS = [5, 10, 15, 30, 60];
 const GOOD: AnnualEvaluationRating[] = ["HOAN_THANH_XUAT_SAC_NHIEM_VU", "HOAN_THANH_TOT_NHIEM_VU"];
+/** Cao → thấp; xếp loại lại chỉ được giữ hoặc hạ so với mức tự đánh giá (PHASE-12 H7). */
+const RATING_ORDER: AnnualEvaluationRating[] = ["HOAN_THANH_XUAT_SAC_NHIEM_VU", "HOAN_THANH_TOT_NHIEM_VU", "HOAN_THANH_NHIEM_VU", "KHONG_HOAN_THANH_NHIEM_VU"];
 const closed = (s?: VoteSessionResponseDto | null) => !!s && s.status !== "OPENED" && s.status !== "CREATED";
 const wantsCstdcs = (e: PersonalEvaluationResponseDto) => (e.registeredTitles ?? []).includes("TITLE_CSTDCS");
 
 /**
- * "Họp & bình xét cá nhân": everyone who declared is voted on (round 1: agree with the self rating, > 50% of ballots cast);
- * those not agreed are re-rated by the unit; CSTĐCS applicants rated tốt/xuất sắc go to round 2 (top agree votes, at most 15% of the unit's members).
+ * "Họp & bình xét cá nhân" (sau khi chốt danh sách): vòng 1 biểu quyết xếp loại — đạt khi > 50% **số người dự họp** đồng ý (PHASE-10 S2-D2);
+ * người không đạt được đơn vị xếp loại lại; người còn đủ điều kiện CSTĐCS sau họp (mức đơn vị chốt + điểm tháng thật) vào vòng 2
+ * (> 50%, xếp theo tỷ lệ, tối đa 15% số người đạt LĐTT — CV 882 tr.5; bằng tỷ lệ ở suất cuối thì bầu lại — PHASE-12).
+ * Họp trực tiếp bằng phiếu giấy: nhập tay kết quả (S2-D3). Số người dự họp ≥ 2/3 thành viên; ứng viên có mặt không tự bầu (mẫu số − 1).
  */
 export function IndividualReviewPanel({ periodId, departmentId, evaluations, readOnly, onChanged, onDone }: {
   periodId: string;
@@ -46,18 +52,32 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
   });
   const r1 = useQuery(round("UNIT_RATING"));
   const r2 = useQuery(round("UNIT_CSTDCS"));
+  const r3 = useQuery(round("UNIT_CSTDCS_TIE"));
+  const preview = useQuery({
+    queryKey: ["unit-meeting", periodId, departmentId, "cstdcs-preview"],
+    queryFn: () => meetingApi.cstdcsPreview(periodId, departmentId),
+    enabled: ready && closed(r1.data),
+  });
   const refresh = () => { void cache.invalidateQueries({ queryKey: ["unit-meeting", periodId, departmentId] }); onChanged(); };
 
-  const declared = evaluations.filter(e => e.status !== "DRAFT" && e.status !== "RETURNED");
+  // Danh sách bình xét = hồ sơ đã được trưởng đơn vị duyệt; hồ sơ chờ duyệt / bị trả về bị loại khi chốt danh sách
+  const declared = evaluations.filter(e => e.status === "UNIT_APPROVED" || e.status === "UNIT_REVIEWED" || e.status === "FINAL_APPROVED");
+  const notApproved = evaluations.filter(e => e.status === "SUBMITTED" || e.status === "PARTY_REVIEWED" || e.status === "RETURNED");
+  const reviewDeadline = evaluations.find(e => e.reviewDeadline)?.reviewDeadline;
+  const listFrozen = !reviewDeadline || new Date() >= new Date(reviewDeadline);
+  const deadlineText = reviewDeadline ? new Date(reviewDeadline).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }) : "";
   const vote1 = new Map((r1.data?.candidates ?? []).map(c => [c.evaluationId, c]));
   const vote2 = new Map((r2.data?.candidates ?? []).map(c => [c.evaluationId, c]));
   const needsRerate = (e: PersonalEvaluationResponseDto) => closed(r1.data) && vote1.get(e.id)?.isPassed === false;
   const pending = declared.filter(e => needsRerate(e) && !e.unitRating).length;
-  const cstdcsReady = declared.filter(e => wantsCstdcs(e) && (e.registeredTitles ?? []).includes("TITLE_LDTT_CN") && e.unitRating && GOOD.includes(e.unitRating)).length;
-  const elected = (r2.data?.candidates ?? []).filter(c => c.isPassed);
+  // Vòng 2: chỉ người còn đủ điều kiện CSTĐCS sau họp (backend xét lại bằng engine CV 882)
+  const previewItems: CstdcsPreviewItem[] = preview.data ?? [];
+  const cstdcsReady = previewItems.filter(p => p.eligible).length;
+  const elected = (r2.data?.candidates ?? []).filter(c => c.isPassed === true);
+  const tied = closed(r2.data) ? (r2.data?.candidates ?? []).filter(c => c.isPassed == null) : [];
 
   const ranks = new Map([...(r2.data?.candidates ?? [])]
-    .sort((a, b) => (b.agreeVotes ?? 0) - (a.agreeVotes ?? 0)).map((c, i) => [c.evaluationId, i + 1]));
+    .sort((a, b) => Number(b.voteRatio ?? 0) - Number(a.voteRatio ?? 0)).map((c, i) => [c.evaluationId, i + 1]));
 
   const download = async (fn: typeof exportMau0102, e: PersonalEvaluationResponseDto) => {
     try { await fn({ ...e, academicYear: e.academicYear }); } catch (err) { toast.error(getErrorMessage(err, "Không xuất được file Word.")); }
@@ -65,14 +85,65 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
 
   return (
     <div className="space-y-6">
+      {!listFrozen ? (
+        <div role="status" className="flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-[#21409A]">
+          <Lock className="mt-0.5 h-5 w-5 shrink-0" />
+          <div>
+            <strong className="block font-semibold">Danh sách bình xét chưa chốt</strong>
+            <p className="mt-0.5 text-xs text-slate-700">
+              Trưởng đơn vị còn duyệt / trả về hồ sơ đến {deadlineText}. Mở bỏ phiếu sau mốc này để danh sách không thay đổi trong lúc họp.
+            </p>
+          </div>
+        </div>
+      ) : notApproved.length > 0 && (
+        <div role="status" className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+          <div>
+            <strong className="block font-semibold">{notApproved.length} hồ sơ không có trong danh sách bình xét</strong>
+            <p className="mt-0.5 text-xs">
+              Chưa được duyệt hoặc bị trả về mà chưa nộp lại trước hạn: {notApproved.map(e => e.fullName).join(", ")}.
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="grid gap-4 lg:grid-cols-2">
-        <RoundCard kind="UNIT_RATING" session={r1.data} readOnly={readOnly} periodId={periodId} departmentId={departmentId}
-          blockedReason={declared.length === 0 ? "Chưa có ai nộp hồ sơ." : undefined} onChanged={refresh} confirm={confirm} />
-        <RoundCard kind="UNIT_CSTDCS" session={r2.data} readOnly={readOnly} periodId={periodId} departmentId={departmentId}
+        <RoundCard kind="UNIT_RATING" session={r1.data} query={r1} readOnly={readOnly} periodId={periodId} departmentId={departmentId} canCancel={!r2.data}
+          paperCandidates={declared.map(e => ({ evaluationId: e.id, fullName: e.fullName }))}
+          blockedReason={!listFrozen ? `Mở sau khi chốt danh sách (${deadlineText}).`
+            : declared.length === 0 ? "Chưa có hồ sơ nào được duyệt." : undefined} onChanged={refresh} confirm={confirm} />
+        <RoundCard kind="UNIT_CSTDCS" session={r2.data} query={r2} readOnly={readOnly} periodId={periodId} departmentId={departmentId}
+          paperCandidates={previewItems.filter(p => p.eligible).map(p => ({ evaluationId: p.evaluationId, fullName: p.fullName }))}
           blockedReason={!closed(r1.data) ? "Mở sau khi đóng vòng 1." : pending > 0 ? `Còn ${pending} người cần xếp loại lại.`
-            : cstdcsReady === 0 ? "Không có ai đăng ký CSTĐCS đạt xếp loại tốt trở lên." : undefined}
-          onChanged={refresh} confirm={confirm} />
+            : preview.isPending ? "Đang xét lại điều kiện CSTĐCS…"
+            : cstdcsReady === 0 ? "Không có ai đủ điều kiện CSTĐCS — không cần vòng 2, bấm \"Hoàn thành & tiếp tục\"." : undefined}
+          canCancel={!r3.data || r3.data.status !== "OPENED"} onChanged={refresh} confirm={confirm} />
+        {(tied.length > 0 || r3.data?.status === "OPENED") && (
+          <RoundCard kind="UNIT_CSTDCS_TIE" session={r3.data?.status === "OPENED" ? r3.data : null} query={r3} readOnly={readOnly} periodId={periodId}
+            departmentId={departmentId} paperCandidates={tied.map(c => ({ evaluationId: c.evaluationId!, fullName: c.nomineeName }))}
+            onChanged={refresh} confirm={confirm} />
+        )}
       </div>
+
+      {closed(r1.data) && !r2.data && previewItems.length > 0 && (
+        <Card className="border border-slate-200 bg-white shadow-xs">
+          <CardContent className="space-y-2 p-4">
+            <SectionHeader icon={UserCheck} title="Xét lại điều kiện CSTĐCS sau họp" />
+            <p className="text-xs text-slate-500">
+              Theo mức xếp loại đơn vị chốt và điểm tháng thật (tháng 7 đã ban hành thì thay cho "A tạm tính"). Chỉ người đạt mới vào vòng bầu.
+            </p>
+            <ul className="space-y-1 text-sm">
+              {previewItems.map(p => (
+                <li key={p.evaluationId} className="flex flex-wrap items-start gap-2">
+                  {p.eligible ? <Badge variant="success">Đủ điều kiện</Badge> : <Badge variant="destructive">Không đủ</Badge>}
+                  <span className="font-medium text-slate-900">{p.fullName}</span>
+                  {!p.eligible && <span className="text-xs text-slate-600">— {p.reasons.join("; ")}</span>}
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
 
       <Card className="border border-slate-200 bg-white shadow-xs">
         <CardContent className="space-y-3 p-4">
@@ -93,7 +164,7 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
               </TableHeader>
               <TableBody>
                 {declared.length === 0 ? (
-                  <TableRow><TableCell colSpan={8} className="py-8 text-center text-sm text-slate-500">Chưa có hồ sơ nào được nộp.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={8} className="py-8 text-center text-sm text-slate-500">Chưa có hồ sơ nào được trưởng đơn vị duyệt.</TableCell></TableRow>
                 ) : declared.map((e, i) => {
                   const v1 = vote1.get(e.id);
                   const v2 = vote2.get(e.id);
@@ -118,7 +189,7 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
                       <TableCell className="text-center">
                         {v1?.agreeVotes != null ? (
                           <div className="space-y-1">
-                            <div className="text-sm font-semibold tabular-nums">{v1.agreeVotes}/{r1.data?.totalParticipatedVoters ?? 0} · {v1.voteRatio}%</div>
+                            <div className="text-sm font-semibold tabular-nums">{v1.agreeVotes} phiếu · {v1.voteRatio}%</div>
                             {v1.isPassed ? <Badge variant="success">Đồng ý</Badge> : <Badge variant="destructive">Chưa đạt</Badge>}
                           </div>
                         ) : <span className="text-slate-300">—</span>}
@@ -140,8 +211,9 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
                       <TableCell className="text-center">
                         {v2?.agreeVotes != null ? (
                           <div className="space-y-1">
-                            <div className="text-sm font-semibold tabular-nums">{v2.agreeVotes} phiếu · hạng {ranks.get(e.id)}</div>
-                            {v2.isPassed && <Badge variant="success">CSTĐCS</Badge>}
+                            <div className="text-sm font-semibold tabular-nums">{v2.agreeVotes} phiếu · {v2.voteRatio}% · hạng {ranks.get(e.id)}</div>
+                            {v2.isPassed === true && <Badge variant="success">CSTĐCS</Badge>}
+                            {v2.isPassed == null && closed(r2.data) && <Badge className="border-amber-200 bg-amber-50 text-amber-700">Bằng tỷ lệ – bầu lại</Badge>}
                           </div>
                         ) : v2 ? <span className="text-xs text-slate-500">Đang bầu</span> : <span className="text-slate-300">—</span>}
                       </TableCell>
@@ -159,9 +231,10 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
           <CardContent className="space-y-2 p-4">
             <SectionHeader icon={Award} title={`Danh sách Chiến sĩ thi đua cơ sở (${elected.length})`} />
             {r2.data?.note && <p className="text-sm text-slate-600">{r2.data.note}</p>}
+            {tied.length > 0 && <p className="text-sm text-amber-800">Còn {tied.length} người bằng tỷ lệ ở suất cuối — bầu lại ở thẻ "Bầu lại" phía trên.</p>}
             {elected.length === 0 ? <p className="text-sm text-slate-600">Không có ai đạt.</p> : (
               <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-900">
-                {elected.map(c => <li key={c.id}><span className="font-medium">{c.nomineeName}</span> · {c.agreeVotes} phiếu đồng ý</li>)}
+                {elected.map(c => <li key={c.id}><span className="font-medium">{c.nomineeName}</span> · {c.agreeVotes} phiếu đồng ý · {c.voteRatio}%</li>)}
               </ol>
             )}
           </CardContent>
@@ -170,7 +243,7 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
 
       <div className="flex justify-end">
         <Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" onClick={onDone}
-          disabled={!closed(r1.data) || pending > 0 || (cstdcsReady > 0 && !closed(r2.data))}>
+          disabled={!closed(r1.data) || pending > 0 || (cstdcsReady > 0 && !closed(r2.data)) || tied.length > 0}>
           Hoàn thành & tiếp tục<ArrowRight className="h-4 w-4" />
         </Button>
       </div>
@@ -181,26 +254,45 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
   );
 }
 
-function RoundCard({ kind, session, readOnly, periodId, departmentId, blockedReason, onChanged, confirm }: {
+function RoundCard({ kind, session, query, readOnly, periodId, departmentId, paperCandidates, blockedReason, canCancel = true, onChanged, confirm }: {
   kind: RoundKind;
+  /** Trạng thái tải vòng: đang tải / lỗi thì KHÔNG hiện nút mở vòng (F5 giữa phiên từng hiện nhầm "chưa mở"). */
+  query: { isPending: boolean; isError: boolean; error: unknown; refetch: () => unknown };
+  /** Chỉ huỷ được vòng gần nhất (vòng 1 khi chưa có vòng 2). */
+  canCancel?: boolean;
   session?: VoteSessionResponseDto | null;
   readOnly?: boolean;
   periodId: string;
   departmentId: string;
+  /** Người được xét ở vòng này (để nhập kết quả phiếu giấy). */
+  paperCandidates: { evaluationId: string; fullName: string }[];
   blockedReason?: string;
   onChanged: () => void;
   confirm: ReturnType<typeof useConfirmDialog>[0];
 }) {
   const [duration, setDuration] = useState(15);
+  const [attendees, setAttendees] = useState("");
+  const [paperOpen, setPaperOpen] = useState(false);
+  const attendeeCount = Number(attendees);
+  // Giới hạn trên (số viên chức của đơn vị) do backend kiểm tra — người dự họp có thể nhiều hơn số người có hồ sơ
+  const attendeesValid = Number.isInteger(attendeeCount) && attendeeCount >= 1;
   const open = session?.status === "OPENED";
   const left = useSecondsLeft(open ? session?.expiresAt : undefined);
   const fail = (fallback: string) => (e: unknown) => toast.error(getErrorMessage(e, fallback));
-  const start = useMutation({ mutationFn: () => meetingApi.start(periodId, departmentId, kind, duration),
+  const start = useMutation({ mutationFn: () => meetingApi.start(periodId, departmentId, kind, duration, attendeeCount),
     onSuccess: () => { toast.success("Đã mở bỏ phiếu."); onChanged(); }, onError: fail("Không mở được bỏ phiếu.") });
   const extend = useMutation({ mutationFn: () => meetingApi.extend(session!.id, 5),
     onSuccess: () => { toast.success("Đã gia hạn 5 phút."); onChanged(); }, onError: fail("Không gia hạn được.") });
+  const updateAttendees = useMutation({ mutationFn: (n: number) => meetingApi.updateAttendees(session!.id, n),
+    onSuccess: () => { toast.success("Đã cập nhật số người dự họp."); onChanged(); }, onError: fail("Không cập nhật được số người dự họp.") });
   const close = useMutation({ mutationFn: () => meetingApi.close(session!.id),
     onSuccess: () => { toast.success("Đã đóng hòm phiếu."); onChanged(); }, onError: fail("Không đóng được.") });
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const cancel = useMutation({ mutationFn: () => meetingApi.cancel(session!.id, cancelReason.trim()),
+    onSuccess: () => { toast.success("Đã huỷ vòng — có thể mở lại."); setCancelOpen(false); setCancelReason(""); onChanged(); },
+    onError: fail("Không huỷ được vòng.") });
   // the server closes a timed-out round lazily; refetch once the countdown ends
   useEffect(() => {
     if (!open || left > 0) return;
@@ -218,36 +310,157 @@ function RoundCard({ kind, session, readOnly, periodId, departmentId, blockedRea
         </div>
         {session && (
           <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate-700">
-            <span>Đã bỏ phiếu: <strong className="tabular-nums">{session.totalParticipatedVoters}/{session.totalEligibleVoters}</strong></span>
+            {session.mode === "PAPER" ? (
+              <span>Phiếu giấy · Dự họp: <strong className="tabular-nums">{session.attendeeCount}</strong></span>
+            ) : (
+              <span>Đã bỏ phiếu: <strong className="tabular-nums">{session.totalParticipatedVoters}/{session.attendeeCount ?? session.totalEligibleVoters}</strong>
+                {session.attendeeCount != null && <span className="text-slate-500"> (dự họp)</span>}</span>
+            )}
             <span>Số người được xét: <strong className="tabular-nums">{session.candidates.length}</strong></span>
             {open && <span>Còn lại: <strong className="tabular-nums">{mmss(left)}</strong></span>}
           </div>
         )}
-        {!readOnly && !session && (blockedReason ? <p className="text-sm text-slate-500">{blockedReason}</p> : (
-          <div className="flex flex-wrap items-center gap-2">
-            <Select value={String(duration)} onValueChange={v => setDuration(Number(v))}>
-              <SelectTrigger className="w-28 bg-white" aria-label="Thời lượng"><SelectValue /></SelectTrigger>
-              <SelectContent>{DURATIONS.map(m => <SelectItem key={m} value={String(m)}>{m} phút</SelectItem>)}</SelectContent>
-            </Select>
-            <Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={start.isPending} onClick={() => start.mutate()}>
-              <PlayCircle className="h-4 w-4" />Mở bỏ phiếu
-            </Button>
+        {!session && query.isPending && <p role="status" className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Đang tải vòng bỏ phiếu…</p>}
+        {!session && query.isError && (
+          <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-red-700">
+            {getErrorMessage(query.error, "Không tải được vòng bỏ phiếu.")}
+            <Button size="sm" variant="outline" onClick={() => void query.refetch()}>Thử lại</Button>
+          </div>
+        )}
+        {!readOnly && !session && !query.isPending && !query.isError && (blockedReason ? <p className="text-sm text-slate-500">{blockedReason}</p> : (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="space-y-1">
+                <Label htmlFor={`attendees-${kind}`} className="text-xs">Số người dự họp <span className="text-red-600">*</span></Label>
+                <Input id={`attendees-${kind}`} type="number" min={1} className="h-9 w-28 bg-white" value={attendees}
+                  onChange={e => setAttendees(e.target.value)} placeholder="VD: 25" />
+              </div>
+              <Select value={String(duration)} onValueChange={v => setDuration(Number(v))}>
+                <SelectTrigger className="w-28 bg-white" aria-label="Thời lượng"><SelectValue /></SelectTrigger>
+                <SelectContent>{DURATIONS.map(m => <SelectItem key={m} value={String(m)}>{m} phút</SelectItem>)}</SelectContent>
+              </Select>
+              <Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={!attendeesValid} loading={start.isPending} onClick={() => start.mutate()}>
+                {!start.isPending && <PlayCircle className="h-4 w-4" />}Mở bỏ phiếu điện tử
+              </Button>
+              <Button variant="outline" disabled={!attendeesValid || paperCandidates.length === 0} onClick={() => setPaperOpen(true)}>
+                <ClipboardList className="h-4 w-4" />Nhập kết quả phiếu giấy
+              </Button>
+            </div>
+            <p className="text-xs text-slate-500">
+              Số người dự họp tối thiểu 2/3 thành viên đơn vị. Đạt khi phiếu đồng ý &gt; 50% số người dự họp (ứng viên có mặt không tự bầu: mẫu số trừ 1).
+              {kind !== "UNIT_RATING" && " Vòng 2 xếp theo tỷ lệ, tối đa đủ chỉ tiêu."}
+            </p>
           </div>
         ))}
         {!readOnly && open && (
           <div className="flex flex-wrap gap-2">
+            {session!.mode !== "PAPER" && (
+              <Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" onClick={() => setQrOpen(true)}>
+                <QrCode className="h-4 w-4" />Chiếu mã QR
+              </Button>
+            )}
             <Button variant="outline" disabled={extend.isPending} onClick={() => extend.mutate()}><TimerReset className="h-4 w-4" />Gia hạn 5 phút</Button>
+            <Button variant="outline" loading={updateAttendees.isPending}
+              onClick={() => {
+                const v = window.prompt("Số người dự họp", String(session!.attendeeCount ?? ""));
+                const n = Number(v);
+                if (v != null && Number.isInteger(n) && n >= 1) updateAttendees.mutate(n);
+              }}>
+              <Users className="h-4 w-4" />Sửa số người dự họp
+            </Button>
             <Button variant="outline" className="border-red-200 text-red-700 hover:bg-red-50" disabled={close.isPending}
               onClick={async () => {
-                if (await confirm({ title: "Đóng hòm phiếu?", description: `${session!.totalParticipatedVoters}/${session!.totalEligibleVoters} người đã bỏ phiếu. Sau khi đóng sẽ kiểm phiếu ngay.`, confirmText: "Đóng hòm phiếu" }))
+                const cast = session!.totalParticipatedVoters;
+                const att = session!.attendeeCount ?? session!.totalEligibleVoters;
+                if (await confirm({ title: "Đóng hòm phiếu?", description: cast < att
+                    ? `Mới có ${cast}/${att} phiếu. Người chưa bỏ phiếu không tính vào biểu quyết: kết quả tính trên ${cast} người đã bỏ phiếu (cần ít nhất 2/3 thành viên đơn vị).`
+                    : `${cast}/${att} người dự họp đã bỏ phiếu. Sau khi đóng sẽ kiểm phiếu ngay.`, confirmText: "Đóng hòm phiếu" }))
                   close.mutate();
               }}>
               <StopCircle className="h-4 w-4" />Đóng hòm phiếu
             </Button>
           </div>
         )}
+        {!readOnly && session && canCancel && (
+          <Button variant="ghost" size="sm" className="text-slate-500 hover:text-red-700" onClick={() => setCancelOpen(true)}>
+            <RotateCcw className="h-4 w-4" />Huỷ vòng để làm lại
+          </Button>
+        )}
+        {qrOpen && session && (
+          <VotingQrDialog open onOpenChange={setQrOpen} periodId={periodId} departmentId={departmentId}
+            periodName={ROUND_TITLES[kind]} attendeeCount={session.attendeeCount ?? undefined} />
+        )}
+        {cancelOpen && (
+          <Dialog open onOpenChange={o => !o && setCancelOpen(false)}>
+            <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
+              <DialogHeader><DialogTitle>Huỷ {ROUND_TITLES[kind]}?</DialogTitle></DialogHeader>
+              <p className="text-sm text-slate-600">
+                Kết quả của vòng này bị huỷ để làm lại{kind === "UNIT_RATING" ? " — các mức xếp loại đơn vị đã chốt (kể cả đã xếp loại lại) sẽ bị xoá" : ""}.
+              </p>
+              <Textarea rows={3} placeholder="Lý do huỷ (bắt buộc)" value={cancelReason} onChange={e => setCancelReason(e.target.value)} />
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setCancelOpen(false)}>Đóng</Button>
+                <Button variant="destructive" disabled={!cancelReason.trim()} loading={cancel.isPending} onClick={() => cancel.mutate()}>Huỷ vòng</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        )}
+        {paperOpen && (
+          <PaperDialog kind={kind} periodId={periodId} departmentId={departmentId} attendeeCount={attendeeCount} candidates={paperCandidates}
+            onClose={() => setPaperOpen(false)} onSaved={() => { setPaperOpen(false); onChanged(); }} />
+        )}
       </CardContent>
     </Card>
+  );
+}
+
+/** Họp trực tiếp bằng phiếu giấy (S2-D3): nhập số phiếu đồng ý của từng người; ứng viên có mặt không tự bầu (tối đa số dự họp − 1). */
+function PaperDialog({ kind, periodId, departmentId, attendeeCount, candidates, onClose, onSaved }: {
+  kind: RoundKind; periodId: string; departmentId: string; attendeeCount: number;
+  candidates: { evaluationId: string; fullName: string }[]; onClose: () => void; onSaved: () => void;
+}) {
+  const [votes, setVotes] = useState<Record<string, string>>({});
+  const [absent, setAbsent] = useState<Record<string, boolean>>({});
+  const max = (id: string) => (absent[id] ? attendeeCount : attendeeCount - 1);
+  const parsed = Object.fromEntries(candidates.map(c => [c.evaluationId, Number(votes[c.evaluationId])]));
+  const valid = candidates.every(c => votes[c.evaluationId] !== undefined && votes[c.evaluationId] !== ""
+    && Number.isInteger(parsed[c.evaluationId]) && parsed[c.evaluationId] >= 0 && parsed[c.evaluationId] <= max(c.evaluationId));
+  const save = useMutation({
+    mutationFn: () => meetingApi.recordPaper(periodId, departmentId, kind, attendeeCount, parsed,
+      candidates.filter(c => !absent[c.evaluationId]).map(c => c.evaluationId)),
+    onSuccess: () => { toast.success("Đã ghi kết quả phiếu giấy."); onSaved(); },
+    onError: (e) => toast.error(getErrorMessage(e, "Không ghi được kết quả.")),
+  });
+  return (
+    <Dialog open onOpenChange={o => !o && onClose()}>
+      <DialogContent className="sm:max-w-lg" aria-describedby={undefined}>
+        <DialogHeader><DialogTitle>Nhập kết quả phiếu giấy · {ROUND_TITLES[kind]}</DialogTitle></DialogHeader>
+        <p className="text-sm text-slate-600">
+          Số người dự họp: <strong>{attendeeCount}</strong>. Nhập số phiếu <strong>đồng ý</strong> của từng người. Ứng viên có mặt không tự bầu
+          (tối đa {attendeeCount - 1}); bỏ chọn "Có mặt" nếu ứng viên vắng.
+        </p>
+        <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
+          {candidates.map(c => (
+            <div key={c.evaluationId} className="flex items-center justify-between gap-3">
+              <Label htmlFor={`paper-${c.evaluationId}`} className="flex-1 text-sm font-normal">{c.fullName}</Label>
+              <label className="flex items-center gap-1 text-xs text-slate-600">
+                <input type="checkbox" className="h-4 w-4 accent-[#21409A]" checked={!absent[c.evaluationId]}
+                  onChange={e => setAbsent(a => ({ ...a, [c.evaluationId]: !e.target.checked }))} />
+                Có mặt
+              </label>
+              <Input id={`paper-${c.evaluationId}`} type="number" min={0} max={max(c.evaluationId)} className="h-9 w-24"
+                value={votes[c.evaluationId] ?? ""} onChange={e => setVotes(v => ({ ...v, [c.evaluationId]: e.target.value }))} />
+            </div>
+          ))}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Hủy</Button>
+          <Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={!valid} loading={save.isPending} onClick={() => save.mutate()}>
+            Ghi kết quả
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -269,7 +482,7 @@ function RerateDialog({ evaluation, onClose, onSaved }: { evaluation: PersonalEv
             <Label>Mức xếp loại</Label>
             <Select value={rating} onValueChange={v => setRating(v as AnnualEvaluationRating)}>
               <SelectTrigger className="bg-white"><SelectValue /></SelectTrigger>
-              <SelectContent>{Object.entries(RATING_LABELS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent>
+              <SelectContent>{RATING_ORDER.slice(RATING_ORDER.indexOf(evaluation.selfRating)).map(k => <SelectItem key={k} value={k}>{RATING_LABELS[k]}</SelectItem>)}</SelectContent>
             </Select>
           </div>
           <div className="space-y-1.5">

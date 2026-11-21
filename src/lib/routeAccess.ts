@@ -24,13 +24,19 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   "/admin/innovations": ROUND_ADMINS,
   "/university/councils": SCHOOL_COUNCIL_ADMINS,
   "/admin/evaluation-periods": EVALUATION_ADMINS,
-  "/admin/monthly-ratings": EVALUATION_ADMINS,
+  "/admin/evaluation-templates": EVALUATION_ADMINS,
+  // POST /monthly-ratings/import, GET /batches: Thư ký / QTV Khoa nạp cho đơn vị mình (chờ TC-HC ban hành)
+  "/admin/monthly-ratings": [...EVALUATION_ADMINS, "THU_KY", "QUAN_TRI_VIEN_KHOA"],
+  // /achievement-history: lãnh đạo duyệt lịch sử cán bộ; lãnh đạo / thư ký / QTV Khoa nhập lịch sử tập thể
+  // TC-HC xác thực mọi lịch sử cá nhân; lãnh đạo / thư ký đơn vị xem và nhập lịch sử tập thể
+  "/unit/history-review": [...UNIT_MANAGERS, "ADMIN_TCHC"],
   "/unit/proxy-evaluation": UNIT_MANAGERS,
   "/unit/voting-room": UNIT_MANAGERS,
   // lecturers reach it from the QR; the page itself only shows the ballot while the unit vote is open
-  "/evaluation/unit-voting": ["GIANG_VIEN", ...UNIT_MANAGERS],
+  "/evaluation/unit-voting": ["GIANG_VIEN", ...UNIT_MANAGERS, "TV_HOI_DONG_TRUONG", "CHU_TICH_HD_TRUONG"],
   "/party/evaluation-reviews": ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "BI_THU_CHI_BO", "CHI_UY_VIEN"],
-  "/unit/staff-evaluations": UNIT_MANAGERS,
+  // Duyệt hồ sơ: chỉ trưởng đơn vị (backend cũng chỉ cho trưởng đơn vị duyệt / trả về); thư ký dùng trang Nộp hộ
+  "/unit/staff-evaluations": ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "TRUONG_KHOA", "TRUONG_DON_VI"],
   "/unit/quality-evaluation": UNIT_MANAGERS,
   "/unit/emulation-proposal": UNIT_MANAGERS,
   "/council/appraisal-dashboard": SCHOOL_APPRAISERS,

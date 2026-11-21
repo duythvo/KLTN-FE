@@ -7,7 +7,7 @@ export const UNIT_PROPOSAL_MESSAGES = {
   loadDataFailed: "Không thể tải hồ sơ đánh giá đơn vị",
 
   // Tệp đính kèm
-  fileTooLarge: "Tệp vượt quá dung lượng tối đa 20MB",
+  fileTooLarge: "Tệp vượt quá dung lượng tối đa 10MB",
   attachFileSuccess: "Đính kèm tệp thành công",
 
   // Dữ liệu thử nghiệm
@@ -68,5 +68,5 @@ export const UNIT_PROPOSAL_MESSAGES = {
   submitExceptionSuccess: "Nộp hồ sơ kèm giải trình đặc cách thành công",
   submitSuccess: "Nộp hồ sơ đơn vị thành công",
   submitFailed: "Không thể nộp hồ sơ",
-  signatureSaved: "Ghi nhận chữ ký thành công",
+  signatureSaved: "Đã áp chữ ký vào biểu mẫu",
 } as const;

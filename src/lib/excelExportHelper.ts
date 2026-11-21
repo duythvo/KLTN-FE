@@ -33,6 +33,31 @@ export interface EmulationNominationRow {
   note?: string;
 }
 
+/** Khóa gộp một cá nhân: mã nhân sự, nếu thiếu thì họ tên. */
+const personKey = (personalId?: string, fullName?: string) => (personalId || "").trim() || `name:${(fullName || "").trim()}`;
+
+/**
+ * Mẫu 03 có cột LĐTT và CSTĐCS riêng nên mỗi cá nhân chỉ một dòng: người được đề xuất cả hai danh hiệu
+ * (hai bản ghi đề cử) được gộp và đánh dấu cả hai cột.
+ */
+export function mergeNominationRowsByPerson(rows: EmulationNominationRow[]): EmulationNominationRow[] {
+  const byPerson = new Map<string, EmulationNominationRow>();
+  for (const r of rows) {
+    const key = personKey(r.personalId, r.fullName);
+    const prev = byPerson.get(key);
+    if (!prev) {
+      byPerson.set(key, { ...r });
+      continue;
+    }
+    prev.isLdtt = prev.isLdtt || r.isLdtt;
+    prev.isCstdcs = prev.isCstdcs || r.isCstdcs;
+    // tỷ lệ phiếu ghi chú là phiếu bầu CSTĐCS
+    if (r.isCstdcs && r.votePercentage != null) prev.votePercentage = r.votePercentage;
+    if (r.note && r.note !== prev.note) prev.note = prev.note ? `${prev.note}; ${r.note}` : r.note;
+  }
+  return [...byPerson.values()].map((r, i) => ({ ...r, stt: i + 1 }));
+}
+
 /**
  * Xuất file Excel Mẫu số 04: BẢNG TỔNG HỢP ĐÁNH GIÁ, XẾP LOẠI CHẤT LƯỢNG VIÊN CHỨC VÀ NGƯỜI LAO ĐỘNG
  */
@@ -161,7 +186,7 @@ export function exportMau03TongHopKhenThuongExcel(
     ],
   ];
 
-  nominations.forEach((nom, idx) => {
+  mergeNominationRowsByPerson(nominations).forEach((nom, idx) => {
     data.push([
       idx + 1,
       nom.personalId || "",
@@ -282,16 +307,28 @@ export function generateMau03TongHopKhenThuongExcelBuffer(
     ["B", "DANH HIỆU THI ĐUA CÁ NHÂN"],
   ];
 
-  nominations.forEach((nom, index) => {
+  // Một dòng cho mỗi cá nhân (gộp các đề cử LĐTT + CSTĐCS của cùng người)
+  const people = new Map<string, { nom: EmulationNominationExportItem; isLdtt: boolean; isCstdcs: boolean }>();
+  nominations.forEach((nom) => {
     const isLdtt =
-      nom.awardTitle?.includes("LDTT") ||
-      nom.awardTitle?.includes("LĐTT") ||
+      !!nom.awardTitle?.includes("LDTT") ||
+      !!nom.awardTitle?.includes("LĐTT") ||
       nom.unitRating === "HOAN_THANH_TOT_NHIEM_VU" ||
       nom.unitRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU";
     const isCstdcs =
-      (nom.awardTitle?.includes("CSTD") || nom.awardTitle?.includes("CSTĐCS")) &&
+      (!!nom.awardTitle?.includes("CSTD") || !!nom.awardTitle?.includes("CSTĐCS")) &&
       (nom.votePercentage ?? 100) >= 70;
+    const key = personKey(nom.personalId, nom.userFullName || nom.fullName);
+    const prev = people.get(key);
+    if (prev) {
+      prev.isLdtt = prev.isLdtt || isLdtt;
+      prev.isCstdcs = prev.isCstdcs || isCstdcs;
+    } else {
+      people.set(key, { nom, isLdtt, isCstdcs });
+    }
+  });
 
+  [...people.values()].forEach(({ nom, isLdtt, isCstdcs }, index) => {
     data.push([
       index + 1,
       nom.personalId || "",

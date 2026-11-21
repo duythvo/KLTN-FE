@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Clock, Lock, Vote } from "lucide-react";
 import { toast } from "sonner";
@@ -16,13 +16,22 @@ import type { VoteChoice, VoteSessionResponseDto } from "@/services/evaluation.t
 /** Staff ballot for the unit meeting rounds that are open now (opened from "Họp & bình xét cá nhân"). */
 export default function UnitVotingPage() {
   const votes = useOpenVotes();
-  const unitVotes = (votes.data ?? []).filter(s => s.departmentId);
+  // họp đơn vị + vòng Hội đồng trường (PHASE-15); phiên Hội đồng sáng kiến cũ (không có kind) không hiện ở đây
+  const unitVotes = (votes.data ?? []).filter(s => s.departmentId || s.kind?.startsWith("SCHOOL"));
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-16">
       <PageHeader breadcrumbs={[{ label: "Đánh giá & Thi đua" }, { label: "Bỏ phiếu đơn vị" }]} title="Bỏ phiếu bình xét đơn vị" />
       {votes.isPending ? <p role="status" className="text-sm text-slate-500">Đang tải…</p>
-        : unitVotes.length === 0 ? (
+        : votes.isError && !votes.data ? (
+          // lỗi tải (mạng, phiên hết hạn…) — không hiện nhầm thành "Chưa mở bỏ phiếu"
+          <Card className="border border-red-200 bg-red-50">
+            <CardContent className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+              <p role="alert" className="text-sm text-red-700">{getErrorMessage(votes.error, "Không tải được phiếu bầu.")}</p>
+              <Button variant="outline" onClick={() => void votes.refetch()}>Thử lại</Button>
+            </CardContent>
+          </Card>
+        ) : unitVotes.length === 0 ? (
           <Card className="border border-dashed border-slate-300 bg-white">
             <CardContent className="flex flex-col items-center gap-2 px-6 py-12 text-center">
               <Lock className="h-8 w-8 text-slate-400" aria-hidden />
@@ -37,7 +46,14 @@ export default function UnitVotingPage() {
 
 function Ballot({ session }: { session: VoteSessionResponseDto }) {
   const cache = useQueryClient();
-  const [choices, setChoices] = useState<Record<string, VoteChoice>>({});
+  // Lựa chọn chưa gửi được giữ lại khi tải lại trang (theo từng vòng)
+  const draftKey = `unit-vote-draft:${session.id}`;
+  const [choices, setChoices] = useState<Record<string, VoteChoice>>(() => {
+    try { return JSON.parse(sessionStorage.getItem(draftKey) ?? "{}"); } catch { return {}; }
+  });
+  useEffect(() => {
+    try { sessionStorage.setItem(draftKey, JSON.stringify(choices)); } catch { /* storage bị chặn: chỉ mất bản nháp */ }
+  }, [draftKey, choices]);
   const left = useSecondsLeft(session.expiresAt);
   const ratingRound = session.kind === "UNIT_RATING";
   const candidates = session.candidates;
@@ -45,7 +61,10 @@ function Ballot({ session }: { session: VoteSessionResponseDto }) {
     mutationFn: () => evaluationApi.submitBallot(session.id, {
       votes: candidates.filter(c => !c.isRecused).map(c => ({ candidateId: c.id, voteChoice: choices[c.id] ?? "AGREE" })),
     }),
-    onSuccess: () => { void cache.invalidateQueries({ queryKey: ["open-votes"] }); scrollPageToTop(); toast.success("Đã ghi nhận phiếu của bạn."); },
+    onSuccess: () => {
+      try { sessionStorage.removeItem(draftKey); } catch { /* ignore */ }
+      void cache.invalidateQueries({ queryKey: ["open-votes"] }); scrollPageToTop(); toast.success("Đã ghi nhận phiếu của bạn.");
+    },
     onError: (e) => toast.error(getErrorMessage(e, "Không gửi được phiếu.")),
   });
   const title = session.kind ? ROUND_TITLES[session.kind] : session.title;

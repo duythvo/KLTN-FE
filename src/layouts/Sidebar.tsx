@@ -36,7 +36,6 @@ Layers,
 LayoutDashboard,
 Lightbulb,
 ListOrdered,
-Medal,
 PlusCircle,
 ShieldCheck,
 UserCheck,
@@ -415,6 +414,7 @@ export function Sidebar({
       pathname.startsWith("/party") ||
       pathname === "/admin/evaluation-periods" ||
       pathname === "/admin/monthly-ratings" ||
+      pathname.startsWith("/admin/evaluation-templates") ||
       pathname.startsWith("/council/appraisal-dashboard") ||
       pathname.startsWith("/council/decision-issuance") ||
       pathname.startsWith("/council/voting-room") ||
@@ -708,21 +708,15 @@ export function Sidebar({
           label: "Bổ sung lý lịch (09/10)",
           to: "/evaluation/cv-supplement",
           icon: UserCheck,
-          show: isStaffUser || isSuperUser,
+          // Phiếu bổ sung lý lịch chưa dùng trong phạm vi hiện tại — ẩn khỏi menu, route giữ nguyên.
+          show: false,
           isMatch: (p: string) => p === "/evaluation/cv-supplement",
-        },
-        {
-          label: "Điều kiện thi đua của tôi",
-          to: "/evaluation/my-eligibility",
-          icon: Award,
-          show: isStaffUser || isSuperUser,
-          isMatch: (p: string) => p === "/evaluation/my-eligibility",
         },
         {
           label: "Bỏ phiếu bình xét tại Đơn vị",
           to: "/evaluation/unit-voting",
           icon: Vote,
-          show: isStaffUser || isSuperUser,
+          show: isStaffUser || isSuperUser || isSchoolCouncilChair || (user?.roles?.some((r) => r.name === "TV_HOI_DONG_TRUONG") ?? false),
           isMatch: (p: string) => p === "/evaluation/unit-voting",
         },
       ].filter((i) => i.show),
@@ -758,6 +752,18 @@ export function Sidebar({
               to: "/unit/proxy-evaluation",
               icon: UserCheck,
               isMatch: (p: string) => p === "/unit/proxy-evaluation",
+            },
+            {
+              label: "Nạp điểm tháng của đơn vị",
+              to: "/admin/monthly-ratings",
+              icon: FileSpreadsheet,
+              isMatch: (p: string) => p === "/admin/monthly-ratings",
+            },
+            {
+              label: "Lịch sử thi đua đơn vị",
+              to: "/unit/history-review",
+              icon: HistoryIcon,
+              isMatch: (p: string) => p === "/unit/history-review",
             },
             ...(isPartyCellReviewer ? [{
               label: "Nhận xét Chi bộ Đảng",
@@ -795,12 +801,7 @@ export function Sidebar({
               icon: Award,
               isMatch: (p: string) => p === "/council/decision-issuance",
             },
-            {
-              label: "Danh hiệu Cấp cao & Thâm niên",
-              to: "/council/advanced-awards",
-              icon: Medal,
-              isMatch: (p: string) => p === "/council/advanced-awards",
-            },
+            // "Danh hiệu Cấp cao & Thâm niên" (/council/advanced-awards) ngoài phạm vi hiện tại (chỉ LĐTT, CSTĐCS, tập thể) — ẩn khỏi menu.
             ...(isUniversityAdminUser || isSystemAdminUser ? [
               {
                 label: "Quản lý đợt thi đua",
@@ -813,6 +814,12 @@ export function Sidebar({
                 to: "/admin/monthly-ratings",
                 icon: FileSpreadsheet,
                 isMatch: (p: string) => p === "/admin/monthly-ratings",
+              },
+              {
+                label: "Cấu hình mẫu biểu",
+                to: "/admin/evaluation-templates",
+                icon: FileSpreadsheet,
+                isMatch: (p: string) => p.startsWith("/admin/evaluation-templates"),
               },
             ] : []),
           ],

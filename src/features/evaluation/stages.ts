@@ -4,8 +4,8 @@ import type { PeriodResponseDto } from "@/services/evaluation.types";
 /** The five stages of an evaluation period, in order. */
 export const EVALUATION_STAGES = [
   { key: "STAGE_1_INDIVIDUAL", title: "Cá nhân kê khai" },
-  { key: "STAGE_2_PARTY_REVIEW", title: "Chi bộ nhận xét" },
-  { key: "STAGE_3_UNIT_MEETING", title: "Đơn vị bình xét" },
+  { key: "STAGE_2_PARTY_REVIEW", title: "Chi bộ nhận xét & đơn vị duyệt hồ sơ" },
+  { key: "STAGE_3_UNIT_MEETING", title: "Đơn vị họp bình xét" },
   { key: "STAGE_4_COUNCIL_APPRAISAL", title: "Hội đồng trường thẩm định" },
   { key: "STAGE_5_DECISION_ARCHIVE", title: "Quyết định & lưu trữ" },
 ] as const;
@@ -32,8 +32,8 @@ export function evaluationStageItems(period?: PeriodResponseDto | null): PhaseIt
   const current = evaluationStageIndex(period);
   const windows = period ? [
     `${day(period.startDate)} – ${day(period.personalDeadline)}`,
-    `${day(period.personalDeadline)} – ${day(period.unitDeadline)}`,
-    `${day(period.personalDeadline)} – ${day(period.unitDeadline)}`,
+    `${day(period.personalDeadline)} – ${day(period.reviewDeadline ?? period.unitDeadline)}`,
+    `${day(period.reviewDeadline ?? period.personalDeadline)} – ${day(period.unitDeadline)}`,
     `${day(period.unitDeadline)} – ${day(period.endDate)}`,
     `Hạn ${day(period.endDate)}`,
   ] : [];

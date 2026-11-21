@@ -15,7 +15,8 @@ import { onBeforeSignOut } from "@/lib/sessionGuard";
 import { CreateTemplateDialog } from "@/features/templateEditorV3/CreateTemplateDialog";
 import { innovationRoundApi } from "@/features/innovationRounds/api";
 import type { FieldSchema, MarkerTemplateSaveRequest } from "@/services/formTemplate.types";
-import { AUDIENCES, rememberSavedTemplate, V3_BASE, v3Routes, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
+import { AUDIENCES, EES_BASE, EES_TYPE_PREFIX, eesRoutes, rememberSavedTemplate, V3_BASE, v3Routes, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
+import { formTemplateApi as eesFormApi } from "@/features/evaluation/formTemplates";
 import { TemplateTypeSelect } from "@/features/templateEditorV3/TemplateTypeSelect";
 import { TEMPLATE_MESSAGES } from "@/constants/messages";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
@@ -34,7 +35,10 @@ export default function TemplateDocxEditorPage() {
   const cache = useQueryClient();
   const state = (location.state ?? {}) as V3UploadState;
   const inWorkspace = location.pathname.startsWith(V3_BASE);
-  const listPath = inWorkspace ? v3Routes.list : "/innovation-rounds?tab=templates";
+  // Cùng trình soạn, mở từ "Cấu hình mẫu biểu" đánh giá viên chức (PHASE-13)
+  const ees = location.pathname.startsWith(EES_BASE);
+  const listPath = ees ? eesRoutes.list : inWorkspace ? v3Routes.list : "/innovation-rounds?tab=templates";
+  const eesForms = useQuery({ queryKey: ["form-templates"], queryFn: eesFormApi.list, enabled: ees });
 
   const [original, setOriginal] = useState<File | null>(state.file ?? null);
   const [working, setWorking] = useState<File | null>(state.file ?? null);
@@ -247,10 +251,18 @@ export default function TemplateDocxEditorPage() {
             value={name}
             onChange={(e) => { setName(e.target.value); setDirty(true); }}
           />
+          {ees ? (
+            <select aria-label="Biểu mẫu đánh giá viên chức" className="rounded border border-slate-300 p-2 text-sm" value={templateType}
+              onChange={(e) => { setTemplateType(e.target.value); setDirty(true); }}>
+              {!templateType.startsWith(EES_TYPE_PREFIX) && <option value={templateType}>— Chọn biểu mẫu —</option>}
+              {(eesForms.data ?? []).map((f) => <option key={f.code} value={EES_TYPE_PREFIX + f.code}>{f.name}</option>)}
+            </select>
+          ) : <>
           <TemplateTypeSelect value={templateType} onChange={value => { setTemplateType(value); setDirty(true); }} />
           <select aria-label="Đối tượng" className="rounded border border-slate-300 p-2 text-sm" value={audience} onChange={(e) => { setAudience(e.target.value); setDirty(true); }}>
             {AUDIENCES.map((a) => <option key={a}>{a}</option>)}
           </select>
+          </>}
           {dirty && <span className="rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs text-amber-800">Chưa lưu</span>}
           {dirty && draftSavedAt && (
             <span className="text-xs text-slate-500" data-draft-saved title="Bản nháp được giữ trong trình duyệt này đến khi lưu mẫu">
@@ -259,7 +271,7 @@ export default function TemplateDocxEditorPage() {
           )}
           <div className="ml-auto flex gap-2">
             {id && <DeleteMarkerTemplate id={id} name={name} disabled={saving} onDeleted={() => navigate(listPath)} />}
-            {id && <Button size="sm" variant="outline" onClick={() => navigate(inWorkspace ? v3Routes.fill(id) : `/templates/${id}/test-form`)}>Điền thử</Button>}
+            {id && <Button size="sm" variant="outline" onClick={() => navigate(ees ? eesRoutes.fill(id) : inWorkspace ? v3Routes.fill(id) : `/templates/${id}/test-form`)}>Điền thử</Button>}
             <Button size="sm" variant="outline" onClick={() => navigate(listPath)}><X className="size-4 text-rose-600" />Đóng</Button>
           </div>
         </div>
@@ -287,6 +299,7 @@ export default function TemplateDocxEditorPage() {
         <CreateTemplateDialog
           initial={{ name: state.name, innovationRoundId: round, templateType: state.templateType, targetAudience: state.targetAudience }}
           rounds={rounds.data ?? []}
+          eesForms={ees ? (eesForms.data ?? []).map((f) => ({ code: f.code, name: f.name })) : undefined}
           onClose={() => navigate(listPath)}
           onStart={(start) => {
             pickFile(start.file);
@@ -309,6 +322,7 @@ export default function TemplateDocxEditorPage() {
           onSave={save}
           onDirty={() => { setDirty(true); scheduleDraft(); }}
           snapshotRef={snapshot}
+          catalog={ees ? (eesForms.data ?? []).find((f) => EES_TYPE_PREFIX + f.code === templateType)?.variables ?? [] : undefined}
         />
       )}
 

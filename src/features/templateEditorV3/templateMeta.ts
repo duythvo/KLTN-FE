@@ -26,6 +26,16 @@ export const v3Routes = {
   fill: (id: string) => `${V3_BASE}/${id}/fill`,
 };
 
+/** Cùng trình soạn V3, dùng cho biểu mẫu đánh giá viên chức (PHASE-13): loại mẫu "EES:<mã biểu mẫu>", phạm vi Thư viện. */
+export const EES_BASE = "/admin/evaluation-templates";
+export const EES_TYPE_PREFIX = "EES:";
+export const eesRoutes = {
+  list: EES_BASE,
+  create: `${EES_BASE}/new`,
+  edit: (id: string) => `${EES_BASE}/${id}`,
+  fill: (id: string) => `${EES_BASE}/${id}/fill`,
+};
+
 /** State handed from the "Tạo biểu mẫu mới" dialog to the editor page. */
 export interface V3UploadState {
   file?: File;

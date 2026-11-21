@@ -38,6 +38,12 @@ export interface TemplateDocxEditorProps {
   onDirty?: () => void;
   /** set by the editor: reads the current document and variables (for the draft kept in the browser) */
   snapshotRef?: React.RefObject<EditorSnapshot | null>;
+  /**
+   * Đánh giá viên chức: danh mục biến của biểu mẫu. Có danh mục thì "Tạo biến" dùng đúng mã trong danh mục
+   * (bôi chọn "{tenBien}" → tự khớp; chữ khác → chọn từ danh sách), một biến dùng được nhiều chỗ, biến …Signature là ô chữ ký;
+   * không tự đoán nguồn dữ liệu sáng kiến / biến ngày. Không truyền = hành vi cũ (sáng kiến).
+   */
+  catalog?: string[];
 }
 
 /** The document being edited and its variables; null while no Word file is shown yet. */
@@ -104,7 +110,7 @@ function describeError(e: unknown): string {
 }
 const PX_PER_PT = 96 / 72;
 
-export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSave, onDirty, snapshotRef }: TemplateDocxEditorProps) {
+export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSave, onDirty, snapshotRef, catalog }: TemplateDocxEditorProps) {
   const [docFile, setDocFile] = useState<File | null>(file);
   const [docKey, setDocKey] = useState(0);
   /** the Word file shown in the editor (null: still the empty start-up document) */
@@ -116,6 +122,8 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
   const [placed, setPlaced] = useState<PlacedVariable[]>([]);
   const [images, setImages] = useState<PlacedImage[]>([]);
   const [fields, setFields] = useState<FieldSchema[]>(initialFields ?? []);
+  /** Đánh giá viên chức: vùng chọn đang chờ chọn biến từ danh mục. */
+  const [pick, setPick] = useState<{ selection?: unknown; text: string } | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [sweepMode, setSweepMode] = useState<SweepMode>("variable");
   /** option group the next swept ☐ goes into ("" = start a new group) */
@@ -348,7 +356,38 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
   }, undefined, { refresh: false });
 
   /** Sweep = variable created at once (text by default, data source guessed from the label), configured on the right. */
+  /** Đánh giá viên chức: biến theo đúng mã danh mục; cùng mã đặt nhiều chỗ được; …Signature / signatureImage là ô chữ ký (ảnh). */
+  const createCatalogVariable = (name: string, selection?: unknown) => {
+    const signature = /signature/i.test(name);
+    return run("Đang tạo biến…", async () => {
+      await adapter.current!.insertVariable({ key: name, label: name, mode: "replace", controlType: "text", selection });
+      const v = (await adapter.current!.listVariables()).filter((p) => p.key === name && p.kind === "scalar" && !p.floating).at(-1);
+      if (!v) throw new Error("Không tìm thấy biến vừa đặt.");
+      if (signature) await pictureAtVariable(v.id, [v.id], name, "signature"); // V3 lưu ô chữ ký dạng khung ảnh
+      else await caretAfterVariable(v.id); // bỏ chọn biến vừa thay: lượt "Shift + quét" kế tiếp không nối từ biến này
+      const existing = fieldAt(fields, name);
+      if (!existing) await upsertField(signature
+        ? { name, label: name, type: "signature", required: false, confidence: 1, signature: { widthPt: 150 } }
+        : { name, label: name, type: "text", required: false, confidence: 1 });
+      // không mở bảng "Chỉnh sửa biến": biến danh mục không cần cấu hình, và bảng đó lấy focus khỏi văn bản
+      // (cú bấm kế tiếp chỉ lấy lại focus → "Shift + quét" nối từ biến vừa tạo)
+      toast.success(existing ? `Đã đặt thêm biến [${name}]` : `Đã tạo biến [${name}]`, {
+        description: signature ? "Ô chữ ký: hệ thống chèn ảnh chữ ký trong Profile khi xuất" : "Hệ thống điền giá trị khi xuất",
+      });
+    }, undefined, { refresh: false });
+  };
+
   const createFromSelection = async (text: string, selection?: unknown) => {
+    if (catalog) {
+      // vùng chọn còn nằm trên chữ "[mã]" của biến vừa tạo (kiểu thay thế) — không phải lượt quét mới
+      if (/^\[[A-Za-z0-9_.]+\]$/.test(text.trim())) return;
+      // "{tenBien}" / "{%tenBien}" của "File có biến" → khớp thẳng; chữ khác → hỏi chọn biến
+      const token = text.trim().replace(/^\{[%#/]?|\}$/g, "").toLowerCase();
+      const hit = catalog.find((v) => v.toLowerCase() === token);
+      if (hit) return createCatalogVariable(hit, selection);
+      setPick({ selection, text: text.trim() });
+      return;
+    }
     // a sweep anywhere on a date / school-year line takes the whole line
     const paragraph = await adapter.current?.paragraphOf(selection).catch(() => null);
     const match = paragraph ? patternAt(paragraph.text, paragraph.from, paragraph.to) : null;
@@ -766,20 +805,42 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
     onDrop: handleDrop,
   });
 
+  /** Painted box of a variable (a variable just inserted is painted a moment later). */
+  const paintedBox = async (id: string) => {
+    for (let i = 0; i < 20; i++) {
+      const badge = document.querySelector(`.superdoc-structured-content-inline[data-sdt-id="${CSS.escape(id)}"]`);
+      if (badge) return badge.getBoundingClientRect();
+      await new Promise((r) => window.setTimeout(r, 50));
+    }
+    return null;
+  };
+
+  /** Caret right after a painted variable (best effort: the selection is only cleared). */
+  const caretAfterVariable = async (id: string) => {
+    const box = await paintedBox(id);
+    const point = box ? textPointAt(box.right + 1, box.top + box.height / 2) : null;
+    if (point) await adapter.current!.setCaret(point).catch(() => undefined);
+  };
+
+  /** Signature/image frame where the text variable `atId` is painted; the text variables `removeIds` are deleted. */
+  const pictureAtVariable = async (atId: string, removeIds: string[], key: string, type: "signature" | "image") => {
+    const box = await paintedBox(atId);
+    const point = box ? textPointAt(box.left + 1, box.top + box.height / 2) : null;
+    if (!point) throw new Error("Không xác định được vị trí của biến trên trang.");
+    for (const id of removeIds) await adapter.current!.deleteVariable(id);
+    await adapter.current!.setCaret(point);
+    const widthPt = type === "signature" ? 150 : 120, heightPt = type === "signature" ? 60 : 120;
+    const label = type === "signature" ? "Chữ ký" : "Hình ảnh";
+    await adapter.current!.insertPictureVariable({ key, label: `${label} [${key}]`, widthPt, heightPt, floating: true, wrap: "Square" });
+    return widthPt;
+  };
+
   /** Text variable → signature/image frame at the same place (floating, dragged on the page). */
   const convertToPicture = (f: FieldSchema, type: "signature" | "image") => run("Đang tạo khung…", async () => {
     const mine = placed.filter((p) => placedPath(p) === f.name && p.kind === "scalar");
     if (!mine.length) throw new Error("Biến chưa được đặt trong văn bản.");
     if (mine.some((p) => p.floating)) throw new Error("Chuyển biến về \"Cùng dòng với chữ\" trước khi đổi sang chữ ký/ảnh.");
-    const badge = document.querySelector(`.superdoc-structured-content-inline[data-sdt-id="${CSS.escape(mine[0].id)}"]`);
-    const box = badge?.getBoundingClientRect();
-    const point = box ? textPointAt(box.left + 1, box.top + box.height / 2) : null;
-    if (!point) throw new Error("Không xác định được vị trí của biến trên trang.");
-    for (const p of mine) await adapter.current!.deleteVariable(p.id);
-    await adapter.current!.setCaret(point);
-    const widthPt = type === "signature" ? 150 : 120, heightPt = type === "signature" ? 60 : 120;
-    const label = type === "signature" ? "Chữ ký" : "Hình ảnh";
-    await adapter.current!.insertPictureVariable({ key: f.name, label: `${label} [${f.name}]`, widthPt, heightPt, floating: true, wrap: "Square" });
+    const widthPt = await pictureAtVariable(mine[0].id, mine.map((p) => p.id), f.name, type);
     updateField(f.name, { type, smartType: undefined, userFieldKey: undefined, pattern: undefined, format: undefined, signature: { widthPt } });
     setSelected(f.name);
   }, `Đã đổi thành khung ${type === "signature" ? "chữ ký" : "ảnh"}: kéo khung trên trang để đặt vị trí`);
@@ -986,6 +1047,30 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
 
         <FieldList fields={fields} placed={placed} selected={selected} onSelect={(n) => selectField(n)} onDelete={deleteField} />
       </PanelFrame>
+      {pick && catalog && (
+        <div role="dialog" aria-modal="true" aria-label="Chọn biến" className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
+          onKeyDown={(e) => { if (e.key === "Escape") setPick(null); }}>
+          <div className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-4 shadow-xl">
+            <h2 className="text-base font-semibold text-slate-900">Chọn biến cho “{pick.text.slice(0, 60)}”</h2>
+            <p className="mt-1 text-xs text-slate-500">Biến của biểu mẫu này — hệ thống điền đúng dữ liệu khi xuất. Biến đã dùng vẫn chọn lại được (đặt thêm chỗ).</p>
+            <ul className="mt-3 grid grid-cols-1 gap-1 sm:grid-cols-2">
+              {catalog.map((v) => {
+                const used = names.has(v);
+                return (
+                  <li key={v}>
+                    <button type="button" autoFocus={v === catalog[0]}
+                      className={`w-full rounded border px-2 py-1.5 text-left font-mono text-xs hover:border-[#21409A] hover:bg-blue-50 ${used ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-slate-200 text-slate-800"}`}
+                      onClick={() => { const p = pick; setPick(null); void createCatalogVariable(v, p.selection); }}>
+                      {v}{/signature/i.test(v) ? " ✍" : ""}{used ? " ✓" : ""}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="mt-3 flex justify-end"><Button size="sm" variant="outline" onClick={() => setPick(null)}>Huỷ</Button></div>
+          </div>
+        </div>
+      )}
     </div></SourceRoundContext.Provider>
   );
 }

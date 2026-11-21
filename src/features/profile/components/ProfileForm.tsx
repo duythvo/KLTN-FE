@@ -121,6 +121,7 @@ export function ProfileForm() {
       </div>
 
       <SignatureCaptureModal
+        mode="profile"
         open={openSigModal}
         onOpenChange={setOpenSigModal}
         initialSignatureUrl={signatureUrl || undefined}

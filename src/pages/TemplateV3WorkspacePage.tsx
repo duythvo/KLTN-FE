@@ -5,7 +5,7 @@ import { Dialog,DialogContent,DialogDescription,DialogFooter,DialogHeader,Dialog
 import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow } from "@/components/ui/table";
 import { formTemplateApi } from "@/features/formTemplates/api";
 import { innovationRoundApi } from "@/features/innovationRounds/api";
-import { errorMessage,forgetSavedTemplate,peekSavedTemplate,recreateState,templateTypeLabel,v3Routes,type V3UploadState } from "@/features/templateEditorV3/templateMeta";
+import { EES_TYPE_PREFIX,errorMessage,forgetSavedTemplate,peekSavedTemplate,recreateState,templateTypeLabel,v3Routes,type V3UploadState } from "@/features/templateEditorV3/templateMeta";
 import type { FormTemplateListResponse } from "@/services/formTemplate.types";
 import { useMutation,useQuery,useQueryClient } from "@tanstack/react-query";
 import {
@@ -61,7 +61,8 @@ export default function TemplateV3WorkspacePage() {
 
   const all = useMemo(() => templates.data ?? [], [templates.data]);
   const q = query.trim().toLowerCase();
-  const shown = all.filter((t) => t.engineVersion === "v3")
+  // mẫu của đánh giá viên chức (loại "EES:…") quản lý ở trang "Cấu hình mẫu biểu" bên đó
+  const shown = all.filter((t) => t.engineVersion === "v3" && !(t.templateType ?? "").startsWith(EES_TYPE_PREFIX))
     .filter((t) => scope === "all" || (scope === "library" ? !t.innovationRoundId : t.innovationRoundId === scope))
     .filter((t) => !q || t.name.toLowerCase().includes(q) || (t.originalFileName ?? "").toLowerCase().includes(q));
 

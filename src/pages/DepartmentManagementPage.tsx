@@ -174,6 +174,22 @@ export default function DepartmentManagementPage() {
         ),
       },
       {
+        header: "Trưởng đơn vị",
+        cell: (dept) =>
+          dept.headFullName ? (
+            <span className="text-xs text-slate-800">{dept.headFullName}</span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setViewingUsersDept(dept)}
+              className="text-xs text-amber-700 underline-offset-2 hover:underline"
+              title="Mở danh sách nhân sự để gán trưởng đơn vị"
+            >
+              Chưa gán
+            </button>
+          ),
+      },
+      {
         header: (
           <span className="flex items-center justify-center gap-1">
             <Users className="h-3.5 w-3.5 text-slate-400" />
@@ -303,6 +319,7 @@ export default function DepartmentManagementPage() {
         department={viewingUsersDept}
         isOpen={!!viewingUsersDept}
         onClose={() => setViewingUsersDept(null)}
+        onHeadChanged={() => void refetch()}
       />
 
       {/* ── Dialog Thêm / Sửa Đơn vị ── */}

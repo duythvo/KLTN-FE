@@ -64,15 +64,8 @@ export const VotingQrDialog: React.FC<VotingQrDialogProps> = ({
       errorCorrectionLevel: "H",
     })
       .then((url) => setQrDataUrl(url))
-      .catch((err) => {
-        console.error("Lỗi tạo mã QR:", err);
-        // Fallback sang API QR nếu thư viện gặp lỗi
-        setQrDataUrl(
-          `https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(
-            votingUrl
-          )}`
-        );
-      });
+      // Không gửi link phiên họp ra dịch vụ bên ngoài; lỗi thì vẫn còn link để sao chép
+      .catch((err) => console.error("Lỗi tạo mã QR:", err));
   }, [open, votingUrl, isProjectorMode]);
 
   const handleCopyLink = () => {

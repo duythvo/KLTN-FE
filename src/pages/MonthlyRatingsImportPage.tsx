@@ -1,20 +1,55 @@
 import { useState, useEffect } from "react";
-import { UploadCloud, FileSpreadsheet, CheckCircle, AlertTriangle, AlertCircle, RefreshCw } from "lucide-react";
+import { UploadCloud, FileSpreadsheet, CheckCircle, AlertTriangle, AlertCircle, RefreshCw, Eye, Send, Undo2, Info } from "lucide-react";
 import { evaluationApi } from "@/features/evaluation/api";
-import type { PeriodResponseDto, MonthlyRatingImportResultDto, MonthlyRatingResponseDto } from "@/services/evaluation.types";
+import type {
+  MonthlyRatingImportResultDto, MonthlyRatingResponseDto, MonthlyRatingBatchDto, MonthlyRatingBatchStatus,
+} from "@/services/evaluation.types";
+import { useAuth } from "@/context/AuthContext";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/utils";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
+import { useActivePeriod } from "@/features/evaluation/useActivePeriod";
+
+/** Mã lỗi 3018: danh sách bình xét đã chốt — TC-HC phải xác nhận rõ ràng mới thay đổi điểm tháng. */
+const RATINGS_AFTER_LIST_FROZEN = 3018;
+const isAfterFreezeConflict = (err: unknown) =>
+  (err as { response?: { data?: { code?: number } } })?.response?.data?.code === RATINGS_AFTER_LIST_FROZEN;
+const errorText = (err: unknown) =>
+  (err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? "";
 import { EVALUATION_ADMIN_MESSAGES as MSG } from "@/constants/messages-evaluation-admin";
 
+const SCHOOL_ROLES = ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "ADMIN_TCHC"];
+const BATCH_STATUS: Record<MonthlyRatingBatchStatus, { label: string; variant: "secondary" | "success" | "destructive" | "outline" }> = {
+  SUBMITTED: { label: "Chờ TC-HC duyệt", variant: "secondary" },
+  PUBLISHED: { label: "Đã ban hành", variant: "success" },
+  REJECTED: { label: "Bị trả lại", variant: "destructive" },
+  WITHDRAWN: { label: "Đã thay thế", variant: "outline" },
+};
+const fmtTime = (iso?: string | null) => (iso ? new Date(iso).toLocaleString("vi-VN") : "—");
+
+/**
+ * Nạp điểm xếp loại tháng (PHASE-09 Giai đoạn 2 + 5).
+ * Thư ký / QTV Khoa: nạp cho đơn vị mình → lô chờ TC-HC duyệt. Phòng TC-HC: nạp toàn trường (ban hành ngay),
+ * xem trước và ban hành / trả lại lô của các khoa. Bảng dưới cùng chỉ gồm điểm đã ban hành.
+ */
 export default function MonthlyRatingsImportPage() {
-  const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
-  const [selectedPeriodId, setSelectedPeriodId] = useState<string>("");
+  const [confirm, confirmDialog] = useConfirmDialog();
+  const { user } = useAuth();
+  const isSchool = (user?.roles ?? []).some((r) => SCHOOL_ROLES.includes(r.name));
+  const { ratingPeriod: activePeriod, loading: loadingPeriod } = useActivePeriod();
+  const [batches, setBatches] = useState<MonthlyRatingBatchDto[]>([]);
+  const [viewing, setViewing] = useState<MonthlyRatingBatchDto | null>(null);
+  const [rejecting, setRejecting] = useState<MonthlyRatingBatchDto | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [acting, setActing] = useState(false);
+  const selectedPeriodId = activePeriod?.id ?? "";
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [importResult, setImportResult] = useState<MonthlyRatingImportResultDto | null>(null);
@@ -22,19 +57,6 @@ export default function MonthlyRatingsImportPage() {
   // Ratings Data List
   const [ratings, setRatings] = useState<MonthlyRatingResponseDto[]>([]);
   const [loadingRatings, setLoadingRatings] = useState(false);
-
-  useEffect(() => {
-    evaluationApi
-      .getPeriods()
-      .then((data) => {
-        setPeriods(data);
-        const active = data.find((p) => p.status === "OPEN") || data[0];
-        if (active) {
-          setSelectedPeriodId(active.id);
-        }
-      })
-      .catch((err) => toast.error(getErrorMessage(err, MSG.loadPeriodsFailed)));
-  }, []);
 
   const loadRatings = async (periodId: string) => {
     if (!periodId) return;
@@ -49,11 +71,84 @@ export default function MonthlyRatingsImportPage() {
     }
   };
 
+  const loadBatches = async (periodId: string) => {
+    if (!periodId) return;
+    try {
+      setBatches(await evaluationApi.listMonthlyRatingBatches(periodId));
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Không tải được danh sách lô nạp điểm."));
+    }
+  };
+
+  // TC-HC: lô "đã thay thế" chỉ là lịch sử nạp lại của khoa, không cần xử lý; lô chờ duyệt lên đầu.
+  const shownBatches = isSchool
+    ? batches.filter((b) => b.status !== "WITHDRAWN").sort((a, b) => Number(b.status === "SUBMITTED") - Number(a.status === "SUBMITTED"))
+    : batches;
+
+  const refreshAll = () => {
+    loadRatings(selectedPeriodId);
+    loadBatches(selectedPeriodId);
+  };
+
   useEffect(() => {
     if (selectedPeriodId) {
       loadRatings(selectedPeriodId);
+      loadBatches(selectedPeriodId);
     }
   }, [selectedPeriodId]);
+
+  const openBatch = async (b: MonthlyRatingBatchDto) => {
+    try {
+      setViewing(await evaluationApi.getMonthlyRatingBatch(b.id));
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Không tải được chi tiết lô."));
+    }
+  };
+
+  /** Danh sách bình xét đã chốt: hỏi TC-HC xác nhận; true = đồng ý thay đổi điểm. */
+  const confirmAfterFreeze = (err: unknown) =>
+    confirm({
+      title: "Danh sách bình xét đã chốt",
+      description: `${errorText(err)} Vẫn tiếp tục thay đổi điểm tháng?`,
+      confirmText: "Vẫn tiếp tục",
+      destructive: true,
+    });
+
+  const publish = async (b: MonthlyRatingBatchDto, allowAfterFreeze = false) => {
+    setActing(true);
+    try {
+      await evaluationApi.publishMonthlyRatingBatch(b.id, allowAfterFreeze);
+      toast.success(`Đã ban hành ${b.itemCount} điểm tháng của ${b.departmentName}. Cán bộ sẽ nhận thông báo.`);
+      setViewing(null);
+      refreshAll();
+    } catch (err) {
+      if (!allowAfterFreeze && isAfterFreezeConflict(err)) {
+        setActing(false);
+        if (await confirmAfterFreeze(err)) await publish(b, true);
+        return;
+      }
+      toast.error(getErrorMessage(err, "Không ban hành được lô."));
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const reject = async () => {
+    if (!rejecting || !rejectReason.trim()) return;
+    setActing(true);
+    try {
+      await evaluationApi.rejectMonthlyRatingBatch(rejecting.id, rejectReason.trim());
+      toast.success("Đã trả lại lô. Người nạp sẽ nhận thông báo kèm lý do.");
+      setRejecting(null);
+      setRejectReason("");
+      setViewing(null);
+      refreshAll();
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Không trả lại được lô."));
+    } finally {
+      setActing(false);
+    }
+  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -68,7 +163,7 @@ export default function MonthlyRatingsImportPage() {
     }
   };
 
-  const handleImport = async () => {
+  const handleImport = async (allowAfterFreeze = false) => {
     if (!file) {
       toast.error(MSG.ratingFileRequired);
       return;
@@ -78,17 +173,30 @@ export default function MonthlyRatingsImportPage() {
       return;
     }
 
+    if (isSchool && !allowAfterFreeze && !(await confirm({
+      title: "Nạp và ban hành ngay?",
+      description: "Điểm do Phòng TC-HC nạp có hiệu lực ngay (không qua bước duyệt) và cán bộ sẽ nhận thông báo.",
+      confirmText: "Nạp và ban hành",
+    }))) return;
+
     setUploading(true);
     try {
-      const result = await evaluationApi.importMonthlyRatings(file, selectedPeriodId);
+      const result = await evaluationApi.importMonthlyRatings(file, selectedPeriodId, allowAfterFreeze);
       setImportResult(result);
-      if (result.errorCount === 0) {
-        toast.success(MSG.importRatingsSuccess(result.successCount));
+      if (!result.batchId) {
+        toast.error(result.message || MSG.importRatingsFailed);
+      } else if (result.errorCount === 0) {
+        toast.success(result.message || MSG.importRatingsSuccess(result.successCount));
       } else {
         toast.warning(MSG.importRatingsPartial(result.successCount, result.errorCount));
       }
-      loadRatings(selectedPeriodId);
+      refreshAll();
     } catch (err: unknown) {
+      if (!allowAfterFreeze && isAfterFreezeConflict(err)) {
+        setUploading(false);
+        if (await confirmAfterFreeze(err)) await handleImport(true);
+        return;
+      }
       toast.error(getErrorMessage(err, MSG.importRatingsFailed));
     } finally {
       setUploading(false);
@@ -118,31 +226,39 @@ export default function MonthlyRatingsImportPage() {
     <div className="mx-auto max-w-7xl space-y-6 pb-16">
       <PageHeader
         breadcrumbs={[{ label: "Đánh giá & Thi đua" }, { label: "Xếp loại hàng tháng" }]}
-        title="Nhập xếp loại hàng tháng"
+        title={isSchool ? "Duyệt và ban hành xếp loại tháng" : "Gửi xếp loại tháng để TC-HC duyệt"}
       />
+
+      {!isSchool && (
+        <ol className="flex flex-wrap items-center gap-2 text-xs text-slate-600" aria-label="Quy trình nạp điểm tháng">
+          {["1. Tải file mẫu, điền điểm", "2. Gửi TC-HC duyệt", "3. TC-HC ban hành (hoặc trả lại kèm lý do)", "4. Cán bộ thấy điểm trong hồ sơ"].map((step, i) => (
+            <li key={step} className="flex items-center gap-2">
+              {i > 0 && <span aria-hidden className="text-slate-300">→</span>}
+              <span className="rounded-full border border-slate-200 bg-white px-3 py-1">{step}</span>
+            </li>
+          ))}
+        </ol>
+      )}
 
       {/* Select Period & Upload Area */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Left: Upload Box */}
         <Card className="md:col-span-1 border border-slate-200 shadow-xs">
           <CardHeader>
-            <CardTitle className="text-base font-semibold text-slate-900">Tải file xếp loại</CardTitle>
+            <CardTitle className="text-base font-semibold text-slate-900">{isSchool ? "Nạp trực tiếp (ban hành ngay)" : "Gửi file xếp loại"}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <label className="text-xs font-semibold text-slate-600 mb-1.5 block">Đợt đánh giá</label>
-              <Select value={selectedPeriodId} onValueChange={setSelectedPeriodId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Chọn đợt đánh giá" />
-                </SelectTrigger>
-                <SelectContent>
-                  {periods.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.academicYear} - {p.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <label className="text-xs font-semibold text-slate-600 mb-1.5 block">Đợt đánh giá đang diễn ra</label>
+              {loadingPeriod ? (
+                <p className="flex items-center gap-1.5 text-sm text-slate-500"><RefreshCw className="h-4 w-4 animate-spin" />Đang tải...</p>
+              ) : activePeriod ? (
+                <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800">
+                  {activePeriod.academicYear} — {activePeriod.name}
+                </p>
+              ) : (
+                <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">Chưa có đợt đánh giá nào đang mở.</p>
+              )}
             </div>
 
             <div>
@@ -166,7 +282,7 @@ export default function MonthlyRatingsImportPage() {
             </div>
 
             <Button
-              onClick={handleImport}
+              onClick={() => void handleImport()}
               disabled={uploading || !file || !selectedPeriodId}
               className="w-full bg-[#21409A] hover:bg-[#1a347d] text-white gap-1.5 shadow-xs"
             >
@@ -176,20 +292,21 @@ export default function MonthlyRatingsImportPage() {
                 </>
               ) : (
                 <>
-                  <UploadCloud className="h-4 w-4" /> Nhập dữ liệu
+                  {isSchool ? <UploadCloud className="h-4 w-4" /> : <Send className="h-4 w-4" />} {isSchool ? "Nạp và ban hành" : "Gửi TC-HC duyệt"}
                 </>
               )}
             </Button>
 
             <div className="pt-2 border-t border-slate-100">
-              <a
-                href="/templates/danh_gia_thang_chuan.xlsx"
-                download="danh_gia_thang_chuan.xlsx"
+              <button
+                type="button"
+                onClick={() => evaluationApi.downloadMonthlyRatingTemplate()
+                  .catch((e) => toast.error(getErrorMessage(e, "Không tải được file mẫu.")))}
                 className="inline-flex items-center justify-center gap-1.5 w-full text-xs font-semibold text-[#21409A] bg-white hover:bg-slate-50 border border-slate-200 rounded-lg p-2.5 transition-colors"
               >
                 <FileSpreadsheet className="h-4 w-4 shrink-0" />
                 Tải file mẫu
-              </a>
+              </button>
             </div>
           </CardContent>
         </Card>
@@ -202,10 +319,16 @@ export default function MonthlyRatingsImportPage() {
           <CardContent>
             {!importResult ? (
               <div className="py-12 text-center text-slate-500 text-sm">
-                Chưa có lượt nhập nào. Chọn file và nhấn "Nhập dữ liệu".
+                Chưa có lượt nạp nào. Chọn file và nhấn "{isSchool ? "Nạp và ban hành" : "Gửi TC-HC duyệt"}".
               </div>
             ) : (
               <div className="space-y-4">
+                {importResult.message && (
+                  <p role="status" className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-sm ${
+                    importResult.batchId ? "border-blue-200 bg-blue-50 text-[#21409A]" : "border-red-200 bg-red-50 text-red-700"}`}>
+                    <Info className="mt-0.5 h-4 w-4 shrink-0" />{importResult.message}
+                  </p>
+                )}
                 {/* Stats */}
                 <div className="grid grid-cols-3 gap-4">
                   <div className="bg-slate-50 p-3.5 rounded-lg border border-slate-200 text-center">
@@ -258,14 +381,139 @@ export default function MonthlyRatingsImportPage() {
         </Card>
       </div>
 
-      {/* Ratings Data Table */}
+      {/* Lô nạp điểm: Thư ký nạp → TC-HC ban hành / trả lại */}
+      <Card className="border border-slate-200 shadow-xs">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base font-semibold text-slate-900">
+            {isSchool ? "Lô nạp điểm của các đơn vị" : "Lô nạp điểm của đơn vị"}
+          </CardTitle>
+          <p className="text-xs text-slate-500">
+            {isSchool
+              ? "Lô chờ duyệt ở đầu danh sách. Lô do Thư ký Khoa gửi chỉ có hiệu lực sau khi Phòng TC-HC ban hành."
+              : "Điểm bạn nạp chỉ có hiệu lực sau khi Phòng TC-HC ban hành. Nạp lại khi lô cũ còn chờ duyệt thì lô cũ được thay thế."}
+          </p>
+        </CardHeader>
+        <CardContent className="p-0">
+          {shownBatches.length === 0 ? (
+            <div className="py-8 text-center text-sm text-slate-500">Chưa có lô nạp điểm nào trong đợt này.</div>
+          ) : (
+            <Table containerClassName="max-h-80">
+              <TableHeader className="sticky top-0">
+                <TableRow>
+                  <TableHead>Đơn vị</TableHead>
+                  <TableHead>Tệp</TableHead>
+                  <TableHead className="text-right">Điểm / Cán bộ</TableHead>
+                  <TableHead>Nạp lúc</TableHead>
+                  <TableHead>Trạng thái</TableHead>
+                  <TableHead className="text-right">Thao tác</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {shownBatches.map((b) => (
+                  <TableRow key={b.id}>
+                    <TableCell className="font-medium">{b.departmentName}</TableCell>
+                    <TableCell className="max-w-48 truncate text-xs text-slate-600" title={b.sourceFileName ?? undefined}>{b.sourceFileName || "—"}</TableCell>
+                    <TableCell className="text-right tabular-nums">{b.itemCount} / {b.staffCount}</TableCell>
+                    <TableCell className="text-xs text-slate-600">{fmtTime(b.submittedAt)}<br />{b.submittedBy}</TableCell>
+                    <TableCell>
+                      <Badge variant={BATCH_STATUS[b.status].variant}>{BATCH_STATUS[b.status].label}</Badge>
+                      {b.status === "REJECTED" && b.rejectReason && <p className="mt-1 text-xs text-rose-700">Lý do: {b.rejectReason}</p>}
+                    </TableCell>
+                    <TableCell className="text-right whitespace-nowrap">
+                      <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => openBatch(b)}>
+                        <Eye className="h-4 w-4" />Xem
+                      </Button>
+                      {isSchool && b.status === "SUBMITTED" && (
+                        <>
+                          <Button size="sm" className="gap-1 bg-[#21409A] text-xs text-white hover:bg-[#1a347d]" disabled={acting} onClick={() => publish(b)}>
+                            <Send className="h-4 w-4" />Ban hành
+                          </Button>
+                          <Button variant="ghost" size="sm" className="gap-1 text-xs text-rose-700 hover:bg-rose-50" disabled={acting}
+                            onClick={() => { setRejecting(b); setRejectReason(""); }}>
+                            <Undo2 className="h-4 w-4" />Trả lại
+                          </Button>
+                        </>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Xem trước điểm trong lô */}
+      <Dialog open={!!viewing} onOpenChange={(o) => { if (!o) setViewing(null); }}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Lô điểm tháng — {viewing?.departmentName}</DialogTitle>
+            <DialogDescription>
+              {viewing && `${viewing.itemCount} điểm của ${viewing.staffCount} cán bộ · ${BATCH_STATUS[viewing.status].label} · nạp ${fmtTime(viewing.submittedAt)}`}
+            </DialogDescription>
+          </DialogHeader>
+          <Table containerClassName="max-h-96">
+            <TableHeader className="sticky top-0">
+              <TableRow>
+                <TableHead>Mã CB</TableHead>
+                <TableHead>Họ và tên</TableHead>
+                <TableHead>Tháng / Năm</TableHead>
+                <TableHead>Xếp loại</TableHead>
+                <TableHead>Ghi chú</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {(viewing?.items ?? []).map((r) => (
+                <TableRow key={r.id}>
+                  <TableCell className="font-mono text-xs text-[#21409A]">{r.personalId}</TableCell>
+                  <TableCell>{r.fullName}</TableCell>
+                  <TableCell className="text-slate-600">Tháng {r.month}/{r.year}</TableCell>
+                  <TableCell>{renderGradeBadge(r.rating)}</TableCell>
+                  <TableCell className="text-slate-500">{r.note || "-"}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          {isSchool && viewing?.status === "SUBMITTED" && (
+            <DialogFooter>
+              <Button variant="ghost" className="text-rose-700 hover:bg-rose-50" disabled={acting}
+                onClick={() => { setRejecting(viewing); setRejectReason(""); }}>
+                <Undo2 className="h-4 w-4" />Trả lại
+              </Button>
+              <Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={acting} onClick={() => publish(viewing)}>
+                <Send className="h-4 w-4" />Ban hành
+              </Button>
+            </DialogFooter>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Trả lại lô (bắt buộc lý do) */}
+      <Dialog open={!!rejecting} onOpenChange={(o) => { if (!o) setRejecting(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Trả lại lô điểm — {rejecting?.departmentName}</DialogTitle>
+            <DialogDescription>Người nạp sẽ nhận thông báo kèm lý do để sửa tệp và nạp lại.</DialogDescription>
+          </DialogHeader>
+          <Textarea aria-label="Lý do trả lại" placeholder="Ví dụ: Sai điểm tháng 3 của cán bộ CB012" value={rejectReason}
+            maxLength={500} onChange={(e) => setRejectReason(e.target.value)} />
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setRejecting(null)}>Hủy</Button>
+            <Button className="bg-rose-700 text-white hover:bg-rose-800" disabled={acting || !rejectReason.trim()} onClick={reject}>
+              Trả lại
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Ratings Data Table (điểm đã ban hành) */}
       <Card className="border border-slate-200 shadow-xs">
         <CardHeader className="flex flex-row items-center justify-between pb-3">
-          <CardTitle className="text-base font-semibold text-slate-900">Dữ liệu xếp loại trong đợt</CardTitle>
+          <CardTitle className="text-base font-semibold text-slate-900">Điểm xếp loại đã ban hành trong đợt</CardTitle>
           <Button
             variant="outline"
             size="sm"
-            onClick={() => loadRatings(selectedPeriodId)}
+            onClick={refreshAll}
             className="text-xs gap-1 text-slate-600"
           >
             <RefreshCw className="h-4 w-4" /> Tải lại
@@ -304,6 +552,7 @@ export default function MonthlyRatingsImportPage() {
           )}
         </CardContent>
       </Card>
+      {confirmDialog}
     </div>
   );
 }

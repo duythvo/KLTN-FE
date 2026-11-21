@@ -34,7 +34,7 @@ export const DOSSIER_MESSAGES = {
   submitSuccessParty: "Nộp hồ sơ thành công, đã chuyển đến Chi bộ",
   submitSuccess: "Nộp hồ sơ thành công, đã chuyển đến Đơn vị",
   submitFailed: "Không thể nộp hồ sơ",
-  signatureSaved: "Lưu chữ ký thành công",
+  signatureSaved: "Đã áp chữ ký vào biểu mẫu",
 
   // Công cụ kiểm thử
   fillLecturerSampleSuccess: "Điền dữ liệu mẫu Giảng viên thành công",

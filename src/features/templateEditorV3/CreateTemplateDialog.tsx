@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TEMPLATE_MESSAGES } from "@/constants/messages";
-import { AUDIENCES, TEMPLATE_TYPES, type V3UploadState } from "./templateMeta";
+import { AUDIENCES, EES_TYPE_PREFIX, TEMPLATE_TYPES, type V3UploadState } from "./templateMeta";
 import { TemplateTypeSelect } from "./TemplateTypeSelect";
 
 
@@ -13,13 +13,15 @@ import { TemplateTypeSelect } from "./TemplateTypeSelect";
  * "Tạo biểu mẫu Word v3": the Word file, name, scope, audience, type. Shown on the editor page itself, so the
  * editor (SuperDoc, ~5 s to start) is already starting behind it while the user picks the file and fills it in.
  */
-export function CreateTemplateDialog({ initial, rounds, onClose, onStart }: {
+export function CreateTemplateDialog({ initial, rounds, onClose, onStart, eesForms }: {
   initial: Partial<V3UploadState>; rounds: { id: string; name: string }[]; onClose: () => void; onStart: (state: V3UploadState) => void;
+  /** Chế độ đánh giá viên chức: chọn biểu mẫu thay cho phạm vi / đối tượng / loại mẫu (loại = "EES:<mã>", phạm vi Thư viện). */
+  eesForms?: { code: string; name: string }[];
 }) {
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState(initial.name ?? "");
   const [round, setRound] = useState(initial.innovationRoundId ?? "");
-  const [type, setType] = useState(TEMPLATE_TYPES.find(item => item.value === initial.templateType?.toUpperCase())?.value ?? initial.templateType ?? "MAU_1");
+  const [type, setType] = useState(TEMPLATE_TYPES.find(item => item.value === initial.templateType?.toUpperCase())?.value ?? initial.templateType ?? (eesForms ? "" : "MAU_1"));
   const templateType = type.trim();
   const [audience, setAudience] = useState(AUDIENCES.find(value => value === initial.targetAudience) ?? AUDIENCES[0]);
   const [error, setError] = useState("");
@@ -43,9 +45,23 @@ export function CreateTemplateDialog({ initial, rounds, onClose, onStart }: {
           <input aria-label="File Word" type="file" accept=".docx" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
+          {eesForms && (
+            <label htmlFor="create-template-ees-form" className="min-w-0 text-sm font-medium text-slate-700 sm:col-span-2">Biểu mẫu đánh giá viên chức
+              <Select value={type.startsWith(EES_TYPE_PREFIX) ? type : ""} onValueChange={value => {
+                setType(value);
+                if (!name.trim()) setName(eesForms.find(f => EES_TYPE_PREFIX + f.code === value)?.name ?? "");
+              }}>
+                <SelectTrigger id="create-template-ees-form" className="mt-1 w-full min-w-0"><SelectValue placeholder="Chọn biểu mẫu" /></SelectTrigger>
+                <SelectContent className="max-w-[calc(100vw-2rem)]">
+                  {eesForms.map(f => <SelectItem key={f.code} value={EES_TYPE_PREFIX + f.code}>{f.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </label>
+          )}
           <label className="text-sm font-medium text-slate-700 sm:col-span-2">Tên mẫu
             <Input className="mt-1" maxLength={255} value={name} onChange={(e) => setName(e.target.value)} placeholder="Nhập tên biểu mẫu" />
           </label>
+          {!eesForms && <>
           <label htmlFor="create-template-scope" className="min-w-0 text-sm font-medium text-slate-700">Phạm vi
             <Select value={round || "library"} onValueChange={value => setRound(value === "library" ? "" : value)}>
               <SelectTrigger id="create-template-scope" className="mt-1 w-full min-w-0"><SelectValue /></SelectTrigger>
@@ -65,12 +81,14 @@ export function CreateTemplateDialog({ initial, rounds, onClose, onStart }: {
             <label htmlFor="create-template-type">Loại mẫu</label>
             <TemplateTypeSelect id="create-template-type" value={type} onChange={setType} />
           </div>
+          </>}
         </div>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Huỷ</Button>
-          <Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={!file || !name.trim() || !templateType}
-            onClick={() => file && templateType && onStart({ file, name: name.trim(), innovationRoundId: round || null, templateType, targetAudience: audience })}>
+          <Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={!file || !name.trim() || !templateType || (!!eesForms && !templateType.startsWith(EES_TYPE_PREFIX))}
+            onClick={() => file && templateType && onStart({ file, name: name.trim(), innovationRoundId: eesForms ? null : round || null, templateType,
+              targetAudience: eesForms ? AUDIENCES[1] : audience })}>
             <FilePenLine className="size-4" />Soạn mẫu
           </Button>
         </DialogFooter>

@@ -1,4 +1,4 @@
-import { exportDocxWithData } from "@/lib/docxExportHelper";
+import { exportForm, fillForm } from "@/features/evaluation/formTemplates";
 import type { PersonalEvaluationResponseDto } from "@/services/evaluation.types";
 
 /** The fields of a personal evaluation the Word forms need; the dossier page passes its unsaved state in this shape. */
@@ -31,9 +31,62 @@ function signDate(submittedAt?: string) {
 
 const isWorkerForm = (formType?: string) => formType === "MAU_02_NGUOI_LAO_DONG" || formType === "MAU_06_NGUOI_LAO_DONG";
 
+/** Mục III (đơn vị / lãnh đạo ghi): ý kiến tập thể, nhận xét của lãnh đạo, ngày + chữ ký + tên người nhận xét. */
+export type Mau0102Part3 = Partial<Record<"collectiveOpinion" | "leaderComment" | "leaderSignature" | "leaderName"
+  | "leaderSignDay" | "leaderSignMonth" | "leaderSignYear", string>>;
+
+const mau0102File = (d: DossierForExport) =>
+  `${isWorkerForm(d.formType) ? "02_Phieu_danh_gia_NLD" : "01_Phieu_danh_gia_VC"}_${d.personalId || "can_bo"}.docx`;
+
+/** Mục IV (Nhà trường): nhận xét, xếp loại, ngày + chữ ký + tên người ký — chỉ có sau khi ban hành quyết định. */
+export type Mau0102Part4 = Partial<Record<"schoolComment" | "schoolRatingText" | "schoolSignature" | "schoolSignerName"
+  | "schoolSignDay" | "schoolSignMonth" | "schoolSignYear", string>>;
+
+const DOTS = "..............................................................................................................";
+const PART4_BLANK: Mau0102Part4 = {
+  schoolComment: DOTS, schoolRatingText: DOTS, schoolSignature: "", schoolSignerName: "",
+  schoolSignDay: "....", schoolSignMonth: "....", schoolSignYear: "20…",
+};
+
+/** Ngày ký của quyết định → {prefix}SignDay/Month/Year. */
+export function decisionDay(signDate: string | undefined | null) {
+  const d = signDate ? new Date(signDate) : null;
+  if (!d || isNaN(d.getTime())) return { day: "", month: "", year: "" };
+  return { day: String(d.getDate()).padStart(2, "0"), month: String(d.getMonth() + 1).padStart(2, "0"), year: String(d.getFullYear()) };
+}
+
+/** Mục IV từ đánh giá của Nhà trường + quyết định đã ký; chưa ký → để dòng chấm. */
+export function part4From(e: { schoolComment?: string | null; schoolRating?: string | null; unitRating?: string | null; selfRating?: string | null },
+                          decision?: { signature?: string; signerName?: string; signDate?: string } | null): Mau0102Part4 {
+  if (!decision?.signature) return {};
+  const t = decisionDay(decision.signDate);
+  const rating = e.schoolRating || e.unitRating || e.selfRating;
+  return {
+    ...(e.schoolComment?.trim() ? { schoolComment: e.schoolComment } : {}),
+    ...(rating ? { schoolRatingText: RATING_LABELS[rating] ?? "" } : {}),
+    schoolSignature: decision.signature, schoolSignerName: decision.signerName ?? "",
+    schoolSignDay: t.day, schoolSignMonth: t.month, schoolSignYear: t.year,
+  };
+}
+
+/** Mẫu 01/02 đã điền (cả mục III, IV nếu có) — dùng cho gói ZIP. */
+export async function mau0102Blob(d: DossierForExport, part3: Mau0102Part3 = {}, part4: Mau0102Part4 = {}) {
+  return { name: mau0102File(d), blob: await fillForm(isWorkerForm(d.formType) ? "MAU_02" : "MAU_01", { ...mau0102Values(d), ...PART3_BLANK, ...part3, ...PART4_BLANK, ...part4 }) };
+}
+
+/** Chưa có dữ liệu mục III: giữ dòng chấm như mẫu gốc để ghi tay. */
+const PART3_BLANK: Mau0102Part3 = {
+  collectiveOpinion: "..............................................................................................................", leaderComment: "..............................................................................................................",
+  leaderSignature: "", leaderName: "", leaderSignDay: "....", leaderSignMonth: "....", leaderSignYear: "20…",
+};
+
 /** Mẫu 01 (viên chức) or Mẫu 02 (người lao động), chosen from the form type. */
-export async function exportMau0102(d: DossierForExport) {
-  const worker = isWorkerForm(d.formType);
+export async function exportMau0102(d: DossierForExport, part3: Mau0102Part3 = {}, part4: Mau0102Part4 = {}) {
+  await exportForm(isWorkerForm(d.formType) ? "MAU_02" : "MAU_01", { ...mau0102Values(d), ...PART3_BLANK, ...part3, ...PART4_BLANK, ...part4 }, mau0102File(d));
+}
+
+/** Nội dung Mẫu 01/02 cá nhân kê khai (dùng cả cho màn xem của Nhà trường). */
+export function mau0102Values(d: DossierForExport) {
   const c = parse<Record<string, string>>(d.criteriaScoresJson);
   const manager = Boolean(d.isManager);
   const notManager = "Không áp dụng (Không giữ chức vụ quản lý)";
@@ -43,61 +96,81 @@ export async function exportMau0102(d: DossierForExport) {
     d.remedies ? `3. Phương hướng khắc phục:\n${d.remedies}` : "",
   ].filter(Boolean).join("\n\n");
 
-  await exportDocxWithData(
-    worker ? "/templates/02.MauNguoiLaodong_template.docx" : "/templates/01.MauVienChuc_template.docx",
-    {
+  return {
       academicYear: d.academicYear || "",
       fullName: d.fullName || "",
-      position: worker ? "Nhân viên / Người lao động" : manager ? "Cán bộ quản lý / Trưởng đơn vị" : "Giảng viên",
+      position: c.position || "",
       departmentName: d.departmentName || "",
-      politicalIdeology: c.politicalIdeology || "Chấp hành tốt đường lối của Đảng, chính sách pháp luật của Nhà nước.",
-      ethicsLifestyle: c.ethicsLifestyle || "Giữ gìn phẩm chất đạo đức nhà giáo, lối sống lành mạnh, trung thực.",
-      workStyle: c.workStyle || "Có tinh thần trách nhiệm, tác phong làm việc khoa học, đúng giờ.",
-      disciplineSense: c.disciplineSense || "Chấp hành tốt kỷ luật lao động và nội quy quy chế của Nhà trường.",
-      taskPerformance: c.taskPerformance || "Hoàn thành đầy đủ khối lượng giảng dạy và chỉ tiêu nghiên cứu khoa học được giao.",
-      serviceAttitude: c.serviceAttitude || "Tận tình, chu đáo, đúng chuẩn mực văn hóa ứng xử sư phạm.",
-      unitOperationResult: manager ? (c.unitOperationResult || "Đơn vị hoàn thành kế hoạch năm.") : notManager,
-      leadershipCapacity: manager ? (c.leadershipCapacity || "Lãnh đạo, điều hành đơn vị đạt chỉ tiêu.") : notManager,
-      solidarityCapacity: manager ? (c.solidarityCapacity || "Đoàn kết nội bộ vững mạnh.") : notManager,
-      strengths: d.strengths || "Hoàn thành tốt mọi nhiệm vụ được giao, có tinh thần trách nhiệm và tích cực tham gia các phong trào.",
-      weaknesses: d.weaknesses || "Đôi lúc tiến độ một số báo cáo chuyên môn còn phải chờ đôn đốc.",
-      remedies: d.remedies || "Chủ động sắp xếp thời gian khoa học hơn, tiếp tục nghiên cứu đổi mới phương pháp giảng dạy.",
-      strengthsWeaknessesRemedies: combined || "Hoàn thành tốt mọi nhiệm vụ được giao.",
-      selfRating: (d.selfRating && RATING_LABELS[d.selfRating]) || "Hoàn thành tốt nhiệm vụ",
+      politicalIdeology: c.politicalIdeology || "",
+      ethicsLifestyle: c.ethicsLifestyle || "",
+      workStyle: c.workStyle || "",
+      disciplineSense: c.disciplineSense || "",
+      taskPerformance: c.taskPerformance || "",
+      serviceAttitude: c.serviceAttitude || "",
+      unitOperationResult: manager ? (c.unitOperationResult || "") : notManager,
+      leadershipCapacity: manager ? (c.leadershipCapacity || "") : notManager,
+      solidarityCapacity: manager ? (c.solidarityCapacity || "") : notManager,
+      strengths: d.strengths || "",
+      weaknesses: d.weaknesses || "",
+      remedies: d.remedies || "",
+      strengthsWeaknessesRemedies: combined || "",
+      selfRating: (d.selfRating && RATING_LABELS[d.selfRating]) || "",
       ...signDate(d.submittedAt),
       signatureImage: d.signatureUrl || "",
-    },
-    `${worker ? "02_Phieu_danh_gia_NLD" : "01_Phieu_danh_gia_VC"}_${d.personalId || "can_bo"}.docx`,
-  );
+  };
 }
 
-/** Mẫu 06: báo cáo thành tích CSTĐCS, with the three history tables kept in cstdcsReportJson. */
+type Initiative = { name?: string; year?: string; coauthor?: boolean; summary?: string; scope?: string; decision?: string };
+type Mau06Json = Record<string, string> & {
+  initiatives?: Initiative[]; ratingsHistory?: HistoryRow[]; titlesHistory?: HistoryRow[]; awardsHistory?: HistoryRow[];
+};
+
+/** Dòng trống của mẫu gốc (II.3) khi chưa có quyết định đã xác thực — để ghi tay, không phải dữ liệu. */
+const BLANK_DECISION = "Số ……../QĐ-ĐHCN, ngày …../…./….. của Trường ĐHCN TPHCM";
+
+/**
+ * Dữ liệu điền Mẫu 6 (theo mẫu số 6 của bộ biểu mẫu TĐKT) — dùng chung cho trang Kê khai, Chi bộ và gói hồ sơ đơn vị.
+ * Sáng kiến chỉ in khi có (nhánh "Hoàn thành xuất sắc nhiệm vụ" không cần sáng kiến, CV 882 tr.5–6);
+ * II.3 chỉ năm học liền trước; bảng III chỉ dòng đã được TC-HC xác thực (lọc khi điền form).
+ */
+export function buildMau06Data(d: DossierForExport) {
+  const r = parse<Mau06Json>(d.cstdcsReportJson);
+  const legacy: Initiative[] = r.initiativeName ? [{ name: r.initiativeName, year: d.academicYear, summary: r.initiativeSummary, decision: r.decisionNumber }] : [];
+  const initiatives = (r.initiatives?.length ? r.initiatives : legacy)
+    .filter((i) => i.name?.trim())
+    .map((i) => ({ name: i.name!.trim(), year: i.year || d.academicYear || "", coauthor: Boolean(i.coauthor),
+      summary: i.summary || "", scope: i.scope || "", decision: i.decision || "" }));
+  const start = Number((d.academicYear ?? "").slice(0, 4));
+  const prev = r.ratingsHistory?.[0];
+  return {
+    fullName: d.fullName || "",
+    departmentName: d.departmentName || "",
+    position: r.position || "",
+    birthDate: r.birthDate || "",
+    gender: r.gender || "",
+    ethnicity: r.ethnicity || "",
+    homeTown: r.homeTown || "",
+    residence: r.residence || "",
+    educationLevel: r.educationLevel || "",
+    degree: r.degree || "",
+    duties: r.duties || "",
+    results: r.results || "",
+    initiatives,
+    prevYear: prev?.year || (start > 0 ? `${start - 1}-${start}` : ""),
+    prevRating: prev?.content || "",
+    prevDecision: prev?.decision || BLANK_DECISION,
+    titlesHistory: r.titlesHistory ?? [],
+    awardsHistory: r.awardsHistory ?? [],
+    ...signDate(d.submittedAt),
+    signatureImage: d.signatureUrl || "",
+  };
+}
+
+/** Mẫu 6: Báo cáo thành tích đề nghị danh hiệu CSTĐCS. */
 export async function exportMau06(d: DossierForExport) {
-  const r = parse<Record<string, string> & { ratingsHistory: HistoryRow[]; titlesHistory: HistoryRow[]; awardsHistory: HistoryRow[] }>(d.cstdcsReportJson);
-  await exportDocxWithData(
-    "/templates/6 Bao cao thanh tich danh hieu CSTD Co So_template.docx",
-    {
-      fullName: d.fullName || "",
-      departmentName: d.departmentName || "",
-      position: r.position || (d.isManager ? "Trưởng đơn vị / Cán bộ quản lý" : "Giảng viên"),
-      birthDate: r.birthDate || "",
-      gender: r.gender || "",
-      ethnicity: r.ethnicity || "",
-      homeTown: r.homeTown || "",
-      residence: r.residence || "",
-      educationLevel: r.educationLevel || "",
-      degree: r.degree || "",
-      duties: r.duties || "Thực hiện đầy đủ nhiệm vụ giảng dạy, NCKH và công tác chuyên môn được giao.",
-      results: r.results || "Hoàn thành xuất sắc nhiệm vụ giảng dạy và nghiên cứu khoa học theo định mức của Nhà trường.",
-      initiativeName: r.initiativeName || "Sáng kiến đổi mới phương pháp giảng dạy và ứng dụng công nghệ thông tin",
-      decisionNumber: r.decisionNumber || "Số ... /QĐ-ĐHCN",
-      initiativeSummary: r.initiativeSummary || "Sáng kiến đã được áp dụng hiệu quả vào công tác đào tạo và nghiên cứu khoa học của Khoa và Nhà trường.",
-      ratingsHistory: r.ratingsHistory ?? [],
-      titlesHistory: r.titlesHistory ?? [],
-      awardsHistory: r.awardsHistory ?? [],
-      ...signDate(d.submittedAt),
-      signatureImage: d.signatureUrl || "",
-    },
+  await exportForm(
+    "MAU_06_CSTDCS",
+    buildMau06Data(d),
     `06_Bao_cao_CSTDCS_${d.personalId || "can_bo"}.docx`,
   );
 }

@@ -46,12 +46,14 @@ const CouncilEvaluationsPage   = lazy(() => import("@/pages/CouncilEvaluationsPa
 // Evaluation & Emulation (EES Phase 1, 2, 3, 4, 5) feature pages
 const EvaluationWorkflowPage         = lazy(() => import("@/pages/EvaluationWorkflowPage"));
 const EvaluationPeriodsPage          = lazy(() => import("@/pages/EvaluationPeriodsPage"));
+const EvaluationFormTemplatesPage    = lazy(() => import("@/pages/EvaluationFormTemplatesPage"));
 const MonthlyRatingsImportPage       = lazy(() => import("@/pages/MonthlyRatingsImportPage"));
-const MyEligibilityPage              = lazy(() => import("@/pages/MyEligibilityPage"));
 const MyEmulationHistoryPage         = lazy(() => import("@/pages/MyEmulationHistoryPage"));
+const MinutesSignPage               = lazy(() => import("@/pages/MinutesSignPage"));
 const PersonalEvaluationDossierPage  = lazy(() => import("@/pages/PersonalEvaluationDossierPage"));
 const CvSupplementPage              = lazy(() => import("@/pages/CvSupplementPage"));
 const ProxyEvaluationPage            = lazy(() => import("@/pages/ProxyEvaluationPage"));
+const UnitHistoryPage                = lazy(() => import("@/pages/UnitHistoryPage"));
 const PartyCellReviewPage            = lazy(() => import("@/pages/PartyCellReviewPage"));
 const UnitStaffEvaluationsPage      = lazy(() => import("@/pages/UnitStaffEvaluationsPage"));
 const UnitEvaluationProposalMasterPage = lazy(() => import("@/pages/UnitEvaluationProposalMasterPage"));
@@ -125,6 +127,18 @@ function App() {
 
               {/* Evaluation & Emulation (EES Phase 1, 2, 3, 4, 5) */}
               <Route
+                path="/admin/evaluation-templates"
+                element={
+                  <RoleRoute allowedRoles={ROUTE_ROLES["/admin/evaluation-templates"]}>
+                    <EvaluationFormTemplatesPage />
+                  </RoleRoute>
+                }
+              />
+              {/* Trình soạn V3 dùng chung với sáng kiến — chế độ đánh giá viên chức theo đường dẫn (PHASE-13) */}
+              <Route path="/admin/evaluation-templates/new" element={<RoleRoute allowedRoles={ROUTE_ROLES["/admin/evaluation-templates"]}><TemplateDocxEditorPage /></RoleRoute>} />
+              <Route path="/admin/evaluation-templates/:id" element={<RoleRoute allowedRoles={ROUTE_ROLES["/admin/evaluation-templates"]}><TemplateDocxEditorPage /></RoleRoute>} />
+              <Route path="/admin/evaluation-templates/:id/fill" element={<RoleRoute allowedRoles={ROUTE_ROLES["/admin/evaluation-templates"]}><TemplateTestFormPage /></RoleRoute>} />
+              <Route
                 path="/admin/evaluation-periods"
                 element={
                   <RoleRoute allowedRoles={ROUTE_ROLES["/admin/evaluation-periods"]}>
@@ -150,8 +164,9 @@ function App() {
               <Route path="/evaluation/process" element={<Navigate to="/evaluation/workflow" replace />} />
 
               {/* Staff evaluation pages */}
-              <Route path="/evaluation/my-eligibility" element={<MyEligibilityPage />} />
+              <Route path="/evaluation/my-eligibility" element={<Navigate to="/evaluation/my-dossier" replace />} />
               <Route path="/evaluation/my-history" element={<MyEmulationHistoryPage />} />
+              <Route path="/evaluation/minutes-sign/:id" element={<MinutesSignPage />} />
               <Route path="/evaluation/my-dossier" element={<PersonalEvaluationDossierPage />} />
               <Route path="/evaluation/cv-supplement" element={<CvSupplementPage />} />
               <Route path="/evaluation/unit-voting" element={<RoleRoute allowedRoles={ROUTE_ROLES["/evaluation/unit-voting"]}><UnitVotingPage /></RoleRoute>} />
@@ -159,6 +174,14 @@ function App() {
               {/* Unit level evaluation pages */}
               {/* unit managers run the meeting rounds from "Họp & bình xét cá nhân" */}
               <Route path="/unit/voting-room" element={<Navigate to="/unit/quality-evaluation?tab=meeting_individual" replace />} />
+              <Route
+                path="/unit/history-review"
+                element={
+                  <RoleRoute allowedRoles={ROUTE_ROLES["/unit/history-review"]}>
+                    <UnitHistoryPage />
+                  </RoleRoute>
+                }
+              />
               <Route
                 path="/unit/proxy-evaluation"
                 element={

@@ -2,15 +2,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLogin } from "@/features/auth/hooks/useLogin";
-import { returnPath } from "@/lib/sessionGuard";
+import { loginTarget } from "@/lib/sessionGuard";
 import { AlertCircle,Eye,EyeOff,IdCard,Loader2 } from "lucide-react";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 import { getErrorMessage } from "@/lib/utils";
 
 export function LoginForm() {
   const navigate = useNavigate();
+  const { search } = useLocation();
   const { mutate: login, isPending, error } = useLogin();
 
   const [personalId, setPersonalId] = useState("");
@@ -25,7 +26,7 @@ export function LoginForm() {
     login(
       { personalId, password },
       // back to the page an expired session was on, if any
-      { onSuccess: () => navigate(returnPath() ?? "/dashboard", { replace: true }) }
+      { onSuccess: () => navigate(loginTarget(search), { replace: true }) }
     );
   }
 

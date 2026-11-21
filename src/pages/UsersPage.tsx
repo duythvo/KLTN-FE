@@ -245,6 +245,7 @@ function EditUserForm({
     isPartyMember: user.isPartyMember ?? false,
     partyCellId: user.partyCellId ?? "",
     hireDate: user.hireDate ?? "",
+    isEvaluationSubject: user.isEvaluationSubject ?? true,
   });
 
   const {
@@ -287,6 +288,7 @@ function EditUserForm({
           isManager: staff.isManager,
           isPartyMember: staff.isPartyMember,
           partyCellId: staff.isPartyMember ? staff.partyCellId : "",
+          isEvaluationSubject: staff.isEvaluationSubject,
           ...(staff.hireDate ? { hireDate: staff.hireDate } : {}),
         },
       },
@@ -402,6 +404,15 @@ function EditUserForm({
                 className="rounded border-slate-300 text-[#21409A] focus:ring-[#21409A]"
               />
               Đảng viên
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer" title="Bỏ chọn cho tài khoản hệ thống hoặc người không thuộc diện đánh giá năm nay: không kê khai, không tính vào số liệu đơn vị">
+              <input
+                type="checkbox"
+                checked={staff.isEvaluationSubject}
+                onChange={(e) => setStaff({ ...staff, isEvaluationSubject: e.target.checked })}
+                className="rounded border-slate-300 text-[#21409A] focus:ring-[#21409A]"
+              />
+              Thuộc diện đánh giá
             </label>
           </div>
           <div className="grid grid-cols-2 gap-3">

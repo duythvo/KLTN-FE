@@ -1,8 +1,8 @@
 import { useAuth } from "@/context/AuthContext";
 import { LoginForm } from "@/features/auth/components/LoginForm";
-import { returnPath } from "@/lib/sessionGuard";
+import { loginTarget } from "@/lib/sessionGuard";
 import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 // Real IUH official logos
 import iuhLogoFull from "@/assets/1. Logo chính thức/Logo chính thức.png";
 import iuhLogoMark from "@/assets/2. Logo rút gọn/Logo rút gọn.png";
@@ -15,6 +15,7 @@ import iuhLogoMark from "@/assets/2. Logo rút gọn/Logo rút gọn.png";
 function LoginPage() {
   const { isAuthenticated, isLoadingUser } = useAuth();
   const navigate = useNavigate();
+  const { search } = useLocation();
 
   useEffect(() => {
     // Preload dashboard page chunk in background so navigation after login is instant
@@ -23,9 +24,9 @@ function LoginPage() {
 
   useEffect(() => {
     if (!isLoadingUser && isAuthenticated) {
-      navigate(returnPath() ?? "/dashboard", { replace: true });
+      navigate(loginTarget(search), { replace: true });
     }
-  }, [isAuthenticated, isLoadingUser, navigate]);
+  }, [isAuthenticated, isLoadingUser, navigate, search]);
 
   return (
     <div className="relative flex min-h-screen overflow-hidden">

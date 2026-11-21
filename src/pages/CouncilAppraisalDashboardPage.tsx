@@ -1,4 +1,5 @@
 import { StatKpiCard } from "@/features/dashboard/components/StatKpiCard";
+import { ActivePeriodLabel } from "@/components/evaluation/ActivePeriodLabel";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,9 +12,6 @@ DialogFooter,
 DialogHeader,
 DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from "@/components/ui/select";
 import {
 Table,
 TableBody,
@@ -23,12 +21,12 @@ TableHeader,
 TableRow,
 } from "@/components/ui/table";
 import { Tabs,TabsContent,TabsList,TabsTrigger } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/textarea";
 import { evaluationApi } from "@/features/evaluation/api";
+import { SchoolDossierReview } from "@/components/evaluation/SchoolDossierReview";
+import { SchoolVotePanel } from "@/components/evaluation/SchoolVotePanel";
 import type {
 CouncilAppraisalSummaryDto,
 DepartmentAppraisalItemDto,
-PaperBallotResultDto,
 PeriodResponseDto,
 } from "@/services/evaluation.types";
 import {
@@ -37,15 +35,12 @@ ArrowRight,
 Award,
 Building2,
 CheckCircle2,
-ExternalLink,
 Eye,
 FileCheck,
 FileText,
 RefreshCw,
-Save,
 Users,
 Vote,
-XCircle
 } from "lucide-react";
 import { useEffect,useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -63,17 +58,6 @@ export default function CouncilAppraisalDashboardPage() {
 
   // Modal inspection & actions
   const [inspectDept, setInspectDept] = useState<DepartmentAppraisalItemDto | null>(null);
-  const [returnDialogOpen, setReturnDialogOpen] = useState(false);
-  const [targetDossierId, setTargetDossierId] = useState<string>("");
-  const [returnComments, setReturnComments] = useState("");
-  const [exceptionReason, setExceptionReason] = useState("");
-  const [exceptionDialogOpen, setExceptionDialogOpen] = useState(false);
-  const [actionLoading, setActionLoading] = useState(false);
-
-  // Paper ballot tab states
-  const [paperBallots, setPaperBallots] = useState<PaperBallotResultDto[]>([]);
-  const [ballotScanUrl, setBallotScanUrl] = useState("");
-  const [ballotSaving, setBallotSaving] = useState(false);
 
   // Initial load: periods
   useEffect(() => {
@@ -82,8 +66,8 @@ export default function CouncilAppraisalDashboardPage() {
         const periodList = await evaluationApi.getPeriods();
         setPeriods(periodList);
         if (periodList.length > 0) {
-          const active = periodList.find((p) => p.status === "OPEN") || periodList[0];
-          setSelectedPeriodId(active.id);
+          const active = periodList.find((p) => p.status === "OPEN");
+          if (active) setSelectedPeriodId(active.id);
         }
       } catch (err: any) {
         toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.evaluationPeriodsLoadFailed));
@@ -102,43 +86,7 @@ export default function CouncilAppraisalDashboardPage() {
   const loadData = async (periodId: string) => {
     setLoading(true);
     try {
-      const [sumRes, ballotRes] = await Promise.all([
-        evaluationApi.getCouncilAppraisalSummary(periodId),
-        evaluationApi.getPaperBallots(periodId).catch(() => [] as PaperBallotResultDto[]),
-      ]);
-      setSummary(sumRes);
-
-      // Populate paper ballot list
-      if (ballotRes && ballotRes.length > 0) {
-        setPaperBallots(ballotRes);
-        if (ballotRes[0]?.ballotScanUrl) {
-          setBallotScanUrl(ballotRes[0].ballotScanUrl);
-        }
-      } else {
-        // Auto initialize paper ballot rows from CSTĐCS nominees across departments
-        const initialBallots: PaperBallotResultDto[] = [];
-        sumRes.departments.forEach((dept) => {
-          dept.nominations
-            .filter((n) => n.awardTitle.includes("CSTĐCS") || n.awardTitle.includes("CSTĐ") || n.awardTitle.includes("BK"))
-            .forEach((nom) => {
-              initialBallots.push({
-                periodId,
-                nominationId: nom.id,
-                userId: nom.userId,
-                departmentId: dept.departmentId,
-                departmentName: dept.departmentName,
-                nomineeName: (nom.userFullName || 'Ứng viên'),
-                awardTitle: nom.awardTitle,
-                totalVotes: 15, // default council members
-                agreeVotes: 15,
-                disagreeVotes: 0,
-                voteRatio: 100.0,
-                isPassed: true,
-              });
-            });
-        });
-        setPaperBallots(initialBallots);
-      }
+      setSummary(await evaluationApi.getCouncilAppraisalSummary(periodId));
     } catch (err: any) {
       toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.appraisalBoardLoadFailed));
     } finally {
@@ -147,140 +95,13 @@ export default function CouncilAppraisalDashboardPage() {
   };
 
   // Review actions
-  const handleApprove = async (dossierId: string) => {
-    setActionLoading(true);
-    try {
-      await evaluationApi.reviewCouncilDossier({
-        dossierId,
-        reviewStatus: "APPROVED",
-        comments: "Hội đồng Thẩm định Toàn trường thông qua hồ sơ đề xuất.",
-      });
-      toast.success(COMMON_UI_MESSAGES.unitDossierApproved);
-      await loadData(selectedPeriodId);
-      if (inspectDept?.dossierId === dossierId) setInspectDept(null);
-    } catch (err: any) {
-      toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.unitDossierApproveFailed));
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleOpenExceptionDialog = (dossierId: string) => {
-    setTargetDossierId(dossierId);
-    setExceptionReason("Hội đồng chấp thuận ngoại lệ theo hồ sơ minh chứng thành tích xuất sắc đột xuất.");
-    setExceptionDialogOpen(true);
-  };
-
-  const handleConfirmException = async () => {
-    if (!exceptionReason.trim()) {
-      toast.warning("Vui lòng nhập lý do chấp thuận đặc cách.");
-      return;
-    }
-    setActionLoading(true);
-    try {
-      await evaluationApi.reviewCouncilDossier({
-        dossierId: targetDossierId,
-        reviewStatus: "EXCEPTION_ACCEPTED",
-        isExceptionAccepted: true,
-        exceptionReason: exceptionReason.trim(),
-        comments: "Chấp thuận đặc cách vượt trần theo đề xuất của đơn vị.",
-      });
-      toast.success(COMMON_UI_MESSAGES.unitDossierExceptionAccepted);
-      setExceptionDialogOpen(false);
-      await loadData(selectedPeriodId);
-      if (inspectDept?.dossierId === targetDossierId) setInspectDept(null);
-    } catch (err: any) {
-      toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.unitDossierExceptionFailed));
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleOpenReturnDialog = (dossierId: string) => {
-    setTargetDossierId(dossierId);
-    setReturnComments("");
-    setReturnDialogOpen(true);
-  };
-
-  const handleConfirmReturn = async () => {
-    if (!returnComments.trim()) {
-      toast.warning("Vui lòng nhập lý do trả hồ sơ / yêu cầu điều chỉnh.");
-      return;
-    }
-    setActionLoading(true);
-    try {
-      await evaluationApi.reviewCouncilDossier({
-        dossierId: targetDossierId,
-        reviewStatus: "RETURNED",
-        comments: returnComments.trim(),
-      });
-      toast.success(COMMON_UI_MESSAGES.unitDossierReturned);
-      setReturnDialogOpen(false);
-      await loadData(selectedPeriodId);
-      if (inspectDept?.dossierId === targetDossierId) setInspectDept(null);
-    } catch (err: any) {
-      toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.unitDossierReturnFailed));
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
   // Paper ballot updates
-  const handleVoteChange = (index: number, total: number, agree: number) => {
-    const updated = [...paperBallots];
-    const item = { ...updated[index] };
-    const validTotal = Math.max(1, total);
-    const validAgree = Math.min(validTotal, Math.max(0, agree));
-    const disagree = validTotal - validAgree;
-    const ratio = Math.round((validAgree / validTotal) * 10000) / 100;
-    const passed = ratio >= 80.0; // Council threshold 80% or 50%
-
-    item.totalVotes = validTotal;
-    item.agreeVotes = validAgree;
-    item.disagreeVotes = disagree;
-    item.voteRatio = ratio;
-    item.isPassed = passed;
-    item.ballotScanUrl = ballotScanUrl;
-
-    updated[index] = item;
-    setPaperBallots(updated);
-  };
-
-  const handleSaveBallots = async () => {
-    if (!selectedPeriodId) return;
-    setBallotSaving(true);
-    try {
-      const itemsToSave = paperBallots.map((b) => ({
-        ...b,
-        periodId: selectedPeriodId,
-        ballotScanUrl: ballotScanUrl.trim() || undefined,
-      }));
-      await evaluationApi.recordPaperBallots(selectedPeriodId, itemsToSave);
-      toast.success(COMMON_UI_MESSAGES.paperBallotsSaved);
-      await loadData(selectedPeriodId);
-    } catch (err: any) {
-      toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.paperBallotsSaveFailed));
-    } finally {
-      setBallotSaving(false);
-    }
-  };
 
   return (
     <div className="space-y-6 pb-12">
       {/* Top Banner / Navigation */}
       <PageHeader title={"Thẩm định hồ sơ thi đua"} breadcrumbs={[{ label: "Thẩm định hồ sơ thi đua" }]} actions={<><div className="flex items-center gap-3">
-          <Select value={selectedPeriodId} onValueChange={setSelectedPeriodId}>
-            <SelectTrigger className="w-[260px] bg-white">
-              <SelectValue placeholder="Chọn đợt thi đua..." />
-            </SelectTrigger>
-            <SelectContent>
-              {periods.map((p) => (
-                <SelectItem key={p.id} value={p.id}>
-                  {p.name} ({p.academicYear})
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <ActivePeriodLabel period={periods.find((p) => p.id === selectedPeriodId)} />
 
           <Button
             variant="outline"
@@ -343,7 +164,7 @@ export default function CouncilAppraisalDashboardPage() {
           </TabsTrigger>
           <TabsTrigger value="ballot" className="gap-2">
             <Vote className="h-4 w-4" />
-            <span>Bỏ phiếu Giấy Hội đồng ({paperBallots.length})</span>
+            <span>Họp Hội đồng trường</span>
           </TabsTrigger>
         </TabsList>
 
@@ -535,57 +356,9 @@ export default function CouncilAppraisalDashboardPage() {
                                 title="Xem danh sách ứng viên & chi tiết"
                               >
                                 <Eye className="h-3.5 w-3.5 text-slate-600" />
-                                <span>Chi tiết</span>
+                                <span>Thẩm định</span>
                               </Button>
 
-                              {/* Quick Review Buttons */}
-                              {isExceeded ? (
-                                <>
-                                  <Button
-                                    size="sm"
-                                    className="h-8 px-2 text-xs bg-amber-600 hover:bg-amber-700 text-white gap-1"
-                                    onClick={() => handleOpenExceptionDialog(dept.dossierId)}
-                                    disabled={actionLoading}
-                                    title="Chấp thuận ngoại lệ vượt trần"
-                                  >
-                                    <CheckCircle2 className="h-3.5 w-3.5" />
-                                    <span>Đặc cách</span>
-                                  </Button>
-                                  <Button
-                                    size="sm"
-                                    variant="destructive"
-                                    className="h-8 px-2 text-xs gap-1"
-                                    onClick={() => handleOpenReturnDialog(dept.dossierId)}
-                                    disabled={actionLoading}
-                                    title="Yêu cầu Đơn vị điều chỉnh"
-                                  >
-                                    <XCircle className="h-3.5 w-3.5" />
-                                    <span>Y/c Điều chỉnh</span>
-                                  </Button>
-                                </>
-                              ) : (
-                                <>
-                                  <Button
-                                    size="sm"
-                                    className="h-8 px-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
-                                    onClick={() => handleApprove(dept.dossierId)}
-                                    disabled={actionLoading}
-                                  >
-                                    <CheckCircle2 className="h-3.5 w-3.5" />
-                                    <span>Duyệt</span>
-                                  </Button>
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-8 px-2 text-xs text-orange-600 border-orange-200 hover:bg-orange-50 gap-1"
-                                    onClick={() => handleOpenReturnDialog(dept.dossierId)}
-                                    disabled={actionLoading}
-                                  >
-                                    <XCircle className="h-3.5 w-3.5" />
-                                    <span>Trả lại</span>
-                                  </Button>
-                                </>
-                              )}
                             </div>
                           </TableCell>
                         </TableRow>
@@ -600,148 +373,13 @@ export default function CouncilAppraisalDashboardPage() {
 
         {/* ─── TAB 2: Paper Ballot Fallback ───────────────────────────── */}
         <TabsContent value="ballot" className="space-y-4">
-          <Card className="shadow-xs border-slate-200">
-            <CardHeader className="pb-3 border-b border-slate-100">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                  <CardTitle className="text-base font-semibold text-slate-800 flex items-center gap-2">
-                    
-                    <span>Nhập Kết quả Bỏ phiếu Giấy Hội đồng Toàn trường</span>
-                  </CardTitle>
-                  
-                </div>
-                <Button
-                  onClick={handleSaveBallots}
-                  disabled={ballotSaving || paperBallots.length === 0}
-                  className="bg-[#21409A] hover:bg-[#1a337d] text-white gap-2 shadow-xs"
-                >
-                  <Save className="h-4 w-4" />
-                  <span>{ballotSaving ? "Đang lưu..." : "Lưu kết quả"}</span>
-                </Button>
-              </div>
-
-              {/* Scanned Ballot Document Link */}
-              <div className="pt-3 flex flex-col sm:flex-row items-center gap-3">
-                <Label htmlFor="ballotUrl" className="text-xs font-semibold text-slate-700 whitespace-nowrap">
-                  Link Biên bản kiểm phiếu (.pdf scan):
-                </Label>
-                <Input
-                  id="ballotUrl"
-                  placeholder="https://.../bien-ban-kiem-phieu-hoi-dong.pdf"
-                  value={ballotScanUrl}
-                  onChange={(e) => setBallotScanUrl(e.target.value)}
-                  className="h-8 text-xs bg-white"
-                />
-              </div>
-            </CardHeader>
-
-            <CardContent className="p-0 overflow-x-auto">
-              <Table>
-                <TableHeader className="bg-slate-50 text-slate-700 text-sm">
-                  <TableRow>
-                    <TableHead className="w-[50px] text-center">STT</TableHead>
-                    <TableHead className="w-[180px]">Họ và Tên</TableHead>
-                    <TableHead className="w-[160px]">Đơn vị</TableHead>
-                    <TableHead className="w-[150px]">Danh hiệu đề xuất</TableHead>
-                    <TableHead className="text-center w-[120px]">Tổng số phiếu</TableHead>
-                    <TableHead className="text-center w-[120px]">Phiếu tán thành</TableHead>
-                    <TableHead className="text-center w-[120px]">Phiếu không tán thành</TableHead>
-                    <TableHead className="text-center w-[120px]">Tỷ lệ tán thành</TableHead>
-                    <TableHead className="text-center w-[120px]">Kết quả</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {paperBallots.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={9} className="text-center py-8 text-slate-400 text-sm">
-                        Không có ứng viên nào cần bỏ phiếu giấy trong đợt này.
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    paperBallots.map((ballot, idx) => {
-                      const ratio = ballot.voteRatio || 0;
-                      const passed = ballot.isPassed ?? ratio >= 80.0;
-
-                      return (
-                        <TableRow key={idx} className="hover:bg-slate-50">
-                          <TableCell className="text-center font-medium text-slate-500 text-sm">
-                            {idx + 1}
-                          </TableCell>
-                          <TableCell className="font-semibold text-slate-900 text-sm">
-                            {ballot.nomineeName}
-                          </TableCell>
-                          <TableCell className="text-slate-600 text-sm">
-                            {ballot.departmentName || "---"}
-                          </TableCell>
-                          <TableCell className="text-sm font-medium text-slate-700">
-                            <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 text-xs">
-                              {ballot.awardTitle}
-                            </Badge>
-                          </TableCell>
-
-                          {/* Total votes */}
-                          <TableCell className="text-center">
-                            <Input
-                              type="number"
-                              min={1}
-                              value={ballot.totalVotes}
-                              onChange={(e) =>
-                                handleVoteChange(idx, Number(e.target.value), ballot.agreeVotes)
-                              }
-                              className="h-7 w-20 text-center text-xs mx-auto"
-                            />
-                          </TableCell>
-
-                          {/* Agree votes */}
-                          <TableCell className="text-center">
-                            <Input
-                              type="number"
-                              min={0}
-                              max={ballot.totalVotes}
-                              value={ballot.agreeVotes}
-                              onChange={(e) =>
-                                handleVoteChange(idx, ballot.totalVotes, Number(e.target.value))
-                              }
-                              className="h-7 w-20 text-center text-xs mx-auto font-semibold text-emerald-700"
-                            />
-                          </TableCell>
-
-                          {/* Disagree votes (auto) */}
-                          <TableCell className="text-center text-sm font-medium text-slate-500">
-                            {ballot.disagreeVotes}
-                          </TableCell>
-
-                          {/* Ratio */}
-                          <TableCell className="text-center text-sm font-bold text-slate-800">
-                            {ratio.toFixed(1)}%
-                          </TableCell>
-
-                          {/* Pass/Fail badge */}
-                          <TableCell className="text-center">
-                            {passed ? (
-                              <Badge className="bg-emerald-600 text-white text-xs">
-                                Đạt ({ratio.toFixed(0)}%)
-                              </Badge>
-                            ) : (
-                              <Badge variant="destructive" className="text-xs">
-                                Không đạt
-                              </Badge>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })
-                  )}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
+          <SchoolVotePanel periodId={selectedPeriodId} />
         </TabsContent>
       </Tabs>
 
       {/* ─── MODAL: Unit Dossier Inspection (Details) ───────────────── */}
       <Dialog open={!!inspectDept} onOpenChange={(open) => !open && setInspectDept(null)}>
-        <DialogContent className="max-w-4xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-slate-900 flex items-center justify-between">
               <span>Hồ sơ Đề xuất Thi đua: {inspectDept?.departmentName}</span>
@@ -757,268 +395,17 @@ export default function CouncilAppraisalDashboardPage() {
           </DialogHeader>
 
           {inspectDept && (
-            <div className="space-y-4 pt-2">
-              {/* Quota breakdown box */}
-              <div
-                className={`p-3 rounded-lg border text-xs ${
-                  inspectDept.isCeilingExceeded
-                    ? "bg-red-50 border-red-200 text-red-900"
-                    : "bg-emerald-50 border-emerald-200 text-emerald-900"
-                }`}
-              >
-                <div className="font-bold flex items-center gap-2">
-                  {inspectDept.isCeilingExceeded ? (
-                    <AlertTriangle className="h-4 w-4 text-red-600" />
-                  ) : (
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                  )}
-                  <span>
-                    Đơn vị đề xuất {inspectDept.cstdcsNominatedCount} CSTĐCS / Chỉ tiêu tối đa {inspectDept.cstdcsQuota}{" "}
-                    {inspectDept.isCeilingExceeded
-                      ? `(Vượt ${inspectDept.cstdcsNominatedCount - inspectDept.cstdcsQuota} người)`
-                      : "(Hợp lệ theo trần 15%)"}
-                  </span>
-                </div>
-                <div className="mt-1 text-slate-600">
-                  Tổng số LĐTT đơn vị: <strong>{inspectDept.totalEligibleLdtt}</strong> người. Trần CSTĐCS (15% số thành viên đơn vị) = <strong>{inspectDept.cstdcsQuota}</strong> người.
-                </div>
-              </div>
-
-              {/* Exception note if exists */}
-              {inspectDept.hasExceptionExplanation && (
-                <div className="p-3 bg-amber-50 rounded-lg border border-amber-200 text-xs text-amber-900 space-y-1">
-                  <div className="font-semibold flex items-center gap-1.5">
-                    <FileText className="h-4 w-4 text-amber-700" />
-                    <span>Giải trình đề xuất vượt trần của đơn vị:</span>
-                  </div>
-                  <p className="text-slate-700 italic">
-                    {inspectDept.exceptionExplanationText || "Đơn vị có đính kèm công văn giải trình chi tiết về thành tích đột xuất."}
-                  </p>
-                  {inspectDept.exceptionAttachmentUrl && (
-                    <a
-                      href={inspectDept.exceptionAttachmentUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-blue-600 hover:underline inline-flex items-center gap-1 mt-1 font-medium"
-                    >
-                      <ExternalLink className="h-3 w-3" /> Xem file giải trình đính kèm
-                    </a>
-                  )}
-                </div>
-              )}
-
-              {/* Scanned files row */}
-              <div className="flex flex-wrap items-center gap-4 text-xs">
-                {inspectDept.scannedProposalUrl && (
-                  <a
-                    href={inspectDept.scannedProposalUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="p-2 border rounded-md bg-slate-50 hover:bg-slate-100 flex items-center gap-2 text-blue-600 font-medium"
-                  >
-                    <FileText className="h-4 w-4" />
-                    <span>Tờ trình 01 Scan (Số: {inspectDept.proposalNumber || "---"})</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                )}
-                {inspectDept.scannedMinutesUrl && (
-                  <a
-                    href={inspectDept.scannedMinutesUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="p-2 border rounded-md bg-slate-50 hover:bg-slate-100 flex items-center gap-2 text-blue-600 font-medium"
-                  >
-                    <FileCheck className="h-4 w-4" />
-                    <span>Biên bản họp Scan (Số: {inspectDept.meetingMinutesNumber || "---"})</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                )}
-              </div>
-
-              {/* Nominees list */}
-              <div>
-                <h4 className="text-sm font-bold text-slate-800 mb-2">
-                  Danh sách Cá nhân & Tập thể được đề xuất ({inspectDept.nominations.length}):
-                </h4>
-                <div className="border rounded-md overflow-hidden">
-                  <Table>
-                    <TableHeader className="bg-slate-50 text-sm">
-                      <TableRow>
-                        <TableHead className="w-[50px] text-center">STT</TableHead>
-                        <TableHead>Họ và Tên</TableHead>
-                        <TableHead>Chức danh / Đơn vị</TableHead>
-                        <TableHead>Danh hiệu đề xuất</TableHead>
-                        <TableHead className="w-[180px]">Thành tích nổi bật</TableHead>
-                        <TableHead className="text-center">Số tháng loại A</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {inspectDept.nominations.length === 0 ? (
-                        <TableRow>
-                          <TableCell colSpan={6} className="text-center py-4 text-sm text-slate-400">
-                            Không có ứng viên nào.
-                          </TableCell>
-                        </TableRow>
-                      ) : (
-                        inspectDept.nominations.map((nom, idx) => (
-                          <TableRow key={nom.id || idx} className="text-xs">
-                            <TableCell className="text-center text-slate-500">{idx + 1}</TableCell>
-                            <TableCell className="font-semibold text-slate-800">{(nom.userFullName || 'Ứng viên')}</TableCell>
-                            <TableCell className="text-slate-600">{(nom.personalId || inspectDept.departmentName)}</TableCell>
-                            <TableCell>
-                              <Badge
-                                variant="outline"
-                                className={`text-xs ${
-                                  nom.awardTitle.includes("CSTĐCS")
-                                    ? "bg-amber-50 text-amber-800 border-amber-300 font-bold"
-                                    : "bg-blue-50 text-blue-800 border-blue-200"
-                                }`}
-                              >
-                                {nom.awardTitle}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="text-slate-600 max-w-[200px] truncate" title={nom.note}>
-                              {nom.note || "Đạt chuẩn nhiệm vụ năm học"}
-                            </TableCell>
-                            <TableCell className="text-center font-bold text-emerald-700">
-                              {"10/10"}
-                            </TableCell>
-                          </TableRow>
-                        ))
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
-              </div>
-            </div>
+            <SchoolDossierReview periodId={selectedPeriodId} departmentId={inspectDept.departmentId}
+              dossierId={inspectDept.dossierId} departmentName={inspectDept.departmentName}
+              onConcluded={() => { setInspectDept(null); void loadData(selectedPeriodId); }} />
           )}
 
-          <DialogFooter className="mt-4 gap-2 flex-wrap">
-            <Button variant="outline" onClick={() => setInspectDept(null)}>
-              Đóng
-            </Button>
-            {inspectDept?.isCeilingExceeded ? (
-              <>
-                <Button
-                  className="bg-amber-600 hover:bg-amber-700 text-white gap-1.5"
-                  onClick={() => {
-                    handleOpenExceptionDialog(inspectDept.dossierId);
-                  }}
-                >
-                  <CheckCircle2 className="h-4 w-4" />
-                  <span>Chấp thuận đặc cách</span>
-                </Button>
-                <Button
-                  variant="destructive"
-                  className="gap-1.5"
-                  onClick={() => {
-                    handleOpenReturnDialog(inspectDept.dossierId);
-                  }}
-                >
-                  <XCircle className="h-4 w-4" />
-                  <span>Yêu cầu điều chỉnh</span>
-                </Button>
-              </>
-            ) : (
-              <Button
-                className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
-                onClick={() => {
-                  if (inspectDept) handleApprove(inspectDept.dossierId);
-                }}
-              >
-                <CheckCircle2 className="h-4 w-4" />
-                <span>Duyệt thông qua</span>
-              </Button>
-            )}
+          <DialogFooter className="mt-4">
+            <Button variant="outline" onClick={() => setInspectDept(null)}>Đóng</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* ─── MODAL: Exception Acceptance Dialog ─────────────────────── */}
-      <Dialog open={exceptionDialogOpen} onOpenChange={setExceptionDialogOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-base font-bold text-amber-800 flex items-center gap-2">
-              <CheckCircle2 className="h-5 w-5 text-amber-600" />
-              <span>Chấp thuận Đặc cách Vượt trần</span>
-            </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
-              Ghi nhận quyết định phê duyệt ngoại lệ chỉ tiêu cho đơn vị theo cơ chế đặc cách của Nhà trường.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-3 py-2 text-xs">
-            <Label htmlFor="exceptionReason" className="font-semibold text-slate-700">
-              Lý do chấp thuận đặc cách:
-            </Label>
-            <Textarea
-              id="exceptionReason"
-              rows={4}
-              placeholder="Nhập căn cứ chấp thuận (VD: Đơn vị đạt giải thưởng nghiên cứu khoa học cấp Bộ, được BGH thống nhất ngoại lệ...)"
-              value={exceptionReason}
-              onChange={(e) => setExceptionReason(e.target.value)}
-              className="text-xs"
-            />
-          </div>
-
-          <DialogFooter className="gap-2">
-            <Button variant="outline" size="sm" onClick={() => setExceptionDialogOpen(false)}>
-              Hủy
-            </Button>
-            <Button
-              size="sm"
-              className="bg-amber-600 hover:bg-amber-700 text-white"
-              onClick={handleConfirmException}
-              disabled={actionLoading}
-            >
-              {actionLoading ? "Đang xử lý..." : "Đặc cách"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* ─── MODAL: Return / Request Adjustment Dialog ──────────────── */}
-      <Dialog open={returnDialogOpen} onOpenChange={setReturnDialogOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-base font-bold text-red-800 flex items-center gap-2">
-              <XCircle className="h-5 w-5 text-red-600" />
-              <span>Yêu cầu Đơn vị Điều chỉnh Hồ sơ</span>
-            </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
-              Gửi thông báo và chuyển hồ sơ về trạng thái để Trưởng đơn vị cập nhật lại danh sách hoặc bổ sung minh chứng.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-3 py-2 text-xs">
-            <Label htmlFor="returnComments" className="font-semibold text-slate-700">
-              Ý kiến thẩm định / Lý do yêu cầu điều chỉnh:
-            </Label>
-            <Textarea
-              id="returnComments"
-              rows={4}
-              placeholder="VD: Đơn vị vượt chỉ tiêu 1 CSTĐCS (đề xuất 4/3). Đề nghị đơn vị họp bình xét lại danh sách theo đúng tỷ lệ 15% hoặc bổ sung tờ trình giải trình đặc cách."
-              value={returnComments}
-              onChange={(e) => setReturnComments(e.target.value)}
-              className="text-xs"
-            />
-          </div>
-
-          <DialogFooter className="gap-2">
-            <Button variant="outline" size="sm" onClick={() => setReturnDialogOpen(false)}>
-              Hủy
-            </Button>
-            <Button
-              size="sm"
-              variant="destructive"
-              onClick={handleConfirmReturn}
-              disabled={actionLoading}
-            >
-              {actionLoading ? "Đang gửi..." : "Gửi yêu cầu"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

@@ -1,4 +1,5 @@
-export type PeriodStatus = "DRAFT" | "OPEN" | "CLOSED" | "ARCHIVED";
+/** PREPARING: đã phát hành — thư ký nạp điểm tháng, viên chức chưa thấy; tự mở vào ngày bắt đầu (PHASE-11). */
+export type PeriodStatus = "DRAFT" | "PREPARING" | "OPEN" | "CLOSED" | "ARCHIVED";
 
 export type MonthlyRatingGrade = "A" | "B" | "C" | "D" | "KHONG_XEP_LOAI" | "NGHI_THAI_SAN" | "NGHI_OM";
 
@@ -6,6 +7,8 @@ export type PersonalEvaluationStatus =
   | "DRAFT"
   | "SUBMITTED"
   | "PARTY_REVIEWED"
+  /** Trưởng đơn vị đã duyệt — hồ sơ vào danh sách bình xét thi đua cá nhân. */
+  | "UNIT_APPROVED"
   | "UNIT_REVIEWED"
   | "FINAL_APPROVED"
   | "RETURNED";
@@ -23,11 +26,17 @@ export type AnnualEvaluationRating =
   | "KHONG_HOAN_THANH_NHIEM_VU";
 
 export interface PeriodResponseDto {
+  /** Công văn hướng dẫn tổng kết thi đua của Trường (in vào Tờ trình Mẫu 1). */
+  guidanceDocNumber?: string;
+  guidanceDocDate?: string;
   id: string;
   academicYear: string;
   name: string;
+  ratingDeadline: string;
   startDate: string;
   personalDeadline: string;
+  /** Hạn chi bộ nhận xét & trưởng đơn vị duyệt = chốt danh sách bình xét. */
+  reviewDeadline: string;
   unitDeadline: string;
   endDate: string;
   status: PeriodStatus;
@@ -43,9 +52,14 @@ export interface EndStageEarlyRequestDto {
 }
 
 export interface UpdatePeriodRequestDto {
+  /** Công văn hướng dẫn tổng kết thi đua của Trường (in vào Tờ trình Mẫu 1). */
+  guidanceDocNumber?: string;
+  guidanceDocDate?: string;
   name?: string;
+  ratingDeadline?: string;
   startDate?: string;
   personalDeadline?: string;
+  reviewDeadline?: string;
   unitDeadline?: string;
   endDate?: string;
   status?: PeriodStatus;
@@ -53,10 +67,16 @@ export interface UpdatePeriodRequestDto {
 }
 
 export interface CreatePeriodRequest {
+  /** Công văn hướng dẫn tổng kết thi đua của Trường (in vào Tờ trình Mẫu 1). */
+  guidanceDocNumber?: string;
+  guidanceDocDate?: string;
   academicYear: string;
   name: string;
+  ratingDeadline: string;
   startDate: string;
   personalDeadline: string;
+  /** Hạn chi bộ nhận xét & trưởng đơn vị duyệt = chốt danh sách bình xét. */
+  reviewDeadline: string;
   unitDeadline: string;
   endDate: string;
 }
@@ -67,11 +87,36 @@ export interface RowErrorDto {
   reason: string;
 }
 
+export type MonthlyRatingBatchStatus = "SUBMITTED" | "PUBLISHED" | "REJECTED" | "WITHDRAWN";
+
 export interface MonthlyRatingImportResultDto {
   totalRows: number;
   successCount: number;
   errorCount: number;
   errors: RowErrorDto[];
+  /** Lô được tạo (null nếu cả tệp bị từ chối). */
+  batchId?: string | null;
+  /** SUBMITTED: Thư ký nạp, chờ TC-HC duyệt · PUBLISHED: TC-HC nạp, có hiệu lực ngay. */
+  batchStatus?: MonthlyRatingBatchStatus | null;
+  message?: string | null;
+}
+
+/** Một lô điểm tháng (Thư ký Khoa nạp → TC-HC ban hành / trả lại). */
+export interface MonthlyRatingBatchDto {
+  id: string;
+  periodId: string;
+  departmentId?: string | null;
+  departmentName: string;
+  status: MonthlyRatingBatchStatus;
+  sourceFileName?: string | null;
+  itemCount: number;
+  staffCount: number;
+  submittedBy?: string;
+  submittedAt: string;
+  reviewedBy?: string | null;
+  reviewedAt?: string | null;
+  rejectReason?: string | null;
+  items?: MonthlyRatingResponseDto[] | null;
 }
 
 export interface MonthlyRatingResponseDto {
@@ -86,11 +131,30 @@ export interface MonthlyRatingResponseDto {
   note?: string;
 }
 
+/** ELIGIBLE: đạt · INELIGIBLE: không đạt · PENDING_DATA: còn thiếu dữ liệu (ví dụ tháng chưa ban hành điểm). */
+export type EligibilityStatus = "ELIGIBLE" | "INELIGIBLE" | "PENDING_DATA";
+
 export interface EligibilityResultDto {
   awardTitle: string;
+  status?: EligibilityStatus;
   eligible: boolean;
+  /** Tiêu chuẩn bị vi phạm, kèm trích dẫn trang CV 882. */
   failedReasons: string[];
+  /** Dữ liệu còn thiếu khiến chưa thể kết luận. */
+  pendingReasons?: string[];
   metrics: Record<string, unknown>;
+  /** Căn cứ CSTĐCS: Xuất sắc hoặc Sáng kiến. */
+  basis?: "EXCELLENT" | "INNOVATION" | null;
+}
+
+/** Một ô của lưới 12 tháng (T8 → T7). grade = null: chưa có kết quả; employed = false: trước ngày tuyển dụng. */
+export interface MonthlyRatingItemDto {
+  month: number;
+  year: number;
+  grade?: MonthlyRatingGrade | null;
+  employed?: boolean;
+  /** Tháng 7 chưa có điểm, tạm tính A (không có kỷ luật trong tháng); điểm thật ban hành sau sẽ thay. */
+  provisional?: boolean;
 }
 
 export interface PersonalEvaluationSnapshotDto {
@@ -103,6 +167,8 @@ export interface PersonalEvaluationSnapshotDto {
   nckhQuotaMet: boolean;
   hasApprovedInnovation: boolean;
   workingMonths: number;
+  missingMonths?: number;
+  newHire?: boolean;
 }
 
 export interface PersonalEligibilitySummaryDto {
@@ -114,6 +180,8 @@ export interface PersonalEligibilitySummaryDto {
   ldttResult: EligibilityResultDto;
   cstdcsResult: EligibilityResultDto;
   highestEligibleTitle?: string;
+  monthlyRatings?: MonthlyRatingItemDto[];
+  emulationGateResult?: EligibilityResultDto;
 }
 
 // ─── Phase 2: Personal Evaluation (Module 1) DTOs ──────────────────────────────
@@ -140,22 +208,30 @@ export interface PartyCellReviewResponseDto {
   partyCellId: string;
   reviewerId: string;
   reviewerName?: string;
+  /** Bản ghép 4 mục con của mục 1.1 (backend tạo). */
   politicalMoralAssessment: string;
+  /** Mẫu 03 mục 1.1 — 4 mục con theo mẫu gốc. */
+  politicalIdeology?: string;
+  ethicsLifestyle?: string;
+  disciplineAwareness?: string;
+  workStyle?: string;
   dutyAssessment?: string;
   leadershipAssessment: string;
   weaknesses?: string;
-  suggestedRating: AnnualEvaluationRating;
   signatureUrl?: string;
   reviewedAt: string;
 }
 
 export interface PartyCellReviewRequestDto {
   evaluationId: string;
-  politicalMoralAssessment: string;
+  /** Mẫu 03 mục 1.1 — 4 mục con theo mẫu gốc. */
+  politicalIdeology: string;
+  ethicsLifestyle: string;
+  disciplineAwareness: string;
+  workStyle: string;
   dutyAssessment?: string;
   leadershipAssessment: string;
   weaknesses?: string;
-  suggestedRating: AnnualEvaluationRating;
   signatureUrl?: string;
 }
 
@@ -190,6 +266,10 @@ export interface PersonalEvaluationResponseDto {
   /** Rating confirmed by the unit meeting (round 1 vote or re-rating). */
   unitRating?: AnnualEvaluationRating;
   unitRatingNote?: string;
+  leaderComment?: string;
+  schoolRating?: string | null;
+  schoolComment?: string | null;
+  schoolRatingNote?: string | null;
   submittedAt?: string;
   createdAt: string;
   updatedAt: string;
@@ -197,7 +277,7 @@ export interface PersonalEvaluationResponseDto {
 
   // Điều kiện bình xét thi đua & Kỷ luật
   workingMonths?: number;
-  /** Months of the period with a monthly rating; 12 are required before declaring. */
+  /** Số tháng đã có kết quả bình xét (chỉ hiển thị, không còn chặn kê khai). */
   ratedMonths?: number;
   isUnderSixMonths?: boolean;
   hasActiveDiscipline?: boolean;
@@ -208,6 +288,42 @@ export interface PersonalEvaluationResponseDto {
   countMonthsB?: number;
   countMonthsC?: number;
   countMonthsD?: number;
+  /** Lưới 12 tháng của năm học (T8 → T7). */
+  monthlyRatings?: MonthlyRatingItemDto[];
+  /** Kết quả thẩm định CV 882 theo mức tự xếp loại đã lưu. */
+  ldttResult?: EligibilityResultDto;
+  cstdcsResult?: EligibilityResultDto;
+  /** Sáng kiến được công nhận cấp Trường trong năm học (tác giả chính hoặc đồng tác giả) — điền sẵn Mẫu 6. */
+  approvedInnovations?: ApprovedInnovationDto[];
+
+  // Khóa thao tác theo mốc hạn — backend tính, frontend chỉ đọc cờ
+  /** Cán bộ còn được sửa / nộp (nháp: đến hạn cá nhân; bị trả về: đến hạn duyệt). */
+  editable?: boolean;
+  editLockReason?: string;
+  reviewDeadline?: string;
+  // Duyệt hồ sơ (trưởng đơn vị)
+  approvedAt?: string;
+  approvable?: boolean;
+  approveBlockReason?: string;
+  returnable?: boolean;
+  /** Lịch sử xử lý hồ sơ (chỉ có ở API xem chi tiết / hồ sơ của tôi). */
+  history?: EvaluationActionLogDto[];
+}
+
+export type EvaluationAction = "SUBMITTED" | "RESUBMITTED" | "PARTY_REVIEWED" | "APPROVED" | "RETURNED";
+
+export interface EvaluationActionLogDto {
+  action: EvaluationAction;
+  actorPersonalId: string;
+  actorName?: string;
+  note?: string;
+  createdAt: string;
+}
+
+export interface ApproveBatchResultDto {
+  approvedCount: number;
+  approvedIds: string[];
+  skipped: { evaluationId: string; fullName?: string; reason: string }[];
 }
 
 
@@ -235,7 +351,8 @@ export interface UnitEvaluationRequestDto {
   workReportSummary?: string;
   criteriaScoresJson?: string;
   totalSelfScore?: number;
-  proposedRating: AnnualEvaluationRating;
+  // chưa chọn được khi lưu nháp; nộp thì server bắt buộc (PHASE-10 WP4)
+  proposedRating?: AnnualEvaluationRating;
   meetingMinutesSummary?: string;
   meetingDate?: string;
   attendeeCount?: number;
@@ -267,6 +384,8 @@ export interface UnitEvaluationResponseDto {
   appraisalScore?: number;
   appraisalRating?: AnnualEvaluationRating;
   appraisalComment?: string;
+  /** PHASE-15: Mẫu 07 Nhà trường chấm (cột BGH + ghi chú). */
+  schoolCriteriaJson?: string | null;
   version: number;
   submittedAt?: string;
   submittedBy?: string;
@@ -280,6 +399,14 @@ export interface UnitPrecheckSummaryDto {
   periodId: string;
   totalStaff: number;
   submittedStaffCount: number;
+  /** Hồ sơ đã được trưởng đơn vị duyệt — danh sách bình xét. */
+  approvedStaffCount?: number;
+  /** Đã nộp nhưng chưa duyệt — bị loại khi chốt danh sách. */
+  pendingApprovalCount?: number;
+  returnedCount?: number;
+  reviewDeadline?: string;
+  /** Đã qua hạn duyệt: danh sách chốt, được họp bỏ phiếu. */
+  listFrozen?: boolean;
   eligibleLdttCount: number;
   cstdcsQuota: number;
   maxDisciplineSeverity?: string;
@@ -289,6 +416,15 @@ export interface UnitPrecheckSummaryDto {
   unitEligibleLdtt: boolean;
   unitEligibleLdxs: boolean;
   collectiveFailedReasons: string[];
+  /** Mức độ hoàn thành của đơn vị dùng để xét (thẩm định nếu có, nếu chưa thì đề xuất). */
+  unitRating?: AnnualEvaluationRating | null;
+  eligibleCstdcsCount?: number;
+  unitLdttResult?: EligibilityResultDto;
+  unitLdxsResult?: EligibilityResultDto;
+  /** Mẫu 07 — Tiêu chí II.1 do hệ thống tính (PHASE-13). */
+  criteriaII1Level?: string | null;
+  criteriaII1Score?: number | null;
+  criteriaII1Reason?: string | null;
 }
 
 export interface EmulationNominationDto {
@@ -327,6 +463,8 @@ export interface EmulationDossierRequestDto {
   scannedMinutesUrl?: string;
   scannedSummaryListUrl?: string;
   collectiveReportJson?: string;
+  /** Thư ký cuộc họp (PHASE-14). */
+  meetingSecretaryId?: string;
 }
 
 export interface EmulationDossierResponseDto {
@@ -359,6 +497,16 @@ export interface EmulationDossierResponseDto {
   scannedSummaryListUrl?: string;
   collectiveReportJson?: string;
   councilNote?: string;
+  // PHASE-14: chữ ký từ Profile
+  leaderName?: string;
+  meetingSecretaryId?: string;
+  meetingSecretaryName?: string;
+  minutesSignRequested?: boolean;
+  secretarySigned?: boolean;
+  secretarySignedAt?: string;
+  secretarySignature?: string;
+  secretaryRejectReason?: string;
+  leaderSignature?: string;
   nominations: EmulationNominationDto[];
   version: number;
   submittedAt?: string;
@@ -510,7 +658,8 @@ export interface VoteCandidateDto {
   disagreeVotes?: number;
   abstainVotes?: number;
   voteRatio?: number;
-  isPassed?: boolean;
+  /** Vòng bầu CSTĐCS: null = bằng phiếu ở ngưỡng chỉ tiêu, chờ chủ trì chọn. */
+  isPassed?: boolean | null;
   orderIndex?: number;
   /** Unit meeting rounds: the evaluation voted on and (round 1) the self rating. */
   evaluationId?: string;
@@ -535,7 +684,11 @@ export interface VoteSessionResponseDto {
   departmentId?: string;
   expiresAt?: string;
   /** Unit meeting round; absent for the school council vote. */
-  kind?: "UNIT_RATING" | "UNIT_CSTDCS";
+  kind?: "UNIT_RATING" | "UNIT_CSTDCS" | "UNIT_CSTDCS_TIE" | "SCHOOL_CSTDCS" | "SCHOOL_CSTDCS_TIE";
+  /** Họp đơn vị: số người dự họp (mẫu số tỷ lệ biểu quyết). */
+  attendeeCount?: number | null;
+  /** ELECTRONIC / PAPER (nhập kết quả phiếu giấy). */
+  mode?: "ELECTRONIC" | "PAPER" | null;
   hasVoted: boolean;
   votedAt?: string;
   candidates: VoteCandidateDto[];
@@ -692,4 +845,13 @@ export interface PersonalCvDto {
   assetsAndIncome?: string;
   foreignRelations?: string;
   updatedAt?: string;
+}
+
+/** Sáng kiến được công nhận cấp Trường trong năm học (module Sáng kiến). */
+export interface ApprovedInnovationDto {
+  id: string;
+  name: string;
+  academicYear: string;
+  status: string;
+  mainAuthor: boolean;
 }

@@ -193,7 +193,6 @@ export default function EvaluationWorkflowPage() {
   // Stage Control for Admin / Period Creator
   const canManageStages =
     isSuper ||
-    isCouncil ||
     user?.roles?.some((r) => r.name === "ADMIN_TCHC" || r.name === "QUAN_TRI_VIEN_HE_THONG");
 
   const [stageControlModalOpen, setStageControlModalOpen] = useState(false);
@@ -266,24 +265,13 @@ export default function EvaluationWorkflowPage() {
       step: 1,
       title: "Giai đoạn 1",
       subtitle: "Cá nhân Tự đánh giá & Kê khai",
-      objective: "Toàn bộ Viên chức, Giảng viên và Người lao động thực hiện kiểm tra điều kiện thi đua, điền Phiếu tự đánh giá và bổ sung hồ sơ lý lịch.",
+      objective: "Toàn bộ Viên chức, Giảng viên và Người lao động điền Phiếu tự đánh giá và đăng ký danh hiệu thi đua.",
       participants: "Toàn thể Viên chức, Giảng viên, Người lao động trong toàn trường",
       dateRange: (p) => p?.startDate ? `Từ ${new Date(p.startDate).toLocaleDateString("vi-VN")}` : "Đầu năm học",
       deadlineText: (p) => p?.personalDeadline ? `Hạn chót: ${new Date(p.personalDeadline).toLocaleDateString("vi-VN")}` : "Hạn chót: 10/07",
       icon: FileText,
       color: "blue",
       tasks: [
-        {
-          id: "task_1_1",
-          title: "Kiểm tra điều kiện thi đua",
-          role: "STAFF",
-          roleLabel: "Viên chức cá nhân",
-          desc: "Kiểm tra xem bản thân có đủ điều kiện đăng ký danh hiệu Lao động Tiên tiến (≥ 11 tháng công tác, ≥ 11 tháng loại A, không vi phạm kỷ luật) và Chiến sĩ thi đua cơ sở.",
-          forms: ["Dữ liệu đánh giá tháng", "Hợp đồng lao động"],
-          actionLabel: "Kiểm tra điều kiện",
-          actionPath: "/evaluation/my-eligibility",
-          isPrimary: true,
-        },
         {
           id: "task_1_2",
           title: "Kê khai phiếu tự đánh giá (Mẫu 01/02)",
@@ -294,16 +282,6 @@ export default function EvaluationWorkflowPage() {
           actionLabel: "Kê khai Mẫu 01/02",
           actionPath: "/evaluation/my-dossier",
           isPrimary: true,
-        },
-        {
-          id: "task_1_3",
-          title: "Bổ sung lý lịch & minh chứng (Mẫu 09/10)",
-          role: "STAFF",
-          roleLabel: "Viên chức cá nhân",
-          desc: "Cập nhật đề tài NCKH, bài báo quốc tế/trong nước, sáng kiến cải tiến đã được công nhận trong năm học phục vụ xét thi đua.",
-          forms: ["Mẫu 09 (Bổ sung lý lịch)", "Mẫu 10 (Phiếu minh chứng sáng kiến)"],
-          actionLabel: "Bổ sung lý lịch",
-          actionPath: "/evaluation/cv-supplement",
         },
         {
           id: "task_1_4",
@@ -340,20 +318,6 @@ export default function EvaluationWorkflowPage() {
           type: "Word",
           creator: "Viên chức quản lý",
           note: "Áp dụng cho Trưởng/Phó khoa, Trưởng bộ môn, Giám đốc trung tâm.",
-        },
-        {
-          code: "Mẫu 09",
-          name: "Phiếu bổ sung lý lịch viên chức hàng năm",
-          type: "Word",
-          creator: "Viên chức cá nhân",
-          note: "Cập nhật bằng cấp, khen thưởng, kỷ luật phát sinh trong năm.",
-        },
-        {
-          code: "Mẫu 10",
-          name: "Bản tóm tắt thành tích nghiên cứu khoa học & Sáng kiến",
-          type: "Word",
-          creator: "Cá nhân đăng ký CSTĐCS",
-          note: "Bắt buộc đối với viên chức đề xuất danh hiệu Chiến sĩ thi đua cơ sở.",
         },
       ],
     },

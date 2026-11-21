@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { exportMau06 } from "@/features/evaluation/exportDossier";
+import { exportForm } from "@/features/evaluation/formTemplates";
 import {
   AlertCircle,
   Send,
@@ -22,16 +24,16 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin } from "@/lib/roleUtils";
 import { departmentApi } from "@/features/departments/api";
+import { usePartyCells } from "@/features/users/hooks/usePartyCells";
+import { useEvaluationDevTools } from "@/features/evaluation/useEvaluationDevTools";
 import { userApi } from "@/features/users/api";
 import type { DepartmentResponse } from "@/services/department.types";
-import { exportDocxWithData } from "@/lib/docxExportHelper";
 import SignatureCaptureModal from "@/components/common/SignatureCaptureModal";
 import { evaluationApi } from "@/features/evaluation/api";
 import type {
   PeriodResponseDto,
   PersonalEvaluationResponseDto,
   PartyCellReviewRequestDto,
-  AnnualEvaluationRating,
 } from "@/services/evaluation.types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,13 +44,6 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 
-const PARTY_CELLS = [
-  { id: "ALL", name: "Tất cả Chi bộ" },
-  { id: "CB_CNTT", name: "Chi bộ Khoa CNTT" },
-  { id: "pc-cntt-001", name: "Chi bộ 1 - Khoa CNTT" },
-  { id: "pc-tchc-002", name: "Chi bộ 2 - Khối Phòng ban Quản lý" },
-  { id: "pc-qtkd-003", name: "Chi bộ 3 - Khoa Quản trị kinh doanh" },
-];
 
 const RATING_DISPLAY_MAP: Record<string, { label: string; badgeClass: string }> = {
   HOAN_THANH_XUAT_SAC_NHIEM_VU: {
@@ -122,12 +117,24 @@ function renderTitlesBadge(titles?: string[]) {
   );
 }
 
+/** Chức vụ người kê khai ghi trên Mẫu 01/02 (criteriaScoresJson.position); chưa ghi thì để trống. */
+const positionOf = (ev: { criteriaScoresJson?: string | null }) => {
+  try {
+    return (JSON.parse(ev.criteriaScoresJson || "{}") as { position?: string }).position || "";
+  } catch {
+    return "";
+  }
+};
+
 export default function PartyCellReviewPage() {
   const { user } = useAuth();
   const [departments, setDepartments] = useState<DepartmentResponse[]>([]);
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>("");
+  // Toàn trường chọn chi bộ (id chi bộ thật); bí thư / chi ủy viên: backend tự giới hạn theo chi bộ của mình
   const [partyCellId, setPartyCellId] = useState<string>("ALL");
+  const { data: partyCells = [] } = usePartyCells();
+  const devTools = useEvaluationDevTools();
   const [statusFilter, setStatusFilter] = useState<"ALL" | "PENDING" | "REVIEWED">("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [evaluations, setEvaluations] = useState<PersonalEvaluationResponseDto[]>([]);
@@ -135,14 +142,20 @@ export default function PartyCellReviewPage() {
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [isEditingReviewed, setIsEditingReviewed] = useState(false);
+  // Hồ sơ chờ duyệt (đã nộp / chi bộ đã nhận xét) và chưa qua hạn duyệt — cờ returnable do backend tính
+  const canReviewSelected = !!selectedEval
+    && (selectedEval.status === "SUBMITTED" || selectedEval.status === "PARTY_REVIEWED")
+    && selectedEval.returnable === true;
 
   // Review Form state
-  const [politicalMoralAssessment, setPoliticalMoralAssessment] = useState("");
+  // Mục 1.1 của Mẫu 03 gốc gồm 4 mục con
+  const [politicalIdeology, setPoliticalIdeology] = useState("");
+  const [ethicsLifestyle, setEthicsLifestyle] = useState("");
+  const [disciplineAwareness, setDisciplineAwareness] = useState("");
+  const [workStyle, setWorkStyle] = useState("");
   const [dutyAssessment, setDutyAssessment] = useState("");
   const [leadershipAssessment, setLeadershipAssessment] = useState("");
   const [weaknesses, setWeaknesses] = useState("");
-  const [suggestedRating, setSuggestedRating] =
-    useState<AnnualEvaluationRating>("HOAN_THANH_TOT_NHIEM_VU");
 
   // Secretary Signature
   const [secretarySignature, setSecretarySignature] = useState<string>("");
@@ -213,18 +226,25 @@ export default function PartyCellReviewPage() {
     setSelectedEval(ev);
     setIsEditingReviewed(false);
     if (ev.partyCellReview) {
-      setPoliticalMoralAssessment(ev.partyCellReview.politicalMoralAssessment || "");
+      const r = ev.partyCellReview;
+      const split = !!(r.politicalIdeology || r.ethicsLifestyle || r.disciplineAwareness || r.workStyle);
+      // Nhận xét lưu trước khi tách 4 mục: đưa toàn bộ vào mục đầu để bí thư tách lại khi cập nhật
+      setPoliticalIdeology(split ? r.politicalIdeology || "" : r.politicalMoralAssessment || "");
+      setEthicsLifestyle(r.ethicsLifestyle || "");
+      setDisciplineAwareness(r.disciplineAwareness || "");
+      setWorkStyle(r.workStyle || "");
       setDutyAssessment(ev.partyCellReview.dutyAssessment || "");
       setLeadershipAssessment(ev.partyCellReview.leadershipAssessment || "");
       setWeaknesses(ev.partyCellReview.weaknesses || "");
-      setSuggestedRating(ev.partyCellReview.suggestedRating || "HOAN_THANH_TOT_NHIEM_VU");
       setSecretarySignature(ev.partyCellReview.signatureUrl || "");
     } else {
-      setPoliticalMoralAssessment("");
+      setPoliticalIdeology("");
+      setEthicsLifestyle("");
+      setDisciplineAwareness("");
+      setWorkStyle("");
       setDutyAssessment("");
       setLeadershipAssessment("");
       setWeaknesses("");
-      setSuggestedRating(ev.selfRating || "HOAN_THANH_TOT_NHIEM_VU");
     }
   };
 
@@ -236,14 +256,7 @@ export default function PartyCellReviewPage() {
       const signMonth = String(now.getMonth() + 1).padStart(2, "0");
       const signYear = String(now.getFullYear());
 
-      const ratingLabelMap: Record<string, string> = {
-        HOAN_THANH_XUAT_SAC_NHIEM_VU: "Hoàn thành xuất sắc nhiệm vụ",
-        HOAN_THANH_TOT_NHIEM_VU: "Hoàn thành tốt nhiệm vụ",
-        HOAN_THANH_NHIEM_VU: "Hoàn thành nhiệm vụ",
-        KHONG_HOAN_THANH_NHIEM_VU: "Không hoàn thành nhiệm vụ",
-      };
-
-      const partyCellObj = PARTY_CELLS.find((c) => c.id === partyCellId);
+      const partyCellObj = [{ id: "ALL", name: "" }, ...partyCells].find((c) => c.id === (selectedEval.partyCellId || partyCellId));
       const rawPartyName =
         partyCellObj && partyCellObj.id !== "ALL"
           ? partyCellObj.name
@@ -263,30 +276,28 @@ export default function PartyCellReviewPage() {
         partyCellName,
         partyCellUpper,
         fullName: (selectedEval.fullName || "").toUpperCase(),
-        position: selectedEval.isManager ? "Trưởng đơn vị / Cán bộ quản lý" : "Giảng viên",
+        position: positionOf(selectedEval),
         departmentName: selectedEval.departmentName || "Khoa Công nghệ Thông tin",
-        politicalMoralAssessment:
-          politicalMoralAssessment.trim() ||
-          "Lập trường tư tưởng chính trị vững vàng, kiên định chủ nghĩa Mác - Lênin và tư tưởng Hồ Chí Minh. Chấp hành nghiêm chỉnh chủ trương đường lối của Đảng, chính sách pháp luật của Nhà nước và quy chế cơ quan. Giữ gìn phẩm chất đạo đức lối sống trong sáng mẫu mực, gương mẫu trong công tác, giữ gìn đoàn kết nội bộ.",
+        politicalIdeology: politicalIdeology.trim(),
+        ethicsLifestyle: ethicsLifestyle.trim(),
+        disciplineAwareness: disciplineAwareness.trim(),
+        workStyle: workStyle.trim(),
         dutyAssessment:
-          dutyAssessment.trim() ||
-          "Hoàn thành tốt các chức trách, nhiệm vụ chuyên môn và công tác quản lý được giao theo đúng kế hoạch năm học, đạt và vượt chỉ tiêu đề ra.",
+          dutyAssessment.trim(),
         leadershipAssessment:
-          leadershipAssessment.trim() ||
-          "Có năng lực lãnh đạo, quản lý điều hành đơn vị tốt; tinh thần trách nhiệm cao, giữ gìn đoàn kết nội bộ tốt, phát huy dân chủ cơ sở.",
+          leadershipAssessment.trim(),
         weaknesses:
-          weaknesses.trim() || "Cần tiếp tục tăng cường đổi mới phương pháp làm việc và nghiên cứu chuyển giao công nghệ.",
-        suggestedRating: ratingLabelMap[suggestedRating] || suggestedRating,
+          weaknesses.trim(),
         signDay,
         signMonth,
         signYear,
         secretarySignature:
           secretarySignature || selectedEval.partyCellReview?.signatureUrl || "",
-        secretaryName: "Đ/c Lê Văn Bí Thư",
+        secretaryName: selectedEval.partyCellReview?.reviewerName || user?.fullName || "",
       };
 
-      await exportDocxWithData(
-        "/templates/03.Nhanxetcuacapuychibodoivoivienchucquanlyladangvien_template.docx",
+      await exportForm(
+        "MAU_03",
         dataToMerge,
         `03_Nhan_xet_chi_bo_${selectedEval.personalId || "dang_vien"}.docx`
       );
@@ -298,52 +309,8 @@ export default function PartyCellReviewPage() {
 
   const handleExportCstdcsDocx = async (ev: PersonalEvaluationResponseDto) => {
     try {
-      let reportData: any = {};
-      if (ev.cstdcsReportJson) {
-        try {
-          reportData =
-            typeof ev.cstdcsReportJson === "string"
-              ? JSON.parse(ev.cstdcsReportJson)
-              : ev.cstdcsReportJson;
-        } catch {
-          reportData = {};
-        }
-      }
-
-      const now = new Date(ev.submittedAt || Date.now());
-      const signDay = String(now.getDate()).padStart(2, "0");
-      const signMonth = String(now.getMonth() + 1).padStart(2, "0");
-      const signYear = String(now.getFullYear());
-
-      const dataToMerge: Record<string, unknown> = {
-        fullName: (ev.fullName || "Cán bộ").toUpperCase(),
-        departmentName: ev.departmentName || "Khoa Công nghệ Thông tin",
-        position: ev.isManager ? "Trưởng đơn vị / Cán bộ quản lý" : "Giảng viên",
-        birthDate: "...",
-        gender: "Nam/Nữ",
-        ethnicity: "Kinh",
-        homeTown: "...",
-        residence: "...",
-        educationLevel: "Đại học",
-        degree: "Tiến sĩ",
-        initiativeName:
-          reportData.initiativeName ||
-          "Sáng kiến đổi mới phương pháp giảng dạy và ứng dụng công nghệ thông tin",
-        decisionNumber: reportData.decisionNumber || "Số ... /QĐ-ĐHCN",
-        initiativeSummary:
-          reportData.initiativeSummary ||
-          "Sáng kiến đã được áp dụng hiệu quả vào công tác đào tạo và nghiên cứu khoa học của Khoa và Nhà trường.",
-        signDay,
-        signMonth,
-        signYear,
-        signatureImage: ev.signatureUrl || "",
-      };
-
-      await exportDocxWithData(
-        "/templates/6 Bao cao thanh tich danh hieu CSTD Co So_template.docx",
-        dataToMerge,
-        `06_Bao_cao_CSTDCS_${ev.personalId || "can_bo"}.docx`
-      );
+      // Dùng chung bản xuất Mẫu 6 của hồ sơ: chỉ dữ liệu cán bộ đã khai, không điền nội dung mặc định.
+      await exportMau06(ev);
       toast.success(UNIT_REVIEW_MESSAGES.exportCstdcsSuccess);
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, UNIT_REVIEW_MESSAGES.exportCstdcsFailed));
@@ -371,7 +338,7 @@ export default function PartyCellReviewPage() {
 
   const handleSubmitReview = async () => {
     if (!selectedEval) return;
-    if (!politicalMoralAssessment.trim() || !dutyAssessment.trim() || !leadershipAssessment.trim()) {
+    if ([politicalIdeology, ethicsLifestyle, disciplineAwareness, workStyle, dutyAssessment, leadershipAssessment].some((v) => !v.trim())) {
       toast.warning(UNIT_REVIEW_MESSAGES.reviewRequiredFields);
       return;
     }
@@ -386,11 +353,13 @@ export default function PartyCellReviewPage() {
     try {
       const req: PartyCellReviewRequestDto = {
         evaluationId: selectedEval.id,
-        politicalMoralAssessment: politicalMoralAssessment.trim(),
+        politicalIdeology: politicalIdeology.trim(),
+        ethicsLifestyle: ethicsLifestyle.trim(),
+        disciplineAwareness: disciplineAwareness.trim(),
+        workStyle: workStyle.trim(),
         dutyAssessment: dutyAssessment.trim(),
         leadershipAssessment: leadershipAssessment.trim(),
         weaknesses: weaknesses.trim(),
-        suggestedRating,
         signatureUrl: secretarySignature,
       };
       await evaluationApi.submitPartyCellReview(req);
@@ -463,9 +432,9 @@ export default function PartyCellReviewPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL">Tất cả Chi bộ</SelectItem>
-                  {departments.map((d) => (
-                    <SelectItem key={d.id} value={d.id}>
-                      Chi bộ {d.departmentName}
+                  {partyCells.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -507,7 +476,8 @@ export default function PartyCellReviewPage() {
         }
       />
 
-      {/* DEV TEST TOOLBAR */}
+      {/* DEV TEST TOOLBAR — chỉ khi backend bật công cụ thử nghiệm */}
+      {devTools && (
       <div className="flex flex-col justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 shadow-2xs md:flex-row md:items-center">
         <span className="text-xs font-semibold text-slate-700">Công cụ thử nghiệm (Dev)</span>
 
@@ -535,6 +505,7 @@ export default function PartyCellReviewPage() {
           </Button>
         </div>
       </div>
+      )}
 
       {/* Main Content Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -667,6 +638,10 @@ export default function PartyCellReviewPage() {
                         ? "Đã nộp hồ sơ"
                         : selectedEval.status === "RETURNED"
                         ? "Bị trả về"
+                        : selectedEval.status === "PARTY_REVIEWED"
+                        ? "Chi bộ đã nhận xét"
+                        : selectedEval.status === "UNIT_APPROVED"
+                        ? "Đơn vị đã duyệt"
                         : selectedEval.status === "UNIT_REVIEWED"
                         ? "Đơn vị đã đánh giá"
                         : selectedEval.status === "FINAL_APPROVED"
@@ -849,9 +824,10 @@ export default function PartyCellReviewPage() {
                         disabled={!!selectedEval.partyCellReview && !isEditingReviewed}
                         className="h-8 gap-1.5 text-xs"
                         onClick={() => {
-                          setPoliticalMoralAssessment(
-                            "Lập trường tư tưởng chính trị vững vàng, kiên định chủ nghĩa Mác - Lênin và tư tưởng Hồ Chí Minh. Chấp hành nghiêm chỉnh Cương lĩnh, Điều lệ Đảng, chính sách pháp luật của Nhà nước và quy chế cơ quan. Giữ gìn phẩm chất đạo đức lối sống trong sáng mẫu mực, gương mẫu trong công tác, có ý thức tổ chức kỷ luật và tác phong làm việc chuẩn mực."
-                          );
+                          setPoliticalIdeology("Lập trường tư tưởng chính trị vững vàng, kiên định chủ nghĩa Mác - Lênin và tư tưởng Hồ Chí Minh; chấp hành nghiêm Cương lĩnh, Điều lệ Đảng, chính sách pháp luật của Nhà nước.");
+                          setEthicsLifestyle("Giữ gìn phẩm chất đạo đức, lối sống trong sáng, gương mẫu; thực hiện tốt việc học tập và làm theo tư tưởng, đạo đức, phong cách Hồ Chí Minh.");
+                          setDisciplineAwareness("Chấp hành nghiêm nguyên tắc tập trung dân chủ, nội quy, quy chế của cơ quan và sự phân công của tổ chức.");
+                          setWorkStyle("Tác phong làm việc khoa học, gần gũi, trách nhiệm; thực hành tiết kiệm, không quan liêu, lãng phí.");
                           setDutyAssessment(
                             "Hoàn thành xuất sắc các nhiệm vụ giảng dạy, nghiên cứu khoa học và nhiệm vụ chính trị được giao theo kế hoạch năm học. Luôn tích cực, trách nhiệm cao trong công việc, chủ động tham gia các hoạt động đổi mới phương pháp giảng dạy."
                           );
@@ -870,54 +846,60 @@ export default function PartyCellReviewPage() {
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-5 pt-4">
-                  {/* Rating proposal */}
-                  <div className="space-y-2">
-                    <Label className="text-sm font-semibold text-slate-900">
-                      Đề xuất xếp loại <span className="text-red-500">*</span>
-                    </Label>
-                    <Select
-                      value={suggestedRating}
-                      onValueChange={(v) => setSuggestedRating(v as AnnualEvaluationRating)}
-                      disabled={!!selectedEval.partyCellReview && !isEditingReviewed}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="HOAN_THANH_XUAT_SAC_NHIEM_VU">
-                          Hoàn thành xuất sắc nhiệm vụ
-                        </SelectItem>
-                        <SelectItem value="HOAN_THANH_TOT_NHIEM_VU">
-                          Hoàn thành tốt nhiệm vụ
-                        </SelectItem>
-                        <SelectItem value="HOAN_THANH_NHIEM_VU">
-                          Hoàn thành nhiệm vụ
-                        </SelectItem>
-                        <SelectItem value="KHONG_HOAN_THANH_NHIEM_VU">
-                          Không hoàn thành nhiệm vụ
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
                   {/* Mục 1 — Ưu điểm (đề mục chính thức của Mẫu 03) */}
                   <div className="space-y-3 p-3 bg-slate-50 border border-slate-200 rounded-lg">
                     <div className="font-semibold text-sm text-slate-900 border-b border-slate-200 pb-1">
                       1. Ưu điểm
                     </div>
 
-                    <div className="space-y-1">
+                    <div className="space-y-2">
                       <Label className="text-xs font-semibold text-slate-700">
-                        1.1. Về tư tưởng chính trị, phẩm chất đạo đức, lối sống; ý thức tổ chức kỷ luật, tác phong lề lối làm việc <span className="text-red-500">*</span>
+                        1.1. Về tư tưởng chính trị, phẩm chất đạo đức, lối sống; ý thức tổ chức kỷ luật <span className="text-red-500">*</span>
                       </Label>
-                      <Textarea
-                        rows={2}
-                        placeholder="Nhận xét về lập trường tư tưởng, chấp hành đường lối chính sách, đạo đức lối sống, quy chế..."
-                        value={politicalMoralAssessment}
-                        onChange={(e) => setPoliticalMoralAssessment(e.target.value)}
-                        disabled={!!selectedEval.partyCellReview && !isEditingReviewed}
-                        className="text-xs bg-white"
-                      />
+                      <div className="space-y-1 pl-3">
+                        <Label className="text-xs font-medium text-slate-600">- Về tư tưởng chính trị</Label>
+                        <Textarea
+                          rows={2}
+                          placeholder="Trung thành với chủ nghĩa Mác - Lênin, tư tưởng Hồ Chí Minh và đường lối đổi mới của Đảng; chấp hành, tuyên truyền chủ trương, chính sách..."
+                          value={politicalIdeology}
+                          onChange={(e) => setPoliticalIdeology(e.target.value)}
+                          disabled={!!selectedEval.partyCellReview && !isEditingReviewed}
+                          className="text-xs bg-white"
+                        />
+                      </div>
+                      <div className="space-y-1 pl-3">
+                        <Label className="text-xs font-medium text-slate-600">- Về phẩm chất đạo đức, lối sống</Label>
+                        <Textarea
+                          rows={2}
+                          placeholder="Học tập và làm theo tư tưởng, đạo đức, phong cách Hồ Chí Minh; giữ gìn đạo đức, lối sống, tính tiền phong, gương mẫu..."
+                          value={ethicsLifestyle}
+                          onChange={(e) => setEthicsLifestyle(e.target.value)}
+                          disabled={!!selectedEval.partyCellReview && !isEditingReviewed}
+                          className="text-xs bg-white"
+                        />
+                      </div>
+                      <div className="space-y-1 pl-3">
+                        <Label className="text-xs font-medium text-slate-600">- Về ý thức tổ chức kỷ luật</Label>
+                        <Textarea
+                          rows={2}
+                          placeholder="Thực hiện nghiêm nguyên tắc tập trung dân chủ; gương mẫu chấp hành nghị quyết, chỉ thị, quyết định, sự phân công của tổ chức..."
+                          value={disciplineAwareness}
+                          onChange={(e) => setDisciplineAwareness(e.target.value)}
+                          disabled={!!selectedEval.partyCellReview && !isEditingReviewed}
+                          className="text-xs bg-white"
+                        />
+                      </div>
+                      <div className="space-y-1 pl-3">
+                        <Label className="text-xs font-medium text-slate-600">- Tác phong, lề lối làm việc</Label>
+                        <Textarea
+                          rows={2}
+                          placeholder="Thực hành tiết kiệm, không quan liêu, tham nhũng, lãng phí; xây dựng cơ quan, đơn vị, giữ gìn đoàn kết..."
+                          value={workStyle}
+                          onChange={(e) => setWorkStyle(e.target.value)}
+                          disabled={!!selectedEval.partyCellReview && !isEditingReviewed}
+                          className="text-xs bg-white"
+                        />
+                      </div>
                     </div>
 
                     <div className="space-y-1">
@@ -1046,13 +1028,25 @@ export default function PartyCellReviewPage() {
                     </div>
                   ) : null}
 
+                  {/* Chi bộ chỉ nhận xét / trả về hồ sơ đang chờ duyệt và trước hạn duyệt (backend trả cờ returnable) */}
+                  {!canReviewSelected && (
+                    <p className="flex items-start gap-1.5 rounded-md border border-slate-200 bg-slate-50 p-2 text-xs text-slate-600">
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                      {selectedEval.status === "UNIT_APPROVED" || selectedEval.status === "UNIT_REVIEWED" || selectedEval.status === "FINAL_APPROVED"
+                        ? "Hồ sơ đã được đơn vị duyệt, không thể sửa nhận xét hay trả về."
+                        : selectedEval.status === "RETURNED"
+                          ? "Hồ sơ đang bị trả về, chờ cán bộ nộp lại."
+                          : `Đã qua hạn duyệt hồ sơ${selectedEval.reviewDeadline ? ` (${new Date(selectedEval.reviewDeadline).toLocaleString("vi-VN")})` : ""}, danh sách bình xét đã chốt.`}
+                    </p>
+                  )}
+
                   {/* Actions */}
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-slate-200">
                     <Button
                       variant="outline"
                       className="text-red-600 hover:text-red-700 hover:bg-red-50 gap-2"
                       onClick={() => setIsReturning(true)}
-                      disabled={submitting || isReturning || (!!selectedEval.partyCellReview && !isEditingReviewed)}
+                      disabled={submitting || isReturning || !canReviewSelected || (!!selectedEval.partyCellReview && !isEditingReviewed)}
                     >
                       <RotateCcw className="h-4 w-4" />
                       Trả về hồ sơ
@@ -1066,10 +1060,11 @@ export default function PartyCellReviewPage() {
                     ) : (
                       <Button
                         onClick={handleSubmitReview}
-                        disabled={submitting}
+                        disabled={submitting || !canReviewSelected}
+                        loading={submitting}
                         className="gap-2 bg-[#21409A] hover:bg-[#1a347d] text-white"
                       >
-                        <Send className="h-4 w-4" />
+                        {!submitting && <Send className="h-4 w-4" />}
                         {selectedEval.partyCellReview ? "Cập nhật nhận xét" : "Ký và gửi"}
                       </Button>
                     )}

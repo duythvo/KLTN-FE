@@ -48,7 +48,7 @@ import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 export default function AdvancedAwardsPage() {
   const { user } = useAuth();
   const [confirmAction, confirmDialog] = useConfirmDialog();
-  const [selectedUserId, setSelectedUserId] = useState<string>("01003001");
+  const [selectedUserId, setSelectedUserId] = useState<string>("giangvien");
   const [academicYear, setAcademicYear] = useState<string>("2026-2027");
   const [loading, setLoading] = useState(false);
   const [seeding, setSeeding] = useState(false);
@@ -228,7 +228,7 @@ export default function AdvancedAwardsPage() {
             onChange={(e) => setSelectedUserId(e.target.value)}
             className="h-9 px-3 py-1 bg-white border border-slate-300 rounded-md text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#21409A]"
           >
-            <option value="01003001">TS. Nguyễn Văn Giảng (01003001) - Khoa CNTT</option>
+            <option value="giangvien">TS. Nguyễn Văn Giảng (giangvien) - Khoa CNTT</option>
             <option value="01003002">ThS. Trần Thị Giảng (01003002) - Khoa CNTT</option>
             <option value="01003003">PGS.TS. Lê Văn Giảng (01003003) - Khoa Điện</option>
           </select>

@@ -42,8 +42,10 @@ export function DashboardLayout() {
 
   if (!isAuthenticated) {
     // deep links (e.g. the voting QR) return here right after login
-    if (location.pathname !== "/") rememberReturnPath(location.pathname + location.search);
-    return <Navigate to="/login" replace />;
+    const target = location.pathname + location.search;
+    if (location.pathname === "/") return <Navigate to="/login" replace />;
+    rememberReturnPath(target);
+    return <Navigate to={`/login?next=${encodeURIComponent(target)}`} replace />;
   }
 
   return (

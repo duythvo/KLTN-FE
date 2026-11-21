@@ -1,642 +1,195 @@
-import { PageHeader } from "@/components/common/PageHeader";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card,CardContent,CardDescription,CardHeader,CardTitle } from "@/components/ui/card";
-import { useConfirmDialog } from "@/components/common/ConfirmDialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from "@/components/ui/select";
-import {
-Table,
-TableBody,
-TableCell,
-TableHead,
-TableHeader,
-TableRow,
-} from "@/components/ui/table";
-import { Textarea } from "@/components/ui/textarea";
-import { evaluationApi } from "@/features/evaluation/api";
-import type {
-CouncilAppraisalSummaryDto,
-EmulationDecisionRequestDto,
-EmulationDecisionResponseDto,
-EmulationNominationDto,
-PeriodResponseDto,
-} from "@/services/evaluation.types";
-import {
-AlertTriangle,
-ArrowLeft,
-Award,
-Building2,
-CheckCircle2,
-ExternalLink,
-Printer,
-RefreshCw,
-Send,
-Users
-} from "lucide-react";
-import { useEffect,useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { CheckCircle2, Download, FileSignature, Loader2, XCircle } from "lucide-react";
 import { toast } from "sonner";
-import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
-import { getErrorMessage, scrollPageToTop } from "@/lib/utils";
+import { PageHeader } from "@/components/common/PageHeader";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useAuth } from "@/context/AuthContext";
+import { evaluationApi, type FinalList, type SchoolDecision } from "@/features/evaluation/api";
+import { decisionDay, RATING_LABELS } from "@/features/evaluation/exportDossier";
+import { exportForm } from "@/features/evaluation/formTemplates";
+import { getErrorMessage } from "@/lib/utils";
+import type { PeriodResponseDto } from "@/services/evaluation.types";
 
-function formatAwardTitle(title?: string) {
-  if (!title) return "—";
-  switch (title.toUpperCase()) {
-    case "TITLE_LDTT_CN":
-      return "Lao động tiên tiến (Cá nhân)";
-    case "TITLE_CSTDCS":
-    case "TITLE_CSTĐCS":
-      return "Chiến sĩ thi đua cơ sở";
-    case "TITLE_LDTT_TT":
-      return "Tập thể Lao động tiên tiến";
-    case "TITLE_LDXS_TT":
-      return "Tập thể Lao động xuất sắc";
-    case "TITLE_BK_BCT_TT":
-      return "Bằng khen Bộ Công Thương (Tập thể)";
-    case "TITLE_BK_TTCP_TT":
-      return "Bằng khen Thủ tướng Chính phủ (Tập thể)";
-    default:
-      return title;
-  }
-}
-
+/**
+ * PHASE-15 ③④ — Chốt danh sách và ký ban hành quyết định.
+ * Chủ tịch Hội đồng trường ký 1 lần bằng chữ ký Profile: QĐ + mục IV mọi Mẫu 01/02 + phần BGH mọi Mẫu 07; ký là công bố.
+ */
 export default function CouncilDecisionIssuancePage() {
-  const navigate = useNavigate();
-
+  const { user } = useAuth();
+  const isChair = !!user?.roles?.some((r) => r.name === "CHU_TICH_HD_TRUONG");
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
-  const [selectedPeriodId, setSelectedPeriodId] = useState<string>("");
-  const [decision, setDecision] = useState<EmulationDecisionResponseDto | null>(null);
-  const [appraisalSummary, setAppraisalSummary] = useState<CouncilAppraisalSummaryDto | null>(null);
+  const [periodId, setPeriodId] = useState("");
+  const [list, setList] = useState<FinalList | null>(null);
+  const [decision, setDecision] = useState<SchoolDecision | null>(null);
   const [loading, setLoading] = useState(false);
-
-  // Form states for issuance
-  const [decisionNumber, setDecisionNumber] = useState("1234/QĐ-ĐHCN");
-  const [signDate, setSignDate] = useState("2027-07-30");
-  const [signerName, setSignerName] = useState("GS.TS. Phan Hồng Hải");
-  const [signerTitle, setSignerTitle] = useState("Hiệu trưởng");
-  const [documentUrl, setDocumentUrl] = useState("https://storage.iuh.edu.vn/decisions/2027/QD-1234-DHCN-KhenThuong.pdf");
-  const [summaryText, setSummaryText] = useState(
-    "Về việc công nhận danh hiệu thi đua và khen thưởng cho các tập thể và cá nhân có thành tích xuất sắc trong năm học."
-  );
-
+  const [number, setNumber] = useState("");
+  const [signerTitle, setSignerTitle] = useState("HIỆU TRƯỞNG");
+  const [busy, setBusy] = useState(false);
   const [confirm, confirmDialog] = useConfirmDialog();
-  const [issuing, setIssuing] = useState(false);
 
-  // Load periods
   useEffect(() => {
-    async function loadPeriods() {
-      try {
-        const periodList = await evaluationApi.getPeriods();
-        setPeriods(periodList);
-        if (periodList.length > 0) {
-          const active = periodList.find((p) => p.status === "OPEN" || p.status === "CLOSED") || periodList[0];
-          setSelectedPeriodId(active.id);
-        }
-      } catch (err: any) {
-        toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.evaluationPeriodsLoadFailed));
-      }
-    }
-    loadPeriods();
+    evaluationApi.getPeriods().then((ps) => {
+      setPeriods(ps);
+      const active = ps.find((p) => p.status === "OPEN") ?? ps[0];
+      if (active) setPeriodId(active.id);
+    }).catch((e) => toast.error(getErrorMessage(e, "Không tải được danh sách đợt.")));
   }, []);
 
-  // Fetch existing decision or preview data when period changes
-  useEffect(() => {
-    if (selectedPeriodId) {
-      loadPeriodData(selectedPeriodId);
-    }
-  }, [selectedPeriodId]);
-
-  const loadPeriodData = async (periodId: string) => {
+  const load = async (id: string) => {
     setLoading(true);
     try {
-      // Check if decision is already issued
-      try {
-        const dec = await evaluationApi.getEmulationDecision(periodId);
-        setDecision(dec);
-      } catch (e) {
-        // If 404/not found, no decision yet
-        setDecision(null);
-      }
-
-      // Load appraisal summary for preview of awardees
-      const sum = await evaluationApi.getCouncilAppraisalSummary(periodId);
-      setAppraisalSummary(sum);
-    } catch (err: any) {
-      console.warn("Could not load summary: ", err);
-    } finally {
-      setLoading(false);
-    }
+      const [d, l] = await Promise.all([evaluationApi.getDecision(id), evaluationApi.getFinalList(id)]);
+      setDecision(d); setList(l);
+    } catch (e) {
+      toast.error(getErrorMessage(e, "Không tải được dữ liệu ban hành."));
+    } finally { setLoading(false); }
   };
+  useEffect(() => { if (periodId) void load(periodId); }, [periodId]);
 
-  const handleOpenConfirm = async () => {
-    if (!decisionNumber.trim()) {
-      toast.warning("Vui lòng nhập số quyết định");
-      return;
-    }
-    if (!signDate) {
-      toast.warning("Vui lòng chọn ngày ký");
-      return;
-    }
-    if (!signerName.trim()) {
-      toast.warning("Vui lòng nhập họ tên người ký");
-      return;
-    }
-    const ok = await confirm({
-      title: "Ban hành quyết định?",
-      description: <>Quyết định <strong className="text-slate-900">{decisionNumber.trim()}</strong> (ký ngày {signDate}) có hiệu lực chính thức và đợt thi đua sẽ chuyển sang lưu trữ.</>,
-      confirmText: "Ban hành",
-      destructive: false,
-    });
-    if (ok) await handleConfirmIssuance();
+  const period = periods.find((p) => p.id === periodId);
+  const people = useMemo(() => list?.people ?? [], [list]);
+  const cstdcs = people.filter((p) => p.isCstdcs);
+  const ldtt = people.filter((p) => p.isLdtt);
+  const collectives = (list?.collectives ?? []).filter((c) => c.titleLabel);
+  const blockers = [
+    list && !list.pool.ready && `Còn hồ sơ chưa thẩm định: ${list.pool.pending.join(", ")}`,
+    list && !list.voteFinished && "Chưa xong họp Hội đồng trường (còn vòng đang mở hoặc người bằng phiếu cần bầu lại)",
+    list && !list.collectives.length && "Chưa có hồ sơ đơn vị nào được Thông qua",
+  ].filter(Boolean) as string[];
+
+  /** Dữ liệu QĐ: chữ ký chỉ có sau khi ký (dự thảo để trống). */
+  const decisionData = (d: SchoolDecision | null) => {
+    const t = decisionDay(d?.signDate);
+    const num = (rows: unknown[]) => rows.map((r, i) => ({ ...(r as object), stt: String(i + 1) }));
+    return {
+      academicYear: period?.academicYear ?? d?.academicYear ?? "", decisionNumber: d?.decisionNumber ?? (number || "……/QĐ-ĐHCN"),
+      signDay: t.day || "....", signMonth: t.month || "....", signYear: t.year || "20…",
+      signerTitle: d?.signerTitle ?? signerTitle, signerName: d?.signerName ?? "", signature: d?.signature ?? "",
+      cstdcsCount: String(cstdcs.length), ldttCount: String(ldtt.length), collectiveCount: String(collectives.length),
+      cstdcs: num(cstdcs.map((p) => ({ fullName: p.fullName, departmentName: p.departmentName }))),
+      ldtt: num(ldtt.map((p) => ({ fullName: p.fullName, departmentName: p.departmentName }))),
+      collectives: num(collectives.map((c) => ({ departmentName: c.departmentName, title: c.titleLabel ?? "" }))),
+    };
   };
-
-  const handleConfirmIssuance = async () => {
-    if (!selectedPeriodId) return;
-    setIssuing(true);
+  const minutesData = (d: SchoolDecision | null) => {
+    const t = decisionDay(d?.signDate ?? list?.meetingDate);
+    const m = list?.meetingDate ? new Date(list.meetingDate) : null;
+    return {
+      academicYear: period?.academicYear ?? "", signDay: t.day || "....", signMonth: t.month || "....", signYear: t.year || "20…",
+      meetingDate: m ? m.toLocaleString("vi-VN") : "", attendeeCount: String(list?.attendeeCount ?? ""),
+      ldtt: String(list?.pool.ldtt ?? 0), ceiling: String(list?.pool.ceiling ?? 0), groupA: String(list?.pool.groupA ?? 0), slots: String(list?.pool.slots ?? 0),
+      passedCount: String((list?.candidates ?? []).filter((c) => c.passed).length),
+      candidates: (list?.candidates ?? []).map((c, i) => ({ stt: String(i + 1), fullName: c.fullName, departmentName: c.departmentName,
+        agree: String(c.agree ?? 0), ratio: `${c.ratio ?? 0}%`, result: c.passed ? "Đạt" : c.passed === null ? "Bằng phiếu" : "Không đạt" })),
+      signerName: d?.signerName ?? "", signature: d?.signature ?? "",
+    };
+  };
+  const download = async (kind: "qd" | "bb") => {
     try {
-      const payload: EmulationDecisionRequestDto = {
-        periodId: selectedPeriodId,
-        decisionNumber: decisionNumber.trim(),
-        signDate,
-        signerName: signerName.trim(),
-        signerTitle: signerTitle.trim() || "Hiệu trưởng",
-        documentUrl: documentUrl.trim() || undefined,
-        summary: summaryText.trim(),
-      };
-
-      const issued = await evaluationApi.issueEmulationDecision(payload);
-      setDecision(issued);
-      scrollPageToTop(); // show the success state at the top
-      toast.success(COMMON_UI_MESSAGES.decisionIssued);
-      await loadPeriodData(selectedPeriodId);
-    } catch (err: any) {
-      toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.decisionIssueFailed));
-    } finally {
-      setIssuing(false);
-    }
+      if (kind === "qd") await exportForm("QD_KHEN_THUONG", decisionData(decision), `QD_KhenThuong_${period?.academicYear ?? ""}${decision ? "" : "_du_thao"}.docx`);
+      else await exportForm("BIEN_BAN_HD_TRUONG", minutesData(decision), `BienBan_HoiDongTruong_${period?.academicYear ?? ""}.docx`);
+    } catch (e) { console.error(e); toast.error("Không xuất được file."); }
   };
-
-  // Preview lists computed from summary
-  const previewIndividuals: EmulationNominationDto[] = [];
-  const previewCollectives: EmulationNominationDto[] = [];
-
-  if (appraisalSummary?.departments) {
-    appraisalSummary.departments.forEach((dept) => {
-      dept.nominations.forEach((n) => {
-        if (n.awardTitle.includes("TẬP THỂ") || n.awardTitle.includes("TT")) {
-          previewCollectives.push(n);
-        } else {
-          previewIndividuals.push(n);
-        }
-      });
+  const sign = async () => {
+    const ok = await confirm({
+      title: "Ký và ban hành quyết định?",
+      description: <>Chữ ký trong Hồ sơ của bạn sẽ được dùng cho Quyết định số <strong>{number}</strong>, mục IV mọi Mẫu 01/02 và phần Ban Giám hiệu mọi Mẫu 07; kết quả được công bố ngay và không sửa được.</>,
+      confirmText: "Ký & ban hành", destructive: false,
     });
-  }
+    if (!ok) return;
+    setBusy(true);
+    try {
+      setDecision(await evaluationApi.issueDecision({ periodId, decisionNumber: number, signerTitle }));
+      toast.success("Đã ký và ban hành quyết định.");
+      void load(periodId);
+    } catch (e) { toast.error(getErrorMessage(e, "Không ban hành được.")); } finally { setBusy(false); }
+  };
 
   return (
-    <div className="space-y-6 pb-12">
-      {/* Top Header */}
-      <PageHeader title={"Ban hành quyết định khen thưởng"} breadcrumbs={[{ label: "Ban hành quyết định khen thưởng" }]} actions={<><div className="flex items-center gap-3">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => navigate("/council/appraisal-dashboard")}
-            className="gap-1.5"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Trở về Thẩm định</span>
-          </Button>
+    <div className="mx-auto max-w-6xl space-y-6 pb-16">
+      <PageHeader breadcrumbs={[{ label: "Hội đồng cấp Trường" }, { label: "Ban hành quyết định" }]} title="Chốt danh sách & ban hành quyết định khen thưởng" />
+      <div className="flex flex-wrap items-center gap-2">
+        <label htmlFor="period" className="text-sm font-medium text-slate-700">Đợt đánh giá</label>
+        <select id="period" value={periodId} onChange={(e) => setPeriodId(e.target.value)} className="h-9 rounded-md border border-slate-300 px-2 text-sm">
+          {periods.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.academicYear})</option>)}
+        </select>
+      </div>
 
-          <Select value={selectedPeriodId} onValueChange={setSelectedPeriodId}>
-            <SelectTrigger className="w-[240px] bg-white">
-              <SelectValue placeholder="Chọn đợt thi đua..." />
-            </SelectTrigger>
-            <SelectContent>
-              {periods.map((p) => (
-                <SelectItem key={p.id} value={p.id}>
-                  {p.name} ({p.academicYear})
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => selectedPeriodId && loadPeriodData(selectedPeriodId)}
-            disabled={loading}
-          >
-            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-          </Button>
-        </div></>} />
-
-      {/* ─── CASE A: Decision Already Issued (Official Archive View) ─── */}
-      {decision ? (
-        <div className="space-y-6">
-          {/* Success / Archive Alert Banner */}
-          <div className="rounded-xl border border-emerald-300 bg-emerald-50/90 p-4 text-emerald-950 shadow-xs flex items-start gap-3">
-            <CheckCircle2 className="h-6 w-6 text-emerald-600 shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <h4 className="text-sm font-bold uppercase tracking-wider text-emerald-900">
-                  Quyết định khen thưởng đã được ban hành chính thức
-                </h4>
-                <Badge className="bg-emerald-700 text-white text-xs font-bold">
-                  {decision.status}
-                </Badge>
-              </div>
-              <p className="text-xs text-emerald-800">
-                Toàn bộ đợt đánh giá <strong>{decision.academicYear}</strong> đã chuyển sang trạng thái{" "}
-                <Badge variant="outline" className="bg-white text-emerald-900 border-emerald-400 font-bold text-xs">
-                  ARCHIVED (Lưu trữ lịch sử)
-                </Badge>
-                . Dữ liệu danh hiệu cá nhân đã được tự động cập nhật vào lý lịch thi đua để phục vụ xét danh hiệu các năm tiếp theo.
-              </p>
-            </div>
+      {loading || !list ? <p role="status" className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Đang tải…</p> : (
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {([["LĐTT", ldtt.length], ["CSTĐCS", cstdcs.length], [`Trần CSTĐCS 20%`, list.pool.ceiling], ["Tập thể có danh hiệu", collectives.length]] as [string, number][]).map(([k, v]) => (
+              <div key={k} className="rounded-lg border border-slate-200 bg-white p-3"><div className="text-xs text-slate-500">{k}</div><div className="text-2xl font-semibold tabular-nums">{v}</div></div>
+            ))}
           </div>
 
-          {/* Decision Details Card */}
-          <Card className="shadow-xs border-slate-200">
-            <CardHeader className="pb-4 border-b border-slate-100 bg-slate-50/50">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                    TRƯỜNG ĐẠI HỌC CÔNG NGHIỆP TP. HỒ CHÍ MINH
-                  </span>
-                  <CardTitle className="text-xl font-bold text-slate-900 mt-1">
-                    Quyết định số: {decision.decisionNumber}
-                  </CardTitle>
-                  <CardDescription className="text-xs text-slate-600 mt-1">
-                    Ký ngày {decision.signDate} bởi <strong>{decision.signerName}</strong> ({decision.signerTitle})
-                  </CardDescription>
+          <Card className="border-slate-200 shadow-xs">
+            <CardHeader className="border-b border-slate-100 pb-3"><CardTitle className="flex items-center gap-2 text-base"><FileSignature className="h-4 w-4" />Quyết định</CardTitle></CardHeader>
+            <CardContent className="space-y-3 pt-4 text-sm">
+              {decision ? (
+                <div className="space-y-2">
+                  <p className="flex items-center gap-2 text-emerald-700"><CheckCircle2 className="h-4 w-4" />Đã ban hành: Quyết định số <strong>{decision.decisionNumber}</strong> ngày {new Date(decision.signDate).toLocaleDateString("vi-VN")} — {decision.signerTitle} {decision.signerName} ký.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" variant="outline" onClick={() => void download("qd")}><Download className="h-4 w-4" />Tải Quyết định (đã ký)</Button>
+                    {list.candidates.length > 0 && <Button type="button" variant="outline" onClick={() => void download("bb")}><Download className="h-4 w-4" />Tải biên bản họp Hội đồng trường</Button>}
+                  </div>
+                  <p className="text-xs text-slate-500">Mẫu 01/02 (mục IV) và Mẫu 07 (phần Ban Giám hiệu) có chữ ký khi tải ở trang thẩm định, trang đơn vị và trang cá nhân.</p>
                 </div>
-                <div className="flex items-center gap-2">
-                  {decision.documentUrl && (
-                    <a
-                      href={decision.documentUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold"
-                    >
-                      <ExternalLink className="h-4 w-4" />
-                      <span>Xem file scan có dấu đỏ (.pdf)</span>
-                    </a>
+              ) : (
+                <>
+                  {blockers.length > 0 && (
+                    <ul className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
+                      {blockers.map((b) => <li key={b} className="flex gap-2"><XCircle className="mt-0.5 h-4 w-4 shrink-0" />{b}</li>)}
+                    </ul>
                   )}
-                  <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => window.print()}>
-                    <Printer className="h-4 w-4" />
-                    <span>In Quyết định</span>
-                  </Button>
-                </div>
-              </div>
-            </CardHeader>
-
-            <CardContent className="pt-4 space-y-4">
-              <p className="text-xs text-slate-700 italic bg-slate-50 p-3 rounded-md border border-slate-200">
-                "{decision.summary || "Công nhận các danh hiệu thi đua và khen thưởng năm học theo kết quả thẩm định của Hội đồng Thi đua - Khen thưởng Trường."}"
-              </p>
-
-              {/* Stat badges */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="p-3 bg-blue-50/60 rounded-lg border border-blue-200 text-center">
-                  <span className="text-xs font-medium text-slate-600 block">Lao động tiên tiến</span>
-                  <span className="text-2xl font-bold text-blue-800">{decision.totalLdttCount}</span>
-                  <span className="text-xs text-slate-500 block">cán bộ / viên chức</span>
-                </div>
-                <div className="p-3 bg-amber-50/60 rounded-lg border border-amber-200 text-center">
-                  <span className="text-xs font-medium text-slate-600 block">Chiến sĩ thi đua cơ sở</span>
-                  <span className="text-2xl font-bold text-amber-800">{decision.totalCstdcsCount}</span>
-                  <span className="text-xs text-slate-500 block">đạt phiếu tín nhiệm</span>
-                </div>
-                <div className="p-3 bg-emerald-50/60 rounded-lg border border-emerald-200 text-center">
-                  <span className="text-xs font-medium text-slate-600 block">Tập thể Lao động tiên tiến</span>
-                  <span className="text-2xl font-bold text-emerald-800">{decision.totalCollectiveCount}</span>
-                  <span className="text-xs text-slate-500 block">đơn vị / bộ môn</span>
-                </div>
-              </div>
-
-              {/* Table of Awarded Individuals */}
-              <div className="pt-2">
-                <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2 mb-2">
-                  <Users className="h-4 w-4 text-[#21409A]" />
-                  <span>Danh sách Cá nhân Đạt Danh hiệu Khen thưởng ({decision.awardedIndividuals?.length || 0}):</span>
-                </h3>
-                <div className="border rounded-md overflow-hidden">
-                  <Table>
-                    <TableHeader className="bg-slate-50 text-sm">
-                      <TableRow>
-                        <TableHead className="w-[50px] text-center">STT</TableHead>
-                        <TableHead className="w-[200px]">Họ và Tên</TableHead>
-                        <TableHead className="w-[180px]">Đơn vị</TableHead>
-                        <TableHead className="w-[160px]">Danh hiệu Công nhận</TableHead>
-                        <TableHead>Tóm tắt Thành tích / Sáng kiến</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {!decision.awardedIndividuals || decision.awardedIndividuals.length === 0 ? (
-                        <TableRow>
-                          <TableCell colSpan={5} className="text-center py-4 text-sm text-slate-400">
-                            Không có cá nhân trong danh sách khen thưởng.
-                          </TableCell>
-                        </TableRow>
-                      ) : (
-                        decision.awardedIndividuals.map((ind, idx) => (
-                          <TableRow key={ind.id || idx} className="text-xs hover:bg-slate-50">
-                            <TableCell className="text-center text-slate-500">{idx + 1}</TableCell>
-                            <TableCell className="font-semibold text-slate-900">{(ind.userFullName || 'Cán bộ')}</TableCell>
-                            <TableCell className="text-slate-600">{(ind.personalId || "Cán bộ / Giảng viên")}</TableCell>
-                            <TableCell>
-                              <Badge
-                                className={
-                                  ind.awardTitle.includes("CSTĐCS")
-                                    ? "bg-amber-600 text-white font-bold"
-                                    : "bg-blue-600 text-white"
-                                }
-                              >
-                                {ind.awardTitle}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="text-slate-600 max-w-[300px] truncate" title={ind.note}>
-                              {ind.note || "Hoàn thành xuất sắc nhiệm vụ năm học"}
-                            </TableCell>
-                          </TableRow>
-                        ))
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
-              </div>
-
-              {/* Table of Awarded Collectives */}
-              <div className="pt-2">
-                <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2 mb-2">
-                  <Building2 className="h-4 w-4 text-[#21409A]" />
-                  <span>Danh sách Tập thể Đạt Danh hiệu ({decision.awardedCollectives?.length || 0}):</span>
-                </h3>
-                <div className="border rounded-md overflow-hidden">
-                  <Table>
-                    <TableHeader className="bg-slate-50 text-sm">
-                      <TableRow>
-                        <TableHead className="w-[50px] text-center">STT</TableHead>
-                        <TableHead className="w-[260px]">Tên Tập thể / Đơn vị</TableHead>
-                        <TableHead className="w-[200px]">Danh hiệu Công nhận</TableHead>
-                        <TableHead>Căn cứ đề xuất</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {!decision.awardedCollectives || decision.awardedCollectives.length === 0 ? (
-                        <TableRow>
-                          <TableCell colSpan={4} className="text-center py-4 text-sm text-slate-400">
-                            Không có tập thể trong danh sách khen thưởng.
-                          </TableCell>
-                        </TableRow>
-                      ) : (
-                        decision.awardedCollectives.map((coll, idx) => (
-                          <TableRow key={coll.id || idx} className="text-xs hover:bg-slate-50">
-                            <TableCell className="text-center text-slate-500">{idx + 1}</TableCell>
-                            <TableCell className="font-semibold text-slate-900">{(coll.userFullName || 'Tập thể')}</TableCell>
-                            <TableCell>
-                              <Badge className="bg-emerald-600 text-white">
-                                {coll.awardTitle}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="text-slate-600">
-                              {coll.note || "Đạt chuẩn Tập thể Lao động tiên tiến"}
-                            </TableCell>
-                          </TableRow>
-                        ))
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      ) : (
-        /* ─── CASE B: Form to Issue New Decision ────────────────────── */
-        <div className="space-y-6">
-          {/* Warning banner before issuance */}
-          <div className="rounded-xl border border-blue-200 bg-blue-50/80 p-4 text-blue-900 shadow-xs flex items-start gap-3">
-            <Award className="h-6 w-6 text-[#21409A] shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <h4 className="text-sm font-bold uppercase tracking-wider text-[#21409A]">
-                Chuẩn bị Ban hành Quyết định khen thưởng
-              </h4>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Left 2 Cols: Form */}
-            <div className="lg:col-span-2 space-y-4">
-              <Card className="shadow-xs border-slate-200">
-                <CardHeader className="pb-3 border-b border-slate-100">
-                  <CardTitle className="text-base font-semibold text-slate-800">
-                    Thông tin Quyết định Khen thưởng
-                  </CardTitle>
-                  
-                </CardHeader>
-                <CardContent className="pt-4 space-y-4 text-xs">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="decNum" className="font-semibold text-slate-700">
-                        Số Quyết định <span className="text-red-500">*</span>
-                      </Label>
-                      <Input
-                        id="decNum"
-                        value={decisionNumber}
-                        onChange={(e) => setDecisionNumber(e.target.value)}
-                        placeholder="VD: 1234/QĐ-ĐHCN"
-                        className="bg-white text-xs"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label htmlFor="signDate" className="font-semibold text-slate-700">
-                        Ngày ký ban hành <span className="text-red-500">*</span>
-                      </Label>
-                      <Input
-                        id="signDate"
-                        type="date"
-                        value={signDate}
-                        onChange={(e) => setSignDate(e.target.value)}
-                        className="bg-white text-xs"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="signerName" className="font-semibold text-slate-700">
-                        Người ký <span className="text-red-500">*</span>
-                      </Label>
-                      <Input
-                        id="signerName"
-                        value={signerName}
-                        onChange={(e) => setSignerName(e.target.value)}
-                        placeholder="VD: GS.TS. Phan Hồng Hải"
-                        className="bg-white text-xs"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label htmlFor="signerTitle" className="font-semibold text-slate-700">
-                        Chức danh người ký
-                      </Label>
-                      <Input
-                        id="signerTitle"
-                        value={signerTitle}
-                        onChange={(e) => setSignerTitle(e.target.value)}
-                        placeholder="VD: Hiệu trưởng"
-                        className="bg-white text-xs"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="docUrl" className="font-semibold text-slate-700">
-                      Đường dẫn file Scan có dấu đỏ (.pdf):
-                    </Label>
-                    <Input
-                      id="docUrl"
-                      value={documentUrl}
-                      onChange={(e) => setDocumentUrl(e.target.value)}
-                      placeholder="https://storage.iuh.edu.vn/.../QD-1234-DHCN.pdf"
-                      className="bg-white text-xs"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="summary" className="font-semibold text-slate-700">
-                      Trích yếu / Nội dung tóm tắt:
-                    </Label>
-                    <Textarea
-                      id="summary"
-                      rows={3}
-                      value={summaryText}
-                      onChange={(e) => setSummaryText(e.target.value)}
-                      placeholder="Nhập trích yếu quyết định khen thưởng..."
-                      className="text-xs"
-                    />
-                  </div>
-
-                  <div className="pt-2 flex justify-end">
-                    <Button
-                      onClick={() => void handleOpenConfirm()}
-                      disabled={issuing}
-                      className="bg-[#21409A] hover:bg-[#1a337d] text-white gap-2 font-semibold shadow-xs"
-                    >
-                      <Send className="h-4 w-4" />
-                      <span>{issuing ? "Đang ban hành…" : "Ban hành quyết định"}</span>
+                  <div className="flex flex-wrap items-end gap-3">
+                    <label className="text-xs text-slate-600">Số quyết định
+                      <input value={number} onChange={(e) => setNumber(e.target.value)} placeholder="…/QĐ-ĐHCN" className="mt-1 block h-9 w-56 rounded border border-slate-300 px-2 text-sm" />
+                    </label>
+                    <label className="text-xs text-slate-600">Chức danh người ký
+                      <input value={signerTitle} onChange={(e) => setSignerTitle(e.target.value)} className="mt-1 block h-9 w-56 rounded border border-slate-300 px-2 text-sm" />
+                    </label>
+                    <Button type="button" variant="outline" onClick={() => void download("qd")}><Download className="h-4 w-4" />Xem dự thảo QĐ</Button>
+                    {list.candidates.length > 0 && <Button type="button" variant="outline" onClick={() => void download("bb")}><Download className="h-4 w-4" />Biên bản Hội đồng (dự thảo)</Button>}
+                    <Button type="button" className="ml-auto bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={busy || !isChair || !number.trim() || blockers.length > 0} onClick={() => void sign()}>
+                      <FileSignature className="h-4 w-4" />Ký & ban hành
                     </Button>
                   </div>
-                </CardContent>
-              </Card>
+                  {!isChair && <p className="text-xs text-slate-500">Chỉ Chủ tịch Hội đồng trường (vai trò CHU_TICH_HD_TRUONG) ký ban hành. TC-HC chuẩn bị số quyết định và kiểm tra dự thảo.</p>}
+                </>
+              )}
+            </CardContent>
+          </Card>
 
-              {/* Preview table of qualified awardees */}
-              <Card className="shadow-xs border-slate-200">
-                <CardHeader className="pb-3 border-b border-slate-100">
-                  <CardTitle className="text-sm font-semibold text-slate-800 flex items-center justify-between">
-                    <span>Xem trước Danh sách Ứng viên Dự kiến Công nhận</span>
-                    <Badge variant="outline" className="bg-slate-100 text-slate-700 text-xs">
-                      {previewIndividuals.length} cá nhân / {previewCollectives.length} tập thể
-                    </Badge>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="p-0 max-h-[350px] overflow-y-auto">
-                  <Table>
-                    <TableHeader className="bg-slate-50 text-sm">
-                      <TableRow>
-                        <TableHead className="w-[40px] text-center">STT</TableHead>
-                        <TableHead>Họ và Tên</TableHead>
-                        <TableHead>Danh hiệu</TableHead>
-                        <TableHead>Thành tích</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {previewIndividuals.length === 0 ? (
-                        <TableRow>
-                          <TableCell colSpan={4} className="text-center py-6 text-sm text-slate-400">
-                            Chưa có danh sách ứng viên từ các hồ sơ đơn vị đã nộp.
-                          </TableCell>
-                        </TableRow>
-                      ) : (
-                        previewIndividuals.map((n, i) => (
-                          <TableRow key={n.id || i} className="text-xs hover:bg-slate-50">
-                            <TableCell className="text-center text-slate-500">{i + 1}</TableCell>
-                            <TableCell className="font-semibold text-slate-800">{(n.userFullName || 'Ứng viên')}</TableCell>
-                            <TableCell>
-                              <Badge
-                                variant="outline"
-                                className={`text-xs ${
-                                  n.awardTitle.includes("CSTĐCS")
-                                    ? "bg-amber-50 text-amber-800 border-amber-300 font-bold"
-                                    : "bg-blue-50 text-blue-800 border-blue-200"
-                                }`}
-                              >
-                                {formatAwardTitle(n.awardTitle)}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="text-slate-600 max-w-[250px] truncate" title={n.note}>
-                              {n.note || "Hoàn thành xuất sắc nhiệm vụ"}
-                            </TableCell>
-                          </TableRow>
-                        ))
-                      )}
-                    </TableBody>
-                  </Table>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Right 1 Col: Summary & Checks */}
-            <div className="space-y-4">
-              <Card className="shadow-xs border-slate-200 bg-slate-50/50">
-                <CardHeader className="pb-3 border-b border-slate-100">
-                  <CardTitle className="text-sm font-semibold text-slate-800">
-                    Kiểm tra Tiền điều kiện Ban hành
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="pt-3 space-y-3 text-xs">
-                  <div className="flex items-start gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span className="text-slate-700">
-                      Tất cả các đơn vị đã được thẩm định cuốn chiếu hoặc thông qua.
-                    </span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    {appraisalSummary?.isSchoolCeilingExceeded ? (
-                      <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-                    ) : (
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
-                    )}
-                    <span className={appraisalSummary?.isSchoolCeilingExceeded ? "text-amber-800 font-medium" : "text-slate-700"}>
-                      Kiểm soát trần 20% CSTĐCS toàn trường: {appraisalSummary?.totalCstdcsNominatedAllSchool || 0} / {appraisalSummary?.schoolCstdcsCeiling || 0} người.
-                    </span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span className="text-slate-700">
-                      Biên bản kiểm phiếu giấy đã được ghi nhận vào hệ thống.
-                    </span>
-                  </div>
-
-                  <div className="pt-2 border-t text-xs text-slate-500">
-                    <p className="font-semibold text-slate-700 mb-1">Quy định xử lý sau ban hành:</p>
-                    <ul className="list-disc pl-4 space-y-1">
-                      <li>Đợt đánh giá được đóng băng và chuyển sang <code>ARCHIVED</code>.</li>
-                      <li>Danh hiệu được cấp cho từng cá nhân, dùng xét điều kiện năm học tới.</li>
-                      <li>Hệ thống gửi thông báo kết quả đến cán bộ toàn trường.</li>
-                    </ul>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-          </div>
-        </div>
+          <Card className="border-slate-200 shadow-xs">
+            <CardHeader className="border-b border-slate-100 pb-3"><CardTitle className="text-base">Danh sách chốt</CardTitle></CardHeader>
+            <CardContent className="space-y-5 pt-4 text-sm">
+              <ListTable title={`Chiến sĩ thi đua cơ sở (${cstdcs.length})`} rows={cstdcs.map((p) => [p.fullName, p.departmentName, p.cstdcsGroup === "B" ? "Hội đồng trường bầu thêm" : "Đơn vị đề nghị"])} cols={["Họ và tên", "Đơn vị", "Nguồn"]} />
+              <ListTable title={`Lao động tiên tiến (${ldtt.length})`} rows={ldtt.map((p) => [p.fullName, p.departmentName, (p.finalRating && RATING_LABELS[p.finalRating]) || ""])} cols={["Họ và tên", "Đơn vị", "Xếp loại"]} />
+              <ListTable title={`Đơn vị (${list.collectives.length})`} rows={list.collectives.map((c) => [c.departmentName, (c.rating && RATING_LABELS[c.rating]) || "—", c.titleLabel ?? "Không"])} cols={["Đơn vị", "Xếp loại", "Danh hiệu tập thể"]} />
+            </CardContent>
+          </Card>
+        </>
       )}
-
       {confirmDialog}
     </div>
+  );
+}
+
+function ListTable({ title, cols, rows }: { title: string; cols: string[]; rows: string[][] }) {
+  return (
+    <section>
+      <h3 className="mb-1.5 font-semibold text-slate-800">{title}</h3>
+      {rows.length === 0 ? <p className="text-xs text-slate-500">Không có.</p> : (
+        <div className="overflow-x-auto rounded border border-slate-200">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 text-left text-xs text-slate-500"><tr><th className="w-12 px-2 py-1.5">STT</th>{cols.map((c) => <th key={c} className="px-2 py-1.5">{c}</th>)}</tr></thead>
+            <tbody>{rows.map((r, i) => <tr key={i} className="border-t border-slate-100"><td className="px-2 py-1.5 tabular-nums">{i + 1}</td>{r.map((v, k) => <td key={k} className="px-2 py-1.5">{v}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }

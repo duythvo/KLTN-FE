@@ -21,6 +21,7 @@ import { getRoleLabel } from "@/lib/roleUtils";
 import type { DepartmentResponse } from "@/services/department.types";
 import {
 Building2,
+Crown,
 ExternalLink,
 Loader2,
 Mail,
@@ -30,20 +31,55 @@ Users
 } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
+import { useAuth } from "@/context/AuthContext";
+import { departmentApi } from "@/features/departments/api";
+import { getErrorMessage } from "@/lib/utils";
 
 interface DepartmentUsersDialogProps {
   department: DepartmentResponse | null;
   isOpen: boolean;
   onClose: () => void;
+  /** Gọi lại sau khi đổi trưởng đơn vị để trang cha tải lại danh sách đơn vị. */
+  onHeadChanged?: () => void;
 }
+
+/** Chỉ quản trị / Phòng TC-HC gán trưởng đơn vị (khớp quyền PUT /api/departments/{id}/head). */
+const HEAD_MANAGERS = ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "ADMIN_TCHC"];
 
 export function DepartmentUsersDialog({
   department,
   isOpen,
   onClose,
+  onHeadChanged,
 }: DepartmentUsersDialogProps) {
   const navigate = useNavigate();
   const [keyword, setKeyword] = useState("");
+  const { user } = useAuth();
+  const canManageHead = !!user?.roles?.some((r) => HEAD_MANAGERS.includes(r.name));
+  const [headUserId, setHeadUserId] = useState<string | null>(department?.headUserId ?? null);
+  const [savingHead, setSavingHead] = useState(false);
+  // Đồng bộ khi mở hộp thoại cho đơn vị khác
+  const [shownDeptId, setShownDeptId] = useState(department?.id);
+  if (department?.id !== shownDeptId) {
+    setShownDeptId(department?.id);
+    setHeadUserId(department?.headUserId ?? null);
+  }
+
+  const changeHead = async (userId: string | null) => {
+    if (!department) return;
+    setSavingHead(true);
+    try {
+      const res = await departmentApi.setHead(department.id, userId);
+      setHeadUserId(res.data.result.headUserId ?? null);
+      toast.success(userId ? "Đã gán trưởng đơn vị" : "Đã bỏ trưởng đơn vị");
+      onHeadChanged?.();
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Không cập nhật được trưởng đơn vị"));
+    } finally {
+      setSavingHead(false);
+    }
+  };
 
   const { users = [], totalElements = 0, isLoading } = useUsers({
     departmentId: department?.id,
@@ -103,12 +139,13 @@ export function DepartmentUsersDialog({
                 <TableHead className="text-sm font-semibold text-slate-600">Họ và tên</TableHead>
                 <TableHead className="text-sm font-semibold text-slate-600">Liên hệ</TableHead>
                 <TableHead className="text-sm font-semibold text-slate-600">Vai trò / Chức danh</TableHead>
+                <TableHead className="w-44 text-sm font-semibold text-slate-600">Trưởng đơn vị</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="h-36 text-center">
+                  <TableCell colSpan={6} className="h-36 text-center">
                     <div className="flex flex-col items-center justify-center gap-2 text-slate-500">
                       <Loader2 className="h-5 w-5 animate-spin text-[#21409A]" />
                       <span className="text-xs">Đang tải danh sách nhân sự...</span>
@@ -117,7 +154,7 @@ export function DepartmentUsersDialog({
                 </TableRow>
               ) : users.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="h-36 text-center text-slate-500">
+                  <TableCell colSpan={6} className="h-36 text-center text-slate-500">
                     <div className="flex flex-col items-center justify-center gap-1.5">
                       <Users className="h-8 w-8 text-slate-300" />
                       <p className="text-xs font-medium text-slate-600">Khoa chưa có nhân sự nào</p>
@@ -168,6 +205,29 @@ export function DepartmentUsersDialog({
                           </Badge>
                         ))}
                       </div>
+                    </TableCell>
+                    <TableCell>
+                      {u.id === headUserId ? (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge className="gap-1 bg-[#21409A] text-xs text-white">
+                            <Crown className="h-3 w-3" />
+                            Trưởng đơn vị
+                          </Badge>
+                          {canManageHead && (
+                            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-slate-500" disabled={savingHead}
+                              onClick={() => void changeHead(null)}>
+                              Bỏ
+                            </Button>
+                          )}
+                        </div>
+                      ) : canManageHead && u.isActive ? (
+                        <Button variant="outline" size="sm" className="h-7 text-xs" disabled={savingHead}
+                          onClick={() => void changeHead(u.id)}>
+                          Đặt làm trưởng đơn vị
+                        </Button>
+                      ) : (
+                        <span className="text-xs text-slate-300">—</span>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))

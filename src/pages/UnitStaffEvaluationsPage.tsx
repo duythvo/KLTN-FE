@@ -1,6 +1,7 @@
 import { exportMau06 } from "@/features/evaluation/exportDossier";
+import { ActivePeriodLabel } from "@/components/evaluation/ActivePeriodLabel";
 import { StatKpiCard } from "@/features/dashboard/components/StatKpiCard";
-import { Users, Undo2 } from "lucide-react";
+import { Users, Undo2, BadgeCheck, CheckCheck, Lock } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin } from "@/lib/roleUtils";
@@ -43,6 +44,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
+import { EvaluationHistory } from "@/features/evaluation/components/EvaluationHistory";
+
+/** Còn chưa đầy `days` ngày đến mốc (gọi từ event handler, không gọi khi render). */
+function isWithinDays(iso: string | undefined, days: number) {
+  return !!iso && new Date(iso).getTime() - Date.now() < days * 86_400_000;
+}
 
 export default function UnitStaffEvaluationsPage() {
   const { user } = useAuth();
@@ -56,7 +64,7 @@ export default function UnitStaffEvaluationsPage() {
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
   const [searchKeyword, setSearchKeyword] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("PENDING"); // PENDING | RETURNED | REVIEWED | ALL
+  const [statusFilter, setStatusFilter] = useState<string>("PENDING"); // PENDING | APPROVED | RETURNED | REVIEWED | ALL
 
   // Dialog xem chi tiết
   const [viewingEval, setViewingEval] = useState<PersonalEvaluationResponseDto | null>(null);
@@ -65,13 +73,21 @@ export default function UnitStaffEvaluationsPage() {
   const [returningEval, setReturningEval] = useState<PersonalEvaluationResponseDto | null>(null);
   const [returnReason, setReturnReason] = useState("");
   const [processingReturn, setProcessingReturn] = useState(false);
+  const [returnDeadlineSoon, setReturnDeadlineSoon] = useState(false);
+
+  // Duyệt hồ sơ (đơn lẻ / hàng loạt) — điều kiện duyệt do backend trả về qua cờ approvable
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  /** Hồ sơ đang được duyệt ("BATCH": duyệt hàng loạt) — để nút đúng dòng hiện vòng xoay. */
+  const [approvingId, setApprovingId] = useState<string | null>(null);
+  const approving = approvingId !== null;
+  const [confirm, confirmDialog] = useConfirmDialog();
 
   useEffect(() => {
     evaluationApi
       .getPeriods()
       .then((data) => {
         setPeriods(data);
-        const active = data.find((p) => p.status === "OPEN") || data[0];
+        const active = data.find((p) => p.status === "OPEN");
         if (active) setSelectedPeriodId(active.id);
       })
       .catch((err) => toast.error(getErrorMessage(err, UNIT_REVIEW_MESSAGES.loadPeriodsFailed)));
@@ -97,6 +113,7 @@ export default function UnitStaffEvaluationsPage() {
     try {
       const data = await evaluationApi.getDepartmentEvaluations(deptId, periodId);
       setEvaluations(data || []);
+      setSelectedIds(new Set());
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, UNIT_REVIEW_MESSAGES.loadStaffEvaluationsFailed));
     } finally {
@@ -128,6 +145,76 @@ export default function UnitStaffEvaluationsPage() {
       toast.error(getErrorMessage(err, UNIT_REVIEW_MESSAGES.returnFailed));
     } finally {
       setProcessingReturn(false);
+    }
+  };
+
+  const handleApprove = async (item: PersonalEvaluationResponseDto) => {
+    const ok = await confirm({
+      title: "Duyệt hồ sơ?",
+      description: `Hồ sơ của ${item.fullName} sẽ được đưa vào danh sách bình xét thi đua cá nhân của đơn vị.`,
+      confirmText: "Duyệt",
+    });
+    if (!ok) return;
+    setApprovingId(item.id);
+    try {
+      await evaluationApi.approveEvaluation(item.id);
+      toast.success(UNIT_REVIEW_MESSAGES.approveSuccess);
+      setViewingEval(null);
+      await loadEvaluations(selectedPeriodId, selectedDeptId);
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, UNIT_REVIEW_MESSAGES.approveFailed));
+    } finally {
+      setApprovingId(null);
+    }
+  };
+
+  const handleApproveSelected = async () => {
+    const ids = [...selectedIds];
+    if (ids.length === 0) {
+      toast.warning(UNIT_REVIEW_MESSAGES.approveBatchNone);
+      return;
+    }
+    const ok = await confirm({
+      title: `Duyệt ${ids.length} hồ sơ?`,
+      description: "Các hồ sơ đã chọn sẽ được đưa vào danh sách bình xét thi đua cá nhân của đơn vị.",
+      confirmText: "Duyệt tất cả",
+    });
+    if (!ok) return;
+    setApprovingId("BATCH");
+    try {
+      const res = await evaluationApi.approveEvaluations(ids);
+      if (res.approvedCount > 0) toast.success(`Đã duyệt ${res.approvedCount} hồ sơ.`);
+      if (res.skipped.length > 0) {
+        toast.warning(`Bỏ qua ${res.skipped.length} hồ sơ`, {
+          description: res.skipped.map((s) => `${s.fullName ?? s.evaluationId}: ${s.reason}`).join("\n"),
+        });
+      }
+      await loadEvaluations(selectedPeriodId, selectedDeptId);
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, UNIT_REVIEW_MESSAGES.approveFailed));
+    } finally {
+      setApprovingId(null);
+    }
+  };
+
+  const toggleSelected = (id: string, checked: boolean) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  };
+
+  /** Xem hồ sơ: mở ngay bằng dữ liệu danh sách, rồi tải bản chi tiết (kèm lịch sử xử lý). */
+  const openView = async (item: PersonalEvaluationResponseDto) => {
+    setViewingEval(item);
+    try {
+      const detail = await evaluationApi.getEvaluationById(item.id);
+      // giữ cờ theo người xem của danh sách nếu bản chi tiết không có
+      setViewingEval((cur) => (cur && cur.id === item.id ? { ...item, ...detail } : cur));
+    } catch {
+      // vẫn xem được bằng dữ liệu danh sách
     }
   };
 
@@ -190,6 +277,12 @@ export default function UnitStaffEvaluationsPage() {
             <CheckCircle2 className="h-4 w-4" /> Chi bộ đã nhận xét
           </Badge>
         );
+      case "UNIT_APPROVED":
+        return (
+          <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 font-medium flex items-center gap-1">
+            <BadgeCheck className="h-4 w-4" /> Đã duyệt
+          </Badge>
+        );
       case "UNIT_REVIEWED":
         return (
           <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 font-medium flex items-center gap-1">
@@ -212,10 +305,23 @@ export default function UnitStaffEvaluationsPage() {
   const reviewable = evaluations.filter((e) => e.status !== "DRAFT");
   const countTotal = reviewable.length;
   const countPending = evaluations.filter((e) => e.status === "SUBMITTED" || e.status === "PARTY_REVIEWED").length;
+  const countApproved = evaluations.filter((e) => e.status === "UNIT_APPROVED").length;
   const countReturned = evaluations.filter((e) => e.status === "RETURNED").length;
   const countReviewed = evaluations.filter(
     (e) => e.status === "UNIT_REVIEWED" || e.status === "FINAL_APPROVED"
   ).length;
+
+  // Mốc chốt danh sách bình xét (chỉ để hiển thị; quyền duyệt / trả về theo cờ backend)
+  const selectedPeriod = periods.find((p) => p.id === selectedPeriodId);
+  const reviewDeadline = selectedPeriod?.reviewDeadline;
+  const listFrozen = !!reviewDeadline && new Date() >= new Date(reviewDeadline);
+  const formatDateTime = (iso?: string) => (iso ? new Date(iso).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }) : "—");
+  // Mở hộp thoại trả về: tính lúc bấm (event handler) xem còn < 2 ngày đến hạn duyệt không
+  const openReturnDialog = (item: PersonalEvaluationResponseDto) => {
+    setReturnDeadlineSoon(isWithinDays(reviewDeadline, 2));
+    setReturningEval(item);
+    setReturnReason("");
+  };
 
   const filteredEvals = reviewable.filter((e) => {
     if (searchKeyword.trim()) {
@@ -228,6 +334,9 @@ export default function UnitStaffEvaluationsPage() {
 
     if (statusFilter === "PENDING") {
       return e.status === "SUBMITTED" || e.status === "PARTY_REVIEWED";
+    }
+    if (statusFilter === "APPROVED") {
+      return e.status === "UNIT_APPROVED";
     }
     if (statusFilter === "RETURNED") {
       return e.status === "RETURNED";
@@ -270,18 +379,7 @@ export default function UnitStaffEvaluationsPage() {
 
           <div className="flex items-center gap-2">
             <Label className="text-sm font-medium">Đợt:</Label>
-            <Select value={selectedPeriodId} onValueChange={setSelectedPeriodId}>
-              <SelectTrigger className="w-[160px]">
-                <SelectValue placeholder="Chọn đợt..." />
-              </SelectTrigger>
-              <SelectContent>
-                {periods.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.academicYear}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <ActivePeriodLabel period={periods.find((p) => p.id === selectedPeriodId)} />
           </div>
         </div>
         }
@@ -293,15 +391,71 @@ export default function UnitStaffEvaluationsPage() {
           onClick={() => setStatusFilter("ALL")} selected={statusFilter === "ALL"} />
         <StatKpiCard compact title="Chờ duyệt" value={countPending} icon={Clock} colorTheme="amber"
           onClick={() => setStatusFilter("PENDING")} selected={statusFilter === "PENDING"} />
+        <StatKpiCard compact title="Đã duyệt (vào DS bình xét)" value={countApproved} icon={BadgeCheck} colorTheme="emerald"
+          onClick={() => setStatusFilter("APPROVED")} selected={statusFilter === "APPROVED"} />
         <StatKpiCard compact title="Bị trả về" value={countReturned} icon={Undo2} colorTheme="rose"
           onClick={() => setStatusFilter("RETURNED")} selected={statusFilter === "RETURNED"} />
-        <StatKpiCard compact title="Khoa đã bình xét" value={countReviewed} icon={CheckCircle2} colorTheme="emerald"
-          onClick={() => setStatusFilter("REVIEWED")} selected={statusFilter === "REVIEWED"} />
       </div>
+
+      {/* Mốc chốt danh sách bình xét */}
+      {reviewDeadline && (
+        listFrozen ? (
+          <div role="status" className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+            <Lock className="mt-0.5 h-5 w-5 shrink-0 text-slate-500" />
+            <div>
+              <strong className="block font-semibold text-slate-900">Danh sách bình xét đã chốt lúc {formatDateTime(reviewDeadline)}</strong>
+              <p className="mt-0.5 text-xs">
+                Không duyệt hoặc trả về hồ sơ được nữa. Danh sách bình xét gồm {countApproved + countReviewed} hồ sơ đã duyệt
+                {countPending + countReturned > 0 && <>; {countPending + countReturned} hồ sơ chưa duyệt / bị trả về không được đưa vào</>}.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div role="status" className="flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-[#21409A]">
+            <Clock className="mt-0.5 h-5 w-5 shrink-0" />
+            <div>
+              <strong className="block font-semibold">Hạn duyệt hồ sơ: {formatDateTime(reviewDeadline)}</strong>
+              <p className="mt-0.5 text-xs text-slate-700">
+                Chỉ hồ sơ đã duyệt mới vào danh sách bình xét thi đua cá nhân. Viên chức quản lý là Đảng viên cần chi bộ nhận xét trước khi duyệt. Trưởng đơn vị tự rà soát và duyệt hồ sơ của chính mình.
+                Sau mốc này danh sách được chốt để họp bỏ phiếu.
+              </p>
+            </div>
+          </div>
+        )
+      )}
 
       {/* Main Table */}
       <DataTable
         columns={[
+          {
+            id: "select",
+            header: (() => {
+              const pageItems = filteredEvals.slice(page * pageSize, (page + 1) * pageSize).filter((e) => e.approvable);
+              const allChecked = pageItems.length > 0 && pageItems.every((e) => selectedIds.has(e.id));
+              return (
+                <input
+                  type="checkbox"
+                  aria-label="Chọn tất cả hồ sơ duyệt được trên trang"
+                  className="h-4 w-4 cursor-pointer accent-[#21409A] disabled:cursor-not-allowed"
+                  disabled={pageItems.length === 0}
+                  checked={allChecked}
+                  onChange={(e) => pageItems.forEach((item) => toggleSelected(item.id, e.target.checked))}
+                />
+              );
+            })(),
+            width: "40px",
+            cell: (item) => (
+              <input
+                type="checkbox"
+                aria-label={`Chọn hồ sơ ${item.fullName}`}
+                className="h-4 w-4 cursor-pointer accent-[#21409A] disabled:cursor-not-allowed disabled:opacity-40"
+                disabled={!item.approvable}
+                title={item.approvable ? undefined : item.approveBlockReason}
+                checked={selectedIds.has(item.id)}
+                onChange={(e) => toggleSelected(item.id, e.target.checked)}
+              />
+            ),
+          },
           {
             id: "staff",
             header: "Cán bộ",
@@ -378,6 +532,11 @@ export default function UnitStaffEvaluationsPage() {
                     Lý do: {item.returnReason}
                   </div>
                 )}
+                {(item.status === "SUBMITTED" || item.status === "PARTY_REVIEWED") && !item.approvable && item.approveBlockReason && (
+                  <div className="text-xs text-slate-500 mt-1 max-w-xs truncate" title={item.approveBlockReason}>
+                    {item.approveBlockReason}
+                  </div>
+                )}
               </div>
             ),
           },
@@ -385,7 +544,7 @@ export default function UnitStaffEvaluationsPage() {
             id: "actions",
             header: "Thao tác",
             align: "right",
-            width: "240px",
+            width: "300px",
             cell: (item) => (
               <div className="flex items-center justify-end gap-1.5">
                 {item.registeredTitles?.includes("TITLE_CSTDCS") && (
@@ -405,7 +564,7 @@ export default function UnitStaffEvaluationsPage() {
                   variant="outline"
                   size="sm"
                   className="h-8 text-xs flex items-center gap-1.5"
-                  onClick={() => setViewingEval(item)}
+                  onClick={() => void openView(item)}
                 >
                   <Eye className="h-4 w-4" />
                   Xem
@@ -413,13 +572,24 @@ export default function UnitStaffEvaluationsPage() {
 
                 {(item.status === "SUBMITTED" || item.status === "PARTY_REVIEWED") && (
                   <Button
+                    size="sm"
+                    className="h-8 text-xs flex items-center gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800"
+                    disabled={!item.approvable || approving}
+                    loading={approvingId === item.id}
+                    title={item.approvable ? "Duyệt — đưa vào danh sách bình xét" : item.approveBlockReason}
+                    onClick={() => handleApprove(item)}
+                  >
+                    {approvingId !== item.id && <BadgeCheck className="h-4 w-4" />}
+                    Duyệt
+                  </Button>
+                )}
+
+                {item.returnable && (
+                  <Button
                     variant="destructive"
                     size="sm"
                     className="h-8 text-xs flex items-center gap-1.5"
-                    onClick={() => {
-                      setReturningEval(item);
-                      setReturnReason("");
-                    }}
+                    onClick={() => openReturnDialog(item)}
                   >
                     <RotateCcw className="h-4 w-4" />
                     Trả về
@@ -437,7 +607,21 @@ export default function UnitStaffEvaluationsPage() {
         toolbar={
           <div className="p-4 space-y-3 bg-white border-b border-slate-100">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <h3 className="text-sm font-semibold text-slate-900">Hồ sơ cán bộ</h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-semibold text-slate-900">Hồ sơ cán bộ</h3>
+                {selectedIds.size > 0 && (
+                  <Button
+                    size="sm"
+                    className="h-8 gap-1.5 bg-emerald-700 text-xs text-white hover:bg-emerald-800"
+                    disabled={approving}
+                    loading={approvingId === "BATCH"}
+                    onClick={handleApproveSelected}
+                  >
+                    <CheckCheck className="h-4 w-4" />
+                    Duyệt {selectedIds.size} hồ sơ đã chọn
+                  </Button>
+                )}
+              </div>
               <div className="relative w-full sm:w-64">
                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
                 <Input
@@ -463,6 +647,7 @@ export default function UnitStaffEvaluationsPage() {
               <TabsList className="h-auto flex-wrap justify-start">
                 {[
                   { id: "PENDING", label: `Chờ duyệt (${countPending})` },
+                  { id: "APPROVED", label: `Đã duyệt (${countApproved})` },
                   { id: "RETURNED", label: `Bị trả về (${countReturned})` },
                   { id: "REVIEWED", label: `Khoa đã bình xét (${countReviewed})` },
                   { id: "ALL", label: `Tất cả (${countTotal})` },
@@ -521,6 +706,8 @@ export default function UnitStaffEvaluationsPage() {
                   <p className="mt-0.5">{viewingEval.returnReason}</p>
                 </div>
               )}
+
+              <EvaluationHistory items={viewingEval.history} />
 
               {/* PHẦN I: KẾT QUẢ TỰ ĐÁNH GIÁ */}
               <div className="border border-slate-200 rounded-lg p-4 space-y-3 bg-slate-50">
@@ -681,21 +868,36 @@ export default function UnitStaffEvaluationsPage() {
             </div>
 
             <DialogFooter className="border-t border-slate-200 pt-3 flex justify-between items-center">
-              <div>
-                {(viewingEval.status === "SUBMITTED" || viewingEval.status === "PARTY_REVIEWED") && (
+              <div className="flex flex-wrap items-center gap-2">
+                {viewingEval.returnable && (
                   <Button
                     variant="destructive"
                     size="sm"
                     className="flex items-center gap-1.5"
                     onClick={() => {
-                      setReturningEval(viewingEval);
+                      openReturnDialog(viewingEval);
                       setViewingEval(null);
-                      setReturnReason("");
                     }}
                   >
                     <RotateCcw className="h-4 w-4" />
                     Trả về
                   </Button>
+                )}
+                {(viewingEval.status === "SUBMITTED" || viewingEval.status === "PARTY_REVIEWED") && (
+                  <Button
+                    size="sm"
+                    className="flex items-center gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800"
+                    disabled={!viewingEval.approvable || approving}
+                    loading={approvingId === viewingEval.id}
+                    title={viewingEval.approvable ? undefined : viewingEval.approveBlockReason}
+                    onClick={() => handleApprove(viewingEval)}
+                  >
+                    <BadgeCheck className="h-4 w-4" />
+                    Duyệt
+                  </Button>
+                )}
+                {(viewingEval.status === "SUBMITTED" || viewingEval.status === "PARTY_REVIEWED") && !viewingEval.approvable && (
+                  <span className="text-xs text-slate-500">{viewingEval.approveBlockReason}</span>
                 )}
               </div>
               <Button variant="outline" size="sm" onClick={() => setViewingEval(null)}>
@@ -732,8 +934,15 @@ export default function UnitStaffEvaluationsPage() {
                 onChange={(e) => setReturnReason(e.target.value)}
               />
               <p className="text-xs text-slate-500">
-                Cán bộ sẽ nhận lý do này và được mở khóa chỉnh sửa hồ sơ.
+                Cán bộ sẽ nhận lý do này và được mở khóa chỉnh sửa hồ sơ đến hạn duyệt{" "}
+                <strong>{formatDateTime(reviewDeadline)}</strong>. Nếu không nộp lại kịp, hồ sơ sẽ không vào danh sách bình xét.
               </p>
+              {returnDeadlineSoon && (
+                <p role="alert" className="flex items-start gap-1.5 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  Còn chưa đầy 2 ngày đến hạn duyệt — cán bộ có thể không kịp sửa và nộp lại.
+                </p>
+              )}
             </div>
 
             <DialogFooter className="gap-2 sm:gap-0">
@@ -747,16 +956,18 @@ export default function UnitStaffEvaluationsPage() {
               <Button
                 variant="destructive"
                 disabled={processingReturn || !returnReason.trim()}
+                loading={processingReturn}
                 onClick={handleConfirmReturn}
                 className="flex items-center gap-1.5"
               >
-                <RotateCcw className="h-4 w-4" />
+                {!processingReturn && <RotateCcw className="h-4 w-4" />}
                 {processingReturn ? "Đang xử lý..." : "Trả về"}
               </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
       )}
+      {confirmDialog}
     </div>
   );
 }

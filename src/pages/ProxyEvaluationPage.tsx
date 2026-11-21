@@ -1,4 +1,5 @@
 import { PageHeader } from "@/components/common/PageHeader";
+import { ActivePeriodLabel } from "@/components/evaluation/ActivePeriodLabel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card,CardContent,CardDescription,CardHeader,CardTitle } from "@/components/ui/card";
@@ -53,10 +54,14 @@ export default function ProxyEvaluationPage() {
   const [strengths, setStrengths] = useState<string>("");
   const [weaknesses, setWeaknesses] = useState<string>("");
   const [remedies, setRemedies] = useState<string>("");
+  /** Object key MinIO của bản scan chữ ký (do API tải lên cấp), không phải URL. */
   const [proxySignatureScanUrl, setProxySignatureScanUrl] = useState<string>("");
+  const [scanFileName, setScanFileName] = useState<string>("");
+  const [uploadingScan, setUploadingScan] = useState(false);
 
   // Existing evaluations in department
   const [deptEvaluations, setDeptEvaluations] = useState<PersonalEvaluationResponseDto[]>([]);
+  const existingEvaluationId = deptEvaluations.find((e) => e.userId === selectedTargetUserId)?.id;
 
   useEffect(() => {
     // 1. Load active periods
@@ -64,7 +69,7 @@ export default function ProxyEvaluationPage() {
       .getPeriods()
       .then((data) => {
         setPeriods(data);
-        const active = data.find((p) => p.status === "OPEN") || data[0];
+        const active = data.find((p) => p.status === "OPEN");
         if (active) setSelectedPeriodId(active.id);
       })
       .catch((err) => toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.evaluationPeriodsLoadFailed)));
@@ -188,6 +193,7 @@ export default function ProxyEvaluationPage() {
       setWeaknesses(existing.weaknesses || "");
       setRemedies(existing.remedies || "");
       setProxySignatureScanUrl(existing.proxySignatureScanUrl || "");
+      setScanFileName("");
     } else {
       // Default reset
       setFormType("MAU_01_VIEN_CHUC");
@@ -197,6 +203,7 @@ export default function ProxyEvaluationPage() {
       setWeaknesses("");
       setRemedies("");
       setProxySignatureScanUrl("");
+      setScanFileName("");
     }
   };
 
@@ -281,18 +288,7 @@ export default function ProxyEvaluationPage() {
       {/* Header */}
       <PageHeader title={"Nhập hộ đánh giá cá nhân"} breadcrumbs={[{ label: "Nhập hộ đánh giá cá nhân" }]} actions={<><div className="flex items-center gap-3">
           <Label className="whitespace-nowrap font-medium text-sm">Đợt đánh giá:</Label>
-          <Select value={selectedPeriodId} onValueChange={setSelectedPeriodId}>
-            <SelectTrigger className="w-[260px]">
-              <SelectValue placeholder="Chọn đợt đánh giá..." />
-            </SelectTrigger>
-            <SelectContent>
-              {periods.map((p) => (
-                <SelectItem key={p.id} value={p.id}>
-                  {p.academicYear} - {p.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <ActivePeriodLabel period={periods.find((p) => p.id === selectedPeriodId)} />
         </div></>} />
 
       {/* Target User Selection */}
@@ -408,15 +404,44 @@ export default function ProxyEvaluationPage() {
         <CardContent>
           <div className="space-y-2">
             <Label htmlFor="proxySignature" className="text-sm font-medium">
-              Đường dẫn (URL) bản scan chữ ký xác nhận <span className="text-red-500">*</span>:
+              Bản scan chữ ký xác nhận (PDF, JPG, PNG; tối đa 10 MB) <span className="text-red-500">*</span>:
             </Label>
             <Input
               id="proxySignature"
-              placeholder="https://storage.iuh.edu.vn/signatures/2026/signature_scan_cb01.pdf hoặc link file đính kèm"
-              value={proxySignatureScanUrl}
-              onChange={(e) => setProxySignatureScanUrl(e.target.value)}
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png"
+              disabled={uploadingScan || !selectedPeriodId}
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file || !selectedPeriodId) return;
+                setUploadingScan(true);
+                try {
+                  const uploaded = await evaluationApi.uploadProxySignature(file, selectedPeriodId);
+                  setProxySignatureScanUrl(uploaded.objectKey);
+                  setScanFileName(uploaded.fileName);
+                  toast.success("Đã tải lên bản scan chữ ký.");
+                } catch (err) {
+                  toast.error(getErrorMessage(err, "Không tải lên được bản scan."));
+                } finally {
+                  setUploadingScan(false);
+                }
+              }}
               className="bg-white"
             />
+            {uploadingScan && <p className="text-xs text-slate-600">Đang tải lên…</p>}
+            {proxySignatureScanUrl && (
+              <p className="text-xs text-emerald-700">
+                Đã đính kèm: {scanFileName || "bản scan đã lưu trên hệ thống"}
+                {existingEvaluationId && !scanFileName && (
+                  <Button type="button" variant="link" className="h-auto p-0 pl-2 text-xs"
+                    onClick={() => evaluationApi.openProxySignature(existingEvaluationId)
+                      .catch((err) => toast.error(getErrorMessage(err, "Không mở được bản scan.")))}>
+                    Xem
+                  </Button>
+                )}
+              </p>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -576,17 +601,19 @@ export default function ProxyEvaluationPage() {
               variant="outline"
               disabled={saving || !selectedTargetUserId}
               onClick={handleSaveDraft}
+              loading={saving}
               className="gap-2"
             >
-              <Save className="h-4 w-4" />
+              {!saving && <Save className="h-4 w-4" />}
               Lưu Bản Nháp
             </Button>
             <Button
               disabled={saving || !selectedTargetUserId}
               onClick={handleSubmit}
+              loading={saving}
               className="gap-2"
             >
-              <Send className="h-4 w-4" />
+              {!saving && <Send className="h-4 w-4" />}
               Nộp Hồ Sơ Hộ
             </Button>
           </div>

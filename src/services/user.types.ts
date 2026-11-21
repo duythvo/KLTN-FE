@@ -49,6 +49,8 @@ export interface UserResponse {
   isManager?: boolean;
   isPartyMember?: boolean;
   partyCellId?: string;
+  /** Thuộc diện đánh giá viên chức (false = tài khoản hệ thống: không kê khai, không tính vào số liệu đơn vị). */
+  isEvaluationSubject?: boolean;
   /** yyyy-MM-dd */
   hireDate?: string;
   isActive: boolean;
@@ -85,6 +87,8 @@ export interface UserUpdateRequest {
   isManager?: boolean;
   isPartyMember?: boolean;
   partyCellId?: string;
+  /** Thuộc diện đánh giá viên chức (false = tài khoản hệ thống: không kê khai, không tính vào số liệu đơn vị). */
+  isEvaluationSubject?: boolean;
   /** yyyy-MM-dd */
   hireDate?: string;
 }

@@ -38,6 +38,19 @@ export function returnPath(): string | null {
   }
 }
 
+/** Đường dẫn trong nội bộ trang (chặn chuyển hướng ra ngoài). */
+const isSafePath = (p: string | null): p is string => !!p && p.startsWith("/") && !p.startsWith("//") && !p.startsWith("/login");
+
+/**
+ * Trang mở sau khi đăng nhập: ?next= trên địa chỉ (link QR bỏ phiếu — không phụ thuộc localStorage, vốn mất khi mở link
+ * trong trình duyệt nhúng của Zalo / camera rồi chuyển trình duyệt, hoặc ở chế độ ẩn danh), rồi trang đã nhớ, rồi tổng quan.
+ */
+// search: địa chỉ CỦA TRANG ĐĂNG NHẬP (useLocation) — window.location có thể đã đổi khi form điều hướng trước
+export function loginTarget(search: string): string {
+  const next = new URLSearchParams(search).get("next");
+  return isSafePath(next) ? next : returnPath() ?? "/dashboard";
+}
+
 export function clearReturnPath(): void {
   try { localStorage.removeItem(RETURN_KEY); } catch { /* ignore */ }
 }

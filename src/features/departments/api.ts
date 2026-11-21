@@ -20,6 +20,10 @@ export const departmentApi = {
   update: (id: string, body: DepartmentRequest) =>
     apiClient.put<ApiResponse<DepartmentResponse>>(`/api/departments/${id}`, body),
 
+  /** PUT /api/departments/{id}/head — gán (userId) hoặc bỏ (null) trưởng đơn vị; chỉ quản trị / TC-HC. */
+  setHead: (id: string, userId: string | null) =>
+    apiClient.put<ApiResponse<DepartmentResponse>>(`/api/departments/${id}/head`, { userId }),
+
   /** DELETE /api/departments/{id} */
   delete: (id: string) =>
     apiClient.delete<ApiResponse<string>>(`/api/departments/${id}`),

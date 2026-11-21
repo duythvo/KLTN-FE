@@ -11,7 +11,8 @@ DropdownMenuTrigger,
 import { useAuth } from "@/context/AuthContext";
 import { useLogout } from "@/features/auth/hooks/useLogout";
 import { cn } from "@/lib/utils";
-import { Bell,ChevronDown,KeyRound,Loader2,LogOut,Menu,User } from "lucide-react";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
+import { ChevronDown,KeyRound,Loader2,LogOut,Menu,User } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 interface HeaderProps {
@@ -69,17 +70,8 @@ export function Header({ onMenuToggle, isSidebarOpen, isDesktopCollapsed = false
 
       {/* ── Actions ──────────────────────────────────────────────────── */}
       <div className="flex items-center gap-1">
-        {/* Notification bell */}
-        <Button
-          id="notification-bell"
-          variant="ghost"
-          size="icon"
-          aria-label="Thông báo"
-          className="relative text-white/70 hover:bg-white/10 hover:text-white"
-        >
-          <Bell className="h-5 w-5" />
-          <span aria-hidden="true" className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[#FDB924]" />
-        </Button>
+        {/* Notification bell (số chưa đọc + danh sách, PHASE-09 Giai đoạn 4) */}
+        <NotificationBell />
 
         {/* ── Profile dropdown (shadcn DropdownMenu) ─────────────────── */}
         <DropdownMenu>
