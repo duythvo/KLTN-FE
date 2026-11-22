@@ -4,6 +4,7 @@ import { historyApi, toDossierTables } from "@/features/evaluation/history";
 import { MonthlyRatingGrid } from "@/features/evaluation/components/MonthlyRatingGrid";
 import { EligibilityChecklist } from "@/features/evaluation/components/EligibilityChecklist";
 import { DossierStatusCard } from "@/features/evaluation/components/DossierStatusCard";
+import { DossierTaskList, type DossierTask } from "@/features/evaluation/components/DossierTaskList";
 import { buildEligibilityChecklist } from "@/features/evaluation/eligibilityChecklist";
 import { BELOW_A } from "@/features/evaluation/grades";
 import { useState, useEffect, useRef } from "react";
@@ -462,6 +463,22 @@ export default function PersonalEvaluationDossierPage() {
       ? "TITLE_LDTT_CN"
       : "NONE";
 
+  const filled = (...v: string[]) => v.every((x) => x.trim() !== "");
+  const dossierTasks: DossierTask[] = [
+    {
+      key: "muc-1", label: "Điền kết quả tự đánh giá (mục I)", level: "recommended", href: "#muc-1",
+      done: filled(politicalIdeology, ethicsLifestyle, workStyle, disciplineSense, taskPerformance, serviceAttitude)
+        && (!dossier?.isManager || formType === "MAU_02_NGUOI_LAO_DONG" || filled(unitOperationResult, leadershipCapacity, solidarityCapacity)),
+    },
+    { key: "muc-2", label: "Viết ưu điểm và chọn mức tự xếp loại", level: "required", href: "#muc-2", done: filled(strengths) },
+    { key: "danh-hieu", label: "Chọn danh hiệu muốn đăng ký", level: "optional", href: "#danh-hieu", done: selectedTitleOption !== "NONE" },
+    ...(selectedTitleOption === "TITLE_CSTDCS"
+      ? [{ key: "mau-06", label: "Viết báo cáo thành tích (Mẫu 06)", level: "recommended" as const, href: "#mau-06", done: filled(cstdcsReport.duties, cstdcsReport.results) }]
+      : []),
+    { key: "ky", label: "Ký xác nhận", level: "required", href: "#ky-nop", done: !!signatureUrl },
+    { key: "nop", label: "Nộp hồ sơ", level: "required", href: "#nop", done: !!dossier && dossier.status !== "DRAFT" && dossier.status !== "RETURNED" },
+  ];
+
   const handleRatingSelect = (val: AnnualEvaluationRating) => {
     if (isReadOnly) return;
     if (val === "HOAN_THANH_XUAT_SAC_NHIEM_VU" && dossier?.hasActiveDiscipline) {
@@ -818,36 +835,36 @@ export default function PersonalEvaluationDossierPage() {
   const renderStatusBadge = (status?: string) => {
     switch (status) {
       case "DRAFT":
-        return <Badge variant="outline" className="border-slate-200 bg-slate-100 text-xs font-medium text-slate-700">Bản nháp</Badge>;
+        return <Badge variant="outline" className="border-slate-200 bg-slate-100 text-sm font-medium text-slate-700">Bản nháp</Badge>;
       case "SUBMITTED":
-        return <Badge variant="outline" className="border-amber-200 bg-amber-50 text-xs font-medium text-amber-700">Đã nộp</Badge>;
+        return <Badge variant="outline" className="border-amber-200 bg-amber-50 text-sm font-medium text-amber-700">Đã nộp</Badge>;
       case "PARTY_REVIEWED":
-        return <Badge variant="outline" className="border-amber-200 bg-amber-50 text-xs font-medium text-amber-700">Chi bộ đã nhận xét</Badge>;
+        return <Badge variant="outline" className="border-amber-200 bg-amber-50 text-sm font-medium text-amber-700">Chi bộ đã nhận xét</Badge>;
       case "UNIT_APPROVED":
-        return <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-xs font-medium text-emerald-700">Đơn vị đã duyệt</Badge>;
+        return <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-sm font-medium text-emerald-700">Đơn vị đã duyệt</Badge>;
       case "UNIT_REVIEWED":
-        return <Badge variant="outline" className="border-amber-200 bg-amber-50 text-xs font-medium text-amber-700">Đơn vị đã đánh giá</Badge>;
+        return <Badge variant="outline" className="border-amber-200 bg-amber-50 text-sm font-medium text-amber-700">Đơn vị đã đánh giá</Badge>;
       case "FINAL_APPROVED":
-        return <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-xs font-medium text-emerald-700">Trường đã phê duyệt</Badge>;
+        return <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-sm font-medium text-emerald-700">Trường đã phê duyệt</Badge>;
       case "RETURNED":
-        return <Badge variant="outline" className="border-red-200 bg-red-50 text-xs font-medium text-red-600">Bị trả về</Badge>;
+        return <Badge variant="outline" className="border-red-200 bg-red-50 text-sm font-medium text-red-600">Bị trả về</Badge>;
       default:
-        return <Badge variant="outline" className="text-xs">{status}</Badge>;
+        return <Badge variant="outline" className="text-sm">{status}</Badge>;
 
     }
   };
 
   const renderCstdcsHistoryTable = (label: string, contentHeader: string, rows: HistoryRecord[] | undefined) => (
     <div className="space-y-2">
-      <Label className="text-xs font-semibold text-slate-900">{label}</Label>
+      <Label className="text-sm font-semibold text-slate-900">{label}</Label>
       <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <Table className="text-xs">
+        <Table className="text-sm">
           <TableHeader>
             <TableRow className="bg-slate-50 hover:bg-slate-50">
-              <TableHead className="w-12 text-center text-xs">STT</TableHead>
-              <TableHead className="w-36 text-xs">Năm học</TableHead>
-              <TableHead className="text-xs">{contentHeader}</TableHead>
-              <TableHead className="text-xs">Số QĐ, ngày ký</TableHead>
+              <TableHead className="w-12 text-center text-sm">STT</TableHead>
+              <TableHead className="w-36 text-sm">Năm học</TableHead>
+              <TableHead className="text-sm">{contentHeader}</TableHead>
+              <TableHead className="text-sm">Số QĐ, ngày ký</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -862,7 +879,7 @@ export default function PersonalEvaluationDossierPage() {
               ))
             ) : (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={4} className="py-4 text-center text-xs text-slate-500">Chưa có dữ liệu</TableCell>
+                <TableCell colSpan={4} className="py-4 text-center text-sm text-slate-500">Chưa có dữ liệu</TableCell>
               </TableRow>
             )}
           </TableBody>
@@ -879,21 +896,21 @@ export default function PersonalEvaluationDossierPage() {
         badge={
           selectedPeriod ? (
             <>
-              <Badge variant="outline" className="border-slate-200 bg-white text-xs font-medium text-slate-700">
+              <Badge variant="outline" className="border-slate-200 bg-white text-sm font-medium text-slate-700">
                 Năm học {selectedPeriod.academicYear}
               </Badge>
               {selectedPeriod.status === "OPEN" ? (
-                <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-xs font-medium text-emerald-700">
+                <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-sm font-medium text-emerald-700">
                   Đang mở
                 </Badge>
               ) : (
-                <Badge variant="outline" className="border-slate-200 bg-slate-100 text-xs font-medium text-slate-600">
+                <Badge variant="outline" className="border-slate-200 bg-slate-100 text-sm font-medium text-slate-600">
                   Đã đóng
                 </Badge>
               )}
             </>
           ) : (
-            <Badge variant="outline" className="border-slate-200 bg-slate-100 text-xs font-medium text-slate-600">
+            <Badge variant="outline" className="border-slate-200 bg-slate-100 text-sm font-medium text-slate-600">
               Chưa có đợt đang mở
             </Badge>
           )
@@ -903,7 +920,7 @@ export default function PersonalEvaluationDossierPage() {
             size="sm"
             variant="outline"
             onClick={() => navigate("/evaluation/workflow")}
-            className="gap-1.5 border-slate-200 text-xs text-slate-700 shadow-2xs"
+            className="gap-1.5 border-slate-200 text-sm text-slate-700 shadow-2xs"
           >
             Xem lộ trình
             <ArrowRight className="h-4 w-4" />
@@ -943,7 +960,16 @@ export default function PersonalEvaluationDossierPage() {
               </>
             )}
           />
-          <EvaluationHistory items={dossier.history} />
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <aside className="space-y-4 lg:sticky lg:top-20 lg:order-last">
+            <DossierTaskList tasks={dossierTasks} />
+            <EvaluationHistory
+              items={dossier.history}
+              createdAt={dossier.createdAt}
+              emptyText="Chưa có thao tác nào. Hồ sơ ghi lại mỗi lần nộp, duyệt hoặc trả về."
+            />
+          </aside>
+          <div className="min-w-0 space-y-6">
 
           {/* Dev test toolbar — chỉ khi backend bật công cụ thử nghiệm */}
           {devTools && (
@@ -960,7 +986,7 @@ export default function PersonalEvaluationDossierPage() {
                   size="sm"
                   variant="outline"
                   onClick={handleResetMyEvaluationDraft}
-                  className="h-8 gap-1.5 self-end border-amber-200 bg-amber-50 text-xs text-amber-700 hover:bg-amber-100 sm:self-auto"
+                  className="h-8 gap-1.5 self-end border-amber-200 bg-amber-50 text-sm text-amber-700 hover:bg-amber-100 sm:self-auto"
                   title="Đưa hồ sơ về trạng thái nháp để chỉnh sửa và nộp lại"
                 >
                   <Unlock className="h-4 w-4" />
@@ -975,7 +1001,7 @@ export default function PersonalEvaluationDossierPage() {
                 size="sm"
                 variant="outline"
                 onClick={handleFillNormalLecturerSample}
-                className="h-8 gap-1.5 border-slate-200 bg-white text-xs text-slate-700"
+                className="h-8 gap-1.5 border-slate-200 bg-white text-sm text-slate-700"
               >
                 <ClipboardList className="h-4 w-4" />
                 Mẫu Giảng viên
@@ -986,7 +1012,7 @@ export default function PersonalEvaluationDossierPage() {
                 size="sm"
                 variant="outline"
                 onClick={handleFillPartyMemberCstdcsSample}
-                className="h-8 gap-1.5 border-slate-200 bg-white text-xs text-slate-700"
+                className="h-8 gap-1.5 border-slate-200 bg-white text-sm text-slate-700"
               >
                 <ClipboardList className="h-4 w-4" />
                 Mẫu Đảng viên CSTĐCS
@@ -997,7 +1023,7 @@ export default function PersonalEvaluationDossierPage() {
                 size="sm"
                 variant="outline"
                 onClick={handleFillManagerSample}
-                className="h-8 gap-1.5 border-slate-200 bg-white text-xs text-slate-700"
+                className="h-8 gap-1.5 border-slate-200 bg-white text-sm text-slate-700"
               >
                 <ClipboardList className="h-4 w-4" />
                 Mẫu Cán bộ quản lý
@@ -1008,7 +1034,7 @@ export default function PersonalEvaluationDossierPage() {
                 size="sm"
                 variant="outline"
                 onClick={handleSeedDepartmentData}
-                className="h-8 gap-1.5 border-slate-200 bg-white text-xs text-slate-700 sm:ml-auto"
+                className="h-8 gap-1.5 border-slate-200 bg-white text-sm text-slate-700 sm:ml-auto"
                 title="Tạo và nộp hồ sơ cho 10 viên chức Khoa CNTT để kiểm thử các bước sau"
               >
                 <Users className="h-4 w-4" />
@@ -1028,30 +1054,30 @@ export default function PersonalEvaluationDossierPage() {
             </CardHeader>
             <CardContent className="grid grid-cols-1 gap-4 pt-4 text-sm md:grid-cols-3">
               <div>
-                <span className="block text-xs text-slate-500">Họ và tên</span>
+                <span className="block text-sm text-slate-500">Họ và tên</span>
                 <strong className="font-semibold text-slate-900">{dossier.fullName}</strong>
               </div>
               <div>
-                <span className="block text-xs text-slate-500">Mã viên chức</span>
+                <span className="block text-sm text-slate-500">Mã viên chức</span>
                 <strong className="font-mono text-[#21409A]">{dossier.personalId}</strong>
               </div>
               <div>
-                <span className="block text-xs text-slate-500">Đơn vị</span>
+                <span className="block text-sm text-slate-500">Đơn vị</span>
                 <strong className="font-semibold text-slate-900">{dossier.departmentName || "—"}</strong>
               </div>
               <div>
-                <span className="block text-xs text-slate-500">Phân loại đối tượng</span>
+                <span className="block text-sm text-slate-500">Phân loại đối tượng</span>
                 <div className="mt-1 flex gap-2">
-                  <Badge variant="outline" className="border-slate-200 bg-slate-50 text-xs font-medium text-slate-700">
+                  <Badge variant="outline" className="border-slate-200 bg-slate-50 text-sm font-medium text-slate-700">
                     {dossier.isManager ? "Cán bộ quản lý" : "Viên chức thường"}
                   </Badge>
-                  <Badge variant="outline" className="border-slate-200 bg-slate-50 text-xs font-medium text-slate-700">
+                  <Badge variant="outline" className="border-slate-200 bg-slate-50 text-sm font-medium text-slate-700">
                     {dossier.isPartyMember ? "Đảng viên" : "Chưa vào Đảng"}
                   </Badge>
                 </div>
               </div>
               <div>
-                <span className="mb-1 block text-xs text-slate-500">Biểu mẫu áp dụng</span>
+                <span className="mb-1 block text-sm text-slate-500">Biểu mẫu áp dụng</span>
                 {!isReadOnly ? (
                   <Select
                     value={
@@ -1061,7 +1087,7 @@ export default function PersonalEvaluationDossierPage() {
                     }
                     onValueChange={(val) => setFormType(val as EvaluationFormType)}
                   >
-                    <SelectTrigger className="h-8 text-xs font-semibold">
+                    <SelectTrigger className="h-8 text-sm font-semibold">
                       <SelectValue placeholder="Chọn biểu mẫu" />
                     </SelectTrigger>
                     <SelectContent>
@@ -1082,7 +1108,7 @@ export default function PersonalEvaluationDossierPage() {
                 )}
               </div>
               <div>
-                <span className="block text-xs text-slate-500">Thời gian nộp</span>
+                <span className="block text-sm text-slate-500">Thời gian nộp</span>
                 <span className="text-slate-700">
                   {dossier.submittedAt ? new Date(dossier.submittedAt).toLocaleString("vi-VN") : "Chưa nộp"}
                 </span>
@@ -1091,7 +1117,7 @@ export default function PersonalEvaluationDossierPage() {
           </Card>
 
           {/* SECTION I (Mẫu 01 / Mẫu 02) */}
-          <Card className="border border-slate-200 shadow-xs">
+          <Card id="muc-1" className="scroll-mt-24 border border-slate-200 shadow-xs">
             <CardHeader className="border-b border-slate-200 pb-3">
               <CardTitle className="text-base font-semibold text-slate-900">
                 I. Kết quả tự đánh giá
@@ -1171,7 +1197,7 @@ export default function PersonalEvaluationDossierPage() {
                 <Label htmlFor="taskPerformance" className="mb-1 block text-sm font-semibold text-slate-700">
                   5. Kết quả thực hiện chức trách, nhiệm vụ được giao:
                 </Label>
-                <span className="mb-1 block text-xs text-slate-500">
+                <span className="mb-1 block text-sm text-slate-500">
                   Nêu rõ nội dung công việc, tỉ lệ hoàn thành, chất lượng và tiến độ.
                 </span>
                 <Textarea
@@ -1188,7 +1214,7 @@ export default function PersonalEvaluationDossierPage() {
                 <Label htmlFor="serviceAttitude" className="mb-1 block text-sm font-semibold text-slate-700">
                   6. Thái độ phục vụ phụ huynh, người học, khách đến liên hệ và các bên liên quan:
                 </Label>
-                <span className="mb-1 block text-xs text-slate-500">
+                <span className="mb-1 block text-sm text-slate-500">
                   Chỉ áp dụng cho vị trí trực tiếp tiếp xúc, giải quyết công việc với các đối tượng trên.
                 </span>
                 <Textarea
@@ -1258,7 +1284,7 @@ export default function PersonalEvaluationDossierPage() {
           </Card>
 
           {/* SECTION II: TỰ NHẬN XÉT, XẾP LOẠI CHẤT LƯỢNG */}
-          <Card className="border border-slate-200 shadow-xs">
+          <Card id="muc-2" className="scroll-mt-24 border border-slate-200 shadow-xs">
             <CardHeader className="border-b border-slate-200 pb-3">
               <CardTitle className="text-base font-semibold text-slate-900">
                 II. Tự nhận xét, xếp loại chất lượng
@@ -1320,14 +1346,14 @@ export default function PersonalEvaluationDossierPage() {
                     Tự xếp loại chất lượng
                   </h4>
                   {dossier.hasActiveDiscipline && (
-                    <Badge variant="outline" className="border-red-200 bg-red-50 text-xs font-medium text-red-600">
+                    <Badge variant="outline" className="border-red-200 bg-red-50 text-sm font-medium text-red-600">
                       Có kỷ luật trong kỳ
                     </Badge>
                   )}
                 </div>
 
                 {dossier.hasActiveDiscipline && (
-                  <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-600 shadow-2xs">
+                  <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-600 shadow-2xs">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                     <div>
                       {dossier.activeDisciplineReason || "Cá nhân có quyết định kỷ luật trong năm học."} Không thể tự xếp loại Hoàn thành xuất sắc nhiệm vụ.
@@ -1365,12 +1391,12 @@ export default function PersonalEvaluationDossierPage() {
                           />
                           <span className="text-sm font-semibold text-slate-900">{item.label}</span>
                           {item.value === "HOAN_THANH_XUAT_SAC_NHIEM_VU" && dossier.hasActiveDiscipline && (
-                            <Badge variant="outline" className="ml-auto border-red-200 text-xs text-red-600">
+                            <Badge variant="outline" className="ml-auto border-red-200 text-sm text-red-600">
                               Đã khóa
                             </Badge>
                           )}
                         </div>
-                        <span className="ml-6 mt-1 text-xs text-slate-500">{item.desc}</span>
+                        <span className="ml-6 mt-1 text-sm text-slate-500">{item.desc}</span>
                       </div>
                     );
                   })}
@@ -1384,7 +1410,7 @@ export default function PersonalEvaluationDossierPage() {
                     Đăng ký danh hiệu thi đua
                   </h4>
                   {dossier.workingMonths !== undefined && (
-                    <span className="text-xs font-medium text-slate-500">
+                    <span className="text-sm font-medium text-slate-500">
                       Thời gian công tác: <strong className="text-slate-900">{dossier.workingMonths} tháng</strong>
                     </span>
                   )}
@@ -1415,9 +1441,9 @@ export default function PersonalEvaluationDossierPage() {
                           onChange={() => handleTitleOptionChange("NONE")}
                           className="h-4 w-4 cursor-pointer accent-[#21409A]"
                         />
-                        <span className="text-xs font-semibold text-slate-900">Không đăng ký</span>
+                        <span className="text-sm font-semibold text-slate-900">Không đăng ký</span>
                       </div>
-                      <span className="ml-6 mt-1 text-xs text-slate-500">Chỉ xét xếp loại mức độ hoàn thành nhiệm vụ</span>
+                      <span className="ml-6 mt-1 text-sm text-slate-500">Chỉ xét xếp loại mức độ hoàn thành nhiệm vụ</span>
                     </div>
 
                     {/* Option 2: Lao động tiên tiến */}
@@ -1452,16 +1478,16 @@ export default function PersonalEvaluationDossierPage() {
                           className="h-4 w-4 accent-[#21409A]"
                         />
                         <Award className={`h-4 w-4 ${canSelectLdtt ? "text-[#21409A]" : "text-slate-400"}`} />
-                        <span className={`text-xs font-semibold ${canSelectLdtt ? "text-slate-900" : "text-slate-500"}`}>
+                        <span className={`text-sm font-semibold ${canSelectLdtt ? "text-slate-900" : "text-slate-500"}`}>
                           Lao động tiên tiến (LĐTT)
                         </span>
                         {!canSelectLdtt && (
-                          <Badge variant="outline" className="ml-auto border-slate-300 text-xs text-slate-500">
+                          <Badge variant="outline" className="ml-auto border-slate-300 text-sm text-slate-500">
                             Đã khóa
                           </Badge>
                         )}
                       </div>
-                      <span className="ml-6 mt-1 text-xs text-slate-500">
+                      <span className="ml-6 mt-1 text-sm text-slate-500">
                         {canSelectLdtt
                           ? "Đủ điều kiện đăng ký."
                           : "Chưa đủ điều kiện, xem các mục còn thiếu ở bảng phía trên."}
@@ -1500,13 +1526,13 @@ export default function PersonalEvaluationDossierPage() {
                           className="h-4 w-4 accent-[#21409A]"
                         />
                         <Award className={`h-4 w-4 ${canSelectCstdcs ? "text-[#21409A]" : "text-slate-400"}`} />
-                        <span className={`text-xs font-semibold ${canSelectCstdcs ? "text-slate-900" : "text-slate-500"}`}>
+                        <span className={`text-sm font-semibold ${canSelectCstdcs ? "text-slate-900" : "text-slate-500"}`}>
                           Chiến sĩ thi đua cơ sở (CSTĐCS)
                         </span>
                         {!canSelectCstdcs && (
                           <Badge
                             variant="outline"
-                            className={`ml-auto text-xs ${
+                            className={`ml-auto text-sm ${
                               isRatingGoodOnly
                                 ? "border-amber-200 bg-amber-50 text-amber-700"
                                 : "border-slate-300 text-slate-500"
@@ -1516,7 +1542,7 @@ export default function PersonalEvaluationDossierPage() {
                           </Badge>
                         )}
                       </div>
-                      <span className="ml-6 mt-1 text-xs text-slate-500">
+                      <span className="ml-6 mt-1 text-sm text-slate-500">
                         {canSelectCstdcs
                           ? `Đủ điều kiện (căn cứ ${isRatingExcellent ? "Hoàn thành xuất sắc nhiệm vụ" : "sáng kiến được công nhận"}). Đơn vị bình xét trong trần 15% số cá nhân đạt LĐTT.`
                           : "Chưa đủ điều kiện, xem các mục còn thiếu ở bảng phía trên."}
@@ -1526,7 +1552,7 @@ export default function PersonalEvaluationDossierPage() {
 
                     {/* Form Báo cáo CSTĐCS (Mẫu 06) */}
                     {selectedTitleOption === "TITLE_CSTDCS" && (
-                      <div className="mt-4 space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-5 shadow-2xs">
+                      <div id="mau-06" className="scroll-mt-24 mt-4 space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-5 shadow-2xs">
                         <div className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-3 sm:flex-row sm:items-center">
                           <div className="text-sm font-semibold text-slate-900">
                             Báo cáo thành tích CSTĐCS (Mẫu 06)
@@ -1536,7 +1562,7 @@ export default function PersonalEvaluationDossierPage() {
                             size="sm"
                             variant="outline"
                             onClick={handleExportCstdcsDocx}
-                            className="h-8 shrink-0 gap-1.5 border-slate-200 bg-white text-xs text-slate-700"
+                            className="h-8 shrink-0 gap-1.5 border-slate-200 bg-white text-sm text-slate-700"
                           >
                             <Download className="h-4 w-4" />
                             Xuất Mẫu 06
@@ -1545,88 +1571,88 @@ export default function PersonalEvaluationDossierPage() {
 
                         {/* Sơ yếu lý lịch ứng viên CSTĐCS */}
                         <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3.5">
-                          <div className="border-b border-slate-200 pb-1.5 text-xs font-semibold text-slate-900">
+                          <div className="border-b border-slate-200 pb-1.5 text-sm font-semibold text-slate-900">
                             I. Sơ lược lý lịch
                           </div>
-                          <div className="grid grid-cols-2 gap-3 text-xs md:grid-cols-4">
+                          <div className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
                             <div>
-                              <Label className="text-xs font-medium text-slate-600">Ngày sinh</Label>
+                              <Label className="text-sm font-medium text-slate-600">Ngày sinh</Label>
                               <Input
                                 value={cstdcsReport.birthDate || ""}
                                 onChange={(e) => setCstdcsReport({ ...cstdcsReport, birthDate: e.target.value })}
                                 placeholder="dd/mm/yyyy"
                                 disabled={isReadOnly}
-                                className="mt-1 h-8 bg-white text-xs"
+                                className="mt-1 h-8 bg-white text-sm"
                               />
                             </div>
                             <div>
-                              <Label className="text-xs font-medium text-slate-600">Giới tính</Label>
+                              <Label className="text-sm font-medium text-slate-600">Giới tính</Label>
                               <Input
                                 value={cstdcsReport.gender || ""}
                                 onChange={(e) => setCstdcsReport({ ...cstdcsReport, gender: e.target.value })}
                                 placeholder="Nam / Nữ"
                                 disabled={isReadOnly}
-                                className="mt-1 h-8 bg-white text-xs"
+                                className="mt-1 h-8 bg-white text-sm"
                               />
                             </div>
                             <div>
-                              <Label className="text-xs font-medium text-slate-600">Dân tộc, tôn giáo</Label>
+                              <Label className="text-sm font-medium text-slate-600">Dân tộc, tôn giáo</Label>
                               <Input
                                 value={cstdcsReport.ethnicity || ""}
                                 onChange={(e) => setCstdcsReport({ ...cstdcsReport, ethnicity: e.target.value })}
                                 placeholder="Kinh, Không"
                                 disabled={isReadOnly}
-                                className="mt-1 h-8 bg-white text-xs"
+                                className="mt-1 h-8 bg-white text-sm"
                               />
                             </div>
                             <div>
-                              <Label className="text-xs font-medium text-slate-600">Chức vụ (Đảng, chính quyền, đoàn thể)</Label>
+                              <Label className="text-sm font-medium text-slate-600">Chức vụ (Đảng, chính quyền, đoàn thể)</Label>
                               <Input
                                 value={cstdcsReport.position || ""}
                                 onChange={(e) => setCstdcsReport({ ...cstdcsReport, position: e.target.value })}
                                 placeholder="Giảng viên"
                                 disabled={isReadOnly}
-                                className="mt-1 h-8 bg-white text-xs"
+                                className="mt-1 h-8 bg-white text-sm"
                               />
                             </div>
                             <div>
-                              <Label className="text-xs font-medium text-slate-600">Quê quán</Label>
+                              <Label className="text-sm font-medium text-slate-600">Quê quán</Label>
                               <Input
                                 value={cstdcsReport.homeTown || ""}
                                 onChange={(e) => setCstdcsReport({ ...cstdcsReport, homeTown: e.target.value })}
                                 placeholder="Xã/Huyện/Tỉnh..."
                                 disabled={isReadOnly}
-                                className="mt-1 h-8 bg-white text-xs"
+                                className="mt-1 h-8 bg-white text-sm"
                               />
                             </div>
                             <div>
-                              <Label className="text-xs font-medium text-slate-600">Nơi thường trú</Label>
+                              <Label className="text-sm font-medium text-slate-600">Nơi thường trú</Label>
                               <Input
                                 value={cstdcsReport.residence || ""}
                                 onChange={(e) => setCstdcsReport({ ...cstdcsReport, residence: e.target.value })}
                                 placeholder="Địa chỉ hiện tại..."
                                 disabled={isReadOnly}
-                                className="mt-1 h-8 bg-white text-xs"
+                                className="mt-1 h-8 bg-white text-sm"
                               />
                             </div>
                             <div>
-                              <Label className="text-xs font-medium text-slate-600">Trình độ lý luận chính trị, chuyên môn, nghiệp vụ</Label>
+                              <Label className="text-sm font-medium text-slate-600">Trình độ lý luận chính trị, chuyên môn, nghiệp vụ</Label>
                               <Input
                                 value={cstdcsReport.educationLevel || ""}
                                 onChange={(e) => setCstdcsReport({ ...cstdcsReport, educationLevel: e.target.value })}
                                 placeholder="Trung cấp LLCT; Thạc sĩ CNTT..."
                                 disabled={isReadOnly}
-                                className="mt-1 h-8 bg-white text-xs"
+                                className="mt-1 h-8 bg-white text-sm"
                               />
                             </div>
                             <div>
-                              <Label className="text-xs font-medium text-slate-600">Học hàm, học vị, danh hiệu, giải thưởng</Label>
+                              <Label className="text-sm font-medium text-slate-600">Học hàm, học vị, danh hiệu, giải thưởng</Label>
                               <Input
                                 value={cstdcsReport.degree || ""}
                                 onChange={(e) => setCstdcsReport({ ...cstdcsReport, degree: e.target.value })}
                                 placeholder="Thạc sĩ / Tiến sĩ..."
                                 disabled={isReadOnly}
-                                className="mt-1 h-8 bg-white text-xs"
+                                className="mt-1 h-8 bg-white text-sm"
                               />
                             </div>
                           </div>
@@ -1634,7 +1660,7 @@ export default function PersonalEvaluationDossierPage() {
 
                         {/* I. Quyền hạn, nhiệm vụ được giao */}
                         <div className="space-y-1">
-                          <Label className="text-xs font-semibold text-slate-900">
+                          <Label className="text-sm font-semibold text-slate-900">
                             II.1. Quyền hạn, nhiệm vụ được giao hoặc đảm nhận
                           </Label>
                           <Textarea
@@ -1643,16 +1669,16 @@ export default function PersonalEvaluationDossierPage() {
                             onChange={(e) => setCstdcsReport({ ...cstdcsReport, duties: e.target.value })}
                             placeholder="Ghi rõ khối lượng giảng dạy, NCKH, hướng dẫn tốt nghiệp và nhiệm vụ được phân công..."
                             disabled={isReadOnly}
-                            className="bg-white text-xs"
+                            className="bg-white text-sm"
                           />
                         </div>
 
                         {/* II. Kết quả đạt được */}
                         <div className="space-y-1">
-                          <Label className="text-xs font-semibold text-slate-900">
+                          <Label className="text-sm font-semibold text-slate-900">
                             II.2. Thành tích đã đạt được của cá nhân trong năm học
                           </Label>
-                          <p className="text-xs italic text-slate-500">
+                          <p className="text-sm italic text-slate-500">
                             Nêu kết quả thực hiện nhiệm vụ được giao: năng suất, chất lượng, hiệu quả; giải pháp đổi mới công tác; học tập
                             nâng cao trình độ, phẩm chất đạo đức; vai trò trong công tác Đảng, đoàn thể, hoạt động xã hội (hướng dẫn của mẫu số 6).
                             {!isRatingExcellent && " Đăng ký theo tiêu chí sáng kiến: trình bày sáng kiến ở phần bên dưới."}
@@ -1663,16 +1689,16 @@ export default function PersonalEvaluationDossierPage() {
                             onChange={(e) => setCstdcsReport({ ...cstdcsReport, results: e.target.value })}
                             placeholder="Khối lượng hoàn thành nhiệm vụ, năng suất, chất lượng, hiệu quả giảng dạy và công tác..."
                             disabled={isReadOnly}
-                            className="bg-white text-xs"
+                            className="bg-white text-sm"
                           />
                         </div>
 
                         {/* II.2 (tiếp): Sáng kiến — chỉ in vào Mẫu 6 khi có */}
                         <div className="space-y-3 border-t border-slate-200 pt-3">
-                          <span className="block text-xs font-semibold text-slate-900">
+                          <span className="block text-sm font-semibold text-slate-900">
                             Sáng kiến được Hội đồng sáng kiến công nhận (nếu có) — trình bày trong mục II.2
                           </span>
-                          <p className="text-xs text-slate-500">
+                          <p className="text-sm text-slate-500">
                             {isRatingExcellent
                               ? "Không bắt buộc: đăng ký theo tiêu chí Hoàn thành xuất sắc nhiệm vụ (CV 882 tr.5). Có sáng kiến thì vẫn nên nêu."
                               : "Bắt buộc ít nhất 1 sáng kiến kèm quyết định công nhận: đăng ký theo tiêu chí có sáng kiến (CV 882 tr.6)."}
@@ -1689,30 +1715,30 @@ export default function PersonalEvaluationDossierPage() {
                               <div key={idx} className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
                                 <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
                                   <div className="md:col-span-2">
-                                    <Label className="text-xs font-medium text-slate-700">Tên sáng kiến {it.coauthor ? "(đồng tác giả)" : ""}</Label>
-                                    <Input value={it.name} onChange={(e) => update({ name: e.target.value })} disabled={isReadOnly} className="mt-1 h-8 bg-white text-xs" />
+                                    <Label className="text-sm font-medium text-slate-700">Tên sáng kiến {it.coauthor ? "(đồng tác giả)" : ""}</Label>
+                                    <Input value={it.name} onChange={(e) => update({ name: e.target.value })} disabled={isReadOnly} className="mt-1 h-8 bg-white text-sm" />
                                   </div>
                                   <div>
-                                    <Label className="text-xs font-medium text-slate-700">Năm học</Label>
-                                    <Input value={it.year} onChange={(e) => update({ year: e.target.value })} placeholder="2026-2027" disabled={isReadOnly} className="mt-1 h-8 bg-white text-xs" />
+                                    <Label className="text-sm font-medium text-slate-700">Năm học</Label>
+                                    <Input value={it.year} onChange={(e) => update({ year: e.target.value })} placeholder="2026-2027" disabled={isReadOnly} className="mt-1 h-8 bg-white text-sm" />
                                   </div>
                                 </div>
                                 <div>
-                                  <Label className="text-xs font-medium text-slate-700">Nội dung, hiệu quả áp dụng</Label>
-                                  <Textarea rows={2} value={it.summary} onChange={(e) => update({ summary: e.target.value })} disabled={isReadOnly} className="mt-1 bg-white text-xs" />
+                                  <Label className="text-sm font-medium text-slate-700">Nội dung, hiệu quả áp dụng</Label>
+                                  <Textarea rows={2} value={it.summary} onChange={(e) => update({ summary: e.target.value })} disabled={isReadOnly} className="mt-1 bg-white text-sm" />
                                 </div>
                                 <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                                   <div>
-                                    <Label className="text-xs font-medium text-slate-700">Phạm vi ảnh hưởng</Label>
-                                    <Input value={it.scope} onChange={(e) => update({ scope: e.target.value })} placeholder="Trong khoa / toàn trường..." disabled={isReadOnly} className="mt-1 h-8 bg-white text-xs" />
+                                    <Label className="text-sm font-medium text-slate-700">Phạm vi ảnh hưởng</Label>
+                                    <Input value={it.scope} onChange={(e) => update({ scope: e.target.value })} placeholder="Trong khoa / toàn trường..." disabled={isReadOnly} className="mt-1 h-8 bg-white text-sm" />
                                   </div>
                                   <div>
-                                    <Label className="text-xs font-medium text-slate-700">Quyết định công nhận (số, ngày)</Label>
-                                    <Input value={it.decision} onChange={(e) => update({ decision: e.target.value })} placeholder="Số 123/QĐ-ĐHCN ngày 15/05/2027" disabled={isReadOnly} className="mt-1 h-8 bg-white text-xs" />
+                                    <Label className="text-sm font-medium text-slate-700">Quyết định công nhận (số, ngày)</Label>
+                                    <Input value={it.decision} onChange={(e) => update({ decision: e.target.value })} placeholder="Số 123/QĐ-ĐHCN ngày 15/05/2027" disabled={isReadOnly} className="mt-1 h-8 bg-white text-sm" />
                                   </div>
                                 </div>
                                 {!isReadOnly && (
-                                  <Button type="button" size="sm" variant="ghost" className="h-7 text-xs text-rose-700 hover:bg-rose-50"
+                                  <Button type="button" size="sm" variant="ghost" className="h-7 text-sm text-rose-700 hover:bg-rose-50"
                                     onClick={() => setCstdcsReport({ ...cstdcsReport, initiatives: cstdcsReport.initiatives.filter((_, i) => i !== idx) })}>
                                     Bỏ sáng kiến này
                                   </Button>
@@ -1721,7 +1747,7 @@ export default function PersonalEvaluationDossierPage() {
                             );
                           })}
                           {!isReadOnly && (
-                            <Button type="button" size="sm" variant="outline" className="h-8 text-xs"
+                            <Button type="button" size="sm" variant="outline" className="h-8 text-sm"
                               onClick={() => setCstdcsReport({ ...cstdcsReport, initiatives: [...(cstdcsReport.initiatives ?? []),
                                 { name: "", year: dossier?.academicYear ?? "", summary: "", scope: "", decision: "" }] })}>
                               + Thêm sáng kiến
@@ -1732,8 +1758,8 @@ export default function PersonalEvaluationDossierPage() {
                         {/* 3 bảng lịch sử trong Mẫu 06 */}
                         <div className="space-y-4 border-t border-slate-200 pt-3">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs text-slate-500">Lấy từ trang Lịch sử thi đua — chỉ các dòng đã được Phòng TC-HC xác thực</span>
-                            <Button asChild type="button" size="sm" variant="outline" className="h-7 text-xs">
+                            <span className="text-sm text-slate-500">Lấy từ trang Lịch sử thi đua — chỉ các dòng đã được Phòng TC-HC xác thực</span>
+                            <Button asChild type="button" size="sm" variant="outline" className="h-7 text-sm">
                               <Link to="/evaluation/my-history">Cập nhật ở Lịch sử thi đua</Link>
                             </Button>
                           </div>
@@ -1774,11 +1800,11 @@ export default function PersonalEvaluationDossierPage() {
               </CardHeader>
               <CardContent className="space-y-3 pt-4 text-sm">
                 <div>
-                  <span className="block text-xs font-semibold text-slate-500">Tư tưởng chính trị, đạo đức, lối sống</span>
+                  <span className="block text-sm font-semibold text-slate-500">Tư tưởng chính trị, đạo đức, lối sống</span>
                   <p className="text-slate-700">{dossier.partyCellReview.politicalMoralAssessment}</p>
                 </div>
                 <div>
-                  <span className="block text-xs font-semibold text-slate-500">Năng lực lãnh đạo, quản lý</span>
+                  <span className="block text-sm font-semibold text-slate-500">Năng lực lãnh đạo, quản lý</span>
                   <p className="text-slate-700">{dossier.partyCellReview.leadershipAssessment}</p>
                 </div>
               </CardContent>
@@ -1798,7 +1824,7 @@ export default function PersonalEvaluationDossierPage() {
                     variant="outline"
                     size="sm"
                     onClick={() => setOpenSigModal(true)}
-                    className="h-8 gap-1 border-slate-200 text-xs text-slate-700"
+                    className="h-8 gap-1 border-slate-200 text-sm text-slate-700"
                   >
                     <Pen className="h-4 w-4" />
                     {signatureUrl ? "Đổi chữ ký" : "Ký tên"}
@@ -1812,7 +1838,7 @@ export default function PersonalEvaluationDossierPage() {
                   <div className="flex max-h-20 items-center justify-center rounded-lg border border-slate-200 bg-white p-2 shadow-2xs">
                     <img src={signatureUrl} alt="Chữ ký cá nhân" className="max-h-16 object-contain" />
                   </div>
-                  <div className="space-y-0.5 text-xs text-slate-700">
+                  <div className="space-y-0.5 text-sm text-slate-700">
                     <div className="flex items-center gap-1.5 font-semibold text-emerald-700">
                       <CheckCircle2 className="h-4 w-4" />
                       Đã ký
@@ -1823,13 +1849,13 @@ export default function PersonalEvaluationDossierPage() {
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-700">
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700">
                   <span>Chưa có chữ ký. Cần ký tên trước khi nộp hồ sơ.</span>
                   <Button
                     type="button"
                     size="sm"
                     onClick={() => setOpenSigModal(true)}
-                    className="h-8 bg-[#21409A] text-xs text-white hover:bg-[#1a347d]"
+                    className="h-8 bg-[#21409A] text-sm text-white hover:bg-[#1a347d]"
                   >
                     Ký ngay
                   </Button>
@@ -1842,7 +1868,7 @@ export default function PersonalEvaluationDossierPage() {
           <div className="flex flex-col items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row">
             <span className="text-sm font-semibold text-slate-900">Xuất hồ sơ Word</span>
             <div className="flex items-center gap-2">
-              <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 border-slate-200 text-xs text-slate-700">
+              <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 border-slate-200 text-sm text-slate-700">
                 <a
                   href={
                     formType === "MAU_02_NGUOI_LAO_DONG"
@@ -1859,7 +1885,7 @@ export default function PersonalEvaluationDossierPage() {
                 type="button"
                 size="sm"
                 onClick={handleExportFilledDocx}
-                className="h-8 gap-1.5 bg-[#21409A] text-xs text-white hover:bg-[#1a337a]"
+                className="h-8 gap-1.5 bg-[#21409A] text-sm text-white hover:bg-[#1a337a]"
               >
                 <FileDown className="h-4 w-4" />
                 Xuất Mẫu {formType === "MAU_02_NGUOI_LAO_DONG" ? "02" : "01"}
@@ -1869,7 +1895,7 @@ export default function PersonalEvaluationDossierPage() {
 
           {/* Action Buttons */}
           {!isReadOnly && (
-            <div className="flex items-center justify-end gap-3 border-t border-slate-200 pt-4">
+            <div id="nop" className="scroll-mt-24 flex items-center justify-end gap-3 border-t border-slate-200 pt-4">
               <Button
                 variant="outline"
                 disabled={saving}
@@ -1891,6 +1917,8 @@ export default function PersonalEvaluationDossierPage() {
               </Button>
             </div>
           )}
+          </div>
+          </div>
 
           <SignatureCaptureModal
             open={openSigModal}

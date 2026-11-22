@@ -15,9 +15,9 @@ function Row({ row }: { row: CheckRow }) {
           <span className={cn("text-sm", open ? "font-medium text-slate-900" : "text-slate-600")}>{row.label}</span>
           {row.value && <span className="shrink-0 text-sm tabular-nums text-slate-500">{row.value}</span>}
         </div>
-        {open && row.hint && <p className="mt-0.5 text-xs leading-relaxed text-slate-600">{row.hint}</p>}
+        {open && row.hint && <p className="mt-0.5 text-sm leading-relaxed text-slate-600">{row.hint}</p>}
         {open && row.action && (
-          <Button asChild variant="link" size="sm" className="mt-0.5 h-auto p-0 text-xs text-[#21409A]">
+          <Button asChild variant="link" size="sm" className="mt-0.5 h-auto p-0 text-sm text-[#21409A]">
             {row.action.href.startsWith("#")
               ? <a href={row.action.href}>{row.action.label}</a>
               : <Link to={row.action.href}>{row.action.label}</Link>}
@@ -43,7 +43,7 @@ export function EligibilityChecklist({ titles }: { titles: TitleCheck[] | null }
         <section key={t.key} aria-label={`Điều kiện ${t.name}`} className="rounded-xl border border-slate-200 bg-white px-4 pt-3 pb-1">
           <header className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
             <h5 className="text-sm font-semibold text-slate-900">{t.name}</h5>
-            <Badge variant={CHECK_STATE[t.state].badge}>{CHECK_STATE[t.state].label}</Badge>
+            <Badge className="text-sm" variant={CHECK_STATE[t.state].badge}>{CHECK_STATE[t.state].label}</Badge>
           </header>
           <ul className="divide-y divide-slate-100">
             {t.rows.map((r) => <Row key={r.key} row={r} />)}

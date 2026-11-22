@@ -110,7 +110,7 @@ export function DossierStatusCard({ status, history, needsParty, locked, returnR
               )}
               <span
                 className={cn(
-                  "relative z-10 flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold",
+                  "relative z-10 flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold",
                   done && "bg-[#21409A] text-white",
                   now && !returned && "bg-white text-[#21409A] ring-2 ring-[#21409A]",
                   returned && "bg-white text-rose-600 ring-2 ring-rose-500",
@@ -119,9 +119,9 @@ export function DossierStatusCard({ status, history, needsParty, locked, returnR
               >
                 {done ? <Check className="h-4 w-4" aria-label="Đã xong" /> : i + 1}
               </span>
-              <span className={cn("mt-2 text-xs leading-tight", done || now ? "font-medium text-slate-900" : "text-slate-500")}>{s.label}</span>
+              <span className={cn("mt-2 text-sm leading-tight", done || now ? "font-medium text-slate-900" : "text-slate-500")}>{s.label}</span>
               {done && "at" in s && s.at && (
-                <span className="mt-0.5 text-[11px] text-slate-500">{format(new Date(s.at), "dd/MM")}</span>
+                <span className="mt-0.5 text-sm text-slate-500">{format(new Date(s.at), "dd/MM")}</span>
               )}
             </li>
           );
@@ -140,7 +140,7 @@ export function DossierStatusCard({ status, history, needsParty, locked, returnR
               {titles.map((t) => (
                 <span key={t.key} className="inline-flex items-center gap-1.5">
                   {t.name}
-                  <Badge variant={CHECK_STATE[t.state].badge}>{CHECK_STATE[t.state].label}</Badge>
+                  <Badge className="text-sm" variant={CHECK_STATE[t.state].badge}>{CHECK_STATE[t.state].label}</Badge>
                 </span>
               ))}
               <a href="#danh-hieu" className="font-medium text-[#21409A] underline-offset-4 hover:underline">Xem điều kiện</a>

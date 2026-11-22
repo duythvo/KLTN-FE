@@ -32,13 +32,13 @@ export function MonthlyRatingGrid({ months }: { months?: MonthlyRatingItemDto[] 
             <li key={`${m.year}-${m.month}`} title={title}
               className={cn("flex flex-col items-center rounded-lg border px-1 py-1.5 text-center",
                 employed ? "border-slate-200 bg-white" : "border-dashed border-slate-200 bg-slate-50 opacity-60")}>
-              <span className="text-[11px] text-slate-500">T{m.month}/{String(m.year).slice(2)}</span>
+              <span className="text-sm text-slate-500">T{m.month}/{String(m.year).slice(2)}</span>
               {style ? (
-                <span className={cn("mt-1 min-w-8 rounded-md px-1.5 py-0.5 text-xs font-bold ring-1", style.cls, m.provisional && "border border-dashed opacity-80")}>
+                <span className={cn("mt-1 min-w-8 rounded-md px-1.5 py-0.5 text-sm font-bold ring-1", style.cls, m.provisional && "border border-dashed opacity-80")}>
                   {style.label}{m.provisional && <sup className="ml-0.5 font-normal">tạm</sup>}
                 </span>
               ) : (
-                <span className="mt-1 min-w-8 rounded-md border border-dashed border-slate-300 px-1.5 py-0.5 text-xs text-slate-400">
+                <span className="mt-1 min-w-8 rounded-md border border-dashed border-slate-300 px-1.5 py-0.5 text-sm text-slate-400">
                   {employed ? "—" : "×"}
                 </span>
               )}
@@ -46,8 +46,8 @@ export function MonthlyRatingGrid({ months }: { months?: MonthlyRatingItemDto[] 
           );
         })}
       </ol>
-      <p className="text-[11px] leading-relaxed text-slate-500">
-        TS: nghỉ thai sản (được tính để bình xét LĐTT, CV 882 tr.5) · Ốm: nghỉ ốm · KXL: không xếp loại · A<sup>tạm</sup>: tháng 7 tạm tính A khi chưa ban hành · —: chưa ban hành điểm (T8 → T6 phải có điểm mới đăng ký được danh hiệu) · ×: trước ngày tuyển dụng
+      <p className="text-sm text-slate-500">
+        TS: nghỉ thai sản (vẫn được tính), KXL: không xếp loại, —: chưa có điểm, ×: trước ngày tuyển dụng. Rê chuột vào ô để xem chi tiết.
       </p>
     </div>
   );
