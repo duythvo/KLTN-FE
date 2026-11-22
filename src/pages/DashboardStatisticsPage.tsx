@@ -87,7 +87,7 @@ export default function DashboardStatisticsPage() {
   const council = membership.totalElements > 0;
   const [selectedTab, setTab] = useState<string>();
   const tab = selectedTab ?? (global || faculty ? "statistics" : council ? "council" : "personal");
-  return <div className="mx-auto max-w-7xl space-y-5 pb-12">
+  return <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-5 pb-12">
     <PageHeader title="Dashboard sáng kiến" breadcrumbs={[{ label: "Tổng quan" }]} />
     <Tabs value={tab} onValueChange={setTab}>
       <TabsList className="mb-5">

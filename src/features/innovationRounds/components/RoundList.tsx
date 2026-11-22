@@ -125,7 +125,7 @@ export function RoundList({ onRoundClick, createButton }: RoundListProps) {
             >
               <CardContent className="p-5">
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="line-clamp-2 text-sm font-semibold text-slate-900 group-hover:text-[#21409A] transition-colors flex-1">
+                  <h3 className="line-clamp-2 text-sm font-semibold text-primary group-hover:text-[#21409A] transition-colors flex-1">
                     {round.name}
                   </h3>
                   <Badge
@@ -137,11 +137,11 @@ export function RoundList({ onRoundClick, createButton }: RoundListProps) {
                   </Badge>
                 </div>
 
-                {round.acedamicYear && (
+                {round.academicYear && (
                   <p className="mt-2 text-xs text-slate-400">
                     Năm học:{" "}
                     <span className="font-medium text-slate-700">
-                      {round.acedamicYear}
+                      {round.academicYear}
                     </span>
                   </p>
                 )}

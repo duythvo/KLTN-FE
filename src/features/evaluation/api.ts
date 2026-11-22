@@ -408,7 +408,9 @@ export const evaluationApi = {
   /** Mở bản scan đã tải lên (cần đăng nhập nên tải qua blob). */
   openDossierScan: async (key: string): Promise<void> => {
     const res = await apiClient.get<Blob>("/api/ees/v1/emulation-dossiers/scans", { params: { key }, responseType: "blob" });
-    window.open(URL.createObjectURL(res.data), "_blank");
+    const url = URL.createObjectURL(res.data);
+    window.open(url, "_blank");
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   },
 
   // PHASE-14: thư ký cuộc họp ký biên bản bằng chữ ký Profile

@@ -6,7 +6,7 @@ export default function MyInnovationsPage() {
   const navigate = useNavigate();
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
+    <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6">
       <PageHeader
         breadcrumbs={[
           { label: "Quản lý Sáng kiến" },

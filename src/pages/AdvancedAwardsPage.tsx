@@ -299,7 +299,7 @@ export default function AdvancedAwardsPage() {
                     <Badge variant="outline" className="text-xs border-blue-200 text-[#21409A] bg-blue-50/50 mb-1">
                       Mẫu 07 (CV 882)
                     </Badge>
-                    <h3 className="text-base font-bold text-slate-900">
+                    <h3 className="text-base font-bold text-primary">
                       Chiến sĩ thi đua Bộ Công Thương
                     </h3>
                   </div>
@@ -361,7 +361,7 @@ export default function AdvancedAwardsPage() {
                     <Badge variant="outline" className="text-xs border-indigo-200 text-indigo-800 bg-indigo-50/50 mb-1">
                       Mẫu 09 (CV 882)
                     </Badge>
-                    <h3 className="text-base font-bold text-slate-900">
+                    <h3 className="text-base font-bold text-primary">
                       Bằng khen Bộ Công Thương
                     </h3>
                   </div>
@@ -423,7 +423,7 @@ export default function AdvancedAwardsPage() {
                     <Badge variant="outline" className="text-xs border-amber-200 text-amber-800 bg-amber-50/50 mb-1">
                       Mẫu 11 (CV 882)
                     </Badge>
-                    <h3 className="text-base font-bold text-slate-900">
+                    <h3 className="text-base font-bold text-primary">
                       Bằng khen Thủ tướng Chính phủ
                     </h3>
                   </div>
@@ -485,7 +485,7 @@ export default function AdvancedAwardsPage() {
                     <Badge variant="outline" className="text-xs border-purple-200 text-purple-800 bg-purple-50/50 mb-1">
                       Mẫu 08 (CV 882)
                     </Badge>
-                    <h3 className="text-base font-bold text-slate-900">
+                    <h3 className="text-base font-bold text-primary">
                       Chiến sĩ thi đua toàn quốc
                     </h3>
                   </div>
@@ -538,7 +538,7 @@ export default function AdvancedAwardsPage() {
           <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
             <div className="p-4 border-b border-slate-200 flex items-center justify-between">
               <div>
-                <h3 className="text-base font-bold text-slate-900">
+                <h3 className="text-base font-bold text-primary">
                   Lịch sử khen thưởng & Thành tích các năm trước
                 </h3>
               </div>
@@ -624,7 +624,7 @@ export default function AdvancedAwardsPage() {
                     <Badge variant="outline" className="text-xs border-blue-200 text-[#21409A] bg-blue-50/50 mb-1">
                       Mẫu 13 (CV 882)
                     </Badge>
-                    <h3 className="text-base font-bold text-slate-900">
+                    <h3 className="text-base font-bold text-primary">
                       Kỷ niệm chương "Vì sự nghiệp phát triển ngành Công Thương"
                     </h3>
                   </div>
@@ -680,7 +680,7 @@ export default function AdvancedAwardsPage() {
                     <Badge variant="outline" className="text-xs border-indigo-200 text-indigo-800 bg-indigo-50/50 mb-1">
                       Mẫu 15 (CV 882)
                     </Badge>
-                    <h3 className="text-base font-bold text-slate-900">
+                    <h3 className="text-base font-bold text-primary">
                       Kỷ niệm chương "Vì sự nghiệp giáo dục"
                     </h3>
                   </div>
@@ -727,7 +727,7 @@ export default function AdvancedAwardsPage() {
           <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
             <div className="p-4 border-b border-slate-200 flex items-center justify-between">
               <div>
-                <h3 className="text-base font-bold text-slate-900">
+                <h3 className="text-base font-bold text-primary">
                   Trích lục quá trình công tác (Service Periods)
                 </h3>
                 <p className="text-xs text-slate-500">
@@ -837,7 +837,7 @@ export default function AdvancedAwardsPage() {
             <div>
               <div className="flex items-center gap-2">
                 <Building2 className="h-5 w-5 text-[#21409A]" />
-                <h2 className="text-base font-bold text-slate-800">
+                <h2 className="text-base font-bold text-primary">
                   Thẩm Định Danh Hiệu Khen Thưởng Cấp Cao Cho Tập Thể Đơn Vị (Khoa / Phòng / Trường)
                 </h2>
               </div>
@@ -846,7 +846,7 @@ export default function AdvancedAwardsPage() {
                 Hội đồng Thi đua - Khen thưởng Trường thẩm định chuỗi thành tích liên tục của tập thể trước khi trình Bộ Công Thương và Ban Thi đua - Khen thưởng Trung ương.
               </p>
             </div>
-            <Badge className="bg-[#21409A] text-white shrink-0">Hội Đồng Cấp Trường</Badge>
+            <Badge className=" shrink-0">Hội Đồng Cấp Trường</Badge>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -858,7 +858,7 @@ export default function AdvancedAwardsPage() {
                     <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
                       MẪU 10 - TẬP THỂ
                     </span>
-                    <h3 className="font-bold text-slate-800 text-sm mt-1.5 flex items-center gap-1.5">
+                    <h3 className="font-bold text-primary text-sm mt-1.5 flex items-center gap-1.5">
                       <Award className="h-4 w-4 text-amber-600" />
                       Bằng khen Bộ trưởng Bộ Công Thương (Tập thể)
                     </h3>
@@ -906,7 +906,7 @@ export default function AdvancedAwardsPage() {
                     <span className="text-xs font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded border border-red-200">
                       MẪU 12 - TẬP THỂ
                     </span>
-                    <h3 className="font-bold text-slate-800 text-sm mt-1.5 flex items-center gap-1.5">
+                    <h3 className="font-bold text-primary text-sm mt-1.5 flex items-center gap-1.5">
                       <Award className="h-4 w-4 text-red-600" />
                       Bằng khen Thủ tướng Chính phủ (Tập thể)
                     </h3>
@@ -954,7 +954,7 @@ export default function AdvancedAwardsPage() {
                     <span className="text-xs font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200">
                       CỜ THI ĐUA - BỘ CÔNG THƯƠNG
                     </span>
-                    <h3 className="font-bold text-slate-800 text-sm mt-1.5 flex items-center gap-1.5">
+                    <h3 className="font-bold text-primary text-sm mt-1.5 flex items-center gap-1.5">
                       <ClipboardCheck className="h-4 w-4 text-purple-600" />
                       Cờ Thi Đua Của Bộ Công Thương
                     </h3>
@@ -1002,7 +1002,7 @@ export default function AdvancedAwardsPage() {
                     <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
                       MẪU 05 - TẬP THỂ
                     </span>
-                    <h3 className="font-bold text-slate-800 text-sm mt-1.5 flex items-center gap-1.5">
+                    <h3 className="font-bold text-primary text-sm mt-1.5 flex items-center gap-1.5">
                       <Award className="h-4 w-4 text-blue-600" />
                       Tập thể Lao động Xuất sắc
                     </h3>

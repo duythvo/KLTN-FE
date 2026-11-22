@@ -453,7 +453,7 @@ export default function EvaluationPeriodsPage() {
   const draftCount = periods.filter((p) => p.status === "DRAFT").length;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-16">
+    <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
       <PageHeader
         breadcrumbs={[{ label: "Đánh giá & Thi đua" }, { label: "Đợt đánh giá" }]}
         title="Quản lý đợt đánh giá"
@@ -499,7 +499,7 @@ export default function EvaluationPeriodsPage() {
                     Đang mở
                   </Badge>
                 </div>
-                <CardTitle className="text-base font-semibold text-slate-900">{activePeriod.name}</CardTitle>
+                <CardTitle className="text-base font-semibold">{activePeriod.name}</CardTitle>
                 <p className="text-xs text-slate-500">
                   {new Date(activePeriod.startDate).toLocaleDateString("vi-VN")} – {new Date(activePeriod.endDate).toLocaleDateString("vi-VN")}
                 </p>
@@ -834,9 +834,10 @@ export default function EvaluationPeriodsPage() {
                       <p className="text-xs text-slate-500">Chốt hạn nộp Mẫu 01/02, chuyển sang Chi bộ & đơn vị rà soát.</p>
                       <Button
                         size="sm"
+                        variant="outline"
                         disabled={executingStageAction}
                         onClick={() => handleExecuteStageAction("STAGE_1_INDIVIDUAL", "END_STAGE", "Kết thúc sớm GĐ 1")}
-                        className="w-full gap-1.5 bg-[#21409A] hover:bg-[#1a347d] text-white"
+                        className="w-full gap-1.5"
                       >
                         <FastForward className="h-4 w-4" />
                         Chuyển sang GĐ 2
@@ -848,9 +849,10 @@ export default function EvaluationPeriodsPage() {
                       <p className="text-xs text-slate-500">Chốt danh sách bình xét (chỉ hồ sơ đã duyệt), chuyển sang đơn vị họp bỏ phiếu.</p>
                       <Button
                         size="sm"
+                        variant="outline"
                         disabled={executingStageAction}
                         onClick={() => handleExecuteStageAction("STAGE_2_PARTY_REVIEW", "END_STAGE", "Kết thúc sớm GĐ 2")}
-                        className="w-full gap-1.5 bg-[#21409A] hover:bg-[#1a347d] text-white"
+                        className="w-full gap-1.5"
                       >
                         <FastForward className="h-4 w-4" />
                         Chuyển sang GĐ 3
@@ -862,9 +864,10 @@ export default function EvaluationPeriodsPage() {
                       <p className="text-xs text-slate-500">Chốt hồ sơ cấp khoa/phòng, chuyển lên Hội đồng trường.</p>
                       <Button
                         size="sm"
+                        variant="outline"
                         disabled={executingStageAction}
                         onClick={() => handleExecuteStageAction("STAGE_3_UNIT_MEETING", "END_STAGE", "Kết thúc sớm GĐ 3")}
-                        className="w-full gap-1.5 bg-[#21409A] hover:bg-[#1a347d] text-white"
+                        className="w-full gap-1.5"
                       >
                         <FastForward className="h-4 w-4" />
                         Chuyển sang GĐ 4
@@ -876,6 +879,7 @@ export default function EvaluationPeriodsPage() {
                       <p className="text-xs text-slate-500">Ra quyết định khen thưởng và đóng đợt đánh giá.</p>
                       <Button
                         size="sm"
+                        variant="outline"
                         disabled={executingStageAction}
                         onClick={() => handleExecuteStageAction("STAGE_4_COUNCIL_APPRAISAL", "END_STAGE", "Hoàn tất toàn đợt")}
                         className="w-full gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white"

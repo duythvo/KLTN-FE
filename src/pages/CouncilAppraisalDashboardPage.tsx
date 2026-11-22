@@ -174,7 +174,7 @@ export default function CouncilAppraisalDashboardPage() {
             <CardHeader className="pb-3 border-b border-slate-100">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
                 <div>
-                  <CardTitle className="text-base font-semibold text-slate-800">
+                  <CardTitle className="text-base font-semibold">
                     Bảng Tổng hợp Thẩm định Hồ sơ Đơn vị
                   </CardTitle>
                 </div>

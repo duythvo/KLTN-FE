@@ -60,9 +60,10 @@ export const ROUND_TITLES: Record<RoundKind, string> = {
 export function useSecondsLeft(expiresAt?: string) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
+    if (!expiresAt) return; // no countdown → no per-second re-render
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
-  }, []);
+  }, [expiresAt]);
   return expiresAt ? Math.max(0, Math.floor((new Date(expiresAt).getTime() - now) / 1000)) : 0;
 }
 

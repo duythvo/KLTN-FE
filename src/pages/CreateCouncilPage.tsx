@@ -427,7 +427,7 @@ export default function CreateCouncilPage() {
       <form onSubmit={handleSubmit(onSubmit)} className="rounded-xl border border-slate-200 bg-white">
         <fieldset disabled={isPending} className="min-w-0 space-y-8 p-4 sm:p-6">
           <section aria-labelledby="council-info" className="space-y-5">
-            <h2 id="council-info" className="text-base font-semibold text-slate-900">Thông tin hội đồng</h2>
+            <h2 id="council-info" className="text-base font-semibold text-primary">Thông tin hội đồng</h2>
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="council-level">Cấp hội đồng</Label>
@@ -476,7 +476,7 @@ export default function CreateCouncilPage() {
               : selectedRoundId && <p role="alert" className="text-sm text-amber-800">Đợt này chưa có lịch chấm cấp {level === "KHOA" ? "Khoa" : "Trường"}. Hãy cấu hình lịch hoặc chọn đợt khác.</p>}
           </section>
           <section aria-labelledby="council-members" className="space-y-5 border-t border-slate-200 pt-6">
-            <h2 id="council-members" className="text-base font-semibold text-slate-900">Thành viên</h2>
+            <h2 id="council-members" className="text-base font-semibold text-primary">Thành viên</h2>
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="space-y-2"><Label htmlFor="council-chair">Chủ tịch *</Label>
                 <SearchableSelect id="council-chair" value={chairUserId} onChange={setChairUserId} options={optionsFor(chairUserId)}
@@ -486,7 +486,7 @@ export default function CreateCouncilPage() {
                   placeholder="Chọn thư ký" isLoading={isLoadingUsers} disabled={membersDisabled} /></div>
             </div>
             <div className="space-y-3">
-              <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-medium text-slate-900">Ủy viên *</h3>
+              <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-medium text-primary">Ủy viên *</h3>
                 <Button type="button" variant="outline" size="sm" onClick={addMemberRow} disabled={membersDisabled}><Plus className="size-4" />Thêm ủy viên</Button></div>
               {memberUserIds.map((userId, index) => <div key={index} className="flex min-w-0 items-center gap-2">
                 <div className="min-w-0 flex-1"><Label htmlFor={`council-member-${index}`} className="sr-only">Ủy viên {index + 1}</Label>

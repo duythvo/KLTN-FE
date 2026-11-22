@@ -181,7 +181,7 @@ export default function CouncilDecisionIssuancePage() {
 function ListTable({ title, cols, rows }: { title: string; cols: string[]; rows: string[][] }) {
   return (
     <section>
-      <h3 className="mb-1.5 font-semibold text-slate-800">{title}</h3>
+      <h3 className="mb-1.5 font-semibold text-primary">{title}</h3>
       {rows.length === 0 ? <p className="text-xs text-slate-500">Không có.</p> : (
         <div className="overflow-x-auto rounded border border-slate-200">
           <table className="w-full text-sm">

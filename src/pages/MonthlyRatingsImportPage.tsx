@@ -223,7 +223,7 @@ export default function MonthlyRatingsImportPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-16">
+    <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
       <PageHeader
         breadcrumbs={[{ label: "Đánh giá & Thi đua" }, { label: "Xếp loại hàng tháng" }]}
         title={isSchool ? "Duyệt và ban hành xếp loại tháng" : "Gửi xếp loại tháng để TC-HC duyệt"}
@@ -245,7 +245,7 @@ export default function MonthlyRatingsImportPage() {
         {/* Left: Upload Box */}
         <Card className="md:col-span-1 border border-slate-200 shadow-xs">
           <CardHeader>
-            <CardTitle className="text-base font-semibold text-slate-900">{isSchool ? "Nạp trực tiếp (ban hành ngay)" : "Gửi file xếp loại"}</CardTitle>
+            <CardTitle className="text-base font-semibold">{isSchool ? "Nạp trực tiếp (ban hành ngay)" : "Gửi file xếp loại"}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
@@ -314,7 +314,7 @@ export default function MonthlyRatingsImportPage() {
         {/* Right: Import Result Summary */}
         <Card className="md:col-span-2 border border-slate-200 shadow-xs">
           <CardHeader>
-            <CardTitle className="text-base font-semibold text-slate-900">Kết quả nhập</CardTitle>
+            <CardTitle className="text-base font-semibold">Kết quả nhập</CardTitle>
           </CardHeader>
           <CardContent>
             {!importResult ? (
@@ -384,7 +384,7 @@ export default function MonthlyRatingsImportPage() {
       {/* Lô nạp điểm: Thư ký nạp → TC-HC ban hành / trả lại */}
       <Card className="border border-slate-200 shadow-xs">
         <CardHeader className="pb-3">
-          <CardTitle className="text-base font-semibold text-slate-900">
+          <CardTitle className="text-base font-semibold">
             {isSchool ? "Lô nạp điểm của các đơn vị" : "Lô nạp điểm của đơn vị"}
           </CardTitle>
           <p className="text-xs text-slate-500">
@@ -509,7 +509,7 @@ export default function MonthlyRatingsImportPage() {
       {/* Ratings Data Table (điểm đã ban hành) */}
       <Card className="border border-slate-200 shadow-xs">
         <CardHeader className="flex flex-row items-center justify-between pb-3">
-          <CardTitle className="text-base font-semibold text-slate-900">Điểm xếp loại đã ban hành trong đợt</CardTitle>
+          <CardTitle className="text-base font-semibold">Điểm xếp loại đã ban hành trong đợt</CardTitle>
           <Button
             variant="outline"
             size="sm"

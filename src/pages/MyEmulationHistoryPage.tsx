@@ -52,7 +52,7 @@ export default function MyEmulationHistoryPage() {
         breadcrumbs={[{ label: "Đánh giá cá nhân" }, { label: "Lịch sử thi đua" }]}
         title="Lịch sử thi đua"
         actions={<>
-          <Button variant="outline" onClick={() => downloadHistoryTemplate(history.data ?? [])}><Download className="h-4 w-4" />Tải mẫu Excel</Button>
+          <Button variant="outline" onClick={() => void downloadHistoryTemplate(history.data ?? [])}><Download className="h-4 w-4" />Tải mẫu Excel</Button>
           <Button className="bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={importer.isPending} onClick={() => file.current?.click()}>
             <Upload className="h-4 w-4" />{importer.isPending ? "Đang nhập…" : "Nhập từ Excel"}
           </Button>

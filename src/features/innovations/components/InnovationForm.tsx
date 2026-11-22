@@ -83,7 +83,7 @@ export function InnovationForm({ onSuccess, onCancel }: InnovationFormProps) {
       {/* Basic info */}
       <Card className="border-slate-200 shadow-sm">
         <CardHeader className="pb-4">
-          <CardTitle className="text-base font-semibold text-slate-900">
+          <CardTitle className="text-base font-semibold">
             Thông tin cơ bản
           </CardTitle>
         </CardHeader>
@@ -139,7 +139,7 @@ export function InnovationForm({ onSuccess, onCancel }: InnovationFormProps) {
       {/* Co-innovators */}
       <Card className="border-slate-200 shadow-sm">
         <CardHeader className="flex flex-row items-center justify-between pb-4">
-          <CardTitle className="text-base font-semibold text-slate-900">
+          <CardTitle className="text-base font-semibold">
             Đồng tác giả ({coInnovators.length})
           </CardTitle>
           <Button

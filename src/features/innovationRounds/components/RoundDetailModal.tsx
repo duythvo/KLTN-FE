@@ -40,7 +40,7 @@ export function RoundDetailModal({
   const scoringCriteria = decision?.scoringCriteria || [];
 
   const statusCfg = (round && ROUND_STATUS[round.innovationRoundStatus]) ?? UNKNOWN_ROUND_STATUS;
-  const academicYear = round?.academicYear || round?.acedamicYear;
+  const academicYear = round?.academicYear;
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>

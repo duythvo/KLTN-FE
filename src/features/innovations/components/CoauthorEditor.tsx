@@ -32,7 +32,7 @@ export function CoauthorEditor({ value, onChange, authorId }: {
   };
 
   return <section className="space-y-3" aria-label="Đồng tác giả">
-    <h2 className="text-base font-semibold text-slate-900">Đồng tác giả</h2>
+    <h2 className="text-base font-semibold text-primary">Đồng tác giả</h2>
     {/* stays open while ticking; closes when focus leaves the whole picker */}
     <div className="relative" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false); }}>
       <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden />

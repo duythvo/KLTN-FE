@@ -70,7 +70,7 @@ export function ScoringCriteriaEvaluationList({
       {/* ── Tiêu đề, căn cứ & tổng điểm ── */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h3 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+          <h3 className="flex items-center gap-2 text-base font-semibold text-primary">
             <Scale className="h-4 w-4 text-[#21409A]" aria-hidden />
             Tiêu chí chấm điểm
           </h3>
@@ -118,7 +118,7 @@ export function ScoringCriteriaEvaluationList({
                     <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[#21409A] font-bold text-xs mt-0.5">
                       {cIdx + 1}
                     </span>
-                    <h4 className="text-sm font-semibold leading-snug text-slate-900">
+                    <h4 className="text-sm font-semibold leading-snug text-primary">
                       {criterion.name}
                     </h4>
                   </div>

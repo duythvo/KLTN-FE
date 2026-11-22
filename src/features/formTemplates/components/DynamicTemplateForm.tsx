@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/axios";
+import { departmentApi } from "@/features/departments/api";
 import { useOptionalAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import type { FieldSchema, ResolvedSources, SourceContext } from "@/services/formTemplate.types";
@@ -24,7 +25,7 @@ export function DynamicTemplateForm({ templateId, versionId, fields, initialValu
   const rounds = useQuery({ queryKey: ["source-form-rounds"], enabled: !roundId && !readOnly,
     queryFn: async () => (await apiClient.get<{ result: { content: { id: string; name: string }[] } }>("/api/innovation-rounds", { params: { size: 100 } })).data.result.content });
   const departments = useQuery({ queryKey: ["source-form-departments"], enabled: !!global && !readOnly,
-    queryFn: async () => (await apiClient.get<{ result: { id: string; departmentName: string }[] }>("/departments/all")).data.result });
+    queryFn: async () => (await departmentApi.getAll({ size: 100 })).data.result.content });
   const innovations = useQuery({ queryKey: ["source-form-innovations", context.roundId, context.departmentId], enabled: needsInnovation && !!context.roundId && !readOnly,
     queryFn: async () => (await apiClient.get<{ result: { id: string; name: string }[] }>("/api/form-templates/source-innovations", { params: { roundId: context.roundId, departmentId: context.departmentId } })).data.result });
   const resolve = async (input: MarkerFormValues) => (await apiClient.post<{ result: ResolvedSources }>(`/api/form-templates/${templateId}/resolve`, {

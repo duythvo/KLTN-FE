@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
@@ -24,7 +24,6 @@ export function RoleRoute({
 }: RoleRouteProps) {
   const { user, isAuthenticated, isLoadingUser } = useAuth();
   const location = useLocation();
-  const lastToastPathRef = useRef<string | null>(null);
 
   if (isLoadingUser) {
     return null;
@@ -52,15 +51,12 @@ export function RoleRoute({
   }
 
   if (!hasPermission) {
-    // Only alert once per target route transition to avoid duplicate toasts
-    if (lastToastPathRef.current !== location.pathname) {
-      lastToastPathRef.current = location.pathname;
-      toast.warning("Truy cập bị từ chối: Bạn không có quyền truy cập trang này", {
-        id: "rbac-access-denied",
-        description: "Yêu cầu quyền quản trị hoặc vai trò phù hợp.",
-        duration: 4000,
-      });
-    }
+    // fixed toast id: sonner keeps a single toast even if this renders twice
+    toast.warning("Truy cập bị từ chối: Bạn không có quyền truy cập trang này", {
+      id: "rbac-access-denied",
+      description: "Yêu cầu quyền quản trị hoặc vai trò phù hợp.",
+      duration: 4000,
+    });
     return <Navigate to={redirectTo} replace />;
   }
 

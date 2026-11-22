@@ -19,7 +19,7 @@ const badgeVariants = cva(
         outline:
           "border-slate-200 text-slate-700 bg-white",
         iuh:
-          "border-transparent bg-[#21409A] text-white",
+          "border-blue-200 bg-blue-50 text-[#21409A] font-semibold",
       },
     },
     defaultVariants: {

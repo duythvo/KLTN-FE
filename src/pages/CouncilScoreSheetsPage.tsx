@@ -110,7 +110,7 @@ export default function CouncilScoreSheetsPage() {
                   </div>
                 )}
                 <div className="space-y-3">
-                  <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-900"><MessageSquareText className="h-4 w-4 text-[#21409A]" aria-hidden />Nhận xét, đánh giá</h4>
+                  <h4 className="flex items-center gap-2 text-sm font-semibold text-primary"><MessageSquareText className="h-4 w-4 text-[#21409A]" aria-hidden />Nhận xét, đánh giá</h4>
                   {EVALUATION_FIELDS.some(f => content[f.key]) ? EVALUATION_FIELDS.map(f => content[f.key] && (
                     <div key={f.key}>
                       <div className="text-sm font-medium text-slate-700">{f.label}</div>

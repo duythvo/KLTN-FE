@@ -76,7 +76,7 @@ export default function MinutesSignPage() {
       {m && (
         <>
           <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-            <h2 className="text-base font-semibold text-slate-900">{m.departmentName} — {m.periodName}</h2>
+            <h2 className="text-base font-semibold text-primary">{m.departmentName} — {m.periodName}</h2>
             <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
               {([
                 ["Ngày họp", vnDate(m.meetingDate)],

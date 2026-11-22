@@ -101,7 +101,7 @@ function DemoWorkflowTools({ onReady }: { onReady: (id: string) => void }) {
   const cache = useQueryClient();
   type State = { schoolReady: boolean; canAdvance: boolean; schoolCouncilId: string };
   const query = useQuery({ queryKey: ["demo-workflow"], queryFn: async () => (await apiClient.get<{ result: State }>("/api/demo/workflow")).data.result,
-    refetchInterval: 5000, retry: false });
+    refetchInterval: 15_000, retry: false });
   const advance = useMutation({ mutationFn: () => apiClient.post<{ result: State }>("/api/demo/workflow/school"),
     onSuccess: response => {
       cache.setQueryData(["demo-workflow"], response.data.result);

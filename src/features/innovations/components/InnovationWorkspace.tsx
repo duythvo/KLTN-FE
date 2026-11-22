@@ -135,8 +135,8 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
       if (existingInnovation.innovationRoundResponse?.id) {
         setSelectedRoundId(existingInnovation.innovationRoundResponse.id);
       }
-      if (existingInnovation.innovationRoundResponse?.acedamicYear) {
-        setAcademicYear(existingInnovation.innovationRoundResponse.acedamicYear);
+      if (existingInnovation.innovationRoundResponse?.academicYear) {
+        setAcademicYear(existingInnovation.innovationRoundResponse.academicYear);
       }
     }
   }, [existingInnovation]);
@@ -312,7 +312,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
       {/* ══════════════════════════════════════════════════════════════════════ */}
       <Card id="sk-thong-tin" className="scroll-mt-24 border border-slate-200 bg-white shadow-xs">
         <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
-          <CardTitle className="text-base font-semibold text-slate-900 flex items-center gap-2">
+          <CardTitle className="text-base font-semibold flex items-center gap-2">
 
             Thông tin cơ bản hồ sơ sáng kiến
           </CardTitle>
@@ -465,7 +465,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
             <div className="xl:col-span-8 space-y-3">
               <Card className="border border-slate-200 bg-white shadow-xs">
                 <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
-                  <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                  <CardTitle className="text-sm font-semibold flex items-center gap-2">
 
                     Danh sách người tham gia sáng kiến ({coInnovators.length + 1} người)
                   </CardTitle>
@@ -598,7 +598,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
             <div className="xl:col-span-4 space-y-4">
               <Card className="border border-slate-200 bg-white shadow-xs">
                 <CardHeader className="p-4 border-b border-slate-100">
-                  <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                  <CardTitle className="text-sm font-semibold flex items-center gap-2">
 
                     Thống kê hồ sơ sáng kiến
                   </CardTitle>

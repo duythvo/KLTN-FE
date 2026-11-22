@@ -890,7 +890,7 @@ export default function PersonalEvaluationDossierPage() {
   );
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-16">
+    <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
       <PageHeader
         breadcrumbs={[{ label: "Đánh giá cá nhân" }, { label: "Kê khai đánh giá" }]}
         title="Kê khai & Tự đánh giá cá nhân"
@@ -978,7 +978,7 @@ export default function PersonalEvaluationDossierPage() {
             <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
               <div className="flex items-center gap-2">
                 <FlaskConical className="h-4 w-4 text-slate-500" />
-                <h4 className="text-sm font-semibold text-slate-900">Công cụ kiểm thử</h4>
+                <h4 className="text-sm font-semibold text-primary">Công cụ kiểm thử</h4>
               </div>
 
               {dossier.status !== "DRAFT" && (
@@ -1049,7 +1049,7 @@ export default function PersonalEvaluationDossierPage() {
           <Card className="border border-slate-200 shadow-xs">
             <CardHeader className="border-b border-slate-200 pb-3">
               <div className="flex items-center justify-between">
-                <CardTitle className="text-base font-semibold text-slate-900">Thông tin hành chính</CardTitle>
+                <CardTitle className="text-base font-semibold">Thông tin hành chính</CardTitle>
                 <div>{renderStatusBadge(dossier.status)}</div>
               </div>
             </CardHeader>
@@ -1120,7 +1120,7 @@ export default function PersonalEvaluationDossierPage() {
           {/* SECTION I (Mẫu 01 / Mẫu 02) */}
           <Card id="muc-1" className="scroll-mt-24 border border-slate-200 shadow-xs">
             <CardHeader className="border-b border-slate-200 pb-3">
-              <CardTitle className="text-base font-semibold text-slate-900">
+              <CardTitle className="text-base font-semibold">
                 I. Kết quả tự đánh giá
               </CardTitle>
             </CardHeader>
@@ -1231,7 +1231,7 @@ export default function PersonalEvaluationDossierPage() {
               {/* PHẦN DÀNH RIÊNG CHO VIÊN CHỨC QUẢN LÝ */}
               {dossier.isManager && formType !== "MAU_02_NGUOI_LAO_DONG" && (
                 <div className="mt-4 space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
-                  <div className="text-sm font-semibold text-slate-900">
+                  <div className="text-sm font-semibold text-primary">
                     Phần dành riêng cho viên chức quản lý
                   </div>
 
@@ -1287,14 +1287,14 @@ export default function PersonalEvaluationDossierPage() {
           {/* SECTION II: TỰ NHẬN XÉT, XẾP LOẠI CHẤT LƯỢNG */}
           <Card id="muc-2" className="scroll-mt-24 border border-slate-200 shadow-xs">
             <CardHeader className="border-b border-slate-200 pb-3">
-              <CardTitle className="text-base font-semibold text-slate-900">
+              <CardTitle className="text-base font-semibold">
                 II. Tự nhận xét, xếp loại chất lượng
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-6 pt-4">
               {/* Tự nhận xét ưu, khuyết điểm */}
               <div className="space-y-4">
-                <h4 className="border-b border-slate-200 pb-1 text-sm font-semibold text-slate-900">
+                <h4 className="border-b border-slate-200 pb-1 text-sm font-semibold text-primary">
                   Tự nhận xét ưu, khuyết điểm
                 </h4>
                 <div>
@@ -1343,7 +1343,7 @@ export default function PersonalEvaluationDossierPage() {
               {/* Tự xếp loại chất lượng */}
               <div id="self-rating" className="scroll-mt-24 space-y-3 border-t border-slate-200 pt-4">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-sm font-semibold text-slate-900">
+                  <h4 className="text-sm font-semibold text-primary">
                     Tự xếp loại chất lượng
                   </h4>
                   {dossier.hasActiveDiscipline && (
@@ -1407,7 +1407,7 @@ export default function PersonalEvaluationDossierPage() {
               {/* Đăng ký danh hiệu thi đua */}
               <div id="danh-hieu" className="scroll-mt-24 space-y-3 border-t border-slate-200 pt-4">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-sm font-semibold text-slate-900">
+                  <h4 className="text-sm font-semibold text-primary">
                     Đăng ký danh hiệu thi đua
                   </h4>
                   {dossier.workingMonths !== undefined && (
@@ -1555,7 +1555,7 @@ export default function PersonalEvaluationDossierPage() {
                     {selectedTitleOption === "TITLE_CSTDCS" && (
                       <div id="mau-06" className="scroll-mt-24 mt-4 space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-5 shadow-2xs">
                         <div className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-3 sm:flex-row sm:items-center">
-                          <div className="text-sm font-semibold text-slate-900">
+                          <div className="text-sm font-semibold text-primary">
                             Báo cáo thành tích CSTĐCS (Mẫu 06)
                           </div>
                           <Button
@@ -1791,7 +1791,7 @@ export default function PersonalEvaluationDossierPage() {
           {dossier.partyCellReview && (
             <Card className="border border-slate-200 shadow-xs">
               <CardHeader className="border-b border-slate-200 pb-3">
-                <CardTitle className="text-base font-semibold text-slate-900">
+                <CardTitle className="text-base font-semibold">
                   Nhận xét của Chi bộ
                 </CardTitle>
                 <CardDescription>
@@ -1816,7 +1816,7 @@ export default function PersonalEvaluationDossierPage() {
           <Card id="ky-nop" className="scroll-mt-24 border border-slate-200 shadow-xs">
             <CardHeader className="border-b border-slate-200 pb-3">
               <div className="flex items-center justify-between">
-                <CardTitle className="text-base font-semibold text-slate-900">
+                <CardTitle className="text-base font-semibold">
                   Chữ ký cá nhân
                 </CardTitle>
                 {!isReadOnly && (

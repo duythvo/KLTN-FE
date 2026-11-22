@@ -93,7 +93,7 @@ export function InnovationDashboardCharts({ data, onFaculty, onStage }: {
       <Reveal index={0}>
         <Card className="h-full border-slate-200 shadow-2xs">
           <CardHeader className="pb-2">
-            <CardTitle className="text-base font-semibold text-slate-900">Hồ sơ nộp theo tháng</CardTitle>
+            <CardTitle className="text-base font-semibold">Hồ sơ nộp theo tháng</CardTitle>
           </CardHeader>
           <CardContent>
             {hasMonths ? (
@@ -136,7 +136,7 @@ export function InnovationDashboardCharts({ data, onFaculty, onStage }: {
       <Reveal index={2}>
         <Card className="h-full border-slate-200 shadow-2xs">
           <CardHeader className="pb-2">
-            <CardTitle className="text-base font-semibold text-slate-900">Kết quả đánh giá theo khoa</CardTitle>
+            <CardTitle className="text-base font-semibold">Kết quả đánh giá theo khoa</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {faculties.length ? (
@@ -231,7 +231,7 @@ function StagePipeline({ stages, onStage }: { stages: Stage[]; onStage: (row: St
   return (
     <Card className="h-full border-slate-200 shadow-2xs">
       <CardHeader className="pb-2">
-        <CardTitle className="text-base font-semibold text-slate-900">Hồ sơ chấm điểm theo bước</CardTitle>
+        <CardTitle className="text-base font-semibold">Hồ sơ chấm điểm theo bước</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         {total > 0 ? (

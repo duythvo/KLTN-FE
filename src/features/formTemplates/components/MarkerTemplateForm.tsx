@@ -3,11 +3,10 @@ import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow } from "@/comp
 import { prefillValues,sourceLabel,type PrefillContext } from "@/features/templateEditorV3/sources";
 import type { FieldSchema } from "@/services/formTemplate.types";
 import { useRef,useState } from "react";
-import * as XLSX from "xlsx";
 import type { MarkerFormValues } from "../markerFormValidation";
 import { formatVietnameseDecimal,isRecord,markerFormSchema,valueIssues } from "../markerFormValidation";
 import { sampleSignature,sampleValues } from "../markerSampleValues";
-import { spreadsheetRows,tableWorkbook } from "../markerTableSpreadsheet";
+import { exportTableFile, readTableFile } from "../markerTableSpreadsheet";
 import { FileAttachmentInput } from "./FileAttachmentInput";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 import { getErrorMessage } from "@/lib/utils";
@@ -88,7 +87,7 @@ function TableInput({ field, value, path, onChange, readOnly = false }: FieldPro
   const lockedRows = readOnly || field.source?.kind === "innovations";
   return <div className="space-y-3">
     <div className="overflow-x-auto"><Table className="w-full border-collapse text-sm"><TableHeader><TableRow>{columns.map(c => <TableHead key={c.name} className="border bg-slate-50 p-2 text-left text-[#21409A]">{c.label}</TableHead>)}<TableHead className={lockedRows ? "hidden" : "border p-2"}>Thao tác</TableHead></TableRow></TableHeader><TableBody>{rows.map((row,index) => <TableRow key={index}>{columns.map(column => <TableCell key={column.name} className="min-w-40 border p-2"><label className="sr-only" htmlFor={`${path}.${index}.${column.name}`}>{column.label} dòng {index+1}</label><ValueInput field={column} value={row[column.name]} path={`${path}.${index}.${column.name}`} onChange={next => onChange(rows.map((r,i) => i === index ? {...r,[column.name]:next} : r))} /></TableCell>)}<TableCell className={lockedRows ? "hidden" : "border p-2"}><button type="button" aria-label={`Xóa dòng ${index+1} của ${field.label}`} className="rounded border px-2 py-1" onClick={() => onChange(rows.filter((_,i) => i !== index))}>Xóa</button></TableCell></TableRow>)}</TableBody></Table></div>
-    <div className={lockedRows ? "hidden" : "flex flex-wrap items-center gap-3"}><Button type="button" variant="outline" onClick={() => onChange([...rows,{}])}>Thêm dòng {field.label}</Button><Button type="button" variant="outline" onClick={() => XLSX.writeFile(tableWorkbook(field,rows), `${field.name}.xlsx`)}>Xuất Excel {field.label}</Button><label className="cursor-pointer rounded border px-3 py-2">Nhập Excel<input className="sr-only" type="file" accept=".xlsx,.xls" onChange={e => { const file=e.target.files?.[0]; if (!file) return; setError(""); void file.arrayBuffer().then(buffer => { const book=XLSX.read(buffer,{type:"array",cellDates:true}); const sheet=book.Sheets[book.SheetNames[0]]; onChange(spreadsheetRows(field,XLSX.utils.sheet_to_json<unknown[]>(sheet,{header:1,defval:""}))); }).catch(e => setError(getErrorMessage(e, COMMON_UI_MESSAGES.excelReadFailed))); e.target.value=""; }} /></label></div>
+    <div className={lockedRows ? "hidden" : "flex flex-wrap items-center gap-3"}><Button type="button" variant="outline" onClick={() => onChange([...rows,{}])}>Thêm dòng {field.label}</Button><Button type="button" variant="outline" onClick={() => void exportTableFile(field,rows)}>Xuất Excel {field.label}</Button><label className="cursor-pointer rounded border px-3 py-2">Nhập Excel<input className="sr-only" type="file" accept=".xlsx,.xls" onChange={e => { const file=e.target.files?.[0]; if (!file) return; setError(""); void readTableFile(field,file).then(onChange).catch(e => setError(getErrorMessage(e, COMMON_UI_MESSAGES.excelReadFailed))); e.target.value=""; }} /></label></div>
     {error && <p role="alert" className="text-red-700">{error}</p>}
   </div>;
 }

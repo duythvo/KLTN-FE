@@ -103,7 +103,7 @@ export function RoundOverviewTab({
 
   const statusCfg = (selectedRound && ROUND_STATUS[selectedRound.innovationRoundStatus]) ?? UNKNOWN_ROUND_STATUS;
   const isDraft = selectedRound?.innovationRoundStatus === "DRAFT";
-  const academicYear = selectedRound?.academicYear || selectedRound?.acedamicYear;
+  const academicYear = selectedRound?.academicYear;
 
   // Real numbers for this round only (never placeholder values)
   const totalSubmissions = statsData?.totalInnovations ?? 0;

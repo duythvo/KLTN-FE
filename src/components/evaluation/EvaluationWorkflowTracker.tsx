@@ -111,7 +111,7 @@ export default function EvaluationWorkflowTracker({
       <CardContent className="p-4 sm:p-5 space-y-4">
         {/* Header timeline */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-3">
-          <h3 className="text-sm font-semibold text-slate-900">
+          <h3 className="text-sm font-semibold text-primary">
             Quy trình đánh giá & thi đua{period?.academicYear ? ` năm học ${period.academicYear}` : ""}
           </h3>
           {currentStage === "STAGE_4_DECISION" && (

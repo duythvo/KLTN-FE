@@ -218,7 +218,7 @@ export default function CouncilDetailPage() {
   const progressSummary = (
     <Card className="border border-slate-200 bg-white shadow-xs">
       <CardHeader className="p-4 border-b border-slate-100">
-        <CardTitle className="text-lg font-semibold text-slate-900">Tiến độ đánh giá{!isCompleted ? " (tạm tính)" : ""}</CardTitle>
+        <CardTitle className="text-lg font-semibold">Tiến độ đánh giá{!isCompleted ? " (tạm tính)" : ""}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4 p-4">
         {progress ? <>
@@ -325,7 +325,7 @@ export default function CouncilDetailPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-16">
+    <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
       {/* ── Top Bar & Actions ── */}
       <PageHeader
         breadcrumbs={[
@@ -499,7 +499,7 @@ export default function CouncilDetailPage() {
           <Card className="border border-slate-200 bg-white shadow-xs">
             <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
               <div>
-                <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                <CardTitle className="text-sm font-semibold flex items-center gap-2">
 
                   Danh sách thành viên
                 </CardTitle>
@@ -593,7 +593,7 @@ export default function CouncilDetailPage() {
           <Card className="border border-slate-200 bg-white shadow-xs">
             <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
               <div>
-                <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                <CardTitle className="text-sm font-semibold flex items-center gap-2">
 
                   Sáng kiến cần thẩm định
                 </CardTitle>
@@ -725,7 +725,7 @@ export default function CouncilDetailPage() {
           <Card className="border border-slate-200 bg-white shadow-xs">
             <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
               <div>
-                <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                <CardTitle className="text-sm font-semibold flex items-center gap-2">
 
                   Bảng tổng hợp Kết quả Thẩm định Sáng kiến
                 </CardTitle>

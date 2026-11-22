@@ -32,10 +32,10 @@ export function DossierTaskList({ tasks, onSelect }: {
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-5">
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-base font-semibold text-slate-900">Việc cần làm</h3>
+        <h3 className="text-base font-semibold text-primary">Việc cần làm</h3>
         <span className="text-sm tabular-nums text-slate-500">{doneCount}/{counted.length} xong</span>
       </div>
-      <Progress value={doneCount} max={counted.length} className="mt-3 [&>div]:bg-[#21409A]" />
+      <Progress value={doneCount} max={counted.length} className="mt-3 [&>div]:bg-emerald-500" />
 
       <ol className="mt-4">
         {tasks.map((t, i) => {
@@ -43,7 +43,7 @@ export function DossierTaskList({ tasks, onSelect }: {
           return (
             <li key={t.key} className="relative pb-4 last:pb-0">
               {i < tasks.length - 1 && (
-                <span aria-hidden className={cn("absolute left-[13px] top-8 bottom-0 w-0.5", t.done ? "bg-[#21409A]" : "bg-slate-200")} />
+                <span aria-hidden className={cn("absolute left-[13px] top-8 bottom-0 w-0.5", t.done ? "bg-emerald-500" : "bg-slate-200")} />
               )}
               <a
                 href={t.href}
@@ -57,7 +57,7 @@ export function DossierTaskList({ tasks, onSelect }: {
                 <span
                   className={cn(
                     "relative z-10 mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
-                    t.done && "bg-[#21409A] text-white",
+                    t.done && "bg-emerald-600 text-white",
                     !t.done && next && "bg-white text-[#21409A] ring-2 ring-[#21409A]",
                     !t.done && !next && "bg-white text-slate-400 ring-1 ring-slate-300",
                   )}
@@ -73,7 +73,7 @@ export function DossierTaskList({ tasks, onSelect }: {
                       <Badge className="text-sm" variant="success">Đã xong</Badge>
                     ) : (
                       <>
-                        {next && <Badge className="text-sm" variant="iuh">Làm tiếp theo</Badge>}
+                        {next && <Badge className="text-sm" variant="secondary">Làm tiếp theo</Badge>}
                         <Badge className="text-sm" variant={LEVEL_TAG[t.level].variant}>{LEVEL_TAG[t.level].label}</Badge>
                       </>
                     )}

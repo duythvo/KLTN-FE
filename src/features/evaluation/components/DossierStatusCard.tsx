@@ -89,7 +89,7 @@ export function DossierStatusCard({ status, history, needsParty, locked, returnR
           <next.icon className="h-5 w-5" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-base font-semibold text-slate-900">{next.title}</h2>
+          <h2 className="text-base font-semibold text-primary">{next.title}</h2>
           <p className="mt-0.5 max-w-prose text-sm leading-relaxed text-slate-600">{next.body}</p>
           {editing && !locked && titles && (
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-slate-700">

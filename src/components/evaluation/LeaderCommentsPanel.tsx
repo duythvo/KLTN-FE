@@ -57,7 +57,7 @@ export function LeaderCommentsPanel({ periodId, departmentId, data, canEdit, onS
   return (
     <Card className="border-slate-200 shadow-xs">
       <CardHeader className="flex flex-col gap-1 border-b border-slate-200 pb-3 sm:flex-row sm:items-center sm:justify-between">
-        <CardTitle className="text-base font-semibold text-slate-900">Nhận xét của lãnh đạo trực tiếp (Mẫu 01/02 — mục III)</CardTitle>
+        <CardTitle className="text-base font-semibold">Nhận xét của lãnh đạo trực tiếp (Mẫu 01/02 — mục III)</CardTitle>
         <span className={`text-sm font-medium ${done === rows.length && rows.length ? "text-emerald-700" : "text-amber-700"}`}>
           Đã nhận xét {done}/{rows.length} người
         </span>

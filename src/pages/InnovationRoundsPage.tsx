@@ -154,7 +154,7 @@ export default function InnovationRoundsPage() {
 
   return (
     <div
-      className={`mx-auto max-w-7xl flex flex-col ${
+      className={`mx-auto max-w-7xl 2xl:max-w-[1760px] flex flex-col ${
         isFixedViewportTab
           ? "h-[calc(100vh-130px)] min-h-[550px] overflow-hidden"
           : "min-h-full overflow-visible pb-10"

@@ -32,7 +32,7 @@ export function ProgressSteps({ steps, current, error, className, onSelect, canS
         return (
           <li key={s.key} aria-current={now ? "step" : undefined} className="relative flex flex-1 flex-col items-center px-1 text-center">
             {i > 0 && (
-              <span aria-hidden className={cn("absolute top-[18px] right-1/2 h-0.5 w-full -translate-y-1/2", i <= current ? "bg-[#21409A]" : "bg-slate-200")} />
+              <span aria-hidden className={cn("absolute top-[18px] right-1/2 h-0.5 w-full -translate-y-1/2", i <= current ? "bg-emerald-500" : "bg-slate-200")} />
             )}
             <Body
               {...(clickable ? { type: "button" as const, onClick: () => onSelect!(i) } : {})}
@@ -45,7 +45,7 @@ export function ProgressSteps({ steps, current, error, className, onSelect, canS
             <span
               className={cn(
                 "relative z-10 flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold",
-                done && "bg-[#21409A] text-white",
+                done && "bg-emerald-600 text-white",
                 now && !error && "bg-white text-[#21409A] ring-2 ring-[#21409A]",
                 now && error && "bg-white text-rose-600 ring-2 ring-rose-500",
                 !done && !now && "bg-white text-slate-400 ring-1 ring-slate-300",

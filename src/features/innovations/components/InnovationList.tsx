@@ -193,8 +193,7 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
         className: "text-xs text-slate-500 whitespace-nowrap",
         cell: (item) => (
           <span>
-            {item.innovationRoundResponse?.acedamicYear ||
-              item.innovationRoundResponse?.academicYear ||
+            {item.innovationRoundResponse?.academicYear ||
               "2026 – 2027"}
           </span>
         ),

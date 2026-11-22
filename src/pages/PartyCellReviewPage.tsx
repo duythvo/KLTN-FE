@@ -417,7 +417,7 @@ export default function PartyCellReviewPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-16">
+    <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
       <PageHeader
         breadcrumbs={[{ label: "Đánh giá thi đua" }, { label: "Nhận xét Chi bộ" }]}
         title="Nhận xét của cấp ủy Chi bộ"
@@ -514,7 +514,7 @@ export default function PartyCellReviewPage() {
           <Card>
             <CardHeader className="pb-3 border-b space-y-3">
               <div className="flex items-center justify-between">
-                <CardTitle className="text-base font-semibold text-slate-900">Cán bộ quản lý</CardTitle>
+                <CardTitle className="text-base font-semibold">Cán bộ quản lý</CardTitle>
                 <Badge variant="outline">{filteredEvaluations.length}</Badge>
               </div>
 
@@ -610,7 +610,7 @@ export default function PartyCellReviewPage() {
                 <CardHeader className="pb-3 border-b">
                   <div className="flex items-center justify-between">
                     <div>
-                      <CardTitle className="text-base font-semibold text-slate-900">
+                      <CardTitle className="text-base font-semibold">
                         {selectedEval.fullName} ({selectedEval.personalId})
                       </CardTitle>
                       <p className="mt-0.5 text-xs text-slate-500">
@@ -666,7 +666,7 @@ export default function PartyCellReviewPage() {
                   {selectedEval.registeredTitles?.includes("TITLE_CSTDCS") && (
                     <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
-                        <div className="text-sm font-semibold text-slate-900">
+                        <div className="text-sm font-semibold text-primary">
                           Báo cáo thành tích CSTĐCS (Mẫu 06)
                         </div>
                         <Button
@@ -752,7 +752,7 @@ export default function PartyCellReviewPage() {
                       <CheckCircle2 className="h-5 w-5 shrink-0" />
                     )}
                     <div>
-                      <div className="text-sm font-semibold text-slate-900">
+                      <div className="text-sm font-semibold text-primary">
                         {isEditingReviewed ? "Đang chỉnh sửa nhận xét" : "Đã gửi nhận xét Mẫu 03"}
                       </div>
                       {selectedEval.partyCellReview.reviewedAt && (
@@ -806,7 +806,7 @@ export default function PartyCellReviewPage() {
               >
                 <CardHeader className="pb-3 border-b border-slate-200">
                   <div className="flex items-center justify-between gap-2">
-                    <CardTitle className="text-base font-semibold text-slate-900">
+                    <CardTitle className="text-base font-semibold">
                       Nhận xét của cấp ủy Chi bộ
                     </CardTitle>
                     <div className="flex items-center gap-2">

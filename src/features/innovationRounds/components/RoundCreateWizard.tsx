@@ -212,8 +212,8 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
         else if (round.name.includes("Đợt 2")) setRoundNumber("Đợt 2");
         else if (round.name.includes("Đợt 3")) setRoundNumber("Đợt 3");
       }
-      if (round.academicYear || round.acedamicYear) {
-        setAcademicYear(round.academicYear || round.acedamicYear || "");
+      if (round.academicYear) {
+        setAcademicYear(round.academicYear || "");
       }
       if (round.startDate) {
         setStartDate(format(new Date(round.startDate), "yyyy-MM-dd"));
@@ -303,7 +303,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     if (isEditMode || !academicYear || existingRounds.length === 0) return;
     const sameYearRounds = existingRounds.filter(
       (r) =>
-        (r.acedamicYear === academicYear || r.academicYear === academicYear) &&
+        r.academicYear === academicYear &&
         r.name
     );
 
@@ -644,7 +644,6 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       endDate: endDate || undefined,
       description: description || undefined,
       academicYear: academicYear || undefined,
-      acedamicYear: academicYear || undefined,
       innovationRoundStatus: "DRAFT",
       innovationDecisionRequest: decisionNumber
         ? {
@@ -780,7 +779,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2 mb-2">
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-lg font-semibold text-slate-900">
+              <h3 className="text-lg font-semibold text-primary">
                 {isEditMode ? `Chỉnh Sửa Đợt: ${effectiveName}` : "Tạo Đợt Sáng Kiến Mới"}
               </h3>
               <span className="text-[13px] font-medium text-[#21409A]">
@@ -1356,11 +1355,11 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                   <span className="text-xs font-semibold uppercase tracking-wider text-blue-700">
                     Thông tin chung
                   </span>
-                  <h4 className="text-lg font-bold text-slate-900 mt-0.5">
+                  <h4 className="text-lg font-bold text-primary mt-0.5">
                     {effectiveName}
                   </h4>
                 </div>
-                <Badge className="bg-[#21409A] text-white">
+                <Badge className="">
                   Năm học: {academicYear}
                 </Badge>
               </div>

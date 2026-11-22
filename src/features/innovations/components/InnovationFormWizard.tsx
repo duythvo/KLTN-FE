@@ -61,10 +61,10 @@ async function loadSetup(innovationId?: string, roundId?: string): Promise<Setup
   const contexts: Setup["contexts"] = {};
   if (innovationId) {
     const docs = (await innovationApi.documents(innovationId)).data.result;
-    for (const f of FORMS) {
+    await Promise.all(FORMS.map(async (f) => {
       const doc = docs.find((d) => d.templateId === templates[f.type].id);
       if (doc) { const input = (await markerTemplateApi.savedInput(doc.templateId!, doc.id)).data.result; saved[f.type] = input.values; contexts[f.type] = input.context; }
-    }
+    }));
   }
   return {
     roundId: round.id, roundName: round.name, name: innovation?.innovationName ?? "",

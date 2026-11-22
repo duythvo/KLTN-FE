@@ -352,7 +352,7 @@ export default function UnitStaffEvaluationsPage() {
   });
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-16">
+    <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
       <PageHeader
         breadcrumbs={[{ label: "Đánh giá thi đua" }, { label: "Hồ sơ cán bộ đơn vị" }]}
         title="Duyệt hồ sơ tự đánh giá"
@@ -612,7 +612,7 @@ export default function UnitStaffEvaluationsPage() {
           <div className="p-4 space-y-3 bg-white border-b border-slate-100">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-sm font-semibold text-slate-900">Hồ sơ cán bộ</h3>
+                <h3 className="text-sm font-semibold text-primary">Hồ sơ cán bộ</h3>
                 {selectedIds.size > 0 && (
                   <Button
                     size="sm"
@@ -728,7 +728,7 @@ export default function UnitStaffEvaluationsPage() {
 
               {/* PHẦN I: KẾT QUẢ TỰ ĐÁNH GIÁ */}
               <div className="border border-slate-200 rounded-lg p-4 space-y-3 bg-slate-50">
-                <h4 className="font-semibold text-slate-900 text-sm border-b border-slate-200 pb-1">
+                <h4 className="font-semibold text-primary text-sm border-b border-slate-200 pb-1">
                   I. Kết quả tự đánh giá
                 </h4>
                 {(() => {
@@ -787,7 +787,7 @@ export default function UnitStaffEvaluationsPage() {
 
               {/* PHẦN II: TỰ NHẬN XÉT, XẾP LOẠI */}
               <div className="border border-slate-200 rounded-lg p-4 space-y-3 bg-slate-50">
-                <h4 className="font-semibold text-slate-900 text-sm border-b border-slate-200 pb-1">
+                <h4 className="font-semibold text-primary text-sm border-b border-slate-200 pb-1">
                   II. Tự nhận xét, xếp loại chất lượng
                 </h4>
                 <div className="space-y-2 text-xs">
@@ -823,7 +823,7 @@ export default function UnitStaffEvaluationsPage() {
               </div>
 
               <section className="space-y-3">
-                <h4 className="text-sm font-semibold text-slate-900">Điều kiện danh hiệu</h4>
+                <h4 className="text-sm font-semibold text-primary">Điều kiện danh hiệu</h4>
                 <EligibilityChecklist
                   titles={buildEligibilityChecklist({ ldtt: viewingEval.ldttResult, cstdcs: viewingEval.cstdcsResult, selfRating: viewingEval.selfRating })}
                 />
@@ -833,7 +833,7 @@ export default function UnitStaffEvaluationsPage() {
               {viewingEval.registeredTitles?.includes("TITLE_CSTDCS") && (
                 <div className="border border-slate-200 rounded-lg p-4 space-y-3 bg-slate-50">
                   <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2">
-                    <h4 className="font-semibold text-slate-900 text-sm">
+                    <h4 className="font-semibold text-primary text-sm">
                       Báo cáo thành tích CSTĐCS (Mẫu 06)
                     </h4>
                     <Button

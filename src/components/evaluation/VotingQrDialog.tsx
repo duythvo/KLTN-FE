@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react";
-import QRCode from "qrcode";
 import {
   Dialog,
   DialogContent,
@@ -54,7 +53,7 @@ export const VotingQrDialog: React.FC<VotingQrDialogProps> = ({
 
   useEffect(() => {
     if (!open) return;
-    QRCode.toDataURL(votingUrl, {
+    import("qrcode").then(({ default: QRCode }) => QRCode.toDataURL(votingUrl, {
       width: isProjectorMode ? 460 : 300,
       margin: 2,
       color: {
@@ -62,7 +61,7 @@ export const VotingQrDialog: React.FC<VotingQrDialogProps> = ({
         light: "#ffffff",
       },
       errorCorrectionLevel: "H",
-    })
+    }))
       .then((url) => setQrDataUrl(url))
       // Không gửi link phiên họp ra dịch vụ bên ngoài; lỗi thì vẫn còn link để sao chép
       .catch((err) => console.error("Lỗi tạo mã QR:", err));

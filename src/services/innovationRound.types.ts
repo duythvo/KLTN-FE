@@ -29,7 +29,6 @@ export interface InnovationRoundResponse {
   startDate?: string;
   endDate?: string;
   description?: string;
-  acedamicYear?: string;
   academicYear?: string;
   phaseCount?: number;
   criteriaCount?: number;
@@ -120,7 +119,6 @@ export interface InnovationRoundCreationRequest {
   endDate?: string;
   description?: string;
   academicYear?: string;
-  acedamicYear?: string;
   innovationRoundStatus?: InnovationRoundStatus;
   innovationDecisionRequest?: InnovationDecisionRequest;
   innovationPhaseRequests?: InnovationPhaseRequest[];

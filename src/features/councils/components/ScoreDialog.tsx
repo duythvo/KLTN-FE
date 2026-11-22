@@ -161,7 +161,7 @@ function ScoreForm({ context, councilId, innovationId, onOpenChange, onSuccess }
           </span>
         </div>
         <section className="space-y-3 rounded-md border border-slate-200 p-3" aria-labelledby="evaluation-title">
-          <h3 id="evaluation-title" className="text-sm font-semibold text-slate-900">Nhận xét, đánh giá</h3>
+          <h3 id="evaluation-title" className="text-sm font-semibold text-primary">Nhận xét, đánh giá</h3>
           {saved.comment && !saved.strengths && <p className="text-xs text-slate-500">Nhận xét cũ: {saved.comment}</p>}
           {EVALUATION_FIELDS.map(field => <div key={field.key} className="space-y-1.5">
             <Label htmlFor={`evaluation-${field.key}`}>{field.label} *</Label>

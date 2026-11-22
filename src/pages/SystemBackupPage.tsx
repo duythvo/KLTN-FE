@@ -92,7 +92,8 @@ function BackupWorkspace() {
       type: backupFilter.type === ALL ? undefined : backupFilter.type as BackupType,
       status: backupFilter.status === ALL ? undefined : backupFilter.status as SystemBackup["status"],
     })).data.result,
-    refetchInterval: 3000,
+    // poll only while a backup is still running; create/delete call refresh() themselves
+    refetchInterval: (q) => (q.state.data?.content.some((b) => b.status === "IN_PROGRESS") ? 3000 : false),
   });
   const audit = useQuery({
     queryKey: ["admin-audit", auditPage, auditFilter],
@@ -156,7 +157,7 @@ function BackupWorkspace() {
   const data = tab === "backups" ? backups : audit;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-8">
+    <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-8">
       <PageHeader title={"Sao lưu và nhật ký hệ thống"} breadcrumbs={[{ label: "Sao lưu và nhật ký hệ thống" }]} actions={<><Button variant="outline" onClick={refresh}>
           <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
           Làm mới

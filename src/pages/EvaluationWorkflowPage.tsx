@@ -37,10 +37,9 @@ import { evaluationApi } from "@/features/evaluation/api";
 import { useAuth } from "@/context/AuthContext";
 import {
   isAdmin,
-  isDeptAdmin,
-  isDeptHead,
-  isCouncilMember,
-  isUniversityAdmin,
+  isEmulationCouncilMember,
+  isPartyCellMember,
+  isUnitOperator,
 } from "@/lib/roleUtils";
 import type { PeriodResponseDto } from "@/services/evaluation.types";
 
@@ -99,14 +98,10 @@ export default function EvaluationWorkflowPage() {
 
   // Determine user's evaluation role capabilities
   const isSuper = isAdmin(user);
-  const isUnitManager =
-    isDeptHead(user) ||
-    isDeptAdmin(user) ||
-    user?.roles?.some((r) => r.name === "THU_KY" || r.name === "QUAN_TRI_VIEN_KHOA");
-  const isPartyMember = user?.roles?.some(
-    (r) => r.name === "BI_THU_CHI_BO" || r.name === "CHI_UY_VIEN"
-  );
-  const isCouncil = isCouncilMember(user) || isUniversityAdmin(user);
+  // cùng vai trò với nhóm menu (Sidebar): Đơn vị / Chi bộ / HĐ TĐKT Trường — không lẫn vai trò phân hệ Sáng kiến
+  const isUnitManager = isUnitOperator(user);
+  const isPartyMember = isPartyCellMember(user);
+  const isCouncil = isEmulationCouncilMember(user);
 
   // Set default role perspective based on user's highest role
   const defaultPerspective: UserPerspective = useMemo(() => {
@@ -643,7 +638,7 @@ export default function EvaluationWorkflowPage() {
   // no open period: nothing to follow yet, so show only a notice
   if (periodsLoaded && !selectedPeriod) {
     return (
-      <div className="mx-auto max-w-7xl space-y-6 pb-16">
+      <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
         <PageHeader breadcrumbs={[{ label: "Đánh giá & Thi đua" }, { label: "Quy trình" }]} title="Quy trình đánh giá & thi đua" />
         <Card className="border border-dashed border-slate-300 bg-white shadow-xs">
           <CardContent className="flex flex-col items-center gap-3 px-6 py-14 text-center">
@@ -664,7 +659,7 @@ export default function EvaluationWorkflowPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-16">
+    <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
       <PageHeader
         breadcrumbs={[{ label: "Đánh giá & Thi đua" }, { label: "Quy trình" }]}
         title="Quy trình đánh giá & thi đua"
@@ -819,7 +814,7 @@ export default function EvaluationWorkflowPage() {
         {/* Left 2 Cols: Action Checklist */}
         <div className="lg:col-span-2 space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-base font-semibold text-slate-900">{selectedStage.subtitle}</h3>
+            <h3 className="text-base font-semibold text-primary">{selectedStage.subtitle}</h3>
           </div>
 
           {filteredTasks.length === 0 ? (
@@ -875,7 +870,7 @@ export default function EvaluationWorkflowPage() {
 
           <Card className="border border-slate-200 shadow-2xs">
             <CardHeader className="p-4 pb-3 border-b border-slate-200">
-              <CardTitle className="text-sm font-semibold text-slate-900">
+              <CardTitle className="text-sm font-semibold">
                 Văn bản & biểu mẫu
               </CardTitle>
             </CardHeader>

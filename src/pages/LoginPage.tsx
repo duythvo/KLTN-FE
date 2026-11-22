@@ -4,8 +4,8 @@ import { loginTarget } from "@/lib/sessionGuard";
 import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 // Real IUH official logos
-import iuhLogoFull from "@/assets/1. Logo chính thức/Logo chính thức.png";
-import iuhLogoMark from "@/assets/2. Logo rút gọn/Logo rút gọn.png";
+import iuhLogoFull from "@/assets/1. Logo chính thức/Logo chính thức.webp";
+import iuhLogoMark from "@/assets/2. Logo rút gọn/Logo rút gọn.webp";
 
 /**
  * LoginPage

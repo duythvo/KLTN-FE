@@ -9,7 +9,7 @@ export function SectionHeader({ icon: Icon, title, actions }: {
 }) {
   return (
     <div className="flex flex-col gap-2 border-b border-slate-200 pb-3 sm:flex-row sm:items-center sm:justify-between">
-      <h3 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+      <h3 className="flex items-center gap-2 text-base font-semibold text-primary">
         <Icon className="h-5 w-5 shrink-0 text-[#21409A]" aria-hidden />
         {title}
       </h3>

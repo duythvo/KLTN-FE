@@ -41,7 +41,8 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   "/unit/emulation-proposal": UNIT_MANAGERS,
   "/council/appraisal-dashboard": SCHOOL_APPRAISERS,
   "/council/decision-issuance": SCHOOL_APPRAISERS,
-  "/council/voting-room": [...SCHOOL_APPRAISERS, "TV_HOI_DONG"],
+  // phòng bỏ phiếu của HĐ TĐKT Trường — TV_HOI_DONG là hội đồng sáng kiến cấp Khoa, không thuộc HĐ này
+  "/council/voting-room": SCHOOL_APPRAISERS,
   "/council/advanced-awards": [...SCHOOL_APPRAISERS, "TV_HOI_DONG"],
   "/councils": COUNCIL_VIEWERS,
   "/councils/create": COUNCIL_CREATORS,

@@ -36,7 +36,6 @@ import { DossierTaskList, type DossierTask } from "@/features/evaluation/compone
 import { StepTimeline } from "@/components/common/StepTimeline";
 import { cn, getErrorMessage } from "@/lib/utils";
 import { UNIT_PROPOSAL_MESSAGES as MSG } from "@/constants/messages-unit-proposal";
-import JSZip from "jszip";
 import { saveAs } from "file-saver";
 import { evaluationApi } from "@/features/evaluation/api";
 import { meetingApi } from "@/features/evaluation/meeting/api";
@@ -555,6 +554,7 @@ export default function UnitEvaluationProposalMasterPage() {
   const handleDownloadAllZipPackage = async () => {
     try {
       toast.info(MSG.zipStarting);
+      const { default: JSZip } = await import("jszip");
       const zip = new JSZip();
       const deptName = currentDept?.departmentName || "DonVi";
       const year = selectedPeriod?.academicYear ?? "";
@@ -1162,7 +1162,7 @@ export default function UnitEvaluationProposalMasterPage() {
 
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-16">
+    <div className="mx-auto max-w-7xl space-y-6 pb-16 2xl:max-w-[1760px]">
       {loadingData && <PageLoading text="Đang tải dữ liệu đơn vị..." />}
       <PageHeader
         title="Đánh giá & bình xét cấp đơn vị"
@@ -1205,41 +1205,6 @@ export default function UnitEvaluationProposalMasterPage() {
         }
       />
 
-      {selectedPeriod?.unitDeadline && (
-        <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-700">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>
-            Hạn nộp hồ sơ cấp Trường:{" "}
-            <strong>{new Date(selectedPeriod.unitDeadline).toLocaleDateString("vi-VN")} 16:00</strong>
-          </span>
-        </div>
-      )}
-
-      {/* Công cụ dữ liệu thử nghiệm (thu gọn mặc định) — chỉ khi backend bật công cụ thử nghiệm */}
-      {devTools && <details className="group rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-xs shadow-2xs">
-        <summary className="flex cursor-pointer list-none select-none items-center justify-between font-medium text-slate-700">
-          <span className="flex items-center gap-2">
-            <FlaskConical className="h-4 w-4 text-slate-500" />
-            Dữ liệu thử nghiệm (Dev)
-          </span>
-          <ChevronDown className="h-4 w-4 text-slate-500 transition-transform group-open:rotate-180" />
-        </summary>
-        <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-2.5">
-          <Button type="button" size="sm" variant="outline" onClick={handleDevSeedStaff} className="h-8 bg-white text-xs">
-            <Users className="h-4 w-4" />
-            Tạo hồ sơ viên chức
-          </Button>
-          <Button type="button" size="sm" variant="outline" onClick={handleDevSeedPartyReviews} className="h-8 bg-white text-xs">
-            <MessageSquareText className="h-4 w-4" />
-            Điền nhận xét Chi bộ
-          </Button>
-          <Button type="button" size="sm" variant="outline" onClick={handleDevSeedUnitVotes} className="h-8 bg-white text-xs">
-            <CheckCircle2 className="h-4 w-4" />
-            Điền kết quả bỏ phiếu
-          </Button>
-        </div>
-      </details>}
-
       {/* Quy trình 3 bước */}
       <Tabs
         value={activeTab}
@@ -1249,17 +1214,18 @@ export default function UnitEvaluationProposalMasterPage() {
           else handleTabChange(val);
         }}
       >
-        <Card id="unit-steps" className="scroll-mt-24 border-slate-200 px-2 py-3 shadow-xs">
-          <ProgressSteps
-            steps={unitSteps}
-            current={unitCurrent}
-            selected={stepList.findIndex((st) => st.id === activeTab)}
-            onSelect={(i) => handleStepClick(stepList[i])}
-            canSelect={(i) => i < stepList.length && (stepList[i].isUnlocked || isDossierFinal)}
-          />
-        </Card>
-        <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <aside className="space-y-4 xl:sticky xl:top-20 xl:order-last xl:mt-4">
+        {/* Màn hình rộng: cột phải (hạn nộp, việc cần làm) nằm ngay cạnh thanh bước từ đầu trang */}
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_380px]">
+        <aside className="space-y-4 xl:sticky xl:top-20 xl:order-last">
+          {selectedPeriod?.unitDeadline && (
+            <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-700">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>
+                Hạn nộp hồ sơ cấp Trường:{" "}
+                <strong>{new Date(selectedPeriod.unitDeadline).toLocaleDateString("vi-VN")} 16:00</strong>
+              </span>
+            </div>
+          )}
           <DossierTaskList tasks={unitTasks} onSelect={openUnitTask} />
           <StepTimeline
             steps={unitSteps}
@@ -1271,6 +1237,15 @@ export default function UnitEvaluationProposalMasterPage() {
           />
         </aside>
         <div className="min-w-0">
+        <Card id="unit-steps" className="scroll-mt-24 border-slate-200 px-2 py-3 shadow-xs">
+          <ProgressSteps
+            steps={unitSteps}
+            current={unitCurrent}
+            selected={stepList.findIndex((st) => st.id === activeTab)}
+            onSelect={(i) => handleStepClick(stepList[i])}
+            canSelect={(i) => i < stepList.length && (stepList[i].isUnlocked || isDossierFinal)}
+          />
+        </Card>
 
         {/* ══════════════════════════════════════════════════════════════════
             BƯỚC 1: CUỘC HỌP ĐƠN VỊ & BÌNH XÉT CÁ NHÂN VIÊN CHỨC
@@ -1355,7 +1330,7 @@ export default function UnitEvaluationProposalMasterPage() {
               <Card id="don-vi-mau07" className="scroll-mt-24 border-slate-200 shadow-xs">
                 <CardHeader className="border-b border-slate-200 pb-3">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <CardTitle className="text-base font-semibold text-slate-900">Phiếu tự đánh giá, xếp loại chất lượng đơn vị (Mẫu 07)</CardTitle>
+                    <CardTitle className="text-base font-semibold">Phiếu tự đánh giá, xếp loại chất lượng đơn vị (Mẫu 07)</CardTitle>
                     <Button size="sm" variant="outline" onClick={handleExportMau07} className="self-start sm:self-auto">
                       <Download className="h-4 w-4" />
                       Xuất Mẫu 07
@@ -1425,7 +1400,7 @@ export default function UnitEvaluationProposalMasterPage() {
           {/* Xếp loại chất lượng đơn vị & tỷ lệ biểu quyết */}
           <Card id="don-vi-xep-loai" className="scroll-mt-24 border-slate-200 shadow-xs">
             <CardHeader className="border-b border-slate-200 pb-3">
-              <CardTitle className="text-base font-semibold text-slate-900">Xếp loại chất lượng đơn vị</CardTitle>
+              <CardTitle className="text-base font-semibold">Xếp loại chất lượng đơn vị</CardTitle>
             </CardHeader>
             <CardContent className="space-y-5 pt-5 text-xs">
               <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-slate-700">
@@ -1508,7 +1483,7 @@ export default function UnitEvaluationProposalMasterPage() {
           {/* Danh hiệu thi đua tập thể */}
           <Card id="don-vi-danh-hieu" className="scroll-mt-24 border-slate-200 shadow-xs">
             <CardHeader className="flex flex-col gap-3 border-b border-slate-200 pb-3 md:flex-row md:items-center md:justify-between">
-              <CardTitle className="text-base font-semibold text-slate-900">Danh hiệu thi đua tập thể</CardTitle>
+              <CardTitle className="text-base font-semibold">Danh hiệu thi đua tập thể</CardTitle>
               {unitTitleProposed !== "NONE" && (
                 <Button size="sm" variant="outline" onClick={handleExportCollectiveReportWithData}>
                   <Download className="h-4 w-4" />
@@ -1564,7 +1539,7 @@ export default function UnitEvaluationProposalMasterPage() {
                       className="mt-1"
                     />
                     <div>
-                      <div className="text-sm font-semibold text-slate-900">{opt.title}</div>
+                      <div className="text-sm font-semibold text-primary">{opt.title}</div>
                       <div className="mt-0.5 text-xs text-slate-500">{opt.rule}</div>
                     </div>
                   </label>
@@ -1577,7 +1552,7 @@ export default function UnitEvaluationProposalMasterPage() {
           {unitTitleProposed !== "NONE" && (
             <Card className="border-slate-200 bg-white shadow-xs">
               <CardHeader className="flex flex-col gap-3 border-b border-slate-200 pb-3 sm:flex-row sm:items-center sm:justify-between">
-                <CardTitle className="text-base font-semibold text-slate-900">
+                <CardTitle className="text-base font-semibold">
                   Báo cáo thành tích tập thể ({unitTitleProposed === "TITLE_LDXS_TT" ? "Mẫu 05 - LĐXS" : "Mẫu 04 - LĐTT"})
                 </CardTitle>
                 <div className="flex items-center gap-2">
@@ -1601,7 +1576,7 @@ export default function UnitEvaluationProposalMasterPage() {
                 <CardContent className="space-y-6 pt-4">
                   {/* I. Sơ lược đặc điểm, tình hình (mục chính thức của Mẫu 04/05) */}
                   <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
-                    <h4 className="text-sm font-semibold text-slate-900">
+                    <h4 className="text-sm font-semibold text-primary">
                       I. Sơ lược đặc điểm, tình hình & chức năng nhiệm vụ
                     </h4>
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -1666,7 +1641,7 @@ export default function UnitEvaluationProposalMasterPage() {
 
                   {/* II. Thành tích đạt được */}
                   <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
-                    <h4 className="text-sm font-semibold text-slate-900">II. Thành tích đạt được</h4>
+                    <h4 className="text-sm font-semibold text-primary">II. Thành tích đạt được</h4>
                     <div className="space-y-3">
                       <div>
                         <Label className="text-xs font-medium">1. Kết quả thực hiện nhiệm vụ chính trị, chuyên môn, NCKH</Label>
@@ -1711,7 +1686,7 @@ export default function UnitEvaluationProposalMasterPage() {
 
                   {/* III. Lấy từ lịch sử tập thể đã được TC-HC xác thực */}
                   <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
-                    <h4 className="text-sm font-semibold text-slate-900">III. Danh hiệu thi đua & hình thức khen thưởng đã nhận</h4>
+                    <h4 className="text-sm font-semibold text-primary">III. Danh hiệu thi đua & hình thức khen thưởng đã nhận</h4>
                     <p className="mt-1">
                       Tự động điền từ lịch sử thi đua của đơn vị đã được TC-HC xác thực (trang{" "}
                       <a href="/unit/history-review" className="text-[#21409A] underline">Lịch sử đơn vị</a>).
@@ -1725,7 +1700,7 @@ export default function UnitEvaluationProposalMasterPage() {
           {/* Chữ ký Trưởng đơn vị — lấy từ Profile khi bấm "Ký duyệt & nộp" (PHASE-14) */}
           <Card className="border-slate-200 bg-white shadow-xs">
             <CardHeader className="border-b border-slate-200 pb-3">
-              <CardTitle className="text-base font-semibold text-slate-900">Chữ ký Trưởng đơn vị</CardTitle>
+              <CardTitle className="text-base font-semibold">Chữ ký Trưởng đơn vị</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-4 pb-4 pt-4 md:flex-row md:items-center">
               <div className="flex min-h-[90px] min-w-[220px] items-center justify-center rounded-lg border border-slate-200 bg-slate-50 p-2">
@@ -1796,7 +1771,7 @@ export default function UnitEvaluationProposalMasterPage() {
           {/* Tổng hợp đề nghị khen thưởng */}
           <Card className="border-slate-200 bg-white shadow-xs">
             <CardHeader className="border-b border-slate-200 pb-3">
-              <CardTitle className="text-base font-semibold text-slate-900">Tổng hợp đề nghị khen thưởng</CardTitle>
+              <CardTitle className="text-base font-semibold">Tổng hợp đề nghị khen thưởng</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4 pt-4">
               <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -1874,7 +1849,7 @@ export default function UnitEvaluationProposalMasterPage() {
           {/* Tờ trình & gói hồ sơ thi đua số hóa */}
           <Card id="don-vi-to-trinh" className="scroll-mt-24 border-slate-200 shadow-xs">
             <CardHeader className="border-b border-slate-200 pb-3">
-              <CardTitle className="text-base font-semibold text-slate-900">Tờ trình & hồ sơ nộp cấp Trường</CardTitle>
+              <CardTitle className="text-base font-semibold">Tờ trình & hồ sơ nộp cấp Trường</CardTitle>
             </CardHeader>
             <CardContent className="space-y-6 pt-5">
               <div className="grid grid-cols-1 gap-4 border-b border-slate-200 pb-4 md:grid-cols-2">
@@ -1907,7 +1882,7 @@ export default function UnitEvaluationProposalMasterPage() {
               {/* Thông tin cuộc họp in vào Biên bản (Mẫu 2) */}
               <div className="space-y-3 border-b border-slate-200 pb-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h4 className="text-sm font-semibold text-slate-900">Thông tin cuộc họp (Biên bản Mẫu 2)</h4>
+                  <h4 className="text-sm font-semibold text-primary">Thông tin cuộc họp (Biên bản Mẫu 2)</h4>
                   <span className="text-xs text-slate-500">
                     Dự họp (vòng 1): <strong>{attendeeCount || "—"}</strong> / {totalStaffCount || "—"} người
                   </span>
@@ -2040,7 +2015,7 @@ export default function UnitEvaluationProposalMasterPage() {
               <div className="space-y-4">
                 <div className="space-y-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
                   <div className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-3 sm:flex-row sm:items-center">
-                    <h4 className="text-sm font-semibold text-slate-900">Gói hồ sơ số hóa (Mục III.2 CV 882)</h4>
+                    <h4 className="text-sm font-semibold text-primary">Gói hồ sơ số hóa (Mục III.2 CV 882)</h4>
                     <Button
                       type="button"
                       onClick={handleDownloadAllZipPackage}
@@ -2081,7 +2056,7 @@ export default function UnitEvaluationProposalMasterPage() {
 
                 {/* File nộp cấp Trường: hệ thống điền kèm chữ ký khi "Ký duyệt & nộp" (PHASE-14, thay bản scan) */}
                 <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-4">
-                  <h4 className="text-sm font-semibold text-slate-900">File nộp cấp Trường</h4>
+                  <h4 className="text-sm font-semibold text-primary">File nộp cấp Trường</h4>
                   <p className="text-xs text-slate-600">Hệ thống tự điền và đính kèm khi bấm <strong>Ký duyệt & nộp</strong> — không cần in, ký tay hay scan.</p>
                   <ul className="divide-y divide-slate-100 text-sm">
                     {([
@@ -2146,6 +2121,30 @@ export default function UnitEvaluationProposalMasterPage() {
             </div>
           </div>
         </TabsContent>
+        {/* Công cụ dữ liệu thử nghiệm (thu gọn mặc định) — chỉ khi backend bật công cụ thử nghiệm */}
+        {devTools && <details className="group rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-xs shadow-2xs">
+          <summary className="flex cursor-pointer list-none select-none items-center justify-between font-medium text-slate-700">
+            <span className="flex items-center gap-2">
+              <FlaskConical className="h-4 w-4 text-slate-500" />
+              Dữ liệu thử nghiệm (Dev)
+            </span>
+            <ChevronDown className="h-4 w-4 text-slate-500 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-2.5">
+            <Button type="button" size="sm" variant="outline" onClick={handleDevSeedStaff} className="h-8 bg-white text-xs">
+              <Users className="h-4 w-4" />
+              Tạo hồ sơ viên chức
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={handleDevSeedPartyReviews} className="h-8 bg-white text-xs">
+              <MessageSquareText className="h-4 w-4" />
+              Điền nhận xét Chi bộ
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={handleDevSeedUnitVotes} className="h-8 bg-white text-xs">
+              <CheckCircle2 className="h-4 w-4" />
+              Điền kết quả bỏ phiếu
+            </Button>
+          </div>
+        </details>}
         </div>
         </div>
       </Tabs>

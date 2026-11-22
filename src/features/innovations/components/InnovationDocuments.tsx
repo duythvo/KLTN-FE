@@ -48,7 +48,7 @@ export function InnovationDocuments({ innovationId, editable }: { innovationId: 
   return (
     <section className="space-y-3" data-innovation-documents>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-primary">
           <FileText className="size-4 text-[#21409A]" />Hồ sơ sáng kiến ({docs.data?.length ?? 0} tệp)
         </h3>
         {editable && (

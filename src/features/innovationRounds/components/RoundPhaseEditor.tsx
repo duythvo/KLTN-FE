@@ -103,7 +103,7 @@ export function RoundPhaseEditor({ phases, selectedIndex, startDate, endDate, er
         </section>
 
         {phase && <section aria-labelledby="phase-detail-heading" className="min-w-0 space-y-6 rounded-lg border border-slate-200 bg-white p-5 sm:p-6">
-          <h3 id="phase-detail-heading" className="text-xl font-semibold text-slate-900">Giai đoạn #{selectedIndex + 1}</h3>
+          <h3 id="phase-detail-heading" className="text-xl font-semibold text-primary">Giai đoạn #{selectedIndex + 1}</h3>
           <div className="grid gap-5 sm:grid-cols-3">
             <div className="space-y-2 sm:col-span-2">
               <Label htmlFor="phase-name" className="text-sm">Tên giai đoạn <span className="text-red-600">*</span></Label>

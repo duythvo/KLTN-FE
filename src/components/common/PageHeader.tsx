@@ -55,7 +55,7 @@ export function PageHeader({
                     <ChevronRight className="h-3 w-3 text-slate-400 shrink-0" />
                   )}
                   {isLast ? (
-                    <span aria-current="page" className="break-words font-medium text-[#21409A]">
+                    <span aria-current="page" className="break-words font-medium text-slate-900">
                       {crumb.label}
                     </span>
                   ) : crumb.href ? (

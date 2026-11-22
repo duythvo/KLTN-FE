@@ -36,7 +36,7 @@ export function StepTimeline({ steps, current, error, events, title = "Lá»‹ch sá
 
   return (
     <section className={cn("rounded-xl border border-slate-200 bg-white p-5", className)}>
-      <h3 className="mb-4 flex items-center gap-2 text-base font-semibold text-slate-900">
+      <h3 className="mb-4 flex items-center gap-2 text-base font-semibold text-primary">
         <History className="h-5 w-5 text-[#21409A]" aria-hidden />
         {title}
       </h3>
@@ -48,12 +48,12 @@ export function StepTimeline({ steps, current, error, events, title = "Lá»‹ch sá
           return (
             <li key={s.key} className="relative pb-5 pl-10 last:pb-0">
               {i < steps.length - 1 && (
-                <span aria-hidden className={cn("absolute left-[13px] top-7 bottom-0 w-0.5", done ? "bg-[#21409A]" : "bg-slate-200")} />
+                <span aria-hidden className={cn("absolute left-[13px] top-7 bottom-0 w-0.5", done ? "bg-emerald-500" : "bg-slate-200")} />
               )}
               <span
                 className={cn(
                   "absolute left-0 top-0 flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold",
-                  done && "bg-[#21409A] text-white",
+                  done && "bg-emerald-600 text-white",
                   now && !error && "bg-white text-[#21409A] ring-2 ring-[#21409A]",
                   now && error && "bg-white text-rose-600 ring-2 ring-rose-500",
                   !done && !now && "bg-white text-slate-400 ring-1 ring-slate-300",

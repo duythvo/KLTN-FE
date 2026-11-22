@@ -297,7 +297,7 @@ export function CouncilList({
                 <SelectItem value="ALL">Tất cả đợt sáng kiến</SelectItem>
                 {rounds.map((round) => (
                   <SelectItem key={round.id} value={round.id}>
-                    {round.name}{round.acedamicYear ? ` (${round.acedamicYear})` : ""}
+                    {round.name}{round.academicYear ? ` (${round.academicYear})` : ""}
                   </SelectItem>
                 ))}
               </SelectContent>

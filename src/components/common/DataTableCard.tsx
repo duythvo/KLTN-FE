@@ -46,7 +46,7 @@ export function DataTableCard({
     <Card className={cn("border-slate-200 shadow-xs bg-white rounded-xl", className)}>
       {hasHeader && (
         <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between space-y-0 pb-4 border-b border-slate-100">
-          <CardTitle className="flex items-center gap-2 text-base font-semibold text-slate-900">
+          <CardTitle className="flex items-center gap-2 text-base font-semibold">
             {IconComponent && <IconComponent className="h-5 w-5 text-[#21409A] shrink-0" />}
             <span>{title}</span>
             {count !== undefined && (

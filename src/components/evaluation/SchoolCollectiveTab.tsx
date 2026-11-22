@@ -84,7 +84,7 @@ export function SchoolCollectiveTab({ dossierId, periodId, departmentId, onSaved
     <div className="space-y-4">
       {data.unitTitleProposed !== "NONE" && (
         <section className="space-y-2 rounded-lg border border-slate-200 p-3">
-          <h4 className="text-sm font-semibold text-slate-800">Báo cáo thành tích tập thể ({data.unitTitleProposed === "TITLE_LDXS_TT" ? "Mẫu 5" : "Mẫu 4"})</h4>
+          <h4 className="text-sm font-semibold text-primary">Báo cáo thành tích tập thể ({data.unitTitleProposed === "TITLE_LDXS_TT" ? "Mẫu 5" : "Mẫu 4"})</h4>
           {REPORT.map(([k, l]) => (
             <div key={k}><div className="text-xs text-slate-500">{l}</div><p className="whitespace-pre-line text-sm text-slate-800">{report[k] || "—"}</p></div>
           ))}
@@ -92,7 +92,7 @@ export function SchoolCollectiveTab({ dossierId, periodId, departmentId, onSaved
       )}
 
       <section className="space-y-2">
-        <h4 className="text-sm font-semibold text-slate-800">Mẫu 07 — Phiếu đánh giá, xếp loại chất lượng đơn vị</h4>
+        <h4 className="text-sm font-semibold text-primary">Mẫu 07 — Phiếu đánh giá, xếp loại chất lượng đơn vị</h4>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] border-collapse text-sm">
             <thead className="bg-slate-50 text-xs text-slate-600">

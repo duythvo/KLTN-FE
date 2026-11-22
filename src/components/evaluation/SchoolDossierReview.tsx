@@ -172,7 +172,7 @@ export function SchoolDossierReview({ periodId, departmentId, dossierId, departm
           <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Giải trình vượt suất: {dossier.exceptionExplanationText || "—"}</p>
         )}
         <div className="space-y-1.5">
-          <h4 className="text-sm font-semibold text-slate-800">File khoa đã nộp</h4>
+          <h4 className="text-sm font-semibold text-primary">File khoa đã nộp</h4>
           {files.map(([label, key]) => (
             <div key={label} className="flex items-center justify-between gap-2 rounded border border-slate-200 px-3 py-2 text-sm">
               <span className="flex items-center gap-2"><FileText className="h-4 w-4 text-slate-400" />{label}</span>
@@ -313,7 +313,7 @@ function ConcludeTab({ dossierId, editable, status, onDone }: { dossierId: strin
     <div className="space-y-3">
       <section className="rounded-lg border border-slate-200 p-3">
         <div className="mb-2 flex items-center justify-between">
-          <h4 className="text-sm font-semibold text-slate-800">Điều kiện Thông qua</h4>
+          <h4 className="text-sm font-semibold text-primary">Điều kiện Thông qua</h4>
           <Button type="button" size="sm" variant="outline" className="h-7" onClick={load}>Kiểm tra lại</Button>
         </div>
         {missing === null ? <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Đang kiểm tra…</p>

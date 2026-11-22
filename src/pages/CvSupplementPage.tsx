@@ -16,7 +16,6 @@ SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { evaluationApi } from "@/features/evaluation/api";
-import { exportDocxWithData } from "@/lib/docxExportHelper";
 import type { CvFormType,PeriodResponseDto,PersonalCvDto } from "@/services/evaluation.types";
 import {
 ClipboardCheck,
@@ -221,6 +220,7 @@ export const CvSupplementPage: React.FC = () => {
       };
 
       const outName = `${cvType === "NGUOI_LAO_DONG" ? "Mau10_BoSungLyLich_NLD" : "Mau09_BoSungLyLich_VC"}_${personalId || "canbo"}.docx`;
+      const { exportDocxWithData } = await import("@/lib/docxExportHelper");
       await exportDocxWithData(templateUrl, dataToMerge, outName);
       toast.success(COMMON_UI_MESSAGES.wordExported);
     } catch (err: unknown) {
@@ -232,7 +232,7 @@ export const CvSupplementPage: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-16">
+    <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
       {/* Top Header */}
       <PageHeader title={"Bổ sung lý lịch"} breadcrumbs={[{ label: "Bổ sung lý lịch" }]} actions={<><div className="flex items-center gap-3">
           <div className="w-52">
@@ -258,7 +258,7 @@ export const CvSupplementPage: React.FC = () => {
             <FileText className="h-5 w-5" />
           </div>
           <div>
-            <h3 className="font-semibold text-slate-800 text-sm">
+            <h3 className="font-semibold text-primary text-sm">
               Biểu mẫu áp dụng: {cvType === "NGUOI_LAO_DONG" ? "Mẫu số 10 (Người lao động)" : "Mẫu số 09 (Viên chức)"}
             </h3>
           </div>
@@ -307,7 +307,7 @@ export const CvSupplementPage: React.FC = () => {
           <Card className="border border-slate-200">
             <CardHeader className="bg-slate-50/70 border-b pb-3">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <CardTitle className="text-base text-slate-800 font-bold">
+                <CardTitle className="text-base font-bold">
                   Đối tượng áp dụng & Chế độ kê khai
                 </CardTitle>
                 <div className="w-64">
@@ -358,7 +358,7 @@ export const CvSupplementPage: React.FC = () => {
           {/* Section: Thông tin chức danh & Lương */}
           <Card className="border border-slate-200">
             <CardHeader className="bg-slate-50/70 border-b pb-3">
-              <CardTitle className="text-base text-slate-800 font-bold">
+              <CardTitle className="text-base font-bold">
                 Chức danh công tác & Bậc lương hiện tại
               </CardTitle>
               
@@ -418,7 +418,7 @@ export const CvSupplementPage: React.FC = () => {
           {/* Section: Các mục phát sinh mới */}
           <Card className="border border-slate-200">
             <CardHeader className="bg-slate-50/70 border-b pb-3">
-              <CardTitle className="text-base text-slate-800 font-bold uppercase">
+              <CardTitle className="text-base font-bold uppercase">
                 Các nội dung phát sinh bổ sung trong năm học {selectedAcademicYear}
               </CardTitle>
             </CardHeader>

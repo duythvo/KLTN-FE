@@ -1,6 +1,5 @@
 import { saveAs } from "file-saver";
 import { apiClient } from "@/lib/axios";
-import { generateDocxBlobWithData } from "@/lib/docxExportHelper";
 
 /** Mẫu biểu Word cấu hình được (backend: /api/ees/v1/form-templates). */
 export type FormTemplateCode = "MAU_01" | "MAU_02" | "MAU_03" | "MAU_06_CSTDCS"
@@ -98,7 +97,14 @@ async function boundV3(code: FormTemplateCode): Promise<boolean> {
  */
 export async function fillForm(code: FormTemplateCode, data: Record<string, unknown>, fallback?: string): Promise<Blob> {
   if (await boundV3(code)) return formTemplateApi.renderV3(code, data);
-  return generateDocxBlobWithData(await formTemplateUrl(code, fallback ?? DEFAULT_TEMPLATE_URL[code]), data);
+  // docxtemplater/pizzip load on demand; the blob URL is released once the docx is built.
+  const { generateDocxBlobWithData } = await import("@/lib/docxExportHelper");
+  const url = await formTemplateUrl(code, fallback ?? DEFAULT_TEMPLATE_URL[code]);
+  try {
+    return await generateDocxBlobWithData(url, data);
+  } finally {
+    if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+  }
 }
 
 export async function exportForm(code: FormTemplateCode, data: Record<string, unknown>, fileName: string, fallback?: string) {

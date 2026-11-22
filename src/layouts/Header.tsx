@@ -1,4 +1,4 @@
-import iuhLogoWhite from "@/assets/2. Logo rút gọn/Logo rút gọn_bản vàng - trắng.png";
+import iuhLogoWhite from "@/assets/2. Logo rút gọn/Logo rút gọn_bản vàng - trắng.webp";
 import { Button } from "@/components/ui/button";
 import {
 DropdownMenu,

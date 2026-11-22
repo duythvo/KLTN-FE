@@ -1,5 +1,4 @@
 import { apiClient } from "@/lib/axios";
-import * as XLSX from "xlsx";
 
 /**
  * Lịch sử thi đua của cán bộ (lưu trên server, điền sẵn 3 bảng lịch sử của Báo cáo thành tích CSTĐCS — mẫu số 6).
@@ -123,7 +122,8 @@ const KIND_LABEL: Record<HistoryKind, string> = { RATING: "Xếp loại", TITLE:
 const HEADER = ["Loại (Xếp loại / Danh hiệu / Khen thưởng)", "Năm học (vd 2024-2025)", "Nội dung", "Số quyết định",
   "Ngày quyết định (dd/mm/yyyy)", "Cơ quan ban hành"];
 
-export function downloadHistoryTemplate(current: HistoryItem[]) {
+export async function downloadHistoryTemplate(current: HistoryItem[]) {
+  const XLSX = await import("xlsx");
   const rows = current.length
     ? current.map(i => [KIND_LABEL[i.kind], i.academicYear, i.content, i.decisionNumber ?? "", formatDecisionDate(i.decisionDate), i.issuingAuthority ?? ""])
     : [["Xếp loại", "2023-2024", "Hoàn thành tốt nhiệm vụ", "123/QĐ-ĐHCN", "12/08/2024", "Trường Đại học Công nghiệp TP.HCM"],
@@ -148,6 +148,7 @@ function parseDate(value: unknown, line: number): string | null {
 
 /** Đọc lại tệp mẫu; báo lỗi kèm số dòng khi loại hoặc ngày không hợp lệ. */
 export async function readHistoryFile(file: File): Promise<HistoryItem[]> {
+  const XLSX = await import("xlsx");
   const book = XLSX.read(await file.arrayBuffer());
   const rows = XLSX.utils.sheet_to_json<unknown[]>(book.Sheets[book.SheetNames[0]], { header: 1, blankrows: false, raw: false });
   const byLabel = Object.fromEntries(Object.entries(KIND_LABEL).map(([k, v]) => [v.toLowerCase(), k as HistoryKind]));

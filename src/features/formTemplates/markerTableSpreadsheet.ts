@@ -1,12 +1,18 @@
-import * as XLSX from "xlsx";
 import type { FieldSchema } from "@/services/formTemplate.types";
 import { slug } from "@/lib/variableNames";
 import { isRecord } from "./markerFormValidation";
 
-export function tableWorkbook(field: FieldSchema, rows: unknown[]) {
+// xlsx (~480 KB) loads only when the user exports/imports, not with every form.
+export async function exportTableFile(field: FieldSchema, rows: unknown[]) {
+  const XLSX = await import("xlsx");
   const columns = field.columns ?? [];
   const values = [columns.map(c => c.name), ...rows.filter(isRecord).map(row => columns.map(c => typeof row[c.name] === "object" || ["signature", "image"].includes(c.type) ? "" : row[c.name] ?? ""))];
-  const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(values), "Du lieu"); return book;
+  const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(values), "Du lieu"); XLSX.writeFile(book, `${field.name}.xlsx`);
+}
+export async function readTableFile(field: FieldSchema, file: File) {
+  const XLSX = await import("xlsx");
+  const book = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true });
+  return spreadsheetRows(field, XLSX.utils.sheet_to_json<unknown[]>(book.Sheets[book.SheetNames[0]], { header: 1, defval: "" }));
 }
 export function spreadsheetRows(field: FieldSchema, values: unknown[][]): Record<string, unknown>[] {
   const headers = (values[0] ?? []).map(v => slug(String(v)));

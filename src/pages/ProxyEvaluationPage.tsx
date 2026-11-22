@@ -295,7 +295,7 @@ export default function ProxyEvaluationPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-16">
+    <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
       {/* Header */}
       <PageHeader title={"Nhập hộ đánh giá cá nhân"} breadcrumbs={[{ label: "Nhập hộ đánh giá cá nhân" }]} actions={<><div className="flex items-center gap-3">
           <Label className="whitespace-nowrap font-medium text-sm">Đợt đánh giá:</Label>

@@ -155,6 +155,28 @@ export const canScore = (user: UserResponse | null | undefined) =>
     "ADMIN"
   ) || isAdmin(user);
 
+// ─── Phân hệ Đánh giá & Thi đua (mirror @PreAuthorize của /api/ees/v1/**) ─────
+
+/** Lãnh đạo đơn vị — duyệt hồ sơ 01/02, ký nộp hồ sơ đơn vị */
+export const isUnitLeader = (user: UserResponse | null | undefined) =>
+  hasRole(user, ROLES.TRUONG_KHOA, "TRUONG_DON_VI") || isAdmin(user);
+
+/** Nghiệp vụ đơn vị — lãnh đạo + thư ký / QTV Khoa (nhập hộ, họp bình xét, nạp điểm tháng) */
+export const isUnitOperator = (user: UserResponse | null | undefined) =>
+  hasRole(user, ROLES.TRUONG_KHOA, "TRUONG_DON_VI", ROLES.QUAN_TRI_VIEN_KHOA, ROLES.THU_KY) || isAdmin(user);
+
+/** Bí thư / Chi ủy viên — nhận xét Đảng viên */
+export const isPartyCellMember = (user: UserResponse | null | undefined) =>
+  hasRole(user, "BI_THU_CHI_BO", "CHI_UY_VIEN") || isAdmin(user);
+
+/** Hội đồng Thi đua - Khen thưởng cấp Trường (TC-HC là thường trực hội đồng) */
+export const isEmulationCouncilMember = (user: UserResponse | null | undefined) =>
+  hasRole(user, ROLES.CHU_TICH_HD_TRUONG, ROLES.TV_HOI_DONG_TRUONG, "ADMIN_TCHC") || isAdmin(user);
+
+/** Phòng TC-HC — quản lý đợt, mẫu biểu, ban hành điểm tháng, xác thực lịch sử */
+export const isTchcAdmin = (user: UserResponse | null | undefined) =>
+  hasRole(user, "ADMIN_TCHC") || isAdmin(user);
+
 /** Can manage users */
 export const canManageUsers = (user: UserResponse | null | undefined) =>
   hasRole(user, ROLES.QUAN_TRI_VIEN_HE_THONG, "ADMIN") || isAdmin(user);

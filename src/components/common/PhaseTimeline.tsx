@@ -33,7 +33,7 @@ export function PhaseTimeline({ items, progress, title = "Giai đoạn", loading
     <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
       <div className="mb-4 space-y-2.5">
         <div className="flex items-center justify-between gap-4">
-          <h3 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+          <h3 className="flex items-center gap-2 text-base font-semibold text-primary">
             <Layers className="h-4 w-4 text-[#21409A]" aria-hidden />
             {title}
           </h3>
@@ -69,7 +69,7 @@ export function PhaseTimeline({ items, progress, title = "Giai đoạn", loading
                   </span>
                   <div className="min-w-0 space-y-0.5 text-left">
                     {item.eyebrow && <p className={cn("text-sm font-medium", active ? "text-[#21409A]" : "text-slate-500")}>{item.eyebrow}</p>}
-                    <h4 className="text-sm font-semibold leading-snug text-slate-900">{item.title}</h4>
+                    <h4 className="text-sm font-semibold leading-snug text-primary">{item.title}</h4>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pl-11 sm:flex-nowrap sm:justify-end sm:pl-0">

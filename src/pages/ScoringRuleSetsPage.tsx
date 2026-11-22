@@ -21,7 +21,7 @@ export default function ScoringRuleSetsPage() {
   const query=useQuery({queryKey:["scoring-rule-sets",archived],queryFn:async()=>(await scoringRuleApi.list(archived)).data.result});
   const mutation=useMutation({mutationFn:(action:()=>Promise<unknown>)=>action(),onSuccess:()=>{cache.invalidateQueries({queryKey:["scoring-rule-sets"]});toast.success(COMMON_UI_MESSAGES.ruleSetSaved);setEditing(null);},onError:e=>toast.error(getErrorMessage(e, COMMON_UI_MESSAGES.ruleSetSaveFailed))});
   const change=(patch:Partial<InnovationDecisionRequest>)=>setEditing(previous=>previous?{...previous,value:{...previous.value,...patch}}:null);
-  return <div className="mx-auto w-full max-w-7xl space-y-5 pb-10">
+  return <div className="mx-auto w-full max-w-7xl 2xl:max-w-[1760px] space-y-5 pb-10">
     <PageHeader title="Bộ quy tắc điểm" breadcrumbs={[{label:"Quản lý đợt sáng kiến",href:"/innovation-rounds"},{label:"Bộ quy tắc điểm"}]} actions={<Button onClick={()=>setEditing({value:{title:"",decisionNumber:"",passingScore:80,scoringCriteriaRequests:[]}})}>Thêm bộ mới</Button>} />
     <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={archived} onChange={e=>setArchived(e.target.checked)} />Hiển thị cả bộ ngừng sử dụng</label>
     {query.isLoading?<p role="status">Đang tải bộ quy tắc…</p>:query.isError?<div role="alert">Không thể tải dữ liệu. <Button variant="outline" onClick={()=>query.refetch()}>Thử lại</Button></div>:<div className="grid gap-4 xl:grid-cols-2">{query.data?.map(rule=><Card key={rule.id}><CardContent className="space-y-4 p-5">

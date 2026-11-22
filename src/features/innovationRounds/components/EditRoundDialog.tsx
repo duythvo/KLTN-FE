@@ -42,7 +42,7 @@ export function EditRoundDialog({ round, isOpen, onClose }: EditRoundDialogProps
   useEffect(() => {
     if (round) {
       setName(round.name || "");
-      setAcademicYear(round.acedamicYear || round.academicYear || "");
+      setAcademicYear(round.academicYear || "");
       setStartDate(
         round.startDate ? format(new Date(round.startDate), "yyyy-MM-dd") : ""
       );
@@ -68,7 +68,6 @@ export function EditRoundDialog({ round, isOpen, onClose }: EditRoundDialogProps
         body: {
           name: name.trim(),
           academicYear,
-          acedamicYear: academicYear,
           startDate: startDate || undefined,
           endDate: endDate || undefined,
           description: description || undefined,

@@ -305,7 +305,7 @@ function RoundCard({ kind, session, query, readOnly, periodId, departmentId, pap
     <Card className={`border shadow-xs ${open ? "border-amber-300 bg-amber-50/40" : closed(session) ? "border-emerald-200 bg-emerald-50/30" : "border-slate-200 bg-white"}`}>
       <CardContent className="space-y-3 p-4">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-slate-900">{ROUND_TITLES[kind]}</h3>
+          <h3 className="text-sm font-semibold text-primary">{ROUND_TITLES[kind]}</h3>
           {status}
         </div>
         {session && (

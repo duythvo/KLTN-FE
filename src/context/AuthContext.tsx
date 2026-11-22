@@ -4,6 +4,8 @@ import {
   useEffect,
   useState,
   useCallback,
+  useMemo,
+  useRef,
   type ReactNode,
 } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -33,6 +35,9 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
+  // BrowserRouter gives a new navigate on every route change; a ref keeps logout and the context value stable.
+  const navigateRef = useRef(navigate);
+  useEffect(() => { navigateRef.current = navigate; }, [navigate]);
   const location = useLocation();
   const [token, setToken] = useState<string | null>(getStoredToken);
   const [user, setUser] = useState<UserResponse | null>(null);
@@ -74,12 +79,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signingOut = false;
       setToken(null);
       setUser(null);
-      navigate("/login", { replace: true });
+      navigateRef.current("/login", { replace: true });
     };
     const listener = () => void handle();
     window.addEventListener("auth:unauthorized", listener);
     return () => window.removeEventListener("auth:unauthorized", listener);
-  }, [navigate]);
+  }, []);
 
   // back on the page the expired session was on: done
   useEffect(() => {
@@ -120,10 +125,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearReturnPath();
     setToken(null);
     setUser(null);
-    navigate("/login", { replace: true });
-  }, [navigate]);
+    navigateRef.current("/login", { replace: true });
+  }, []);
 
-  const value: AuthContextValue = {
+  const value = useMemo<AuthContextValue>(() => ({
     user,
     token,
     isAuthenticated: !!token && !!user,
@@ -131,7 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     login,
     logout,
     refreshUser,
-  };
+  }), [user, token, isLoadingUser, login, logout, refreshUser]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

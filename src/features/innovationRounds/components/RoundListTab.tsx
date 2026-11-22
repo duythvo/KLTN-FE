@@ -167,9 +167,9 @@ export function RoundListTab({
         header: "Năm học",
         className: "w-32 whitespace-nowrap",
         cell: (round) =>
-          round.acedamicYear || round.academicYear ? (
+          round.academicYear ? (
             <Badge variant="outline" className="font-medium bg-slate-50 text-slate-700">
-              {round.acedamicYear || round.academicYear}
+              {round.academicYear}
             </Badge>
           ) : (
             <span className="text-slate-400 text-xs">—</span>

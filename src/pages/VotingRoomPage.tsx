@@ -381,7 +381,7 @@ export default function VotingRoomPage() {
   const hasResults = sessionDetail?.status === "CLOSED" || sessionDetail?.status === "PUBLISHED";
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-16">
+    <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
       <PageHeader
         breadcrumbs={[{ label: "Hội đồng Thẩm định" }, { label: "Phòng bỏ phiếu" }]}
         title="Phòng bỏ phiếu kín điện tử"
@@ -525,7 +525,7 @@ export default function VotingRoomPage() {
       {sessionDetail && (
         <div className="flex flex-col justify-between gap-4 rounded-lg border border-slate-200 bg-white p-4 shadow-2xs md:flex-row md:items-center">
           <div className="space-y-0.5 text-xs text-slate-700">
-            <div className="text-sm font-semibold text-slate-900">Thời hạn bỏ phiếu</div>
+            <div className="text-sm font-semibold text-primary">Thời hạn bỏ phiếu</div>
             <p>
               Bắt đầu:{" "}
               <strong className="text-slate-900">
@@ -640,7 +640,7 @@ export default function VotingRoomPage() {
             <div className="space-y-3 bg-white p-5 rounded-lg border border-slate-200 shadow-xs">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-200 pb-3">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900">Tỷ lệ tín nhiệm ứng viên</h3>
+                  <h3 className="text-sm font-semibold text-primary">Tỷ lệ tín nhiệm ứng viên</h3>
                   <p className="text-xs text-slate-500">
                     Trần 15%: tối đa {cstdcsQuota15Percent} cá nhân • {eligibleVoters} thành viên Hội đồng
                   </p>
@@ -744,7 +744,7 @@ export default function VotingRoomPage() {
           {/* Official Results / Candidates Table */}
           <div className="rounded-lg border border-slate-200 bg-white shadow-xs overflow-hidden">
             <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-              <h2 className="text-base font-semibold text-slate-900">
+              <h2 className="text-base font-semibold text-primary">
                 {hasResults ? "Kết quả kiểm phiếu" : "Ứng viên CSTĐCS"}
               </h2>
 
