@@ -13,7 +13,7 @@ import "../../src/index.css";
 // Renders one workflow page (?page=proxy|unit|innovation|staff|workflow) with a mocked API to check the stepper / task / history layout.
 const page = new URLSearchParams(location.search).get("page") ?? "proxy";
 const soon = new Date(Date.now() + 5 * 864e5).toISOString();
-const period = { id: "p1", name: "Đợt 2025-2026", academicYear: "2025-2026", status: "OPEN", personalDeadline: soon, unitDeadline: soon };
+const period = { id: "p1", name: "Đánh giá, phân loại viên chức và xét thi đua năm học 2025-2026", academicYear: "2025-2026", status: "OPEN", personalDeadline: soon, unitDeadline: soon };
 const dept = { id: "d1", departmentName: "Khoa Công nghệ Thông tin", departmentCode: "CNTT" };
 const me = { id: "u1", personalId: "tk01", fullName: "Trần Thị Bình", departmentId: "d1", departmentName: dept.departmentName,
   roles: [{ name: "TRUONG_DON_VI" }, { name: "THU_KY_KHOA" }, { name: "GIANG_VIEN" }] };

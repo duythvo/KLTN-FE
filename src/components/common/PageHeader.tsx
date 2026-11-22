@@ -35,15 +35,16 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        "flex min-w-0 flex-col gap-4 border-b border-slate-200 pb-4 md:flex-row md:items-end md:justify-between",
+        // wrap instead of squeezing: the title keeps ~20rem, actions drop to the next line when they do not fit
+        "flex min-w-0 flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-slate-200 pb-4",
         className
       )}
     >
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-[1_1_20rem]">
         {breadcrumbs && breadcrumbs.length > 0 && (
           <nav
             aria-label="Breadcrumb"
-            className="mb-1.5 flex flex-wrap items-center gap-1.5 text-[13px] text-slate-500"
+            className="mb-1.5 flex flex-wrap items-center gap-1.5 text-sm text-slate-500"
           >
             {breadcrumbs.map((crumb, idx) => {
               const isLast = idx === breadcrumbs.length - 1;
@@ -80,7 +81,7 @@ export function PageHeader({
       </div>
 
       {actions && (
-        <div className="flex max-w-full flex-wrap items-center gap-2 md:justify-end [&>div]:max-w-full [&>div]:flex-wrap">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 [&>div]:max-w-full [&>div]:flex-wrap">
           {actions}
         </div>
       )}

@@ -30,6 +30,20 @@ try {
     if (out) await page.screenshot({ path: `${out}/wf-${name}.png` });
     await page.close();
   }
+  // Page header must wrap its actions instead of squeezing the title (long period name, several widths).
+  for (const width of [1440, 1024, 390]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    await page.goto(`${base}/tests/fixtures/workflow-pages.html?page=unit`);
+    const h1 = page.getByRole("heading", { level: 1 });
+    await h1.waitFor();
+    const box = await h1.boundingBox();
+    const lines = await h1.evaluate(el => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+    assert.ok(lines <= (width < 500 ? 2 : 1), `title not squeezed at ${width}px (${lines} lines, ${Math.round(box.width)}px wide)`);
+    const scroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.ok(scroll <= 1, `no horizontal scroll at ${width}px`);
+    if (out) await page.screenshot({ path: `${out}/header-${width}.png` });
+    await page.close();
+  }
   assert.deepEqual(errors, []);
   console.log("workflow pages browser check passed");
 } finally {
