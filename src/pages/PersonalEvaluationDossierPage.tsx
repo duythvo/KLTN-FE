@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import SignatureCaptureModal from "@/components/common/SignatureCaptureModal";
 import { StepTimeline } from "@/components/common/StepTimeline";
-import { dossierEvents, dossierSteps } from "@/features/evaluation/dossierSteps";
+import { dossierEvents, dossierSteps, type MyJourney } from "@/features/evaluation/dossierSteps";
 import { useEvaluationDevTools } from "@/features/evaluation/useEvaluationDevTools";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -117,6 +117,7 @@ export default function PersonalEvaluationDossierPage() {
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>("");
   const [dossier, setDossier] = useState<PersonalEvaluationResponseDto | null>(null);
+  const [journey, setJourney] = useState<MyJourney | null>(null);
   /** PHASE-15: quyết định đã ký của đợt — điền mục IV khi tải Mẫu 01/02. */
   const [decision, setDecision] = useState<import("@/features/evaluation/api").SchoolDecision | null>(null);
   // Lý do không có hồ sơ (đợt chưa mở / đã đóng, tài khoản không thuộc diện đánh giá...) — hiện thay cho form
@@ -188,7 +189,8 @@ export default function PersonalEvaluationDossierPage() {
     setLoading(true);
     try {
       // Hồ sơ đã kèm kết quả thẩm định (ldttResult, cstdcsResult, lưới 12 tháng) nên không gọi thêm API điều kiện.
-      const [dossierRes] = await Promise.allSettled([evaluationApi.getMyEvaluation(periodId)]);
+      const [dossierRes, journeyRes] = await Promise.allSettled([evaluationApi.getMyEvaluation(periodId), evaluationApi.getMyJourney(periodId)]);
+      setJourney(journeyRes.status === "fulfilled" ? journeyRes.value : null);
 
       if (dossierRes.status === "fulfilled") {
         const data = dossierRes.value;
@@ -940,6 +942,7 @@ export default function PersonalEvaluationDossierPage() {
           <DossierStatusCard
             status={dossier.status}
             history={dossier.history}
+            journey={journey}
             needsParty={!!dossier.isManager && !!dossier.isPartyMember}
             locked={isReadOnly}
             returnReason={dossier.returnReason}
@@ -965,9 +968,9 @@ export default function PersonalEvaluationDossierPage() {
           <aside className="space-y-4 lg:sticky lg:top-20 lg:order-last">
             <DossierTaskList tasks={dossierTasks} />
             <StepTimeline
-              {...dossierSteps(dossier.status, dossier.history, !!dossier.isManager && !!dossier.isPartyMember)}
+              {...dossierSteps(dossier.status, dossier.history, !!dossier.isManager && !!dossier.isPartyMember, journey)}
               error={dossier.status === "RETURNED"}
-              events={dossierEvents(dossier.history, dossier.createdAt)}
+              events={dossierEvents(dossier.history, dossier.createdAt, journey, dossier)}
             />
           </aside>
           <div className="min-w-0 space-y-6">

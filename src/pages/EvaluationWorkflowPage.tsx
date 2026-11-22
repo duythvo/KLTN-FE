@@ -16,10 +16,13 @@ import {
   FastForward,
   Settings2,
   RotateCcw,
+  Target,
+  Clock,
+  Check,
 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -41,7 +44,9 @@ import {
   isPartyCellMember,
   isUnitOperator,
 } from "@/lib/roleUtils";
-import type { PeriodResponseDto } from "@/services/evaluation.types";
+import type { PeriodResponseDto, PersonalEvaluationResponseDto } from "@/services/evaluation.types";
+import { ProgressSteps } from "@/components/common/ProgressSteps";
+import { dossierSteps, type MyJourney } from "@/features/evaluation/dossierSteps";
 
 export type WorkflowStageId =
   | "STAGE_1_INDIVIDUAL"
@@ -62,14 +67,8 @@ interface StageTask {
   actionLabel: string;
   actionPath: string;
   isPrimary?: boolean;
-}
-
-interface StageDoc {
-  code: string;
-  name: string;
-  type: "Word" | "Excel" | "PDF Scan" | "ZIP";
-  creator: string;
-  note: string;
+  /** Việc hỗ trợ, không bắt buộc: hiện riêng, không đánh số bước. */
+  optional?: boolean;
 }
 
 interface WorkflowStageConfig {
@@ -84,7 +83,6 @@ interface WorkflowStageConfig {
   icon: React.ComponentType<{ className?: string }>;
   color: string;
   tasks: StageTask[];
-  docs: StageDoc[];
 }
 
 export default function EvaluationWorkflowPage() {
@@ -135,6 +133,28 @@ export default function EvaluationWorkflowPage() {
       .catch((err) => console.error("Lỗi khi tải danh sách đợt đánh giá:", err))
       .finally(() => setPeriodsLoaded(true));
   }, []);
+
+  // bước bắt buộc nào đã xong (BE tính theo dữ liệu thật của người đang đăng nhập)
+  const [progress, setProgress] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    if (!selectedPeriodId) return;
+    evaluationApi
+      .getWorkflowProgress(selectedPeriodId)
+      .then(setProgress)
+      .catch(() => setProgress({}));
+  }, [selectedPeriodId]);
+
+  // hồ sơ cá nhân của người đang đăng nhập (không có hồ sơ → ẩn khung)
+  const [myDossier, setMyDossier] = useState<{ ev: PersonalEvaluationResponseDto; journey: MyJourney | null } | null>(null);
+  useEffect(() => {
+    if (!selectedPeriodId) return;
+    Promise.allSettled([evaluationApi.getMyEvaluation(selectedPeriodId), evaluationApi.getMyJourney(selectedPeriodId)]).then(([ev, j]) =>
+      setMyDossier(ev.status === "fulfilled" && ev.value ? { ev: ev.value, journey: j.status === "fulfilled" ? j.value : null } : null),
+    );
+  }, [selectedPeriodId]);
+  const myTrack = myDossier
+    ? dossierSteps(myDossier.ev.status, myDossier.ev.history, !!myDossier.ev.isManager && !!myDossier.ev.isPartyMember, myDossier.journey)
+    : null;
 
   const handleTaskNavigate = (path: string) => {
     if (!selectedPeriodId) {
@@ -280,6 +300,7 @@ export default function EvaluationWorkflowPage() {
         },
         {
           id: "task_1_4",
+          optional: true,
           title: "Theo dõi tiến độ nộp hồ sơ của đơn vị",
           role: "UNIT",
           roleLabel: "Trưởng khoa & Thư ký",
@@ -290,6 +311,7 @@ export default function EvaluationWorkflowPage() {
         },
         {
           id: "task_1_5",
+          optional: true,
           title: "Nhập hộ hồ sơ cho cán bộ không thể thao tác trực tiếp",
           role: "UNIT",
           roleLabel: "Thư ký / QTV Khoa",
@@ -297,22 +319,6 @@ export default function EvaluationWorkflowPage() {
           forms: ["Mẫu 01/02"],
           actionLabel: "Nhập hộ hồ sơ",
           actionPath: "/unit/proxy-evaluation",
-        },
-      ],
-      docs: [
-        {
-          code: "Mẫu 01",
-          name: "Phiếu đánh giá, xếp loại chất lượng viên chức (Không giữ chức vụ quản lý)",
-          type: "Word",
-          creator: "Viên chức cá nhân",
-          note: "Hệ thống hỗ trợ kê khai trực tuyến và tự động điền sẵn văn bản Word.",
-        },
-        {
-          code: "Mẫu 02",
-          name: "Phiếu đánh giá, xếp loại chất lượng viên chức (Giữ chức vụ quản lý)",
-          type: "Word",
-          creator: "Viên chức quản lý",
-          note: "Áp dụng cho Trưởng/Phó khoa, Trưởng bộ môn, Giám đốc trung tâm.",
         },
       ],
     },
@@ -352,6 +358,7 @@ export default function EvaluationWorkflowPage() {
         },
         {
           id: "task_2_3",
+          optional: true,
           title: "Xem lại hồ sơ tự đánh giá và phản hồi của Chi bộ / Khoa",
           role: "STAFF",
           roleLabel: "Viên chức cá nhân",
@@ -359,22 +366,6 @@ export default function EvaluationWorkflowPage() {
           forms: ["Hồ sơ cá nhân"],
           actionLabel: "Xem hồ sơ",
           actionPath: "/evaluation/my-dossier",
-        },
-      ],
-      docs: [
-        {
-          code: "Mục nhận xét Chi bộ",
-          name: "Văn bản nhận xét của cấp ủy Chi bộ nơi sinh hoạt Đảng",
-          type: "Word",
-          creator: "Chi bộ Đảng",
-          note: "Tích hợp sẵn vào mục IV của Phiếu đánh giá Mẫu 01/02.",
-        },
-        {
-          code: "Biên bản kiểm tra",
-          name: "Danh sách hồ sơ đạt chuẩn điều kiện thi đua ban đầu",
-          type: "Word",
-          creator: "Thư ký đơn vị",
-          note: "Phục vụ cho phiên họp bình xét thi đua của toàn thể đơn vị.",
         },
       ],
     },
@@ -434,50 +425,6 @@ export default function EvaluationWorkflowPage() {
           actionPath: "/evaluation/unit-voting",
         },
       ],
-      docs: [
-        {
-          code: "Tờ trình số 01",
-          name: "Tờ trình đề nghị công nhận danh hiệu thi đua & khen thưởng cấp đơn vị",
-          type: "Word",
-          creator: "Trưởng đơn vị ký duyệt",
-          note: "Văn bản chính thức kính gửi Hội đồng TĐ-KT Trường và Ban Giám hiệu (kèm chữ ký số/ký điện tử).",
-        },
-        {
-          code: "Biên bản số 02",
-          name: "Biên bản cuộc họp đánh giá, xếp loại và bình xét thi đua đơn vị",
-          type: "Word",
-          creator: "Thư ký lập & Trưởng khoa duyệt",
-          note: "Ghi nhận đầy đủ sĩ số, diễn biến cuộc họp, kết quả biểu quyết từng cá nhân và tập thể.",
-        },
-        {
-          code: "Mẫu 03 (CV 882)",
-          name: "Bảng tổng hợp danh sách đề nghị khen thưởng năm học (Chuẩn CV 882)",
-          type: "Excel",
-          creator: "Hệ thống tự động sinh",
-          note: "File Excel chuẩn hóa danh sách cá nhân HTXSNV, LĐTT, CSTĐCS (đáp ứng trần 15%) và Tập thể.",
-        },
-        {
-          code: "Mẫu 07 (CV 882)",
-          name: "Phiếu đánh giá, xếp loại chất lượng tập thể đơn vị (Thang điểm 100)",
-          type: "Word",
-          creator: "Trưởng đơn vị chấm",
-          note: "Chấm chi tiết 5 tiêu chí (100 điểm) kèm thuyết minh kết quả hoạt động của đơn vị.",
-        },
-        {
-          code: "Mẫu 06 (CSTĐCS)",
-          name: "Báo cáo thành tích đề nghị tặng danh hiệu Chiến sĩ thi đua cơ sở",
-          type: "Word",
-          creator: "Cá nhân đạt trần CSTĐCS",
-          note: "Tự động trích xuất kèm hồ sơ sáng kiến / đề tài khoa học đã được công nhận.",
-        },
-        {
-          code: "Gói .ZIP CV 882",
-          name: "Trọn bộ hồ sơ điện tử đơn vị đóng gói nén (.ZIP)",
-          type: "ZIP",
-          creator: "Hệ thống tự động đóng gói",
-          note: "Đóng gói toàn bộ văn bản Word, Excel và minh chứng của đơn vị để lưu trữ và gửi cấp Trường.",
-        },
-      ],
     },
     {
       id: "STAGE_4_COUNCIL_APPRAISAL",
@@ -515,6 +462,7 @@ export default function EvaluationWorkflowPage() {
         },
         {
           id: "task_4_3",
+          optional: true,
           title: "Xét duyệt các danh hiệu Cấp cao & Kỷ niệm chương",
           role: "COUNCIL",
           roleLabel: "Hội đồng Trường",
@@ -522,22 +470,6 @@ export default function EvaluationWorkflowPage() {
           forms: ["Hồ sơ khen thưởng cấp cao"],
           actionLabel: "Xét danh hiệu cấp cao",
           actionPath: "/council/advanced-awards",
-        },
-      ],
-      docs: [
-        {
-          code: "Báo cáo thẩm định",
-          name: "Báo cáo tổng hợp thẩm định hồ sơ thi đua toàn trường",
-          type: "Word",
-          creator: "Phòng TCHC",
-          note: "Trình Hội đồng thi đua trường xem xét trong phiên họp toàn thể.",
-        },
-        {
-          code: "Biên bản kiểm phiếu HĐ",
-          name: "Biên bản kết quả bỏ phiếu tín nhiệm Hội đồng Trường",
-          type: "Word",
-          creator: "Ban kiểm phiếu HĐ",
-          note: "Ghi nhận tỷ lệ phần trăm số phiếu tán thành cho từng danh hiệu thi đua.",
         },
       ],
     },
@@ -566,6 +498,7 @@ export default function EvaluationWorkflowPage() {
         },
         {
           id: "task_5_2",
+          optional: true,
           title: "Hoàn tất thủ tục trình Bộ Công Thương & cấp trên khen thưởng",
           role: "COUNCIL",
           roleLabel: "Phòng TCHC",
@@ -576,6 +509,7 @@ export default function EvaluationWorkflowPage() {
         },
         {
           id: "task_5_3",
+          optional: true,
           title: "Xem kết quả công nhận thi đua chính thức của cá nhân & đơn vị",
           role: "STAFF",
           roleLabel: "Toàn thể Viên chức",
@@ -583,22 +517,6 @@ export default function EvaluationWorkflowPage() {
           forms: ["Quyết định & Bằng khen"],
           actionLabel: "Xem hồ sơ",
           actionPath: "/evaluation/my-dossier",
-        },
-      ],
-      docs: [
-        {
-          code: "Quyết định Hiệu trưởng",
-          name: "Quyết định công nhận kết quả đánh giá, xếp loại và thi đua",
-          type: "PDF Scan",
-          creator: "Hiệu trưởng ký",
-          note: "Văn bản có giá trị pháp lý cao nhất trong năm học.",
-        },
-        {
-          code: "Tờ trình gửi Bộ",
-          name: "Tờ trình và danh sách đề nghị Bộ Công Thương khen thưởng",
-          type: "Word",
-          creator: "Trường Đại học Công nghiệp TP.HCM",
-          note: "Gửi cấp Bộ trước thời hạn quy định của năm tài chính.",
         },
       ],
     },
@@ -615,6 +533,10 @@ export default function EvaluationWorkflowPage() {
     if (perspective === "COUNCIL") return t.role === "COUNCIL";
     return true;
   });
+
+  const requiredTasks = filteredTasks.filter((t) => !t.optional);
+  const optionalTasks = filteredTasks.filter((t) => t.optional);
+  const currentStepIndex = requiredTasks.findIndex((t) => !progress[t.id]);
 
   const getStageStatus = (stageId: WorkflowStageId) => {
     const order: WorkflowStageId[] = [
@@ -680,6 +602,30 @@ export default function EvaluationWorkflowPage() {
       />
 
       <OpenVoteBanner />
+
+      {myDossier && myTrack && (
+        <Card className="border border-slate-200 shadow-2xs">
+          <CardContent className="space-y-3 p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-slate-900">Hồ sơ của bạn</p>
+                <p className={`text-sm ${myDossier.ev.status === "RETURNED" ? "text-rose-600" : "text-slate-600"}`}>
+                  {myDossier.ev.status === "RETURNED"
+                    ? "Hồ sơ bị trả về để sửa. Sửa rồi ký và nộp lại."
+                    : myTrack.current >= myTrack.steps.length
+                      ? "Đã hoàn tất: Trường đã ban hành quyết định công nhận."
+                      : `Đang ở bước "${myTrack.steps[myTrack.current].label}": ${myTrack.steps[myTrack.current].waiting ?? "đang thực hiện"}.`}
+                </p>
+              </div>
+              <Button size="sm" variant="outline" onClick={() => handleTaskNavigate("/evaluation/my-dossier")} className="shrink-0 gap-1.5 text-slate-700">
+                Xem chi tiết hồ sơ
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </div>
+            <ProgressSteps steps={myTrack.steps} current={myTrack.current} error={myDossier.ev.status === "RETURNED"} className="overflow-x-auto pt-1" />
+          </CardContent>
+        </Card>
+      )}
 
       {selectedPeriod && (
         <PhaseTimeline
@@ -810,12 +756,34 @@ export default function EvaluationWorkflowPage() {
       </div>
 
       {/* ─── Stage Detailed View ──────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left 2 Cols: Action Checklist */}
-        <div className="lg:col-span-2 space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-semibold text-primary">{selectedStage.subtitle}</h3>
-          </div>
+      <div className="grid grid-cols-1 gap-6">
+        {/* Action Checklist */}
+        <div className="space-y-4">
+          <Card className="border border-slate-200 bg-slate-50 shadow-none">
+            <CardContent className="space-y-3 p-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-base font-semibold text-primary">
+                  {selectedStage.title}: {selectedStage.subtitle}
+                </h3>
+                {getStageStatus(selectedStage.id) === "IN_PROGRESS" && <Badge variant="success" className="text-xs">Đang diễn ra</Badge>}
+                {getStageStatus(selectedStage.id) === "COMPLETED" && <Badge variant="secondary" className="text-xs">Đã kết thúc</Badge>}
+              </div>
+              <p className="flex gap-2 text-sm text-slate-700">
+                <Target className="mt-0.5 h-4 w-4 shrink-0 text-[#21409A]" />
+                {selectedStage.objective}
+              </p>
+              <div className="flex flex-col gap-2 text-sm text-slate-600 sm:flex-row sm:gap-6">
+                <span className="flex items-center gap-2">
+                  <Clock className="h-4 w-4 shrink-0 text-amber-600" />
+                  {selectedStage.deadlineText(selectedPeriod)}
+                </span>
+                <span className="flex gap-2">
+                  <Users className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+                  {selectedStage.participants}
+                </span>
+              </div>
+            </CardContent>
+          </Card>
 
           {filteredTasks.length === 0 ? (
             <Card className="border border-dashed border-slate-300 bg-slate-50 shadow-none">
@@ -839,55 +807,100 @@ export default function EvaluationWorkflowPage() {
               </CardContent>
             </Card>
           ) : (
-            <Card className="border border-slate-200 shadow-2xs">
-              <ol className="divide-y divide-slate-100">
-                {filteredTasks.map((task, i) => (
-                  <li key={task.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-sm font-semibold text-[#21409A] ring-1 ring-slate-300">
-                      {i + 1}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-slate-900">{task.title}</p>
-                      <p className="text-sm text-slate-500">{task.roleLabel}</p>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant={task.isPrimary ? "default" : "outline"}
-                      onClick={() => handleTaskNavigate(task.actionPath)}
-                      className={task.isPrimary ? "shrink-0 bg-[#21409A] text-white hover:bg-[#1a347d]" : "shrink-0 text-slate-700"}
-                    >
-                      {task.actionLabel}
-                    </Button>
-                  </li>
-                ))}
-              </ol>
-            </Card>
-          )}
-        </div>
+            <div className="space-y-6">
+              {requiredTasks.length > 0 && (
+                <ol>
+                  {requiredTasks.map((task, i) => {
+                    const last = i === requiredTasks.length - 1;
+                    const done = !!progress[task.id];
+                    const current = i === currentStepIndex;
+                    return (
+                      <li key={task.id} className="relative flex gap-4">
+                        {/* step marker + line to the next step (green once this step is done) */}
+                        <div className="flex flex-col items-center">
+                          <span
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
+                              done
+                                ? "bg-emerald-600 text-white"
+                                : current
+                                  ? "bg-[#21409A] text-white ring-4 ring-[#21409A]/15"
+                                  : "bg-white text-slate-500 ring-2 ring-slate-300"
+                            }`}
+                          >
+                            {done ? <Check className="h-5 w-5" aria-label="Đã hoàn thành" /> : i + 1}
+                          </span>
+                          {!last && <span className={`w-0.5 flex-1 ${done ? "bg-emerald-500" : "bg-slate-200"}`} aria-hidden />}
+                        </div>
+                        <Card
+                          className={`mb-4 min-w-0 flex-1 shadow-2xs ${
+                            done
+                              ? "border-emerald-200 bg-emerald-50/40"
+                              : current
+                                ? "border-[#21409A]/40 bg-blue-50/40"
+                                : "border-slate-200"
+                          }`}
+                        >
+                          <CardContent className="flex flex-col gap-3 px-4 py-3 md:flex-row md:items-center" title={task.desc}>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="text-sm font-semibold text-slate-900">{task.title}</p>
+                                {done && (
+                                  <Badge variant="success" className="gap-1 text-xs">
+                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                                    Hoàn thành
+                                  </Badge>
+                                )}
+                                {current && <Badge variant="default" className="text-xs">Bước hiện tại</Badge>}
+                              </div>
+                              <p className="text-xs text-slate-500">{task.roleLabel}</p>
+                            </div>
+                            <Button
+                              size="sm"
+                              variant={current ? "default" : "outline"}
+                              onClick={() => handleTaskNavigate(task.actionPath)}
+                              className={`shrink-0 gap-1.5 ${current ? "bg-[#21409A] text-white hover:bg-[#1a347d]" : "text-slate-700"}`}
+                            >
+                              {done ? "Xem lại" : task.actionLabel}
+                              <ArrowRight className="h-4 w-4" />
+                            </Button>
+                          </CardContent>
+                        </Card>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
 
-        {/* Right 1 Col: Stage Summary & Documents */}
-        <div className="space-y-4">
-
-          <Card className="border border-slate-200 shadow-2xs">
-            <CardHeader className="p-4 pb-3 border-b border-slate-200">
-              <CardTitle className="text-sm font-semibold">
-                Văn bản & biểu mẫu
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="divide-y divide-slate-100 px-4 py-2">
-              {selectedStage.docs.map((doc, idx) => (
-                <div key={idx} className="flex items-start justify-between gap-3 py-3 first:pt-1 last:pb-1" title={doc.note}>
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-slate-900">{doc.name}</p>
-                    <p className="text-sm text-slate-500">{doc.code}</p>
-                  </div>
-                  <Badge variant={doc.type === "Excel" ? "success" : doc.type === "Word" ? "default" : "outline"} className="shrink-0">
-                    {doc.type}
-                  </Badge>
+              {optionalTasks.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-sm font-semibold text-slate-700">
+                    Việc hỗ trợ <span className="font-normal text-slate-500">(không bắt buộc, làm khi cần)</span>
+                  </p>
+                  <Card className="border border-dashed border-slate-300 shadow-none">
+                    <ul className="divide-y divide-slate-100">
+                      {optionalTasks.map((task) => (
+                        <li key={task.id} className="flex flex-col gap-3 px-4 py-3 md:flex-row md:items-center" title={task.desc}>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-medium text-slate-900">{task.title}</p>
+                            <p className="text-xs text-slate-500">{task.roleLabel}</p>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleTaskNavigate(task.actionPath)}
+                            className="shrink-0 gap-1.5 text-[#21409A]"
+                          >
+                            {task.actionLabel}
+                            <ArrowRight className="h-4 w-4" />
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  </Card>
                 </div>
-              ))}
-            </CardContent>
-          </Card>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

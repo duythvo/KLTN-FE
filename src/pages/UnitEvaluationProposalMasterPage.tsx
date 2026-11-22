@@ -24,7 +24,12 @@ import {
   FolderDown,
   FlaskConical,
   MessageSquareText,
+  Clock3,
+  XCircle,
+  Eye,
 } from "lucide-react";
+import { Pagination } from "@/components/common/Pagination";
+import { DocumentPreviewDialog, type PreviewDoc } from "@/features/evaluation/components/DocumentPreviewDialog";
 import { useAuth } from "@/context/AuthContext";
 import { LeaderCommentsPanel } from "@/components/evaluation/LeaderCommentsPanel";
 import { exportMau0102, mau0102Blob, part4From, type Mau0102Part3 } from "@/features/evaluation/exportDossier";
@@ -41,7 +46,7 @@ import { evaluationApi } from "@/features/evaluation/api";
 import { meetingApi } from "@/features/evaluation/meeting/api";
 import { achievementApi } from "@/features/evaluation/history";
 import {
-  agreement, buildMau01, buildMau02, buildMau0405, downloadMau03, mau03Bytes, UNIT_TITLE_LABEL, type UnitDossierExport,
+  agreement, buildMau01, buildMau02, buildMau0405, mau03Bytes, UNIT_TITLE_LABEL, type UnitDossierExport,
 } from "@/features/evaluation/exportUnitDossier";
 
 import {
@@ -402,6 +407,7 @@ export default function UnitEvaluationProposalMasterPage() {
         evaluationApi.getDepartmentEvaluations(deptId, periodId).catch(() => []),
       ]);
       const round1 = await meetingApi.current(periodId, deptId, "UNIT_RATING").catch(() => null);
+      const round2 = await meetingApi.current(periodId, deptId, "UNIT_CSTDCS").catch(() => null);
 
       setUnitEval(evalData);
       setDossier(dossierData);
@@ -459,6 +465,13 @@ export default function UnitEvaluationProposalMasterPage() {
         } catch {
           // ignore parse error
         }
+      }
+      // giờ kết thúc họp: chưa nhập thì lấy lúc đóng vòng bầu cuối cùng
+      const endAt = round2?.closedAt ?? round1?.closedAt;
+      if (endAt) {
+        const t = new Date(endAt);
+        const hhmm = `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
+        setCollectiveReport((prev) => (prev.meetingEndTime ? prev : { ...prev, meetingEndTime: hhmm }));
       }
 
       // Bình xét thi đua
@@ -885,36 +898,6 @@ export default function UnitEvaluationProposalMasterPage() {
     }
   };
 
-  const handleExportToTrinhWithData = async () => {
-    try {
-      await exportForm("MAU_1_TO_TRINH", buildMau01(exportInput()), `01_ToTrinh_${fileDept}.docx`);
-      toast.success(MSG.exportToTrinhSuccess);
-    } catch (err: unknown) {
-      console.error(err);
-      toast.error(MSG.exportToTrinhFailed);
-    }
-  };
-
-  const handleExportBienBanThiDuaDonVi = async () => {
-    try {
-      await exportForm("MAU_2_BIEN_BAN", buildMau02(exportInput()), `02_BienBanHopThiDua_${fileDept}.docx`);
-      toast.success(MSG.exportBienBan02Success);
-    } catch (err: unknown) {
-      console.error(err);
-      toast.error(MSG.exportBienBan02Failed);
-    }
-  };
-
-  const handleExportMau03Excel = async () => {
-    try {
-      await downloadMau03(exportInput(), `03_TongHopKhenThuong_${fileDept}.xlsx`);
-      toast.success(MSG.exportMau03Success);
-    } catch (err) {
-      console.error(err);
-      toast.error("Không xuất được Mẫu 3.");
-    }
-  };
-
   const mau07Data = () => ({
     ...buildMau07Data(mau07, { level: precheck?.criteriaII1Level, score: precheck?.criteriaII1Score }, {
       departmentName: currentDept?.departmentName ?? "", academicYear: selectedPeriod?.academicYear ?? "",
@@ -1081,14 +1064,57 @@ export default function UnitEvaluationProposalMasterPage() {
     },
   ];
 
-  const unitSteps: ProgressStep[] = [
-    ...stepList.map((st) => ({ key: st.id, label: st.title })),
-    { key: "council", label: "Hội đồng Trường xét", at: dossier?.submittedAt },
-    { key: "result", label: "Có kết quả" },
+  // chỉ các bước của đơn vị; Hội đồng trường xét / kết quả xem ở trang Tổng quan (quyết định 2026-11-23)
+  const unitSteps: ProgressStep[] = stepList.map((st) => ({ key: st.id, label: st.title, at: st.id === "proposal" ? dossier?.submittedAt : undefined }));
+  const unitCurrent = isDossierFinal ? unitSteps.length : !isStep1Completed ? 0 : !isStep2Completed ? 1 : 2;
+
+  // ── Tổng hợp & ký nộp: hồ sơ xem trước / tải, điều kiện nộp ──
+  const [previewDoc, setPreviewDoc] = useState<PreviewDoc | null>(null);
+  const [docBusy, setDocBusy] = useState<string | null>(null);
+  const [recPage, setRecPage] = useState(0);
+  type UnitDoc = { form: string; title: string; kind: PreviewDoc["kind"]; fileName: string; make: () => Promise<Blob> };
+  const collectiveTpl = collectiveTemplate();
+  const unitDocs: UnitDoc[] = [
+    { form: "Mẫu số 1", title: "Tờ trình đề nghị khen thưởng", kind: "docx", fileName: `01_ToTrinh_${fileDept}.docx`,
+      make: () => fillForm("MAU_1_TO_TRINH", buildMau01(exportInput())) },
+    { form: "Mẫu số 2", title: "Biên bản họp thi đua đơn vị", kind: "docx", fileName: `02_BienBanHopThiDua_${fileDept}.docx`,
+      make: () => fillForm("MAU_2_BIEN_BAN", buildMau02(exportInput())) },
+    { form: "Mẫu số 3", title: "Bảng tổng hợp đề nghị khen thưởng", kind: "xlsx", fileName: `03_TongHopKhenThuong_${fileDept}.xlsx`,
+      make: () => mau03Bytes(exportInput()) },
+    ...(UNIT_TITLE_LABEL[unitTitleProposed] ? [{
+      form: unitTitleProposed === "TITLE_LDXS_TT" ? "Mẫu số 5" : "Mẫu số 4", title: "Báo cáo thành tích tập thể", kind: "docx" as const,
+      fileName: `${collectiveTpl.name}_${fileDept}.docx`, make: async () => fillForm(collectiveTpl.code, await collectiveData()),
+    }] : []),
   ];
-  const unitCurrent = isDossierFinal
-    ? (dossier?.status === "COUNCIL_APPROVED" ? unitSteps.length : 3)
-    : !isStep1Completed ? 0 : !isStep2Completed ? 1 : 2;
+  const runDoc = async (d: UnitDoc, mode: "view" | "download") => {
+    setDocBusy(`${d.form}-${mode}`);
+    try {
+      const blob = await d.make();
+      if (mode === "view") setPreviewDoc({ title: `${d.form} · ${d.title}`, fileName: d.fileName, kind: d.kind, blob });
+      else saveAs(blob, d.fileName);
+    } catch (err) {
+      console.error(err);
+      toast.error(mode === "view" ? "Không tạo được bản xem trước." : "Không tải được file.");
+    } finally {
+      setDocBusy(null);
+    }
+  };
+
+  const agreeOk = collectiveReport.meetingAgreeCount !== "" && Number(collectiveReport.meetingAgreeCount) <= attendeeCount;
+  const meetingInfoOk = !!meetingDate && !!meetingLocation?.trim() && !!collectiveReport.meetingEndTime && agreeOk && !!meetingSecretaryId;
+  const explanationOk = !isCeilingExceeded || (hasExceptionExplanation && !!exceptionExplanationText.trim());
+  // cùng điều kiện với handleSubmit — hiện trước để người dùng biết còn thiếu gì
+  const readiness: { label: string; ok: boolean; wait?: boolean; href: string }[] = [
+    { label: "Đánh giá đơn vị (Mẫu 07) đã lưu", ok: unitDone, href: "#unit-steps" },
+    ...(isCeilingExceeded ? [{ label: "Giải trình vượt chỉ tiêu CSTĐCS", ok: explanationOk, href: "#khoi-danh-sach" }] : []),
+    { label: "Số và ngày ký tờ trình", ok: !!proposalNumber.trim() && !!proposalDate, href: "#don-vi-to-trinh" },
+    { label: "Thông tin cuộc họp và thư ký", ok: meetingInfoOk, href: "#khoi-bien-ban" },
+    { label: "Thư ký cuộc họp ký biên bản", ok: !!dossier?.secretarySigned, wait: !!dossier?.minutesSignRequested && !dossier?.secretarySigned, href: "#khoi-bien-ban" },
+    ...(!isSecretary ? [{ label: "Chữ ký của bạn trong Profile", ok: !!user?.signatureUrl, href: "#khoi-xem-truoc" }] : []),
+  ];
+  const missingCount = readiness.filter((r) => !r.ok).length;
+  const recPages = Math.max(1, Math.ceil(recommendedPeople.length / 10));
+  const recSafePage = Math.min(recPage, recPages - 1);
   const unitTasks: (DossierTask & { tab: string })[] = [
     { key: "hop", label: "Họp và bình xét cá nhân", level: "required", tab: "meeting_individual", href: "#unit-steps", done: isStep1Completed },
     { key: "mau07", label: "Tự đánh giá đơn vị (Mẫu 07)", level: "required", tab: "collective", href: "#don-vi-mau07", done: isDossierFinal || mau07Valid(mau07) },
@@ -1756,370 +1782,308 @@ export default function UnitEvaluationProposalMasterPage() {
               <Button type="button" size="sm" variant="outline" className="bg-white" onClick={discardDraft}>Bỏ bản nháp</Button>
             </div>
           )}
-          {/* Phân quyền: Thư ký lưu hồ sơ, Trưởng đơn vị ký duyệt & nộp */}
-          <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-700">
-            <AlertCircle className="h-4 w-4 shrink-0 text-slate-500" />
-            {isSecretary ? (
-              <span>
-                Thư ký lưu hồ sơ; <strong>Trưởng đơn vị</strong> ký duyệt và nộp lên cấp Trường.
-              </span>
-            ) : (
-              <span>Kiểm tra danh sách đề xuất trước khi ký duyệt và nộp lên Hội đồng Trường.</span>
-            )}
-          </div>
-
-          {/* Tổng hợp đề nghị khen thưởng */}
-          <Card className="border-slate-200 bg-white shadow-xs">
-            <CardHeader className="border-b border-slate-200 pb-3">
-              <CardTitle className="text-base font-semibold">Tổng hợp đề nghị khen thưởng</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4 pt-4">
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                <div className="rounded-lg border border-slate-200 bg-white p-3">
-                  <span className="block text-xs text-slate-500">Danh hiệu tập thể</span>
-                  <div className="mt-1 text-sm font-semibold text-slate-900">{formatAwardTitle(unitTitleProposed)}</div>
-                </div>
-                <div className="rounded-lg border border-slate-200 bg-white p-3">
-                  <span className="block text-xs text-slate-500">Lao động tiên tiến</span>
-                  <div className="mt-1 text-sm font-semibold text-slate-900">{totalEligibleLdtt} cá nhân</div>
-                </div>
-                <div
-                  className={cn(
-                    "rounded-lg border p-3",
-                    isCeilingExceeded ? "border-red-200 bg-red-50" : "border-slate-200 bg-white"
-                  )}
-                >
-                  <span className="block text-xs text-slate-500">Chiến sĩ thi đua cơ sở</span>
-                  <div className={cn("mt-1 text-sm font-semibold", isCeilingExceeded ? "text-red-600" : "text-slate-900")}>
-                    {cstdcsNominatedCount} / {cstdcsQuota} cá nhân {isCeilingExceeded && "(vượt trần)"}
-                  </div>
-                </div>
-              </div>
-
-              <div className="overflow-hidden rounded-lg border border-slate-200 bg-white text-xs">
-                <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-3 py-2 font-semibold text-slate-900">
-                  <span>Cá nhân được đề xuất</span>
-                  <span className="text-xs font-normal text-slate-500">
-                    {recommendedPeople.length} cá nhân
+          {/* Sẵn sàng nộp: điều kiện nộp, bấm để tới chỗ cần điền */}
+          {isDossierFinal ? (
+            <div role="status" className="flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="flex items-center gap-2 text-sm text-emerald-800">
+                <CheckCircle2 className="h-5 w-5 shrink-0" />
+                <span>Đã ký duyệt và nộp lên Trường{dossier?.submittedAt ? ` lúc ${new Date(dossier.submittedAt).toLocaleString("vi-VN")}` : ""}. Kết quả Hội đồng trường xét xem ở trang Tổng quan.</span>
+              </p>
+              <Button type="button" size="sm" variant="outline" className="shrink-0 bg-white" onClick={() => navigate("/evaluation/dashboard")}>
+                Xem Tổng quan<ArrowRight className="h-4 w-4" />
+              </Button>
+            </div>
+          ) : (
+            <Card className={cn("shadow-xs", missingCount ? "border-slate-200" : "border-emerald-200 bg-emerald-50/40")}>
+              <CardContent className="space-y-3 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-base font-semibold text-primary">Sẵn sàng nộp lên Trường?</h3>
+                  <span className={cn("text-sm font-medium", missingCount ? "text-amber-700" : "text-emerald-700")}>
+                    {missingCount ? `Còn thiếu ${missingCount} mục` : "Đủ điều kiện ký duyệt và nộp"}
                   </span>
                 </div>
-                <div className="max-h-48 divide-y divide-slate-200 overflow-y-auto">
-                  {recommendedPeople.length === 0 ? (
-                    <div className="p-3 text-center text-slate-500">Chưa có cá nhân nào được đề xuất.</div>
-                  ) : (
-                    // Một dòng cho mỗi cá nhân; các danh hiệu được đề xuất hiện dạng nhãn
-                    recommendedPeople.map((p) => (
-                        <div key={p.key} className="flex items-center justify-between gap-2 px-3 py-2 hover:bg-slate-50">
-                          <div className="min-w-0">
-                            <span className="font-semibold text-slate-900">{p.fullName}</span>
-                            <span className="ml-2 font-mono text-slate-500">{p.personalId || "VC"}</span>
-                          </div>
-                          <div className="flex flex-wrap items-center justify-end gap-1.5">
-                            {p.titles.map((t) => (
-                              <Badge
-                                key={t.awardTitle}
-                                variant="outline"
-                                className={cn(
-                                  "text-xs font-medium",
-                                  t.awardTitle?.toUpperCase().includes("CSTD")
-                                    ? "border-amber-200 bg-amber-50 text-amber-700"
-                                    : "border-slate-200 bg-slate-50 text-slate-700"
-                                )}
-                                title={t.votePercentage != null ? `${t.votePercentage}% phiếu` : undefined}
-                              >
-                                {formatAwardTitle(t.awardTitle)}
-                                {t.votePercentage != null && t.awardTitle?.toUpperCase().includes("CSTD") && ` · ${t.votePercentage}%`}
-                              </Badge>
-                            ))}
-                          </div>
-                        </div>
-                      ))
-                  )}
+                <ul className="grid gap-1.5 sm:grid-cols-2">
+                  {readiness.map((r) => (
+                    <li key={r.label}>
+                      <a href={r.href} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-slate-50">
+                        {r.ok ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-label="Đã đủ" />
+                          : r.wait ? <Clock3 className="h-4 w-4 shrink-0 text-amber-600" aria-label="Đang chờ" />
+                            : <XCircle className="h-4 w-4 shrink-0 text-rose-600" aria-label="Còn thiếu" />}
+                        <span className={r.ok ? "text-slate-600" : "text-slate-900"}>{r.label}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs text-slate-500">
+                  {isSecretary ? <>Thư ký lưu hồ sơ; <strong>Trưởng đơn vị</strong> ký duyệt và nộp lên cấp Trường.</> : "Kiểm tra danh sách đề xuất trước khi ký duyệt và nộp lên Hội đồng Trường."}
+                </p>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* ① Danh sách đề nghị */}
+          <SubmitBlock id="khoi-danh-sach" n={1} title="Danh sách đề nghị"
+            status={explanationOk ? "ok" : "warn"} statusText={explanationOk ? `${recommendedPeople.length} cá nhân đề nghị` : "Cần giải trình vượt chỉ tiêu"}>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <div className="rounded-lg border border-slate-200 bg-white p-3">
+                <span className="block text-xs text-slate-500">Danh hiệu tập thể</span>
+                <div className="mt-1 text-sm font-semibold text-slate-900">{formatAwardTitle(unitTitleProposed)}</div>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-white p-3">
+                <span className="block text-xs text-slate-500">Lao động tiên tiến</span>
+                <div className="mt-1 text-sm font-semibold text-slate-900">{totalEligibleLdtt} cá nhân</div>
+              </div>
+              <div className={cn("rounded-lg border p-3", isCeilingExceeded ? "border-red-200 bg-red-50" : "border-slate-200 bg-white")}>
+                <span className="block text-xs text-slate-500">Chiến sĩ thi đua cơ sở</span>
+                <div className={cn("mt-1 text-sm font-semibold", isCeilingExceeded ? "text-red-600" : "text-slate-900")}>
+                  {cstdcsNominatedCount} / {cstdcsQuota} cá nhân {isCeilingExceeded && "(vượt trần)"}
                 </div>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+
+            <details className="group rounded-lg border border-slate-200 bg-white">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-sm font-medium text-slate-900">
+                Xem từng cá nhân được đề xuất ({recommendedPeople.length})
+                <ChevronDown className="h-4 w-4 text-slate-500 transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="divide-y divide-slate-200 border-t border-slate-200 text-sm">
+                {recommendedPeople.length === 0 ? (
+                  <div className="p-3 text-center text-slate-500">Chưa có cá nhân nào được đề xuất.</div>
+                ) : recommendedPeople.slice(recSafePage * 10, (recSafePage + 1) * 10).map((p) => (
+                  <div key={p.key} className="flex items-center justify-between gap-2 px-3 py-2">
+                    <div className="min-w-0">
+                      <span className="font-medium text-slate-900">{p.fullName}</span>
+                      <span className="ml-2 text-xs text-slate-500">{p.personalId || "VC"}</span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      {p.titles.map((t) => (
+                        <Badge key={t.awardTitle} variant="outline"
+                          className={cn("text-xs font-medium", t.awardTitle?.toUpperCase().includes("CSTD") ? "border-amber-200 bg-amber-50 text-amber-700" : "border-slate-200 bg-slate-50 text-slate-700")}
+                          title={t.votePercentage != null ? `${t.votePercentage}% phiếu` : undefined}>
+                          {formatAwardTitle(t.awardTitle)}
+                          {t.votePercentage != null && t.awardTitle?.toUpperCase().includes("CSTD") && ` · ${t.votePercentage}%`}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {recommendedPeople.length > 10 && (
+                <div className="border-t border-slate-200 px-3 py-2">
+                  <Pagination page={recSafePage} pageSize={10} totalElements={recommendedPeople.length} totalPages={recPages} onPageChange={setRecPage} />
+                </div>
+              )}
+            </details>
+
+            {/* Vượt trần: bắt buộc giải trình đặc cách */}
+            {isCeilingExceeded && (
+              <div className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-4">
+                <div className="flex items-center gap-2 text-sm font-semibold text-amber-700">
+                  <AlertCircle className="h-4 w-4 shrink-0" />Cần giải trình đặc cách
+                </div>
+                <p className="text-xs leading-relaxed text-amber-700">
+                  Đề xuất <strong>{cstdcsNominatedCount}</strong> CSTĐCS vượt chỉ tiêu <strong>{cstdcsQuota}</strong>; hồ sơ sẽ chuyển Hội đồng Trường xét đặc cách.
+                </p>
+                <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-900">
+                  <input type="checkbox" checked={hasExceptionExplanation} onChange={(e) => setHasExceptionExplanation(e.target.checked)}
+                    className="h-4 w-4 rounded border-amber-200" disabled={isReadOnly || !unitDone} />
+                  Đính kèm văn bản giải trình
+                </label>
+                {hasExceptionExplanation && (
+                  <div className="space-y-3 pt-1">
+                    <div>
+                      <Label className="text-xs font-semibold text-slate-900">Tóm tắt giải trình <span className="text-red-600">*</span></Label>
+                      <Textarea rows={3} placeholder="VD: cá nhân có giải thưởng quốc tế, công trình khoa học tiêu biểu..." value={exceptionExplanationText}
+                        onChange={(e) => setExceptionExplanationText(e.target.value)} disabled={isReadOnly || !unitDone} className="bg-white text-xs" />
+                    </div>
+                    <AttachmentUploader label="Văn bản giải trình (PDF/Scan)" value={exceptionAttachmentUrl} onChange={setExceptionAttachmentUrl}
+                      upload={uploadScan} disabled={isReadOnly || !unitDone} helpText="Bản scan có chữ ký Trưởng đơn vị kèm minh chứng thành tích." />
+                  </div>
+                )}
+              </div>
+            )}
+          </SubmitBlock>
 
           {!unitDone && (
             <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
               Tờ trình và biên bản mở sau khi <strong>xong đánh giá đơn vị</strong>: chọn mức xếp loại đơn vị và lưu đủ Mẫu 07 (tab Đánh giá tập thể).
             </p>
           )}
-          <fieldset disabled={!unitDone} className="disabled:opacity-60">
-          {/* Tờ trình & gói hồ sơ thi đua số hóa */}
-          <Card id="don-vi-to-trinh" className="scroll-mt-24 border-slate-200 shadow-xs">
-            <CardHeader className="border-b border-slate-200 pb-3">
-              <CardTitle className="text-base font-semibold">Tờ trình & hồ sơ nộp cấp Trường</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6 pt-5">
-              <div className="grid grid-cols-1 gap-4 border-b border-slate-200 pb-4 md:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">
-                    Số tờ trình <span className="text-red-600">*</span>
-                  </Label>
-                  <Input
-                    placeholder="VD: 25/TTr-FIT"
-                    value={proposalNumber}
-                    onChange={(e) => setProposalNumber(e.target.value)}
-                    disabled={isReadOnly}
-                    className="bg-white"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">
-                    Ngày ký <span className="text-red-600">*</span>
-                  </Label>
-                  <Input
-                    type="date"
-                    value={proposalDate}
-                    onChange={(e) => setProposalDate(e.target.value)}
-                    disabled={isReadOnly}
-                    className="bg-white"
-                  />
-                </div>
+          <fieldset disabled={!unitDone} className="space-y-6 disabled:opacity-60">
+          {/* ② Tờ trình */}
+          <SubmitBlock id="don-vi-to-trinh" n={2} title="Tờ trình"
+            status={proposalNumber.trim() && proposalDate ? "ok" : "warn"}
+            statusText={proposalNumber.trim() && proposalDate ? `Số ${proposalNumber}` : !proposalNumber.trim() ? "Thiếu số tờ trình" : "Thiếu ngày ký"}>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="proposal-number" className="text-xs font-semibold">Số tờ trình <span className="text-red-600">*</span></Label>
+                <Input id="proposal-number" placeholder="VD: 25/TTr-FIT" value={proposalNumber} onChange={(e) => setProposalNumber(e.target.value)} disabled={isReadOnly} className="bg-white" />
               </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="proposal-date" className="text-xs font-semibold">Ngày ký <span className="text-red-600">*</span></Label>
+                <Input id="proposal-date" type="date" value={proposalDate} onChange={(e) => setProposalDate(e.target.value)} disabled={isReadOnly} className="bg-white" />
+              </div>
+            </div>
+          </SubmitBlock>
 
-              {/* Thông tin cuộc họp in vào Biên bản (Mẫu 2) */}
-              <div className="space-y-3 border-b border-slate-200 pb-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h4 className="text-sm font-semibold text-primary">Thông tin cuộc họp (Biên bản Mẫu 2)</h4>
-                  <span className="text-xs text-slate-500">
-                    Dự họp (vòng 1): <strong>{attendeeCount || "—"}</strong> / {totalStaffCount || "—"} người
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Ngày họp</Label>
-                    <Input type="date" value={meetingDate} onChange={(e) => setMeetingDate(e.target.value)} disabled={isReadOnly} className="bg-white" />
-                  </div>
-                  <div className="space-y-1.5 md:col-span-2">
-                    <Label className="text-xs font-semibold">Địa điểm</Label>
-                    <Input value={meetingLocation} onChange={(e) => setCollectiveReport({ ...collectiveReport, meetingLocation: e.target.value })} disabled={isReadOnly} className="bg-white" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Giờ kết thúc <span className="text-red-600">*</span></Label>
-                    <Input type="time" value={collectiveReport.meetingEndTime} onChange={(e) => setCollectiveReport({ ...collectiveReport, meetingEndTime: e.target.value })} disabled={isReadOnly} className="bg-white" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="meeting-agree" className="text-xs font-semibold">Số người nhất trí <span className="text-red-600">*</span></Label>
-                    <Input id="meeting-agree" type="number" min={0} max={attendeeCount || undefined} value={collectiveReport.meetingAgreeCount}
-                      onChange={(e) => setCollectiveReport({ ...collectiveReport, meetingAgreeCount: e.target.value.replace(/\D/g, "") })} disabled={isReadOnly} className="bg-white" />
-                    <p className="text-xs text-slate-500">
-                      {collectiveReport.meetingAgreeCount && attendeeCount
-                        ? `${collectiveReport.meetingAgreeCount}/${attendeeCount} người — tỉ lệ ${agreement(Number(collectiveReport.meetingAgreeCount), attendeeCount).agreeRatio}%`
-                        : `Trên ${attendeeCount || "—"} người dự họp`}
-                    </p>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Chủ trì (Trưởng đơn vị)</Label>
-                    <Input value={meetingChairman || "—"} disabled className="bg-slate-50" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Chức vụ chủ trì</Label>
-                    <Input value={collectiveReport.chairmanPosition} onChange={(e) => setCollectiveReport({ ...collectiveReport, chairmanPosition: e.target.value })} disabled={isReadOnly} className="bg-white" placeholder="VD: Trưởng khoa" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="meeting-secretary" className="text-xs font-semibold">Thư ký cuộc họp <span className="text-red-600">*</span></Label>
-                    <select id="meeting-secretary" value={meetingSecretaryId} onChange={(e) => setMeetingSecretaryId(e.target.value)} disabled={isReadOnly}
-                      className="h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm disabled:bg-slate-50">
-                      <option value="">— Chọn viên chức —</option>
-                      {secretaryOptions.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-                    </select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Chức vụ thư ký</Label>
-                    <Input value={collectiveReport.secretaryPosition} onChange={(e) => setCollectiveReport({ ...collectiveReport, secretaryPosition: e.target.value })} disabled={isReadOnly} className="bg-white" placeholder="VD: Giảng viên" />
-                  </div>
-                </div>
+          {/* ③ Biên bản họp */}
+          <SubmitBlock id="khoi-bien-ban" n={3} title="Biên bản họp (Mẫu 2)"
+            status={dossier?.secretarySigned ? "ok" : !meetingInfoOk ? "warn" : "wait"}
+            statusText={dossier?.secretarySigned ? "Thư ký đã ký" : !meetingInfoOk ? "Thiếu thông tin cuộc họp" : dossier?.minutesSignRequested ? "Chờ thư ký ký" : "Chưa gửi thư ký ký"}>
+            <p className="text-xs text-slate-500">
+              Đã tự điền từ buổi họp: ngày họp, số người dự họp ({attendeeCount || "—"}/{totalStaffCount || "—"}), giờ kết thúc (lúc đóng vòng bầu cuối), chủ trì. Kiểm tra lại rồi bổ sung phần còn thiếu.
+            </p>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="meeting-date" className="text-xs font-semibold">Ngày họp <span className="text-red-600">*</span></Label>
+                <Input id="meeting-date" type="date" value={meetingDate} onChange={(e) => setMeetingDate(e.target.value)} disabled={isReadOnly} className="bg-white" />
+              </div>
+              <div className="space-y-1.5 md:col-span-2">
+                <Label htmlFor="meeting-location" className="text-xs font-semibold">Địa điểm <span className="text-red-600">*</span></Label>
+                <Input id="meeting-location" value={meetingLocation} onChange={(e) => setCollectiveReport({ ...collectiveReport, meetingLocation: e.target.value })} disabled={isReadOnly} className="bg-white" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="meeting-end" className="text-xs font-semibold">Giờ kết thúc <span className="text-red-600">*</span></Label>
+                <Input id="meeting-end" type="time" value={collectiveReport.meetingEndTime} onChange={(e) => setCollectiveReport({ ...collectiveReport, meetingEndTime: e.target.value })} disabled={isReadOnly} className="bg-white" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="meeting-agree" className="text-xs font-semibold">Số người nhất trí <span className="text-red-600">*</span></Label>
+                <Input id="meeting-agree" type="number" min={0} max={attendeeCount || undefined} value={collectiveReport.meetingAgreeCount}
+                  onChange={(e) => setCollectiveReport({ ...collectiveReport, meetingAgreeCount: e.target.value.replace(/\D/g, "") })} disabled={isReadOnly} className="bg-white" />
+                <p className="text-xs text-slate-500">
+                  {collectiveReport.meetingAgreeCount && attendeeCount
+                    ? `${collectiveReport.meetingAgreeCount}/${attendeeCount} người — tỉ lệ ${agreement(Number(collectiveReport.meetingAgreeCount), attendeeCount).agreeRatio}%`
+                    : `Trên ${attendeeCount || "—"} người dự họp`}
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Chủ trì (Trưởng đơn vị)</Label>
+                <Input value={meetingChairman || "—"} disabled className="bg-slate-50" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="chair-position" className="text-xs font-semibold">Chức vụ chủ trì</Label>
+                <Input id="chair-position" value={collectiveReport.chairmanPosition} onChange={(e) => setCollectiveReport({ ...collectiveReport, chairmanPosition: e.target.value })} disabled={isReadOnly} className="bg-white" placeholder="VD: Trưởng khoa" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="meeting-secretary" className="text-xs font-semibold">Thư ký cuộc họp <span className="text-red-600">*</span></Label>
+                <select id="meeting-secretary" value={meetingSecretaryId} onChange={(e) => setMeetingSecretaryId(e.target.value)} disabled={isReadOnly}
+                  className="h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm disabled:bg-slate-50">
+                  <option value="">— Chọn viên chức —</option>
+                  {secretaryOptions.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="secretary-position" className="text-xs font-semibold">Chức vụ thư ký</Label>
+                <Input id="secretary-position" value={collectiveReport.secretaryPosition} onChange={(e) => setCollectiveReport({ ...collectiveReport, secretaryPosition: e.target.value })} disabled={isReadOnly} className="bg-white" placeholder="VD: Giảng viên" />
+              </div>
+            </div>
 
-                {/* Thư ký cuộc họp ký biên bản bằng chữ ký Profile (PHASE-14) */}
-                <div role="status" className={cn("flex flex-col gap-2 rounded-lg border p-3 text-sm sm:flex-row sm:items-center sm:justify-between",
-                  dossier?.secretarySigned ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                    : dossier?.secretaryRejectReason ? "border-red-200 bg-red-50 text-red-800" : "border-amber-200 bg-amber-50 text-amber-800")}>
+            {/* Thư ký cuộc họp ký biên bản bằng chữ ký Profile (PHASE-14) */}
+            <div role="status" className={cn("flex flex-col gap-2 rounded-lg border p-3 text-sm sm:flex-row sm:items-center sm:justify-between",
+              dossier?.secretarySigned ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                : dossier?.secretaryRejectReason ? "border-red-200 bg-red-50 text-red-800" : "border-amber-200 bg-amber-50 text-amber-800")}>
+              <div>
+                {dossier?.secretarySigned ? (
+                  <span className="flex items-center gap-1.5 font-medium"><CheckCircle2 className="h-4 w-4" />{meetingSecretary} đã ký biên bản
+                    {dossier.secretarySignedAt && ` lúc ${new Date(dossier.secretarySignedAt).toLocaleString("vi-VN")}`}.</span>
+                ) : dossier?.secretaryRejectReason ? (
+                  <span><strong>Thư ký báo sai:</strong> {dossier.secretaryRejectReason} — sửa thông tin rồi gửi lại.</span>
+                ) : dossier?.minutesSignRequested ? (
+                  <span>Đang chờ <strong>{meetingSecretary}</strong> ký biên bản (tự kiểm tra mỗi 10 giây). Đổi thông tin cuộc họp thì phải gửi ký lại.{" "}
+                    <button type="button" className="font-medium underline" onClick={() => void checkMinutes(true)}>Kiểm tra lại</button></span>
+                ) : (
+                  <span>Biên bản cần chữ ký của thư ký cuộc họp. Điền đủ thông tin cuộc họp rồi bấm <strong>Gửi yêu cầu ký</strong>.</span>
+                )}
+              </div>
+              {!isReadOnly && !dossier?.secretarySigned && (
+                <Button type="button" size="sm" variant="outline" className="shrink-0 bg-white" disabled={saving || !meetingSecretaryId} onClick={handleRequestMinutes}>
+                  <Send className="h-4 w-4" />{dossier?.minutesSignRequested ? "Gửi lại yêu cầu ký" : "Gửi yêu cầu ký"}
+                </Button>
+              )}
+            </div>
+          </SubmitBlock>
+
+          {/* ④ Xem trước hồ sơ */}
+          <SubmitBlock id="khoi-xem-truoc" n={4} title="Xem trước hồ sơ nộp Trường" status="info"
+            statusText={isDossierFinal ? "Đã nộp" : "Hệ thống tự điền và ký khi nộp"}>
+            <p className="text-xs text-slate-600">
+              Xem ngay trên trình duyệt hoặc tải về. Khi bấm <strong>Ký duyệt & nộp</strong>, hệ thống tự điền chữ ký và đính kèm các file này — không cần in, ký tay hay scan.
+            </p>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-4">
+              {unitDocs.map((d) => (
+                <div key={d.form} className="flex flex-col justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
                   <div>
-                    {dossier?.secretarySigned ? (
-                      <span className="flex items-center gap-1.5 font-medium"><CheckCircle2 className="h-4 w-4" />{meetingSecretary} đã ký biên bản
-                        {dossier.secretarySignedAt && ` lúc ${new Date(dossier.secretarySignedAt).toLocaleString("vi-VN")}`}.</span>
-                    ) : dossier?.secretaryRejectReason ? (
-                      <span><strong>Thư ký báo sai:</strong> {dossier.secretaryRejectReason} — sửa thông tin rồi gửi lại.</span>
-                    ) : dossier?.minutesSignRequested ? (
-                      <span>Đang chờ <strong>{meetingSecretary}</strong> ký biên bản (tự kiểm tra mỗi 10 giây). Đổi thông tin cuộc họp thì phải gửi ký lại.{" "}
-                        <button type="button" className="font-medium underline" onClick={() => void checkMinutes(true)}>Kiểm tra lại</button></span>
-                    ) : (
-                      <span>Biên bản cần chữ ký của thư ký cuộc họp. Điền đủ thông tin cuộc họp rồi bấm <strong>Gửi yêu cầu ký</strong>.</span>
-                    )}
+                    <div className="flex items-center justify-between">
+                      <Badge variant="outline" className="border-slate-200 bg-slate-50 text-xs font-medium text-slate-700">{d.form}</Badge>
+                      <span className="text-xs text-slate-500">{d.kind === "xlsx" ? "Excel" : "Word"}</span>
+                    </div>
+                    <h5 className="mt-1.5 text-sm font-semibold text-slate-900">{d.title}</h5>
                   </div>
-                  {!isReadOnly && !dossier?.secretarySigned && (
-                    <Button type="button" size="sm" variant="outline" className="shrink-0 bg-white" disabled={saving || !meetingSecretaryId} onClick={handleRequestMinutes}>
-                      <Send className="h-4 w-4" />{dossier?.minutesSignRequested ? "Gửi lại yêu cầu ký" : "Gửi yêu cầu ký"}
+                  <div className="flex gap-2">
+                    <Button type="button" size="sm" className="flex-1 bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={!!docBusy}
+                      loading={docBusy === `${d.form}-view`} onClick={() => void runDoc(d, "view")}>
+                      {docBusy !== `${d.form}-view` && <Eye className="h-4 w-4" />}Xem
                     </Button>
-                  )}
+                    <Button type="button" size="sm" variant="outline" className="flex-1" disabled={!!docBusy}
+                      loading={docBusy === `${d.form}-download`} onClick={() => void runDoc(d, "download")}>
+                      {docBusy !== `${d.form}-download` && <Download className="h-4 w-4" />}Tải
+                    </Button>
+                  </div>
                 </div>
-              </div>
-
-              {/* Vượt trần: bắt buộc giải trình đặc cách */}
-              {isCeilingExceeded && (
-                <div className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-4">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-amber-700">
-                    <AlertCircle className="h-4 w-4 shrink-0" />
-                    Cần giải trình đặc cách
-                  </div>
-                  <p className="text-xs leading-relaxed text-amber-700">
-                    Đề xuất <strong>{cstdcsNominatedCount}</strong> CSTĐCS vượt chỉ tiêu <strong>{cstdcsQuota}</strong>; hồ sơ sẽ chuyển Hội đồng Trường xét đặc cách.
-                  </p>
-
-                  <div className="space-y-2 pt-1">
-                    <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-900">
-                      <input
-                        type="checkbox"
-                        checked={hasExceptionExplanation}
-                        onChange={(e) => setHasExceptionExplanation(e.target.checked)}
-                        className="h-4 w-4 rounded border-amber-200"
-                        disabled={isReadOnly}
-                      />
-                      Đính kèm văn bản giải trình
-                    </label>
-
-                    {hasExceptionExplanation && (
-                      <div className="space-y-3 pt-2">
-                        <div>
-                          <Label className="text-xs font-semibold text-slate-900">
-                            Tóm tắt giải trình <span className="text-red-600">*</span>
-                          </Label>
-                          <Textarea
-                            rows={3}
-                            placeholder="VD: cá nhân có giải thưởng quốc tế, công trình khoa học tiêu biểu..."
-                            value={exceptionExplanationText}
-                            onChange={(e) => setExceptionExplanationText(e.target.value)}
-                            disabled={isReadOnly}
-                            className="bg-white text-xs"
-                          />
-                        </div>
-                        <div>
-                          <AttachmentUploader
-                            label="Văn bản giải trình (PDF/Scan)"
-                            value={exceptionAttachmentUrl}
-                            onChange={setExceptionAttachmentUrl}
-                            upload={uploadScan}
-                            disabled={isReadOnly}
-                            helpText="Bản scan có chữ ký Trưởng đơn vị kèm minh chứng thành tích."
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Button type="button" variant="outline" onClick={handleDownloadAllZipPackage}>
+                <FolderDown className="h-4 w-4" />Tải cả gói ZIP
+              </Button>
+              {isDossierFinal && (
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <span className="text-slate-600">File đã nộp:</span>
+                  {([
+                    ["Tờ trình", scannedProposalUrl],
+                    ["Biên bản", scannedMinutesUrl],
+                    ["Bảng tổng hợp", scannedSummaryListUrl],
+                    ...(UNIT_TITLE_LABEL[unitTitleProposed] ? [["Báo cáo tập thể", scannedCollectiveReportUrl]] : []),
+                  ] as [string, string][]).filter(([, key]) => !!key).map(([label, key]) => (
+                    <Button key={label} type="button" size="sm" variant="ghost" className="text-[#21409A]"
+                      onClick={() => evaluationApi.openDossierScan(key).catch(() => toast.error("Không mở được tệp."))}>
+                      <Download className="h-4 w-4" />{label}
+                    </Button>
+                  ))}
                 </div>
               )}
-
-              {/* Gói hồ sơ thi đua số hóa (Mục III.2 CV 882) */}
-              <div className="space-y-4">
-                <div className="space-y-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
-                  <div className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-3 sm:flex-row sm:items-center">
-                    <h4 className="text-sm font-semibold text-primary">Gói hồ sơ số hóa (Mục III.2 CV 882)</h4>
-                    <Button
-                      type="button"
-                      onClick={handleDownloadAllZipPackage}
-                      className="shrink-0 bg-[#21409A] text-white hover:bg-[#1a347d]"
-                    >
-                      <FolderDown className="h-4 w-4" />
-                      Tải gói ZIP
-                    </Button>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                    {[
-                      { form: "Mẫu số 1", type: "Word", title: "Tờ trình đề nghị khen thưởng", action: handleExportToTrinhWithData, label: "Tải Tờ trình" },
-                      { form: "Mẫu số 2", type: "Word", title: "Biên bản họp thi đua đơn vị", action: handleExportBienBanThiDuaDonVi, label: "Tải Biên bản" },
-                      { form: "Mẫu số 3", type: "Excel", title: "Bảng tổng hợp đề nghị khen thưởng", action: handleExportMau03Excel, label: "Tải Bảng tổng hợp" },
-                    ].map((doc) => (
-                      <div
-                        key={doc.form}
-                        className="flex flex-col justify-between space-y-2 rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs"
-                      >
-                        <div>
-                          <div className="flex items-center justify-between">
-                            <Badge variant="outline" className="border-slate-200 bg-slate-50 text-xs font-medium text-slate-700">
-                              {doc.form}
-                            </Badge>
-                            <span className="font-mono text-xs text-slate-500">{doc.type}</span>
-                          </div>
-                          <h5 className="mt-1.5 line-clamp-1 text-sm font-semibold text-slate-900">{doc.title}</h5>
-                        </div>
-                        <Button type="button" size="sm" variant="outline" onClick={doc.action} className="w-full">
-                          <Download className="h-4 w-4" />
-                          {doc.label}
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* File nộp cấp Trường: hệ thống điền kèm chữ ký khi "Ký duyệt & nộp" (PHASE-14, thay bản scan) */}
-                <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-4">
-                  <h4 className="text-sm font-semibold text-primary">File nộp cấp Trường</h4>
-                  <p className="text-xs text-slate-600">Hệ thống tự điền và đính kèm khi bấm <strong>Ký duyệt & nộp</strong> — không cần in, ký tay hay scan.</p>
-                  <ul className="divide-y divide-slate-100 text-sm">
-                    {([
-                      ["Tờ trình (Mẫu 1)", scannedProposalUrl],
-                      ["Biên bản họp (Mẫu 2)", scannedMinutesUrl],
-                      ["Bảng tổng hợp (Mẫu 3)", scannedSummaryListUrl],
-                      ...(UNIT_TITLE_LABEL[unitTitleProposed] ? [[`Báo cáo thành tích tập thể (${unitTitleProposed === "TITLE_LDXS_TT" ? "Mẫu 5" : "Mẫu 4"})`, scannedCollectiveReportUrl]] : []),
-                    ] as [string, string][]).map(([label, key]) => (
-                      <li key={label} className="flex items-center justify-between gap-2 py-2">
-                        <span className="text-slate-800">{label}</span>
-                        {key && isDossierFinal ? (
-                          <Button type="button" size="sm" variant="outline" onClick={() => evaluationApi.openDossierScan(key).catch(() => toast.error("Không mở được tệp."))}>
-                            <Download className="h-4 w-4" />Tải file đã nộp
-                          </Button>
-                        ) : (
-                          <span className="text-xs text-slate-500">Điền khi nộp</span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
+            </div>
+          </SubmitBlock>
           </fieldset>
 
-          <div className="flex items-center justify-between pt-2">
+          {/* thanh thao tác luôn hiện ở đáy màn hình */}
+          <div className="sticky bottom-0 z-10 -mx-1 flex flex-col gap-2 border-t border-slate-200 bg-white/95 px-1 py-3 backdrop-blur sm:flex-row sm:items-center sm:justify-between">
             <Button type="button" variant="outline" onClick={() => handleTabChange("collective")}>
-              <ArrowLeft className="h-4 w-4" />
-              Quay lại
+              <ArrowLeft className="h-4 w-4" />Quay lại
             </Button>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              {!isDossierFinal && (
+                <span className={cn("text-sm", missingCount ? "text-amber-700" : "text-emerald-700")}>
+                  {missingCount ? `Còn thiếu ${missingCount} mục` : "Sẵn sàng nộp"}
+                </span>
+              )}
               <Button type="button" variant="outline" onClick={handleSaveDraft} disabled={saving || isReadOnly}>
-                <Save className="h-4 w-4" />
-                Lưu nháp
+                <Save className="h-4 w-4" />Lưu nháp
               </Button>
               {isSecretary ? (
-                <Button
-                  type="button"
-                  onClick={async () => {
-                    await handleSaveDraft();
-                    toast.success(MSG.secretarySaved);
-                  }}
-                  disabled={saving || isReadOnly}
-                  className="bg-[#21409A] text-white hover:bg-[#1a347d]"
-                >
-                  <Save className="h-4 w-4" />
-                  Lưu chờ duyệt
+                <Button type="button" onClick={async () => { await handleSaveDraft(); toast.success(MSG.secretarySaved); }}
+                  disabled={saving || isReadOnly} className="bg-[#21409A] text-white hover:bg-[#1a347d]">
+                  <Save className="h-4 w-4" />Lưu chờ duyệt
                 </Button>
               ) : (
-                <Button
-                  type="button"
-                  onClick={handleSubmit}
-                  disabled={saving || isReadOnly}
-                  className="bg-[#21409A] text-white hover:bg-[#1a347d]"
-                >
-                  <Send className="h-4 w-4" />
-                  Ký duyệt & nộp
+                <Button type="button" onClick={handleSubmit} disabled={saving || isReadOnly || missingCount > 0}
+                  title={missingCount ? "Còn thiếu mục trong \"Sẵn sàng nộp\"" : undefined} className="bg-[#21409A] text-white hover:bg-[#1a347d]">
+                  <Send className="h-4 w-4" />Ký duyệt & nộp
                 </Button>
               )}
             </div>
           </div>
+          <DocumentPreviewDialog doc={previewDoc} onClose={() => setPreviewDoc(null)} />
         </TabsContent>
         {/* Công cụ dữ liệu thử nghiệm (thu gọn mặc định) — chỉ khi backend bật công cụ thử nghiệm */}
         {devTools && <details className="group rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-xs shadow-2xs">
@@ -2151,5 +2115,33 @@ export default function UnitEvaluationProposalMasterPage() {
 
 
     </div>
+  );
+}
+
+/** Một khối của bước "Tổng hợp & ký nộp": số thứ tự, tiêu đề, nhãn trạng thái; khối chưa đủ mở sẵn, khối đã đủ thu gọn được. */
+function SubmitBlock({ id, n, title, status, statusText, children }: {
+  id: string; n: number; title: string; status: "ok" | "warn" | "wait" | "info"; statusText: string; children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(status !== "ok");
+  const tone = status === "ok" ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+    : status === "warn" ? "border-amber-200 bg-amber-50 text-amber-700"
+      : status === "wait" ? "border-blue-200 bg-blue-50 text-[#21409A]" : "border-slate-200 bg-slate-50 text-slate-600";
+  const Icon = status === "ok" ? CheckCircle2 : status === "warn" ? AlertCircle : status === "wait" ? Clock3 : FileSignature;
+  return (
+    <Card id={id} className="scroll-mt-24 border-slate-200 shadow-xs">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center gap-3 rounded-t-xl px-4 py-3 text-left hover:bg-slate-50">
+        <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
+          status === "ok" ? "bg-emerald-600 text-white" : "bg-white text-[#21409A] ring-2 ring-[#21409A]/30")}>
+          {status === "ok" ? <CheckCircle2 className="h-4 w-4" aria-label="Đã đủ" /> : n}
+        </span>
+        <span className="flex-1 text-base font-semibold text-slate-900">{title}</span>
+        <span className={cn("hidden items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium sm:inline-flex", tone)}>
+          <Icon className="h-3.5 w-3.5" />{statusText}
+        </span>
+        <ChevronDown className={cn("h-4 w-4 shrink-0 text-slate-500 transition-transform", open && "rotate-180")} />
+      </button>
+      {open && <CardContent className="space-y-4 border-t border-slate-200 pt-4">{children}</CardContent>}
+    </Card>
   );
 }

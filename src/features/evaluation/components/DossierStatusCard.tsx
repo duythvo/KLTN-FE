@@ -7,12 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import type { EvaluationActionLogDto } from "@/services/evaluation.types";
-import { dossierSteps } from "../dossierSteps";
+import { dossierSteps, type MyJourney } from "../dossierSteps";
 import { CHECK_STATE, type TitleCheck } from "../eligibilityChecklist";
 
 interface Props {
   status?: string;
   history?: EvaluationActionLogDto[];
+  /** Giai đoạn trường: khoa đã nộp / Hội đồng đang thẩm định / chờ quyết định. */
+  journey?: MyJourney | null;
   /** Viên chức quản lý là Đảng viên: có thêm bước Chi bộ nhận xét (Mẫu 03). */
   needsParty: boolean;
   /** Hết hạn hoặc đợt đã đóng: không sửa được nữa. */
@@ -40,8 +42,8 @@ const daysLeft = (iso?: string) => {
 };
 
 /** Hồ sơ đang ở bước nào, đã xong những bước nào, và người dùng cần làm gì tiếp theo. */
-export function DossierStatusCard({ status, history, needsParty, locked, returnReason, personalDeadline, reviewDeadline, titles, actions }: Props) {
-  const { steps, current } = dossierSteps(status, history, needsParty);
+export function DossierStatusCard({ status, history, journey, needsParty, locked, returnReason, personalDeadline, reviewDeadline, titles, actions }: Props) {
+  const { steps, current } = dossierSteps(status, history, needsParty, journey);
   const editing = status === "DRAFT" || status === "RETURNED";
 
   const next: { tone: Tone; icon: typeof Clock3; title: string; body: string; toSubmit?: boolean } =
@@ -74,8 +76,8 @@ export function DossierStatusCard({ status, history, needsParty, locked, returnR
       body: "Đơn vị sẽ họp bình xét và bỏ phiếu. Kết quả sẽ cập nhật tại đây.",
     }
     : status === "UNIT_REVIEWED" ? {
-      tone: "neutral", icon: Clock3, title: "Đang chờ Hội đồng Thi đua – Khen thưởng Trường xét duyệt",
-      body: "Đơn vị đã bình xét xong. Bạn không cần làm gì thêm.",
+      tone: "neutral", icon: Clock3, title: steps[current]?.waiting ?? "Đang chờ Hội đồng Thi đua – Khen thưởng Trường xét duyệt",
+      body: "Đơn vị đã bình xét xong. Bạn không cần làm gì thêm, kết quả sẽ cập nhật tại đây.",
     }
     : { tone: "success", icon: CheckCircle2, title: "Trường đã phê duyệt hồ sơ", body: "Quy trình đánh giá năm học này đã hoàn tất." };
   const tone = TONE[next.tone];

@@ -62,7 +62,7 @@ export function StepTimeline({ steps, current, error, events, title = "Lịch s�
                 {done ? <Check className="h-4 w-4" aria-label="Đã xong" /> : i + 1}
               </span>
               <p className={cn("pt-0.5 text-sm", done || now ? "font-semibold text-slate-900" : "text-slate-400")}>{s.label}</p>
-              {now && mine.length === 0 && <p className="text-sm text-slate-500">Đang thực hiện</p>}
+              {now && !error && <p className="text-sm text-[#21409A]">{s.waiting ?? "Đang thực hiện"}</p>}
 
               {mine.length > 0 && (
                 <ul className="mt-2 space-y-3 border-l border-dashed border-slate-300 pl-4">

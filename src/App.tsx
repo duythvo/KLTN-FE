@@ -45,6 +45,7 @@ const CouncilEvaluationsPage   = lazy(() => import("@/pages/CouncilEvaluationsPa
 
 // Evaluation & Emulation (EES Phase 1, 2, 3, 4, 5) feature pages
 const EvaluationWorkflowPage         = lazy(() => import("@/pages/EvaluationWorkflowPage"));
+const EvaluationDashboardPage        = lazy(() => import("@/pages/EvaluationDashboardPage"));
 const EvaluationPeriodsPage          = lazy(() => import("@/pages/EvaluationPeriodsPage"));
 const EvaluationFormTemplatesPage    = lazy(() => import("@/pages/EvaluationFormTemplatesPage"));
 const MonthlyRatingsImportPage       = lazy(() => import("@/pages/MonthlyRatingsImportPage"));
@@ -159,6 +160,7 @@ function App() {
               <Route path="/admin/periods" element={<Navigate to="/admin/evaluation-periods" replace />} />
 
               {/* Evaluation workflow hub & stages */}
+              <Route path="/evaluation/dashboard" element={<EvaluationDashboardPage />} />
               <Route path="/evaluation/workflow" element={<EvaluationWorkflowPage />} />
               <Route path="/evaluation/stages" element={<Navigate to="/evaluation/workflow" replace />} />
               <Route path="/evaluation/process" element={<Navigate to="/evaluation/workflow" replace />} />

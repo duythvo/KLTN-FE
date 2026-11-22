@@ -1,0 +1,762 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { differenceInCalendarDays, format } from "date-fns";
+import {
+  AlertTriangle, ArrowRight, Award, BadgeCheck, CheckCircle2, ClipboardCheck, Clock3, FileText, Layers, RefreshCw, Scale, Users, XCircle,
+} from "lucide-react";
+import { PageHeader } from "@/components/common/PageHeader";
+import { ProgressSteps } from "@/components/common/ProgressSteps";
+import { StepTimeline } from "@/components/common/StepTimeline";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAuth } from "@/context/AuthContext";
+import { StatKpiCard } from "@/features/dashboard/components/StatKpiCard";
+import { evaluationApi, type EvaluationStatistics, type PartyStatRow } from "@/features/evaluation/api";
+import { MonthlyRatingGrid } from "@/features/evaluation/components/MonthlyRatingGrid";
+import { DOSSIER_STATUS_LABEL, dossierEvents, dossierSteps, type MyJourney } from "@/features/evaluation/dossierSteps";
+import { RATING_LABELS } from "@/features/evaluation/exportDossier";
+import { hasRole, isEmulationCouncilMember, isPartyCellMember, isUnitOperator, ROLES } from "@/lib/roleUtils";
+import type { PeriodResponseDto, PersonalEvaluationResponseDto } from "@/services/evaluation.types";
+
+
+const UNIT_STATUS: Record<string, string> = { DRAFT: "Đang soạn", SUBMITTED: "Đã nộp", APPRAISED: "Đã thẩm định", APPROVED: "Đã duyệt" };
+const DOSSIER_STATUS: Record<string, string> = {
+  DRAFT: "Đang soạn", SUBMITTED: "Đã nộp trường", PENDING_COUNCIL_EXCEPTION: "Chờ Hội đồng", COUNCIL_APPROVED: "Trường thông qua",
+};
+const TITLE_LABEL: Record<string, string> = { TITLE_LDTT_CN: "Lao động tiên tiến", TITLE_CSTDCS: "Chiến sĩ thi đua cơ sở" };
+/** Nhóm người cần đôn đốc, theo thứ tự cần xử lý trước. */
+const FOLLOW_UP: { keys: string[]; label: string; tone: string }[] = [
+  { keys: ["RETURNED"], label: "Bị trả về, chờ sửa và nộp lại", tone: "text-rose-600" },
+  { keys: ["NOT_STARTED"], label: "Chưa tạo hồ sơ", tone: "text-slate-700" },
+  { keys: ["DRAFT"], label: "Đang soạn, chưa nộp", tone: "text-slate-700" },
+  { keys: ["WAITING"], label: "Đã nộp, chờ đơn vị duyệt", tone: "text-[#21409A]" },
+];
+/** Quá hạn nộp: người chưa nộp thành "không nộp". */
+const OVERDUE: { keys: string[]; label: string; tone: string }[] = [
+  { keys: ["NOT_STARTED", "DRAFT"], label: "Không nộp hồ sơ", tone: "text-rose-600" },
+  { keys: ["RETURNED"], label: "Bị trả về, chưa nộp lại", tone: "text-rose-600" },
+  { keys: ["WAITING"], label: "Đã nộp, chờ đơn vị duyệt", tone: "text-[#21409A]" },
+];
+const COLLECTIVE_TITLE: Record<string, string> = {
+  NONE: "Không đề nghị", TITLE_LDTT_TT: "Tập thể Lao động tiên tiến", TITLE_LDXS_TT: "Tập thể Lao động xuất sắc",
+};
+const SHORT_TITLE: Record<string, string> = { TITLE_LDTT_CN: "LĐTT", TITLE_CSTDCS: "CSTĐCS" };
+const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
+const fmtDate = (iso?: string | null) => (iso ? format(new Date(iso), "dd/MM/yyyy") : "");
+const daysLeft = (iso?: string | null) => (iso ? differenceInCalendarDays(new Date(iso), new Date()) : null);
+const rating = (r?: string | null) => (r ? RATING_LABELS[r] ?? r : "—");
+
+/** Kết quả gắn với khoá truy vấn: khoá đổi (đơn vị, làm mới) mà chưa có kết quả mới → đang tải. */
+function useKeyedLoad<T>(key: string, load: () => Promise<T>) {
+  const [result, setResult] = useState<{ key: string; data?: T; error?: boolean }>({ key: "" });
+  useEffect(() => {
+    let alive = true;
+    load().then((d) => alive && setResult({ key, data: d })).catch(() => alive && setResult({ key, error: true }));
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return result.key !== key ? { state: "loading" as const } : result.error ? { state: "error" as const } : { state: "ok" as const, data: result.data as T };
+}
+
+function ErrorBox({ onRetry, text = "Không thể tải dữ liệu. Kiểm tra kết nối rồi thử lại." }: { onRetry: () => void; text?: string }) {
+  return (
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+      {text}
+      <Button variant="outline" size="sm" onClick={onRetry}>Thử lại</Button>
+    </div>
+  );
+}
+
+function Skeleton() {
+  return (
+    <div role="status" aria-label="Đang tải" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {[0, 1, 2, 3].map((i) => <div key={i} className="h-[132px] animate-pulse rounded-xl border border-slate-200 bg-slate-50" />)}
+    </div>
+  );
+}
+
+/** Bậc xanh có thứ tự (đã kiểm tra: một tông, sáng → tối đều, bậc nhạt nhất ≥ 2:1 trên nền trắng). */
+const STAGE_RAMP = ["#86b6ef", "#5598e7", "#2a78d6", "#1c5cab", "#0d366b"];
+const NEUTRAL = "#c3c2b7";
+const CRITICAL = "#d03b3b";
+
+interface Segment { key: string; label: string; value: number; color: string; note?: string }
+
+/**
+ * Tiến độ hồ sơ: một thanh 100% chia theo giai đoạn (trái → phải là đi tới), khe trắng 2px giữa các đoạn,
+ * số in trong đoạn đủ rộng; chú giải bên dưới luôn có tên + số + %; rê / tab vào đoạn hiện chi tiết ở dòng trên thanh.
+ */
+function StageBar({ segments, total, unit = "hồ sơ" }: { segments: Segment[]; total: number; unit?: string }) {
+  const [active, setActive] = useState<string | null>(null);
+  const visible = segments.filter((s) => s.value > 0);
+  const cur = segments.find((s) => s.key === active);
+  const share = (v: number) => (total > 0 ? Math.round((v / total) * 100) : 0);
+  return (
+    <div className="space-y-4">
+      <p className="h-5 text-sm text-slate-600" aria-live="polite">
+        {cur ? <><span className="font-semibold text-slate-900">{cur.label}</span>: {cur.value} {unit} · {share(cur.value)}%{cur.note ? ` — ${cur.note}` : ""}</>
+          : <>Tổng <span className="font-semibold text-slate-900">{total}</span> {unit}. Rê chuột vào thanh để xem chi tiết.</>}
+      </p>
+      {total === 0 ? (
+        <div className="flex h-10 items-center justify-center rounded-lg bg-slate-100 text-sm text-slate-500">Chưa có dữ liệu</div>
+      ) : (
+        <div className="flex h-10 gap-0.5" role="img" aria-label={segments.map((s) => `${s.label} ${s.value}`).join(", ")}>
+          {visible.map((s, i) => {
+            const pctValue = (s.value / total) * 100;
+            const dark = STAGE_RAMP.indexOf(s.color) >= 2 || s.color === CRITICAL;
+            return (
+              <button key={s.key} type="button" aria-label={`${s.label}: ${s.value} ${unit}`}
+                onMouseEnter={() => setActive(s.key)} onMouseLeave={() => setActive(null)} onFocus={() => setActive(s.key)} onBlur={() => setActive(null)}
+                className={`flex min-w-[6px] items-center justify-center text-xs font-semibold tabular-nums outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[#21409A]
+                  ${i === 0 ? "rounded-l-md" : ""} ${i === visible.length - 1 ? "rounded-r-md" : ""} ${active && active !== s.key ? "opacity-40" : ""}`}
+                style={{ width: `${pctValue}%`, background: s.color, color: dark ? "#ffffff" : "#0b0b0b" }}>
+                {pctValue >= 8 ? s.value : ""}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+        {segments.map((s) => (
+          <li key={s.key} className={`flex items-center gap-2 text-sm ${active && active !== s.key ? "opacity-50" : ""}`}
+            onMouseEnter={() => setActive(s.key)} onMouseLeave={() => setActive(null)}>
+            <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: s.color }} aria-hidden />
+            <span className="flex-1 text-slate-700">{s.label}</span>
+            <span className="font-semibold tabular-nums text-slate-900">{s.value}</span>
+            <span className="w-10 text-right tabular-nums text-slate-500">{share(s.value)}%</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Xếp loại: cột ngang mảnh theo thứ tự mức (cao → thấp), nhãn trái, số + % in trực tiếp bên phải — không cần trục. */
+function RatingBars({ ratings, total }: { ratings: Record<string, number>; total: number }) {
+  const order = ["HOAN_THANH_XUAT_SAC_NHIEM_VU", "HOAN_THANH_TOT_NHIEM_VU", "HOAN_THANH_NHIEM_VU", "KHONG_HOAN_THANH_NHIEM_VU"];
+  const colors = ["#1c5cab", "#2a78d6", "#5598e7", "#86b6ef"];
+  const max = Math.max(1, ...order.map((k) => ratings[k] ?? 0));
+  if (total === 0) return <p className="py-6 text-center text-sm text-slate-500">Chưa có hồ sơ nộp.</p>;
+  return (
+    <ul className="space-y-3">
+      {order.map((k, i) => {
+        const v = ratings[k] ?? 0;
+        return (
+          <li key={k} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-3" title={`${RATING_LABELS[k]}: ${v} người`}>
+            <span className="truncate text-sm text-slate-700">{RATING_LABELS[k]}</span>
+            <span className="h-2.5 rounded-full bg-slate-100">
+              <span className="block h-2.5 rounded-full" style={{ width: `${(v / max) * 100}%`, background: colors[i], minWidth: v > 0 ? 6 : 0 }} />
+            </span>
+            <span className="w-20 text-right text-sm tabular-nums"><span className="font-semibold text-slate-900">{v}</span> <span className="text-slate-500">· {pct(v, total)}%</span></span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function counts(data: EvaluationStatistics) {
+  const s = data.byStatus;
+  const submitted = (s.SUBMITTED ?? 0) + (s.PARTY_REVIEWED ?? 0) + (s.UNIT_APPROVED ?? 0) + (s.UNIT_REVIEWED ?? 0) + (s.FINAL_APPROVED ?? 0);
+  const approved = (s.UNIT_APPROVED ?? 0) + (s.UNIT_REVIEWED ?? 0) + (s.FINAL_APPROVED ?? 0);
+  const reviewed = (s.UNIT_REVIEWED ?? 0) + (s.FINAL_APPROVED ?? 0);
+  return { s, submitted, approved, reviewed };
+}
+
+function RatingAndTitles({ data }: { data: EvaluationStatistics }) {
+  const submitted = counts(data).submitted;
+  return (
+    <>
+      <Card className="border border-slate-200 shadow-2xs">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base">Xếp loại</CardTitle>
+          <p className="text-sm text-slate-500">Mức mới nhất (trường &gt; đơn vị &gt; tự xếp) của {submitted} hồ sơ đã nộp</p>
+        </CardHeader>
+        <CardContent><RatingBars ratings={data.ratings} total={submitted} /></CardContent>
+      </Card>
+      <Card className="border border-slate-200 shadow-2xs">
+        <CardHeader className="pb-2"><CardTitle className="text-base">Danh hiệu đăng ký</CardTitle></CardHeader>
+        <CardContent className="grid grid-cols-2 gap-3">
+          {Object.keys(TITLE_LABEL).map((k) => {
+            const v = data.titles[k] ?? 0;
+            return (
+              <div key={k} className="space-y-2 rounded-lg bg-slate-50 p-3">
+                <p className="flex items-center gap-1.5 text-sm text-slate-600"><Award className="h-4 w-4 text-[#21409A]" />{TITLE_LABEL[k]}</p>
+                <p className="text-2xl font-semibold tabular-nums text-slate-900">{v}<span className="ml-1 text-sm font-normal text-slate-500">/ {submitted}</span></p>
+                <div className="h-1.5 rounded-full bg-white" role="progressbar" aria-label={`${TITLE_LABEL[k]} trên hồ sơ đã nộp`} aria-valuenow={pct(v, submitted)} aria-valuemin={0} aria-valuemax={100}>
+                  <div className="h-1.5 rounded-full bg-[#21409A]" style={{ width: `${pct(v, submitted)}%` }} />
+                </div>
+                <p className="text-xs text-slate-500">{pct(v, submitted)}% hồ sơ đã nộp đăng ký</p>
+              </div>
+            );
+          })}
+        </CardContent>
+      </Card>
+    </>
+  );
+}
+
+// ─── Toàn trường ─────────────────────────────────────────────────────────────
+
+function SchoolView({ period }: { period: PeriodResponseDto }) {
+  const [departmentId, setDepartmentId] = useState("ALL");
+  const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
+  const [nonce, setNonce] = useState(0);
+  const res = useKeyedLoad(`${departmentId}|${nonce}`, () =>
+    evaluationApi.getStatistics(period.id, departmentId !== "ALL" ? departmentId : undefined).then((d) => {
+      if (departmentId === "ALL") setDepartments(d.units.map((u) => ({ id: u.id, name: u.name })));
+      return d;
+    }));
+  const reload = () => setNonce((n) => n + 1);
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <Select value={departmentId} onValueChange={setDepartmentId}>
+          <SelectTrigger className="w-full bg-white sm:w-72" aria-label="Đơn vị"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">Tất cả đơn vị</SelectItem>
+            {departments.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Button variant="outline" onClick={reload} disabled={res.state === "loading"}><RefreshCw className="h-4 w-4" />Làm mới</Button>
+      </div>
+      {res.state === "error" ? <ErrorBox onRetry={reload} /> : res.state === "loading" ? <Skeleton /> : (() => {
+        const data = res.data;
+        const { s, submitted, approved, reviewed } = counts(data);
+        const staff = data.staff;
+        // trái → phải theo đường đi của hồ sơ; "bị trả về" tách màu cảnh báo, "chưa tạo" màu trung tính
+        const segments: Segment[] = [
+          { key: "none", label: "Chưa tạo hồ sơ", value: data.notStarted, color: NEUTRAL },
+          { key: "returned", label: "Bị trả về", value: s.RETURNED ?? 0, color: CRITICAL, note: "chờ cán bộ sửa và nộp lại" },
+          { key: "draft", label: "Đang soạn", value: s.DRAFT ?? 0, color: STAGE_RAMP[0] },
+          { key: "waiting", label: "Chờ đơn vị duyệt", value: (s.SUBMITTED ?? 0) + (s.PARTY_REVIEWED ?? 0), color: STAGE_RAMP[1] },
+          { key: "approved", label: "Đơn vị đã duyệt", value: s.UNIT_APPROVED ?? 0, color: STAGE_RAMP[2] },
+          { key: "reviewed", label: "Đã bình xét", value: s.UNIT_REVIEWED ?? 0, color: STAGE_RAMP[3] },
+          { key: "final", label: "Trường công nhận", value: s.FINAL_APPROVED ?? 0, color: STAGE_RAMP[4] },
+        ];
+        // đơn vị chậm nhất lên đầu
+        const units = [...data.units].sort((a, b) => pct(a.submitted, a.staff) - pct(b.submitted, b.staff) || a.name.localeCompare(b.name));
+        const q = data.quota;
+        return (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <StatKpiCard index={0} title="Cán bộ phải kê khai" value={staff} icon={Users} colorTheme="blue" subtitle={`${data.notStarted} người chưa tạo hồ sơ`} />
+              <StatKpiCard index={1} title="Đã nộp hồ sơ" value={submitted} icon={FileText} colorTheme="cyan" share={staff ? submitted / staff : 0} shareLabel="cán bộ" />
+              <StatKpiCard index={2} title="Đơn vị đã duyệt" value={approved} icon={ClipboardCheck} colorTheme="amber" share={staff ? approved / staff : 0} shareLabel="cán bộ" />
+              <StatKpiCard index={3} title="Đã bình xét" value={reviewed} icon={BadgeCheck} colorTheme="emerald" share={staff ? reviewed / staff : 0} shareLabel="cán bộ" subtitle={`${s.FINAL_APPROVED ?? 0} trường đã công nhận`} />
+            </div>
+
+            {q && (
+              <Card className={`border shadow-2xs ${q.groupA > q.ceiling ? "border-rose-200 bg-rose-50/50" : "border-slate-200"}`}>
+                <CardContent className="flex flex-col gap-4 p-5 md:flex-row md:items-center">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[#21409A]"><Scale className="h-5 w-5" /></span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-base font-semibold text-slate-900">Trần Chiến sĩ thi đua cơ sở toàn trường</p>
+                    {q.ldtt === 0 ? (
+                      <p className="text-sm text-slate-600">Chưa có hồ sơ khoa nào được Hội đồng thông qua, chưa tính được trần (20% số LĐTT được công nhận).</p>
+                    ) : <p className="text-sm text-slate-600">
+                      Tối đa 20% số LĐTT được công nhận ({q.ldtt} người) = <strong>{q.ceiling}</strong> CSTĐCS. Các khoa đã đề nghị <strong>{q.groupA}</strong>
+                      {q.groupA > q.ceiling ? <span className="font-medium text-rose-600"> (vượt trần {q.groupA - q.ceiling})</span> : <>, còn <strong>{q.ceiling - q.groupA}</strong> suất cho Hội đồng xét thêm</>}.
+                      {!q.ready && " Số liệu tạm tính: còn hồ sơ khoa chưa thẩm định xong."}
+                    </p>}
+                  </div>
+                  <div className="w-full md:w-56">
+                    <div className="h-2.5 rounded-full bg-slate-100" role="progressbar" aria-label="Đã dùng trần CSTĐCS" aria-valuenow={pct(q.groupA, q.ceiling)} aria-valuemin={0} aria-valuemax={100}>
+                      <div className={`h-2.5 rounded-full ${q.groupA > q.ceiling ? "bg-rose-500" : "bg-[#21409A]"}`} style={{ width: `${Math.min(100, pct(q.groupA, q.ceiling))}%` }} />
+                    </div>
+                    <p className="mt-1 text-right text-sm tabular-nums text-slate-600">{q.groupA}/{q.ceiling}</p>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            <div className="grid gap-5 xl:grid-cols-3">
+              <Card className="border border-slate-200 shadow-2xs xl:col-span-2">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">Hồ sơ đang ở đâu</CardTitle>
+                  <p className="text-sm text-slate-500">{staff} cán bộ phải kê khai, chia theo bước hiện tại của hồ sơ</p>
+                </CardHeader>
+                <CardContent><StageBar segments={segments} total={staff} /></CardContent>
+              </Card>
+              <div className="space-y-5"><RatingAndTitles data={data} /></div>
+            </div>
+
+            <Card className="border border-slate-200 shadow-2xs">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">Tiến độ theo đơn vị</CardTitle>
+                <p className="text-sm text-slate-500">Đơn vị nộp chậm nhất ở trên cùng.</p>
+              </CardHeader>
+              <CardContent className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Đơn vị</TableHead>
+                      <TableHead className="w-56">Đã nộp</TableHead>
+                      <TableHead className="text-right">Đã duyệt</TableHead>
+                      <TableHead className="text-right">Đã bình xét</TableHead>
+                      <TableHead>Mẫu 07</TableHead>
+                      <TableHead>Hồ sơ thi đua</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {units.length === 0 && <TableRow><TableCell colSpan={6} className="py-8 text-center text-sm text-slate-500">Chưa có dữ liệu.</TableCell></TableRow>}
+                    {units.map((u) => (
+                      <TableRow key={u.id}>
+                        <TableCell className="font-medium text-slate-900">{u.name}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <div className="h-2 flex-1 rounded-full bg-slate-100" role="progressbar" aria-valuenow={pct(u.submitted, u.staff)} aria-valuemin={0} aria-valuemax={100}>
+                              <div className="h-2 rounded-full bg-[#21409A]" style={{ width: `${pct(u.submitted, u.staff)}%` }} />
+                            </div>
+                            <span className="w-16 text-right text-sm tabular-nums text-slate-700">{u.submitted}/{u.staff}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">{u.approved}</TableCell>
+                        <TableCell className="text-right tabular-nums">{u.reviewed}</TableCell>
+                        <TableCell><Badge variant={u.unitEvaluationStatus && u.unitEvaluationStatus !== "DRAFT" ? "success" : "outline"}>{UNIT_STATUS[u.unitEvaluationStatus ?? ""] ?? "Chưa có"}</Badge></TableCell>
+                        <TableCell><Badge variant={u.dossierStatus && u.dossierStatus !== "DRAFT" ? "success" : "outline"}>{DOSSIER_STATUS[u.dossierStatus ?? ""] ?? "Chưa có"}</Badge></TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </>
+        );
+      })()}
+    </div>
+  );
+}
+
+// ─── Đơn vị ──────────────────────────────────────────────────────────────────
+
+const STATUS_FILTER: { key: string; label: string; match: (s: string) => boolean }[] = [
+  { key: "ALL", label: "Tất cả", match: () => true },
+  { key: "WAITING", label: "Chờ duyệt", match: (s) => s === "SUBMITTED" || s === "PARTY_REVIEWED" },
+  { key: "APPROVED", label: "Đã duyệt", match: (s) => s === "UNIT_APPROVED" },
+  { key: "REVIEWED", label: "Đã bình xét", match: (s) => s === "UNIT_REVIEWED" },
+  { key: "FINAL", label: "Trường công nhận", match: (s) => s === "FINAL_APPROVED" },
+];
+
+/** Danh sách hồ sơ đã nộp của đơn vị: tự xếp / danh hiệu / đơn vị xếp / trường xếp / trạng thái, lọc theo trạng thái. */
+function SubmittedTable({ rows }: { rows: EvaluationStatistics["submittedList"] }) {
+  const [filter, setFilter] = useState("ALL");
+  const f = STATUS_FILTER.find((x) => x.key === filter) ?? STATUS_FILTER[0];
+  const list = rows.filter((r) => f.match(r.status));
+  const changed = (a?: string | null, b?: string | null) => !!a && !!b && a !== b;
+  return (
+    <Card className="border border-slate-200 shadow-2xs">
+      <CardHeader className="flex flex-col gap-3 pb-2 sm:flex-row sm:items-center sm:justify-between">
+        <CardTitle className="text-base">Hồ sơ đã nộp ({rows.length})</CardTitle>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lọc theo trạng thái">
+          {STATUS_FILTER.map((x) => {
+            const n = rows.filter((r) => x.match(r.status)).length;
+            return (
+              <Button key={x.key} size="sm" variant={filter === x.key ? "default" : "outline"} aria-pressed={filter === x.key}
+                onClick={() => setFilter(x.key)} className={filter === x.key ? "bg-[#21409A] text-white hover:bg-[#1a347d]" : "text-slate-700"}>
+                {x.label} <span className="tabular-nums opacity-80">{n}</span>
+              </Button>
+            );
+          })}
+        </div>
+      </CardHeader>
+      <CardContent className="overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Họ tên</TableHead>
+              <TableHead>Tự xếp loại</TableHead>
+              <TableHead>Danh hiệu đăng ký</TableHead>
+              <TableHead>Đơn vị xếp loại</TableHead>
+              <TableHead>Trường xếp loại</TableHead>
+              <TableHead>Trạng thái</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {list.length === 0 && <TableRow><TableCell colSpan={6} className="py-8 text-center text-sm text-slate-500">Không có hồ sơ.</TableCell></TableRow>}
+            {list.map((r) => (
+              <TableRow key={r.personalId ?? r.fullName}>
+                <TableCell className="font-medium text-slate-900">{r.fullName}<span className="block text-xs font-normal text-slate-500">{r.personalId}</span></TableCell>
+                <TableCell className="text-sm">{rating(r.selfRating)}</TableCell>
+                <TableCell>
+                  {r.titles.length === 0 ? <span className="text-sm text-slate-500">—</span>
+                    : <div className="flex flex-wrap gap-1">{r.titles.map((t) => <Badge key={t} variant="outline" className="text-xs">{SHORT_TITLE[t] ?? t}</Badge>)}</div>}
+                </TableCell>
+                <TableCell className={`text-sm ${changed(r.selfRating, r.unitRating) ? "font-medium text-amber-700" : ""}`}>{rating(r.unitRating)}</TableCell>
+                <TableCell className={`text-sm ${changed(r.unitRating ?? r.selfRating, r.schoolRating) ? "font-medium text-amber-700" : ""}`}>{rating(r.schoolRating)}</TableCell>
+                <TableCell><Badge variant={r.status === "FINAL_APPROVED" ? "success" : r.status === "UNIT_REVIEWED" || r.status === "UNIT_APPROVED" ? "default" : "secondary"}>{DOSSIER_STATUS_LABEL[r.status] ?? r.status}</Badge></TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        <p className="pt-2 text-xs text-slate-500">Chữ màu cam: mức xếp loại khác với cấp trước (bị nâng hoặc hạ).</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function UnitView({ period }: { period: PeriodResponseDto }) {
+  const navigate = useNavigate();
+  const [nonce, setNonce] = useState(0);
+  const res = useKeyedLoad(`${nonce}`, () => evaluationApi.getStatistics(period.id));
+  const reload = () => setNonce((n) => n + 1);
+  if (res.state === "error") return <ErrorBox onRetry={reload} />;
+  if (res.state === "loading") return <Skeleton />;
+
+  const data = res.data;
+  const unit = data.units[0];
+  const { submitted, approved, reviewed } = counts(data);
+  const staff = data.staff;
+  const left = daysLeft(period.personalDeadline);
+  const open = (path: string) => navigate(`${path}${path.includes("?") ? "&" : "?"}periodId=${period.id}`);
+  const overdue = left != null && left < 0;
+  const groups = overdue ? OVERDUE : FOLLOW_UP;
+  const r = data.unitResult;
+  const milestones = [
+    { label: "Đã nộp", value: submitted },
+    { label: "Đơn vị đã duyệt", value: approved },
+    { label: "Đã bình xét", value: reviewed },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <Card className="border border-slate-200 shadow-2xs">
+        <CardContent className="space-y-4 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-base font-semibold text-slate-900">{unit?.name ?? "Đơn vị của tôi"}: {submitted}/{staff} cán bộ đã nộp hồ sơ</p>
+              {period.personalDeadline && (
+                <p className={`flex items-center gap-1.5 text-sm ${left != null && left <= 3 && submitted < staff ? "text-rose-600" : "text-slate-600"}`}>
+                  <Clock3 className="h-4 w-4" />
+                  Hạn nộp cá nhân {fmtDate(period.personalDeadline)}
+                  {left != null && (left > 0 ? `, còn ${left} ngày` : left === 0 ? ", hết hạn hôm nay" : ", đã quá hạn")}
+                </p>
+              )}
+            </div>
+            <Button variant="outline" size="sm" onClick={reload}><RefreshCw className="h-4 w-4" />Làm mới</Button>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {milestones.map((m) => (
+              <div key={m.label}>
+                <div className="mb-1 flex justify-between text-sm"><span className="text-slate-600">{m.label}</span><span className="tabular-nums text-slate-900">{m.value}/{staff}</span></div>
+                <div className="h-2 rounded-full bg-slate-100" role="progressbar" aria-label={m.label} aria-valuenow={pct(m.value, staff)} aria-valuemin={0} aria-valuemax={100}>
+                  <div className="h-2 rounded-full bg-[#21409A]" style={{ width: `${pct(m.value, staff)}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+          {unit && (
+            <div className="flex flex-wrap gap-x-6 gap-y-2 border-t border-slate-100 pt-3 text-sm text-slate-600">
+              <span>Mẫu 07: <Badge variant={unit.unitEvaluationStatus && unit.unitEvaluationStatus !== "DRAFT" ? "success" : "outline"}>{UNIT_STATUS[unit.unitEvaluationStatus ?? ""] ?? "Chưa có"}</Badge></span>
+              <span>Hồ sơ thi đua: <Badge variant={unit.dossierStatus && unit.dossierStatus !== "DRAFT" ? "success" : "outline"}>{DOSSIER_STATUS[unit.dossierStatus ?? ""] ?? "Chưa có"}</Badge></span>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {r && (
+        <Card className="border border-slate-200 shadow-2xs">
+          <CardHeader className="pb-2"><CardTitle className="text-base">Kết quả của đơn vị</CardTitle></CardHeader>
+          <CardContent className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow><TableHead /><TableHead>Đơn vị tự đánh giá</TableHead><TableHead>Nhà trường duyệt</TableHead></TableRow>
+              </TableHeader>
+              <TableBody>
+                <TableRow>
+                  <TableCell className="font-medium text-slate-700">Mức độ hoàn thành</TableCell>
+                  <TableCell>{rating(r.proposedRating)}</TableCell>
+                  <TableCell className={r.schoolRating && r.schoolRating !== r.proposedRating ? "font-medium text-amber-700" : ""}>{r.schoolRating ? rating(r.schoolRating) : "Chưa duyệt"}</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell className="font-medium text-slate-700">Danh hiệu tập thể</TableCell>
+                  <TableCell>{COLLECTIVE_TITLE[r.titleProposed ?? "NONE"] ?? r.titleProposed}</TableCell>
+                  <TableCell className={r.schoolTitle && r.schoolTitle !== (r.titleProposed ?? "NONE") ? "font-medium text-amber-700" : ""}>{r.schoolTitle ? COLLECTIVE_TITLE[r.schoolTitle] ?? r.schoolTitle : "Chưa duyệt"}</TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
+      <div className="grid items-start gap-5 xl:grid-cols-3">
+        <Card className="border border-slate-200 shadow-2xs xl:col-span-2">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">{overdue ? "Danh sách không nộp" : "Cần đôn đốc"} ({data.followUps.length})</CardTitle>
+            {overdue && <p className="text-sm text-slate-500">Đã quá hạn nộp cá nhân ({fmtDate(period.personalDeadline)}).</p>}
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {data.followUps.length === 0 && (
+              <p className="flex items-center gap-2 text-sm text-emerald-700"><CheckCircle2 className="h-4 w-4" />Tất cả cán bộ đã nộp và được duyệt.</p>
+            )}
+            {groups.map((g) => {
+              const people = data.followUps.filter((p) => g.keys.includes(p.category));
+              if (people.length === 0) return null;
+              return (
+                <div key={g.label}>
+                  <p className={`mb-1 text-sm font-semibold ${g.tone}`}>{g.label} ({people.length})</p>
+                  <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+                    {people.map((p) => (
+                      <li key={p.userId} className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-center sm:gap-3">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium text-slate-900">{p.fullName} <span className="font-normal text-slate-500">· {p.personalId}</span></p>
+                          {p.note && <p className="text-sm text-slate-500">Lý do trả về: {p.note}</p>}
+                        </div>
+                        {p.evaluationId && (
+                          <Button size="sm" variant="ghost" className="shrink-0 text-[#21409A]" onClick={() => open("/unit/staff-evaluations")}>{p.category === "WAITING" ? "Duyệt" : "Xem hồ sơ"}</Button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+        <div className="space-y-5"><RatingAndTitles data={data} /></div>
+      </div>
+
+      <SubmittedTable rows={data.submittedList} />
+    </div>
+  );
+}
+
+// ─── Chi bộ ──────────────────────────────────────────────────────────────────
+
+function PartyView({ period }: { period: PeriodResponseDto }) {
+  const navigate = useNavigate();
+  const [nonce, setNonce] = useState(0);
+  const res = useKeyedLoad(`${nonce}`, () => evaluationApi.getPartyStatistics(period.id));
+  const reload = () => setNonce((n) => n + 1);
+  if (res.state === "error") return <ErrorBox onRetry={reload} text="Không tải được danh sách Chi bộ (có thể bạn chưa được gán phụ trách chi bộ nào)." />;
+  if (res.state === "loading") return <Skeleton />;
+
+  const rows: PartyStatRow[] = res.data;
+  const done = rows.filter((r) => r.reviewed).length;
+  const waiting = rows.filter((r) => r.submitted && !r.reviewed).length;
+  return (
+    <div className="space-y-5">
+      <Card className="border border-slate-200 shadow-2xs">
+        <CardContent className="space-y-3 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-base font-semibold text-slate-900">Đã nhận xét {done}/{rows.length} Đảng viên quản lý (Mẫu 03)</p>
+              <p className="text-sm text-slate-600">{waiting > 0 ? `${waiting} hồ sơ đã nộp đang chờ Chi bộ nhận xét.` : "Không còn hồ sơ nào chờ nhận xét."}</p>
+            </div>
+            <Button size="sm" onClick={() => navigate(`/party/evaluation-reviews?periodId=${period.id}`)} className="gap-1.5 bg-[#21409A] text-white hover:bg-[#1a347d]">
+              Đi tới nhận xét<ArrowRight className="h-4 w-4" />
+            </Button>
+          </div>
+          <div className="h-2 rounded-full bg-slate-100" role="progressbar" aria-label="Đã nhận xét" aria-valuenow={pct(done, rows.length)} aria-valuemin={0} aria-valuemax={100}>
+            <div className="h-2 rounded-full bg-emerald-500" style={{ width: `${pct(done, rows.length)}%` }} />
+          </div>
+        </CardContent>
+      </Card>
+      <Card className="border border-slate-200 shadow-2xs">
+        <CardContent className="overflow-x-auto p-0">
+          <Table>
+            <TableHeader>
+              <TableRow><TableHead>Đảng viên</TableHead><TableHead>Đơn vị</TableHead><TableHead>Trạng thái</TableHead></TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.length === 0 && <TableRow><TableCell colSpan={3} className="py-8 text-center text-sm text-slate-500">Chi bộ không có Đảng viên quản lý cần nhận xét.</TableCell></TableRow>}
+              {rows.map((r) => (
+                <TableRow key={r.evaluationId}>
+                  <TableCell className="font-medium text-slate-900">{r.fullName} <span className="font-normal text-slate-500">· {r.personalId}</span></TableCell>
+                  <TableCell className="text-slate-600">{r.departmentName ?? "—"}</TableCell>
+                  <TableCell>
+                    {r.reviewed ? <Badge variant="success" className="gap-1"><CheckCircle2 className="h-3.5 w-3.5" />Đã nhận xét</Badge>
+                      : r.submitted ? <Badge variant="default">Chờ nhận xét</Badge>
+                        : <Badge variant="outline">Chưa nộp hồ sơ</Badge>}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+// ─── Cá nhân ─────────────────────────────────────────────────────────────────
+
+function PersonalView({ period }: { period: PeriodResponseDto }) {
+  const navigate = useNavigate();
+  const res = useKeyedLoad(period.id, () =>
+    Promise.allSettled([evaluationApi.getMyEvaluation(period.id), evaluationApi.getMyJourney(period.id)]).then(([e, j]) => ({
+      ev: e.status === "fulfilled" ? e.value ?? null : null as PersonalEvaluationResponseDto | null,
+      journey: j.status === "fulfilled" ? j.value : null as MyJourney | null,
+    })));
+  if (res.state !== "ok") return <div role="status" aria-label="Đang tải hồ sơ" className="h-48 animate-pulse rounded-xl border border-slate-200 bg-slate-50" />;
+
+  const { ev, journey } = res.data;
+  const toDossier = () => navigate(`/evaluation/my-dossier?periodId=${period.id}`);
+  if (!ev) {
+    const left = daysLeft(period.personalDeadline);
+    return (
+      <Card className="border border-dashed border-slate-300 shadow-none">
+        <CardContent className="space-y-3 p-8 text-center">
+          <p className="text-sm text-slate-600">Bạn chưa có hồ sơ tự đánh giá trong đợt này.</p>
+          {period.personalDeadline && <p className="text-sm text-slate-500">Hạn nộp {fmtDate(period.personalDeadline)}{left != null && left >= 0 ? `, còn ${left} ngày` : ""}.</p>}
+          <Button onClick={toDossier} className="bg-[#21409A] text-white hover:bg-[#1a347d]">Bắt đầu kê khai</Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const track = dossierSteps(ev.status, ev.history, !!ev.isManager && !!ev.isPartyMember, journey);
+  const returned = ev.status === "RETURNED";
+  const editing = ev.status === "DRAFT" || returned;
+  const now = track.current >= track.steps.length ? null : track.steps[track.current];
+  const deadline = returned ? ev.reviewDeadline : ev.status === "DRAFT" ? period.personalDeadline : null;
+  const left = daysLeft(deadline);
+  const titles = [
+    { key: "TITLE_LDTT_CN", r: ev.ldttResult },
+    { key: "TITLE_CSTDCS", r: ev.cstdcsResult },
+  ];
+
+  return (
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="space-y-5">
+        {/* việc cần làm ngay + hạn */}
+        <Card className={`border shadow-2xs ${returned ? "border-rose-200 bg-rose-50/50" : editing ? "border-[#21409A]/30 bg-blue-50/40" : "border-slate-200"}`}>
+          <CardContent className="space-y-4 p-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-semibold text-primary">{editing ? "Việc cần làm" : "Hồ sơ của bạn"}</h2>
+                  <Badge variant={returned ? "destructive" : ev.status === "FINAL_APPROVED" ? "success" : "secondary"}>{DOSSIER_STATUS_LABEL[ev.status] ?? ev.status}</Badge>
+                </div>
+                <p className={`mt-1 text-sm ${returned ? "text-rose-700" : "text-slate-700"}`}>
+                  {returned
+                    ? `Hồ sơ bị trả về${ev.returnReason ? `: ${ev.returnReason}` : ""}. Sửa rồi ký và nộp lại.`
+                    : ev.status === "DRAFT" ? "Hoàn thành kê khai, sau đó ký và nộp hồ sơ."
+                      : now ? `Bạn không cần làm gì thêm. Hồ sơ đang ở bước "${now.label}": ${now.waiting ?? "đang thực hiện"}.`
+                        : "Đã hoàn tất: Trường đã ban hành quyết định công nhận."}
+                </p>
+                {deadline && (
+                  <p className={`mt-1 flex items-center gap-1.5 text-sm font-medium ${left != null && left <= 3 ? "text-rose-600" : "text-slate-700"}`}>
+                    <Clock3 className="h-4 w-4" />
+                    Hạn {returned ? "nộp lại" : "nộp"}: {fmtDate(deadline)}{left != null && (left > 0 ? `, còn ${left} ngày` : left === 0 ? ", hết hạn hôm nay" : ", đã quá hạn")}
+                  </p>
+                )}
+              </div>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <Button size="sm" onClick={toDossier} className="gap-1.5 bg-[#21409A] text-white hover:bg-[#1a347d]">
+                  {editing ? "Tiếp tục kê khai" : "Mở hồ sơ"}<ArrowRight className="h-4 w-4" />
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => navigate(`/evaluation/workflow?periodId=${period.id}`)} className="gap-1.5 bg-white">
+                  <Layers className="h-4 w-4" />Lộ trình
+                </Button>
+              </div>
+            </div>
+            <ProgressSteps steps={track.steps} current={track.current} error={returned} className="overflow-x-auto" />
+          </CardContent>
+        </Card>
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          {[
+            { label: "Tự xếp loại", value: rating(ev.selfRating) },
+            { label: "Đơn vị xếp loại", value: rating(ev.unitRating) },
+            { label: "Trường xếp loại", value: rating(ev.schoolRating) },
+          ].map((x) => (
+            <Card key={x.label} className="border border-slate-200 shadow-2xs">
+              <CardContent className="p-4">
+                <p className="text-sm text-slate-500">{x.label}</p>
+                <p className="mt-1 text-sm font-semibold text-slate-900">{x.value}</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+
+        <Card className="border border-slate-200 shadow-2xs">
+          <CardHeader className="pb-2"><CardTitle className="text-base">Điều kiện danh hiệu</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            {titles.map(({ key, r }) => {
+              const registered = (ev.registeredTitles ?? []).includes(key);
+              const reasons = r ? [...(r.failedReasons ?? []), ...(r.pendingReasons ?? [])] : [];
+              return (
+                <div key={key} className="flex gap-3">
+                  {!r ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                    : r.eligible ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                      : <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />}
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-slate-900">
+                      {TITLE_LABEL[key]}: {!r ? "chưa có kết quả kiểm tra" : r.eligible ? "đủ điều kiện" : "chưa đủ điều kiện"}
+                      {registered && <Badge variant="outline" className="ml-2 text-xs">Đã đăng ký</Badge>}
+                    </p>
+                    {!r?.eligible && reasons.length > 0 && <p className="text-sm text-slate-500">{reasons[0]}{reasons.length > 1 ? ` (+${reasons.length - 1} lý do khác)` : ""}</p>}
+                  </div>
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+
+        {(ev.monthlyRatings?.length ?? 0) > 0 && (
+          <Card className="border border-slate-200 shadow-2xs">
+            <CardHeader className="pb-2"><CardTitle className="text-base">Xếp loại 12 tháng</CardTitle></CardHeader>
+            <CardContent><MonthlyRatingGrid months={ev.monthlyRatings} /></CardContent>
+          </Card>
+        )}
+      </div>
+
+      <StepTimeline {...track} error={returned} events={dossierEvents(ev.history, ev.createdAt, journey, ev)} />
+    </div>
+  );
+}
+
+// ─── Trang ───────────────────────────────────────────────────────────────────
+
+export default function EvaluationDashboardPage() {
+  const { user } = useAuth();
+  const school = isEmulationCouncilMember(user);
+  const unit = !school && isUnitOperator(user);
+  const party = isPartyCellMember(user);
+  // TC-HC / Hội đồng trường không kê khai, trừ khi kiêm Giảng viên (quyết định 2026-11-23, cùng luật User.isEvaluatedStaff ở BE)
+  const declares = !(hasRole(user, "ADMIN_TCHC", ROLES.TV_HOI_DONG_TRUONG, ROLES.CHU_TICH_HD_TRUONG, "HOI_DONG_THI_DUA_TRUONG") && !hasRole(user, ROLES.GIANG_VIEN));
+  // chỉ đợt đang diễn ra (quyết định 2026-11-23)
+  const [period, setPeriod] = useState<PeriodResponseDto | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [selectedTab, setTab] = useState<string>();
+  const tab = selectedTab ?? (school ? "school" : unit ? "unit" : party && !declares ? "party" : "personal");
+
+  useEffect(() => {
+    evaluationApi
+      .getPeriods()
+      .then((list) => setPeriod((list ?? []).find((p) => p.status === "OPEN") ?? null))
+      .catch(() => setPeriod(null))
+      .finally(() => setLoaded(true));
+  }, []);
+
+  return (
+    <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-5 pb-12">
+      <PageHeader title="Tổng quan đánh giá & thi đua" breadcrumbs={[{ label: "Đánh giá & Thi đua" }, { label: "Tổng quan" }]} />
+      {!loaded ? <Skeleton /> : !period ? (
+        <div className="rounded-xl border border-dashed border-slate-200 bg-white py-16 text-center text-sm text-slate-500">Hiện không có đợt đánh giá nào đang diễn ra.</div>
+      ) : (
+        <Tabs value={tab} onValueChange={setTab}>
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <TabsList>
+              {school && <TabsTrigger value="school">Toàn trường</TabsTrigger>}
+              {unit && <TabsTrigger value="unit">Đơn vị của tôi</TabsTrigger>}
+              {party && <TabsTrigger value="party">Chi bộ</TabsTrigger>}
+              {declares && <TabsTrigger value="personal">Cá nhân</TabsTrigger>}
+            </TabsList>
+            <p className="text-sm text-slate-600">Đợt: <span className="font-medium text-slate-900">{period.name}</span></p>
+          </div>
+          {school && <TabsContent value="school"><SchoolView period={period} /></TabsContent>}
+          {unit && <TabsContent value="unit"><UnitView period={period} /></TabsContent>}
+          {party && <TabsContent value="party"><PartyView period={period} /></TabsContent>}
+          {declares && <TabsContent value="personal"><PersonalView period={period} /></TabsContent>}
+        </Tabs>
+      )}
+    </div>
+  );
+}

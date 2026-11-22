@@ -688,6 +688,13 @@ export function Sidebar({
       label: "Tổng quan & Tiến độ",
       items: [
         {
+          label: "Tổng quan",
+          to: "/evaluation/dashboard",
+          icon: LayoutDashboard,
+          show: true,
+          isMatch: (p: string) => p === "/evaluation/dashboard",
+        },
+        {
           label: "Lộ trình quy trình theo giai đoạn",
           to: "/evaluation/workflow",
           icon: Layers,

@@ -59,6 +59,30 @@ export const evaluationApi = {
     return res.data.result;
   },
 
+  /** Trang lộ trình: mã bước bắt buộc → đã hoàn thành (của người đang đăng nhập). */
+  getWorkflowProgress: async (periodId: string): Promise<Record<string, boolean>> => {
+    const res = await apiClient.get<ApiResponse<Record<string, boolean>>>(`/api/ees/v1/periods/${periodId}/workflow-progress`);
+    return res.data.result ?? {};
+  },
+
+  /** Hồ sơ của tôi sau bình xét: các vòng bỏ phiếu, hồ sơ khoa lên trường, quyết định. */
+  getMyJourney: async (periodId: string): Promise<import("./dossierSteps").MyJourney> => {
+    const res = await apiClient.get<ApiResponse<import("./dossierSteps").MyJourney>>(`/api/ees/v1/periods/${periodId}/my-journey`);
+    return res.data.result;
+  },
+
+  /** Trang Tổng quan: số liệu hồ sơ của đợt (toàn trường lọc theo đơn vị; lãnh đạo khoa chỉ đơn vị mình). */
+  getStatistics: async (periodId: string, departmentId?: string): Promise<EvaluationStatistics> => {
+    const res = await apiClient.get<ApiResponse<EvaluationStatistics>>(`/api/ees/v1/periods/${periodId}/statistics`, { params: { departmentId } });
+    return res.data.result;
+  },
+
+  /** Tổng quan Chi bộ: Đảng viên quản lý cần nhận xét (Mẫu 03). */
+  getPartyStatistics: async (periodId: string): Promise<PartyStatRow[]> => {
+    const res = await apiClient.get<ApiResponse<PartyStatRow[]>>(`/api/ees/v1/periods/${periodId}/party-statistics`);
+    return res.data.result ?? [];
+  },
+
   getActivePeriod: async (): Promise<PeriodResponseDto> => {
     const res = await apiClient.get<ApiResponse<PeriodResponseDto>>("/api/ees/v1/periods/active");
     return res.data.result;
@@ -467,6 +491,12 @@ export const evaluationApi = {
 
   // ─── Phase 4: Council Appraisal & Emulation Decision (Module 4) ────────────
 
+  /** Tiến độ thẩm định từng đơn vị (kể cả chưa nộp: status null). */
+  getSchoolReviewProgress: async (periodId: string): Promise<SchoolUnitProgress[]> => {
+    const res = await apiClient.get<ApiResponse<SchoolUnitProgress[]>>("/api/ees/v1/council/school-review/progress", { params: { periodId } });
+    return res.data.result ?? [];
+  },
+
   getCouncilAppraisalSummary: async (
     periodId: string
   ): Promise<CouncilAppraisalSummaryDto> => {
@@ -857,4 +887,43 @@ export interface FinalList {
   candidates: { evaluationId: string; fullName: string; departmentName: string; agree: number; ratio: number; passed: boolean | null }[];
   people: FinalPerson[];
   collectives: { departmentId: string; departmentName: string; rating: string | null; title: string | null; titleLabel: string | null }[];
+}
+
+export interface EvaluationStatistics {
+  staff: number;
+  notStarted: number;
+  byStatus: Record<string, number>;
+  ratings: Record<string, number>;
+  titles: Record<string, number>;
+  units: { id: string; name: string; staff: number; submitted: number; approved: number; reviewed: number; unitEvaluationStatus?: string | null; dossierStatus?: string | null }[];
+  /** Chỉ trang đơn vị: người cần đôn đốc. category: NOT_STARTED | DRAFT | RETURNED | WAITING. */
+  followUps: { userId: string; fullName: string; personalId?: string; category: string; evaluationId?: string | null; note?: string | null }[];
+  /** Chỉ trang toàn trường: trần CSTĐCS (20% LĐTT). */
+  quota?: { ready: boolean; ldtt: number; ceiling: number; groupA: number } | null;
+  /** Chỉ trang đơn vị: từng hồ sơ đã nộp. */
+  submittedList: { fullName: string; personalId?: string | null; selfRating?: string | null; titles: string[]; unitRating?: string | null; schoolRating?: string | null; status: string }[];
+  /** Chỉ trang đơn vị: đơn vị tự đánh giá so với Nhà trường duyệt. */
+  unitResult?: { proposedRating?: string | null; titleProposed?: string | null; schoolRating?: string | null; schoolTitle?: string | null; unitEvaluationStatus?: string | null; dossierStatus?: string | null } | null;
+}
+
+export interface PartyStatRow {
+  evaluationId: string;
+  fullName: string;
+  personalId?: string | null;
+  departmentName?: string | null;
+  submitted: boolean;
+  reviewed: boolean;
+}
+
+export interface SchoolUnitProgress {
+  departmentId: string;
+  departmentName: string;
+  dossierId?: string | null;
+  /** null = chưa nộp (chưa có hồ sơ hoặc còn nháp). */
+  status?: string | null;
+  people: number;
+  withComment: number;
+  groupA: number;
+  groupAReviewed: number;
+  collectiveDone: boolean;
 }

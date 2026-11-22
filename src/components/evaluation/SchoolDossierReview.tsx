@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Download, FileText, Loader2, XCircle } from "lucide-react";
+import { ArrowRight, CheckCircle2, Download, FileText, Loader2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { ProgressSteps } from "@/components/common/ProgressSteps";
 import { Textarea } from "@/components/ui/textarea";
 import { evaluationApi, type LeaderComments, type SchoolDecision, type SchoolPeople, type SchoolPersonRow } from "@/features/evaluation/api";
 import { exportMau0102, exportMau06, mau0102Values, buildMau06Data, part4From, RATING_LABELS, type DossierForExport } from "@/features/evaluation/exportDossier";
@@ -17,7 +18,11 @@ interface Props {
   departmentName: string;
   /** Sau khi Thông qua / Trả về: trang cha tải lại bảng tổng hợp và đóng khung. */
   onConcluded: () => void;
+  /** Đã chấm tập thể (Mẫu 07 + xếp loại + danh hiệu) — từ tiến độ thẩm định của trang cha. */
+  collectiveDone?: boolean;
 }
+
+const STEP_KEYS = ["minutes", "people", "collective", "conclude"] as const;
 
 const RATINGS = Object.keys(RATING_LABELS);
 
@@ -46,7 +51,10 @@ const ratingLabel = (r?: string | null) => (r && RATING_LABELS[r]) || "—";
  * PHASE-15 ① — màn "Hồ sơ khoa" của Nhà trường. Tab 1: tờ trình & biên bản; Tab 2: cá nhân (Mẫu 01/02, Mẫu 6, mục IV hàng loạt).
  * Tab 3 (tập thể) và Tab 4 (kết luận) làm ở bước ①b.
  */
-export function SchoolDossierReview({ periodId, departmentId, dossierId, departmentName, onConcluded }: Props) {
+export function SchoolDossierReview({ periodId, departmentId, dossierId, departmentName, onConcluded, collectiveDone }: Props) {
+  const [tab, setTab] = useState<(typeof STEP_KEYS)[number]>("minutes");
+  const [minutesSeen, setMinutesSeen] = useState(false);
+  const [collectiveSaved, setCollectiveSaved] = useState(false);
   const [dossier, setDossier] = useState<EmulationDossierResponseDto | null>(null);
   const [leader, setLeader] = useState<LeaderComments | null>(null);
   const [evals, setEvals] = useState<DossierForExport[]>([]);
@@ -139,14 +147,30 @@ export function SchoolDossierReview({ periodId, departmentId, dossierId, departm
     ["Danh sách tổng hợp đề nghị", dossier?.scannedSummaryListUrl],
   ];
 
+  // các bước thẩm định một khoa: bước chưa đủ đầu tiên là bước hiện tại
+  const peopleDone = rows.length > 0 && done === rows.length && rows.every((r) => r.cstdcsGroup !== "A" || r.schoolReviewed);
+  const concluded = !!people?.status && people.status !== "SUBMITTED" && people.status !== "PENDING_COUNCIL_EXCEPTION";
+  const doneFlags = [minutesSeen || concluded, peopleDone || concluded, !!collectiveDone || collectiveSaved || concluded, concluded];
+  const firstOpen = doneFlags.findIndex((f) => !f);
+  const currentStep = firstOpen === -1 ? STEP_KEYS.length : firstOpen;
+  const aCount = rows.filter((r) => r.cstdcsGroup === "A").length;
+  const steps = [
+    { key: "minutes", label: "Tờ trình & biên bản" },
+    { key: "people", label: `Cá nhân · mục IV ${done}/${rows.length}${aCount ? ` · CSTĐCS ${rows.filter((r) => r.cstdcsGroup === "A" && r.schoolReviewed).length}/${aCount}` : ""}` },
+    { key: "collective", label: "Tập thể (Mẫu 07)" },
+    { key: "conclude", label: "Kết luận" },
+  ];
+  const go = (next: (typeof STEP_KEYS)[number]) => { if (tab === "minutes") setMinutesSeen(true); setTab(next); };
+  const nextButton = (to: (typeof STEP_KEYS)[number], label: string) => (
+    <div className="flex justify-end border-t border-slate-100 pt-3">
+      <Button type="button" className="gap-1.5 bg-[#21409A] text-white hover:bg-[#1a347d]" onClick={() => go(to)}>{label}<ArrowRight className="h-4 w-4" /></Button>
+    </div>
+  );
+
   return (
-    <Tabs defaultValue="minutes" className="space-y-3">
-      <TabsList className="bg-slate-100 p-1">
-        <TabsTrigger value="minutes">Tờ trình & biên bản</TabsTrigger>
-        <TabsTrigger value="people">Cá nhân ({rows.length})</TabsTrigger>
-        <TabsTrigger value="collective">Tập thể</TabsTrigger>
-        <TabsTrigger value="conclude">Kết luận</TabsTrigger>
-      </TabsList>
+    <Tabs value={tab} onValueChange={(v) => go(v as (typeof STEP_KEYS)[number])} className="space-y-3">
+      <ProgressSteps steps={steps} current={currentStep} selected={STEP_KEYS.indexOf(tab)} onSelect={(i) => go(STEP_KEYS[i])}
+        className="overflow-x-auto rounded-lg border border-slate-200 bg-white px-2 pb-2 pt-3" />
 
       {/* ── Tab 1 ── */}
       <TabsContent value="minutes" className="space-y-3">
@@ -183,6 +207,7 @@ export function SchoolDossierReview({ periodId, departmentId, dossierId, departm
             </div>
           ))}
         </div>
+        {nextButton("people", "Tiếp: Cá nhân")}
       </TabsContent>
 
       {/* ── Tab 2 ── */}
@@ -280,10 +305,12 @@ export function SchoolDossierReview({ periodId, departmentId, dossierId, departm
               onClose={() => setOpenId(null)} onDownload={(k) => void download(open.evaluationId, k)} onReviewed={(v) => void markReviewed(open, v)} />
           )}
         </div>
+        {nextButton("collective", "Tiếp: Tập thể")}
       </TabsContent>
 
-      <TabsContent value="collective">
-        <SchoolCollectiveTab dossierId={dossierId} periodId={periodId} departmentId={departmentId} onSaved={() => undefined} />
+      <TabsContent value="collective" className="space-y-3">
+        <SchoolCollectiveTab dossierId={dossierId} periodId={periodId} departmentId={departmentId} onSaved={() => setCollectiveSaved(true)} />
+        {nextButton("conclude", "Tiếp: Kết luận")}
       </TabsContent>
 
       <TabsContent value="conclude">

@@ -7,6 +7,8 @@ export interface ProgressStep {
   label: string;
   /** Thời điểm hoàn thành (ISO), hiện dưới nhãn khi bước đã xong. */
   at?: string;
+  /** Khi là bước hiện tại: đang chờ ai / cần làm gì (StepTimeline hiện thay cho "Đang thực hiện"). */
+  waiting?: string;
 }
 
 /**
