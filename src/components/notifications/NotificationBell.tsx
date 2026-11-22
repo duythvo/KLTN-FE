@@ -111,7 +111,7 @@ export function NotificationBell() {
                 <div className="min-w-0 flex-1">
                   <p className={cn("text-sm leading-snug", n.read ? "text-slate-700" : "font-semibold text-slate-900")}>{n.title}</p>
                   {n.content && <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">{n.content}</p>}
-                  <p className="mt-1 text-[11px] text-slate-500">{timeAgo(n.createdAt)}</p>
+                  <p className="mt-1 text-sm text-slate-500">{timeAgo(n.createdAt)}</p>
                 </div>
                 {!n.read && <span aria-label="Chưa đọc" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#21409A]" />}
               </DropdownMenuItem>

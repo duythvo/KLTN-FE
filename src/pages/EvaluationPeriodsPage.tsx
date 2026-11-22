@@ -721,7 +721,7 @@ export default function EvaluationPeriodsPage() {
                       className="text-xs mt-1"
                       required
                     />
-                    <p className="mt-1 text-[11px] leading-snug text-slate-500">
+                    <p className="mt-1 text-sm leading-snug text-slate-500">
                       Chi bộ nhận xét, trưởng đơn vị duyệt / trả về, cán bộ nộp lại hồ sơ bị trả về đến mốc này. Sau đó danh sách bình xét bị chốt để họp bỏ phiếu.
                     </p>
                   </div>
