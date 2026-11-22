@@ -16,7 +16,9 @@ const soon = new Date(Date.now() + 5 * 864e5).toISOString();
 const period = { id: "p1", name: "Đánh giá, phân loại viên chức và xét thi đua năm học 2025-2026", academicYear: "2025-2026", status: "OPEN", personalDeadline: soon, unitDeadline: soon };
 const dept = { id: "d1", departmentName: "Khoa Công nghệ Thông tin", departmentCode: "CNTT" };
 const me = { id: "u1", personalId: "tk01", fullName: "Trần Thị Bình", departmentId: "d1", departmentName: dept.departmentName,
-  roles: [{ name: "TRUONG_DON_VI" }, { name: "THU_KY_KHOA" }, { name: "GIANG_VIEN" }] };
+  roles: [{ name: "TRUONG_DON_VI" }, { name: "THU_KY_KHOA" }, { name: "GIANG_VIEN" },
+    // ?admin: system admin sees the department picker in the unit page header (wide header actions)
+    ...(new URLSearchParams(location.search).has("admin") ? [{ name: "QUAN_TRI_VIEN_HE_THONG" }] : [])] };
 const staff = { id: "u2", personalId: "gv02", fullName: "Lê Văn Cường", departmentId: "d1" };
 const evaluation = { id: "e2", userId: "u2", personalId: "gv02", fullName: staff.fullName, status: "SUBMITTED", formType: "MAU_01_VIEN_CHUC",
   selfRating: "HOAN_THANH_TOT_NHIEM_VU", isProxy: true, createdAt: "2026-11-10T08:00:00",

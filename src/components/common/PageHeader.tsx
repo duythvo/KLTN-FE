@@ -35,12 +35,13 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        // wrap instead of squeezing: the title keeps ~20rem, actions drop to the next line when they do not fit
+        // wrap instead of squeezing: the title block keeps its natural width (basis auto), so actions drop to the
+        // next line when both do not fit; the title only wraps when it alone is wider than the page
         "flex min-w-0 flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-slate-200 pb-4",
         className
       )}
     >
-      <div className="min-w-0 flex-[1_1_20rem]">
+      <div className="min-w-0 max-w-full flex-auto">
         {breadcrumbs && breadcrumbs.length > 0 && (
           <nav
             aria-label="Breadcrumb"
