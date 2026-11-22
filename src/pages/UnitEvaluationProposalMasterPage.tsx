@@ -20,7 +20,6 @@ import {
   Download,
   ChevronDown,
   ChevronUp,
-  Lock,
   FileSignature,
   FolderDown,
   FlaskConical,
@@ -32,6 +31,9 @@ import { exportMau0102, mau0102Blob, part4From, type Mau0102Part3 } from "@/feat
 import type { LeaderCommentRow } from "@/features/evaluation/api";
 import { useEvaluationDevTools } from "@/features/evaluation/useEvaluationDevTools";
 import { PageHeader } from "@/components/common/PageHeader";
+import { ProgressSteps, type ProgressStep } from "@/components/common/ProgressSteps";
+import { DossierTaskList, type DossierTask } from "@/features/evaluation/components/DossierTaskList";
+import { EvaluationHistory } from "@/features/evaluation/components/EvaluationHistory";
 import { cn, getErrorMessage } from "@/lib/utils";
 import { UNIT_PROPOSAL_MESSAGES as MSG } from "@/constants/messages-unit-proposal";
 import JSZip from "jszip";
@@ -76,7 +78,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { toast } from "sonner";
 
 // Ô tải bản scan có chữ ký: file được tải lên server, giá trị lưu là key do server cấp (PHASE-10 WP3)
@@ -1079,6 +1081,29 @@ export default function UnitEvaluationProposalMasterPage() {
     },
   ];
 
+  const unitSteps: ProgressStep[] = [
+    ...stepList.map((st) => ({ key: st.id, label: st.title })),
+    { key: "council", label: "Hội đồng Trường xét", at: dossier?.submittedAt },
+    { key: "result", label: "Có kết quả" },
+  ];
+  const unitCurrent = isDossierFinal
+    ? (dossier?.status === "COUNCIL_APPROVED" ? unitSteps.length : 3)
+    : !isStep1Completed ? 0 : !isStep2Completed ? 1 : 2;
+  const unitTasks: (DossierTask & { tab: string })[] = [
+    { key: "hop", label: "Họp và bình xét cá nhân", level: "required", tab: "meeting_individual", href: "#unit-steps", done: isStep1Completed },
+    { key: "mau07", label: "Tự đánh giá đơn vị (Mẫu 07)", level: "required", tab: "collective", href: "#don-vi-mau07", done: isDossierFinal || mau07Valid(mau07) },
+    { key: "xep-loai", label: "Đề xuất xếp loại chất lượng đơn vị", level: "required", tab: "collective", href: "#don-vi-xep-loai", done: isDossierFinal || !!proposedRating },
+    { key: "danh-hieu", label: "Đề xuất danh hiệu tập thể", level: "optional", tab: "collective", href: "#don-vi-danh-hieu", done: unitTitleProposed !== "NONE" },
+    { key: "to-trinh", label: "Nhập số tờ trình", level: "required", tab: "proposal", href: "#don-vi-to-trinh", done: isDossierFinal || !!proposalNumber.trim() },
+    { key: "nop", label: "Ký duyệt và nộp cấp Trường", level: "required", tab: "proposal", href: "#don-vi-to-trinh", done: isDossierFinal },
+  ];
+  const openUnitTask = (task: DossierTask) => {
+    const step = stepList.find((st) => st.id === unitTasks.find((t) => t.key === task.key)?.tab);
+    if (!step) return;
+    handleStepClick(step);
+    if (step.isUnlocked || isDossierFinal) setTimeout(() => document.querySelector(task.href)?.scrollIntoView({ behavior: "smooth" }), 50);
+  };
+
   const handleStepClick = (step: (typeof stepList)[0]) => {
     if (isDossierFinal) {
       handleTabChange(step.id);
@@ -1224,27 +1249,25 @@ export default function UnitEvaluationProposalMasterPage() {
           else handleTabChange(val);
         }}
       >
-        <TabsList className="grid h-auto w-full grid-cols-1 gap-1 border border-slate-200 bg-slate-100 md:grid-cols-3">
-          {stepList.map((step) => {
-            const StepIcon = step.isCompleted ? CheckCircle2 : step.isUnlocked || isDossierFinal ? step.icon : Lock;
-            return (
-              <TabsTrigger
-                key={step.id}
-                value={step.id}
-                disabled={!step.isUnlocked && !isDossierFinal}
-                className="justify-start gap-2 whitespace-normal px-3 py-2 text-left data-[state=active]:text-[#21409A]"
-              >
-                <StepIcon className={cn("h-4 w-4 shrink-0", step.isCompleted && "text-emerald-600")} />
-                <span className="flex-1">{step.title}</span>
-                {step.isCompleted && (
-                  <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-xs font-medium text-emerald-700">
-                    Hoàn thành
-                  </Badge>
-                )}
-              </TabsTrigger>
-            );
-          })}
-        </TabsList>
+        <Card id="unit-steps" className="scroll-mt-24 border-slate-200 px-2 py-3 shadow-xs">
+          <ProgressSteps
+            steps={unitSteps}
+            current={unitCurrent}
+            selected={stepList.findIndex((st) => st.id === activeTab)}
+            onSelect={(i) => handleStepClick(stepList[i])}
+            canSelect={(i) => i < stepList.length && (stepList[i].isUnlocked || isDossierFinal)}
+          />
+        </Card>
+        <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <aside className="space-y-4 xl:sticky xl:top-20 xl:order-last xl:mt-4">
+          <DossierTaskList tasks={unitTasks} onSelect={openUnitTask} />
+          <EvaluationHistory
+            items={dossier?.submittedAt ? [{ action: "SUBMITTED", actorPersonalId: "", createdAt: dossier.submittedAt }] : []}
+            createdAt={dossier?.createdAt}
+            emptyText="Chưa có thao tác nào. Hồ sơ ghi lại khi đơn vị nộp lên Trường."
+          />
+        </aside>
+        <div className="min-w-0">
 
         {/* ══════════════════════════════════════════════════════════════════
             BƯỚC 1: CUỘC HỌP ĐƠN VỊ & BÌNH XÉT CÁ NHÂN VIÊN CHỨC
@@ -1326,7 +1349,7 @@ export default function UnitEvaluationProposalMasterPage() {
             const t = mau07Totals(mau07, precheck?.criteriaII1Score);
             const setI = (k: number, v: string) => setMau07({ ...mau07, i: mau07.i.map((x, j) => (j === k ? v : x)) });
             return (
-              <Card className="border-slate-200 shadow-xs">
+              <Card id="don-vi-mau07" className="scroll-mt-24 border-slate-200 shadow-xs">
                 <CardHeader className="border-b border-slate-200 pb-3">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <CardTitle className="text-base font-semibold text-slate-900">Phiếu tự đánh giá, xếp loại chất lượng đơn vị (Mẫu 07)</CardTitle>
@@ -1397,7 +1420,7 @@ export default function UnitEvaluationProposalMasterPage() {
           })()}
 
           {/* Xếp loại chất lượng đơn vị & tỷ lệ biểu quyết */}
-          <Card className="border-slate-200 shadow-xs">
+          <Card id="don-vi-xep-loai" className="scroll-mt-24 border-slate-200 shadow-xs">
             <CardHeader className="border-b border-slate-200 pb-3">
               <CardTitle className="text-base font-semibold text-slate-900">Xếp loại chất lượng đơn vị</CardTitle>
             </CardHeader>
@@ -1480,7 +1503,7 @@ export default function UnitEvaluationProposalMasterPage() {
           </Card>
 
           {/* Danh hiệu thi đua tập thể */}
-          <Card className="border-slate-200 shadow-xs">
+          <Card id="don-vi-danh-hieu" className="scroll-mt-24 border-slate-200 shadow-xs">
             <CardHeader className="flex flex-col gap-3 border-b border-slate-200 pb-3 md:flex-row md:items-center md:justify-between">
               <CardTitle className="text-base font-semibold text-slate-900">Danh hiệu thi đua tập thể</CardTitle>
               {unitTitleProposed !== "NONE" && (
@@ -1846,7 +1869,7 @@ export default function UnitEvaluationProposalMasterPage() {
           )}
           <fieldset disabled={!unitDone} className="disabled:opacity-60">
           {/* Tờ trình & gói hồ sơ thi đua số hóa */}
-          <Card className="border-slate-200 shadow-xs">
+          <Card id="don-vi-to-trinh" className="scroll-mt-24 border-slate-200 shadow-xs">
             <CardHeader className="border-b border-slate-200 pb-3">
               <CardTitle className="text-base font-semibold text-slate-900">Tờ trình & hồ sơ nộp cấp Trường</CardTitle>
             </CardHeader>
@@ -2120,6 +2143,8 @@ export default function UnitEvaluationProposalMasterPage() {
             </div>
           </div>
         </TabsContent>
+        </div>
+        </div>
       </Tabs>
 
 

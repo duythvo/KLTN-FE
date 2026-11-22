@@ -75,9 +75,11 @@ export function buildEligibilityChecklist(input: {
   ldtt?: EligibilityResultDto | null;
   cstdcs?: EligibilityResultDto | null;
   selfRating?: string;
-  hasInnovation: boolean;
+  /** Mặc định lấy từ kết quả thẩm định CSTĐCS của backend. */
+  hasInnovation?: boolean;
 }): TitleCheck[] | null {
-  const { ldtt, cstdcs, selfRating, hasInnovation } = input;
+  const { ldtt, cstdcs, selfRating } = input;
+  const hasInnovation = input.hasInnovation ?? Boolean(cstdcs?.metrics?.hasApprovedInnovation);
   if (!ldtt) return null;
   const m = ldtt.metrics ?? {};
 

@@ -46,6 +46,10 @@ import {
 import { toast } from "sonner";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EvaluationHistory } from "@/features/evaluation/components/EvaluationHistory";
+import { EligibilityChecklist } from "@/features/evaluation/components/EligibilityChecklist";
+import { buildEligibilityChecklist } from "@/features/evaluation/eligibilityChecklist";
+import { dossierSteps } from "@/features/evaluation/dossierSteps";
+import { ProgressSteps } from "@/components/common/ProgressSteps";
 
 /** Còn chưa đầy `days` ngày đến mốc (gọi từ event handler, không gọi khi render). */
 function isWithinDays(iso: string | undefined, days: number) {
@@ -676,9 +680,9 @@ export default function UnitStaffEvaluationsPage() {
       {/* DIALOG XEM CHI TIẾT HỒ SƠ */}
       {viewingEval && (
         <Dialog open={!!viewingEval} onOpenChange={(open) => !open && setViewingEval(null)}>
-          <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
+          <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2">
+              <DialogTitle className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2 pr-8">
                 <span>
                   {viewingEval.fullName} ({viewingEval.personalId})
                 </span>
@@ -698,7 +702,17 @@ export default function UnitStaffEvaluationsPage() {
               </DialogDescription>
             </DialogHeader>
 
-            <div className="space-y-5 text-sm pt-2">
+            <ProgressSteps
+              {...dossierSteps(viewingEval.status, viewingEval.history, !!viewingEval.isManager && !!viewingEval.isPartyMember)}
+              error={viewingEval.status === "RETURNED"}
+              className="rounded-xl border border-slate-200 px-2 py-4"
+            />
+
+            <div className="grid items-start gap-5 pt-2 lg:grid-cols-[minmax(0,1fr)_280px]">
+            <aside className="lg:sticky lg:top-0 lg:order-last">
+              <EvaluationHistory items={viewingEval.history} createdAt={viewingEval.createdAt} emptyText="Chưa có thao tác nào." />
+            </aside>
+            <div className="min-w-0 space-y-5 text-sm">
               {/* Cảnh báo nếu bị trả về */}
               {viewingEval.status === "RETURNED" && viewingEval.returnReason && (
                 <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-900 text-xs">
@@ -707,7 +721,6 @@ export default function UnitStaffEvaluationsPage() {
                 </div>
               )}
 
-              <EvaluationHistory items={viewingEval.history} />
 
               {/* PHẦN I: KẾT QUẢ TỰ ĐÁNH GIÁ */}
               <div className="border border-slate-200 rounded-lg p-4 space-y-3 bg-slate-50">
@@ -805,6 +818,13 @@ export default function UnitStaffEvaluationsPage() {
                 </div>
               </div>
 
+              <section className="space-y-3">
+                <h4 className="text-sm font-semibold text-slate-900">Điều kiện danh hiệu</h4>
+                <EligibilityChecklist
+                  titles={buildEligibilityChecklist({ ldtt: viewingEval.ldttResult, cstdcs: viewingEval.cstdcsResult, selfRating: viewingEval.selfRating })}
+                />
+              </section>
+
               {/* PHẦN III: BÁO CÁO THÀNH TÍCH CSTĐCS (NẾU CÓ ĐĂNG KÝ CSTĐCS) */}
               {viewingEval.registeredTitles?.includes("TITLE_CSTDCS") && (
                 <div className="border border-slate-200 rounded-lg p-4 space-y-3 bg-slate-50">
@@ -865,6 +885,7 @@ export default function UnitStaffEvaluationsPage() {
                   })()}
                 </div>
               )}
+            </div>
             </div>
 
             <DialogFooter className="border-t border-slate-200 pt-3 flex justify-between items-center">

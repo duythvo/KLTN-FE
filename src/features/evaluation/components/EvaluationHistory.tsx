@@ -1,7 +1,15 @@
 import { BadgeCheck, FilePlus2, History, MessageSquareText, RotateCcw, Send } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
-import type { EvaluationActionLogDto } from "@/services/evaluation.types";
+
+/** Một thao tác: action là mã đã biết (SUBMITTED, APPROVED…) hoặc nhãn tự do (hiện nguyên văn). */
+export interface HistoryItem {
+  action: string;
+  actorName?: string;
+  actorPersonalId?: string;
+  note?: string | null;
+  createdAt: string;
+}
 
 const ACTIONS: Record<string, { label: string; icon: typeof Send; tone: string }> = {
   CREATED: { label: "Tạo hồ sơ", icon: FilePlus2, tone: "text-slate-600 bg-slate-50 ring-slate-200" },
@@ -19,14 +27,14 @@ interface Entry { action: string; actor?: string; note?: string; at: Date }
  * createdAt: thêm nút "Tạo hồ sơ" đầu cây. emptyText: hiện khi chưa có thao tác (không truyền thì ẩn hẳn).
  */
 export function EvaluationHistory({ items, createdAt, emptyText, className }: {
-  items?: EvaluationActionLogDto[];
+  items?: HistoryItem[];
   createdAt?: string;
   emptyText?: string;
   className?: string;
 }) {
   const entries: Entry[] = [
     ...(createdAt ? [{ action: "CREATED", at: new Date(createdAt) }] : []),
-    ...(items ?? []).map((h) => ({ action: h.action, actor: h.actorName || h.actorPersonalId, note: h.note, at: new Date(h.createdAt) })),
+    ...(items ?? []).map((h) => ({ action: h.action, actor: h.actorName || h.actorPersonalId, note: h.note ?? undefined, at: new Date(h.createdAt) })),
   ].sort((a, b) => a.at.getTime() - b.at.getTime());
   if (entries.length === 0 && !emptyText) return null;
 

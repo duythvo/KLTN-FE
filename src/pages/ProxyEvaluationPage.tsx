@@ -1,4 +1,8 @@
 import { PageHeader } from "@/components/common/PageHeader";
+import { ProgressSteps } from "@/components/common/ProgressSteps";
+import { DossierTaskList, type DossierTask } from "@/features/evaluation/components/DossierTaskList";
+import { EvaluationHistory } from "@/features/evaluation/components/EvaluationHistory";
+import { DOSSIER_STATUS_LABEL, dossierSteps } from "@/features/evaluation/dossierSteps";
 import { ActivePeriodLabel } from "@/components/evaluation/ActivePeriodLabel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -61,7 +65,8 @@ export default function ProxyEvaluationPage() {
 
   // Existing evaluations in department
   const [deptEvaluations, setDeptEvaluations] = useState<PersonalEvaluationResponseDto[]>([]);
-  const existingEvaluationId = deptEvaluations.find((e) => e.userId === selectedTargetUserId)?.id;
+  const existingEvaluation = deptEvaluations.find((e) => e.userId === selectedTargetUserId);
+  const existingEvaluationId = existingEvaluation?.id;
 
   useEffect(() => {
     // 1. Load active periods
@@ -282,6 +287,12 @@ export default function ProxyEvaluationPage() {
   };
 
   const selectedTargetUser = departmentUsers.find((u) => u.id === selectedTargetUserId);
+  const proxyTasks: DossierTask[] = [
+    { key: "chon", label: "Chọn cán bộ cần nhập hộ", level: "required", href: "#chon-can-bo", done: !!selectedTargetUserId },
+    { key: "ban-ky", label: "Đính kèm bản scan chữ ký", level: "required", href: "#ban-ky", done: !!proxySignatureScanUrl.trim() || !!existingEvaluation?.proxySignatureScanUrl },
+    { key: "noi-dung", label: "Viết ưu điểm và tồn tại, hạn chế", level: "required", href: "#noi-dung", done: !!strengths.trim() && !!weaknesses.trim() },
+    { key: "nop", label: "Nộp hồ sơ hộ", level: "required", href: "#nop", done: !!existingEvaluation && existingEvaluation.status !== "DRAFT" && existingEvaluation.status !== "RETURNED" },
+  ];
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 pb-16">
@@ -291,12 +302,28 @@ export default function ProxyEvaluationPage() {
           <ActivePeriodLabel period={periods.find((p) => p.id === selectedPeriodId)} />
         </div></>} />
 
+      {existingEvaluation && (
+        <Card className="border border-slate-200 px-2 py-4">
+          <ProgressSteps
+            {...dossierSteps(existingEvaluation.status, existingEvaluation.history, !!existingEvaluation.isManager && !!existingEvaluation.isPartyMember)}
+            error={existingEvaluation.status === "RETURNED"}
+          />
+        </Card>
+      )}
+
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <aside className="space-y-4 lg:sticky lg:top-20 lg:order-last">
+        <DossierTaskList tasks={proxyTasks} />
+        {existingEvaluation && (
+          <EvaluationHistory items={existingEvaluation.history} createdAt={existingEvaluation.createdAt} emptyText="Chưa có thao tác nào." />
+        )}
+      </aside>
+      <div className="min-w-0 space-y-6">
       {/* Target User Selection */}
-      <Card className="border-blue-200 bg-blue-50/40">
+      <Card id="chon-can-bo" className="scroll-mt-24">
         <CardHeader className="pb-3">
-          <CardTitle className="text-base flex items-center gap-2 text-blue-900">
-            
-            Bước 1: Chọn Cán Bộ Cần Nhập Hộ
+          <CardTitle className="text-base flex items-center gap-2">
+            Chọn cán bộ cần nhập hộ
           </CardTitle>
           <CardDescription>
             Đơn vị: <strong>{currentUser?.departmentName || "Đơn vị của bạn"}</strong>
@@ -391,13 +418,12 @@ export default function ProxyEvaluationPage() {
       </Card>
 
       {/* Mandatory Signature Attachment for Proxy */}
-      <Card className="border-amber-300 bg-amber-50/50">
+      <Card id="ban-ky" className="scroll-mt-24">
         <CardHeader className="pb-3">
-          <CardTitle className="text-base flex items-center gap-2 text-amber-900">
-            
-            Bước 2: Đính Kèm Bản Scan Chữ Ký / Văn Bản Ủy Quyền
+          <CardTitle className="text-base flex items-center gap-2">
+            Đính kèm bản scan chữ ký hoặc văn bản ủy quyền
           </CardTitle>
-          <CardDescription className="text-amber-800">
+          <CardDescription>
             Bắt buộc có bản scan chữ ký hoặc biên bản đồng thuận của cán bộ.
           </CardDescription>
         </CardHeader>
@@ -447,18 +473,17 @@ export default function ProxyEvaluationPage() {
       </Card>
 
       {/* Form Details */}
-      <Card>
+      <Card id="noi-dung" className="scroll-mt-24">
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
-            
-            Bước 3: Nội Dung Tự Đánh Giá (Mẫu 01 / Mẫu 02)
+            Nội dung tự đánh giá (Mẫu 01 / Mẫu 02)
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
           {/* Form Type & Self Rating */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-2">
-              <Label className="text-sm font-semibold">Loại Biểu Mẫu Đánh Giá:</Label>
+              <Label className="text-sm font-semibold">Loại biểu mẫu đánh giá</Label>
               <Select
                 value={
                   formType === "MAU_02_NGUOI_LAO_DONG" || formType === "MAU_06_NGUOI_LAO_DONG"
@@ -482,7 +507,7 @@ export default function ProxyEvaluationPage() {
             </div>
 
             <div className="space-y-2">
-              <Label className="text-sm font-semibold">Mức Tự Xếp Loại Đề Xuất:</Label>
+              <Label className="text-sm font-semibold">Mức tự xếp loại đề xuất</Label>
               <Select
                 value={selfRating}
                 onValueChange={(v) => setSelfRating(v as AnnualEvaluationRating)}
@@ -510,7 +535,7 @@ export default function ProxyEvaluationPage() {
 
           {/* Titles */}
           <div className="space-y-2">
-            <Label className="text-sm font-semibold">Danh Hiệu Thi Đua Cá Nhân Đăng Ký:</Label>
+            <Label className="text-sm font-semibold">Danh hiệu thi đua đăng ký</Label>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
               <label
                 className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
@@ -596,7 +621,7 @@ export default function ProxyEvaluationPage() {
           </div>
 
           {/* Action Buttons */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t">
+          <div id="nop" className="scroll-mt-24 flex items-center justify-end gap-3 pt-4 border-t">
             <Button
               variant="outline"
               disabled={saving || !selectedTargetUserId}
@@ -605,7 +630,7 @@ export default function ProxyEvaluationPage() {
               className="gap-2"
             >
               {!saving && <Save className="h-4 w-4" />}
-              Lưu Bản Nháp
+              Lưu bản nháp
             </Button>
             <Button
               disabled={saving || !selectedTargetUserId}
@@ -614,18 +639,20 @@ export default function ProxyEvaluationPage() {
               className="gap-2"
             >
               {!saving && <Send className="h-4 w-4" />}
-              Nộp Hồ Sơ Hộ
+              Nộp hồ sơ hộ
             </Button>
           </div>
         </CardContent>
       </Card>
+      </div>
+      </div>
 
       {/* Overview Table of Department Submissions */}
       {deptEvaluations.length > 0 && (
         <Card>
           <CardHeader>
             <CardTitle className="text-base">
-              Hồ Sơ Đã Nộp Trong Đơn Vị ({deptEvaluations.length})
+              Hồ sơ đã nộp trong đơn vị ({deptEvaluations.length})
             </CardTitle>
             
           </CardHeader>
@@ -667,7 +694,7 @@ export default function ProxyEvaluationPage() {
                               : "outline"
                           }
                         >
-                          {ev.status}
+                          {DOSSIER_STATUS_LABEL[ev.status] ?? ev.status}
                         </Badge>
                       </TableCell>
                       <TableCell className="py-2.5 px-3">

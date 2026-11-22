@@ -3,6 +3,10 @@ import { useInnovationReviews } from "../hooks/useInnovationReviews";
 import { InnovationIndicators } from "./InnovationIndicators";
 import { InnovationStatusBadge } from "./InnovationStatusBadge";
 import { PageHeader } from "@/components/common/PageHeader";
+import { ProgressSteps } from "@/components/common/ProgressSteps";
+import { DossierTaskList, type DossierTask } from "@/features/evaluation/components/DossierTaskList";
+import { EvaluationHistory, type HistoryItem } from "@/features/evaluation/components/EvaluationHistory";
+import { innovationSteps } from "../innovationSteps";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -213,6 +217,27 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
     }
   };
 
+  const innovationTasks: (DossierTask & { tab: string })[] = [
+    { key: "info", label: "Nhập tên và chọn đợt sáng kiến", level: "required", tab: "overview", href: "#sk-thong-tin", done: !!innovationName.trim() && !!selectedRoundId },
+    { key: "co", label: "Thêm đồng tác giả", level: "optional", tab: "overview", href: "#sk-thong-tin", done: coInnovators.length > 0 },
+    { key: "docs", label: "Tải tài liệu minh chứng", level: "recommended", tab: "documents", href: "#sk-tabs", done: (documents.data?.length ?? 0) > 0 },
+    { key: "submit", label: "Nộp sáng kiến", level: "required", tab: "overview", href: "#sk-thong-tin", done: !!existingInnovation && existingInnovation.status !== "DRAFT" },
+  ];
+  const openInnovationTask = (task: DossierTask) => {
+    setActiveTab(innovationTasks.find((t) => t.key === task.key)?.tab ?? "overview");
+    setTimeout(() => document.querySelector(task.href)?.scrollIntoView({ behavior: "smooth" }), 50);
+  };
+  const innovationHistory: HistoryItem[] = [
+    ...(existingInnovation?.updatedAt && existingInnovation.updatedAt !== existingInnovation.createdAt
+      ? [{ action: "Cập nhật sáng kiến", createdAt: existingInnovation.updatedAt }] : []),
+    ...(reviewsQuery.data ?? []).flatMap((g) => g.members.filter((m) => m.submitted && m.updatedAt).map((m) => ({
+      action: g.level === "KHOA" ? "Thành viên Hội đồng Khoa chấm điểm" : "Thành viên Hội đồng Trường biểu quyết",
+      actorName: m.name,
+      note: m.comment,
+      createdAt: m.updatedAt!,
+    }))),
+  ];
+
   if (!isNew && loadingInnovation) return <p role="status">Đang tải sáng kiến…</p>;
   if (!isNew && innovationError) return <p role="alert">Không thể xem sáng kiến này hoặc bạn không có quyền truy cập.</p>;
 
@@ -267,12 +292,24 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
         </p>
       )}
 
+      {!isNew && (
+        <Card className="border border-slate-200 px-2 py-4 shadow-xs">
+          <ProgressSteps {...innovationSteps(existingInnovation?.status)} />
+        </Card>
+      )}
+
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <aside className="space-y-4 xl:sticky xl:top-20 xl:order-last">
+        {editable && <DossierTaskList tasks={innovationTasks} onSelect={openInnovationTask} />}
+        <EvaluationHistory items={innovationHistory} createdAt={existingInnovation?.createdAt} emptyText="Lưu sáng kiến để bắt đầu ghi lịch sử." />
+      </aside>
+      <div className="min-w-0 space-y-6">
       {/* ══════════════════════════════════════════════════════════════════════ */}
       {/* PHẦN TRÊN: 6 KHUNG THÔNG TIN CƠ BẢN                                   */}
       {/* ══════════════════════════════════════════════════════════════════════ */}
-      <Card className="border border-slate-200 bg-white shadow-xs">
+      <Card id="sk-thong-tin" className="scroll-mt-24 border border-slate-200 bg-white shadow-xs">
         <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
-          <CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+          <CardTitle className="text-base font-semibold text-slate-900 flex items-center gap-2">
 
             Thông tin cơ bản hồ sơ sáng kiến
           </CardTitle>
@@ -398,7 +435,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
       {/* ══════════════════════════════════════════════════════════════════════ */}
       {/* PHẦN DƯỚI: 4 THẺ CHỨC NĂNG (TABS)                                      */}
       {/* ══════════════════════════════════════════════════════════════════════ */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+      <Tabs id="sk-tabs" value={activeTab} onValueChange={setActiveTab} className="scroll-mt-24 space-y-4">
         <TabsList className="bg-slate-100 p-1 border border-slate-200 w-full sm:w-auto grid grid-cols-2 sm:grid-cols-4">
           <TabsTrigger value="overview" className="gap-1.5 text-xs font-medium">
             <Users className="h-3.5 w-3.5" />
@@ -638,6 +675,8 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
           {id ? <InnovationReviews isScore={isScore} id={id} name={innovationName} roundId={selectedRoundId} /> : <p>Lưu sáng kiến để theo dõi đánh giá.</p>}
         </TabsContent>
       </Tabs>
+      </div>
+      </div>
 
     </div>
   );

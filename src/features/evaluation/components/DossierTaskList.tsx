@@ -20,7 +20,11 @@ const LEVEL_TAG = {
 } as const;
 
 /** Việc cần làm theo thứ tự, cùng kiểu với stepper: số thứ tự / dấu tích, việc kế tiếp được làm nổi. */
-export function DossierTaskList({ tasks }: { tasks: DossierTask[] }) {
+export function DossierTaskList({ tasks, onSelect }: {
+  tasks: DossierTask[];
+  /** Thay cho nhảy neo mặc định, ví dụ khi phải mở đúng tab trước. */
+  onSelect?: (task: DossierTask) => void;
+}) {
   const counted = tasks.filter((t) => t.level !== "optional");
   const doneCount = counted.filter((t) => t.done).length;
   const nextKey = tasks.find((t) => !t.done && t.level !== "optional")?.key;
@@ -43,6 +47,7 @@ export function DossierTaskList({ tasks }: { tasks: DossierTask[] }) {
               )}
               <a
                 href={t.href}
+                onClick={onSelect ? (e) => { e.preventDefault(); onSelect(t); } : undefined}
                 aria-current={next ? "step" : undefined}
                 className={cn(
                   "group -mx-2 flex gap-3 rounded-lg px-2 py-1 outline-none focus-visible:ring-2 focus-visible:ring-[#21409A]/40",

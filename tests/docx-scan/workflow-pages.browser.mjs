@@ -1,0 +1,37 @@
+// Renders the workflow pages (proxy entry, unit dossier, innovation) with a mocked API and checks the shared
+// stepper / task list / history layout: node tests/docx-scan/workflow-pages.browser.mjs [screenshotDir]
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import { createServer } from "vite";
+
+const out = process.argv[2];
+const server = await createServer({ server: { host: "127.0.0.1", port: 0 }, logLevel: "error" });
+let browser;
+try {
+  await server.listen();
+  const base = `http://127.0.0.1:${server.httpServer.address().port}`;
+  browser = await chromium.launch({ headless: true, channel: process.env.BROWSER_CHANNEL || "msedge" });
+  const errors = [];
+  for (const [name, tasks] of [["proxy", true], ["unit", true], ["innovation", false], ["staff", false]]) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    page.on("pageerror", e => errors.push(`${name}: ${e.message}`));
+    page.on("console", m => m.type() === "error" && !m.text().startsWith("Failed to load resource") && errors.push(`${name}: ${m.text()}`));
+    await page.goto(`${base}/tests/fixtures/workflow-pages.html?page=${name}`);
+    if (name === "staff") {
+      await page.getByRole("button", { name: "Xem" }).first().click();
+      await page.getByRole("dialog").getByText("Điều kiện danh hiệu").waitFor();
+    }
+    if (tasks) await page.getByRole("heading", { name: "Việc cần làm" }).waitFor();
+    if (name !== "proxy") await page.getByRole("heading", { name: "Lịch sử hồ sơ" }).waitFor();
+    if (name !== "proxy") assert.ok(await page.getByLabel("Tiến trình hồ sơ").count() === 1, `${name}: stepper shown`);
+    const scroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.ok(scroll <= 1, `no horizontal page scroll (${name}: ${scroll}px)`);
+    if (out) await page.screenshot({ path: `${out}/wf-${name}.png` });
+    await page.close();
+  }
+  assert.deepEqual(errors, []);
+  console.log("workflow pages browser check passed");
+} finally {
+  await browser?.close();
+  await server.close();
+}
