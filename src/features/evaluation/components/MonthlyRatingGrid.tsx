@@ -1,5 +1,4 @@
-import { AlertTriangle, CheckCircle2, Clock3 } from "lucide-react";
-import type { EligibilityResultDto, MonthlyRatingGrade, MonthlyRatingItemDto } from "@/services/evaluation.types";
+import type { MonthlyRatingGrade, MonthlyRatingItemDto } from "@/services/evaluation.types";
 import { cn } from "@/lib/utils";
 
 const GRADE_STYLE: Record<MonthlyRatingGrade, { label: string; cls: string }> = {
@@ -50,45 +49,6 @@ export function MonthlyRatingGrid({ months }: { months?: MonthlyRatingItemDto[] 
       <p className="text-[11px] leading-relaxed text-slate-500">
         TS: nghỉ thai sản (được tính để bình xét LĐTT, CV 882 tr.5) · Ốm: nghỉ ốm · KXL: không xếp loại · A<sup>tạm</sup>: tháng 7 tạm tính A khi chưa ban hành · —: chưa ban hành điểm (T8 → T6 phải có điểm mới đăng ký được danh hiệu) · ×: trước ngày tuyển dụng
       </p>
-    </div>
-  );
-}
-
-const TITLE_NAME: Record<string, string> = {
-  TITLE_LDTT_CN: "Lao động tiên tiến",
-  TITLE_CSTDCS: "Chiến sĩ thi đua cơ sở",
-  TITLE_LDTT_TT: "Tập thể Lao động tiên tiến",
-  TITLE_LDXS_TT: "Tập thể Lao động xuất sắc",
-};
-
-/** Một dòng kết quả thẩm định theo CV 882: Đạt / Không đạt / Chờ dữ liệu, kèm lý do. */
-export function EligibilityResultRow({ result, note }: { result?: EligibilityResultDto | null; note?: string }) {
-  if (!result) return null;
-  const status = result.status ?? (result.eligible ? "ELIGIBLE" : "INELIGIBLE");
-  const name = TITLE_NAME[result.awardTitle] ?? result.awardTitle;
-  const view = status === "ELIGIBLE"
-    ? { Icon: CheckCircle2, cls: "border-emerald-200 bg-emerald-50 text-emerald-800", label: "Đạt điều kiện" }
-    : status === "PENDING_DATA"
-    ? { Icon: Clock3, cls: "border-amber-200 bg-amber-50 text-amber-800", label: "Chờ đủ dữ liệu" }
-    : { Icon: AlertTriangle, cls: "border-red-200 bg-red-50 text-red-700", label: "Chưa đạt" };
-  const reasons = status === "INELIGIBLE" ? result.failedReasons : result.pendingReasons ?? [];
-  return (
-    <div className={cn("flex items-start gap-2.5 rounded-lg border px-3 py-2 text-xs", view.cls)}>
-      <view.Icon className="mt-0.5 h-4 w-4 shrink-0" />
-      <div className="min-w-0 space-y-0.5">
-        <p className="font-semibold">
-          {name}: {view.label}
-          {status !== "INELIGIBLE" && result.basis && (
-            <span className="font-normal"> · căn cứ {result.basis === "EXCELLENT" ? "Hoàn thành xuất sắc nhiệm vụ" : "sáng kiến được công nhận"}</span>
-          )}
-        </p>
-        {reasons.length > 0 && (
-          <ul className="list-disc space-y-0.5 pl-4 text-slate-700">
-            {reasons.map((r) => <li key={r}>{r}</li>)}
-          </ul>
-        )}
-        {note && <p className="text-slate-600">{note}</p>}
-      </div>
     </div>
   );
 }

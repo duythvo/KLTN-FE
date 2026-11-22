@@ -1,7 +1,10 @@
 import { exportMau0102, exportMau06, part4From, type DossierForExport } from "@/features/evaluation/exportDossier";
 import { PageLoading } from "@/components/common/PageLoading";
 import { historyApi, toDossierTables } from "@/features/evaluation/history";
-import { EligibilityResultRow, MonthlyRatingGrid } from "@/features/evaluation/components/MonthlyRatingGrid";
+import { MonthlyRatingGrid } from "@/features/evaluation/components/MonthlyRatingGrid";
+import { EligibilityChecklist } from "@/features/evaluation/components/EligibilityChecklist";
+import { DossierStatusCard } from "@/features/evaluation/components/DossierStatusCard";
+import { buildEligibilityChecklist } from "@/features/evaluation/eligibilityChecklist";
 import { BELOW_A } from "@/features/evaluation/grades";
 import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -9,9 +12,7 @@ import {
   Save,
   Send,
   CheckCircle2,
-  ShieldAlert,
   Award,
-  Info,
   AlertTriangle,
   Download,
   ArrowRight,
@@ -336,9 +337,6 @@ export default function PersonalEvaluationDossierPage() {
 
   // Form is editable as long as it is a DRAFT or RETURNED, still within its deadline, and period is not CLOSED.
   // Chưa đủ 12 tháng điểm vẫn được kê khai bản tự kiểm điểm (NĐ 90); điều kiện danh hiệu do engine CV 882 quyết định.
-  const missingRatedMonths =
-    !!dossier && (dossier.status === "DRAFT" || dossier.status === "RETURNED") && !isLockedByDeadline &&
-    dossier.ratedMonths != null && dossier.ratedMonths < 12;
   const isReadOnly =
     (dossier ? dossier.status !== "DRAFT" && dossier.status !== "RETURNED" : false) ||
     isPeriodClosed ||
@@ -410,22 +408,6 @@ export default function PersonalEvaluationDossierPage() {
     cstdcsReport,
   ]);
 
-  const formatDeadline = (dateStr?: string) => {
-    if (!dateStr) return "—";
-    try {
-      const date = new Date(dateStr);
-      if (isNaN(date.getTime())) return "—";
-      const hours = date.getHours().toString().padStart(2, "0");
-      const minutes = date.getMinutes().toString().padStart(2, "0");
-      const day = date.getDate().toString().padStart(2, "0");
-      const month = (date.getMonth() + 1).toString().padStart(2, "0");
-      const year = date.getFullYear();
-      return `${hours}:${minutes} ngày ${day}/${month}/${year}`;
-    } catch {
-      return "—";
-    }
-  };
-
   // 1. Kiểm tra điều kiện chung theo quy định (Thời gian làm việc, Kỷ luật, Tiêu chuẩn tháng)
   const isGeneralIneligible = Boolean(
     dossier?.isUnderSixMonths ||
@@ -457,6 +439,9 @@ export default function PersonalEvaluationDossierPage() {
   // Quyền chọn CSTĐCS (CV 882 tr.5): đạt LĐTT + không tháng nào từ loại B trở xuống
   // + (Hoàn thành xuất sắc nhiệm vụ HOẶC có sáng kiến được Hội đồng sáng kiến Nhà trường công nhận)
   const hasInnovation = hasApprovedInnovation(dossier);
+  const eligibilityTitles = buildEligibilityChecklist({
+    ldtt: dossier?.ldttResult, cstdcs: dossier?.cstdcsResult, selfRating, hasInnovation,
+  });
   const monthsBelowA = (dossier?.monthlyRatings ?? []).filter((m) => m.grade && BELOW_A.includes(m.grade)).length;
   const canSelectCstdcs = !isReadOnly && !isGeneralIneligible && !isRatingBelowGood && monthsBelowA === 0
     && (isRatingExcellent || hasInnovation);
@@ -926,12 +911,6 @@ export default function PersonalEvaluationDossierPage() {
         }
       />
 
-      {selectedPeriod?.personalDeadline && (
-        <p className="text-sm text-slate-700">
-          Hạn nộp hồ sơ cá nhân: <strong>{formatDeadline(selectedPeriod.personalDeadline)}</strong>
-        </p>
-      )}
-
       {loading ? (
         <PageLoading text="Đang tải hồ sơ..." />
       ) : !dossier ? (
@@ -940,106 +919,30 @@ export default function PersonalEvaluationDossierPage() {
         </div>
       ) : (
         <div className="space-y-6">
-          {/* Completion banner */}
-          {dossier.status !== "DRAFT" && dossier.status !== "RETURNED" && (
-            <div className="flex flex-col justify-between gap-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 shadow-2xs md:flex-row md:items-center">
-              <div className="flex items-start gap-3">
-                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <strong className="text-sm font-semibold text-emerald-700">Đã nộp hồ sơ tự đánh giá</strong>
-                    {renderStatusBadge(dossier.status)}
-                  </div>
-                  <p className="mt-1 text-xs text-slate-700">
-                    Nộp lúc {new Date(dossier.submittedAt || Date.now()).toLocaleString("vi-VN")}.{" "}
-                    {dossier.status === "SUBMITTED" && dossier.isManager && dossier.isPartyMember
-                      ? "Hồ sơ đang chờ Bí thư Chi bộ nhận xét Mẫu 03, sau đó trưởng đơn vị duyệt."
-                      : dossier.status === "SUBMITTED" || dossier.status === "PARTY_REVIEWED"
-                        ? `Hồ sơ đang chờ trưởng đơn vị duyệt (hạn duyệt ${formatDeadline(dossier.reviewDeadline)}). Hồ sơ chưa được duyệt sẽ không vào danh sách bình xét.`
-                        : dossier.status === "UNIT_APPROVED"
-                          ? "Trưởng đơn vị đã duyệt — hồ sơ nằm trong danh sách bình xét thi đua cá nhân của đơn vị."
-                          : "Hồ sơ đã qua bình xét cấp Đơn vị (Khoa)."}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
-                <Button
-                  size="sm"
-                  onClick={handleExportFilledDocx}
-                  className="h-8 gap-1.5 bg-[#21409A] text-xs text-white hover:bg-[#1a337a]"
-                >
+          <DossierStatusCard
+            status={dossier.status}
+            history={dossier.history}
+            needsParty={!!dossier.isManager && !!dossier.isPartyMember}
+            locked={isReadOnly}
+            returnReason={dossier.returnReason}
+            personalDeadline={selectedPeriod?.personalDeadline}
+            reviewDeadline={dossier.reviewDeadline}
+            titles={eligibilityTitles}
+            actions={dossier.status !== "DRAFT" && dossier.status !== "RETURNED" && (
+              <>
+                <Button size="sm" variant="outline" onClick={handleExportFilledDocx} className="gap-1.5 bg-white">
                   <Download className="h-4 w-4" />
                   Tải Mẫu {formType === "MAU_02_NGUOI_LAO_DONG" ? "02" : "01"}
                 </Button>
                 {registeredTitles.includes("TITLE_CSTDCS") && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={handleExportCstdcsDocx}
-                    className="h-8 gap-1.5 border-slate-200 bg-white text-xs text-slate-700"
-                  >
+                  <Button size="sm" variant="outline" onClick={handleExportCstdcsDocx} className="gap-1.5 bg-white">
                     <Download className="h-4 w-4" />
                     Tải Mẫu 06
                   </Button>
                 )}
-              </div>
-            </div>
-          )}
-
-          {/* Overdue Banner — form đã khóa, không nhập được nữa */}
-          {isLockedByDeadline && (
-            <div role="alert" className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-red-600 shadow-2xs">
-              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
-              <div>
-                <strong className="block text-sm font-semibold">
-                  {dossier.status === "RETURNED" ? "Đã hết hạn nộp lại hồ sơ" : "Đã hết hạn nộp hồ sơ cá nhân"}
-                </strong>
-                <p className="mt-0.5 text-sm">
-                  {dossier.status === "RETURNED"
-                    ? `Hạn nộp lại đã kết thúc lúc ${formatDeadline(dossier.reviewDeadline)}, danh sách bình xét của đơn vị đã chốt.`
-                    : `Hạn nộp hồ sơ cá nhân đã kết thúc lúc ${formatDeadline(selectedPeriod?.personalDeadline)}.`}{" "}
-                  Trang kê khai đã bị khóa, bạn chỉ có thể xem lại nội dung đã lưu.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* Returned Banner */}
-          {dossier.status === "RETURNED" && !isLockedByDeadline && (
-            <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-red-600 shadow-2xs">
-              <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />
-              <div>
-                <strong className="block text-sm font-semibold">Hồ sơ bị trả về</strong>
-                <p className="mt-0.5 text-sm">{dossier.returnReason || "Vui lòng xem lại nội dung tự đánh giá và nộp lại."}</p>
-                <p className="mt-1 text-xs text-red-700">
-                  Bạn có thể sửa và nộp lại đến <strong>{formatDeadline(dossier.reviewDeadline)}</strong>. Sau mốc này danh sách bình xét được chốt.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {missingRatedMonths && (
-            <div role="status" className="flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-[#21409A] shadow-2xs">
-              <Info className="mt-0.5 h-5 w-5 shrink-0" />
-              <div>
-                <strong className="block text-sm font-semibold">Đã ban hành {dossier.ratedMonths}/12 tháng xếp loại</strong>
-                <p className="mt-0.5 text-sm text-slate-700">
-                  Bạn vẫn kê khai và nộp hồ sơ bình thường. Điều kiện danh hiệu thi đua sẽ được xét lại khi đủ điểm các tháng còn lại.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {isReadOnly && dossier.status !== "DRAFT" && dossier.status !== "RETURNED" && (
-            <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
-              <Info className="h-5 w-5 shrink-0 text-[#21409A]" />
-              <span>
-                Hồ sơ ở trạng thái {renderStatusBadge(dossier.status)} và đã khóa chỉnh sửa.
-              </span>
-            </div>
-          )}
-
+              </>
+            )}
+          />
           <EvaluationHistory items={dossier.history} />
 
           {/* Dev test toolbar — chỉ khi backend bật công cụ thử nghiệm */}
@@ -1411,7 +1314,7 @@ export default function PersonalEvaluationDossierPage() {
               </div>
 
               {/* Tự xếp loại chất lượng */}
-              <div className="space-y-3 border-t border-slate-200 pt-4">
+              <div id="self-rating" className="scroll-mt-24 space-y-3 border-t border-slate-200 pt-4">
                 <div className="flex items-center justify-between">
                   <h4 className="text-sm font-semibold text-slate-900">
                     Tự xếp loại chất lượng
@@ -1475,7 +1378,7 @@ export default function PersonalEvaluationDossierPage() {
               </div>
 
               {/* Đăng ký danh hiệu thi đua */}
-              <div className="space-y-3 border-t border-slate-200 pt-4">
+              <div id="danh-hieu" className="scroll-mt-24 space-y-3 border-t border-slate-200 pt-4">
                 <div className="flex items-center justify-between">
                   <h4 className="text-sm font-semibold text-slate-900">
                     Đăng ký danh hiệu thi đua
@@ -1487,67 +1390,8 @@ export default function PersonalEvaluationDossierPage() {
                   )}
                 </div>
 
-                {/* Lưới 12 tháng (TC-06) + kết quả thẩm định CV 882 theo mức tự xếp loại đã lưu */}
                 <MonthlyRatingGrid months={dossier.monthlyRatings} />
-                {(dossier.ldttResult || dossier.cstdcsResult) && (
-                  <div className="space-y-1.5">
-                    <p className="text-xs font-medium text-slate-600">Thẩm định theo CV 882 (theo mức tự xếp loại đã lưu — lưu nháp để cập nhật):</p>
-                    <EligibilityResultRow result={dossier.ldttResult} />
-                    <EligibilityResultRow result={dossier.cstdcsResult} />
-                  </div>
-                )}
-
-                {/* Quy định điều kiện đăng ký danh hiệu */}
-                {isGeneralIneligible ? (
-                  <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-600 shadow-2xs">
-                    <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
-                    <div className="space-y-1">
-                      <strong className="block text-sm font-semibold">
-                        Không đủ điều kiện đăng ký danh hiệu thi đua
-                      </strong>
-                      <p className="leading-relaxed text-slate-700">
-                        {generalIneligibleReason} Chỉ kê khai tự xếp loại mức độ hoàn thành nhiệm vụ.
-                      </p>
-                      {dossier.workingMonths !== undefined && (
-                        <div className="flex flex-wrap gap-2 pt-1 text-xs font-medium">
-                          {dossier.countMonthsA !== undefined && (
-                            <span className="rounded bg-red-100 px-2 py-0.5 text-red-600">Tháng A: {dossier.countMonthsA}/11</span>
-                          )}
-                          {dossier.countMonthsB !== undefined && dossier.countMonthsB > 0 && (
-                            <span className="rounded bg-red-100 px-2 py-0.5 text-red-600">Tháng B: {dossier.countMonthsB}</span>
-                          )}
-                          {dossier.countMonthsC !== undefined && dossier.countMonthsC > 0 && (
-                            <span className="rounded bg-red-100 px-2 py-0.5 text-red-600">Tháng C: {dossier.countMonthsC}</span>
-                          )}
-                          {dossier.countMonthsD !== undefined && dossier.countMonthsD > 0 && (
-                            <span className="rounded bg-red-100 px-2 py-0.5 text-red-600">Tháng D: {dossier.countMonthsD}</span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ) : isRatingBelowGood ? (
-                  <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-700 shadow-2xs">
-                    <Info className="mt-0.5 h-4 w-4 shrink-0" />
-                    <p className="leading-relaxed">
-                      Cần tự xếp loại từ <strong>Hoàn thành tốt nhiệm vụ</strong> trở lên để đăng ký LĐTT (CV 882 tr.4).
-                    </p>
-                  </div>
-                ) : isRatingGoodOnly ? (
-                  <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 shadow-2xs">
-                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#21409A]" />
-                    <p className="leading-relaxed">
-                      {hasInnovation
-                        ? <>Bạn có <strong>sáng kiến được Hội đồng sáng kiến Nhà trường công nhận</strong> nên có thể đăng ký CSTĐCS với mức Hoàn thành tốt nhiệm vụ (CV 882 tr.5). Hồ sơ cần Báo cáo thành tích mẫu số 6 kèm Quyết định công nhận sáng kiến.</>
-                        : <>Mức <strong>Hoàn thành tốt nhiệm vụ</strong> chỉ được đăng ký LĐTT; CSTĐCS yêu cầu <strong>Hoàn thành xuất sắc nhiệm vụ</strong> hoặc có sáng kiến được Hội đồng sáng kiến Nhà trường công nhận trong năm học (kể cả đồng tác giả) (CV 882 tr.5).</>}
-                    </p>
-                  </div>
-                ) : (
-                  <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-700 shadow-2xs">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-                    <p className="leading-relaxed">{canSelectCstdcs ? "Đủ điều kiện đăng ký LĐTT hoặc CSTĐCS." : canSelectLdtt ? "Đủ điều kiện đăng ký LĐTT." : generalIneligibleReason}</p>
-                  </div>
-                )}
+                <EligibilityChecklist titles={eligibilityTitles} />
 
                 {/* 3 Radio options */}
                 <div className="flex flex-col gap-3">
@@ -1619,8 +1463,8 @@ export default function PersonalEvaluationDossierPage() {
                       </div>
                       <span className="ml-6 mt-1 text-xs text-slate-500">
                         {canSelectLdtt
-                          ? "Đủ điều kiện: tự xếp loại Hoàn thành tốt trở lên, đủ tháng loại A (CV 882 tr.4)"
-                          : ldttDisabledReason}
+                          ? "Đủ điều kiện đăng ký."
+                          : "Chưa đủ điều kiện, xem các mục còn thiếu ở bảng phía trên."}
                       </span>
                     </div>
 
@@ -1675,7 +1519,7 @@ export default function PersonalEvaluationDossierPage() {
                       <span className="ml-6 mt-1 text-xs text-slate-500">
                         {canSelectCstdcs
                           ? `Đủ điều kiện (căn cứ ${isRatingExcellent ? "Hoàn thành xuất sắc nhiệm vụ" : "sáng kiến được công nhận"}). Đơn vị bình xét trong trần 15% số cá nhân đạt LĐTT.`
-                          : cstdcsDisabledReason}
+                          : "Chưa đủ điều kiện, xem các mục còn thiếu ở bảng phía trên."}
                       </span>
                     </div>
                   </div>
@@ -1942,7 +1786,7 @@ export default function PersonalEvaluationDossierPage() {
           )}
 
           {/* Chữ ký cá nhân xác nhận */}
-          <Card className="border border-slate-200 shadow-xs">
+          <Card id="ky-nop" className="scroll-mt-24 border border-slate-200 shadow-xs">
             <CardHeader className="border-b border-slate-200 pb-3">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-base font-semibold text-slate-900">
@@ -1993,16 +1837,6 @@ export default function PersonalEvaluationDossierPage() {
               )}
             </CardContent>
           </Card>
-
-          {/* Lưu ý cho Đảng viên */}
-          {dossier.isPartyMember && (
-            <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700 shadow-2xs">
-              <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#21409A]" />
-              <p>
-                Là Đảng viên, sau khi nộp hồ sơ sẽ được chuyển đến <strong>Bí thư Chi bộ</strong> nhận xét trên <strong>Mẫu 03</strong> trước khi lên cấp Đơn vị.
-              </p>
-            </div>
-          )}
 
           {/* Document Export Buttons */}
           <div className="flex flex-col items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row">
