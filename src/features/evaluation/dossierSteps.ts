@@ -1,4 +1,5 @@
 import type { ProgressStep } from "@/components/common/ProgressSteps";
+import type { TimelineEvent } from "@/components/common/StepTimeline";
 import type { EvaluationAction, EvaluationActionLogDto } from "@/services/evaluation.types";
 
 /** Các bước của hồ sơ tự đánh giá cá nhân và bước hiện tại theo trạng thái (steps.length = đã xong hết). */
@@ -34,3 +35,24 @@ export const DOSSIER_STATUS_LABEL: Record<string, string> = {
   FINAL_APPROVED: "Trường đã phê duyệt",
   RETURNED: "Bị trả về",
 };
+
+const EVENT: Record<string, Pick<TimelineEvent, "step" | "label" | "tone">> = {
+  SUBMITTED: { step: "submit", label: "Nộp hồ sơ" },
+  RESUBMITTED: { step: "submit", label: "Nộp lại sau khi sửa" },
+  PARTY_REVIEWED: { step: "party", label: "Chi bộ nhận xét (Mẫu 03)" },
+  APPROVED: { step: "unit", label: "Đơn vị duyệt vào danh sách bình xét", tone: "success" },
+  RETURNED: { step: "unit", label: "Đơn vị trả về để sửa", tone: "danger" },
+};
+
+/** Lịch sử hồ sơ cá nhân gắn vào từng bước của dossierSteps. */
+export function dossierEvents(history: EvaluationActionLogDto[] | undefined, createdAt?: string): TimelineEvent[] {
+  return [
+    ...(createdAt ? [{ step: "draft", label: "Tạo hồ sơ", at: createdAt }] : []),
+    ...(history ?? []).map((h) => ({
+      ...(EVENT[h.action] ?? { step: "submit", label: h.action }),
+      at: h.createdAt,
+      actor: h.actorName || h.actorPersonalId,
+      note: h.note,
+    })),
+  ];
+}

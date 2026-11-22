@@ -5,7 +5,7 @@ import { InnovationStatusBadge } from "./InnovationStatusBadge";
 import { PageHeader } from "@/components/common/PageHeader";
 import { ProgressSteps } from "@/components/common/ProgressSteps";
 import { DossierTaskList, type DossierTask } from "@/features/evaluation/components/DossierTaskList";
-import { EvaluationHistory, type HistoryItem } from "@/features/evaluation/components/EvaluationHistory";
+import { StepTimeline, type TimelineEvent } from "@/components/common/StepTimeline";
 import { innovationSteps } from "../innovationSteps";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -227,14 +227,17 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
     setActiveTab(innovationTasks.find((t) => t.key === task.key)?.tab ?? "overview");
     setTimeout(() => document.querySelector(task.href)?.scrollIntoView({ behavior: "smooth" }), 50);
   };
-  const innovationHistory: HistoryItem[] = [
+  const innovationEvents: TimelineEvent[] = [
+    ...(existingInnovation?.createdAt ? [{ step: "draft", label: "Tạo sáng kiến", at: existingInnovation.createdAt }] : []),
     ...(existingInnovation?.updatedAt && existingInnovation.updatedAt !== existingInnovation.createdAt
-      ? [{ action: "Cập nhật sáng kiến", createdAt: existingInnovation.updatedAt }] : []),
+      ? [{ step: "draft", label: "Cập nhật sáng kiến", at: existingInnovation.updatedAt }] : []),
     ...(reviewsQuery.data ?? []).flatMap((g) => g.members.filter((m) => m.submitted && m.updatedAt).map((m) => ({
-      action: g.level === "KHOA" ? "Thành viên Hội đồng Khoa chấm điểm" : "Thành viên Hội đồng Trường biểu quyết",
-      actorName: m.name,
+      step: g.level === "KHOA" ? "khoa" : "truong",
+      label: g.level === "KHOA" ? `Chấm điểm${m.score != null ? `: ${m.score}đ` : ""}` : m.approved ? "Biểu quyết đồng ý" : "Biểu quyết không đồng ý",
+      actor: m.name,
       note: m.comment,
-      createdAt: m.updatedAt!,
+      at: m.updatedAt!,
+      tone: g.level === "TRUONG" && m.approved === false ? "danger" as const : "default" as const,
     }))),
   ];
 
@@ -301,7 +304,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <aside className="space-y-4 xl:sticky xl:top-20 xl:order-last">
         {editable && <DossierTaskList tasks={innovationTasks} onSelect={openInnovationTask} />}
-        <EvaluationHistory items={innovationHistory} createdAt={existingInnovation?.createdAt} emptyText="Lưu sáng kiến để bắt đầu ghi lịch sử." />
+        {!isNew && <StepTimeline {...innovationSteps(existingInnovation?.status)} events={innovationEvents} />}
       </aside>
       <div className="min-w-0 space-y-6">
       {/* ══════════════════════════════════════════════════════════════════════ */}

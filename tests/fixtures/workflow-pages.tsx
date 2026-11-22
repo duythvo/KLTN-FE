@@ -7,9 +7,10 @@ import ProxyEvaluationPage from "../../src/pages/ProxyEvaluationPage";
 import UnitStaffEvaluationsPage from "../../src/pages/UnitStaffEvaluationsPage";
 import UnitEvaluationProposalMasterPage from "../../src/pages/UnitEvaluationProposalMasterPage";
 import InnovationDetailPage from "../../src/pages/InnovationDetailPage";
+import EvaluationWorkflowPage from "../../src/pages/EvaluationWorkflowPage";
 import "../../src/index.css";
 
-// Renders one workflow page (?page=proxy|unit|innovation|staff) with a mocked API to check the stepper / task / history layout.
+// Renders one workflow page (?page=proxy|unit|innovation|staff|workflow) with a mocked API to check the stepper / task / history layout.
 const page = new URLSearchParams(location.search).get("page") ?? "proxy";
 const soon = new Date(Date.now() + 5 * 864e5).toISOString();
 const period = { id: "p1", name: "Đợt 2025-2026", academicYear: "2025-2026", status: "OPEN", personalDeadline: soon, unitDeadline: soon };
@@ -48,7 +49,8 @@ apiClient.defaults.adapter = async config => {
   return { data: { code: 1000, result }, status: 200, statusText: "OK", headers: {}, config };
 };
 
-const element = page === "staff" ? <UnitStaffEvaluationsPage />
+const element = page === "workflow" ? <EvaluationWorkflowPage />
+  : page === "staff" ? <UnitStaffEvaluationsPage />
   : page === "unit" ? <UnitEvaluationProposalMasterPage />
   : page === "innovation" ? <Routes><Route path="/innovations/:id" element={<InnovationDetailPage />} /></Routes>
   : <ProxyEvaluationPage />;

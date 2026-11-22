@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 export type PhaseState = "COMPLETED" | "ACTIVE" | "UPCOMING";
 export interface PhaseItem {
   key: string;
-  /** Small uppercase line above the title (phase type). */
+  /** Short line above the title (phase type). */
   eyebrow?: string;
   title: string;
   /** Date range or deadline text shown on the right. */
@@ -68,7 +68,7 @@ export function PhaseTimeline({ items, progress, title = "Giai đoạn", loading
                     {done ? <CheckCircle2 className="h-4 w-4" aria-hidden /> : idx + 1}
                   </span>
                   <div className="min-w-0 space-y-0.5 text-left">
-                    {item.eyebrow && <p className={cn("text-xs font-medium uppercase tracking-wide", active ? "text-[#21409A]" : "text-slate-500")}>{item.eyebrow}</p>}
+                    {item.eyebrow && <p className={cn("text-sm font-medium", active ? "text-[#21409A]" : "text-slate-500")}>{item.eyebrow}</p>}
                     <h4 className="text-sm font-semibold leading-snug text-slate-900">{item.title}</h4>
                   </div>
                 </div>

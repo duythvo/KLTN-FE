@@ -1,8 +1,8 @@
 import { PageHeader } from "@/components/common/PageHeader";
 import { ProgressSteps } from "@/components/common/ProgressSteps";
 import { DossierTaskList, type DossierTask } from "@/features/evaluation/components/DossierTaskList";
-import { EvaluationHistory } from "@/features/evaluation/components/EvaluationHistory";
-import { DOSSIER_STATUS_LABEL, dossierSteps } from "@/features/evaluation/dossierSteps";
+import { StepTimeline } from "@/components/common/StepTimeline";
+import { DOSSIER_STATUS_LABEL, dossierEvents, dossierSteps } from "@/features/evaluation/dossierSteps";
 import { ActivePeriodLabel } from "@/components/evaluation/ActivePeriodLabel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -315,7 +315,11 @@ export default function ProxyEvaluationPage() {
       <aside className="space-y-4 lg:sticky lg:top-20 lg:order-last">
         <DossierTaskList tasks={proxyTasks} />
         {existingEvaluation && (
-          <EvaluationHistory items={existingEvaluation.history} createdAt={existingEvaluation.createdAt} emptyText="Chưa có thao tác nào." />
+          <StepTimeline
+            {...dossierSteps(existingEvaluation.status, existingEvaluation.history, !!existingEvaluation.isManager && !!existingEvaluation.isPartyMember)}
+            error={existingEvaluation.status === "RETURNED"}
+            events={dossierEvents(existingEvaluation.history, existingEvaluation.createdAt)}
+          />
         )}
       </aside>
       <div className="min-w-0 space-y-6">

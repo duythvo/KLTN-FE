@@ -45,10 +45,10 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
-import { EvaluationHistory } from "@/features/evaluation/components/EvaluationHistory";
+import { StepTimeline } from "@/components/common/StepTimeline";
 import { EligibilityChecklist } from "@/features/evaluation/components/EligibilityChecklist";
 import { buildEligibilityChecklist } from "@/features/evaluation/eligibilityChecklist";
-import { dossierSteps } from "@/features/evaluation/dossierSteps";
+import { dossierEvents, dossierSteps } from "@/features/evaluation/dossierSteps";
 import { ProgressSteps } from "@/components/common/ProgressSteps";
 
 /** Còn chưa đầy `days` ngày đến mốc (gọi từ event handler, không gọi khi render). */
@@ -710,7 +710,11 @@ export default function UnitStaffEvaluationsPage() {
 
             <div className="grid items-start gap-5 pt-2 lg:grid-cols-[minmax(0,1fr)_280px]">
             <aside className="lg:sticky lg:top-0 lg:order-last">
-              <EvaluationHistory items={viewingEval.history} createdAt={viewingEval.createdAt} emptyText="Chưa có thao tác nào." />
+              <StepTimeline
+                {...dossierSteps(viewingEval.status, viewingEval.history, !!viewingEval.isManager && !!viewingEval.isPartyMember)}
+                error={viewingEval.status === "RETURNED"}
+                events={dossierEvents(viewingEval.history, viewingEval.createdAt)}
+              />
             </aside>
             <div className="min-w-0 space-y-5 text-sm">
               {/* Cảnh báo nếu bị trả về */}

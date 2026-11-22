@@ -33,7 +33,7 @@ import { useEvaluationDevTools } from "@/features/evaluation/useEvaluationDevToo
 import { PageHeader } from "@/components/common/PageHeader";
 import { ProgressSteps, type ProgressStep } from "@/components/common/ProgressSteps";
 import { DossierTaskList, type DossierTask } from "@/features/evaluation/components/DossierTaskList";
-import { EvaluationHistory } from "@/features/evaluation/components/EvaluationHistory";
+import { StepTimeline } from "@/components/common/StepTimeline";
 import { cn, getErrorMessage } from "@/lib/utils";
 import { UNIT_PROPOSAL_MESSAGES as MSG } from "@/constants/messages-unit-proposal";
 import JSZip from "jszip";
@@ -1261,10 +1261,13 @@ export default function UnitEvaluationProposalMasterPage() {
         <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <aside className="space-y-4 xl:sticky xl:top-20 xl:order-last xl:mt-4">
           <DossierTaskList tasks={unitTasks} onSelect={openUnitTask} />
-          <EvaluationHistory
-            items={dossier?.submittedAt ? [{ action: "SUBMITTED", actorPersonalId: "", createdAt: dossier.submittedAt }] : []}
-            createdAt={dossier?.createdAt}
-            emptyText="Chưa có thao tác nào. Hồ sơ ghi lại khi đơn vị nộp lên Trường."
+          <StepTimeline
+            steps={unitSteps}
+            current={unitCurrent}
+            events={[
+              ...(dossier?.createdAt ? [{ step: "meeting", label: "Tạo hồ sơ đơn vị", at: dossier.createdAt }] : []),
+              ...(dossier?.submittedAt ? [{ step: "proposal", label: "Ký duyệt và nộp lên Trường", at: dossier.submittedAt, tone: "success" as const }] : []),
+            ]}
           />
         </aside>
         <div className="min-w-0">

@@ -12,7 +12,7 @@ try {
   const base = `http://127.0.0.1:${server.httpServer.address().port}`;
   browser = await chromium.launch({ headless: true, channel: process.env.BROWSER_CHANNEL || "msedge" });
   const errors = [];
-  for (const [name, tasks] of [["proxy", true], ["unit", true], ["innovation", false], ["staff", false]]) {
+  for (const [name, tasks] of [["proxy", true], ["unit", true], ["innovation", false], ["staff", false], ["workflow", false]]) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     page.on("pageerror", e => errors.push(`${name}: ${e.message}`));
     page.on("console", m => m.type() === "error" && !m.text().startsWith("Failed to load resource") && errors.push(`${name}: ${m.text()}`));
@@ -22,8 +22,9 @@ try {
       await page.getByRole("dialog").getByText("Điều kiện danh hiệu").waitFor();
     }
     if (tasks) await page.getByRole("heading", { name: "Việc cần làm" }).waitFor();
-    if (name !== "proxy") await page.getByRole("heading", { name: "Lịch sử hồ sơ" }).waitFor();
-    if (name !== "proxy") assert.ok(await page.getByLabel("Tiến trình hồ sơ").count() === 1, `${name}: stepper shown`);
+    if (name === "workflow") await page.getByText("Việc cần làm trong giai đoạn").waitFor();
+    if (!["proxy", "workflow"].includes(name)) await page.getByRole("heading", { name: "Lịch sử hồ sơ" }).waitFor();
+    if (!["proxy", "workflow"].includes(name)) assert.ok(await page.getByLabel("Tiến trình hồ sơ").count() === 1, `${name}: stepper shown`);
     const scroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert.ok(scroll <= 1, `no horizontal page scroll (${name}: ${scroll}px)`);
     if (out) await page.screenshot({ path: `${out}/wf-${name}.png` });

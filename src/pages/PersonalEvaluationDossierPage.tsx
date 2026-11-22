@@ -25,7 +25,8 @@ import {
   Users,
 } from "lucide-react";
 import SignatureCaptureModal from "@/components/common/SignatureCaptureModal";
-import { EvaluationHistory } from "@/features/evaluation/components/EvaluationHistory";
+import { StepTimeline } from "@/components/common/StepTimeline";
+import { dossierEvents, dossierSteps } from "@/features/evaluation/dossierSteps";
 import { useEvaluationDevTools } from "@/features/evaluation/useEvaluationDevTools";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -963,10 +964,10 @@ export default function PersonalEvaluationDossierPage() {
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
           <aside className="space-y-4 lg:sticky lg:top-20 lg:order-last">
             <DossierTaskList tasks={dossierTasks} />
-            <EvaluationHistory
-              items={dossier.history}
-              createdAt={dossier.createdAt}
-              emptyText="Chưa có thao tác nào. Hồ sơ ghi lại mỗi lần nộp, duyệt hoặc trả về."
+            <StepTimeline
+              {...dossierSteps(dossier.status, dossier.history, !!dossier.isManager && !!dossier.isPartyMember)}
+              error={dossier.status === "RETURNED"}
+              events={dossierEvents(dossier.history, dossier.createdAt)}
             />
           </aside>
           <div className="min-w-0 space-y-6">

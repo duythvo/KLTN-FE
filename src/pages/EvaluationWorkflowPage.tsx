@@ -775,7 +775,7 @@ export default function EvaluationWorkflowPage() {
       {/* ─── Perspective Filter (Góc nhìn vai trò) ────────────────────────────── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <span className="text-sm font-semibold text-slate-900">Nhiệm vụ theo vai trò</span>
+          <span className="text-base font-semibold text-slate-900">Việc cần làm trong giai đoạn</span>
           {!hasPerspectiveSwitch && (
             <Badge variant="default" className="text-xs">
               Viên chức / Giảng viên
@@ -820,9 +820,6 @@ export default function EvaluationWorkflowPage() {
         <div className="lg:col-span-2 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-base font-semibold text-slate-900">{selectedStage.subtitle}</h3>
-            <Badge variant="outline" className="text-xs">
-              {filteredTasks.length} nhiệm vụ
-            </Badge>
           </div>
 
           {filteredTasks.length === 0 ? (
@@ -847,56 +844,29 @@ export default function EvaluationWorkflowPage() {
               </CardContent>
             </Card>
           ) : (
-            <div className="space-y-3">
-              {filteredTasks.map((task) => (
-                <Card key={task.id} className="border border-slate-200 bg-white shadow-2xs">
-                  <CardContent className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-1.5 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="outline" className="text-xs">
-                          {task.roleLabel}
-                        </Badge>
-                        {task.isPrimary && (
-                          <Badge variant="secondary" className="text-xs">
-                            Quan trọng
-                          </Badge>
-                        )}
-                      </div>
-
-                      <h4 className="text-sm font-semibold text-slate-900">{task.title}</h4>
-
-                      {task.forms && task.forms.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs text-slate-500">
-                          <span className="font-medium text-slate-600">Biểu mẫu:</span>
-                          {task.forms.map((f, i) => (
-                            <span
-                              key={i}
-                              className="px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 text-slate-700"
-                            >
-                              {f}
-                            </span>
-                          ))}
-                        </div>
-                      )}
+            <Card className="border border-slate-200 shadow-2xs">
+              <ol className="divide-y divide-slate-100">
+                {filteredTasks.map((task, i) => (
+                  <li key={task.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-sm font-semibold text-[#21409A] ring-1 ring-slate-300">
+                      {i + 1}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-slate-900">{task.title}</p>
+                      <p className="text-sm text-slate-500">{task.roleLabel}</p>
                     </div>
-
-                    <div className="shrink-0 self-end sm:self-center">
-                      <Button
-                        size="sm"
-                        variant={task.isPrimary ? "default" : "outline"}
-                        onClick={() => handleTaskNavigate(task.actionPath)}
-                        className={`gap-1.5 ${
-                          task.isPrimary ? "bg-[#21409A] hover:bg-[#1a347d] text-white" : "text-slate-700"
-                        }`}
-                      >
-                        {task.actionLabel}
-                        <ArrowRight className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
+                    <Button
+                      size="sm"
+                      variant={task.isPrimary ? "default" : "outline"}
+                      onClick={() => handleTaskNavigate(task.actionPath)}
+                      className={task.isPrimary ? "shrink-0 bg-[#21409A] text-white hover:bg-[#1a347d]" : "shrink-0 text-slate-700"}
+                    >
+                      {task.actionLabel}
+                    </Button>
+                  </li>
+                ))}
+              </ol>
+            </Card>
           )}
         </div>
 
@@ -906,28 +876,19 @@ export default function EvaluationWorkflowPage() {
           <Card className="border border-slate-200 shadow-2xs">
             <CardHeader className="p-4 pb-3 border-b border-slate-200">
               <CardTitle className="text-sm font-semibold text-slate-900">
-                Văn bản & biểu mẫu ({selectedStage.docs.length})
+                Văn bản & biểu mẫu
               </CardTitle>
             </CardHeader>
-            <CardContent className="p-3 divide-y divide-slate-100">
+            <CardContent className="divide-y divide-slate-100 px-4 py-2">
               {selectedStage.docs.map((doc, idx) => (
-                <div key={idx} className="py-2.5 first:pt-1 last:pb-1 text-xs space-y-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="space-y-0.5">
-                      <span className="font-semibold text-[#21409A]">{doc.code}</span>
-                      <p className="font-medium text-slate-900">{doc.name}</p>
-                    </div>
-                    <Badge
-                      variant={doc.type === "Excel" ? "success" : doc.type === "Word" ? "default" : "outline"}
-                      className="text-xs shrink-0"
-                    >
-                      {doc.type}
-                    </Badge>
+                <div key={idx} className="flex items-start justify-between gap-3 py-3 first:pt-1 last:pb-1" title={doc.note}>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-slate-900">{doc.name}</p>
+                    <p className="text-sm text-slate-500">{doc.code}</p>
                   </div>
-                  <p className="text-slate-500 leading-snug">{doc.note}</p>
-                  <div className="text-slate-500">
-                    Do: <strong className="font-medium text-slate-700">{doc.creator}</strong>
-                  </div>
+                  <Badge variant={doc.type === "Excel" ? "success" : doc.type === "Word" ? "default" : "outline"} className="shrink-0">
+                    {doc.type}
+                  </Badge>
                 </div>
               ))}
             </CardContent>
