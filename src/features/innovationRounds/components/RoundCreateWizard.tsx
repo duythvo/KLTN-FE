@@ -49,14 +49,14 @@ useInnovationRounds,
 useUpdateInnovationRound,
 } from "../hooks/useInnovationRounds";
 import { RoundPhaseEditor,defaultPhaseName,type PhaseItemState } from "./RoundPhaseEditor";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { scoringRuleApi, type ScoringRuleSet } from "../scoringRuleApi";
 import { ScoringCriteriaEditor } from "./ScoringCriteriaEditor";
 import { WordMiniEditor } from "./WordMiniEditor";
 import { SectionHeader } from "@/components/common/SectionHeader";
 import { LibraryTemplatePicker } from "./LibraryTemplatePicker";
 import { phaseTypeLabel } from "../roundDisplay";
-import { useFormTemplates, useLibraryTemplates } from "@/features/formTemplates/hooks/useFormTemplates";
+import { templateKeys, useFormTemplates, useLibraryTemplates } from "@/features/formTemplates/hooks/useFormTemplates";
 import { formTemplateApi } from "@/features/formTemplates/api";
 
 // ── Default Criteria Template (Exact 100 Points) ──────────────────────────────
@@ -123,6 +123,7 @@ const createInitialPhases = (): PhaseItemState[] => (["SUBMISSION", "SCORING", "
 
 export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: RoundCreateWizardProps) {
   const isEditMode = !!editingRoundId;
+  const queryClient = useQueryClient();
   const [confirmAction, confirmDialog] = useConfirmDialog();
   const initialDraft = useMemo(() => (!isEditMode ? loadDraftFromStorage() : null), [isEditMode]);
 
@@ -622,11 +623,12 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       try {
         const cloned = (await formTemplateApi.cloneToRound(template.id, roundId)).data.result;
         await formTemplateApi.activate(cloned.id);
-      } catch {
-        failed.push(template.name);
+      } catch (err) {
+        failed.push(`${template.name} (${getErrorMessage(err, "lỗi không xác định")})`);
       }
     }
-    if (failed.length) toast.error(`Chưa gắn/kích hoạt được: ${failed.join(", ")}. Kiểm tra lại ở tab Biểu mẫu.`);
+    void queryClient.invalidateQueries({ queryKey: templateKeys.all });
+    if (failed.length) toast.error(`Chưa gắn/kích hoạt được: ${failed.join("; ")}. Kiểm tra lại ở tab Biểu mẫu.`, { duration: 15000 });
     else toast.success(`Đã gắn và kích hoạt ${selectedTemplates.length} biểu mẫu cho đợt.`);
   };
 
