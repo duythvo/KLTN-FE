@@ -651,6 +651,11 @@ function PaperDialog({ kind, periodId, departmentId, attendeeCount, candidates, 
           Số người dự họp: <strong>{attendeeCount}</strong>. Nhập số phiếu <strong>đồng ý</strong> của từng người. Ứng viên có mặt không tự bầu
           (tối đa {attendeeCount - 1}); bỏ chọn "Có mặt" nếu ứng viên vắng.
         </p>
+        {/* thường gần như đồng thuận: điền sẵn tối đa rồi chỉ sửa vài người */}
+        <Button type="button" size="sm" variant="outline" className="w-fit"
+          onClick={() => setVotes(Object.fromEntries(candidates.map(c => [c.evaluationId, String(max(c.evaluationId))])))}>
+          Tất cả đồng ý
+        </Button>
         <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
           {candidates.map(c => (
             <div key={c.evaluationId} className="flex items-center justify-between gap-3">
