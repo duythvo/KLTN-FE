@@ -78,6 +78,8 @@ interface WorkflowStageConfig {
   subtitle: string;
   objective: string;
   participants: string;
+  /** Tiêu đề / mục tiêu / người tham gia theo góc nhìn vai trò (vd GĐ 2: trưởng khoa duyệt, chi bộ nhận xét). */
+  view?: Partial<Record<"STAFF" | "UNIT" | "PARTY", { subtitle: string; objective: string; participants: string }>>;
   dateRange: (period?: PeriodResponseDto | null) => string;
   deadlineText: (period?: PeriodResponseDto | null) => string;
   icon: React.ComponentType<{ className?: string }>;
@@ -317,6 +319,15 @@ export default function EvaluationWorkflowPage() {
       subtitle: "Chi bộ Nhận xét & Đơn vị Rà soát",
       objective: "Cấp ủy / Chi bộ Đảng ghi nhận xét đối với Đảng viên; Đơn vị kiểm tra tính đầy đủ, hợp lệ của hồ sơ trước phiên họp bình xét.",
       participants: "Bí thư / Chi ủy viên Chi bộ Đảng, Ban Chủ nhiệm Khoa, Thư ký",
+      // trưởng khoa duyệt, bí thư / chi ủy viên nhận xét — mỗi vai trò chỉ thấy việc của mình
+      view: {
+        UNIT: { subtitle: "Đơn vị duyệt hồ sơ", participants: "Trưởng đơn vị",
+          objective: "Trưởng đơn vị rà soát tính đầy đủ, hợp lệ và duyệt / trả về hồ sơ của viên chức trước hạn duyệt hồ sơ (hồ sơ quản lý là Đảng viên cần có nhận xét chi bộ trước)." },
+        PARTY: { subtitle: "Chi bộ nhận xét", participants: "Bí thư / Chi ủy viên Chi bộ",
+          objective: "Nhận xét (Mẫu 03) hồ sơ viên chức quản lý là Đảng viên của chi bộ trước hạn duyệt hồ sơ." },
+        STAFF: { subtitle: "Chờ nhận xét & duyệt hồ sơ", participants: "Chi bộ (nếu là quản lý, Đảng viên), Trưởng đơn vị",
+          objective: "Hồ sơ của bạn được chi bộ nhận xét (nếu là viên chức quản lý là Đảng viên) và trưởng đơn vị duyệt; bị trả về thì sửa và nộp lại trước hạn duyệt hồ sơ." },
+      },
       dateRange: (p) => p?.personalDeadline ? `Sau ${new Date(p.personalDeadline).toLocaleDateString("vi-VN")}` : "Giữa tháng 7",
       deadlineText: () => "Hạn chót: Trước phiên họp đơn vị (~15/07)",
       icon: ShieldCheck,
@@ -335,9 +346,9 @@ export default function EvaluationWorkflowPage() {
         },
         {
           id: "task_2_2",
-          title: "Khoa kiểm tra hồ sơ và duyệt tính hợp lệ ban đầu",
+          title: "Trưởng đơn vị duyệt / trả về hồ sơ viên chức",
           role: "UNIT",
-          roleLabel: "Trưởng khoa & Thư ký",
+          roleLabel: "Trưởng đơn vị",
           desc: "Rà soát điều kiện thâm niên, minh chứng sáng kiến, các chỉ tiêu giảng dạy & nghiên cứu khoa học của từng viên chức.",
           forms: ["Bảng thẩm tra hồ sơ"],
           actionLabel: "Duyệt hồ sơ",
@@ -511,6 +522,7 @@ export default function EvaluationWorkflowPage() {
   ];
 
   const selectedStage = stages.find((s) => s.id === activeStageId) || stages[0];
+  const stageView = (perspective !== "ALL" && perspective !== "COUNCIL" && selectedStage.view?.[perspective]) || selectedStage;
 
   // Filter tasks based on selected perspective
   const filteredTasks = selectedStage.tasks.filter((t) => {
@@ -731,14 +743,14 @@ export default function EvaluationWorkflowPage() {
             <CardContent className="space-y-3 p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-base font-semibold text-primary">
-                  {selectedStage.title}: {selectedStage.subtitle}
+                  {selectedStage.title}: {stageView.subtitle}
                 </h3>
                 {getStageStatus(selectedStage.id) === "IN_PROGRESS" && <Badge variant="success" className="text-xs">Đang diễn ra</Badge>}
                 {getStageStatus(selectedStage.id) === "COMPLETED" && <Badge variant="secondary" className="text-xs">Đã kết thúc</Badge>}
               </div>
               <p className="flex gap-2 text-sm text-slate-700">
                 <Target className="mt-0.5 h-4 w-4 shrink-0 text-[#21409A]" />
-                {selectedStage.objective}
+                {stageView.objective}
               </p>
               <div className="flex flex-col gap-2 text-sm text-slate-600 sm:flex-row sm:gap-6">
                 <span className="flex items-center gap-2">
@@ -747,7 +759,7 @@ export default function EvaluationWorkflowPage() {
                 </span>
                 <span className="flex gap-2">
                   <Users className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
-                  {selectedStage.participants}
+                  {stageView.participants}
                 </span>
               </div>
             </CardContent>
