@@ -89,7 +89,17 @@ export interface RowErrorDto {
   reason: string;
 }
 
-export type MonthlyRatingBatchStatus = "SUBMITTED" | "PUBLISHED" | "REJECTED" | "WITHDRAWN";
+export interface MonthlyRatingMissingDto {
+  userId: string;
+  personalId: string;
+  fullName: string;
+  /** Tháng để trống theo thứ tự năm học (8…12, 1…7). */
+  months: number[];
+  confirmed: boolean;
+  confirmedBy?: string | null;
+  confirmedAt?: string | null;
+}
+export type MonthlyRatingBatchStatus = "DRAFT" | "SUBMITTED" | "PUBLISHED" | "REJECTED" | "WITHDRAWN";
 
 export interface MonthlyRatingImportResultDto {
   totalRows: number;
@@ -119,6 +129,12 @@ export interface MonthlyRatingBatchDto {
   reviewedAt?: string | null;
   rejectReason?: string | null;
   items?: MonthlyRatingResponseDto[] | null;
+  /** Người có tháng để trống (tháng không được đánh giá) — chỉ khi xem chi tiết. */
+  missing?: MonthlyRatingMissingDto[] | null;
+  /** Cán bộ của đơn vị không có trong tệp (chỉ cảnh báo). */
+  notInFile?: string[] | null;
+  /** Số người có tháng trống chưa xác nhận — gửi được khi = 0. */
+  unconfirmedCount?: number;
 }
 
 export interface MonthlyRatingResponseDto {

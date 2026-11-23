@@ -162,6 +162,18 @@ export const evaluationApi = {
     return res.data.result;
   },
 
+  /** Lô nháp: xác nhận (hoặc bỏ) "không được đánh giá" cho người có tháng trống; userIds rỗng = tất cả. */
+  confirmMonthlyRatingMissing: async (batchId: string, userIds: string[], confirmed = true): Promise<MonthlyRatingBatchDto> => {
+    const res = await apiClient.post<ApiResponse<MonthlyRatingBatchDto>>(`/api/ees/v1/monthly-ratings/batches/${batchId}/confirm-missing`, { userIds, confirmed });
+    return res.data.result;
+  },
+
+  /** Gửi lô nháp cho Phòng TC-HC (sau khi gửi không sửa được, trừ khi bị trả về). */
+  submitMonthlyRatingBatch: async (batchId: string): Promise<MonthlyRatingBatchDto> => {
+    const res = await apiClient.post<ApiResponse<MonthlyRatingBatchDto>>(`/api/ees/v1/monthly-ratings/batches/${batchId}/submit`);
+    return res.data.result;
+  },
+
   /** Tải file mẫu nhập điểm tháng (lưu trên MinIO, qua API có kiểm tra quyền). */
   downloadMonthlyRatingTemplate: async (): Promise<void> => {
     const res = await apiClient.get<Blob>("/api/ees/v1/monthly-ratings/template", { responseType: "blob" });
