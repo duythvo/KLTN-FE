@@ -4,7 +4,6 @@ import { exportForm } from "@/features/evaluation/formTemplates";
 import {
   AlertCircle,
   Send,
-  RotateCcw,
   Download,
   Pen,
   CheckCircle2,
@@ -142,10 +141,10 @@ export default function PartyCellReviewPage() {
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [isEditingReviewed, setIsEditingReviewed] = useState(false);
-  // Hồ sơ chờ duyệt (đã nộp / chi bộ đã nhận xét) và chưa qua hạn duyệt — cờ returnable do backend tính
+  // Hồ sơ chờ duyệt (đã nộp / chi bộ đã nhận xét) và chưa qua hạn duyệt (backend kiểm lại khi gửi)
   const canReviewSelected = !!selectedEval
     && (selectedEval.status === "SUBMITTED" || selectedEval.status === "PARTY_REVIEWED")
-    && selectedEval.returnable === true;
+    && (!selectedEval.reviewDeadline || new Date() < new Date(selectedEval.reviewDeadline));
 
   // Review Form state
   // Mục 1.1 của Mẫu 03 gốc gồm 4 mục con
@@ -162,8 +161,6 @@ export default function PartyCellReviewPage() {
   const [openSigModal, setOpenSigModal] = useState<boolean>(false);
 
   // Return Dialog state
-  const [returnReason, setReturnReason] = useState("");
-  const [isReturning, setIsReturning] = useState(false);
 
   useEffect(() => {
     // 1. Chỉ lấy đợt đang mở
@@ -368,27 +365,6 @@ export default function PartyCellReviewPage() {
       await loadPartyEvaluations();
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, UNIT_REVIEW_MESSAGES.submitReviewFailed));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleReturnEvaluation = async () => {
-    if (!selectedEval) return;
-    if (!returnReason.trim()) {
-      toast.warning(UNIT_REVIEW_MESSAGES.returnReasonRequired);
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      await evaluationApi.returnEvaluation(selectedEval.id, returnReason.trim());
-      toast.success(UNIT_REVIEW_MESSAGES.returnSuccess);
-      setIsReturning(false);
-      setReturnReason("");
-      await loadPartyEvaluations();
-    } catch (err: unknown) {
-      toast.error(getErrorMessage(err, UNIT_REVIEW_MESSAGES.returnFailed));
     } finally {
       setSubmitting(false);
     }
@@ -993,47 +969,12 @@ export default function PartyCellReviewPage() {
                     </Button>
                   </div>
 
-                  {/* Return dialog toggle */}
-                  {isReturning ? (
-                    <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg space-y-3">
-                      <div className="flex items-center gap-2 text-amber-700 font-semibold text-sm">
-                        <AlertCircle className="h-4 w-4" />
-                        Lý do trả về hồ sơ
-                      </div>
-                      <Textarea
-                        rows={2}
-                        placeholder="Nhập lý do chi tiết trả về để cán bộ bổ sung hoặc sửa đổi..."
-                        value={returnReason}
-                        onChange={(e) => setReturnReason(e.target.value)}
-                        className="bg-white"
-                      />
-                      <div className="flex justify-end gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setIsReturning(false)}
-                          disabled={submitting}
-                        >
-                          Hủy
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          onClick={handleReturnEvaluation}
-                          disabled={submitting}
-                        >
-                          Trả về
-                        </Button>
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {/* Chi bộ chỉ nhận xét / trả về hồ sơ đang chờ duyệt và trước hạn duyệt (backend trả cờ returnable) */}
+                  {/* Chi bộ chỉ nhận xét hồ sơ đang chờ duyệt và trước hạn duyệt; trả về là việc của trưởng đơn vị */}
                   {!canReviewSelected && (
                     <p className="flex items-start gap-1.5 rounded-md border border-slate-200 bg-slate-50 p-2 text-xs text-slate-600">
                       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                       {selectedEval.status === "UNIT_APPROVED" || selectedEval.status === "UNIT_REVIEWED" || selectedEval.status === "FINAL_APPROVED"
-                        ? "Hồ sơ đã được đơn vị duyệt, không thể sửa nhận xét hay trả về."
+                        ? "Hồ sơ đã được đơn vị duyệt, không thể sửa nhận xét."
                         : selectedEval.status === "RETURNED"
                           ? "Hồ sơ đang bị trả về, chờ cán bộ nộp lại."
                           : `Đã qua hạn duyệt hồ sơ${selectedEval.reviewDeadline ? ` (${new Date(selectedEval.reviewDeadline).toLocaleString("vi-VN")})` : ""}, danh sách bình xét đã chốt.`}
@@ -1042,15 +983,7 @@ export default function PartyCellReviewPage() {
 
                   {/* Actions */}
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-slate-200">
-                    <Button
-                      variant="outline"
-                      className="text-red-600 hover:text-red-700 hover:bg-red-50 gap-2"
-                      onClick={() => setIsReturning(true)}
-                      disabled={submitting || isReturning || !canReviewSelected || (!!selectedEval.partyCellReview && !isEditingReviewed)}
-                    >
-                      <RotateCcw className="h-4 w-4" />
-                      Trả về hồ sơ
-                    </Button>
+                    <p className="text-xs text-slate-500">Cần sửa hồ sơ? Ghi vào nhận xét — trưởng đơn vị quyết định trả về.</p>
 
                     {selectedEval.partyCellReview && !isEditingReviewed ? (
                       <Badge variant="outline" className="gap-1.5 bg-emerald-50 text-emerald-700 border-emerald-200 text-xs font-medium">
