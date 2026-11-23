@@ -28,6 +28,8 @@ interface VotingQrDialogProps {
   periodName?: string;
   departmentName?: string;
   attendeeCount?: number;
+  /** Mã phòng của vòng đang mở — người quét QR mới vào được phòng bỏ phiếu. */
+  joinCode?: string | null;
 }
 
 export const VotingQrDialog: React.FC<VotingQrDialogProps> = ({
@@ -38,6 +40,7 @@ export const VotingQrDialog: React.FC<VotingQrDialogProps> = ({
   periodName,
   departmentName,
   attendeeCount,
+  joinCode,
 }) => {
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const [copied, setCopied] = useState<boolean>(false);
@@ -48,6 +51,7 @@ export const VotingQrDialog: React.FC<VotingQrDialogProps> = ({
   const params = new URLSearchParams();
   if (periodId) params.set("periodId", periodId);
   if (departmentId) params.set("deptId", departmentId);
+  if (joinCode) params.set("code", joinCode);
   const queryString = params.toString();
   const votingUrl = `${origin}/evaluation/unit-voting${queryString ? `?${queryString}` : ""}`;
 

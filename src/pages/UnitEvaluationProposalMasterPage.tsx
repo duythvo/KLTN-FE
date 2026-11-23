@@ -1018,16 +1018,8 @@ export default function UnitEvaluationProposalMasterPage() {
   }, [waitingMinutes, dossier?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Bước 1: Họp Đơn Vị & Bình Xét Cá Nhân (Mở sẵn)
-  const isStep1Completed =
-    isDossierFinal ||
-    (nominations.length > 0 &&
-      (cstdcsNominatedCount === 0 ||
-        nominations.some(
-          (n) =>
-            (n.awardTitle?.toUpperCase() === "TITLE_CSTDCS" ||
-              n.awardTitle?.toUpperCase() === "TITLE_CSTĐCS") &&
-            (n.voteCount ?? 0) > 0
-        )));
+  // Họp xong thật (backend: đã đóng vòng cuối / danh sách rỗng) — không suy từ danh sách đề cử
+  const isStep1Completed = isDossierFinal || meetingDone;
 
   // Bước 2: Đánh Giá & Thi Đua Tập Thể Đơn Vị (Mẫu 07)
   const isStep2Unlocked = isDossierFinal || meetingDone;
@@ -1118,10 +1110,10 @@ export default function UnitEvaluationProposalMasterPage() {
   const recSafePage = Math.min(recPage, recPages - 1);
   const unitTasks: (DossierTask & { tab: string })[] = [
     { key: "hop", label: "Họp và bình xét cá nhân", level: "required", tab: "meeting_individual", href: "#unit-steps", done: isStep1Completed },
-    { key: "mau07", label: "Tự đánh giá đơn vị (Mẫu 07)", level: "required", tab: "collective", href: "#don-vi-mau07", done: isDossierFinal || mau07Valid(mau07) },
-    { key: "xep-loai", label: "Đề xuất xếp loại chất lượng đơn vị", level: "required", tab: "collective", href: "#don-vi-xep-loai", done: isDossierFinal || !!proposedRating },
-    { key: "danh-hieu", label: "Đề xuất danh hiệu tập thể", level: "optional", tab: "collective", href: "#don-vi-danh-hieu", done: unitTitleProposed !== "NONE" },
-    { key: "to-trinh", label: "Nhập số tờ trình", level: "required", tab: "proposal", href: "#don-vi-to-trinh", done: isDossierFinal || !!proposalNumber.trim() },
+    { key: "mau07", label: "Tự đánh giá đơn vị (Mẫu 07)", level: "required", tab: "collective", href: "#don-vi-mau07", done: isDossierFinal || (meetingDone && mau07Valid(mau07)) },
+    { key: "xep-loai", label: "Đề xuất xếp loại chất lượng đơn vị", level: "required", tab: "collective", href: "#don-vi-xep-loai", done: isDossierFinal || (meetingDone && !!proposedRating) },
+    { key: "danh-hieu", label: "Đề xuất danh hiệu tập thể", level: "optional", tab: "collective", href: "#don-vi-danh-hieu", done: meetingDone && unitTitleProposed !== "NONE" },
+    { key: "to-trinh", label: "Nhập số tờ trình", level: "required", tab: "proposal", href: "#don-vi-to-trinh", done: isDossierFinal || (meetingDone && !!proposalNumber.trim()) },
     { key: "nop", label: "Ký duyệt và nộp cấp Trường", level: "required", tab: "proposal", href: "#don-vi-to-trinh", done: isDossierFinal },
   ];
   const openUnitTask = (task: DossierTask) => {
@@ -1291,7 +1283,8 @@ export default function UnitEvaluationProposalMasterPage() {
             periodId={selectedPeriodId}
             departmentId={selectedDeptId}
             evaluations={staffEvaluations}
-            readOnly={isReadOnly}
+            // điều hành họp: trưởng đơn vị / thư ký (thư ký cuộc họp điều hành ở trang Biên bản họp)
+            readOnly={isReadOnly || !(user?.roles ?? []).some((r) => ["TRUONG_KHOA", "TRUONG_DON_VI", "THU_KY"].includes(r.name))}
             onChanged={() => void loadData(selectedPeriodId, selectedDeptId)}
             onDone={() => { void loadData(selectedPeriodId, selectedDeptId); handleTabChange("collective"); }}
           />

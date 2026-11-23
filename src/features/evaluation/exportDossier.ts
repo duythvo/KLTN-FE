@@ -4,7 +4,8 @@ import type { PersonalEvaluationResponseDto } from "@/services/evaluation.types"
 /** The fields of a personal evaluation the Word forms need; the dossier page passes its unsaved state in this shape. */
 export type DossierForExport = Pick<PersonalEvaluationResponseDto,
   "fullName" | "personalId" | "departmentName" | "formType" | "selfRating" | "isManager" | "strengths" | "weaknesses"
-  | "remedies" | "criteriaScoresJson" | "cstdcsReportJson" | "signatureUrl" | "submittedAt" | "academicYear">;
+  | "remedies" | "criteriaScoresJson" | "cstdcsReportJson" | "signatureUrl" | "submittedAt" | "academicYear">
+  & Partial<Pick<PersonalEvaluationResponseDto, "leaderSignatureUrl" | "leaderSignerName">>;
 
 type HistoryRow = { year: string; content: string; decision: string };
 
@@ -163,6 +164,8 @@ export function buildMau06Data(d: DossierForExport) {
     awardsHistory: r.awardsHistory ?? [],
     ...signDate(d.submittedAt),
     signatureImage: d.signatureUrl || "",
+    leaderSignatureImage: d.leaderSignatureUrl || "",
+    leaderSignerName: d.leaderSignerName || "",
   };
 }
 

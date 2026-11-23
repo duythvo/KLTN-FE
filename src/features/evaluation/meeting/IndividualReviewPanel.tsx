@@ -114,6 +114,12 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
   const download = async (fn: typeof exportMau0102, e: PersonalEvaluationResponseDto) => {
     try { await fn({ ...e, academicYear: e.academicYear }); } catch (err) { toast.error(getErrorMessage(err, "Không xuất được file Word.")); }
   };
+  // Hoàn thành họp: chép chữ ký Trưởng đơn vị vào Mẫu 6 của người được bầu CSTĐCS (chưa có chữ ký → backend báo + chặn)
+  const complete = useMutation({
+    mutationFn: () => meetingApi.complete(periodId, departmentId),
+    onSuccess: (msg) => { toast.success(msg); onDone(); },
+    onError: (e) => toast.error(getErrorMessage(e, "Chưa hoàn thành được cuộc họp.")),
+  });
   const roundProps = { readOnly, periodId, departmentId, attendees, onAttendees: setAttendeesInput, onChanged: refresh, confirm };
 
   return (
@@ -371,7 +377,7 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
       </Card>
 
       <div className="flex justify-end">
-        <Button className="bg-[#21409A] text-white hover:bg-[#1b347d]" onClick={onDone} disabled={!canFinish}>
+        <Button className="bg-[#21409A] text-white hover:bg-[#1b347d]" onClick={() => complete.mutate()} disabled={!canFinish || readOnly || complete.isPending}>
           Hoàn thành & tiếp tục<ArrowRight className="h-4 w-4" />
         </Button>
       </div>
@@ -560,7 +566,7 @@ function RoundCard({ kind, session, query, readOnly, periodId, departmentId, att
         </Button>
       )}
       {qrOpen && session && (
-        <VotingQrDialog open onOpenChange={setQrOpen} periodId={periodId} departmentId={departmentId}
+        <VotingQrDialog open onOpenChange={setQrOpen} periodId={periodId} departmentId={departmentId} joinCode={session.joinCode}
           periodName={ROUND_TITLES[kind]} attendeeCount={session.attendeeCount ?? undefined} />
       )}
       {cancelOpen && (
@@ -662,7 +668,12 @@ function PaperDialog({ kind, periodId, departmentId, attendeeCount, candidates, 
               <Label htmlFor={`paper-${c.evaluationId}`} className="flex-1 text-sm font-normal">{c.fullName}</Label>
               <label className="flex items-center gap-1 text-xs text-slate-600">
                 <input type="checkbox" className="h-4 w-4 accent-[#21409A]" checked={!absent[c.evaluationId]}
-                  onChange={e => setAbsent(a => ({ ...a, [c.evaluationId]: !e.target.checked }))} />
+                  onChange={e => {
+                    const present = e.target.checked;
+                    setVotes(v => v[c.evaluationId] === String(max(c.evaluationId))
+                      ? { ...v, [c.evaluationId]: String(present ? attendeeCount - 1 : attendeeCount) } : v);
+                    setAbsent(a => ({ ...a, [c.evaluationId]: !present }));
+                  }} />
                 Có mặt
               </label>
               <Input id={`paper-${c.evaluationId}`} type="number" min={0} max={max(c.evaluationId)} className="h-9 w-24"

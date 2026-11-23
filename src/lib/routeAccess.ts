@@ -32,8 +32,7 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   "/unit/history-review": [...UNIT_MANAGERS, "ADMIN_TCHC"],
   "/unit/proxy-evaluation": UNIT_MANAGERS,
   "/unit/voting-room": UNIT_MANAGERS,
-  // lecturers reach it from the QR; the page itself only shows the ballot while the unit vote is open
-  "/evaluation/unit-voting": ["GIANG_VIEN", ...UNIT_MANAGERS, "TV_HOI_DONG_TRUONG", "CHU_TICH_HD_TRUONG"],
+  // /evaluation/unit-voting: mọi người đăng nhập — phòng chỉ mở bằng mã của vòng (QR chiếu tại cuộc họp)
   "/party/evaluation-reviews": ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "BI_THU_CHI_BO", "CHI_UY_VIEN"],
   // Duyệt hồ sơ: chỉ trưởng đơn vị (backend cũng chỉ cho trưởng đơn vị duyệt / trả về); thư ký dùng trang Nộp hộ
   "/unit/staff-evaluations": ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "TRUONG_KHOA", "TRUONG_DON_VI"],

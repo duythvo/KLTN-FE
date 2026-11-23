@@ -27,10 +27,10 @@ export function PendingMinutesBanner({ periodId }: { periodId?: string | null })
         <div key={p.dossierId} role="status" className="flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 sm:flex-row sm:items-center">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#21409A]"><PenLine className="h-4 w-4" /></span>
           <p className="min-w-0 flex-1 text-sm text-slate-800">
-            Bạn là <strong>thư ký cuộc họp bình xét</strong> của {p.departmentName || "đơn vị"}. Điền thông tin cuộc họp và ký biên bản (Mẫu 2).
+            Bạn là <strong>thư ký cuộc họp bình xét</strong> của {p.departmentName || "đơn vị"}. Điều hành bỏ phiếu (mở vòng, chiếu QR), điền thông tin cuộc họp và ký biên bản (Mẫu 2).
           </p>
           <Button size="sm" className="shrink-0 gap-1.5 bg-[#21409A] text-white hover:bg-[#1a347d]" onClick={() => navigate(`/evaluation/minutes-sign/${p.dossierId}`)}>
-            Điền và ký biên bản<ArrowRight className="h-4 w-4" />
+            Điều hành họp & ký biên bản<ArrowRight className="h-4 w-4" />
           </Button>
         </div>
       ))}

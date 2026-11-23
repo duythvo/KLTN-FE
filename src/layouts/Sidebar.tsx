@@ -48,6 +48,9 @@ Vote,
 X,
 } from "lucide-react";
 import { useEffect,useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { evaluationApi } from "@/features/evaluation/api";
+import { useActivePeriod } from "@/features/evaluation/useActivePeriod";
 import { NavLink,useLocation } from "react-router-dom";
 
 export type NavModule = "INNOVATION" | "EVALUATION";
@@ -410,6 +413,13 @@ export function Sidebar({
   const isPartyCellUser = isPartyCellMember(user);
   const isEmulationCouncilUser = isEmulationCouncilMember(user);
   const isTchcUser = isTchcAdmin(user);
+  // thư ký cuộc họp (chọn trên hồ sơ, không có vai trò): điều hành bỏ phiếu + ký biên bản ở trang Biên bản họp
+  const { activePeriod } = useActivePeriod();
+  const journey = useQuery({
+    queryKey: ["my-journey", activePeriod?.id], queryFn: () => evaluationApi.getMyJourney(activePeriod!.id),
+    enabled: !!user && !!activePeriod, staleTime: 60_000,
+  });
+  const meetingSecretaryOf = journey.data?.pendingMinutes?.[0]?.dossierId;
   /** Ô ?tab= của trang bình xét đơn vị — cùng bảng alias với normalizeTab của trang. */
   const unitTab = (s: string) => {
     const t = new URLSearchParams(s).get("tab") ?? "";
@@ -737,8 +747,15 @@ export function Sidebar({
           label: "Bỏ phiếu bình xét tại Đơn vị",
           to: "/evaluation/unit-voting",
           icon: Vote,
-          show: true, // lọc theo ROUTE_ROLES bên dưới
+          show: true,
           isMatch: (p: string) => p === "/evaluation/unit-voting",
+        },
+        {
+          label: "Điều hành họp bình xét",
+          to: `/evaluation/minutes-sign/${meetingSecretaryOf ?? ""}`,
+          icon: Vote,
+          show: !!meetingSecretaryOf,
+          isMatch: (p: string) => p.startsWith("/evaluation/minutes-sign/"),
         },
       ].filter((i) => i.show),
     },

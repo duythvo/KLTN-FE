@@ -171,7 +171,7 @@ function App() {
               <Route path="/evaluation/minutes-sign/:id" element={<MinutesSignPage />} />
               <Route path="/evaluation/my-dossier" element={<PersonalEvaluationDossierPage />} />
               <Route path="/evaluation/cv-supplement" element={<CvSupplementPage />} />
-              <Route path="/evaluation/unit-voting" element={<RoleRoute allowedRoles={ROUTE_ROLES["/evaluation/unit-voting"]}><UnitVotingPage /></RoleRoute>} />
+              <Route path="/evaluation/unit-voting" element={<UnitVotingPage />} />
 
               {/* Unit level evaluation pages */}
               {/* unit managers run the meeting rounds from "Họp & bình xét cá nhân" */}

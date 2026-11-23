@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { CheckCircle2, Clock, Lock, Vote } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -9,20 +10,28 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { evaluationApi } from "@/features/evaluation/api";
 import { RATING_LABELS } from "@/features/evaluation/exportDossier";
-import { mmss, ROUND_TITLES, useOpenVotes, useSecondsLeft } from "@/features/evaluation/meeting/api";
+import { meetingApi, mmss, ROUND_TITLES, useOpenVotes, useSecondsLeft } from "@/features/evaluation/meeting/api";
 import { getErrorMessage, scrollPageToTop } from "@/lib/utils";
 import type { VoteChoice, VoteSessionResponseDto } from "@/services/evaluation.types";
 
 /** Staff ballot for the unit meeting rounds that are open now (opened from "Họp & bình xét cá nhân"). */
 export default function UnitVotingPage() {
+  // họp đơn vị: chỉ người có mặt (quét QR chiếu tại cuộc họp, kèm mã của vòng) mới vào được phòng
+  const [params] = useSearchParams();
+  const code = params.get("code") ?? "";
+  const room = useQuery({
+    queryKey: ["vote-room", code], queryFn: () => meetingApi.join(code), enabled: !!code, retry: false,
+    refetchInterval: (q) => (q.state.data && !q.state.data.hasVoted ? 5000 : false),
+  });
   const votes = useOpenVotes();
-  // họp đơn vị + vòng Hội đồng trường (PHASE-15); phiên Hội đồng sáng kiến cũ (không có kind) không hiện ở đây
-  const unitVotes = (votes.data ?? []).filter(s => s.departmentId || s.kind?.startsWith("SCHOOL"));
+  // vòng Hội đồng trường (PHASE-15); phiên Hội đồng sáng kiến cũ (không có kind) không hiện ở đây
+  const schoolVotes = (votes.data ?? []).filter(s => s.kind?.startsWith("SCHOOL"));
+  const unitVotes = [...(room.data ? [room.data] : []), ...schoolVotes];
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-16">
       <PageHeader breadcrumbs={[{ label: "Đánh giá & Thi đua" }, { label: "Bỏ phiếu đơn vị" }]} title="Bỏ phiếu bình xét đơn vị" />
-      {votes.isPending ? <p role="status" className="text-sm text-slate-500">Đang tải…</p>
+      {votes.isPending || (!!code && room.isPending) ? <p role="status" className="text-sm text-slate-500">Đang tải…</p>
         : votes.isError && !votes.data ? (
           // lỗi tải (mạng, phiên hết hạn…) — không hiện nhầm thành "Chưa mở bỏ phiếu"
           <Card className="border border-red-200 bg-red-50">
@@ -35,16 +44,19 @@ export default function UnitVotingPage() {
           <Card className="border border-dashed border-slate-300 bg-white">
             <CardContent className="flex flex-col items-center gap-2 px-6 py-12 text-center">
               <Lock className="h-8 w-8 text-slate-400" aria-hidden />
-              <h2 className="text-lg font-semibold text-slate-900">Chưa mở bỏ phiếu</h2>
-              <p className="text-sm text-slate-600">Khi đơn vị mở bỏ phiếu trong cuộc họp, phiếu bầu sẽ hiện ở đây.</p>
+              <h2 className="text-lg font-semibold text-slate-900">{code ? "Không vào được phòng bỏ phiếu" : "Quét mã QR tại cuộc họp"}</h2>
+              <p className="text-sm text-slate-600">
+                {code ? getErrorMessage(room.error, "Vòng bỏ phiếu đã đóng hoặc mã không đúng — quét lại mã QR đang chiếu tại cuộc họp.")
+                  : "Phòng bỏ phiếu chỉ mở cho người dự họp: quét mã QR (hoặc mở link) chủ trì chiếu khi mở vòng bỏ phiếu."}
+              </p>
             </CardContent>
           </Card>
-        ) : unitVotes.map(s => <Ballot key={s.id} session={s} />)}
+        ) : unitVotes.map(s => <Ballot key={s.id} session={s} joinCode={s.departmentId ? code : undefined} />)}
     </div>
   );
 }
 
-function Ballot({ session }: { session: VoteSessionResponseDto }) {
+function Ballot({ session, joinCode }: { session: VoteSessionResponseDto; joinCode?: string }) {
   const cache = useQueryClient();
   // Lựa chọn chưa gửi được giữ lại khi tải lại trang (theo từng vòng)
   const draftKey = `unit-vote-draft:${session.id}`;
@@ -60,10 +72,11 @@ function Ballot({ session }: { session: VoteSessionResponseDto }) {
   const submit = useMutation({
     mutationFn: () => evaluationApi.submitBallot(session.id, {
       votes: candidates.filter(c => !c.isRecused).map(c => ({ candidateId: c.id, voteChoice: choices[c.id] ?? "AGREE" })),
+      joinCode,
     }),
     onSuccess: () => {
       try { sessionStorage.removeItem(draftKey); } catch { /* ignore */ }
-      void cache.invalidateQueries({ queryKey: ["open-votes"] }); scrollPageToTop(); toast.success("Đã ghi nhận phiếu của bạn.");
+      void cache.invalidateQueries({ queryKey: ["open-votes"] }); void cache.invalidateQueries({ queryKey: ["vote-room"] }); scrollPageToTop(); toast.success("Đã ghi nhận phiếu của bạn.");
     },
     onError: (e) => toast.error(getErrorMessage(e, "Không gửi được phiếu.")),
   });

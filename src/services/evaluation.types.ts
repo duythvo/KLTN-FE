@@ -279,6 +279,9 @@ export interface PersonalEvaluationResponseDto {
   remedies?: string;
   criteriaScoresJson?: string;
   signatureUrl?: string;
+  /** Mẫu 6: chữ ký và họ tên Trưởng đơn vị (người được đơn vị bầu CSTĐCS, sau khi hoàn thành họp). */
+  leaderSignatureUrl?: string | null;
+  leaderSignerName?: string | null;
   signedAt?: string;
   cstdcsReportJson?: string;
   isProxy?: boolean;
@@ -715,6 +718,8 @@ export interface VoteSessionResponseDto {
   attendeeCount?: number | null;
   /** ELECTRONIC / PAPER (nhập kết quả phiếu giấy). */
   mode?: "ELECTRONIC" | "PAPER" | null;
+  /** Mã phòng bỏ phiếu — chỉ người điều hành họp nhận được (để chiếu QR). */
+  joinCode?: string | null;
   hasVoted: boolean;
   votedAt?: string;
   candidates: VoteCandidateDto[];
@@ -737,6 +742,8 @@ export interface CandidateVoteItem {
 
 export interface SubmitBallotRequest {
   votes: CandidateVoteItem[];
+  /** Mã phòng bỏ phiếu (QR tại cuộc họp) — bắt buộc với vòng họp đơn vị. */
+  joinCode?: string;
 }
 
 export interface VotingResultsSummaryDto {

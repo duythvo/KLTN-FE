@@ -49,6 +49,12 @@ export const meetingApi = {
   pickTie: async (periodId: string, departmentId: string, evaluationIds: string[], reason: string) =>
     (await apiClient.post<{ result: VoteSessionResponseDto }>("/api/ees/v1/voting/unit-sessions/tie-pick",
       { periodId, departmentId, evaluationIds, reason })).data.result,
+  /** Phòng bỏ phiếu: vòng đơn vị đang mở theo mã QR chiếu tại cuộc họp. */
+  join: async (code: string) =>
+    (await apiClient.get<{ result: VoteSessionResponseDto }>("/api/ees/v1/voting/unit-sessions/join", { params: { code } })).data.result,
+  /** "Hoàn thành & tiếp tục": ký Mẫu 6 (chữ ký Trưởng đơn vị) cho người được bầu CSTĐCS. */
+  complete: async (periodId: string, departmentId: string) =>
+    (await apiClient.post<{ result: string }>("/api/ees/v1/voting/unit-sessions/complete", { periodId, departmentId })).data.result,
   openForMe: async () =>
     (await apiClient.get<{ result: VoteSessionResponseDto[] }>("/api/ees/v1/voting/sessions/open-for-me")).data.result ?? [],
 };
