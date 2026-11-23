@@ -168,6 +168,12 @@ export const evaluationApi = {
     return res.data.result;
   },
 
+  /** Trưởng khoa tiếp quản lô nháp của đơn vị (người nạp vắng mặt). */
+  takeOverMonthlyRatingBatch: async (batchId: string): Promise<MonthlyRatingBatchDto> => {
+    const res = await apiClient.post<ApiResponse<MonthlyRatingBatchDto>>(`/api/ees/v1/monthly-ratings/batches/${batchId}/take-over`);
+    return res.data.result;
+  },
+
   /** Gửi lô nháp cho Phòng TC-HC (sau khi gửi không sửa được, trừ khi bị trả về). */
   submitMonthlyRatingBatch: async (batchId: string): Promise<MonthlyRatingBatchDto> => {
     const res = await apiClient.post<ApiResponse<MonthlyRatingBatchDto>>(`/api/ees/v1/monthly-ratings/batches/${batchId}/submit`);

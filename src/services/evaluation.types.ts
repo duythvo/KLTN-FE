@@ -123,6 +123,8 @@ export interface MonthlyRatingBatchDto {
   itemCount: number;
   staffCount: number;
   submittedBy?: string;
+  /** Họ tên người nạp (chủ lô nháp). */
+  submittedByName?: string;
   submittedAt: string;
   reviewedBy?: string | null;
   reviewedAt?: string | null;
@@ -141,6 +143,8 @@ export interface MonthlyRatingResponseDto {
   userId: string;
   personalId: string;
   fullName: string;
+  /** Đơn vị hiện tại của cán bộ (thẻ tiến độ của TC-HC). */
+  departmentId?: string | null;
   periodId: string;
   month: number;
   year: number;

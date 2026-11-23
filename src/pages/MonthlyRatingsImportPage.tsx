@@ -93,8 +93,10 @@ export default function MonthlyRatingsImportPage() {
     enabled: isSchool,
   });
   const unitProgress = (departments.data ?? []).filter((d) => (d.userCount ?? 1) > 0).map((d) => {
+    // đã ban hành = khoa đã có điểm chính thức (khoa tự gửi hay TC-HC nạp thay đều tính)
     const own = batches.filter((b) => b.departmentId === d.id);
-    const state = own.some((b) => b.status === "PUBLISHED") ? "PUBLISHED" : own.some((b) => b.status === "SUBMITTED") ? "SUBMITTED" : "NONE";
+    const state = ratings.some((r) => r.departmentId === d.id) ? "PUBLISHED"
+      : own.some((b) => b.status === "SUBMITTED") ? "SUBMITTED" : "NONE";
     return { id: d.id, name: d.departmentName, state };
   });
   const notSent = unitProgress.filter((u) => u.state === "NONE");
@@ -154,36 +156,47 @@ export default function MonthlyRatingsImportPage() {
   };
 
   const draftBatch = !isSchool ? batches.find((b) => b.status === "DRAFT") : undefined;
+  const isUnitHead = (user?.roles ?? []).some((r) => r.name === "TRUONG_KHOA" || r.name === "TRUONG_DON_VI");
+  /** Lô nháp thuộc người nạp đầu tiên: người khác chỉ xem (Trưởng khoa có thể tiếp quản). */
+  const ownsBatch = (b?: MonthlyRatingBatchDto | null) => !!b && b.submittedBy === user?.personalId;
+  const draftLocked = !!draftBatch && !ownsBatch(draftBatch);
 
-  /** Lô nháp: xác nhận / bỏ xác nhận "không được đánh giá" (userIds rỗng = tất cả). */
-  const confirmMissing = async (userIds: string[], confirmed = true) => {
-    if (!viewing) return;
-    if (userIds.length === 0 && !(await confirm({
-      title: "Xác nhận tất cả tháng để trống?",
-      description: "Bạn xác nhận các tháng để trống là tháng người đó KHÔNG được đánh giá (không phải quên nhập). "
-        + "Nếu thiếu dữ liệu, hãy sửa file và nạp lại thay vì xác nhận.",
-      confirmText: "Xác nhận tất cả",
+  const takeOver = async (b: MonthlyRatingBatchDto) => {
+    if (!(await confirm({
+      title: "Tiếp quản lô nháp?",
+      description: `Lô nháp do ${b.submittedByName ?? b.submittedBy} nạp sẽ chuyển sang bạn; người đó nhận thông báo và không còn sửa / gửi được.`,
+      confirmText: "Tiếp quản",
     }))) return;
     setActing(true);
     try {
-      setViewing(await evaluationApi.confirmMonthlyRatingMissing(viewing.id, userIds, confirmed));
+      setViewing(await evaluationApi.takeOverMonthlyRatingBatch(b.id));
+      toast.success("Đã tiếp quản lô nháp.");
       void loadBatches(selectedPeriodId);
     } catch (err: unknown) {
-      toast.error(getErrorMessage(err, "Không lưu được xác nhận."));
+      toast.error(getErrorMessage(err, "Không tiếp quản được lô."));
     } finally {
       setActing(false);
     }
   };
 
+  /** Gửi lô nháp: có tháng để trống thì hỏi MỘT lần cho cả lô ("đây là chủ đích") rồi gửi. */
   const submitDraft = async () => {
     if (!viewing) return;
-    if (!(await confirm({
+    const blank = viewing.unconfirmedCount ?? 0;
+    if (!(await confirm(blank > 0 ? {
+      title: "Có tháng để trống — gửi cho Phòng TC-HC?",
+      description: `Có ${blank} người có tháng để trống; các tháng này sẽ ghi "Không xếp loại" (tháng không được đánh giá). `
+        + "Xác nhận đây là chủ đích, không phải nhập thiếu? Nếu thiếu dữ liệu, hãy huỷ, sửa file và nạp lại. "
+        + "Sau khi gửi không sửa được, trừ khi Phòng TC-HC trả về.",
+      confirmText: "Xác nhận & gửi",
+    } : {
       title: "Gửi danh sách xếp loại cho Phòng TC-HC?",
       description: "Sau khi gửi bạn không sửa hoặc nạp lại được, trừ khi Phòng TC-HC trả về.",
       confirmText: "Gửi TC-HC",
     }))) return;
     setActing(true);
     try {
+      if (blank > 0) await evaluationApi.confirmMonthlyRatingMissing(viewing.id, [], true);
       await evaluationApi.submitMonthlyRatingBatch(viewing.id);
       toast.success("Đã gửi danh sách xếp loại, chờ Phòng TC-HC duyệt.");
       setViewing(null);
@@ -311,12 +324,18 @@ export default function MonthlyRatingsImportPage() {
         <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <span className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0" />
-            Danh sách xếp loại đang <strong>lưu nháp</strong> — cần kiểm tra lại và gửi cho Phòng TC-HC.
-            {(draftBatch.unconfirmedCount ?? 0) > 0 && <> Còn <strong>{draftBatch.unconfirmedCount}</strong> người có tháng để trống chưa xác nhận.</>}
+            {draftLocked
+              ? <>Danh sách xếp loại đang <strong>lưu nháp</strong> do <strong>{draftBatch.submittedByName ?? draftBatch.submittedBy}</strong> nạp — chỉ người đó được nạp lại và gửi.</>
+              : <>Danh sách xếp loại đang <strong>lưu nháp</strong> — cần kiểm tra lại và gửi cho Phòng TC-HC.</>}
           </span>
-          <Button size="sm" className="gap-1 bg-[#21409A] text-white hover:bg-[#1b347d]" onClick={() => openBatch(draftBatch)}>
-            <Eye className="h-4 w-4" />Kiểm tra & gửi
-          </Button>
+          <span className="flex gap-2">
+            {draftLocked && isUnitHead && (
+              <Button size="sm" variant="outline" disabled={acting} onClick={() => void takeOver(draftBatch)}>Tiếp quản lô</Button>
+            )}
+            <Button size="sm" className="gap-1 bg-[#21409A] text-white hover:bg-[#1b347d]" onClick={() => openBatch(draftBatch)}>
+              <Eye className="h-4 w-4" />{draftLocked ? "Xem" : "Kiểm tra & gửi"}
+            </Button>
+          </span>
         </div>
       )}
 
@@ -363,7 +382,7 @@ export default function MonthlyRatingsImportPage() {
 
             <Button
               onClick={() => void handleImport()}
-              disabled={uploading || !file || !selectedPeriodId}
+              disabled={uploading || !file || !selectedPeriodId || draftLocked}
               className="w-full bg-[#21409A] hover:bg-[#1b347d] text-white gap-1.5 shadow-xs"
             >
               {uploading ? (
@@ -525,7 +544,7 @@ export default function MonthlyRatingsImportPage() {
                     <TableCell className="font-medium">{b.departmentName}</TableCell>
                     <TableCell className="max-w-48 truncate text-xs text-slate-600" title={b.sourceFileName ?? undefined}>{b.sourceFileName || "—"}</TableCell>
                     <TableCell className="text-right tabular-nums">{b.itemCount} / {b.staffCount}</TableCell>
-                    <TableCell className="text-xs text-slate-600">{fmtTime(b.submittedAt)}<br />{b.submittedBy}</TableCell>
+                    <TableCell className="text-xs text-slate-600">{fmtTime(b.submittedAt)}<br />{b.submittedByName ?? b.submittedBy}</TableCell>
                     <TableCell>
                       <Badge variant={BATCH_STATUS[b.status].variant}>{BATCH_STATUS[b.status].label}</Badge>
                       {b.status === "REJECTED" && b.rejectReason && <p className="mt-1 text-xs text-rose-700">Lý do: {b.rejectReason}</p>}
@@ -534,16 +553,16 @@ export default function MonthlyRatingsImportPage() {
                       <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => openBatch(b)}>
                         <Eye className="h-4 w-4" />Xem
                       </Button>
-                      {isSchool && b.status === "SUBMITTED" && (
-                        <>
-                          <Button size="sm" className="gap-1 bg-[#21409A] text-xs text-white hover:bg-[#1b347d]" disabled={acting} onClick={() => publish(b)}>
-                            <Send className="h-4 w-4" />Ban hành
-                          </Button>
-                          <Button variant="ghost" size="sm" className="gap-1 text-xs text-rose-700 hover:bg-rose-50" disabled={acting}
-                            onClick={() => { setRejecting(b); setRejectReason(""); }}>
-                            <Undo2 className="h-4 w-4" />Trả lại
-                          </Button>
-                        </>
+                      {isSchool && (b.status === "SUBMITTED" || (b.status === "DRAFT" && ratingDeadlinePassed)) && (
+                        <Button size="sm" className="gap-1 bg-[#21409A] text-xs text-white hover:bg-[#1b347d]" disabled={acting} onClick={() => publish(b)}>
+                          <Send className="h-4 w-4" />Ban hành
+                        </Button>
+                      )}
+                      {isSchool && b.status === "SUBMITTED" && !ratingDeadlinePassed && (
+                        <Button variant="ghost" size="sm" className="gap-1 text-xs text-rose-700 hover:bg-rose-50" disabled={acting}
+                          onClick={() => { setRejecting(b); setRejectReason(""); }}>
+                          <Undo2 className="h-4 w-4" />Trả lại
+                        </Button>
                       )}
                     </TableCell>
                   </TableRow>
@@ -572,18 +591,13 @@ export default function MonthlyRatingsImportPage() {
             <section aria-label="Tháng để trống" className="space-y-2 rounded-lg border border-slate-200 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-semibold text-slate-800">
-                  Tháng để trống ({viewing!.missing!.length} người{(viewing!.unconfirmedCount ?? 0) > 0 ? `, còn ${viewing!.unconfirmedCount} chưa xác nhận` : ""})
+                  Tháng để trống ({viewing!.missing!.length} người)
                 </p>
-                {viewing?.status === "DRAFT" && !isSchool && (viewing.unconfirmedCount ?? 0) > 0 && (
-                  <Button size="sm" variant="outline" className="h-7 text-xs" disabled={acting} onClick={() => void confirmMissing([])}>
-                    Xác nhận tất cả
-                  </Button>
-                )}
               </div>
               {viewing?.status === "DRAFT" && !isSchool && (
                 <p className="text-xs text-slate-600">
-                  Với mỗi người: nếu là <strong>thiếu dữ liệu</strong> thì sửa file và nạp lại; nếu đúng là tháng đó
-                  <strong> không được đánh giá</strong> thì bấm xác nhận.
+                  Kiểm tra lại: nếu là <strong>thiếu dữ liệu</strong> thì sửa file và nạp lại. Khi gửi, hệ thống hỏi xác nhận
+                  một lần cho cả lô rằng các tháng này <strong>không được đánh giá</strong> (ghi "Không xếp loại").
                 </p>
               )}
               <Table containerClassName="max-h-56">
@@ -604,15 +618,8 @@ export default function MonthlyRatingsImportPage() {
                           <span className="inline-flex flex-wrap items-center justify-end gap-2 text-emerald-700">
                             <CheckCircle className="h-4 w-4" />Không được đánh giá
                             <span className="text-slate-500">({m.confirmedBy}, {fmtTime(m.confirmedAt)})</span>
-                            {viewing?.status === "DRAFT" && !isSchool && (
-                              <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" disabled={acting}
-                                onClick={() => void confirmMissing([m.userId], false)}>Bỏ</Button>
-                            )}
                           </span>
-                        ) : viewing?.status === "DRAFT" && !isSchool ? (
-                          <Button size="sm" variant="outline" className="h-7 text-xs" disabled={acting}
-                            onClick={() => void confirmMissing([m.userId])}>Xác nhận không được đánh giá</Button>
-                        ) : <span className="text-amber-700">Chưa xác nhận</span>}
+                        ) : <span className="text-slate-500">Chưa xác nhận</span>}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -650,21 +657,29 @@ export default function MonthlyRatingsImportPage() {
           </Table>
           {!isSchool && viewing?.status === "DRAFT" && (
             <DialogFooter className="items-center gap-2">
-              {(viewing.unconfirmedCount ?? 0) > 0 && (
-                <span className="text-xs text-amber-800">Xác nhận hết tháng để trống (hoặc sửa file, nạp lại) để gửi.</span>
+              {ownsBatch(viewing) ? (
+                <Button className="gap-1 bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={acting} onClick={() => void submitDraft()}>
+                  <Send className="h-4 w-4" />Gửi TC-HC
+                </Button>
+              ) : (
+                <>
+                  <span className="text-xs text-slate-600">Lô do {viewing.submittedByName ?? viewing.submittedBy} nạp — bạn chỉ xem.</span>
+                  {isUnitHead && <Button variant="outline" disabled={acting} onClick={() => void takeOver(viewing)}>Tiếp quản lô</Button>}
+                </>
               )}
-              <Button className="gap-1 bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={acting || (viewing.unconfirmedCount ?? 0) > 0}
-                onClick={() => void submitDraft()}>
-                <Send className="h-4 w-4" />Gửi TC-HC
-              </Button>
             </DialogFooter>
           )}
-          {isSchool && viewing?.status === "SUBMITTED" && (
-            <DialogFooter>
-              <Button variant="ghost" className="text-rose-700 hover:bg-rose-50" disabled={acting}
-                onClick={() => { setRejecting(viewing); setRejectReason(""); }}>
-                <Undo2 className="h-4 w-4" />Trả lại
-              </Button>
+          {isSchool && (viewing?.status === "SUBMITTED" || (viewing?.status === "DRAFT" && ratingDeadlinePassed)) && (
+            <DialogFooter className="items-center gap-2">
+              {viewing.status === "DRAFT" && (
+                <span className="text-xs text-amber-800">Lô nháp khoa chưa gửi kịp hạn — ban hành là Phòng TC-HC xác nhận thay (tháng trống ghi "Không xếp loại").</span>
+              )}
+              {viewing.status === "SUBMITTED" && !ratingDeadlinePassed && (
+                <Button variant="ghost" className="text-rose-700 hover:bg-rose-50" disabled={acting}
+                  onClick={() => { setRejecting(viewing); setRejectReason(""); }}>
+                  <Undo2 className="h-4 w-4" />Trả lại
+                </Button>
+              )}
               <Button className="bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={acting} onClick={() => publish(viewing)}>
                 <Send className="h-4 w-4" />Ban hành
               </Button>
