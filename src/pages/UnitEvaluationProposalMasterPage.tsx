@@ -919,7 +919,9 @@ export default function UnitEvaluationProposalMasterPage() {
     dossier?.status === "PENDING_COUNCIL_EXCEPTION" ||
     dossier?.status === "COUNCIL_APPROVED";
 
-  const isReadOnly = isDossierFinal;
+  // phần tập thể / hồ sơ đơn vị: trưởng đơn vị và thư ký sửa (QTV khoa chỉ xem); quản trị hệ thống vẫn sửa được
+  const canEditUnit = (user?.roles ?? []).some((r) => ["TRUONG_KHOA", "TRUONG_DON_VI", "THU_KY", "ADMIN", "QUAN_TRI_VIEN_HE_THONG"].includes(r.name));
+  const isReadOnly = isDossierFinal || !canEditUnit;
 
   // ── (1) Dữ liệu chưa lưu giữ trong trình duyệt: Mẫu 07, báo cáo tập thể, tờ trình / cuộc họp ──
   // Lưu tạm ở trình duyệt (không tự lưu lên server: tự lưu thông tin cuộc họp sẽ làm chữ ký thư ký mất hiệu lực).
