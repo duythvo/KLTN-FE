@@ -241,7 +241,7 @@ export default function EvaluationWorkflowTracker({
                 <Button
                   size="sm"
                   onClick={() => onActionClick("NAVIGATE_DOSSIER")}
-                  className="bg-[#21409A] hover:bg-[#1a347d] text-white h-8 gap-1.5 text-xs"
+                  className="bg-[#21409A] hover:bg-[#1b347d] text-white h-8 gap-1.5 text-xs"
                 >
                   Kê khai ngay <ArrowRight className="h-4 w-4" />
                 </Button>

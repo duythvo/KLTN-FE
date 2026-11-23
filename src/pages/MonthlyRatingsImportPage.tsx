@@ -1,3 +1,4 @@
+import { PageLoading } from "@/components/common/PageLoading";
 import { useState, useEffect } from "react";
 import { UploadCloud, FileSpreadsheet, CheckCircle, AlertTriangle, AlertCircle, RefreshCw, Eye, Send, Undo2, Info } from "lucide-react";
 import { evaluationApi } from "@/features/evaluation/api";
@@ -251,7 +252,7 @@ export default function MonthlyRatingsImportPage() {
             <div>
               <label className="text-xs font-semibold text-slate-600 mb-1.5 block">Đợt đánh giá đang diễn ra</label>
               {loadingPeriod ? (
-                <p className="flex items-center gap-1.5 text-sm text-slate-500"><RefreshCw className="h-4 w-4 animate-spin" />Đang tải...</p>
+                <PageLoading />
               ) : activePeriod ? (
                 <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800">
                   {activePeriod.academicYear} — {activePeriod.name}
@@ -284,7 +285,7 @@ export default function MonthlyRatingsImportPage() {
             <Button
               onClick={() => void handleImport()}
               disabled={uploading || !file || !selectedPeriodId}
-              className="w-full bg-[#21409A] hover:bg-[#1a347d] text-white gap-1.5 shadow-xs"
+              className="w-full bg-[#21409A] hover:bg-[#1b347d] text-white gap-1.5 shadow-xs"
             >
               {uploading ? (
                 <>
@@ -425,7 +426,7 @@ export default function MonthlyRatingsImportPage() {
                       </Button>
                       {isSchool && b.status === "SUBMITTED" && (
                         <>
-                          <Button size="sm" className="gap-1 bg-[#21409A] text-xs text-white hover:bg-[#1a347d]" disabled={acting} onClick={() => publish(b)}>
+                          <Button size="sm" className="gap-1 bg-[#21409A] text-xs text-white hover:bg-[#1b347d]" disabled={acting} onClick={() => publish(b)}>
                             <Send className="h-4 w-4" />Ban hành
                           </Button>
                           <Button variant="ghost" size="sm" className="gap-1 text-xs text-rose-700 hover:bg-rose-50" disabled={acting}
@@ -480,7 +481,7 @@ export default function MonthlyRatingsImportPage() {
                 onClick={() => { setRejecting(viewing); setRejectReason(""); }}>
                 <Undo2 className="h-4 w-4" />Trả lại
               </Button>
-              <Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={acting} onClick={() => publish(viewing)}>
+              <Button className="bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={acting} onClick={() => publish(viewing)}>
                 <Send className="h-4 w-4" />Ban hành
               </Button>
             </DialogFooter>

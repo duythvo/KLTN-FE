@@ -655,7 +655,7 @@ export default function EvaluationWorkflowPage() {
                     size="sm"
                     disabled={stageActionLoading}
                     onClick={() => handleFastEndStage("STAGE_1_INDIVIDUAL", "Kết thúc sớm giai đoạn 1")}
-                    className="bg-[#21409A] hover:bg-[#1a347d] text-white gap-1.5"
+                    className="bg-[#21409A] hover:bg-[#1b347d] text-white gap-1.5"
                   >
                     <FastForward className="h-4 w-4" />
                     Kết thúc sớm GĐ 1
@@ -667,7 +667,7 @@ export default function EvaluationWorkflowPage() {
                     size="sm"
                     disabled={stageActionLoading}
                     onClick={() => handleFastEndStage("STAGE_2_PARTY_REVIEW", "Hoàn tất giai đoạn 2")}
-                    className="bg-[#21409A] hover:bg-[#1a347d] text-white gap-1.5"
+                    className="bg-[#21409A] hover:bg-[#1b347d] text-white gap-1.5"
                   >
                     <FastForward className="h-4 w-4" />
                     Hoàn tất GĐ 2
@@ -679,7 +679,7 @@ export default function EvaluationWorkflowPage() {
                     size="sm"
                     disabled={stageActionLoading}
                     onClick={() => handleFastEndStage("STAGE_3_UNIT_MEETING", "Kết thúc sớm giai đoạn 3")}
-                    className="bg-[#21409A] hover:bg-[#1a347d] text-white gap-1.5"
+                    className="bg-[#21409A] hover:bg-[#1b347d] text-white gap-1.5"
                   >
                     <FastForward className="h-4 w-4" />
                     Kết thúc sớm GĐ 3
@@ -691,7 +691,7 @@ export default function EvaluationWorkflowPage() {
                     size="sm"
                     disabled={stageActionLoading}
                     onClick={() => handleFastEndStage("STAGE_4_COUNCIL_APPRAISAL", "Hoàn tất thẩm định và đóng đợt")}
-                    className="bg-[#21409A] hover:bg-[#1a347d] text-white gap-1.5"
+                    className="bg-[#21409A] hover:bg-[#1b347d] text-white gap-1.5"
                   >
                     <CheckCircle2 className="h-4 w-4" />
                     Hoàn tất thẩm định
@@ -858,7 +858,7 @@ export default function EvaluationWorkflowPage() {
                               size="sm"
                               variant={current ? "default" : "outline"}
                               onClick={() => handleTaskNavigate(task.actionPath)}
-                              className={`shrink-0 gap-1.5 ${current ? "bg-[#21409A] text-white hover:bg-[#1a347d]" : "text-slate-700"}`}
+                              className={`shrink-0 gap-1.5 ${current ? "bg-[#21409A] text-white hover:bg-[#1b347d]" : "text-slate-700"}`}
                             >
                               {done ? "Xem lại" : task.actionLabel}
                               <ArrowRight className="h-4 w-4" />

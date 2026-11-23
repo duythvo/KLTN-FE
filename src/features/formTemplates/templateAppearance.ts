@@ -1,7 +1,7 @@
 import { ClipboardCheck, ClipboardList, FileText, ListChecks } from "lucide-react";
 
 const PALETTE: { iconClassName: string; buttonClassName: string; cardClassName: string }[] = [
-  { iconClassName: "bg-blue-100 text-[#21409A]", buttonClassName: "bg-[#21409A] text-white hover:bg-[#1a347d]", cardClassName: "border-blue-200 hover:border-blue-300 hover:bg-blue-50" },
+  { iconClassName: "bg-blue-100 text-[#21409A]", buttonClassName: "bg-[#21409A] text-white hover:bg-[#1b347d]", cardClassName: "border-blue-200 hover:border-blue-300 hover:bg-blue-50" },
   { iconClassName: "bg-emerald-100 text-emerald-700", buttonClassName: "bg-emerald-700 text-white hover:bg-emerald-800", cardClassName: "border-emerald-200 hover:border-emerald-300 hover:bg-emerald-50" },
   { iconClassName: "bg-amber-100 text-amber-700", buttonClassName: "bg-amber-400 text-slate-900 hover:bg-amber-500", cardClassName: "border-amber-200 hover:border-amber-300 hover:bg-amber-50" },
   { iconClassName: "bg-rose-100 text-rose-700", buttonClassName: "bg-rose-700 text-white hover:bg-rose-800", cardClassName: "border-rose-200 hover:border-rose-300 hover:bg-rose-50" },

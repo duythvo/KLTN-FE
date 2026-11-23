@@ -1,5 +1,6 @@
+import { PageLoading } from "@/components/common/PageLoading";
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Download, FileSignature, Loader2, XCircle } from "lucide-react";
+import { CheckCircle2, Download, FileSignature,  XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -117,7 +118,7 @@ export default function CouncilDecisionIssuancePage() {
         </select>
       </div>
 
-      {loading || !list ? <p role="status" className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Đang tải…</p> : (
+      {loading || !list ? <PageLoading /> : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {([["LĐTT", ldtt.length], ["CSTĐCS", cstdcs.length], [`Trần CSTĐCS 20%`, list.pool.ceiling], ["Tập thể có danh hiệu", collectives.length]] as [string, number][]).map(([k, v]) => (
@@ -153,7 +154,7 @@ export default function CouncilDecisionIssuancePage() {
                     </label>
                     <Button type="button" variant="outline" onClick={() => void download("qd")}><Download className="h-4 w-4" />Xem dự thảo QĐ</Button>
                     {list.candidates.length > 0 && <Button type="button" variant="outline" onClick={() => void download("bb")}><Download className="h-4 w-4" />Biên bản Hội đồng (dự thảo)</Button>}
-                    <Button type="button" className="ml-auto bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={busy || !isChair || !number.trim() || blockers.length > 0} onClick={() => void sign()}>
+                    <Button type="button" className="ml-auto bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={busy || !isChair || !number.trim() || blockers.length > 0} onClick={() => void sign()}>
                       <FileSignature className="h-4 w-4" />Ký & ban hành
                     </Button>
                   </div>

@@ -86,7 +86,7 @@ export function CreateTemplateDialog({ initial, rounds, onClose, onStart, eesFor
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Huỷ</Button>
-          <Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={!file || !name.trim() || !templateType || (!!eesForms && !templateType.startsWith(EES_TYPE_PREFIX))}
+          <Button className="bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={!file || !name.trim() || !templateType || (!!eesForms && !templateType.startsWith(EES_TYPE_PREFIX))}
             onClick={() => file && templateType && onStart({ file, name: name.trim(), innovationRoundId: eesForms ? null : round || null, templateType,
               targetAudience: eesForms ? AUDIENCES[1] : audience })}>
             <FilePenLine className="size-4" />Soạn mẫu

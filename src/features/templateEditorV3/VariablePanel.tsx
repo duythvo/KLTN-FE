@@ -174,7 +174,7 @@ export function DateScanCard({ candidates, busy, onCreate, onClose }: {
               </li>
             ))}
           </ul>
-          <Button size="sm" className="w-full bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={busy || checked.size === 0} onClick={() => onCreate([...checked])}>
+          <Button size="sm" className="w-full bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={busy || checked.size === 0} onClick={() => onCreate([...checked])}>
             Tạo {checked.size} biến
           </Button>
         </>
@@ -357,7 +357,7 @@ export function RepeatGroupEditor({ group, busy, onChange, onEditChild, onDelete
       </ul>
     </div>
     <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-3">
-      <Button type="button" disabled={busy || !name.trim()} className="bg-[#21409A] text-white hover:bg-[#1a347d]" onClick={() => onChange({ label: name.trim(), repeatable })}>Cập nhật nhóm</Button>
+      <Button type="button" disabled={busy || !name.trim()} className="bg-[#21409A] text-white hover:bg-[#1b347d]" onClick={() => onChange({ label: name.trim(), repeatable })}>Cập nhật nhóm</Button>
       <Button type="button" variant="outline" onClick={onClose}>Hủy</Button>
       <Button type="button" variant="outline" disabled={busy} aria-label="Xóa nhóm" className="ml-auto text-rose-700" onClick={onDelete}><Trash2 className="size-4" /></Button>
     </div>
@@ -515,9 +515,19 @@ export function TablePanel({ tables, edits, busy, onEdit, onApply, onClose }: {
 
 // ==================================================================== frame
 
-export function PanelFrame({ count, collapsed, onCollapse, children }: { count: number; collapsed: boolean; onCollapse: () => void; children: ReactNode }) {
+export function PanelFrame({ count, collapsed, onCollapse, width, onWidth, children }: { count: number; collapsed: boolean; onCollapse: () => void; width: number; onWidth: (w: number) => void; children: ReactNode }) {
+  const drag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const right = e.currentTarget.parentElement!.getBoundingClientRect().right;
+    const move = (m: PointerEvent) => onWidth(right - m.clientX);
+    const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+  };
   return (
-    <aside aria-label="Cấu hình biến" className={`flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-50 ${collapsed ? "w-12" : ""}`}>
+    <aside aria-label="Cấu hình biến" className={`relative flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-50 ${collapsed ? "w-12" : ""}`}>
+      {!collapsed && <div role="separator" aria-orientation="vertical" aria-label="Kéo để đổi độ rộng cột cấu hình" aria-valuenow={width} tabIndex={0}
+        className="absolute inset-y-0 left-0 z-10 hidden w-1.5 cursor-col-resize hover:bg-[#21409A]/30 focus-visible:bg-[#21409A]/40 lg:block"
+        onPointerDown={drag} onDoubleClick={() => onWidth(400)}
+        onKeyDown={(e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); onWidth(width + (e.key === "ArrowLeft" ? 40 : -40)); } }} />}
       <div className="flex items-center gap-2 border-b border-slate-200 bg-white px-3 py-2">
         {!collapsed && <><List className="size-4 text-[#21409A]" /><h2 className="text-sm font-semibold text-primary">Danh sách thuộc tính</h2>
           <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-[#21409A]">{count}</span></>}

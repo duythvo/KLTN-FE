@@ -556,30 +556,46 @@ html {
 
 
 
-/* Motion stays inside the innovation module and respects device preferences. */
-.innovation-module > * { animation: innovation-enter 180ms ease-out; }
-.innovation-module :is(button, a, input, select, textarea) { transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease; }
-.innovation-module [role="tablist"] { max-width:100%; height:auto; flex-wrap:wrap; }
-.innovation-module :is(section, article) { min-width:0; }
-@keyframes innovation-enter { from { opacity:.65; transform:translateY(4px); } to { opacity:1; transform:translateY(0); } }
+/* Motion for all module pages and respects device preferences. */
+.app-module > * { animation: app-enter 180ms ease-out; }
+/* base layer: a default only, so components that declare their own transition (Tailwind utilities) win */
+@layer base { .app-module :is(button, a, input, select, textarea) { transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease; } }
+.app-module [role="tablist"] { max-width:100%; height:auto; flex-wrap:wrap; }
+.app-module :is(section, article) { min-width:0; }
+.app-module [role="tabpanel"] { animation: app-enter 180ms ease-out; }
+.eval-dashboard [role="progressbar"] > div { transition: width 500ms ease; }
+/* Evaluation dashboard load: blocks rise in turn, bars sweep in from the left. */
+.eval-dashboard [role="tabpanel"] > div > * { animation: dash-rise 500ms cubic-bezier(.22,1,.36,1) both; }
+.eval-dashboard [role="tabpanel"] > div > :nth-child(2) { animation-delay: 80ms; }
+.eval-dashboard [role="tabpanel"] > div > :nth-child(3) { animation-delay: 160ms; }
+.eval-dashboard [role="tabpanel"] > div > :nth-child(4) { animation-delay: 240ms; }
+.eval-dashboard [role="tabpanel"] > div > :nth-child(n+5) { animation-delay: 320ms; }
+.eval-dashboard :is(.bar-reveal, [role="progressbar"] > div) { animation: bar-reveal 900ms cubic-bezier(.22,1,.36,1) 300ms both; }
+@keyframes dash-rise { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:none; } }
+@keyframes bar-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes app-enter { from { opacity:.65; transform:translateY(4px); } to { opacity:1; transform:translateY(0); } }
 @media (max-width:639px) {
-  .innovation-module { padding:1rem; }
-  .innovation-module [role="tab"] { white-space:normal; min-height:2.5rem; }
-  body:has(.innovation-module) [role="dialog"] { max-width:calc(100vw - 1.5rem); max-height:92dvh; overflow-y:auto; }
+  .app-module { padding:1rem; }
+  .app-module [role="tab"] { white-space:normal; min-height:2.5rem; }
+  body:has(.app-module) [role="dialog"] { max-width:calc(100vw - 1.5rem); max-height:92dvh; overflow-y:auto; }
 }
 /* Large monitors (≥ 24"): page roots fill the content area instead of a 1280px centre column,
    and the rem scale grows so text and controls keep a comfortable reading size. */
 @media (min-width:1280px) {
-  .innovation-module > .max-w-7xl { max-width:none; }
+  .app-module > [class*="max-w-"] { max-width:none; }
 }
 @media (min-width:1920px) {
-  html:has(.innovation-module) { font-size:17px; }
-  .innovation-module { padding:2.25rem 2.5rem; }
+  html:has(.app-module) { font-size:17px; }
+  .app-module { padding:2.25rem 2.5rem; }
 }
 @media (min-width:2400px) {
-  html:has(.innovation-module) { font-size:19px; }
-  .innovation-module { padding:2.5rem 3.5rem; }
+  html:has(.app-module) { font-size:19px; }
+  .app-module { padding:2.5rem 3.5rem; }
 }
+/* Current-stage beacon: a glow, not movement, so it stays on with reduced motion. */
+.stage-pulse { animation: stage-pulse 1.6s ease-out infinite; }
+@keyframes stage-pulse { 0% { box-shadow: 0 0 0 0 rgb(33 64 154 / .55); } 70% { box-shadow: 0 0 0 12px rgb(33 64 154 / 0); } 100% { box-shadow: 0 0 0 0 rgb(33 64 154 / 0); } }
+/* Reduced motion: drop entrance/slide animations; keep short hover transitions (colour, opacity, shadow) and the stage beacon. */
 @media (prefers-reduced-motion:reduce) {
-  .innovation-module,.innovation-module *, body:has(.innovation-module) [role="dialog"] { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
+  .app-module *:not(.stage-pulse, [data-slot="skeleton"]), .app-module, body:has(.app-module) [role="dialog"] { animation:none !important; scroll-behavior:auto !important; }
 }

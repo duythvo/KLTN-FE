@@ -171,7 +171,7 @@ export default function CouncilAppraisalDashboardPage() {
                 <li key={t.text} className="flex flex-col gap-2 text-sm text-slate-700 sm:flex-row sm:items-center sm:justify-between">
                   <span>• {t.text}</span>
                   {t.action && (
-                    <Button size="sm" className="shrink-0 gap-1.5 bg-[#21409A] text-white hover:bg-[#1a347d]" onClick={t.action.run}>
+                    <Button size="sm" className="shrink-0 gap-1.5 bg-[#21409A] text-white hover:bg-[#1b347d]" onClick={t.action.run}>
                       {t.action.label}<ArrowRight className="h-4 w-4" />
                     </Button>
                   )}
@@ -213,7 +213,7 @@ export default function CouncilAppraisalDashboardPage() {
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lọc đơn vị">
               {STATE_FILTERS.map((f) => (
                 <Button key={f.key} size="sm" variant={filter === f.key ? "default" : "outline"} aria-pressed={filter === f.key}
-                  className={filter === f.key ? "bg-[#21409A] text-white hover:bg-[#1a347d]" : "text-slate-700"} onClick={() => setFilter(f.key)}>
+                  className={filter === f.key ? "bg-[#21409A] text-white hover:bg-[#1b347d]" : "text-slate-700"} onClick={() => setFilter(f.key)}>
                   {f.label} <span className="tabular-nums opacity-80">{count(f.key)}</span>
                 </Button>
               ))}
@@ -273,7 +273,7 @@ export default function CouncilAppraisalDashboardPage() {
                       <TableCell className="text-right">
                         {d && submitted && (
                           <Button size="sm" variant={r.state === "PENDING" ? "default" : "outline"} onClick={() => setInspectDept(d)}
-                            className={r.state === "PENDING" ? "gap-1.5 bg-[#21409A] text-white hover:bg-[#1a347d]" : "gap-1.5"}>
+                            className={r.state === "PENDING" ? "gap-1.5 bg-[#21409A] text-white hover:bg-[#1b347d]" : "gap-1.5"}>
                             {r.state === "PENDING" ? <>{started ? "Tiếp tục" : "Bắt đầu"} thẩm định<ArrowRight className="h-4 w-4" /></> : <><Eye className="h-4 w-4" />Xem lại</>}
                           </Button>
                         )}
@@ -304,7 +304,7 @@ export default function CouncilAppraisalDashboardPage() {
                       : "TC-HC chuẩn bị số quyết định và kiểm tra dự thảo; chỉ Chủ tịch Hội đồng trường ký ban hành."}
               </p>
             </div>
-            <Button onClick={() => navigate("/council/decision-issuance")} className="shrink-0 gap-1.5 bg-[#21409A] text-white hover:bg-[#1a347d]">
+            <Button onClick={() => navigate("/council/decision-issuance")} className="shrink-0 gap-1.5 bg-[#21409A] text-white hover:bg-[#1b347d]">
               {decided ? "Xem quyết định" : isChair && current === 2 ? "Ký & ban hành quyết định" : "Xem danh sách chốt"}<ArrowRight className="h-4 w-4" />
             </Button>
           </CardContent>

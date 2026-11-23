@@ -75,7 +75,7 @@ export function DataTable<TData>({
   keyExtractor,
   isLoading = false,
   loadingText = "Đang tải dữ liệu...",
-  loadingVariant = "spinner",
+  loadingVariant = "skeleton",
   emptyTitle = "Không có dữ liệu",
   emptyDescription,
   emptyIcon,

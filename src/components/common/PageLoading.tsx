@@ -1,11 +1,12 @@
-import { Loader2 } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 
-/** Vòng xoay chờ tải dữ liệu dùng chung — người dùng biết hệ thống đang xử lý, không phải máy bị treo. */
+/** Khung chờ tải dữ liệu dùng chung (skeleton shadcn) — người dùng thấy bố cục sắp hiện, không phải máy bị treo. */
 export function PageLoading({ text = "Đang tải dữ liệu..." }: { text?: string }) {
   return (
-    <div role="status" aria-live="polite" className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500">
-      <Loader2 className="h-5 w-5 animate-spin text-[#21409A]" aria-hidden />
-      {text}
+    <div role="status" aria-live="polite" className="space-y-3 py-4">
+      <span className="sr-only">{text}</span>
+      <Skeleton className="h-6 w-56" />
+      {Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-10 w-full" />)}
     </div>
   );
 }

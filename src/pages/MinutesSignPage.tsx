@@ -1,3 +1,4 @@
+import { PageLoading } from "@/components/common/PageLoading";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -70,7 +71,7 @@ export default function MinutesSignPage() {
     <main className="mx-auto w-full max-w-3xl space-y-4">
       <PageHeader title="Ký biên bản họp thi đua" breadcrumbs={[{ label: "Đánh giá & Thi đua" }, { label: "Ký biên bản họp" }]} />
 
-      {minutes.isPending && <p role="status" className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="h-4 w-4 animate-spin" />Đang tải biên bản…</p>}
+      {minutes.isPending && <PageLoading text="Đang tải biên bản…" />}
       {minutes.isError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{getErrorMessage(minutes.error, "Không tải được biên bản.")}</p>}
 
       {m && (
@@ -120,7 +121,7 @@ export default function MinutesSignPage() {
                 <p className="text-sm text-amber-800">Bạn chưa có chữ ký trong Profile. Bấm <strong>Ký biên bản</strong> để vẽ / tải ảnh chữ ký — chữ ký được lưu vào Profile luôn.</p>
               )}
               <div className="flex flex-wrap gap-2">
-                <Button type="button" className="bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={sign.isPending}
+                <Button type="button" className="bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={sign.isPending}
                   onClick={() => (user?.signatureUrl ? sign.mutate(undefined) : setDrawing(true))}>
                   {sign.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <PenLine className="h-4 w-4" />}Ký biên bản
                 </Button>

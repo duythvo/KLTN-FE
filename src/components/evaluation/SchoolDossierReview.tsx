@@ -1,3 +1,4 @@
+import { PageLoading } from "@/components/common/PageLoading";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, CheckCircle2, Download, FileText, Loader2, XCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -136,7 +137,7 @@ export function SchoolDossierReview({ periodId, departmentId, dossierId, departm
   // xếp loại đổi khác mức khoa chốt (với ít nhất 1 người đã chọn) → cần lý do
   const ratingDiffers = !!rating && rows.some((r) => selected.has(r.evaluationId) && r.unitRating !== rating);
 
-  if (loading) return <p role="status" className="flex items-center gap-2 py-6 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Đang tải hồ sơ khoa…</p>;
+  if (loading) return <PageLoading text="Đang tải hồ sơ khoa…" />;
 
   const files: [string, string | undefined][] = [
     ["Tờ trình đề nghị", dossier?.scannedProposalUrl],
@@ -163,7 +164,7 @@ export function SchoolDossierReview({ periodId, departmentId, dossierId, departm
   const go = (next: (typeof STEP_KEYS)[number]) => { if (tab === "minutes") setMinutesSeen(true); setTab(next); };
   const nextButton = (to: (typeof STEP_KEYS)[number], label: string) => (
     <div className="flex justify-end border-t border-slate-100 pt-3">
-      <Button type="button" className="gap-1.5 bg-[#21409A] text-white hover:bg-[#1a347d]" onClick={() => go(to)}>{label}<ArrowRight className="h-4 w-4" /></Button>
+      <Button type="button" className="gap-1.5 bg-[#21409A] text-white hover:bg-[#1b347d]" onClick={() => go(to)}>{label}<ArrowRight className="h-4 w-4" /></Button>
     </div>
   );
 
@@ -245,7 +246,7 @@ export function SchoolDossierReview({ periodId, departmentId, dossierId, departm
                   <input id="school-note" value={note} onChange={(e) => setNote(e.target.value)} className="h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm" />
                 </div>
               )}
-              <Button type="button" className="ml-auto bg-[#21409A] text-white hover:bg-[#1a347d]"
+              <Button type="button" className="ml-auto bg-[#21409A] text-white hover:bg-[#1b347d]"
                 disabled={saving || !selected.size || (!comment.trim() && !rating) || (ratingDiffers && !note.trim())} onClick={() => void apply()}>
                 Áp dụng cho {selected.size} người
               </Button>

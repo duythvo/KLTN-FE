@@ -1,5 +1,5 @@
+import { PageLoading } from "@/components/common/PageLoading";
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -54,7 +54,7 @@ export function SchoolCollectiveTab({ dossierId, periodId, departmentId, onSaved
       .then((p) => setIi1({ level: p.criteriaII1Level, score: p.criteriaII1Score })).catch(() => undefined);
   }, [dossierId, periodId, departmentId]);
 
-  if (!data) return <p role="status" className="flex items-center gap-2 py-6 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Đang tải…</p>;
+  if (!data) return <PageLoading />;
 
   const unit = parseMau07(data.unitCriteriaJson);
   const tu = mau07Totals(unit, ii1.score);
@@ -165,7 +165,7 @@ export function SchoolCollectiveTab({ dossierId, periodId, departmentId, onSaved
 
       {editable && (
         <div className="flex justify-end">
-          <Button type="button" className="bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={saving || !canSave} onClick={() => void save()}>Lưu đánh giá đơn vị</Button>
+          <Button type="button" className="bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={saving || !canSave} onClick={() => void save()}>Lưu đánh giá đơn vị</Button>
         </div>
       )}
     </div>

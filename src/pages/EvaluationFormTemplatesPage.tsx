@@ -1,7 +1,9 @@
+import { TableLoadingState } from "@/components/common/DataTable/TableLoadingState";
+import { PageLoading } from "@/components/common/PageLoading";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Download, FilePenLine, Loader2, PlayCircle, Plus, RefreshCw, Trash2, Unlink } from "lucide-react";
+import { CheckCircle2, Download, FilePenLine,  PlayCircle, Plus, RefreshCw, Trash2, Unlink } from "lucide-react";
 import { toast } from "sonner";
 import { DataTableToolbar } from "@/components/common/DataTableToolbar";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -98,7 +100,7 @@ export default function EvaluationFormTemplatesPage() {
   return (
     <main className="mx-auto w-full max-w-[1400px] space-y-4 xl:max-w-none">
       <PageHeader title="Cấu hình mẫu biểu" breadcrumbs={[{ label: "Đánh giá & Thi đua" }, { label: "Cấu hình mẫu biểu" }]}
-        actions={<Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" onClick={() => create()}><Plus className="size-4" />Tạo biểu mẫu</Button>} />
+        actions={<Button className="bg-[#21409A] text-white hover:bg-[#1b347d]" onClick={() => create()}><Plus className="size-4" />Tạo biểu mẫu</Button>} />
 
       {/* Biểu mẫu đánh giá viên chức và mẫu đang dùng */}
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs">
@@ -107,7 +109,7 @@ export default function EvaluationFormTemplatesPage() {
             <TableRow><TableHead className="px-3 py-2">Biểu mẫu</TableHead><TableHead className="px-3 py-2">Mẫu đang dùng</TableHead><TableHead className="px-3 py-2 text-center">Biến</TableHead><TableHead className="px-3 py-2 text-right">Thao tác</TableHead></TableRow>
           </TableHeader>
           <TableBody>
-            {forms.isPending && <TableRow><TableCell colSpan={4} className="px-3 py-4"><span className="flex items-center gap-2 text-slate-600"><Loader2 className="size-4 animate-spin" />Đang tải…</span></TableCell></TableRow>}
+            {forms.isPending && <TableRow><TableCell colSpan={4} className="p-0"><TableLoadingState rowCount={3} /></TableCell></TableRow>}
             {(forms.data ?? []).map((f) => (
               <TableRow key={f.code} className="border-t border-slate-100 align-top">
                 <TableCell className="px-3 py-2.5"><div className="font-medium text-slate-900">{f.name}</div><div className="font-mono text-xs text-slate-500">{f.code}</div></TableCell>
@@ -141,7 +143,7 @@ export default function EvaluationFormTemplatesPage() {
         <Button variant="outline" size="sm" onClick={() => void templates.refetch()} aria-label="Tải lại"><RefreshCw className={`size-4 ${templates.isFetching ? "animate-spin" : ""}`} /></Button>
       </div>
 
-      {templates.isPending && <p role="status" className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="size-4 animate-spin" />Đang tải mẫu…</p>}
+      {templates.isPending && <PageLoading text="Đang tải mẫu…" />}
       {templates.isError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{errorMessage(templates.error, "Không tải được danh sách mẫu.")}</p>}
       {templates.isSuccess && !shown.length && (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">

@@ -131,6 +131,13 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
   /** "Ngày tháng" scan: blanks found in the document, waiting for the user to pick */
   const [dates, setDates] = useState<{ candidates: DateCandidate[]; found: Map<string, { paragraph: ParagraphText; match: DateMatch }> } | null>(null);
   const [tables, setTables] = useState<V3TableAnalysis[] | null>(null);
+  // the variable panel is resizable (table scans need room); remembered per browser
+  const [panelWidth, setPanelWidth] = useState(() => { try { return Number(localStorage.getItem("kltn.v3.panel-w")) || 400; } catch { return 400; } });
+  const resizePanel = (w: number) => {
+    const next = Math.round(Math.min(Math.max(w, 320), window.innerWidth * 0.6));
+    setPanelWidth(next);
+    try { localStorage.setItem("kltn.v3.panel-w", String(next)); } catch { /* width just isn't remembered */ }
+  };
   const [tableEdits, setTableEdits] = useState<TableEdits>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [report, setReport] = useState<string[] | null>(null);
@@ -885,6 +892,13 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
 
   const applyTables = (indexes: number[]) => run("Đang tạo biến cho bảng…", async () => {
     let blob = await adapter.current!.exportDocx();
+    // Dragging a border in the editor can rewrite the table grid; old cell positions would then bind variables to other cells.
+    const shape = (t?: V3TableAnalysis) => t && JSON.stringify([t.rowCount, t.gridColumns, (t.cells ?? []).map((c) => [c.row, c.gridStart, c.gridSpan, c.rowSpan])]);
+    const now = (await v3TemplateApi.analyze(blob)).tables;
+    if (indexes.some((i) => shape(now.find((t) => t.index === i)) !== shape(tables?.find((t) => t.index === i)))) {
+      await scanTables();
+      throw new Error("Bảng đã đổi cấu trúc (kéo cột/hàng) sau khi quét. Đã quét lại — kiểm tra các ô biến rồi bấm áp dụng lần nữa.");
+    }
     const updates: FieldSchema[] = [];
     for (const index of indexes) {
       const t = tables?.find((x) => x.index === index);
@@ -937,7 +951,7 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
   const occurrences = (name: string) => placed.filter((p) => placedPath(p) === name && (p.kind === "scalar" || p.kind === "option"));
 
   return (
-    <SourceRoundContext.Provider value={roundId}><div className={`kltn-v3-editor grid h-[calc(100vh-170px)] min-h-[640px] grid-cols-1 gap-3 ${collapsed ? "lg:grid-cols-[1fr_48px]" : "lg:grid-cols-[1fr_400px]"}`}>
+    <SourceRoundContext.Provider value={roundId}><div style={{ "--panel-w": `${panelWidth}px` } as React.CSSProperties} className={`kltn-v3-editor grid h-[calc(100vh-170px)] min-h-[640px] grid-cols-1 gap-3 ${collapsed ? "lg:grid-cols-[1fr_48px]" : "lg:grid-cols-[1fr_var(--panel-w)]"}`}>
       <style>{EDITOR_CSS + css}</style>
       <section className="relative flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-b border-slate-200 bg-white px-3 py-2" data-editor-actions>
@@ -958,7 +972,7 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
             <Button size="sm" variant="outline" disabled={!ready || !!busy} onClick={scanTables}><Table2 className="size-4 text-cyan-700" />Quét bảng</Button>
             <Button size="sm" variant="outline" disabled={!ready || !!busy} onClick={scanDates} data-scan-dates><CalendarDays className="size-4 text-[#21409A]" />Ngày tháng</Button>
             <Button size="sm" variant="outline" disabled={!ready || !!busy} onClick={() => void check().then((r) => { setReport(r); setCollapsed(false); })}><ListChecks className="size-4" />Kiểm tra</Button>
-            <Button size="sm" className="bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={!ready || !!busy || saving} onClick={save} data-save-template>
+            <Button size="sm" className="bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={!ready || !!busy || saving} onClick={save} data-save-template>
               <CheckCircle2 className="size-4" />{saving ? "Đang lưu…" : "Lưu mẫu"}
             </Button>
           </div>
@@ -990,7 +1004,7 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
         </div>
       </section>
 
-      <PanelFrame count={fields.length} collapsed={collapsed} onCollapse={() => setCollapsed((c) => !c)}>
+      <PanelFrame count={fields.length} collapsed={collapsed} onCollapse={() => setCollapsed((c) => !c)} width={panelWidth} onWidth={resizePanel}>
         {report && (
           <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm">
             <div className="mb-1 flex items-center justify-between font-semibold text-amber-900">

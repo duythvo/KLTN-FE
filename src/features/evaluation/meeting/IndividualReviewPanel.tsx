@@ -1,6 +1,7 @@
+import { PageLoading } from "@/components/common/PageLoading";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowRight, Award, CheckCircle2, ClipboardList, FileDown, Info, Loader2, Lock, PlayCircle, QrCode, RotateCcw, StopCircle, TimerReset, Users } from "lucide-react";
+import { AlertTriangle, ArrowRight, Award, CheckCircle2, ClipboardList, FileDown, Info,  Lock, PlayCircle, QrCode, RotateCcw, StopCircle, TimerReset, Users } from "lucide-react";
 import { Pagination } from "@/components/common/Pagination";
 import { ProgressSteps, type ProgressStep } from "@/components/common/ProgressSteps";
 import { VotingQrDialog } from "@/components/evaluation/VotingQrDialog";
@@ -274,7 +275,7 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
                 ["CSTDCS", "Ứng viên CSTĐCS", declared.filter(e => wantsCstdcs(e) || vote2.has(e.id)).length],
               ] as const).map(([k, label, n]) => (
                 <Button key={k} size="sm" variant={filter === k ? "default" : "outline"} aria-pressed={filter === k}
-                  className={filter === k ? "bg-[#21409A] text-white hover:bg-[#1a347d]" : "text-slate-700"}
+                  className={filter === k ? "bg-[#21409A] text-white hover:bg-[#1b347d]" : "text-slate-700"}
                   onClick={() => { setFilter(k); setPage(0); }}>
                   {label} <span className="tabular-nums opacity-80">{n}</span>
                 </Button>
@@ -367,7 +368,7 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
       </Card>
 
       <div className="flex justify-end">
-        <Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" onClick={onDone} disabled={!canFinish}>
+        <Button className="bg-[#21409A] text-white hover:bg-[#1b347d]" onClick={onDone} disabled={!canFinish}>
           Hoàn thành & tiếp tục<ArrowRight className="h-4 w-4" />
         </Button>
       </div>
@@ -485,7 +486,7 @@ function RoundCard({ kind, session, query, readOnly, periodId, departmentId, att
         </div>
       )}
 
-      {!session && query.isPending && <p role="status" className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Đang tải vòng bỏ phiếu…</p>}
+      {!session && query.isPending && <PageLoading text="Đang tải vòng bỏ phiếu…" />}
       {!session && query.isError && (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-red-700">
           {getErrorMessage(query.error, "Không tải được vòng bỏ phiếu.")}
@@ -511,7 +512,7 @@ function RoundCard({ kind, session, query, readOnly, periodId, departmentId, att
                 <SelectTrigger className="w-28 bg-white" aria-label="Thời lượng"><SelectValue /></SelectTrigger>
                 <SelectContent>{DURATIONS.map(m => <SelectItem key={m} value={String(m)}>{m} phút</SelectItem>)}</SelectContent>
               </Select>
-              <Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={!attendeesValid} loading={start.isPending} onClick={() => start.mutate()}>
+              <Button className="bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={!attendeesValid} loading={start.isPending} onClick={() => start.mutate()}>
                 {!start.isPending && <PlayCircle className="h-4 w-4" />}Mở bỏ phiếu với {attendeesValid ? attendeeCount : "…"} người dự họp
               </Button>
             </div>
@@ -526,7 +527,7 @@ function RoundCard({ kind, session, query, readOnly, periodId, departmentId, att
       {!readOnly && open && (
         <div className="flex flex-wrap gap-2">
           {session!.mode !== "PAPER" && (
-            <Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" onClick={() => setQrOpen(true)}>
+            <Button className="bg-[#21409A] text-white hover:bg-[#1b347d]" onClick={() => setQrOpen(true)}>
               <QrCode className="h-4 w-4" />Chiếu mã QR
             </Button>
           )}
@@ -623,7 +624,7 @@ function PaperDialog({ kind, periodId, departmentId, attendeeCount, candidates, 
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Hủy</Button>
-          <Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={!valid} loading={save.isPending} onClick={() => save.mutate()}>
+          <Button className="bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={!valid} loading={save.isPending} onClick={() => save.mutate()}>
             Ghi kết quả
           </Button>
         </DialogFooter>
@@ -660,7 +661,7 @@ function RerateDialog({ evaluation, onClose, onSaved }: { evaluation: PersonalEv
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Hủy</Button>
-          <Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={save.isPending || (noteRequired && !note.trim())} onClick={() => save.mutate()}>
+          <Button className="bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={save.isPending || (noteRequired && !note.trim())} onClick={() => save.mutate()}>
             Lưu xếp loại
           </Button>
         </DialogFooter>

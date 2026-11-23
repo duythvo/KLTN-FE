@@ -11,7 +11,10 @@ import type { MarkerFormValues } from "@/features/formTemplates/markerFormValida
 import { isRecord } from "@/features/formTemplates/markerFormValidation";
 import { apiClient,getStoredToken } from "@/lib/axios";
 import type { FormTemplateDetailResponse } from "@/services/formTemplate.types";
-import { useState } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { lazy, Suspense, useState } from "react";
+
+const DocxViewer = lazy(() => import("@/features/templateEditorV3/DocxViewer"));
 
 export default function MarkerTemplateFormPage({ template, savedValues, documentId, onSaved, sourceContext }: {
   sourceContext?: SourceContext; template: FormTemplateDetailResponse; savedValues?: MarkerFormValues; documentId?: string; onSaved?: (documentId: string) => void;
@@ -33,6 +36,15 @@ export default function MarkerTemplateFormPage({ template, savedValues, document
   const [draftError, setDraftError] = useState("");
   const readOnly = savedValues !== undefined || submittedValues !== null;
   const savedId = documentId || generated;
+  const [preview, setPreview] = useState<Blob | null>(null);
+  const [previewing, setPreviewing] = useState(false);
+  // modal, not a new tab: the form keeps its unsaved values and nothing is stored on the server
+  const showPreview = async (values: MarkerFormValues) => {
+    setError(""); setPreviewing(true);
+    try { setPreview((await markerTemplateApi.preview(template.id, version.id, values)).data); }
+    catch { setError("Không dựng được bản xem trước. Vui lòng thử lại."); }
+    finally { setPreviewing(false); }
+  };
 
   const download = async (id: string, format: "docx" | "pdf") => {
     const response = await apiClient.get<Blob>(`/api/documents/${id}/download`, { params: { format }, responseType: "blob" });
@@ -52,6 +64,7 @@ export default function MarkerTemplateFormPage({ template, savedValues, document
         onSaved?.(id); try { await download(id, "docx"); } catch { setError(M.wordDownloadFailed); }
       }} /> : <MarkerTemplateForm key={`${version.id}.${savedId}`} fields={version.fieldsV2Json ?? []}
       readOnly={readOnly} initialValues={savedValues ?? submittedValues ?? initial} prefill={readOnly ? undefined : { user }}
+      onPreview={readOnly ? undefined : values => void showPreview(values)} previewing={previewing}
       onChange={readOnly ? undefined : values => {
         try { localStorage.setItem(key, JSON.stringify(values)); setDraftError(""); }
         catch { setDraftError(M.draftStorageFailed); }
@@ -70,5 +83,11 @@ export default function MarkerTemplateFormPage({ template, savedValues, document
       <Button variant="outline" onClick={() => void download(savedId, "docx").catch(() => setError(M.wordDownloadFailed))}>Tải Word</Button>
       <Button variant="outline" onClick={() => void download(savedId, "pdf").catch(() => setError(M.pdfDownloadFailed))}>Tải PDF</Button>
     </div>}
+    <Dialog open={!!preview} onOpenChange={open => { if (!open) setPreview(null); }}>
+      <DialogContent className="max-h-[95vh] sm:max-w-6xl" aria-describedby={undefined}>
+        <DialogHeader><DialogTitle>Xem trước: {template.name}</DialogTitle></DialogHeader>
+        {preview && <Suspense fallback={<p role="status">Đang mở trình xem Word…</p>}><DocxViewer file={preview} className="h-[75vh]" /></Suspense>}
+      </DialogContent>
+    </Dialog>
   </main>;
 }

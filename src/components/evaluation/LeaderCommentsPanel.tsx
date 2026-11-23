@@ -109,7 +109,7 @@ export function LeaderCommentsPanel({ periodId, departmentId, data, canEdit, onS
               ))}
             </div>
             <div className="flex justify-end">
-              <Button type="button" className="bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={saving || !text.trim() || !selected.size} onClick={() => void apply()}>
+              <Button type="button" className="bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={saving || !text.trim() || !selected.size} onClick={() => void apply()}>
                 Áp dụng cho {selected.size} người đã chọn
               </Button>
             </div>
@@ -120,7 +120,7 @@ export function LeaderCommentsPanel({ periodId, departmentId, data, canEdit, onS
           <div className="flex gap-1.5" role="group" aria-label="Lọc danh sách">
             {([["ALL", "Tất cả", rows.length], ["MISSING", "Chưa có nhận xét", rows.length - done]] as const).map(([k, label, n]) => (
               <Button key={k} type="button" size="sm" variant={filter === k ? "default" : "outline"} aria-pressed={filter === k}
-                className={filter === k ? "bg-[#21409A] text-white hover:bg-[#1a347d]" : "text-slate-700"} onClick={() => { setFilter(k); setPage(0); }}>
+                className={filter === k ? "bg-[#21409A] text-white hover:bg-[#1b347d]" : "text-slate-700"} onClick={() => { setFilter(k); setPage(0); }}>
                 {label} <span className="tabular-nums opacity-80">{n}</span>
               </Button>
             ))}

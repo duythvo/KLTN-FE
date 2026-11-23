@@ -34,7 +34,7 @@ function OpenVoteRow({ session }: { session: VoteSessionResponseDto }) {
       {session.hasVoted ? (
         <span className="flex items-center gap-1 text-sm font-medium text-emerald-700"><CheckCircle2 className="h-4 w-4" />Bạn đã bỏ phiếu</span>
       ) : (
-        <Button asChild size="sm" className="bg-[#21409A] text-white hover:bg-[#1a347d]">
+        <Button asChild size="sm" className="bg-[#21409A] text-white hover:bg-[#1b347d]">
           <Link to={href}>Vào bỏ phiếu</Link>
         </Button>
       )}

@@ -1311,7 +1311,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                   empty={
                     <div className="space-y-3">
                       <p>Thư viện chưa có biểu mẫu nào.</p>
-                      <Button type="button" size="sm" className="gap-1.5 bg-[#21409A] text-white hover:bg-[#1a347d]"
+                      <Button type="button" size="sm" className="gap-1.5 bg-[#21409A] text-white hover:bg-[#1b347d]"
                         onClick={() => window.open("/innovation-rounds?tab=templates", "_blank", "noopener")}>
                         <ExternalLink className="h-4 w-4" aria-hidden />Tạo biểu mẫu
                       </Button>

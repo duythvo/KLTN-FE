@@ -1,5 +1,6 @@
+import { PageLoading } from "@/components/common/PageLoading";
 import type { ReactNode } from "react";
-import { CalendarRange, CheckCircle2, Layers, Loader2 } from "lucide-react";
+import { CalendarRange, CheckCircle2, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type PhaseState = "COMPLETED" | "ACTIVE" | "UPCOMING";
@@ -48,7 +49,7 @@ export function PhaseTimeline({ items, progress, title = "Giai đoạn", loading
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-[#21409A]" aria-label="Đang tải" /></div>
+        <PageLoading />
       ) : items.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-8 text-center">
           <p className="text-sm font-medium text-slate-700">{emptyText}</p>

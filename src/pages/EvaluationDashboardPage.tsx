@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { motion } from "motion/react";
 import { differenceInCalendarDays, format } from "date-fns";
 import {
-  AlertTriangle, ArrowRight, Award, BadgeCheck, CheckCircle2, ClipboardCheck, Clock3, FileText, Layers, RefreshCw, Scale, Users, XCircle,
+  AlertTriangle, ArrowRight, Award, BadgeCheck, Check, CheckCircle2, ClipboardCheck, Clock3, FileText, Layers, RefreshCw, Scale, Users, XCircle,
 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { ProgressSteps } from "@/components/common/ProgressSteps";
@@ -13,6 +14,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { evaluationStageItems } from "@/features/evaluation/stages";
+import { DonutChart } from "@/features/dashboard/components/DonutChart";
 import { useAuth } from "@/context/AuthContext";
 import { StatKpiCard } from "@/features/dashboard/components/StatKpiCard";
 import { evaluationApi, type EvaluationStatistics, type PartyStatRow } from "@/features/evaluation/api";
@@ -98,36 +101,43 @@ function StageBar({ segments, total, unit = "hồ sơ" }: { segments: Segment[];
   return (
     <div className="space-y-4">
       <p className="h-5 text-sm text-slate-600" aria-live="polite">
-        {cur ? <><span className="font-semibold text-slate-900">{cur.label}</span>: {cur.value} {unit} · {share(cur.value)}%{cur.note ? ` — ${cur.note}` : ""}</>
+        <motion.span key={cur?.key ?? "total"} className="inline-block" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
+        {cur ? <><span className="font-semibold" style={{ color: cur.color }}>{cur.label}</span>: {cur.value} {unit} · {share(cur.value)}%{cur.note ? ` — ${cur.note}` : ""}</>
           : <>Tổng <span className="font-semibold text-slate-900">{total}</span> {unit}. Rê chuột vào thanh để xem chi tiết.</>}
+        </motion.span>
       </p>
       {total === 0 ? (
         <div className="flex h-10 items-center justify-center rounded-lg bg-slate-100 text-sm text-slate-500">Chưa có dữ liệu</div>
       ) : (
-        <div className="flex h-10 gap-0.5" role="img" aria-label={segments.map((s) => `${s.label} ${s.value}`).join(", ")}>
+        <div className="bar-reveal flex h-12 items-center gap-0.5" onMouseLeave={() => setActive(null)} role="img" aria-label={segments.map((s) => `${s.label} ${s.value}`).join(", ")}>
           {visible.map((s, i) => {
             const pctValue = (s.value / total) * 100;
             const dark = STAGE_RAMP.indexOf(s.color) >= 2 || s.color === CRITICAL;
             return (
-              <button key={s.key} type="button" aria-label={`${s.label}: ${s.value} ${unit}`}
-                onMouseEnter={() => setActive(s.key)} onMouseLeave={() => setActive(null)} onFocus={() => setActive(s.key)} onBlur={() => setActive(null)}
-                className={`flex min-w-[6px] items-center justify-center text-xs font-semibold tabular-nums outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[#21409A]
-                  ${i === 0 ? "rounded-l-md" : ""} ${i === visible.length - 1 ? "rounded-r-md" : ""} ${active && active !== s.key ? "opacity-40" : ""}`}
-                style={{ width: `${pctValue}%`, background: s.color, color: dark ? "#ffffff" : "#0b0b0b" }}>
+              <motion.button key={s.key} type="button" aria-label={`${s.label}: ${s.value} ${unit}`}
+                onMouseEnter={() => setActive(s.key)} onFocus={() => setActive(s.key)} onBlur={() => setActive(null)}
+                className={`relative flex min-w-[6px] items-center justify-center text-xs font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[#21409A]
+                  ${i === 0 ? "rounded-l-md" : ""} ${i === visible.length - 1 ? "rounded-r-md" : ""} ${active === s.key ? "z-10" : ""}`}
+                style={{ width: `${pctValue}%`, background: s.color, color: dark ? "#ffffff" : "#0b0b0b" }}
+                // same feel as the donut: spring on a size property (not transform, which reduced-motion skips), short fade for the others
+                initial={false}
+                animate={{ height: active === s.key ? 48 : 40, opacity: active && active !== s.key ? 0.35 : 1,
+                  boxShadow: active === s.key ? `0 6px 16px ${s.color}66` : `0 0 0 ${s.color}00` }}
+                transition={{ height: { type: "spring", stiffness: 320, damping: 22 }, opacity: { duration: 0.2 }, boxShadow: { duration: 0.2 } }}>
                 {pctValue >= 8 ? s.value : ""}
-              </button>
+              </motion.button>
             );
           })}
         </div>
       )}
-      <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+      <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
         {segments.map((s) => (
-          <li key={s.key} className={`flex items-center gap-2 text-sm ${active && active !== s.key ? "opacity-50" : ""}`}
-            onMouseEnter={() => setActive(s.key)} onMouseLeave={() => setActive(null)}>
-            <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: s.color }} aria-hidden />
-            <span className="flex-1 text-slate-700">{s.label}</span>
-            <span className="font-semibold tabular-nums text-slate-900">{s.value}</span>
-            <span className="w-10 text-right tabular-nums text-slate-500">{share(s.value)}%</span>
+          <li key={s.key} className={`flex items-center gap-2 rounded-md px-1 text-sm transition-[opacity,background-color] duration-200 ${active && active !== s.key ? "opacity-50" : ""} ${active === s.key ? "bg-slate-50" : ""}`}
+            onMouseEnter={() => s.value > 0 && setActive(s.key)} onMouseLeave={() => setActive(null)}>
+            <span className={`h-3 w-3 shrink-0 rounded-sm transition-transform duration-200 ${active === s.key ? "scale-125" : ""}`} style={{ background: s.color }} aria-hidden />
+            <span className={s.value ? "text-slate-700" : "text-slate-400"}>{s.label}</span>
+            <span className={`font-semibold tabular-nums ${s.value ? "text-slate-900" : "text-slate-400"}`}>{s.value}</span>
+            {s.value > 0 && <span className="tabular-nums text-slate-500">· {share(s.value)}%</span>}
           </li>
         ))}
       </ul>
@@ -135,28 +145,14 @@ function StageBar({ segments, total, unit = "hồ sơ" }: { segments: Segment[];
   );
 }
 
-/** Xếp loại: cột ngang mảnh theo thứ tự mức (cao → thấp), nhãn trái, số + % in trực tiếp bên phải — không cần trục. */
-function RatingBars({ ratings, total }: { ratings: Record<string, number>; total: number }) {
-  const order = ["HOAN_THANH_XUAT_SAC_NHIEM_VU", "HOAN_THANH_TOT_NHIEM_VU", "HOAN_THANH_NHIEM_VU", "KHONG_HOAN_THANH_NHIEM_VU"];
-  const colors = ["#1c5cab", "#2a78d6", "#5598e7", "#86b6ef"];
-  const max = Math.max(1, ...order.map((k) => ratings[k] ?? 0));
-  if (total === 0) return <p className="py-6 text-center text-sm text-slate-500">Chưa có hồ sơ nộp.</p>;
-  return (
-    <ul className="space-y-3">
-      {order.map((k, i) => {
-        const v = ratings[k] ?? 0;
-        return (
-          <li key={k} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-3" title={`${RATING_LABELS[k]}: ${v} người`}>
-            <span className="truncate text-sm text-slate-700">{RATING_LABELS[k]}</span>
-            <span className="h-2.5 rounded-full bg-slate-100">
-              <span className="block h-2.5 rounded-full" style={{ width: `${(v / max) * 100}%`, background: colors[i], minWidth: v > 0 ? 6 : 0 }} />
-            </span>
-            <span className="w-20 text-right text-sm tabular-nums"><span className="font-semibold text-slate-900">{v}</span> <span className="text-slate-500">· {pct(v, total)}%</span></span>
-          </li>
-        );
-      })}
-    </ul>
-  );
+/** Xếp loại: donut giống trang sáng kiến; màu theo nghĩa của mức (xuất sắc → không hoàn thành). */
+const RATING_ORDER: [string, string][] = [
+  ["HOAN_THANH_XUAT_SAC_NHIEM_VU", "#059669"], ["HOAN_THANH_TOT_NHIEM_VU", "#21409A"],
+  ["HOAN_THANH_NHIEM_VU", "#E0A100"], ["KHONG_HOAN_THANH_NHIEM_VU", "#DC2626"],
+];
+function RatingDonut({ ratings }: { ratings: Record<string, number> }) {
+  return <DonutChart centerLabel="hồ sơ đã nộp" emptyText="Chưa có hồ sơ nộp."
+    items={RATING_ORDER.map(([k, color]) => ({ key: k, label: RATING_LABELS[k], count: ratings[k] ?? 0, color }))} />;
 }
 
 function counts(data: EvaluationStatistics) {
@@ -176,7 +172,7 @@ function RatingAndTitles({ data }: { data: EvaluationStatistics }) {
           <CardTitle className="text-base">Xếp loại</CardTitle>
           <p className="text-sm text-slate-500">Mức mới nhất (trường &gt; đơn vị &gt; tự xếp) của {submitted} hồ sơ đã nộp</p>
         </CardHeader>
-        <CardContent><RatingBars ratings={data.ratings} total={submitted} /></CardContent>
+        <CardContent><RatingDonut ratings={data.ratings} /></CardContent>
       </Card>
       <Card className="border border-slate-200 shadow-2xs">
         <CardHeader className="pb-2"><CardTitle className="text-base">Danh hiệu đăng ký</CardTitle></CardHeader>
@@ -278,54 +274,56 @@ function SchoolView({ period }: { period: PeriodResponseDto }) {
             <div className="grid gap-5 xl:grid-cols-3">
               <Card className="border border-slate-200 shadow-2xs xl:col-span-2">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-base">Hồ sơ đang ở đâu</CardTitle>
+                  <CardTitle className="text-base">Tiến độ hồ sơ</CardTitle>
                   <p className="text-sm text-slate-500">{staff} cán bộ phải kê khai, chia theo bước hiện tại của hồ sơ</p>
                 </CardHeader>
-                <CardContent><StageBar segments={segments} total={staff} /></CardContent>
+                <CardContent className="space-y-6">
+                  <StageBar segments={segments} total={staff} />
+                  <div className="border-t border-slate-100 pt-4">
+                    <p className="mb-2 text-sm font-semibold text-slate-900">Theo đơn vị <span className="font-normal text-slate-500">· đơn vị nộp chậm nhất ở trên cùng</span></p>
+                    {/* many units: scroll inside the card (header pinned) instead of stretching the page */}
+                    <div className="max-h-[26rem] overflow-auto rounded-lg border border-slate-100">
+                    <Table containerClassName="overflow-visible" className="[&_td]:px-2.5 [&_th]:px-2.5">
+                      <TableHeader className="sticky top-0 z-10 bg-slate-50 shadow-[0_1px_0_#e2e8f0]">
+                        <TableRow>
+                          <TableHead>Đơn vị</TableHead>
+                          <TableHead className="min-w-28">Đã nộp</TableHead>
+                          <TableHead className="text-right">Duyệt</TableHead>
+                          <TableHead className="text-right">Bình xét</TableHead>
+                          <TableHead>Mẫu 07 · Hồ sơ thi đua</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {units.length === 0 && <TableRow><TableCell colSpan={5} className="py-8 text-center text-sm text-slate-500">Chưa có dữ liệu.</TableCell></TableRow>}
+                        {units.map((u) => (
+                          <TableRow key={u.id}>
+                            <TableCell className="min-w-28 font-medium text-slate-900">{u.name}</TableCell>
+                            <TableCell>
+                              <div className="flex items-center gap-2">
+                                <div className="h-2 min-w-12 flex-1 rounded-full bg-slate-100" role="progressbar" aria-label={`${u.name} đã nộp`} aria-valuenow={pct(u.submitted, u.staff)} aria-valuemin={0} aria-valuemax={100}>
+                                  <div className="h-2 rounded-full bg-[#21409A]" style={{ width: `${pct(u.submitted, u.staff)}%` }} />
+                                </div>
+                                <span className="w-14 shrink-0 text-right text-sm tabular-nums text-slate-700">{u.submitted}/{u.staff}</span>
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">{u.approved}</TableCell>
+                            <TableCell className="text-right tabular-nums">{u.reviewed}</TableCell>
+                            <TableCell>
+                              <div className="flex flex-col items-start gap-1 whitespace-nowrap">
+                                <Badge title="Mẫu 07" variant={u.unitEvaluationStatus && u.unitEvaluationStatus !== "DRAFT" ? "success" : "outline"}>07: {UNIT_STATUS[u.unitEvaluationStatus ?? ""] ?? "Chưa có"}</Badge>
+                                <Badge title="Hồ sơ thi đua" variant={u.dossierStatus && u.dossierStatus !== "DRAFT" ? "success" : "outline"}>HS: {DOSSIER_STATUS[u.dossierStatus ?? ""] ?? "Chưa có"}</Badge>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                    </div>
+                  </div>
+                </CardContent>
               </Card>
               <div className="space-y-5"><RatingAndTitles data={data} /></div>
             </div>
-
-            <Card className="border border-slate-200 shadow-2xs">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base">Tiến độ theo đơn vị</CardTitle>
-                <p className="text-sm text-slate-500">Đơn vị nộp chậm nhất ở trên cùng.</p>
-              </CardHeader>
-              <CardContent className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Đơn vị</TableHead>
-                      <TableHead className="w-56">Đã nộp</TableHead>
-                      <TableHead className="text-right">Đã duyệt</TableHead>
-                      <TableHead className="text-right">Đã bình xét</TableHead>
-                      <TableHead>Mẫu 07</TableHead>
-                      <TableHead>Hồ sơ thi đua</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {units.length === 0 && <TableRow><TableCell colSpan={6} className="py-8 text-center text-sm text-slate-500">Chưa có dữ liệu.</TableCell></TableRow>}
-                    {units.map((u) => (
-                      <TableRow key={u.id}>
-                        <TableCell className="font-medium text-slate-900">{u.name}</TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <div className="h-2 flex-1 rounded-full bg-slate-100" role="progressbar" aria-valuenow={pct(u.submitted, u.staff)} aria-valuemin={0} aria-valuemax={100}>
-                              <div className="h-2 rounded-full bg-[#21409A]" style={{ width: `${pct(u.submitted, u.staff)}%` }} />
-                            </div>
-                            <span className="w-16 text-right text-sm tabular-nums text-slate-700">{u.submitted}/{u.staff}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">{u.approved}</TableCell>
-                        <TableCell className="text-right tabular-nums">{u.reviewed}</TableCell>
-                        <TableCell><Badge variant={u.unitEvaluationStatus && u.unitEvaluationStatus !== "DRAFT" ? "success" : "outline"}>{UNIT_STATUS[u.unitEvaluationStatus ?? ""] ?? "Chưa có"}</Badge></TableCell>
-                        <TableCell><Badge variant={u.dossierStatus && u.dossierStatus !== "DRAFT" ? "success" : "outline"}>{DOSSIER_STATUS[u.dossierStatus ?? ""] ?? "Chưa có"}</Badge></TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
           </>
         );
       })()}
@@ -358,7 +356,7 @@ function SubmittedTable({ rows }: { rows: EvaluationStatistics["submittedList"] 
             const n = rows.filter((r) => x.match(r.status)).length;
             return (
               <Button key={x.key} size="sm" variant={filter === x.key ? "default" : "outline"} aria-pressed={filter === x.key}
-                onClick={() => setFilter(x.key)} className={filter === x.key ? "bg-[#21409A] text-white hover:bg-[#1a347d]" : "text-slate-700"}>
+                onClick={() => setFilter(x.key)} className={filter === x.key ? "bg-[#21409A] text-white hover:bg-[#1b347d]" : "text-slate-700"}>
                 {x.label} <span className="tabular-nums opacity-80">{n}</span>
               </Button>
             );
@@ -378,7 +376,7 @@ function SubmittedTable({ rows }: { rows: EvaluationStatistics["submittedList"] 
             </TableRow>
           </TableHeader>
           <TableBody>
-            {list.length === 0 && <TableRow><TableCell colSpan={6} className="py-8 text-center text-sm text-slate-500">Không có hồ sơ.</TableCell></TableRow>}
+            {list.length === 0 && <TableRow><TableCell colSpan={5} className="py-8 text-center text-sm text-slate-500">Không có hồ sơ.</TableCell></TableRow>}
             {list.map((r) => (
               <TableRow key={r.personalId ?? r.fullName}>
                 <TableCell className="font-medium text-slate-900">{r.fullName}<span className="block text-xs font-normal text-slate-500">{r.personalId}</span></TableCell>
@@ -548,7 +546,7 @@ function PartyView({ period }: { period: PeriodResponseDto }) {
               <p className="text-base font-semibold text-slate-900">Đã nhận xét {done}/{rows.length} Đảng viên quản lý (Mẫu 03)</p>
               <p className="text-sm text-slate-600">{waiting > 0 ? `${waiting} hồ sơ đã nộp đang chờ Chi bộ nhận xét.` : "Không còn hồ sơ nào chờ nhận xét."}</p>
             </div>
-            <Button size="sm" onClick={() => navigate(`/party/evaluation-reviews?periodId=${period.id}`)} className="gap-1.5 bg-[#21409A] text-white hover:bg-[#1a347d]">
+            <Button size="sm" onClick={() => navigate(`/party/evaluation-reviews?periodId=${period.id}`)} className="gap-1.5 bg-[#21409A] text-white hover:bg-[#1b347d]">
               Đi tới nhận xét<ArrowRight className="h-4 w-4" />
             </Button>
           </div>
@@ -604,7 +602,7 @@ function PersonalView({ period }: { period: PeriodResponseDto }) {
         <CardContent className="space-y-3 p-8 text-center">
           <p className="text-sm text-slate-600">Bạn chưa có hồ sơ tự đánh giá trong đợt này.</p>
           {period.personalDeadline && <p className="text-sm text-slate-500">Hạn nộp {fmtDate(period.personalDeadline)}{left != null && left >= 0 ? `, còn ${left} ngày` : ""}.</p>}
-          <Button onClick={toDossier} className="bg-[#21409A] text-white hover:bg-[#1a347d]">Bắt đầu kê khai</Button>
+          <Button onClick={toDossier} className="bg-[#21409A] text-white hover:bg-[#1b347d]">Bắt đầu kê khai</Button>
         </CardContent>
       </Card>
     );
@@ -648,7 +646,7 @@ function PersonalView({ period }: { period: PeriodResponseDto }) {
                 )}
               </div>
               <div className="flex shrink-0 flex-wrap gap-2">
-                <Button size="sm" onClick={toDossier} className="gap-1.5 bg-[#21409A] text-white hover:bg-[#1a347d]">
+                <Button size="sm" onClick={toDossier} className="gap-1.5 bg-[#21409A] text-white hover:bg-[#1b347d]">
                   {editing ? "Tiếp tục kê khai" : "Mở hồ sơ"}<ArrowRight className="h-4 w-4" />
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => navigate(`/evaluation/workflow?periodId=${period.id}`)} className="gap-1.5 bg-white">
@@ -714,6 +712,36 @@ function PersonalView({ period }: { period: PeriodResponseDto }) {
 
 // ─── Trang ───────────────────────────────────────────────────────────────────
 
+/** Stepper of the period's stages, shown on every tab; the running stage pulses. */
+function StageStrip({ period }: { period: PeriodResponseDto }) {
+  const items = evaluationStageItems(period);
+  return (
+    <ol aria-label="Các giai đoạn của đợt" className="mb-5 grid gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4 md:grid-cols-5 md:gap-0">
+      {items.map((s, i) => {
+        const done = s.status === "COMPLETED", active = s.status === "ACTIVE";
+        return (
+          <li key={s.key} aria-current={active ? "step" : undefined} className="relative flex gap-3 md:flex-col md:items-center md:text-center">
+            {i < items.length - 1 && (
+              <span aria-hidden className={`absolute left-[calc(50%+1.25rem)] right-[calc(-50%+1.25rem)] top-4 hidden h-0.5 rounded-full md:block ${done ? "bg-emerald-500" : "bg-slate-200"}`} />
+            )}
+            <span className="relative flex size-8 shrink-0 items-center justify-center">
+              {active && <span aria-hidden className="absolute inset-0 animate-ping rounded-full bg-[#21409A]/35 motion-reduce:hidden" />}
+              <span className={`relative flex size-8 items-center justify-center rounded-full text-sm font-semibold ${done ? "bg-emerald-500 text-white" : active ? "stage-pulse bg-[#21409A] text-white" : "border-2 border-slate-200 bg-white text-slate-400"}`}>
+                {done ? <Check className="size-4" /> : i + 1}
+              </span>
+            </span>
+            <div className="min-w-0 md:mt-2 md:px-2">
+              <p className={`text-sm font-semibold ${active ? "text-[#21409A]" : done ? "text-slate-900" : "text-slate-500"}`}>{s.title}</p>
+              <p className="text-xs tabular-nums text-slate-500">{s.dateText}</p>
+              {active && <p className="mt-0.5 text-xs font-medium text-[#21409A]">Đang diễn ra</p>}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 export default function EvaluationDashboardPage() {
   const { user } = useAuth();
   const school = isEmulationCouncilMember(user);
@@ -736,7 +764,7 @@ export default function EvaluationDashboardPage() {
   }, []);
 
   return (
-    <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-5 pb-12">
+    <div className="eval-dashboard mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-5 pb-12">
       <PageHeader title="Tổng quan đánh giá & thi đua" breadcrumbs={[{ label: "Đánh giá & Thi đua" }, { label: "Tổng quan" }]} />
       {!loaded ? <Skeleton /> : !period ? (
         <div className="rounded-xl border border-dashed border-slate-200 bg-white py-16 text-center text-sm text-slate-500">Hiện không có đợt đánh giá nào đang diễn ra.</div>
@@ -751,6 +779,7 @@ export default function EvaluationDashboardPage() {
             </TabsList>
             <p className="text-sm text-slate-600">Đợt: <span className="font-medium text-slate-900">{period.name}</span></p>
           </div>
+          <StageStrip period={period} />
           {school && <TabsContent value="school"><SchoolView period={period} /></TabsContent>}
           {unit && <TabsContent value="unit"><UnitView period={period} /></TabsContent>}
           {party && <TabsContent value="party"><PartyView period={period} /></TabsContent>}

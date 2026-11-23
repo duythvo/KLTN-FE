@@ -1,6 +1,7 @@
 import type { V3ColumnSpec, V3TableAnalysis, V3TableCell } from "./api";
 import { FIELD_NAME, uniqueName } from "@/lib/variableNames";
-export interface TableEdit { key: string; templateRow?: number; templateRowCount?: number; columns: V3ColumnSpec[] }
+/** parked: picks outside the current range, rowOffset = absolute table row, restored when the range covers them again. */
+export interface TableEdit { key: string; templateRow?: number; templateRowCount?: number; columns: V3ColumnSpec[]; parked?: V3ColumnSpec[] }
 export type TableEdits = Record<number, TableEdit>;
 
 export function tableRangeError(table: V3TableAnalysis, edit: TableEdit): string | undefined {
@@ -34,13 +35,15 @@ export function cellColumn(cell: V3TableCell,start: number,columns: V3ColumnSpec
 
 export function resizeTableEdit(table: V3TableAnalysis,edit: TableEdit,start: number,count: number): TableEdit {
   const previousStart=edit.templateRow??table.templateRow??table.headerRows;
-  const columns: V3ColumnSpec[]=edit.columns.filter(c=>previousStart+(c.rowOffset??0)>=start&&previousStart+(c.rowOffset??0)<start+count)
-    .map(c=>({...c,rowOffset:previousStart+(c.rowOffset??0)-start}));
+  // every pick in absolute rows, so typing an intermediate range ("1" before "12") never drops or shifts a variable
+  const all=[...edit.columns.map(c=>({...c,rowOffset:previousStart+(c.rowOffset??0)})),...(edit.parked??[])];
+  const inside=(c: V3ColumnSpec)=>(c.rowOffset??0)>=start&&(c.rowOffset??0)<start+count;
+  const columns: V3ColumnSpec[]=all.filter(inside).map(c=>({...c,rowOffset:(c.rowOffset??0)-start}));
   for(const cell of table.cells??[]) {
     if(cell.row<start||cell.row>=start+count||cell.continuation||cell.nested||!cell.suggested)continue;
     const row=cell.row-start;
     if(previousStart<=cell.row&&cell.row<previousStart+(edit.templateRowCount??1))continue;
-    if(!columns.some(c=>(c.rowOffset??0)===row&&c.gridStart===cell.gridStart))columns.push(cellColumn(cell,start,columns));
+    if(!columns.some(c=>(c.rowOffset??0)===row&&c.gridStart===cell.gridStart))columns.push(cellColumn(cell,start,[...columns,...all]));
   }
-  return {...edit,templateRow:start,templateRowCount:count,columns};
+  return {...edit,templateRow:start,templateRowCount:count,columns,parked:all.filter(c=>!inside(c))};
 }

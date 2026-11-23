@@ -199,7 +199,7 @@ export default function AdvancedAwardsPage() {
               size="sm"
               onClick={handleSeedData}
               disabled={seeding}
-              className="bg-[#21409A] hover:bg-[#1a347d]     text-white gap-1.5 shadow-xs"
+              className="bg-[#21409A] hover:bg-[#1b347d]     text-white gap-1.5 shadow-xs"
             >
               <ClipboardCheck className={`h-4 w-4 ${seeding ? "animate-spin" : ""}`} />
               {seeding ? "Đang nạp..." : "Nạp hồ sơ mẫu"}

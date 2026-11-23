@@ -109,7 +109,7 @@ export function DossierStatusCard({ status, history, journey, needsParty, locked
           <div className="flex shrink-0 flex-wrap gap-2">
             {actions}
             {next.toSubmit && !locked && (
-              <Button asChild size="sm" className="bg-[#21409A] text-white hover:bg-[#1a347d]">
+              <Button asChild size="sm" className="bg-[#21409A] text-white hover:bg-[#1b347d]">
                 <a href="#ky-nop">Đến phần ký và nộp</a>
               </Button>
             )}

@@ -1,6 +1,7 @@
+import { PageLoading } from "@/components/common/PageLoading";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Loader2, Vote } from "lucide-react";
+import { CheckCircle2,  Vote } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,7 +29,7 @@ export function SchoolVotePanel({ periodId }: { periodId: string }) {
   const tie = useQuery(round("SCHOOL_CSTDCS_TIE"));
   const refresh = () => void cache.invalidateQueries({ queryKey: ["school-vote", periodId] });
 
-  if (pool.isPending) return <p role="status" className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Đang tải…</p>;
+  if (pool.isPending) return <PageLoading />;
   if (pool.isError || !pool.data) return <p role="alert" className="text-sm text-red-700">{getErrorMessage(pool.error, "Không tải được dữ liệu họp Hội đồng.")}</p>;
   const p = pool.data;
   const tied = closed(main.data) && main.data!.candidates.some((c) => c.isPassed === null);
@@ -111,7 +112,7 @@ function SchoolRound({ title, kind, periodId, session, loading, candidates, onCh
                 </label>
               )}
               <label className="flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={paper} onChange={(e) => setPaper(e.target.checked)} />Họp trực tiếp, nhập kết quả phiếu giấy</label>
-              <Button type="button" className="ml-auto bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={busy || !validN}
+              <Button type="button" className="ml-auto bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={busy || !validN}
                 onClick={() => void (paper
                   ? run(() => schoolVoteApi.paper(periodId, kind, n, Object.fromEntries(candidates.map((c) => [c.id, Number(agree[c.id] ?? "")]))), "Đã ghi kết quả phiếu giấy.")
                   : run(() => schoolVoteApi.start(periodId, kind, Number(minutes), n), "Đã mở bỏ phiếu. Thành viên Hội đồng vào mục Bỏ phiếu để biểu quyết."))}>

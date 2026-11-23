@@ -1,5 +1,6 @@
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export interface TableLoadingStateProps {
   message?: string;
@@ -11,7 +12,8 @@ export interface TableLoadingStateProps {
 
 export function TableLoadingState({
   message = "Đang tải dữ liệu...",
-  variant = "spinner",
+  variant = "skeleton",
+  rowCount = 5,
   className,
 }: TableLoadingStateProps) {
   if (variant === "spinner") {
@@ -29,12 +31,9 @@ export function TableLoadingState({
   }
 
   return (
-    <div className={cn("p-4 space-y-3", className)}>
-      {Array.from({ length: 5 }).map((_, i) => (
-        <div
-          key={i}
-          className="h-9 w-full bg-slate-100/80 rounded animate-pulse"
-        />
+    <div role="status" aria-label={message} className={cn("p-4 space-y-3", className)}>
+      {Array.from({ length: rowCount }).map((_, i) => (
+        <Skeleton key={i} className="h-9 w-full" />
       ))}
     </div>
   );

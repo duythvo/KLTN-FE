@@ -1,3 +1,4 @@
+import { PageLoading } from "@/components/common/PageLoading";
 import { useInnovationRoundDetail } from "@/features/innovationRounds/hooks/useInnovationRounds";
 import { memberRoleLabel, memberScoreSheets } from "@/features/councils/scoring";
 import { SchoolVoteDialog } from "@/features/councils/components/SchoolVoteDialog";
@@ -823,7 +824,7 @@ export default function CouncilDetailPage() {
                         <TableRow className="bg-slate-50/60 hover:bg-slate-50/60">
                           <TableCell colSpan={7} className="p-3">
                             {expanded.loading ? (
-                              <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-[#21409A]" aria-label="Đang tải" /></div>
+                              <PageLoading />
                             ) : (
                               <div className="space-y-2">
                                 <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">

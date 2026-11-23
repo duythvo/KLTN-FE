@@ -1,6 +1,7 @@
+import { PageSkeleton } from "@/components/common/PageSkeleton";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { ArrowLeft, ClipboardList, Loader2, MessageSquareText, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ClipboardList,  MessageSquareText, TriangleAlert } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "@/components/common/PageHeader";
 import { SectionHeader } from "@/components/common/SectionHeader";
@@ -44,7 +45,7 @@ export default function CouncilScoreSheetsPage() {
   });
 
   if (isLoading || scores.isLoading) {
-    return <div className="flex justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-[#21409A]" aria-label="Đang tải" /></div>;
+    return <PageSkeleton />;
   }
   if (!council || scores.isError) {
     return <div role="alert" className="mx-auto max-w-3xl py-16 text-center text-sm text-red-700">Không tải được phiếu chấm. Hãy thử lại.</div>;

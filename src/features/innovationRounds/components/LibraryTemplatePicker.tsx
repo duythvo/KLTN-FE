@@ -1,5 +1,5 @@
+import { PageLoading } from "@/components/common/PageLoading";
 import { useState, type ReactNode } from "react";
-import { Loader2 } from "lucide-react";
 import { DataTableToolbar } from "@/components/common/DataTableToolbar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FormTemplateCard } from "@/features/formTemplates/components/FormTemplateCard";
@@ -22,7 +22,7 @@ export function TemplateFilters({ keyword, onKeyword, audience, onAudience }: {
 export function TemplateGrid({ templates, loading, error, empty, actions }: {
   templates: FormTemplateListResponse[]; loading?: boolean; error?: boolean; empty: ReactNode; actions: (template: FormTemplateListResponse) => ReactNode;
 }) {
-  if (loading) return <div role="status" className="flex items-center justify-center gap-2 py-10 text-sm text-slate-600"><Loader2 className="size-4 animate-spin" />Đang tải…</div>;
+  if (loading) return <PageLoading />;
   if (error) return <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{M.loadFailed}</p>;
   if (!templates.length) return <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-600">{empty}</div>;
   return <div className="grid grid-cols-1 gap-3">{templates.map(template => <FormTemplateCard key={template.id} template={template} actions={actions(template)} />)}</div>;

@@ -1062,7 +1062,7 @@ export default function PartyCellReviewPage() {
                         onClick={handleSubmitReview}
                         disabled={submitting || !canReviewSelected}
                         loading={submitting}
-                        className="gap-2 bg-[#21409A] hover:bg-[#1a347d] text-white"
+                        className="gap-2 bg-[#21409A] hover:bg-[#1b347d] text-white"
                       >
                         {!submitting && <Send className="h-4 w-4" />}
                         {selectedEval.partyCellReview ? "Cập nhật nhận xét" : "Ký và gửi"}

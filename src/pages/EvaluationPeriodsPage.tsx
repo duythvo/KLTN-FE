@@ -463,7 +463,7 @@ export default function EvaluationPeriodsPage() {
               <Layers className="h-4 w-4" />
               Xem quy trình
             </Button>
-            <Button size="sm" onClick={() => openCreateDialog()} className="gap-1.5 bg-[#21409A] hover:bg-[#1a347d] text-white">
+            <Button size="sm" onClick={() => openCreateDialog()} className="gap-1.5 bg-[#21409A] hover:bg-[#1b347d] text-white">
               <Plus className="h-4 w-4" />
               Tạo đợt
             </Button>
@@ -509,7 +509,7 @@ export default function EvaluationPeriodsPage() {
                 <Button
                   size="sm"
                   onClick={() => handleOpenStageDialog(activePeriod, "stages")}
-                  className="gap-1.5 bg-[#21409A] hover:bg-[#1a347d] text-white"
+                  className="gap-1.5 bg-[#21409A] hover:bg-[#1b347d] text-white"
                 >
                   <FastForward className="h-4 w-4" />
                   Điều phối giai đoạn
@@ -555,7 +555,7 @@ export default function EvaluationPeriodsPage() {
             <Button
               onClick={() => openCreateDialog()}
               size="sm"
-              className="gap-1.5 bg-[#21409A] hover:bg-[#1a347d] text-white shrink-0"
+              className="gap-1.5 bg-[#21409A] hover:bg-[#1b347d] text-white shrink-0"
             >
               <Plus className="h-4 w-4" />
               Tạo đợt
@@ -779,7 +779,7 @@ export default function EvaluationPeriodsPage() {
                 disabled={submitting}
                 loading={submitting}
                 size="sm"
-                className="bg-[#21409A] hover:bg-[#1a347d] text-white font-semibold"
+                className="bg-[#21409A] hover:bg-[#1b347d] text-white font-semibold"
               >
                 {createStep < 3 ? "Tiếp theo" : submitting ? "Đang lưu..." : "Tạo đợt"}
               </Button>
@@ -1040,7 +1040,7 @@ export default function EvaluationPeriodsPage() {
                       size="sm"
                       onClick={handleSaveDeadlines}
                       disabled={executingStageAction}
-                      className="bg-[#21409A] hover:bg-[#1a347d] text-white font-semibold"
+                      className="bg-[#21409A] hover:bg-[#1b347d] text-white font-semibold"
                     >
                       {executingStageAction ? "Đang lưu..." : "Lưu mốc thời gian"}
                     </Button>

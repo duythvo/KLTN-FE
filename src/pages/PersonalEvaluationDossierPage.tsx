@@ -1859,7 +1859,7 @@ export default function PersonalEvaluationDossierPage() {
                     type="button"
                     size="sm"
                     onClick={() => setOpenSigModal(true)}
-                    className="h-8 bg-[#21409A] text-sm text-white hover:bg-[#1a347d]"
+                    className="h-8 bg-[#21409A] text-sm text-white hover:bg-[#1b347d]"
                   >
                     Ký ngay
                   </Button>
@@ -1914,7 +1914,7 @@ export default function PersonalEvaluationDossierPage() {
                 disabled={saving}
                 loading={saving}
                 onClick={handleSubmit}
-                className="gap-1.5 bg-[#21409A] font-semibold text-white shadow-xs hover:bg-[#1a347d]"
+                className="gap-1.5 bg-[#21409A] font-semibold text-white shadow-xs hover:bg-[#1b347d]"
               >
                 {!saving && <Send className="h-4 w-4" />}
                 Ký và nộp

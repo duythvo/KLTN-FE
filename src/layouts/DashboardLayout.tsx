@@ -4,7 +4,8 @@ import { Sidebar } from "@/layouts/Sidebar";
 import { cn } from "@/lib/utils";
 import { rememberReturnPath } from "@/lib/sessionGuard";
 import { Loader2 } from "lucide-react";
-import { useEffect,useState } from "react";
+import { Suspense,useEffect,useState } from "react";
+import { PageSkeleton } from "@/components/common/PageSkeleton";
 import { Navigate,Outlet,useLocation } from "react-router-dom";
 
 /**
@@ -19,7 +20,6 @@ export function DashboardLayout() {
   const [isDesktopCollapsed, setIsDesktopCollapsed] = useState(false);
   const location = useLocation();
 
-  const innovationModule = !/^\/(evaluation|unit|party|council\/(appraisal|decision|voting|advanced))/.test(location.pathname) && !["/admin/evaluation-periods","/admin/monthly-ratings"].includes(location.pathname);
   const isVisualEditor = location.pathname.includes("/visual-editor");
 
   // Automatically collapse left desktop sidebar when navigating into visual editor
@@ -74,10 +74,13 @@ export function DashboardLayout() {
         {/* Scrollable page content - smooth scroll without native scrollbar jitter */}
         <main className={cn(
           "flex-1 min-h-0",
-          innovationModule && "innovation-module",
+          !isVisualEditor && "app-module",
           isVisualEditor ? "p-0 overflow-hidden flex flex-col" : "p-4 md:p-6 lg:p-8 overflow-y-auto no-scrollbar scroll-smooth"
         )}>
-          <Outlet context={{ isDesktopCollapsed, setIsDesktopCollapsed }} />
+          {/* lazy pages load here: sidebar and header stay, only the content area shows a skeleton */}
+          <Suspense fallback={<PageSkeleton />}>
+            <Outlet context={{ isDesktopCollapsed, setIsDesktopCollapsed }} />
+          </Suspense>
         </main>
       </div>
     </div>

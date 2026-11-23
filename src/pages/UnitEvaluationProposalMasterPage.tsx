@@ -1763,7 +1763,7 @@ export default function UnitEvaluationProposalMasterPage() {
                 type="button"
                 onClick={handleCompleteStep2}
                 disabled={saving || isReadOnly}
-                className="bg-[#21409A] text-white hover:bg-[#1a347d]"
+                className="bg-[#21409A] text-white hover:bg-[#1b347d]"
               >
                 Hoàn thành & tiếp tục
                 <ArrowRight className="h-4 w-4" />
@@ -2020,7 +2020,7 @@ export default function UnitEvaluationProposalMasterPage() {
                     <h5 className="mt-1.5 text-sm font-semibold text-slate-900">{d.title}</h5>
                   </div>
                   <div className="flex gap-2">
-                    <Button type="button" size="sm" className="flex-1 bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={!!docBusy}
+                    <Button type="button" size="sm" className="flex-1 bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={!!docBusy}
                       loading={docBusy === `${d.form}-view`} onClick={() => void runDoc(d, "view")}>
                       {docBusy !== `${d.form}-view` && <Eye className="h-4 w-4" />}Xem
                     </Button>
@@ -2072,12 +2072,12 @@ export default function UnitEvaluationProposalMasterPage() {
               </Button>
               {isSecretary ? (
                 <Button type="button" onClick={async () => { await handleSaveDraft(); toast.success(MSG.secretarySaved); }}
-                  disabled={saving || isReadOnly} className="bg-[#21409A] text-white hover:bg-[#1a347d]">
+                  disabled={saving || isReadOnly} className="bg-[#21409A] text-white hover:bg-[#1b347d]">
                   <Save className="h-4 w-4" />Lưu chờ duyệt
                 </Button>
               ) : (
                 <Button type="button" onClick={handleSubmit} disabled={saving || isReadOnly || missingCount > 0}
-                  title={missingCount ? "Còn thiếu mục trong \"Sẵn sàng nộp\"" : undefined} className="bg-[#21409A] text-white hover:bg-[#1a347d]">
+                  title={missingCount ? "Còn thiếu mục trong \"Sẵn sàng nộp\"" : undefined} className="bg-[#21409A] text-white hover:bg-[#1b347d]">
                   <Send className="h-4 w-4" />Ký duyệt & nộp
                 </Button>
               )}

@@ -501,7 +501,7 @@ export default function CreateCouncilPage() {
         <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 p-4 sm:px-6">
           {level === "KHOA" && selectedRoundId && !operationWindow?.khoaScoringAllowed && <p role="status" className="w-full text-sm text-slate-600 sm:mr-auto sm:w-auto">Chưa trong giai đoạn chấm cấp Khoa của đợt.</p>}
           <Button type="button" variant="outline" onClick={() => navigate(backPath)} disabled={isPending}>Hủy</Button>
-          <Button type="submit" className="bg-[#21409A] text-white hover:bg-[#1a347d]" disabled={isPending || isLoadingRoundDetail || !scoringPhase || isLoadingUsers || level === "KHOA" && !operationWindow?.khoaScoringAllowed}>
+          <Button type="submit" className="bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={isPending || isLoadingRoundDetail || !scoringPhase || isLoadingUsers || level === "KHOA" && !operationWindow?.khoaScoringAllowed}>
             {isPending && <Loader2 className="size-4 animate-spin" />}Tạo hội đồng
           </Button>
         </div>

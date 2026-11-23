@@ -20,6 +20,13 @@ describe("table scan group selection",()=>{
  const moved=resizeTableEdit(table,edit,0,3);expect(moved.columns.find(c=>c.key==="authors")?.rowOffset).toBe(1);
  expect(resizeTableEdit(table,edit,3,1).columns.some(c=>c.key==="authors")).toBe(false);
  });
+ it("restores picks after passing through an intermediate range while typing",()=>{
+ const away=resizeTableEdit(table,edit,3,1);expect(away.columns.some(c=>c.key==="authors")).toBe(false);
+ const back=resizeTableEdit(table,away,1,2);
+ expect(back.columns.find(c=>c.key==="authors")).toMatchObject({gridStart:0,rowOffset:0});
+ expect(back.columns.find(c=>c.key==="total")).toMatchObject({gridStart:2,rowOffset:1});
+ expect(back.columns.filter(c=>c.key.startsWith("next_"))).toHaveLength(0);
+ });
  it("rejects duplicate keys, duplicate targets and changing an existing group partially",()=>{
  expect(tableEditError(table,{...edit,columns:[...edit.columns,{...edit.columns[0],key:"other"}]})).toMatch(/Một ô/);
  expect(tableEditError(table,{...edit,columns:[edit.columns[0],{...edit.columns[1],key:"authors"}]})).toMatch(/trùng/);

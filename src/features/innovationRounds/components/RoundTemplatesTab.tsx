@@ -17,7 +17,7 @@ import { useInnovationRounds } from "../hooks/useInnovationRounds";
 import { filterTemplates } from "../templateFilter";
 import { LibraryTemplatePicker, TemplateFilters, TemplateGrid } from "./LibraryTemplatePicker";
 
-const primary = "bg-[#21409A] text-white hover:bg-[#1a347d]";
+const primary = "bg-[#21409A] text-white hover:bg-[#1b347d]";
 type View = "library" | "round";
 const roundStatusLabels = { DRAFT: "Nháp", ACTIVE: "Đang hoạt động", COMPLETE: "Hoàn thành", DISABLED: "Đã huỷ" };
 // Temporary: allow adding templates to active rounds while the workflow is being tried out.

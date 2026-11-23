@@ -1,4 +1,6 @@
+import { PageLoading } from "@/components/common/PageLoading";
 import { DataTableToolbar } from "@/components/common/DataTableToolbar";
+import { Pagination } from "@/components/common/Pagination";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Dialog,DialogContent,DialogDescription,DialogFooter,DialogHeader,DialogTitle } from "@/components/ui/dialog";
@@ -10,7 +12,7 @@ import type { FormTemplateListResponse } from "@/services/formTemplate.types";
 import { useMutation,useQuery,useQueryClient } from "@tanstack/react-query";
 import {
 CheckCircle2,FilePenLine,
-FileUp,Library,Loader2,PlayCircle,Plus,RefreshCw,
+FileUp,Library, PlayCircle,Plus,RefreshCw,
 Trash2
 } from "lucide-react";
 import { useEffect,useMemo,useState } from "react";
@@ -32,6 +34,8 @@ export default function TemplateV3WorkspacePage() {
   useEffect(() => forgetSavedTemplate(), []);
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState("all");
+  const [page, setPage] = useState<number | null>(null);
+  const [pageSize, setPageSize] = useState(10);
   /** "Tạo biểu mẫu mới": the editor page opens at once and starts SuperDoc while the dialog is being filled in */
   const create = (initial: Partial<V3UploadState> = {}) => navigate(v3Routes.create, { state: initial });
   const [deleting, setDeleting] = useState<FormTemplateListResponse | null>(null);
@@ -65,14 +69,19 @@ export default function TemplateV3WorkspacePage() {
   const shown = all.filter((t) => t.engineVersion === "v3" && !(t.templateType ?? "").startsWith(EES_TYPE_PREFIX))
     .filter((t) => scope === "all" || (scope === "library" ? !t.innovationRoundId : t.innovationRoundId === scope))
     .filter((t) => !q || t.name.toLowerCase().includes(q) || (t.originalFileName ?? "").toLowerCase().includes(q));
+  const totalPages = Math.ceil(shown.length / pageSize);
+  // first visit after saving: open the page that holds the just-saved row
+  const saved = shown.findIndex((t) => t.id === justSaved);
+  const current = Math.min(page ?? (saved > 0 ? Math.floor(saved / pageSize) : 0), Math.max(totalPages - 1, 0));
+  const visible = shown.slice(current * pageSize, (current + 1) * pageSize);
 
   return (
     <main className="mx-auto w-full max-w-[1400px] xl:max-w-none space-y-4" data-v3-workspace>
-      <PageHeader title={"Biểu mẫu Word v3"} breadcrumbs={[{ label: "Biểu mẫu Word v3" }]} actions={<><Button className="bg-[#21409A] text-white hover:bg-[#1a347d]" onClick={() => create()}><Plus className="size-4" />Tạo biểu mẫu</Button></>} />
+      <PageHeader title={"Biểu mẫu Word v3"} breadcrumbs={[{ label: "Biểu mẫu Word v3" }]} actions={<><Button className="bg-[#21409A] text-white hover:bg-[#1b347d]" onClick={() => create()}><Plus className="size-4" />Tạo biểu mẫu</Button></>} />
 
       <div className="flex flex-wrap items-center gap-2">
-        <DataTableToolbar searchValue={query} onSearchChange={value => setQuery(value)} searchPlaceholder="Tìm theo tên biểu mẫu hoặc file…" className="min-w-[240px] flex-1" />
-        <select aria-label="Phạm vi" className={`${input} w-auto`} value={scope} onChange={(e) => setScope(e.target.value)}>
+        <DataTableToolbar searchValue={query} onSearchChange={value => { setQuery(value); setPage(0); }} searchPlaceholder="Tìm theo tên biểu mẫu hoặc file…" className="min-w-[240px] flex-1" />
+        <select aria-label="Phạm vi" className={`${input} w-auto`} value={scope} onChange={(e) => { setScope(e.target.value); setPage(0); }}>
           <option value="all">Tất cả phạm vi</option>
           <option value="library">Thư viện mẫu</option>
           {(rounds.data ?? []).map((r) => <option key={r.id} value={r.id}>Đợt: {r.name}</option>)}
@@ -80,7 +89,7 @@ export default function TemplateV3WorkspacePage() {
         <Button variant="outline" size="sm" onClick={() => void templates.refetch()} aria-label="Tải lại"><RefreshCw className={`size-4 ${templates.isFetching ? "animate-spin" : ""}`} /></Button>
       </div>
 
-      {templates.isPending && <p role="status" className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="size-4 animate-spin" />Đang tải biểu mẫu…</p>}
+      {templates.isPending && <PageLoading text="Đang tải biểu mẫu…" />}
       {templates.isError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{errorMessage(templates.error, COMMON_UI_MESSAGES.formTemplateListLoadFailed)}</p>}
       {templates.isSuccess && !shown.length && (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
@@ -95,7 +104,7 @@ export default function TemplateV3WorkspacePage() {
               <TableRow><TableHead className="px-3 py-2">Biểu mẫu</TableHead><TableHead className="px-3 py-2">Phạm vi</TableHead><TableHead className="px-3 py-2">Loại mẫu</TableHead><TableHead className="px-3 py-2 text-center">Biến</TableHead><TableHead className="px-3 py-2">Trạng thái</TableHead><TableHead className="px-3 py-2 text-right">Thao tác</TableHead></TableRow>
             </TableHeader>
             <TableBody>
-              {shown.map((t) => (
+              {visible.map((t) => (
                 <TableRow key={t.id} data-template-row={t.id} data-just-saved={t.id === justSaved || undefined}
                   ref={t.id === justSaved ? (row) => row?.scrollIntoView({ block: "center" }) : undefined}
                   className={`border-t border-slate-100 align-top ${t.id === justSaved ? "bg-emerald-50 ring-2 ring-inset ring-emerald-300" : "hover:bg-slate-50/60"}`}>
@@ -137,6 +146,8 @@ export default function TemplateV3WorkspacePage() {
               ))}
             </TableBody>
           </Table>
+          <Pagination className="px-4" page={current} pageSize={pageSize} totalElements={shown.length} totalPages={totalPages}
+            onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(0); }} />
         </div>
       )}
 
