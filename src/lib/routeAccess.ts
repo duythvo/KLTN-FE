@@ -25,8 +25,8 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   "/university/councils": SCHOOL_COUNCIL_ADMINS,
   "/admin/evaluation-periods": EVALUATION_ADMINS,
   "/admin/evaluation-templates": EVALUATION_ADMINS,
-  // POST /monthly-ratings/import, GET /batches: Thư ký / QTV Khoa nạp cho đơn vị mình (chờ TC-HC ban hành)
-  "/admin/monthly-ratings": [...EVALUATION_ADMINS, "THU_KY", "QUAN_TRI_VIEN_KHOA"],
+  // POST /monthly-ratings/import, GET /batches: Trưởng khoa / Thư ký / QTV Khoa nạp cho đơn vị mình (chờ TC-HC ban hành)
+  "/admin/monthly-ratings": [...EVALUATION_ADMINS, "TRUONG_KHOA", "TRUONG_DON_VI", "THU_KY", "QUAN_TRI_VIEN_KHOA"],
   // /achievement-history: lãnh đạo duyệt lịch sử cán bộ; lãnh đạo / thư ký / QTV Khoa nhập lịch sử tập thể
   // TC-HC xác thực mọi lịch sử cá nhân; lãnh đạo / thư ký đơn vị xem và nhập lịch sử tập thể
   "/unit/history-review": [...UNIT_MANAGERS, "ADMIN_TCHC"],
