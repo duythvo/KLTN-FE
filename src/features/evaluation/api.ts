@@ -822,6 +822,8 @@ export const evaluationApi = {
 /** Biên bản họp thi đua để thư ký cuộc họp xem và ký (PHASE-14). */
 export interface MinutesInfo {
   dossierId: string;
+  periodId: string;
+  departmentId: string;
   periodName: string;
   academicYear: string;
   departmentName: string;

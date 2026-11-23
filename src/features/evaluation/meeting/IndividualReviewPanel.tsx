@@ -222,10 +222,13 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
               </div>
             )}
 
-            {shownKey === "tie" && (
+            {shownKey === "tie" && (closed(r3.data) && tied.length > 0 ? (
+              <TiePick periodId={periodId} departmentId={departmentId} readOnly={readOnly} note={r3.data?.note}
+                tied={tied.map(c => ({ evaluationId: c.evaluationId!, fullName: c.nomineeName }))} onChanged={refresh} />
+            ) : (
               <RoundCard kind="UNIT_CSTDCS_TIE" session={r3.data?.status === "OPENED" ? r3.data : null} query={r3} {...roundProps}
                 paperCandidates={tied.map(c => ({ evaluationId: c.evaluationId!, fullName: c.nomineeName }))} />
-            )}
+            ))}
 
             {shownKey === "done" && (
               <p className="flex items-center gap-2 text-sm text-emerald-700">
@@ -241,7 +244,7 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
           <CardContent className="space-y-3 p-4">
             <SectionHeader icon={Award} title={`Kết quả bầu Chiến sĩ thi đua cơ sở (${elected.length} người đạt)`} />
             {r2.data?.note && <p className="text-sm text-slate-600">{r2.data.note}</p>}
-            {tied.length > 0 && <p className="text-sm text-amber-800">Còn {tied.length} người bằng tỷ lệ ở suất cuối — bầu lại ở bước "Bầu lại".</p>}
+            {tied.length > 0 && <p className="text-sm text-amber-800">Còn {tied.length} người bằng tỷ lệ ở suất cuối — {closed(r3.data) ? "chủ trì chọn" : "bầu lại"} ở bước "Bầu lại".</p>}
             <ol className="overflow-hidden rounded-lg border border-emerald-200 bg-white">
               {ranked.map((c, i) => (
                 <li key={c.id}>
@@ -584,6 +587,46 @@ function RoundCard({ kind, session, query, readOnly, periodId, departmentId, att
 }
 
 /** Họp trực tiếp bằng phiếu giấy (S2-D3): nhập số phiếu đồng ý của từng người; ứng viên có mặt không tự bầu (tối đa số dự họp − 1). */
+/** Đã bầu lại 1 lần mà vẫn bằng tỷ lệ ở suất cuối: chủ trì chọn đủ số người (lý do ghi vào biên bản). */
+function TiePick({ periodId, departmentId, tied, note, readOnly, onChanged }: {
+  periodId: string; departmentId: string; tied: { evaluationId: string; fullName: string }[]; note?: string | null;
+  readOnly?: boolean; onChanged: () => void;
+}) {
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [reason, setReason] = useState("");
+  const save = useMutation({
+    mutationFn: () => meetingApi.pickTie(periodId, departmentId, chosen, reason.trim()),
+    onSuccess: () => { toast.success("Đã chọn người lấy suất CSTĐCS."); onChanged(); },
+    onError: (e) => toast.error(getErrorMessage(e, "Không lưu được lựa chọn.")),
+  });
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-amber-800">
+        Đã bầu lại 1 lần mà vẫn bằng tỷ lệ — không bầu lại nữa. <strong>Chủ trì chọn</strong> người lấy suất còn lại và ghi lý do (đưa vào biên bản).
+        {note ? ` (${note})` : ""}
+      </p>
+      <ul className="space-y-1.5">
+        {tied.map(t => (
+          <li key={t.evaluationId}>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" className="h-4 w-4 accent-[#21409A]" disabled={readOnly} checked={chosen.includes(t.evaluationId)}
+                onChange={e => setChosen(c => e.target.checked ? [...c, t.evaluationId] : c.filter(x => x !== t.evaluationId))} />
+              {t.fullName}
+            </label>
+          </li>
+        ))}
+      </ul>
+      <div className="space-y-1.5">
+        <Label htmlFor="tie-reason">Lý do chọn <span className="text-red-600">*</span></Label>
+        <Textarea id="tie-reason" rows={2} value={reason} disabled={readOnly} onChange={e => setReason(e.target.value)}
+          placeholder="VD: Thành tích nổi bật hơn trong năm học (đề tài NCKH cấp Trường)…" />
+      </div>
+      <Button className="bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={readOnly || chosen.length === 0 || !reason.trim() || save.isPending}
+        onClick={() => save.mutate()}>Xác nhận người lấy suất</Button>
+    </div>
+  );
+}
+
 function PaperDialog({ kind, periodId, departmentId, attendeeCount, candidates, onClose, onSaved }: {
   kind: RoundKind; periodId: string; departmentId: string; attendeeCount: number;
   candidates: { evaluationId: string; fullName: string }[]; onClose: () => void; onSaved: () => void;

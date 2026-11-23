@@ -16,6 +16,7 @@ import { DocumentPreviewDialog, type PreviewDoc } from "@/features/evaluation/co
 import { agreement, UNIT_TITLE_LABEL } from "@/features/evaluation/exportUnitDossier";
 import { fillForm } from "@/features/evaluation/formTemplates";
 import { getErrorMessage } from "@/lib/utils";
+import { IndividualReviewPanel } from "@/features/evaluation/meeting/IndividualReviewPanel";
 
 type Form = { meetingDate: string; meetingLocation: string; meetingEndTime: string; meetingAgreeCount: string; chairmanPosition: string; secretaryPosition: string };
 const formOf = (m: MinutesInfo): Form => ({
@@ -59,6 +60,12 @@ export default function MinutesSignPage() {
 
   const minutes = useQuery({ queryKey: ["minutes", id], queryFn: () => evaluationApi.getMinutes(id), enabled: !!id });
   const m = minutes.data;
+  // thư ký cuộc họp điều hành bỏ phiếu ngay tại trang này (trưởng đơn vị / thư ký dùng trang đơn vị)
+  const staff = useQuery({
+    queryKey: ["minutes-staff", m?.periodId, m?.departmentId],
+    queryFn: () => evaluationApi.getDepartmentEvaluations(m!.departmentId, m!.periodId),
+    enabled: !!m?.isSecretary && !!m.periodId && !!m.departmentId,
+  });
   const base = m ? JSON.stringify(formOf(m)) : "";
   const form: Form | null = !m ? null : edit && edit.base === base ? edit.form : formOf(m);
   const done = (next: MinutesInfo) => cache.setQueryData(["minutes", id], next);
@@ -100,7 +107,7 @@ export default function MinutesSignPage() {
   const ratio = form?.meetingAgreeCount && m?.attendeeCount ? agreement(Number(form.meetingAgreeCount), m.attendeeCount).agreeRatio : null;
 
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-4">
+    <main className="mx-auto w-full max-w-5xl space-y-4">
       <PageHeader title="Biên bản họp thi đua" breadcrumbs={[{ label: "Đánh giá & Thi đua" }, { label: "Biên bản họp" }]} />
 
       {minutes.isPending && <PageLoading text="Đang tải biên bản…" />}
@@ -112,6 +119,14 @@ export default function MinutesSignPage() {
             <p className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-[#21409A]">
               Bạn được Trưởng đơn vị chọn làm <strong>thư ký cuộc họp</strong>. Điền thông tin cuộc họp, bấm <strong>Lưu</strong>, xem trước biên bản rồi <strong>Ký biên bản</strong>.
             </p>
+          )}
+
+          {m.isSecretary && staff.data && (
+            <section aria-label="Điều hành cuộc họp" className="space-y-2">
+              <h2 className="text-base font-semibold text-primary">Điều hành bỏ phiếu</h2>
+              <IndividualReviewPanel periodId={m.periodId} departmentId={m.departmentId} evaluations={staff.data} readOnly={!m.editable}
+                onChanged={() => { void staff.refetch(); void minutes.refetch(); }} onDone={() => { void minutes.refetch(); }} />
+            </section>
           )}
 
           <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-xs">

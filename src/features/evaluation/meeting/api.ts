@@ -45,6 +45,10 @@ export const meetingApi = {
     (await apiClient.post<{ result: VoteSessionResponseDto }>(`/api/ees/v1/voting/sessions/${id}/close`)).data.result,
   rerate: async (evaluationId: string, rating: AnnualEvaluationRating, note: string) =>
     (await apiClient.put<{ result: string }>(`/api/ees/v1/voting/unit-ratings/${evaluationId}`, { rating, note })).data.result,
+  /** Bầu lại 1 lần vẫn bằng tỷ lệ: chủ trì chọn người lấy suất CSTĐCS (bắt buộc lý do). */
+  pickTie: async (periodId: string, departmentId: string, evaluationIds: string[], reason: string) =>
+    (await apiClient.post<{ result: VoteSessionResponseDto }>("/api/ees/v1/voting/unit-sessions/tie-pick",
+      { periodId, departmentId, evaluationIds, reason })).data.result,
   openForMe: async () =>
     (await apiClient.get<{ result: VoteSessionResponseDto[] }>("/api/ees/v1/voting/sessions/open-for-me")).data.result ?? [],
 };
