@@ -44,9 +44,7 @@ import {
   isPartyCellMember,
   isUnitOperator,
 } from "@/lib/roleUtils";
-import type { PeriodResponseDto, PersonalEvaluationResponseDto } from "@/services/evaluation.types";
-import { ProgressSteps } from "@/components/common/ProgressSteps";
-import { dossierSteps, type MyJourney } from "@/features/evaluation/dossierSteps";
+import type { PeriodResponseDto } from "@/services/evaluation.types";
 
 export type WorkflowStageId =
   | "STAGE_1_INDIVIDUAL"
@@ -143,18 +141,6 @@ export default function EvaluationWorkflowPage() {
       .then(setProgress)
       .catch(() => setProgress({}));
   }, [selectedPeriodId]);
-
-  // hồ sơ cá nhân của người đang đăng nhập (không có hồ sơ → ẩn khung)
-  const [myDossier, setMyDossier] = useState<{ ev: PersonalEvaluationResponseDto; journey: MyJourney | null } | null>(null);
-  useEffect(() => {
-    if (!selectedPeriodId) return;
-    Promise.allSettled([evaluationApi.getMyEvaluation(selectedPeriodId), evaluationApi.getMyJourney(selectedPeriodId)]).then(([ev, j]) =>
-      setMyDossier(ev.status === "fulfilled" && ev.value ? { ev: ev.value, journey: j.status === "fulfilled" ? j.value : null } : null),
-    );
-  }, [selectedPeriodId]);
-  const myTrack = myDossier
-    ? dossierSteps(myDossier.ev.status, myDossier.ev.history, !!myDossier.ev.isManager && !!myDossier.ev.isPartyMember, myDossier.journey)
-    : null;
 
   const handleTaskNavigate = (path: string) => {
     if (!selectedPeriodId) {
@@ -602,30 +588,6 @@ export default function EvaluationWorkflowPage() {
       />
 
       <OpenVoteBanner />
-
-      {myDossier && myTrack && (
-        <Card className="border border-slate-200 shadow-2xs">
-          <CardContent className="space-y-3 p-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-slate-900">Hồ sơ của bạn</p>
-                <p className={`text-sm ${myDossier.ev.status === "RETURNED" ? "text-rose-600" : "text-slate-600"}`}>
-                  {myDossier.ev.status === "RETURNED"
-                    ? "Hồ sơ bị trả về để sửa. Sửa rồi ký và nộp lại."
-                    : myTrack.current >= myTrack.steps.length
-                      ? "Đã hoàn tất: Trường đã ban hành quyết định công nhận."
-                      : `Đang ở bước "${myTrack.steps[myTrack.current].label}": ${myTrack.steps[myTrack.current].waiting ?? "đang thực hiện"}.`}
-                </p>
-              </div>
-              <Button size="sm" variant="outline" onClick={() => handleTaskNavigate("/evaluation/my-dossier")} className="shrink-0 gap-1.5 text-slate-700">
-                Xem chi tiết hồ sơ
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            </div>
-            <ProgressSteps steps={myTrack.steps} current={myTrack.current} error={myDossier.ev.status === "RETURNED"} className="overflow-x-auto pt-1" />
-          </CardContent>
-        </Card>
-      )}
 
       {selectedPeriod && (
         <PhaseTimeline

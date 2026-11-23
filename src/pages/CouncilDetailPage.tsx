@@ -598,9 +598,6 @@ export default function CouncilDetailPage() {
 
                   Sáng kiến cần thẩm định
                 </CardTitle>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Bao gồm sáng kiến có chấm điểm và sáng kiến chỉ theo dõi
-                </p>
               </div>
 
             </CardHeader>

@@ -993,10 +993,6 @@ export default function VotingRoomPage() {
                 />
               </div>
             </div>
-
-            <p className="text-xs text-slate-500">
-              Ứng viên CSTĐCS từ đề xuất Mẫu 07 của các đơn vị được nạp tự động.
-            </p>
           </div>
 
           <DialogFooter>

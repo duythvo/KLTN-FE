@@ -38,7 +38,6 @@ import { useEvaluationDevTools } from "@/features/evaluation/useEvaluationDevToo
 import { PageHeader } from "@/components/common/PageHeader";
 import { ProgressSteps, type ProgressStep } from "@/components/common/ProgressSteps";
 import { DossierTaskList, type DossierTask } from "@/features/evaluation/components/DossierTaskList";
-import { StepTimeline } from "@/components/common/StepTimeline";
 import { cn, getErrorMessage } from "@/lib/utils";
 import { UNIT_PROPOSAL_MESSAGES as MSG } from "@/constants/messages-unit-proposal";
 import { saveAs } from "file-saver";
@@ -1253,14 +1252,6 @@ export default function UnitEvaluationProposalMasterPage() {
             </div>
           )}
           <DossierTaskList tasks={unitTasks} onSelect={openUnitTask} />
-          <StepTimeline
-            steps={unitSteps}
-            current={unitCurrent}
-            events={[
-              ...(dossier?.createdAt ? [{ step: "meeting", label: "Tạo hồ sơ đơn vị", at: dossier.createdAt }] : []),
-              ...(dossier?.submittedAt ? [{ step: "proposal", label: "Ký duyệt và nộp lên Trường", at: dossier.submittedAt, tone: "success" as const }] : []),
-            ]}
-          />
         </aside>
         <div className="min-w-0">
         <Card id="unit-steps" className="scroll-mt-24 border-slate-200 px-2 py-3 shadow-xs">

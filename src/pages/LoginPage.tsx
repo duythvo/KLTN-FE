@@ -87,9 +87,6 @@ function LoginPage() {
           <div className="px-8 py-7">
             <div className="mb-6">
               <h1 className="text-xl font-bold text-slate-900">Đăng nhập</h1>
-              <p className="mt-1 text-sm text-slate-500">
-                Nhập thông tin tài khoản để tiếp tục
-              </p>
             </div>
             <LoginForm />
           </div>

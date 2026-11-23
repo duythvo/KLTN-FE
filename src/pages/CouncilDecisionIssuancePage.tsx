@@ -158,7 +158,7 @@ export default function CouncilDecisionIssuancePage() {
                       <FileSignature className="h-4 w-4" />Ký & ban hành
                     </Button>
                   </div>
-                  {!isChair && <p className="text-xs text-slate-500">Chỉ Chủ tịch Hội đồng trường (vai trò CHU_TICH_HD_TRUONG) ký ban hành. TC-HC chuẩn bị số quyết định và kiểm tra dự thảo.</p>}
+                  {!isChair && <p className="text-xs text-slate-500">Chỉ Chủ tịch Hội đồng trường ký ban hành.</p>}
                 </>
               )}
             </CardContent>

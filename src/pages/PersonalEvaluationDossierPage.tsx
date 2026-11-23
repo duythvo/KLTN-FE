@@ -25,8 +25,7 @@ import {
   Users,
 } from "lucide-react";
 import SignatureCaptureModal from "@/components/common/SignatureCaptureModal";
-import { StepTimeline } from "@/components/common/StepTimeline";
-import { dossierEvents, dossierSteps, type MyJourney } from "@/features/evaluation/dossierSteps";
+import type { MyJourney } from "@/features/evaluation/dossierSteps";
 import { useEvaluationDevTools } from "@/features/evaluation/useEvaluationDevTools";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -967,11 +966,6 @@ export default function PersonalEvaluationDossierPage() {
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
           <aside className="space-y-4 lg:sticky lg:top-20 lg:order-last">
             <DossierTaskList tasks={dossierTasks} />
-            <StepTimeline
-              {...dossierSteps(dossier.status, dossier.history, !!dossier.isManager && !!dossier.isPartyMember, journey)}
-              error={dossier.status === "RETURNED"}
-              events={dossierEvents(dossier.history, dossier.createdAt, journey, dossier)}
-            />
           </aside>
           <div className="min-w-0 space-y-6">
 

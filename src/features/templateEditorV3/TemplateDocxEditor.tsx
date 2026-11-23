@@ -1066,7 +1066,6 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
           onKeyDown={(e) => { if (e.key === "Escape") setPick(null); }}>
           <div className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-4 shadow-xl">
             <h2 className="text-base font-semibold text-primary">Chọn biến cho “{pick.text.slice(0, 60)}”</h2>
-            <p className="mt-1 text-xs text-slate-500">Biến của biểu mẫu này — hệ thống điền đúng dữ liệu khi xuất. Biến đã dùng vẫn chọn lại được (đặt thêm chỗ).</p>
             <ul className="mt-3 grid grid-cols-1 gap-1 sm:grid-cols-2">
               {catalog.map((v) => {
                 const used = names.has(v);

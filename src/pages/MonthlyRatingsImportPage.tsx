@@ -390,7 +390,7 @@ export default function MonthlyRatingsImportPage() {
           </CardTitle>
           <p className="text-xs text-slate-500">
             {isSchool
-              ? "Lô chờ duyệt ở đầu danh sách. Lô do Thư ký Khoa gửi chỉ có hiệu lực sau khi Phòng TC-HC ban hành."
+              ? "Lô do Thư ký Khoa gửi chỉ có hiệu lực sau khi Phòng TC-HC ban hành."
               : "Điểm bạn nạp chỉ có hiệu lực sau khi Phòng TC-HC ban hành. Nạp lại khi lô cũ còn chờ duyệt thì lô cũ được thay thế."}
           </p>
         </CardHeader>

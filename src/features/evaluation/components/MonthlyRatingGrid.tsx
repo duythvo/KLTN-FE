@@ -47,7 +47,7 @@ export function MonthlyRatingGrid({ months }: { months?: MonthlyRatingItemDto[] 
         })}
       </ol>
       <p className="text-sm text-slate-500">
-        TS: nghỉ thai sản (vẫn được tính), KXL: không xếp loại, —: chưa có điểm, ×: trước ngày tuyển dụng. Rê chuột vào ô để xem chi tiết.
+        TS: nghỉ thai sản (vẫn được tính), KXL: không xếp loại, —: chưa có điểm, ×: trước ngày tuyển dụng.
       </p>
     </div>
   );

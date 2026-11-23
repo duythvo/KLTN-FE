@@ -1,5 +1,4 @@
 import { PageHeader } from "@/components/common/PageHeader";
-import { ProgressSteps } from "@/components/common/ProgressSteps";
 import { DossierTaskList, type DossierTask } from "@/features/evaluation/components/DossierTaskList";
 import { StepTimeline } from "@/components/common/StepTimeline";
 import { DOSSIER_STATUS_LABEL, dossierEvents, dossierSteps } from "@/features/evaluation/dossierSteps";
@@ -302,14 +301,6 @@ export default function ProxyEvaluationPage() {
           <ActivePeriodLabel period={periods.find((p) => p.id === selectedPeriodId)} />
         </div></>} />
 
-      {existingEvaluation && (
-        <Card className="border border-slate-200 px-2 py-4">
-          <ProgressSteps
-            {...dossierSteps(existingEvaluation.status, existingEvaluation.history, !!existingEvaluation.isManager && !!existingEvaluation.isPartyMember)}
-            error={existingEvaluation.status === "RETURNED"}
-          />
-        </Card>
-      )}
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       <aside className="space-y-4 lg:sticky lg:top-20 lg:order-last">

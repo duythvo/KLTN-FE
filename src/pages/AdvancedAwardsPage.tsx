@@ -728,11 +728,8 @@ export default function AdvancedAwardsPage() {
             <div className="p-4 border-b border-slate-200 flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-primary">
-                  Trích lục quá trình công tác (Service Periods)
+                  Trích lục quá trình công tác
                 </h3>
-                <p className="text-xs text-slate-500">
-                  Các khoảng thời gian làm việc và thời gian nghỉ ngắt quãng áp dụng thuật toán Interval Union
-                </p>
               </div>
               {isCouncilAdmin && (
                 <Button

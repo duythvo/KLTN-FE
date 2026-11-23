@@ -49,7 +49,6 @@ import { StepTimeline } from "@/components/common/StepTimeline";
 import { EligibilityChecklist } from "@/features/evaluation/components/EligibilityChecklist";
 import { buildEligibilityChecklist } from "@/features/evaluation/eligibilityChecklist";
 import { dossierEvents, dossierSteps } from "@/features/evaluation/dossierSteps";
-import { ProgressSteps } from "@/components/common/ProgressSteps";
 
 /** Còn chưa đầy `days` ngày đến mốc (gọi từ event handler, không gọi khi render). */
 function isWithinDays(iso: string | undefined, days: number) {
@@ -701,12 +700,6 @@ export default function UnitStaffEvaluationsPage() {
                   : "Chưa nộp"}
               </DialogDescription>
             </DialogHeader>
-
-            <ProgressSteps
-              {...dossierSteps(viewingEval.status, viewingEval.history, !!viewingEval.isManager && !!viewingEval.isPartyMember)}
-              error={viewingEval.status === "RETURNED"}
-              className="rounded-xl border border-slate-200 px-2 py-4"
-            />
 
             <div className="grid items-start gap-5 pt-2 lg:grid-cols-[minmax(0,1fr)_280px]">
             <aside className="lg:sticky lg:top-0 lg:order-last">
