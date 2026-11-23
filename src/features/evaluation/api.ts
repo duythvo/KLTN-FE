@@ -182,6 +182,14 @@ export const evaluationApi = {
     return res.data.result;
   },
 
+  /** TC-HC sửa kỷ luật của một cán bộ trong lô (gắn với tháng có xếp loại); disciplineLevel rỗng = không kỷ luật. */
+  editMonthlyRatingBatchDiscipline: async (batchId: string, d: { userId: string; month: number; disciplineLevel: string;
+    disciplineDecision?: string }): Promise<MonthlyRatingBatchDto> => {
+    const res = await apiClient.put<ApiResponse<MonthlyRatingBatchDto>>(`/api/ees/v1/monthly-ratings/batches/${batchId}/discipline`,
+      { ...d, month: String(d.month), disciplineDecision: d.disciplineDecision ?? "" });
+    return res.data.result;
+  },
+
   /** Gửi lô nháp cho Phòng TC-HC (sau khi gửi không sửa được, trừ khi bị trả về). */
   submitMonthlyRatingBatch: async (batchId: string): Promise<MonthlyRatingBatchDto> => {
     const res = await apiClient.post<ApiResponse<MonthlyRatingBatchDto>>(`/api/ees/v1/monthly-ratings/batches/${batchId}/submit`);

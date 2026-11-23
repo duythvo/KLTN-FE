@@ -38,11 +38,11 @@ const BATCH_STATUS: Record<MonthlyRatingBatchStatus, { label: string; variant: "
 };
 const fmtTime = (iso?: string | null) => (iso ? new Date(iso).toLocaleString("vi-VN") : "—");
 const ACADEMIC_MONTHS = [8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7];
-/** Ô sửa của TC-HC: để trống = tháng không được đánh giá (ban hành ghi Không xếp loại). */
+/** Ô sửa của TC-HC: chỉ A–D hoặc để trống (= tháng không được đánh giá, ban hành ghi Không xếp loại). */
 const CELL_GRADES: { value: string; label: string }[] = [
   { value: "", label: "—" }, { value: "A", label: "A" }, { value: "B", label: "B" }, { value: "C", label: "C" }, { value: "D", label: "D" },
-  { value: "NGHI_THAI_SAN", label: "TS" }, { value: "NGHI_OM", label: "Ốm" },
 ];
+const GRADE_SHORT: Record<string, string> = { NGHI_THAI_SAN: "TS", NGHI_OM: "Ốm", KHONG_XEP_LOAI: "KXL" };
 
 /**
  * Nạp điểm xếp loại tháng (PHASE-09 Giai đoạn 2 + 5).
@@ -234,6 +234,19 @@ export default function MonthlyRatingsImportPage() {
       }));
     } catch (err) {
       toast.error(getErrorMessage(err, "Không sửa được ô điểm."));
+    } finally {
+      setActing(false);
+    }
+  };
+
+  /** Kỷ luật của một cán bộ trong lô: một mức, gắn với một tháng có xếp loại. */
+  const editDiscipline = async (userId: string, month: number, disciplineLevel: string, disciplineDecision?: string) => {
+    if (!viewing) return;
+    setActing(true);
+    try {
+      setViewing(await evaluationApi.editMonthlyRatingBatchDiscipline(viewing.id, { userId, month, disciplineLevel, disciplineDecision }));
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Không sửa được kỷ luật."));
     } finally {
       setActing(false);
     }
@@ -661,7 +674,7 @@ export default function MonthlyRatingsImportPage() {
           {cellEditable ? (
             <section aria-label="Sửa điểm trong lô" className="space-y-2">
               <p className="text-xs text-slate-600">
-                Phòng TC-HC sửa được từng ô trước khi ban hành ("—" = tháng không được đánh giá, ban hành ghi Không xếp loại).
+                Phòng TC-HC sửa được xếp loại (A–D, hoặc "—" = tháng không được đánh giá, ban hành ghi Không xếp loại) và kỷ luật trước khi ban hành.
                 <strong> Đã ban hành thì không sửa được nữa.</strong>
               </p>
               <Table containerClassName="max-h-96">
@@ -669,6 +682,7 @@ export default function MonthlyRatingsImportPage() {
                   <TableRow>
                     <TableHead>Cán bộ</TableHead>
                     {ACADEMIC_MONTHS.map((m) => <TableHead key={m} className="px-1 text-center">T{m}</TableHead>)}
+                    <TableHead className="min-w-64">Kỷ luật (mức · tháng · số QĐ)</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -684,10 +698,44 @@ export default function MonthlyRatingsImportPage() {
                               onChange={(e) => void editCell(p.userId, m, e.target.value)}
                               className={`h-7 rounded border px-0.5 text-xs ${cell?.disciplineLevel ? "border-red-400 bg-red-50" : "border-slate-300 bg-white"}`}>
                               {CELL_GRADES.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+                              {cell && !CELL_GRADES.some((g) => g.value === cell.rating) && (
+                                <option value={cell.rating}>{GRADE_SHORT[cell.rating] ?? cell.rating}</option>
+                              )}
                             </select>
                           </TableCell>
                         );
                       })}
+                      {(() => {
+                        const own = (viewing?.items ?? []).filter((r) => r.userId === p.userId);
+                        const d = own.find((r) => r.disciplineLevel);
+                        const firstMonth = own[0]?.month;
+                        return (
+                          <TableCell>
+                            <div className="flex items-center gap-1">
+                              <select aria-label={`Mức kỷ luật của ${p.fullName}`} disabled={acting || own.length === 0}
+                                value={d?.disciplineLevel ?? ""}
+                                onChange={(e) => void editDiscipline(p.userId, d?.month ?? firstMonth, e.target.value, d?.disciplineDecision ?? "")}
+                                className="h-7 rounded border border-slate-300 bg-white px-0.5 text-xs">
+                                <option value="">Không</option>
+                                {Object.entries(DISCIPLINE_LABEL).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                              </select>
+                              {d && (
+                                <>
+                                  <select aria-label={`Tháng kỷ luật của ${p.fullName}`} disabled={acting} value={d.month}
+                                    onChange={(e) => void editDiscipline(p.userId, Number(e.target.value), d.disciplineLevel!, d.disciplineDecision ?? "")}
+                                    className="h-7 rounded border border-slate-300 bg-white px-0.5 text-xs">
+                                    {own.map((r) => <option key={r.month} value={r.month}>T{r.month}</option>)}
+                                  </select>
+                                  <input aria-label={`Số quyết định kỷ luật của ${p.fullName}`} disabled={acting}
+                                    defaultValue={d.disciplineDecision ?? ""} key={`${d.month}-${d.disciplineDecision}`} placeholder="Số QĐ"
+                                    onBlur={(e) => { if (e.target.value !== (d.disciplineDecision ?? "")) void editDiscipline(p.userId, d.month, d.disciplineLevel!, e.target.value); }}
+                                    className="h-7 w-24 rounded border border-slate-300 px-1 text-xs" />
+                                </>
+                              )}
+                            </div>
+                          </TableCell>
+                        );
+                      })()}
                     </TableRow>
                   ))}
                 </TableBody>
