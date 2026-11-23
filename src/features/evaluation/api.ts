@@ -441,6 +441,8 @@ export const evaluationApi = {
   requestMinutesSignature: async (periodId: string, departmentId: string): Promise<EmulationDossierResponseDto> =>
     (await apiClient.post<ApiResponse<EmulationDossierResponseDto>>(
       `/api/ees/v1/emulation-dossiers/minutes/request?periodId=${periodId}&departmentId=${departmentId}`)).data.result,
+  saveMinutesInfo: async (dossierId: string, body: Partial<Record<"meetingDate" | "meetingLocation" | "meetingEndTime" | "meetingAgreeCount" | "chairmanPosition" | "secretaryPosition", string>>): Promise<MinutesInfo> =>
+    (await apiClient.put<ApiResponse<MinutesInfo>>(`/api/ees/v1/emulation-dossiers/${dossierId}/minutes`, body)).data.result,
   getMinutes: async (dossierId: string): Promise<MinutesInfo> =>
     (await apiClient.get<ApiResponse<MinutesInfo>>(`/api/ees/v1/emulation-dossiers/${dossierId}/minutes`)).data.result,
   signMinutes: async (dossierId: string, signature?: string): Promise<MinutesInfo> =>
@@ -791,6 +793,14 @@ export interface MinutesInfo {
   signedAt: string | null;
   rejectReason: string | null;
   editable: boolean;
+  /** Người đang xem là thư ký cuộc họp của hồ sơ này. */
+  isSecretary: boolean;
+  /** Được sửa thông tin cuộc họp (thư ký của hồ sơ hoặc quản lý đơn vị, hồ sơ chưa nộp). */
+  canEdit: boolean;
+  chairmanPosition: string;
+  secretaryPosition: string;
+  /** Lý do chưa ký được (rỗng = ký được). */
+  signBlockers: string[];
 }
 
 /** Nhận xét của lãnh đạo / ý kiến tập thể từng người (Mẫu 01/02 III). */

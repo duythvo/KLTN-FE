@@ -1,4 +1,5 @@
 import { OpenVoteBanner } from "@/features/evaluation/meeting/OpenVoteBanner";
+import { PendingMinutesBanner } from "@/features/evaluation/components/PendingMinutesBanner";
 import { PhaseTimeline } from "@/components/common/PhaseTimeline";
 import { evaluationProgress, evaluationStageItems } from "@/features/evaluation/stages";
 import { useState, useEffect, useMemo } from "react";
@@ -43,6 +44,7 @@ import {
   isEmulationCouncilMember,
   isPartyCellMember,
   isUnitOperator,
+  declaresEvaluation,
 } from "@/lib/roleUtils";
 import type { PeriodResponseDto, PersonalEvaluationResponseDto } from "@/services/evaluation.types";
 import { ProgressSteps } from "@/components/common/ProgressSteps";
@@ -526,6 +528,9 @@ export default function EvaluationWorkflowPage() {
 
   // Filter tasks based on selected perspective
   const filteredTasks = selectedStage.tasks.filter((t) => {
+    // người không thuộc diện kê khai không có bước "Kê khai Mẫu 01/02"
+    if (t.id === "task_1_2" && !declaresEvaluation(user)) return false;
+    if (t.id === "task_1_5") return false; // nộp hộ tạm ẩn (PHASE-16 E)
     if (perspective === "ALL") return true;
     if (perspective === "STAFF") return t.role === "STAFF";
     if (perspective === "UNIT") return t.role === "UNIT";
@@ -602,6 +607,7 @@ export default function EvaluationWorkflowPage() {
       />
 
       <OpenVoteBanner />
+      <PendingMinutesBanner periodId={selectedPeriodId} />
 
       {myDossier && myTrack && (
         <Card className="border border-slate-200 shadow-2xs">

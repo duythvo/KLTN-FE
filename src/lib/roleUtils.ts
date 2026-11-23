@@ -174,6 +174,16 @@ export const isEmulationCouncilMember = (user: UserResponse | null | undefined) 
   hasRole(user, ROLES.CHU_TICH_HD_TRUONG, ROLES.TV_HOI_DONG_TRUONG, "ADMIN_TCHC") || isAdmin(user);
 
 /** Phòng TC-HC — quản lý đợt, mẫu biểu, ban hành điểm tháng, xác thực lịch sử */
+/**
+ * Thuộc diện kê khai đánh giá (cùng luật User.isEvaluatedStaff ở BE): không phải người chỉ giữ vai trò cấp trường
+ * (TC-HC / Hội đồng trường, trừ khi kiêm Giảng viên) và không phải Bí thư chi bộ (tạm thời không kê khai — 2026-11-23).
+ */
+export const declaresEvaluation = (user: UserResponse | null | undefined) => {
+  if (!user) return false;
+  if (hasRole(user, "BI_THU_CHI_BO")) return false;
+  return !(hasRole(user, "ADMIN_TCHC", ROLES.TV_HOI_DONG_TRUONG, ROLES.CHU_TICH_HD_TRUONG, "HOI_DONG_THI_DUA_TRUONG") && !hasRole(user, ROLES.GIANG_VIEN));
+};
+
 export const isTchcAdmin = (user: UserResponse | null | undefined) =>
   hasRole(user, "ADMIN_TCHC") || isAdmin(user);
 
