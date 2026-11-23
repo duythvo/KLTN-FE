@@ -2,10 +2,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MILESTONES, guidanceErrors, localDay, milestoneErrors, todayStart, type Milestones } from "./periodMilestones";
 
-export function MilestoneFields({ value, onChange, academicYear, original, extendOnly = false, sequential = true, idPrefix }: {
+export function MilestoneFields({ value, onChange, original, extendOnly = false, sequential = true, idPrefix }: {
   value: Milestones;
   onChange: (next: Milestones) => void;
-  academicYear: string;
   /** Giá trị đã lưu (sửa đợt): mốc không đổi thì không bắt "từ hôm nay". */
   original?: Milestones;
   /** Đợt đã phát hành: chỉ được lùi mốc. */
@@ -14,10 +13,10 @@ export function MilestoneFields({ value, onChange, academicYear, original, exten
   sequential?: boolean;
   idPrefix: string;
 }) {
-  const errors = milestoneErrors(value, academicYear, original, extendOnly);
+  const errors = milestoneErrors(value, original, extendOnly);
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      {MILESTONES.map(({ key, label, hint }, i) => {
+      {MILESTONES.map(({ key, label, hint, dateOnly }, i) => {
         const prev = i > 0 ? MILESTONES[i - 1].key : null;
         const locked = sequential && !!prev && (!value[prev] || !!errors[prev]);
         const floor = extendOnly ? original?.[key] : todayStart();
@@ -28,9 +27,10 @@ export function MilestoneFields({ value, onChange, academicYear, original, exten
             <Label htmlFor={id} className="text-xs font-semibold text-slate-700">
               {i + 1}. {label} <span className="text-red-600">*</span>
             </Label>
-            <Input id={id} type="datetime-local" value={value[key]} min={min || undefined} disabled={locked}
+            <Input id={id} type={dateOnly ? "date" : "datetime-local"} value={dateOnly ? value[key].slice(0, 10) : value[key]}
+              min={(dateOnly ? min?.slice(0, 10) : min) || undefined} disabled={locked}
               aria-invalid={!!errors[key]} aria-describedby={errors[key] ? `${id}-err` : undefined}
-              onChange={(e) => onChange({ ...value, [key]: e.target.value })}
+              onChange={(e) => onChange({ ...value, [key]: dateOnly && e.target.value ? `${e.target.value}T00:00` : e.target.value })}
               className={`text-xs ${errors[key] ? "border-red-500 focus-visible:ring-red-500" : ""}`} />
             {errors[key] ? (
               <p id={`${id}-err`} role="alert" className="text-xs text-red-600">{errors[key]}</p>

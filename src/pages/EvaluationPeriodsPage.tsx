@@ -43,7 +43,7 @@ import { toast } from "sonner";
 import { cn, getErrorMessage } from "@/lib/utils";
 import { EVALUATION_ADMIN_MESSAGES as MSG } from "@/constants/messages-evaluation-admin";
 import { GuidanceFields, MilestoneFields } from "@/features/evaluation/periodForm";
-import { EMPTY_MILESTONES, guidanceErrors, milestonesValid, type Milestones } from "@/features/evaluation/periodMilestones";
+import { EMPTY_MILESTONES, guidanceErrors, milestonesValid, normalizeAcademicYear, type Milestones } from "@/features/evaluation/periodMilestones";
 
 // 5 Giai đoạn chuẩn theo quy chế IUH
 
@@ -304,7 +304,7 @@ export default function EvaluationPeriodsPage() {
       await evaluationApi.updatePeriod(selectedPeriodForStage.id, {
         // năm học, tên, công văn chỉ sửa khi còn Nháp (đã phát hành: chỉ gia hạn mốc)
         ...(editIsDraft ? {
-          academicYear: editDeadlinesData.academicYear.trim() || undefined,
+          academicYear: normalizeAcademicYear(editDeadlinesData.academicYear) ?? (editDeadlinesData.academicYear.trim() || undefined),
           name: editDeadlinesData.name.trim() || undefined,
           guidanceDocNumber: editDeadlinesData.guidanceDocNumber.trim() || undefined,
           guidanceDocDate: editDeadlinesData.guidanceDocDate ? new Date(editDeadlinesData.guidanceDocDate).toISOString() : undefined,
@@ -326,16 +326,13 @@ export default function EvaluationPeriodsPage() {
     }
   };
 
-  const yearValid = (y: string) => {
-    const m = /^(\d{4})-(\d{4})$/.exec(y.trim());
-    return !!m && Number(m[2]) === Number(m[1]) + 1;
-  };
+  const yearValid = (y: string) => normalizeAcademicYear(y) !== null;
   const createStep1Valid = yearValid(formData.academicYear) && !!formData.name.trim()
     && Object.keys(guidanceErrors(formData.guidanceDocNumber, formData.guidanceDocDate)).length === 0;
-  // Nạp điểm < Bắt đầu < Hạn cá nhân < Hạn duyệt < Hạn đơn vị ≤ Kết thúc, từ hôm nay, khớp năm học (backend kiểm tra lại)
-  const createStep2Valid = milestonesValid(pickMilestones(formData), formData.academicYear);
+  // Nạp điểm < Bắt đầu < Hạn cá nhân < Hạn duyệt < Hạn đơn vị ≤ Kết thúc, từ hôm nay (backend kiểm tra lại)
+  const createStep2Valid = milestonesValid(pickMilestones(formData));
   const editIsDraft = selectedPeriodForStage?.status === "DRAFT";
-  const editValid = milestonesValid(pickMilestones(editDeadlinesData), editDeadlinesData.academicYear, editOriginal, !editIsDraft)
+  const editValid = milestonesValid(pickMilestones(editDeadlinesData), editOriginal, !editIsDraft)
     && (!editIsDraft || (yearValid(editDeadlinesData.academicYear) && !!editDeadlinesData.name.trim()
       && Object.keys(guidanceErrors(editDeadlinesData.guidanceDocNumber, editDeadlinesData.guidanceDocDate)).length === 0));
   const openCreateDialog = () => { setCreateStep(1); setDialogOpen(true); };
@@ -360,7 +357,7 @@ export default function EvaluationPeriodsPage() {
     setSubmitting(true);
     try {
       await evaluationApi.createPeriod({
-        academicYear: formData.academicYear,
+        academicYear: normalizeAcademicYear(formData.academicYear) ?? formData.academicYear,
         name: formData.name,
         guidanceDocNumber: formData.guidanceDocNumber.trim(),
         guidanceDocDate: new Date(formData.guidanceDocDate).toISOString(),
@@ -647,7 +644,8 @@ export default function EvaluationPeriodsPage() {
                       id="academicYear"
                       value={formData.academicYear}
                       onChange={(e) => handleAcademicYearChange(e.target.value)}
-                      placeholder="2026-2027"
+                      onBlur={(e) => { const y = normalizeAcademicYear(e.target.value); if (y) handleAcademicYearChange(y); }}
+                      placeholder="VD: 2026-2027"
                       className="text-xs mt-1"
                       required
                     />
@@ -668,7 +666,7 @@ export default function EvaluationPeriodsPage() {
                   </div>
                 </div>
                 {formData.academicYear.trim() && !yearValid(formData.academicYear) && (
-                  <p role="alert" className="text-xs text-red-600">Năm học phải có dạng YYYY-YYYY liên tiếp, ví dụ 2026-2027.</p>
+                  <p role="alert" className="text-xs text-red-600">Năm học gồm hai năm liền nhau, ví dụ 2026-2027.</p>
                 )}
                 <GuidanceFields idPrefix="create-guidance" number={formData.guidanceDocNumber} date={formData.guidanceDocDate}
                   showErrors={!!(formData.guidanceDocNumber || formData.guidanceDocDate)}
@@ -678,7 +676,7 @@ export default function EvaluationPeriodsPage() {
 
               {createStep === 2 && <div className="space-y-3">
                 <p className="text-xs text-slate-500">Nhập lần lượt từng mốc (từ hôm nay trở đi); mốc sau mở khi mốc trước đúng.</p>
-                <MilestoneFields idPrefix="create" academicYear={formData.academicYear} value={pickMilestones(formData)}
+                <MilestoneFields idPrefix="create" value={pickMilestones(formData)}
                   onChange={(m) => setFormData({ ...formData, ...m })} />
               </div>}
 
@@ -865,7 +863,8 @@ export default function EvaluationPeriodsPage() {
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <div className="space-y-1.5">
                       <Label htmlFor="editYear" className="text-xs font-semibold text-slate-700">Năm học</Label>
-                      <Input id="editYear" value={editDeadlinesData.academicYear} disabled={!editIsDraft} placeholder="2026-2027"
+                      <Input id="editYear" value={editDeadlinesData.academicYear} disabled={!editIsDraft} placeholder="VD: 2026-2027"
+                        onBlur={(e) => { const y = normalizeAcademicYear(e.target.value); if (y) setEditDeadlinesData((d) => ({ ...d, academicYear: y, name: periodName(y) })); }}
                         onChange={(e) => setEditDeadlinesData({ ...editDeadlinesData, academicYear: e.target.value, name: periodName(e.target.value) })}
                         className="text-xs" />
                     </div>
@@ -877,12 +876,12 @@ export default function EvaluationPeriodsPage() {
                     </div>
                   </div>
                   {editIsDraft && editDeadlinesData.academicYear.trim() && !yearValid(editDeadlinesData.academicYear) && (
-                    <p role="alert" className="text-xs text-red-600">Năm học phải có dạng YYYY-YYYY liên tiếp, ví dụ 2026-2027.</p>
+                    <p role="alert" className="text-xs text-red-600">Năm học gồm hai năm liền nhau, ví dụ 2026-2027.</p>
                   )}
                   <GuidanceFields idPrefix="edit-guidance" number={editDeadlinesData.guidanceDocNumber} date={editDeadlinesData.guidanceDocDate}
                     disabled={!editIsDraft} showErrors={editIsDraft}
                     onChange={(g) => setEditDeadlinesData({ ...editDeadlinesData, guidanceDocNumber: g.number, guidanceDocDate: g.date })} />
-                  <MilestoneFields idPrefix="edit" academicYear={editDeadlinesData.academicYear} value={pickMilestones(editDeadlinesData)}
+                  <MilestoneFields idPrefix="edit" value={pickMilestones(editDeadlinesData)}
                     original={editOriginal} extendOnly={!editIsDraft} sequential={false}
                     onChange={(m) => setEditDeadlinesData({ ...editDeadlinesData, ...m })} />
 
