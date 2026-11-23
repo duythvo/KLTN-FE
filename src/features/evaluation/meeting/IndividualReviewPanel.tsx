@@ -540,6 +540,14 @@ function RoundCard({ kind, session, query, readOnly, periodId, departmentId, att
               <QrCode className="h-4 w-4" />Chiếu mã QR
             </Button>
           )}
+          {/* người điều hành cũng bỏ phiếu: mở phòng (kèm mã của vòng) ở tab mới, màn hình chiếu QR giữ nguyên */}
+          {session!.mode !== "PAPER" && session!.joinCode && (
+            <Button variant="outline" className="bg-white" asChild>
+              <a href={`/evaluation/unit-voting?code=${encodeURIComponent(session!.joinCode)}`} target="_blank" rel="noopener noreferrer">
+                Bỏ phiếu của tôi
+              </a>
+            </Button>
+          )}
           <Button variant="outline" className="border-red-200 bg-white text-red-700 hover:bg-red-50" disabled={close.isPending}
             onClick={async () => {
               if (await confirm({ title: "Đóng hòm phiếu?", description: cast < att
