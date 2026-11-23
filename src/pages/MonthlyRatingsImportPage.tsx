@@ -37,6 +37,12 @@ const BATCH_STATUS: Record<MonthlyRatingBatchStatus, { label: string; variant: "
   WITHDRAWN: { label: "Đã thay thế", variant: "outline" },
 };
 const fmtTime = (iso?: string | null) => (iso ? new Date(iso).toLocaleString("vi-VN") : "—");
+const ACADEMIC_MONTHS = [8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7];
+/** Ô sửa của TC-HC: để trống = tháng không được đánh giá (ban hành ghi Không xếp loại). */
+const CELL_GRADES: { value: string; label: string }[] = [
+  { value: "", label: "—" }, { value: "A", label: "A" }, { value: "B", label: "B" }, { value: "C", label: "C" }, { value: "D", label: "D" },
+  { value: "NGHI_THAI_SAN", label: "TS" }, { value: "NGHI_OM", label: "Ốm" },
+];
 
 /**
  * Nạp điểm xếp loại tháng (PHASE-09 Giai đoạn 2 + 5).
@@ -203,6 +209,31 @@ export default function MonthlyRatingsImportPage() {
       refreshAll();
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, "Không gửi được lô."));
+    } finally {
+      setActing(false);
+    }
+  };
+
+  // TC-HC sửa tuỳ ý trước khi ban hành (lô chờ duyệt, hoặc lô nháp quá hạn); đã ban hành thì khoá
+  const cellEditable = isSchool && (viewing?.status === "SUBMITTED" || (viewing?.status === "DRAFT" && ratingDeadlinePassed));
+  const people = (() => {
+    const map = new Map<string, { userId: string; personalId: string; fullName: string }>();
+    for (const r of viewing?.items ?? []) map.set(r.userId, { userId: r.userId, personalId: r.personalId, fullName: r.fullName });
+    for (const m of viewing?.missing ?? []) map.set(m.userId, { userId: m.userId, personalId: m.personalId, fullName: m.fullName });
+    return [...map.values()].sort((a, b) => a.fullName.localeCompare(b.fullName, "vi"));
+  })();
+  const editCell = async (userId: string, month: number, rating: string) => {
+    if (!viewing) return;
+    const old = viewing.items?.find((r) => r.userId === userId && r.month === month);
+    setActing(true);
+    try {
+      setViewing(await evaluationApi.editMonthlyRatingBatchCell(viewing.id, {
+        userId, month, rating,
+        // giữ kỷ luật của tháng khi chỉ đổi xếp loại; để trống tháng thì bỏ kỷ luật
+        disciplineLevel: rating ? old?.disciplineLevel : null, disciplineDecision: rating ? old?.disciplineDecision : null,
+      }));
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Không sửa được ô điểm."));
     } finally {
       setActing(false);
     }
@@ -627,6 +658,42 @@ export default function MonthlyRatingsImportPage() {
               </Table>
             </section>
           )}
+          {cellEditable ? (
+            <section aria-label="Sửa điểm trong lô" className="space-y-2">
+              <p className="text-xs text-slate-600">
+                Phòng TC-HC sửa được từng ô trước khi ban hành ("—" = tháng không được đánh giá, ban hành ghi Không xếp loại).
+                <strong> Đã ban hành thì không sửa được nữa.</strong>
+              </p>
+              <Table containerClassName="max-h-96">
+                <TableHeader className="sticky top-0">
+                  <TableRow>
+                    <TableHead>Cán bộ</TableHead>
+                    {ACADEMIC_MONTHS.map((m) => <TableHead key={m} className="px-1 text-center">T{m}</TableHead>)}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {people.map((p) => (
+                    <TableRow key={p.userId}>
+                      <TableCell className="whitespace-nowrap text-xs"><span className="font-mono text-[#21409A]">{p.personalId}</span> — {p.fullName}</TableCell>
+                      {ACADEMIC_MONTHS.map((m) => {
+                        const cell = viewing?.items?.find((r) => r.userId === p.userId && r.month === m);
+                        return (
+                          <TableCell key={m} className="px-1 text-center">
+                            <select aria-label={`${p.fullName} tháng ${m}`} disabled={acting} value={cell?.rating ?? ""}
+                              title={cell?.disciplineLevel ? `Kỷ luật: ${DISCIPLINE_LABEL[cell.disciplineLevel]}` : undefined}
+                              onChange={(e) => void editCell(p.userId, m, e.target.value)}
+                              className={`h-7 rounded border px-0.5 text-xs ${cell?.disciplineLevel ? "border-red-400 bg-red-50" : "border-slate-300 bg-white"}`}>
+                              {CELL_GRADES.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+                            </select>
+                          </TableCell>
+                        );
+                      })}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </section>
+          ) : (
           <Table containerClassName="max-h-96">
             <TableHeader className="sticky top-0">
               <TableRow>
@@ -655,6 +722,7 @@ export default function MonthlyRatingsImportPage() {
               ))}
             </TableBody>
           </Table>
+          )}
           {!isSchool && viewing?.status === "DRAFT" && (
             <DialogFooter className="items-center gap-2">
               {ownsBatch(viewing) ? (

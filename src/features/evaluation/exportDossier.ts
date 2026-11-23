@@ -29,7 +29,7 @@ function signDate(submittedAt?: string) {
   return { signDay: String(d.getDate()).padStart(2, "0"), signMonth: String(d.getMonth() + 1).padStart(2, "0"), signYear: String(d.getFullYear()) };
 }
 
-const isWorkerForm = (formType?: string) => formType === "MAU_02_NGUOI_LAO_DONG" || formType === "MAU_06_NGUOI_LAO_DONG";
+const isWorkerForm = (formType?: string | null) => formType === "MAU_02_NGUOI_LAO_DONG" || formType === "MAU_06_NGUOI_LAO_DONG";
 
 /** Mục III (đơn vị / lãnh đạo ghi): ý kiến tập thể, nhận xét của lãnh đạo, ngày + chữ ký + tên người nhận xét. */
 export type Mau0102Part3 = Partial<Record<"collectiveOpinion" | "leaderComment" | "leaderSignature" | "leaderName"
@@ -146,9 +146,9 @@ export function buildMau06Data(d: DossierForExport) {
     fullName: d.fullName || "",
     departmentName: d.departmentName || "",
     position: r.position || "",
-    birthDate: r.birthDate || "",
+    birthDate: /^\d{4}-\d{2}-\d{2}$/.test(r.birthDate || "") ? r.birthDate!.split("-").reverse().join("/") : r.birthDate || "",
     gender: r.gender || "",
-    ethnicity: r.ethnicity || "",
+    ethnicity: [r.ethnicity, r.religion].filter((x) => x?.trim()).join(", "),
     homeTown: r.homeTown || "",
     residence: r.residence || "",
     educationLevel: r.educationLevel || "",

@@ -212,7 +212,8 @@ export interface PersonalEligibilitySummaryDto {
 
 export interface PersonalEvaluationRequestDto {
   periodId: string;
-  formType: EvaluationFormType;
+  /** Bỏ trống khi người kê khai chưa chọn mẫu (bắt buộc khi nộp). */
+  formType?: EvaluationFormType;
   selfRating: AnnualEvaluationRating;
   registeredTitles?: string[];
   strengths?: string;
@@ -268,7 +269,8 @@ export interface PersonalEvaluationResponseDto {
   personalId: string;
   fullName: string;
   departmentName?: string;
-  formType: EvaluationFormType;
+  /** null: người kê khai chưa chọn Mẫu 01 / Mẫu 02. */
+  formType?: EvaluationFormType | null;
   status: PersonalEvaluationStatus;
   selfRating: AnnualEvaluationRating;
   registeredTitles: string[];

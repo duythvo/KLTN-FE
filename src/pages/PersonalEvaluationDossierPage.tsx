@@ -30,7 +30,9 @@ import { useEvaluationDevTools } from "@/features/evaluation/useEvaluationDevToo
 import { PageHeader } from "@/components/common/PageHeader";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { DOSSIER_MESSAGES } from "@/constants/messages-dossier";
-import { getErrorMessage, scrollPageToTop } from "@/lib/utils";
+import { cn, getErrorMessage, scrollPageToTop } from "@/lib/utils";
+import { useQuery } from "@tanstack/react-query";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { evaluationApi } from "@/features/evaluation/api";
 import type {
   PeriodResponseDto,
@@ -66,9 +68,12 @@ export interface HistoryRecord {
 
 
 export interface CstdcsReportState {
+  /** "YYYY-MM-DD" (ô chọn ngày). */
   birthDate?: string;
   gender?: string;
+  /** "Kinh" | "Khác". */
   ethnicity?: string;
+  religion?: string;
   homeTown?: string;
   residence?: string;
   educationLevel?: string;
@@ -91,6 +96,7 @@ const initialCstdcsReport: CstdcsReportState = {
   birthDate: "",
   gender: "",
   ethnicity: "",
+  religion: "",
   homeTown: "",
   residence: "",
   educationLevel: "",
@@ -126,7 +132,19 @@ export default function PersonalEvaluationDossierPage() {
   const [saving, setSaving] = useState(false);
 
   // Form states - Section II
-  const [formType, setFormType] = useState<EvaluationFormType>("MAU_01_VIEN_CHUC");
+  /** "" = chưa chọn: người kê khai tự chọn Mẫu 01 (viên chức) / Mẫu 02 (người lao động). */
+  const [formType, setFormType] = useState<EvaluationFormType | "">("");
+  // Quê quán: 34 tỉnh / thành mới (sau sáp nhập 2025) từ API công khai; lỗi mạng thì cho gõ tay
+  const provinces = useQuery({
+    queryKey: ["vn-provinces-v2"],
+    queryFn: async () => {
+      const res = await fetch("https://provinces.open-api.vn/api/v2/p/");
+      if (!res.ok) throw new Error(String(res.status));
+      return ((await res.json()) as { name: string }[]).map((p) => ({ value: p.name, label: p.name }));
+    },
+    staleTime: Infinity,
+    retry: 1,
+  });
   const [selfRating, setSelfRating] = useState<AnnualEvaluationRating>("HOAN_THANH_TOT_NHIEM_VU");
   const [registeredTitles, setRegisteredTitles] = useState<string[]>([]);
   const [strengths, setStrengths] = useState<string>("");
@@ -196,11 +214,8 @@ export default function PersonalEvaluationDossierPage() {
         setDossier(data);
         setLoadError("");
         const rawForm = data.formType;
-        const normalizedForm: EvaluationFormType =
-          rawForm === "MAU_02_NGUOI_LAO_DONG" || rawForm === "MAU_06_NGUOI_LAO_DONG"
-            ? "MAU_02_NGUOI_LAO_DONG"
-            : "MAU_01_VIEN_CHUC";
-        setFormType(normalizedForm);
+        setFormType(!rawForm ? "" : rawForm === "MAU_02_NGUOI_LAO_DONG" || rawForm === "MAU_06_NGUOI_LAO_DONG"
+          ? "MAU_02_NGUOI_LAO_DONG" : "MAU_01_VIEN_CHUC");
 
         let initialRating = data.selfRating || "HOAN_THANH_TOT_NHIEM_VU";
         if (data.hasActiveDiscipline && initialRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU") {
@@ -297,18 +312,10 @@ export default function PersonalEvaluationDossierPage() {
             }
           }
         }
-        // Mẫu 6: dữ liệu cũ (1 sáng kiến) → danh sách; chưa có thì điền sẵn sáng kiến được công nhận trong năm học
-        // (kể cả đồng tác giả). Số quyết định công nhận module Sáng kiến chưa lưu nên cán bộ tự nhập.
+        // Mẫu 6: sáng kiến LUÔN lấy từ hệ thống Sáng kiến — được công nhận trong năm học, kể cả đồng tác giả (không tự nhập)
         const innovations = data.approvedInnovations ?? [];
-        setCstdcsReport((prev) => {
-          if (prev.initiatives?.length) return prev;
-          if (prev.initiativeName?.trim()) {
-            return { ...prev, initiatives: [{ name: prev.initiativeName, year: data.academicYear ?? "", summary: prev.initiativeSummary ?? "",
-              scope: "", decision: prev.decisionNumber ?? "" }] };
-          }
-          return { ...prev, initiatives: innovations.map((i) => ({ name: i.name, year: i.academicYear, coauthor: !i.mainAuthor,
-            summary: "", scope: "", decision: "" })) };
-        });
+        setCstdcsReport((prev) => ({ ...prev, initiativeName: undefined, decisionNumber: undefined, initiativeSummary: undefined,
+          initiatives: innovations.map((i) => ({ name: i.name, year: i.academicYear, coauthor: !i.mainAuthor, summary: "", scope: "", decision: "" })) }));
       } else {
         // Không giữ hồ sơ của đợt đang xem trước đó
         setDossier(null);
@@ -466,16 +473,34 @@ export default function PersonalEvaluationDossierPage() {
       : "NONE";
 
   const filled = (...v: string[]) => v.every((x) => x.trim() !== "");
+  /** Các trường bắt buộc còn trống (backend kiểm lại khi nộp). */
+  const declarationMissing = () => {
+    const fields: [string, string][] = [
+      [position, "Chức vụ, chức danh"], [politicalIdeology, "Tư tưởng chính trị"], [ethicsLifestyle, "Phẩm chất đạo đức, lối sống"],
+      [workStyle, "Tác phong, lề lối làm việc"], [disciplineSense, "Ý thức tổ chức kỷ luật"], [taskPerformance, "Kết quả thực hiện nhiệm vụ"],
+      [serviceAttitude, "Thái độ phục vụ"],
+      ...(dossier?.isManager && formType === "MAU_01_VIEN_CHUC" ? [[unitOperationResult, "Kết quả hoạt động của đơn vị"],
+        [leadershipCapacity, "Năng lực lãnh đạo, quản lý"], [solidarityCapacity, "Năng lực tập hợp, đoàn kết"]] as [string, string][] : []),
+      [strengths, "Ưu điểm"], [weaknesses, "Khuyết điểm"], [remedies, "Hướng khắc phục"],
+    ];
+    return [...(formType ? [] : ["Biểu mẫu (Mẫu 01 / Mẫu 02)"]), ...fields.filter(([v]) => !v.trim()).map(([, label]) => label)];
+  };
+  const mau06Missing = () => ([
+    [cstdcsReport.birthDate, "Ngày sinh"], [cstdcsReport.gender, "Giới tính"], [cstdcsReport.ethnicity, "Dân tộc"],
+    [cstdcsReport.religion, "Tôn giáo"], [cstdcsReport.homeTown, "Quê quán"], [cstdcsReport.residence, "Nơi thường trú"],
+    [cstdcsReport.position, "Chức vụ (Đảng, chính quyền, đoàn thể)"], [cstdcsReport.duties, "Quyền hạn, nhiệm vụ được giao"],
+    [cstdcsReport.results, "Thành tích đã đạt được của cá nhân"],
+  ] as [string | undefined, string][]).filter(([v]) => !v?.trim()).map(([, label]) => label);
   const dossierTasks: DossierTask[] = [
     {
-      key: "muc-1", label: "Điền kết quả tự đánh giá (mục I)", level: "recommended", href: "#muc-1",
+      key: "muc-1", label: "Điền kết quả tự đánh giá (mục I)", level: "required", href: "#muc-1",
       done: filled(politicalIdeology, ethicsLifestyle, workStyle, disciplineSense, taskPerformance, serviceAttitude)
         && (!dossier?.isManager || formType === "MAU_02_NGUOI_LAO_DONG" || filled(unitOperationResult, leadershipCapacity, solidarityCapacity)),
     },
-    { key: "muc-2", label: "Viết ưu điểm và chọn mức tự xếp loại", level: "required", href: "#muc-2", done: filled(strengths) },
+    { key: "muc-2", label: "Viết ưu điểm, khuyết điểm, hướng khắc phục và chọn mức tự xếp loại", level: "required", href: "#muc-2", done: filled(strengths, weaknesses, remedies) },
     { key: "danh-hieu", label: "Chọn danh hiệu muốn đăng ký", level: "optional", href: "#danh-hieu", done: selectedTitleOption !== "NONE" },
     ...(selectedTitleOption === "TITLE_CSTDCS"
-      ? [{ key: "mau-06", label: "Viết báo cáo thành tích (Mẫu 06)", level: "recommended" as const, href: "#mau-06", done: filled(cstdcsReport.duties, cstdcsReport.results) }]
+      ? [{ key: "mau-06", label: "Điền báo cáo thành tích (Mẫu 06)", level: "required" as const, href: "#mau-06", done: mau06Missing().length === 0 }]
       : []),
     { key: "ky", label: "Ký xác nhận", level: "required", href: "#ky-nop", done: !!signatureUrl },
     { key: "nop", label: "Nộp hồ sơ", level: "required", href: "#nop", done: !!dossier && dossier.status !== "DRAFT" && dossier.status !== "RETURNED" },
@@ -555,7 +580,7 @@ export default function PersonalEvaluationDossierPage() {
     try {
       const req: PersonalEvaluationRequestDto = {
         periodId: selectedPeriodId,
-        formType,
+        formType: formType || undefined,
         selfRating,
         registeredTitles: finalTitles,
         strengths,
@@ -578,8 +603,9 @@ export default function PersonalEvaluationDossierPage() {
 
   const handleSubmit = async () => {
     if (!selectedPeriodId) return;
-    if (!strengths.trim()) {
-      toast.error(DOSSIER_MESSAGES.strengthsRequired);
+    const missing = [...declarationMissing(), ...(selectedTitleOption === "TITLE_CSTDCS" ? mau06Missing().map((m) => `Mẫu 06: ${m}`) : [])];
+    if (missing.length > 0) {
+      toast.error(`Chưa điền đủ mẫu kê khai. Còn thiếu: ${missing.join(", ")}`);
       return;
     }
 
@@ -608,7 +634,7 @@ export default function PersonalEvaluationDossierPage() {
     try {
       const req: PersonalEvaluationRequestDto = {
         periodId: selectedPeriodId,
-        formType,
+        formType: formType || undefined,
         selfRating,
         registeredTitles: finalTitles,
         strengths,
@@ -811,7 +837,7 @@ export default function PersonalEvaluationDossierPage() {
 
   // the Word forms use the unsaved state of the page, in the same shape as a saved dossier
   const exportSource = () => ({
-    ...dossier, academicYear: selectedPeriod?.academicYear, formType, selfRating: selfRating || undefined, strengths, weaknesses, remedies,
+    ...dossier, academicYear: selectedPeriod?.academicYear, formType: formType || undefined, selfRating: selfRating || undefined, strengths, weaknesses, remedies,
     criteriaScoresJson: getCriteriaScoresJson(), cstdcsReportJson: JSON.stringify(cstdcsReport),
     signatureUrl: signatureUrl || dossier?.signatureUrl,
   } as DossierForExport);
@@ -1077,16 +1103,11 @@ export default function PersonalEvaluationDossierPage() {
               <div>
                 <span className="mb-1 block text-sm text-slate-500">Biểu mẫu áp dụng</span>
                 {!isReadOnly ? (
-                  <Select
-                    value={
-                      formType === "MAU_02_NGUOI_LAO_DONG" || formType === "MAU_06_NGUOI_LAO_DONG"
-                        ? "MAU_02_NGUOI_LAO_DONG"
-                        : "MAU_01_VIEN_CHUC"
-                    }
-                    onValueChange={(val) => setFormType(val as EvaluationFormType)}
-                  >
-                    <SelectTrigger className="h-8 text-sm font-semibold">
-                      <SelectValue placeholder="Chọn biểu mẫu" />
+                  <>
+                  <Select value={formType} onValueChange={(val) => setFormType(val as EvaluationFormType)}>
+                    <SelectTrigger aria-invalid={!formType}
+                      className={cn("h-8 text-sm font-semibold", !formType && "border-2 border-amber-500 bg-amber-50 ring-2 ring-amber-200")}>
+                      <SelectValue placeholder="Chọn biểu mẫu (bắt buộc)" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="MAU_01_VIEN_CHUC">
@@ -1097,9 +1118,15 @@ export default function PersonalEvaluationDossierPage() {
                       </SelectItem>
                     </SelectContent>
                   </Select>
+                  {!formType && (
+                    <p role="alert" className="mt-1 text-xs font-medium text-amber-800">
+                      Chọn mẫu đúng đối tượng: Viên chức → Mẫu 01; Người lao động (hợp đồng lao động) → Mẫu 02.
+                    </p>
+                  )}
+                  </>
                 ) : (
                   <strong className="font-semibold text-slate-900">
-                    {formType === "MAU_02_NGUOI_LAO_DONG" || formType === "MAU_06_NGUOI_LAO_DONG"
+                    {!formType ? "Chưa chọn" : formType === "MAU_02_NGUOI_LAO_DONG" || formType === "MAU_06_NGUOI_LAO_DONG"
                       ? "Mẫu 02 (Dành cho Người lao động)"
                       : "Mẫu 01 (Dành cho Viên chức)"}
                   </strong>
@@ -1574,37 +1601,52 @@ export default function PersonalEvaluationDossierPage() {
                           </div>
                           <div className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
                             <div>
-                              <Label className="text-sm font-medium text-slate-600">Ngày sinh</Label>
+                              <Label htmlFor="m6-birth" className="text-sm font-medium text-slate-600">Ngày sinh <span className="text-red-600">*</span></Label>
                               <Input
-                                value={cstdcsReport.birthDate || ""}
+                                id="m6-birth"
+                                type="date"
+                                value={/^\d{4}-\d{2}-\d{2}$/.test(cstdcsReport.birthDate || "") ? cstdcsReport.birthDate : ""}
+                                max={new Date().toISOString().slice(0, 10)}
                                 onChange={(e) => setCstdcsReport({ ...cstdcsReport, birthDate: e.target.value })}
-                                placeholder="dd/mm/yyyy"
                                 disabled={isReadOnly}
                                 className="mt-1 h-8 bg-white text-sm"
                               />
                             </div>
                             <div>
-                              <Label className="text-sm font-medium text-slate-600">Giới tính</Label>
+                              <Label className="text-sm font-medium text-slate-600">Giới tính <span className="text-red-600">*</span></Label>
+                              <Select value={cstdcsReport.gender || ""} disabled={isReadOnly}
+                                onValueChange={(v) => setCstdcsReport({ ...cstdcsReport, gender: v })}>
+                                <SelectTrigger aria-label="Giới tính" className="mt-1 h-8 bg-white text-sm"><SelectValue placeholder="Chọn" /></SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="Nam">Nam</SelectItem>
+                                  <SelectItem value="Nữ">Nữ</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <div>
+                              <Label className="text-sm font-medium text-slate-600">Dân tộc <span className="text-red-600">*</span></Label>
+                              <Select value={cstdcsReport.ethnicity || ""} disabled={isReadOnly}
+                                onValueChange={(v) => setCstdcsReport({ ...cstdcsReport, ethnicity: v })}>
+                                <SelectTrigger aria-label="Dân tộc" className="mt-1 h-8 bg-white text-sm"><SelectValue placeholder="Chọn" /></SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="Kinh">Kinh</SelectItem>
+                                  <SelectItem value="Khác">Khác</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <div>
+                              <Label htmlFor="m6-religion" className="text-sm font-medium text-slate-600">Tôn giáo <span className="text-red-600">*</span></Label>
                               <Input
-                                value={cstdcsReport.gender || ""}
-                                onChange={(e) => setCstdcsReport({ ...cstdcsReport, gender: e.target.value })}
-                                placeholder="Nam / Nữ"
+                                id="m6-religion"
+                                value={cstdcsReport.religion || ""}
+                                onChange={(e) => setCstdcsReport({ ...cstdcsReport, religion: e.target.value })}
+                                placeholder="Không / Phật giáo / Công giáo..."
                                 disabled={isReadOnly}
                                 className="mt-1 h-8 bg-white text-sm"
                               />
                             </div>
                             <div>
-                              <Label className="text-sm font-medium text-slate-600">Dân tộc, tôn giáo</Label>
-                              <Input
-                                value={cstdcsReport.ethnicity || ""}
-                                onChange={(e) => setCstdcsReport({ ...cstdcsReport, ethnicity: e.target.value })}
-                                placeholder="Kinh, Không"
-                                disabled={isReadOnly}
-                                className="mt-1 h-8 bg-white text-sm"
-                              />
-                            </div>
-                            <div>
-                              <Label className="text-sm font-medium text-slate-600">Chức vụ (Đảng, chính quyền, đoàn thể)</Label>
+                              <Label className="text-sm font-medium text-slate-600">Chức vụ (Đảng, chính quyền, đoàn thể) <span className="text-red-600">*</span></Label>
                               <Input
                                 value={cstdcsReport.position || ""}
                                 onChange={(e) => setCstdcsReport({ ...cstdcsReport, position: e.target.value })}
@@ -1614,17 +1656,33 @@ export default function PersonalEvaluationDossierPage() {
                               />
                             </div>
                             <div>
-                              <Label className="text-sm font-medium text-slate-600">Quê quán</Label>
-                              <Input
-                                value={cstdcsReport.homeTown || ""}
-                                onChange={(e) => setCstdcsReport({ ...cstdcsReport, homeTown: e.target.value })}
-                                placeholder="Xã/Huyện/Tỉnh..."
-                                disabled={isReadOnly}
-                                className="mt-1 h-8 bg-white text-sm"
-                              />
+                              <Label className="text-sm font-medium text-slate-600">Quê quán (tỉnh / thành) <span className="text-red-600">*</span></Label>
+                              {provinces.isError ? (
+                                <Input
+                                  value={cstdcsReport.homeTown || ""}
+                                  onChange={(e) => setCstdcsReport({ ...cstdcsReport, homeTown: e.target.value })}
+                                  placeholder="Không tải được danh sách tỉnh — gõ tay"
+                                  disabled={isReadOnly}
+                                  className="mt-1 h-8 bg-white text-sm"
+                                />
+                              ) : (
+                                <SearchableSelect
+                                  className="mt-1"
+                                  value={cstdcsReport.homeTown || ""}
+                                  onChange={(v) => setCstdcsReport({ ...cstdcsReport, homeTown: v })}
+                                  options={[...(provinces.data ?? []),
+                                    // giá trị cũ không còn trong 34 tỉnh mới vẫn hiện để người dùng chọn lại
+                                    ...(cstdcsReport.homeTown && !(provinces.data ?? []).some((p) => p.value === cstdcsReport.homeTown)
+                                      ? [{ value: cstdcsReport.homeTown, label: cstdcsReport.homeTown }] : [])]}
+                                  isLoading={provinces.isLoading}
+                                  placeholder="Chọn tỉnh / thành"
+                                  searchPlaceholder="Gõ để tìm (vd: k → Khánh Hòa, Đắk Lắk...)"
+                                  disabled={isReadOnly}
+                                />
+                              )}
                             </div>
                             <div>
-                              <Label className="text-sm font-medium text-slate-600">Nơi thường trú</Label>
+                              <Label className="text-sm font-medium text-slate-600">Nơi thường trú <span className="text-red-600">*</span></Label>
                               <Input
                                 value={cstdcsReport.residence || ""}
                                 onChange={(e) => setCstdcsReport({ ...cstdcsReport, residence: e.target.value })}
@@ -1634,7 +1692,7 @@ export default function PersonalEvaluationDossierPage() {
                               />
                             </div>
                             <div>
-                              <Label className="text-sm font-medium text-slate-600">Trình độ lý luận chính trị, chuyên môn, nghiệp vụ</Label>
+                              <Label className="text-sm font-medium text-slate-600">Trình độ lý luận chính trị, chuyên môn, nghiệp vụ (nếu có)</Label>
                               <Input
                                 value={cstdcsReport.educationLevel || ""}
                                 onChange={(e) => setCstdcsReport({ ...cstdcsReport, educationLevel: e.target.value })}
@@ -1644,7 +1702,7 @@ export default function PersonalEvaluationDossierPage() {
                               />
                             </div>
                             <div>
-                              <Label className="text-sm font-medium text-slate-600">Học hàm, học vị, danh hiệu, giải thưởng</Label>
+                              <Label className="text-sm font-medium text-slate-600">Học hàm, học vị, danh hiệu, giải thưởng (nếu có)</Label>
                               <Input
                                 value={cstdcsReport.degree || ""}
                                 onChange={(e) => setCstdcsReport({ ...cstdcsReport, degree: e.target.value })}
@@ -1659,7 +1717,7 @@ export default function PersonalEvaluationDossierPage() {
                         {/* I. Quyền hạn, nhiệm vụ được giao */}
                         <div className="space-y-1">
                           <Label className="text-sm font-semibold text-slate-900">
-                            II.1. Quyền hạn, nhiệm vụ được giao hoặc đảm nhận
+                            II.1. Quyền hạn, nhiệm vụ được giao hoặc đảm nhận <span className="text-red-600">*</span>
                           </Label>
                           <Textarea
                             rows={2}
@@ -1674,7 +1732,7 @@ export default function PersonalEvaluationDossierPage() {
                         {/* II. Kết quả đạt được */}
                         <div className="space-y-1">
                           <Label className="text-sm font-semibold text-slate-900">
-                            II.2. Thành tích đã đạt được của cá nhân trong năm học
+                            II.2. Thành tích đã đạt được của cá nhân trong năm học <span className="text-red-600">*</span>
                           </Label>
                           <p className="text-sm italic text-slate-500">
                             Nêu kết quả thực hiện nhiệm vụ được giao: năng suất, chất lượng, hiệu quả; giải pháp đổi mới công tác; học tập
@@ -1697,59 +1755,23 @@ export default function PersonalEvaluationDossierPage() {
                             Sáng kiến được Hội đồng sáng kiến công nhận (nếu có) — trình bày trong mục II.2
                           </span>
                           <p className="text-sm text-slate-500">
-                            {isRatingExcellent
-                              ? "Không bắt buộc: đăng ký theo tiêu chí Hoàn thành xuất sắc nhiệm vụ (CV 882 tr.5). Có sáng kiến thì vẫn nên nêu."
-                              : "Bắt buộc ít nhất 1 sáng kiến kèm quyết định công nhận: đăng ký theo tiêu chí có sáng kiến (CV 882 tr.6)."}
-                            {(dossier?.approvedInnovations?.length ?? 0) > 0
-                              ? " Hệ thống đã điền sẵn sáng kiến được công nhận trong năm học (kể cả đồng tác giả)."
-                              : " Hệ thống chưa ghi nhận sáng kiến nào được công nhận trong năm học này."}
+                            Lấy tự động từ hệ thống Sáng kiến: sáng kiến được Hội đồng sáng kiến Trường công nhận trong năm học
+                            (kể cả đồng tác giả) — không nhập tay.
+                            {isRatingExcellent ? " Đăng ký theo tiêu chí Hoàn thành xuất sắc nhiệm vụ: không bắt buộc có sáng kiến." : ""}
                           </p>
-                          {(cstdcsReport.initiatives ?? []).map((it, idx) => {
-                            const update = (patch: Partial<InitiativeRecord>) => setCstdcsReport({
-                              ...cstdcsReport,
-                              initiatives: cstdcsReport.initiatives.map((x, i) => (i === idx ? { ...x, ...patch } : x)),
-                            });
-                            return (
-                              <div key={idx} className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
-                                <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
-                                  <div className="md:col-span-2">
-                                    <Label className="text-sm font-medium text-slate-700">Tên sáng kiến {it.coauthor ? "(đồng tác giả)" : ""}</Label>
-                                    <Input value={it.name} onChange={(e) => update({ name: e.target.value })} disabled={isReadOnly} className="mt-1 h-8 bg-white text-sm" />
-                                  </div>
-                                  <div>
-                                    <Label className="text-sm font-medium text-slate-700">Năm học</Label>
-                                    <Input value={it.year} onChange={(e) => update({ year: e.target.value })} placeholder="2026-2027" disabled={isReadOnly} className="mt-1 h-8 bg-white text-sm" />
-                                  </div>
-                                </div>
-                                <div>
-                                  <Label className="text-sm font-medium text-slate-700">Nội dung, hiệu quả áp dụng</Label>
-                                  <Textarea rows={2} value={it.summary} onChange={(e) => update({ summary: e.target.value })} disabled={isReadOnly} className="mt-1 bg-white text-sm" />
-                                </div>
-                                <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-                                  <div>
-                                    <Label className="text-sm font-medium text-slate-700">Phạm vi ảnh hưởng</Label>
-                                    <Input value={it.scope} onChange={(e) => update({ scope: e.target.value })} placeholder="Trong khoa / toàn trường..." disabled={isReadOnly} className="mt-1 h-8 bg-white text-sm" />
-                                  </div>
-                                  <div>
-                                    <Label className="text-sm font-medium text-slate-700">Quyết định công nhận (số, ngày)</Label>
-                                    <Input value={it.decision} onChange={(e) => update({ decision: e.target.value })} placeholder="Số 123/QĐ-ĐHCN ngày 15/05/2027" disabled={isReadOnly} className="mt-1 h-8 bg-white text-sm" />
-                                  </div>
-                                </div>
-                                {!isReadOnly && (
-                                  <Button type="button" size="sm" variant="ghost" className="h-7 text-sm text-rose-700 hover:bg-rose-50"
-                                    onClick={() => setCstdcsReport({ ...cstdcsReport, initiatives: cstdcsReport.initiatives.filter((_, i) => i !== idx) })}>
-                                    Bỏ sáng kiến này
-                                  </Button>
-                                )}
-                              </div>
-                            );
-                          })}
-                          {!isReadOnly && (
-                            <Button type="button" size="sm" variant="outline" className="h-8 text-sm"
-                              onClick={() => setCstdcsReport({ ...cstdcsReport, initiatives: [...(cstdcsReport.initiatives ?? []),
-                                { name: "", year: dossier?.academicYear ?? "", summary: "", scope: "", decision: "" }] })}>
-                              + Thêm sáng kiến
-                            </Button>
+                          {(cstdcsReport.initiatives ?? []).length === 0 ? (
+                            <p className="rounded-lg border border-dashed border-slate-300 bg-white p-3 text-sm text-slate-500">
+                              Chưa có sáng kiến nào được công nhận trong năm học này.
+                            </p>
+                          ) : (
+                            <ul className="space-y-1.5">
+                              {cstdcsReport.initiatives.map((it, idx) => (
+                                <li key={idx} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
+                                  <span className="font-medium text-slate-900">{it.name}</span>
+                                  <span className="text-slate-500"> · {it.year} · {it.coauthor ? "Đồng tác giả" : "Tác giả"}</span>
+                                </li>
+                              ))}
+                            </ul>
                           )}
                         </div>
 

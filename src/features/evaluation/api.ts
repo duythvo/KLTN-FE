@@ -174,6 +174,14 @@ export const evaluationApi = {
     return res.data.result;
   },
 
+  /** TC-HC sửa một ô (cán bộ, tháng) của lô trước khi ban hành; rating rỗng = để trống tháng. */
+  editMonthlyRatingBatchCell: async (batchId: string, cell: { userId: string; month: number; rating: string;
+    disciplineLevel?: string | null; disciplineDecision?: string | null }): Promise<MonthlyRatingBatchDto> => {
+    const res = await apiClient.put<ApiResponse<MonthlyRatingBatchDto>>(`/api/ees/v1/monthly-ratings/batches/${batchId}/cells`,
+      { ...cell, month: String(cell.month), disciplineLevel: cell.disciplineLevel ?? "", disciplineDecision: cell.disciplineDecision ?? "" });
+    return res.data.result;
+  },
+
   /** Gửi lô nháp cho Phòng TC-HC (sau khi gửi không sửa được, trừ khi bị trả về). */
   submitMonthlyRatingBatch: async (batchId: string): Promise<MonthlyRatingBatchDto> => {
     const res = await apiClient.post<ApiResponse<MonthlyRatingBatchDto>>(`/api/ees/v1/monthly-ratings/batches/${batchId}/submit`);
