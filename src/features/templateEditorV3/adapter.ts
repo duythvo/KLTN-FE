@@ -70,6 +70,7 @@ export interface ParagraphText {
 
 export interface DocxEditorAdapter {
   exportDocx(): Promise<Blob>;
+  insertTabSpaces(): Promise<void>;
   /**
    * Swaps the document inside the running editor (after a backend transform). Much faster than mounting a new
    * editor (workers and layout stay alive). Resolves false when the editor cannot do it; the caller remounts.

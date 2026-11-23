@@ -613,6 +613,13 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
         if (!busy && !activeMutations.current && !event.repeat) void actions.current.changeHistory(key === "y" || event.shiftKey);
         return;
       }
+      if (event.key === "Tab" && inEditor && !typingInInput && !event.isComposing
+        && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (!busy && !activeMutations.current) void adapter.current?.insertTabSpaces();
+        return;
+      }
       if (event.key !== "Delete") {
         if (!["Alt", "Control", "Meta", "Shift"].includes(event.key)) keyboardVariable.current = null;
         return;

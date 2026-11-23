@@ -92,6 +92,11 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     return !result?.state || result.state === "editing-ready";
   }
 
+  /** Tab chèn khoảng trắng tại con trỏ: tab thật sẽ nhảy tới tab stop có dấu chấm dẫn (leader) của mẫu. */
+  async insertTabSpaces() {
+    await this.doc.insert({ value: " ".repeat(8) } as Parameters<DocApi["insert"]>[0]);
+  }
+
   async getSelection() {
     const sel = await this.doc.selection.current({ includeText: true });
     this.captured = sel.selectionTarget ?? null;
