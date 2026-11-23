@@ -311,7 +311,8 @@ export default function MonthlyRatingsImportPage() {
                 Tải file mẫu
               </button>
               <p className="mt-2 text-xs leading-relaxed text-slate-500">
-                File gồm 12 cột tháng (A–D) và 3 cột <strong>Kỷ luật / Tháng kỷ luật / Số QĐ</strong> (để trống nếu không bị kỷ luật).
+                File đã điền sẵn danh sách cán bộ {isSchool ? "toàn trường" : "của đơn vị"} — chỉ cần chọn A/B/C/D ở 12 cột tháng;
+                3 cột <strong>Kỷ luật / Tháng kỷ luật / Số QĐ</strong> để trống nếu không bị kỷ luật.
                 Tháng nghỉ thai sản chấm A. Xem sheet "HuongDan" trong file.
               </p>
             </div>
