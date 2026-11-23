@@ -738,7 +738,8 @@ export default function UnitEvaluationProposalMasterPage() {
     setSaving(true);
     try {
       await Promise.all([
-        evaluationApi.saveUnitEvaluationDraft(buildEvaluationRequestDto()),
+        // đánh giá tập thể chỉ lưu được sau bình xét cá nhân (server chặn); trước đó chỉ lưu hồ sơ (vd. thư ký tạm)
+        meetingDone ? evaluationApi.saveUnitEvaluationDraft(buildEvaluationRequestDto()) : Promise.resolve(),
         evaluationApi.saveEmulationDossierDraft(buildDossierRequestDto()),
       ]);
       toast.success(MSG.saveDraftSuccess);
@@ -836,7 +837,12 @@ export default function UnitEvaluationProposalMasterPage() {
   });
   const fileDept = currentDept?.departmentCode || "DonVi";
 
-  // Thứ tự sau họp: nhận xét của lãnh đạo (đủ mọi người) → đánh giá đơn vị (Mẫu 07 đã lưu) → tờ trình / biên bản
+  // Thứ tự giai đoạn bình xét: chọn thư ký tạm (khi giai đoạn bắt đầu) → bình xét cá nhân →
+  // nhận xét của lãnh đạo + đánh giá tập thể (song song) → tổng hợp & ký nộp (cần cả hai)
+  const reviewDeadline = selectedPeriod?.reviewDeadline;
+  const stageStarted = !reviewDeadline || new Date() >= new Date(reviewDeadline);
+  const stageStartText = reviewDeadline ? new Date(reviewDeadline).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }) : "";
+  const meetingDone = !!leaderComments?.meetingFinished;
   const commentsDone = !!leaderComments?.meetingFinished && leaderComments.rows.every((r) => !!r.leaderComment?.trim());
   const unitDone = !!unitEval?.proposedRating && mau07Valid(parseMau07(unitEval?.criteriaScoresJson));
 
@@ -1024,12 +1030,12 @@ export default function UnitEvaluationProposalMasterPage() {
         )));
 
   // Bước 2: Đánh Giá & Thi Đua Tập Thể Đơn Vị (Mẫu 07)
-  const isStep2Unlocked = isDossierFinal || isStep1Completed || nominations.length > 0;
+  const isStep2Unlocked = isDossierFinal || meetingDone;
   const isStep2Completed =
     isDossierFinal || (isStep2Unlocked && (!!proposedRating || !!unitEval?.proposedRating));
 
   // Bước 3: Tổng Hợp Gói Hồ Sơ CV 882 & Ký Nộp Cấp Trường
-  const isStep3Unlocked = isDossierFinal || isStep2Completed;
+  const isStep3Unlocked = isDossierFinal || (unitDone && commentsDone);
   const isStep3Completed = isDossierFinal;
 
   const stepList = [
@@ -1264,6 +1270,23 @@ export default function UnitEvaluationProposalMasterPage() {
             BƯỚC 1: CUỘC HỌP ĐƠN VỊ & BÌNH XÉT CÁ NHÂN VIÊN CHỨC
         ══════════════════════════════════════════════════════════════════ */}
         <TabsContent value="meeting_individual" className="space-y-6 pt-4">
+          {/* Thư ký tạm: chọn ngay khi vào giai đoạn bình xét, người này điền & ký biên bản (đổi được ở bước 3) */}
+          <div className="flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-2xs">
+            <div className="min-w-[240px] flex-1 space-y-1.5">
+              <Label htmlFor="meeting-secretary-early" className="text-xs font-semibold">Thư ký cuộc họp (tạm)</Label>
+              <select id="meeting-secretary-early" value={meetingSecretaryId} onChange={(e) => setMeetingSecretaryId(e.target.value)}
+                disabled={isReadOnly || !stageStarted || saving}
+                className="h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm disabled:bg-slate-50">
+                <option value="">— Chọn viên chức —</option>
+                {secretaryOptions.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+              </select>
+            </div>
+            <Button type="button" variant="outline" disabled={isReadOnly || !stageStarted || saving || meetingSecretaryId === (dossier?.meetingSecretaryId ?? "")}
+              onClick={() => void handleSaveDraft()}>Lưu thư ký</Button>
+            {!stageStarted && (
+              <p role="status" className="w-full text-xs text-amber-800">Chưa tới giai đoạn bình xét thi đua (bắt đầu từ {stageStartText}).</p>
+            )}
+          </div>
           <IndividualReviewPanel
             periodId={selectedPeriodId}
             departmentId={selectedDeptId}
@@ -1286,12 +1309,12 @@ export default function UnitEvaluationProposalMasterPage() {
           )}
           <LeaderCommentsPanel periodId={selectedPeriodId} departmentId={selectedDeptId} data={leaderComments}
             canEdit={isDeanOrHead && !isReadOnly} onSaved={setLeaderComments} onDownload={(r) => void downloadMau0102(r)} />
-          {!commentsDone && (
+          {!meetingDone && (
             <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-              Đánh giá đơn vị (Mẫu 07) mở sau khi đã có <strong>nhận xét của lãnh đạo cho tất cả mọi người</strong>.
+              Đánh giá tập thể (Mẫu 07) mở sau khi <strong>xong bình xét thi đua cá nhân</strong> (đã đóng vòng xếp loại và vòng bầu CSTĐCS).
             </p>
           )}
-          <fieldset disabled={!commentsDone} className="space-y-6 disabled:opacity-60">
+          <fieldset disabled={!meetingDone} className="space-y-6 disabled:opacity-60">
           {/* Mức đề xuất & kỷ luật */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-2xs">
@@ -1891,12 +1914,13 @@ export default function UnitEvaluationProposalMasterPage() {
             )}
           </SubmitBlock>
 
-          {!unitDone && (
+          {!(unitDone && commentsDone) && (
             <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-              Tờ trình và biên bản mở sau khi <strong>xong đánh giá đơn vị</strong>: chọn mức xếp loại đơn vị và lưu đủ Mẫu 07 (tab Đánh giá tập thể).
+              Tờ trình và biên bản mở sau khi <strong>xong đánh giá tập thể</strong> (mức xếp loại đơn vị + đủ Mẫu 07)
+              và <strong>có nhận xét của lãnh đạo cho tất cả mọi người</strong> (tab Đánh giá tập thể).
             </p>
           )}
-          <fieldset disabled={!unitDone} className="space-y-6 disabled:opacity-60">
+          <fieldset disabled={!(unitDone && commentsDone)} className="space-y-6 disabled:opacity-60">
           {/* ② Tờ trình */}
           <SubmitBlock id="don-vi-to-trinh" n={2} title="Tờ trình"
             status={proposalNumber.trim() ? "ok" : "warn"}
