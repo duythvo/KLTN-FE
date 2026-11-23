@@ -20,9 +20,10 @@ import { useAuth } from "@/context/AuthContext";
 import { StatKpiCard } from "@/features/dashboard/components/StatKpiCard";
 import { evaluationApi, type EvaluationStatistics, type PartyStatRow } from "@/features/evaluation/api";
 import { MonthlyRatingGrid } from "@/features/evaluation/components/MonthlyRatingGrid";
+import { PendingMinutesBanner } from "@/features/evaluation/components/PendingMinutesBanner";
 import { DOSSIER_STATUS_LABEL, dossierSteps, type MyJourney } from "@/features/evaluation/dossierSteps";
 import { RATING_LABELS } from "@/features/evaluation/exportDossier";
-import { hasRole, isEmulationCouncilMember, isPartyCellMember, isUnitOperator, ROLES } from "@/lib/roleUtils";
+import { declaresEvaluation, isEmulationCouncilMember, isPartyCellMember, isUnitOperator } from "@/lib/roleUtils";
 import type { PeriodResponseDto, PersonalEvaluationResponseDto } from "@/services/evaluation.types";
 
 
@@ -758,8 +759,7 @@ export default function EvaluationDashboardPage() {
   const school = isEmulationCouncilMember(user);
   const unit = !school && isUnitOperator(user);
   const party = isPartyCellMember(user);
-  // TC-HC / Hội đồng trường không kê khai, trừ khi kiêm Giảng viên (quyết định 2026-11-23, cùng luật User.isEvaluatedStaff ở BE)
-  const declares = !(hasRole(user, "ADMIN_TCHC", ROLES.TV_HOI_DONG_TRUONG, ROLES.CHU_TICH_HD_TRUONG, "HOI_DONG_THI_DUA_TRUONG") && !hasRole(user, ROLES.GIANG_VIEN));
+  const declares = declaresEvaluation(user);
   // chỉ đợt đang diễn ra (quyết định 2026-11-23)
   const [period, setPeriod] = useState<PeriodResponseDto | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -780,6 +780,8 @@ export default function EvaluationDashboardPage() {
       {!loaded ? <Skeleton /> : !period ? (
         <div className="rounded-xl border border-dashed border-slate-200 bg-white py-16 text-center text-sm text-slate-500">Hiện không có đợt đánh giá nào đang diễn ra.</div>
       ) : (
+        <>
+        <PendingMinutesBanner periodId={period.id} />
         <Tabs value={tab} onValueChange={setTab}>
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <TabsList>
@@ -796,6 +798,7 @@ export default function EvaluationDashboardPage() {
           {party && <TabsContent value="party"><PartyView period={period} /></TabsContent>}
           {declares && <TabsContent value="personal"><PersonalView period={period} /></TabsContent>}
         </Tabs>
+        </>
       )}
     </div>
   );

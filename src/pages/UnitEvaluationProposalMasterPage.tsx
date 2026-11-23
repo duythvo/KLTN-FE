@@ -289,6 +289,9 @@ export default function UnitEvaluationProposalMasterPage() {
   // Mẫu 07: Phiếu đánh giá, xếp loại chất lượng đơn vị (PHASE-13) — không điền sẵn điểm
   const [mau07, setMau07] = useState<Mau07Input>(EMPTY_MAU07);
   const [proposalDate, setProposalDate] = useState("");
+  // Ngày tờ trình = ngày ký duyệt & nộp (PHASE-16 F): BE tự gán lúc nộp; trước khi nộp, bản xem trước dùng hôm nay (giờ Việt Nam)
+  const signDay = () => (dossier?.status && dossier.status !== "DRAFT" && dossier.status !== "RETURNED" && proposalDate
+    ? proposalDate : new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }));
   const [meetingMinutesNumber, setMeetingMinutesNumber] = useState("");
   const [nominations, setNominations] = useState<EmulationNominationDto[]>([]);
   const devTools = useEvaluationDevTools();
@@ -711,7 +714,6 @@ export default function UnitEvaluationProposalMasterPage() {
       periodId: selectedPeriodId,
       departmentId: selectedDeptId,
       proposalNumber,
-      proposalDate: proposalDate || undefined,
       unitTitleProposed,
       meetingMinutesNumber,
       meetingDate: meetingDate || undefined,
@@ -758,7 +760,6 @@ export default function UnitEvaluationProposalMasterPage() {
 
     const missing = [
       !proposalNumber.trim() && "số tờ trình",
-      !proposalDate && "ngày tờ trình",
       !meetingDate && "ngày họp",
       !meetingLocation.trim() && "địa điểm họp",
       !collectiveReport.meetingEndTime && "giờ kết thúc họp",
@@ -811,7 +812,7 @@ export default function UnitEvaluationProposalMasterPage() {
     departmentName: currentDept?.departmentName ?? "",
     academicYear: selectedPeriod?.academicYear ?? "",
     proposalNumber,
-    proposalDate,
+    proposalDate: signDay(),
     unitTitleProposed,
     unitRating: proposedRating,
     meeting: {
@@ -842,7 +843,7 @@ export default function UnitEvaluationProposalMasterPage() {
   /** Mục III Mẫu 01/02: ngày + chữ ký + tên chỉ có sau khi Trưởng khoa ký duyệt & nộp. */
   const part3For = (r: LeaderCommentRow): Mau0102Part3 => {
     const signed = !!dossier?.leaderSignature;
-    const [y = "", m = "", d = ""] = (proposalDate || "").split("-");
+    const [y = "", m = "", d = ""] = signDay().split("-");
     return {
       ...(r.collectiveOpinion ? { collectiveOpinion: r.collectiveOpinion } : {}),
       ...(r.leaderComment?.trim() ? { leaderComment: r.leaderComment } : {}),
@@ -871,21 +872,6 @@ export default function UnitEvaluationProposalMasterPage() {
       signature: input.leaderSignature ?? "",
     });
 
-  // Gửi thư ký cuộc họp ký biên bản (lưu nháp trước để biên bản dùng thông tin mới nhất)
-  const handleRequestMinutes = async () => {
-    if (!selectedPeriodId || !selectedDeptId) return;
-    setSaving(true);
-    try {
-      await evaluationApi.saveEmulationDossierDraft(buildDossierRequestDto());
-      setDossier(await evaluationApi.requestMinutesSignature(selectedPeriodId, selectedDeptId));
-      toast.success(`Đã gửi ${meetingSecretary || "thư ký cuộc họp"} yêu cầu ký biên bản.`);
-    } catch (err: unknown) {
-      toast.error(getErrorMessage(err, "Không gửi được yêu cầu ký."));
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const handleExportCollectiveReportWithData = async () => {
     try {
       const t = collectiveTemplate();
@@ -900,7 +886,7 @@ export default function UnitEvaluationProposalMasterPage() {
   const mau07Data = () => ({
     ...buildMau07Data(mau07, { level: precheck?.criteriaII1Level, score: precheck?.criteriaII1Score }, {
       departmentName: currentDept?.departmentName ?? "", academicYear: selectedPeriod?.academicYear ?? "",
-      rating: proposedRating, signDate: proposalDate,
+      rating: proposedRating, signDate: signDay(),
     }, {
       criteriaJson: unitEval?.schoolCriteriaJson, rating: unitEval?.appraisalRating,
       signature: decision?.signature, signerName: decision?.signerName, signDate: decision?.signDate,
@@ -992,11 +978,21 @@ export default function UnitEvaluationProposalMasterPage() {
   };
 
   // ── (2) Đang chờ thư ký ký biên bản: kiểm tra mỗi 10 giây (và khi quay lại tab) ──
-  const waitingMinutes = !!dossier?.id && !!dossier.minutesSignRequested && !dossier.secretarySigned && !isReadOnly;
+  const waitingMinutes = !!dossier?.id && !!dossier.meetingSecretaryId && !dossier.secretarySigned && !isReadOnly;
+  // thông tin cuộc họp lần gần nhất đọc từ máy chủ — đổi (thư ký vừa lưu) thì nạp vào form, không đè khi chỉ mình sửa
+  const lastMinutesRef = useRef<string | null>(null);
   const checkMinutes = async (manual = false) => {
     if (!dossier?.id) return;
     try {
       const m = await evaluationApi.getMinutes(dossier.id);
+      const snap = JSON.stringify([m.meetingDate, m.meetingLocation, m.meetingEndTime, m.agreeCount, m.chairmanPosition, m.secretaryPosition]);
+      if (lastMinutesRef.current !== null && lastMinutesRef.current !== snap && !m.signed) {
+        setMeetingDate(m.meetingDate || "");
+        setCollectiveReport((prev) => ({ ...prev, meetingLocation: m.meetingLocation, meetingEndTime: m.meetingEndTime,
+          meetingAgreeCount: m.agreeCount, chairmanPosition: m.chairmanPosition, secretaryPosition: m.secretaryPosition }));
+        toast.info(`${m.secretaryName || "Thư ký"} vừa cập nhật thông tin cuộc họp.`);
+      }
+      lastMinutesRef.current = snap;
       if (m.signed) {
         toast.success(`${m.secretaryName || "Thư ký"} đã ký biên bản.`);
         setDossier((d) => d ? { ...d, secretarySigned: true, secretarySignedAt: m.signedAt ?? undefined } : d);
@@ -1106,9 +1102,9 @@ export default function UnitEvaluationProposalMasterPage() {
   const readiness: { label: string; ok: boolean; wait?: boolean; href: string }[] = [
     { label: "Đánh giá đơn vị (Mẫu 07) đã lưu", ok: unitDone, href: "#unit-steps" },
     ...(isCeilingExceeded ? [{ label: "Giải trình vượt chỉ tiêu CSTĐCS", ok: explanationOk, href: "#khoi-danh-sach" }] : []),
-    { label: "Số và ngày ký tờ trình", ok: !!proposalNumber.trim() && !!proposalDate, href: "#don-vi-to-trinh" },
+    { label: "Số tờ trình", ok: !!proposalNumber.trim(), href: "#don-vi-to-trinh" },
     { label: "Thông tin cuộc họp và thư ký", ok: meetingInfoOk, href: "#khoi-bien-ban" },
-    { label: "Thư ký cuộc họp ký biên bản", ok: !!dossier?.secretarySigned, wait: !!dossier?.minutesSignRequested && !dossier?.secretarySigned, href: "#khoi-bien-ban" },
+    { label: "Thư ký cuộc họp ký biên bản", ok: !!dossier?.secretarySigned, wait: !!dossier?.meetingSecretaryId && !dossier?.secretarySigned, href: "#khoi-bien-ban" },
     ...(!isSecretary ? [{ label: "Chữ ký của bạn trong Profile", ok: !!user?.signatureUrl, href: "#khoi-xem-truoc" }] : []),
   ];
   const missingCount = readiness.filter((r) => !r.ok).length;
@@ -1903,16 +1899,19 @@ export default function UnitEvaluationProposalMasterPage() {
           <fieldset disabled={!unitDone} className="space-y-6 disabled:opacity-60">
           {/* ② Tờ trình */}
           <SubmitBlock id="don-vi-to-trinh" n={2} title="Tờ trình"
-            status={proposalNumber.trim() && proposalDate ? "ok" : "warn"}
-            statusText={proposalNumber.trim() && proposalDate ? `Số ${proposalNumber}` : !proposalNumber.trim() ? "Thiếu số tờ trình" : "Thiếu ngày ký"}>
+            status={proposalNumber.trim() ? "ok" : "warn"}
+            statusText={proposalNumber.trim() ? `Số ${proposalNumber}` : "Thiếu số tờ trình"}>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="proposal-number" className="text-xs font-semibold">Số tờ trình <span className="text-red-600">*</span></Label>
                 <Input id="proposal-number" placeholder="VD: 25/TTr-FIT" value={proposalNumber} onChange={(e) => setProposalNumber(e.target.value)} disabled={isReadOnly} className="bg-white" />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="proposal-date" className="text-xs font-semibold">Ngày ký <span className="text-red-600">*</span></Label>
-                <Input id="proposal-date" type="date" value={proposalDate} onChange={(e) => setProposalDate(e.target.value)} disabled={isReadOnly} className="bg-white" />
+                <span className="text-xs font-semibold text-slate-700">Ngày tờ trình</span>
+                <p className="flex h-9 items-center rounded-md border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700">
+                  {signDay().split("-").reverse().join("/")}
+                  <span className="ml-2 text-xs text-slate-500">{isDossierFinal ? "(ngày đã ký nộp)" : "(tự lấy ngày ký duyệt & nộp)"}</span>
+                </p>
               </div>
             </div>
           </SubmitBlock>
@@ -1920,7 +1919,7 @@ export default function UnitEvaluationProposalMasterPage() {
           {/* ③ Biên bản họp */}
           <SubmitBlock id="khoi-bien-ban" n={3} title="Biên bản họp (Mẫu 2)"
             status={dossier?.secretarySigned ? "ok" : !meetingInfoOk ? "warn" : "wait"}
-            statusText={dossier?.secretarySigned ? "Thư ký đã ký" : !meetingInfoOk ? "Thiếu thông tin cuộc họp" : dossier?.minutesSignRequested ? "Chờ thư ký ký" : "Chưa gửi thư ký ký"}>
+            statusText={dossier?.secretarySigned ? "Thư ký đã ký" : !dossier?.meetingSecretaryId ? "Chưa chọn thư ký" : !meetingInfoOk ? "Thiếu thông tin cuộc họp" : "Chờ thư ký ký"}>
             <p className="text-xs text-slate-500">
               Đã tự điền từ buổi họp: ngày họp, số người dự họp ({attendeeCount || "—"}/{totalStaffCount || "—"}), giờ kết thúc (lúc đóng vòng bầu cuối), chủ trì. Kiểm tra lại rồi bổ sung phần còn thiếu.
             </p>
@@ -1977,18 +1976,19 @@ export default function UnitEvaluationProposalMasterPage() {
                 {dossier?.secretarySigned ? (
                   <span className="flex items-center gap-1.5 font-medium"><CheckCircle2 className="h-4 w-4" />{meetingSecretary} đã ký biên bản
                     {dossier.secretarySignedAt && ` lúc ${new Date(dossier.secretarySignedAt).toLocaleString("vi-VN")}`}.</span>
-                ) : dossier?.secretaryRejectReason ? (
-                  <span><strong>Thư ký báo sai:</strong> {dossier.secretaryRejectReason} — sửa thông tin rồi gửi lại.</span>
-                ) : dossier?.minutesSignRequested ? (
-                  <span>Đang chờ <strong>{meetingSecretary}</strong> ký biên bản (tự kiểm tra mỗi 10 giây). Đổi thông tin cuộc họp thì phải gửi ký lại.{" "}
-                    <button type="button" className="font-medium underline" onClick={() => void checkMinutes(true)}>Kiểm tra lại</button></span>
+                ) : dossier?.meetingSecretaryId ? (
+                  <span>
+                    {dossier.secretaryRejectReason && <><strong>Thư ký báo cần sửa:</strong> {dossier.secretaryRejectReason}. </>}
+                    <strong>{meetingSecretary}</strong> (thư ký cuộc họp) điền thông tin cuộc họp và ký biên bản. Trang tự cập nhật mỗi 10 giây; lãnh đạo / thư ký đơn vị vẫn sửa được ở trên.{" "}
+                    <button type="button" className="font-medium underline" onClick={() => void checkMinutes(true)}>Kiểm tra lại</button>
+                  </span>
                 ) : (
-                  <span>Biên bản cần chữ ký của thư ký cuộc họp. Điền đủ thông tin cuộc họp rồi bấm <strong>Gửi yêu cầu ký</strong>.</span>
+                  <span>Chọn <strong>Thư ký cuộc họp</strong> ở trên rồi bấm <strong>Lưu nháp</strong> — hệ thống báo cho người đó vào điền và ký biên bản (không cần cấp vai trò).</span>
                 )}
               </div>
-              {!isReadOnly && !dossier?.secretarySigned && (
-                <Button type="button" size="sm" variant="outline" className="shrink-0 bg-white" disabled={saving || !meetingSecretaryId} onClick={handleRequestMinutes}>
-                  <Send className="h-4 w-4" />{dossier?.minutesSignRequested ? "Gửi lại yêu cầu ký" : "Gửi yêu cầu ký"}
+              {dossier?.id && dossier.meetingSecretaryId && (
+                <Button type="button" size="sm" variant="outline" className="shrink-0 bg-white" onClick={() => navigate(`/evaluation/minutes-sign/${dossier.id}`)}>
+                  Mở trang biên bản
                 </Button>
               )}
             </div>

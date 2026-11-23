@@ -129,6 +129,9 @@ export interface MonthlyRatingResponseDto {
   year: number;
   rating: MonthlyRatingGrade;
   note?: string;
+  /** Chỉ trong chi tiết lô: kỷ luật gắn với tháng này. */
+  disciplineLevel?: "REPRIMAND" | "WARNING" | "DEMOTION" | "DISMISSAL" | null;
+  disciplineDecision?: string | null;
 }
 
 /** ELIGIBLE: đạt · INELIGIBLE: không đạt · PENDING_DATA: còn thiếu dữ liệu (ví dụ tháng chưa ban hành điểm). */

@@ -40,6 +40,8 @@ const fmtTime = (iso?: string | null) => (iso ? new Date(iso).toLocaleString("vi
  * Thư ký / QTV Khoa: nạp cho đơn vị mình → lô chờ TC-HC duyệt. Phòng TC-HC: nạp toàn trường (ban hành ngay),
  * xem trước và ban hành / trả lại lô của các khoa. Bảng dưới cùng chỉ gồm điểm đã ban hành.
  */
+const DISCIPLINE_LABEL: Record<string, string> = { REPRIMAND: "Khiển trách", WARNING: "Cảnh cáo", DEMOTION: "Cách chức", DISMISSAL: "Buộc thôi việc" };
+
 export default function MonthlyRatingsImportPage() {
   const [confirm, confirmDialog] = useConfirmDialog();
   const { user } = useAuth();
@@ -308,6 +310,10 @@ export default function MonthlyRatingsImportPage() {
                 <FileSpreadsheet className="h-4 w-4 shrink-0" />
                 Tải file mẫu
               </button>
+              <p className="mt-2 text-xs leading-relaxed text-slate-500">
+                File gồm 12 cột tháng (A–D) và 3 cột <strong>Kỷ luật / Tháng kỷ luật / Số QĐ</strong> (để trống nếu không bị kỷ luật).
+                Tháng nghỉ thai sản chấm A. Xem sheet "HuongDan" trong file.
+              </p>
             </div>
           </CardContent>
         </Card>
@@ -460,7 +466,7 @@ export default function MonthlyRatingsImportPage() {
                 <TableHead>Họ và tên</TableHead>
                 <TableHead>Tháng / Năm</TableHead>
                 <TableHead>Xếp loại</TableHead>
-                <TableHead>Ghi chú</TableHead>
+                <TableHead>Kỷ luật</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -470,7 +476,13 @@ export default function MonthlyRatingsImportPage() {
                   <TableCell>{r.fullName}</TableCell>
                   <TableCell className="text-slate-600">Tháng {r.month}/{r.year}</TableCell>
                   <TableCell>{renderGradeBadge(r.rating)}</TableCell>
-                  <TableCell className="text-slate-500">{r.note || "-"}</TableCell>
+                  <TableCell>
+                    {r.disciplineLevel ? (
+                      <span className="rounded bg-red-50 px-1.5 py-0.5 text-xs font-medium text-red-700">
+                        {DISCIPLINE_LABEL[r.disciplineLevel]}{r.disciplineDecision ? ` · QĐ ${r.disciplineDecision}` : ""}
+                      </span>
+                    ) : <span className="text-slate-400">-</span>}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

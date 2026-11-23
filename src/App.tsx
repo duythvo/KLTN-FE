@@ -53,7 +53,7 @@ const MyEmulationHistoryPage         = lazy(() => import("@/pages/MyEmulationHis
 const MinutesSignPage               = lazy(() => import("@/pages/MinutesSignPage"));
 const PersonalEvaluationDossierPage  = lazy(() => import("@/pages/PersonalEvaluationDossierPage"));
 const CvSupplementPage              = lazy(() => import("@/pages/CvSupplementPage"));
-const ProxyEvaluationPage            = lazy(() => import("@/pages/ProxyEvaluationPage"));
+// tạm ẩn nộp hộ (PHASE-16 E): const ProxyEvaluationPage = lazy(() => import("@/pages/ProxyEvaluationPage"));
 const UnitHistoryPage                = lazy(() => import("@/pages/UnitHistoryPage"));
 const PartyCellReviewPage            = lazy(() => import("@/pages/PartyCellReviewPage"));
 const UnitStaffEvaluationsPage      = lazy(() => import("@/pages/UnitStaffEvaluationsPage"));
@@ -187,9 +187,8 @@ function App() {
               <Route
                 path="/unit/proxy-evaluation"
                 element={
-                  <RoleRoute allowedRoles={ROUTE_ROLES["/unit/proxy-evaluation"]}>
-                    <ProxyEvaluationPage />
-                  </RoleRoute>
+                  // tạm ẩn nộp hộ (PHASE-16 E): chuyển về hồ sơ đơn vị; bật lại thì đặt <ProxyEvaluationPage /> trong RoleRoute
+                  <Navigate to="/unit/staff-evaluations" replace />
                 }
               />
               <Route

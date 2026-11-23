@@ -17,6 +17,7 @@ isStaff,
 isTchcAdmin,
 isUniversityAdmin,
 isUnitOperator,
+declaresEvaluation,
 } from "@/lib/roleUtils";
 import { cn } from "@/lib/utils";
 import {
@@ -714,7 +715,7 @@ export function Sidebar({
           label: "Kê khai đánh giá (01/02)",
           to: "/evaluation/my-dossier",
           icon: FileText,
-          show: true,
+          show: declaresEvaluation(user), // TC-HC / Hội đồng trường (không kiêm GV) và Bí thư chi bộ không kê khai
           isMatch: (p: string) => p === "/evaluation/my-dossier",
         },
         {
@@ -757,7 +758,7 @@ export function Sidebar({
           label: "Nhập hộ hồ sơ nhân sự",
           to: "/unit/proxy-evaluation",
           icon: UserCheck,
-          show: isUnitOperatorUser,
+          show: false, // tạm ẩn nộp hộ (PHASE-16 E) — bật lại: isUnitOperatorUser
           isMatch: (p: string) => p === "/unit/proxy-evaluation",
         },
         {
