@@ -622,7 +622,8 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     for (const template of selectedTemplates) {
       try {
         const cloned = (await formTemplateApi.cloneToRound(template.id, roundId)).data.result;
-        await formTemplateApi.activate(cloned.id);
+        // đợt đang hoạt động: server đã tự kích hoạt bản sao; đợt nháp: kích hoạt khi kích hoạt đợt (cũng kích hoạt ở đây cho chắc)
+        if (cloned.status !== "ACTIVE") await formTemplateApi.activate(cloned.id);
       } catch (err) {
         failed.push(`${template.name} (${getErrorMessage(err, "lỗi không xác định")})`);
       }

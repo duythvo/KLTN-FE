@@ -481,6 +481,7 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
   const pendingSweep = useRef<(() => void) | null>(null);
   const pressAt = useRef({ x: 0, y: 0 });
   const keyboardVariable = useRef<string | null>(null);
+  const lastSweep = useRef<string | null>(null);
 
   const onDocumentPointerUp = (e: React.PointerEvent) => {
     const a = adapter.current;
@@ -511,9 +512,13 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
       if (!sel || sel.empty) {
         return;
       }
-      if (!create) return; // plain selection: text editing
+      if (!create) { lastSweep.current = null; return; } // plain selection: text editing
+      // Giữ Shift rồi bấm (không quét) hoặc vùng chọn cũ được đọc lại → không tạo biến lần hai
+      if (!swept) return;
+      const sweepKey = JSON.stringify(sel.target ?? sel.text);
+      if (lastSweep.current === sweepKey) return;
+      lastSweep.current = sweepKey;
       if (sweepMode === "repeat") {
-        if (!swept) return;
         enqueueSweep(() => actions.current.createRepeatGroup(sel.target));
         return;
       }
