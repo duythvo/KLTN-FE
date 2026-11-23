@@ -17,6 +17,8 @@ import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/utils";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { useActivePeriod } from "@/features/evaluation/useActivePeriod";
+import { useQuery } from "@tanstack/react-query";
+import { departmentApi } from "@/features/departments/api";
 
 /** Mã lỗi 3018: danh sách bình xét đã chốt — TC-HC phải xác nhận rõ ràng mới thay đổi điểm tháng. */
 const RATINGS_AFTER_LIST_FROZEN = 3018;
@@ -83,6 +85,20 @@ export default function MonthlyRatingsImportPage() {
       toast.error(getErrorMessage(err, "Không tải được danh sách lô nạp điểm."));
     }
   };
+
+  // TC-HC: tiến độ từng đơn vị (đã ban hành / chờ duyệt / chưa gửi); đơn vị chưa gửi sau hạn thì TC-HC nạp thay.
+  const departments = useQuery({
+    queryKey: ["departments-all"],
+    queryFn: async () => (await departmentApi.getAll({ size: 1000 })).data.result.content,
+    enabled: isSchool,
+  });
+  const unitProgress = (departments.data ?? []).filter((d) => (d.userCount ?? 1) > 0).map((d) => {
+    const own = batches.filter((b) => b.departmentId === d.id);
+    const state = own.some((b) => b.status === "PUBLISHED") ? "PUBLISHED" : own.some((b) => b.status === "SUBMITTED") ? "SUBMITTED" : "NONE";
+    return { id: d.id, name: d.departmentName, state };
+  });
+  const notSent = unitProgress.filter((u) => u.state === "NONE");
+  const ratingDeadlinePassed = !!activePeriod?.ratingDeadline && new Date(activePeriod.ratingDeadline) <= new Date();
 
   // TC-HC: lô "đã thay thế" chỉ là lịch sử nạp lại của khoa, không cần xử lý; lô chờ duyệt lên đầu.
   const shownBatches = isSchool
@@ -449,6 +465,32 @@ export default function MonthlyRatingsImportPage() {
           </CardContent>
         </Card>
       </div>
+
+      {isSchool && unitProgress.length > 0 && (
+        <Card className="border border-slate-200 shadow-xs">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold">Tiến độ nạp điểm các đơn vị</CardTitle>
+            <p className="text-xs text-slate-500">
+              Đã ban hành <b className="text-emerald-700">{unitProgress.filter((u) => u.state === "PUBLISHED").length}/{unitProgress.length}</b> đơn vị
+              · Chờ duyệt <b>{unitProgress.filter((u) => u.state === "SUBMITTED").length}</b>
+              · Chưa gửi <b className="text-amber-700">{notSent.length}</b>
+              {activePeriod?.ratingDeadline && <> · Hạn nạp điểm của khoa: {fmtTime(activePeriod.ratingDeadline)}</>}
+            </p>
+          </CardHeader>
+          {notSent.length > 0 && (
+            <CardContent className="space-y-2 pt-0">
+              <div className="flex flex-wrap gap-1.5">
+                {notSent.map((u) => <Badge key={u.id} variant="outline" className="text-xs">{u.name}</Badge>)}
+              </div>
+              {ratingDeadlinePassed && (
+                <p role="status" className="text-xs text-amber-800">
+                  Đã quá hạn nạp điểm của khoa — các đơn vị trên không gửi được nữa. Phòng TC-HC nạp thay bằng "Nạp và ban hành".
+                </p>
+              )}
+            </CardContent>
+          )}
+        </Card>
+      )}
 
       {/* Lô nạp điểm: Thư ký nạp → TC-HC ban hành / trả lại */}
       <Card className="border border-slate-200 shadow-xs">

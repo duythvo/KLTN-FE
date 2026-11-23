@@ -15,6 +15,7 @@ import {
   Clock,
   Lock,
   Unlock,
+  Trash2,
   FastForward,
   Pencil,
   RotateCcw,
@@ -23,7 +24,7 @@ import {
   Layers,
 } from "lucide-react";
 import { evaluationApi } from "@/features/evaluation/api";
-import type { PeriodResponseDto, PeriodStatus } from "@/services/evaluation.types";
+import type { PeriodResponseDto } from "@/services/evaluation.types";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Button } from "@/components/ui/button";
@@ -85,7 +86,6 @@ export default function EvaluationPeriodsPage() {
     personalDeadline: "",
     reviewDeadline: "",
     unitDeadline: "",
-    endDate: "",
   });
 
   // Form State cho Tạo Đợt Mới
@@ -98,7 +98,7 @@ export default function EvaluationPeriodsPage() {
   });
   const pickMilestones = (d: Milestones): Milestones => ({
     ratingDeadline: d.ratingDeadline, startDate: d.startDate, personalDeadline: d.personalDeadline,
-    reviewDeadline: d.reviewDeadline, unitDeadline: d.unitDeadline, endDate: d.endDate,
+    reviewDeadline: d.reviewDeadline, unitDeadline: d.unitDeadline,
   });
   const periodName = (year: string) => `Đánh giá, phân loại viên chức và xét thi đua năm học ${year}`;
 
@@ -214,7 +214,6 @@ export default function EvaluationPeriodsPage() {
     const personalDl = p.personalDeadline ? new Date(p.personalDeadline) : null;
     const reviewDl = p.reviewDeadline ? new Date(p.reviewDeadline) : null;
     const unitDl = p.unitDeadline ? new Date(p.unitDeadline) : null;
-    const endDl = p.endDate ? new Date(p.endDate) : null;
 
     let targetDate: Date | null = null;
     let targetLabel = "";
@@ -228,11 +227,8 @@ export default function EvaluationPeriodsPage() {
     } else if (unitDl && now <= unitDl) {
       targetDate = unitDl;
       targetLabel = "Hạn nộp Đơn vị";
-    } else if (endDl && now <= endDl) {
-      targetDate = endDl;
-      targetLabel = "Đóng đợt (Hội đồng)";
     } else {
-      return { label: "Đã qua các hạn chót", diffDays: 0, isPassed: true, targetDate: endDl };
+      return { label: "Giai đoạn cấp Trường", diffDays: 0, isPassed: true, targetDate: null };
     }
 
     const diffMs = targetDate.getTime() - now.getTime();
@@ -264,7 +260,6 @@ export default function EvaluationPeriodsPage() {
       personalDeadline: toInputFormat(p.personalDeadline),
       reviewDeadline: toInputFormat(p.reviewDeadline),
       unitDeadline: toInputFormat(p.unitDeadline),
-      endDate: toInputFormat(p.endDate),
     };
     setEditOriginal(saved);
     setEditDeadlinesData({
@@ -274,7 +269,7 @@ export default function EvaluationPeriodsPage() {
       guidanceDocDate: toDateInputFormat(p.guidanceDocDate),
       ...saved,
     });
-    setActiveStageDialogTab(initialTab);
+    setActiveStageDialogTab(p.status === "DRAFT" ? "deadlines" : initialTab === "deadlines" ? "stages" : initialTab);
     setStageDialogOpen(true);
   };
 
@@ -301,20 +296,17 @@ export default function EvaluationPeriodsPage() {
     if (!selectedPeriodForStage) return;
     setExecutingStageAction(true);
     try {
+      // chỉ đợt nháp sửa được (đã phát hành thì lịch cố định)
       await evaluationApi.updatePeriod(selectedPeriodForStage.id, {
-        // năm học, tên, công văn chỉ sửa khi còn Nháp (đã phát hành: chỉ gia hạn mốc)
-        ...(editIsDraft ? {
-          academicYear: normalizeAcademicYear(editDeadlinesData.academicYear) ?? (editDeadlinesData.academicYear.trim() || undefined),
-          name: editDeadlinesData.name.trim() || undefined,
-          guidanceDocNumber: editDeadlinesData.guidanceDocNumber.trim() || undefined,
-          guidanceDocDate: editDeadlinesData.guidanceDocDate ? new Date(editDeadlinesData.guidanceDocDate).toISOString() : undefined,
-        } : {}),
+        academicYear: normalizeAcademicYear(editDeadlinesData.academicYear) ?? (editDeadlinesData.academicYear.trim() || undefined),
+        name: editDeadlinesData.name.trim() || undefined,
+        guidanceDocNumber: editDeadlinesData.guidanceDocNumber.trim() || undefined,
+        guidanceDocDate: editDeadlinesData.guidanceDocDate ? new Date(editDeadlinesData.guidanceDocDate).toISOString() : undefined,
         ratingDeadline: editDeadlinesData.ratingDeadline ? new Date(editDeadlinesData.ratingDeadline).toISOString() : undefined,
         startDate: editDeadlinesData.startDate ? new Date(editDeadlinesData.startDate).toISOString() : undefined,
         personalDeadline: editDeadlinesData.personalDeadline ? new Date(editDeadlinesData.personalDeadline).toISOString() : undefined,
         reviewDeadline: editDeadlinesData.reviewDeadline ? new Date(editDeadlinesData.reviewDeadline).toISOString() : undefined,
         unitDeadline: editDeadlinesData.unitDeadline ? new Date(editDeadlinesData.unitDeadline).toISOString() : undefined,
-        endDate: editDeadlinesData.endDate ? new Date(editDeadlinesData.endDate).toISOString() : undefined,
       });
       toast.success(MSG.saveDeadlinesSuccess);
       setStageDialogOpen(false);
@@ -329,28 +321,23 @@ export default function EvaluationPeriodsPage() {
   const yearValid = (y: string) => normalizeAcademicYear(y) !== null;
   const createStep1Valid = yearValid(formData.academicYear) && !!formData.name.trim()
     && Object.keys(guidanceErrors(formData.guidanceDocNumber, formData.guidanceDocDate)).length === 0;
-  // Nạp điểm < Bắt đầu < Hạn cá nhân < Hạn duyệt < Hạn đơn vị ≤ Kết thúc, từ hôm nay (backend kiểm tra lại)
+  // Bắt đầu < Hạn cá nhân < Hạn duyệt < Hạn đơn vị; hạn nạp điểm ≤ hạn cá nhân; từ hôm nay (backend kiểm tra lại)
   const createStep2Valid = milestonesValid(pickMilestones(formData));
   const editIsDraft = selectedPeriodForStage?.status === "DRAFT";
-  const editValid = milestonesValid(pickMilestones(editDeadlinesData), editOriginal, !editIsDraft)
-    && (!editIsDraft || (yearValid(editDeadlinesData.academicYear) && !!editDeadlinesData.name.trim()
-      && Object.keys(guidanceErrors(editDeadlinesData.guidanceDocNumber, editDeadlinesData.guidanceDocDate)).length === 0));
+  const editValid = editIsDraft && milestonesValid(pickMilestones(editDeadlinesData), editOriginal)
+    && yearValid(editDeadlinesData.academicYear) && !!editDeadlinesData.name.trim()
+    && Object.keys(guidanceErrors(editDeadlinesData.guidanceDocNumber, editDeadlinesData.guidanceDocDate)).length === 0;
   const openCreateDialog = () => { setCreateStep(1); setDialogOpen(true); };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (createStep < 3) {
       if ((createStep === 1 && createStep1Valid) || (createStep === 2 && createStep2Valid)) setCreateStep(createStep + 1);
-      else toast.error(createStep === 1 ? "Nhập năm học (vd 2026-2027), tên đợt, số và ngày công văn." : "Nhập đủ 6 mốc và sửa các mốc đang báo lỗi.");
+      else toast.error(createStep === 1 ? "Nhập năm học (vd 2026-2027), tên đợt, số và ngày công văn." : "Nhập đủ 5 mốc và sửa các mốc đang báo lỗi.");
       return;
     }
     if (!formData.academicYear || !formData.name) {
       toast.error(MSG.periodRequiredFields);
-      return;
-    }
-
-    if (new Date(formData.endDate) <= new Date(formData.startDate)) {
-      toast.error(MSG.endBeforeStart);
       return;
     }
 
@@ -366,7 +353,6 @@ export default function EvaluationPeriodsPage() {
         personalDeadline: new Date(formData.personalDeadline).toISOString(),
         reviewDeadline: new Date(formData.reviewDeadline).toISOString(),
         unitDeadline: new Date(formData.unitDeadline).toISOString(),
-        endDate: new Date(formData.endDate).toISOString(),
       });
       toast.success(MSG.createPeriodSuccess);
       setDialogOpen(false);
@@ -378,38 +364,42 @@ export default function EvaluationPeriodsPage() {
     }
   };
 
-  const handleToggleStatus = async (period: PeriodResponseDto) => {
-    const nextStatus: PeriodStatus = period.status === "OPEN" ? "CLOSED" : period.status === "DRAFT" ? "PREPARING" : "OPEN";
-    const ok = await confirm(
-      nextStatus === "CLOSED"
-        ? {
-            title: "Đóng đợt đánh giá?",
-            description: `Cán bộ và đơn vị sẽ không thể nộp hoặc sửa hồ sơ của năm học ${period.academicYear}.`,
-            confirmText: "Đóng đợt",
-            destructive: false,
-          }
-        : period.status === "DRAFT"
-        ? {
-            title: "Phát hành đợt đánh giá?",
-            description: `Thư ký các đơn vị được báo nạp điểm xếp loại tháng trước hạn ${new Date(period.ratingDeadline).toLocaleString("vi-VN")}. Viên chức chỉ thấy đợt từ ngày bắt đầu ${new Date(period.startDate).toLocaleDateString("vi-VN")}. Sau khi phát hành, các mốc chỉ được gia hạn (dời về sau).`,
-            confirmText: "Phát hành",
-            destructive: false,
-          }
-        : {
-            title: "Mở lại đợt đánh giá?",
-            description: `Đợt đánh giá năm học ${period.academicYear} sẽ tiếp nhận hồ sơ trở lại.`,
-            confirmText: "Mở lại",
-            destructive: false,
-          }
-    );
-    if (!ok) return;
+  const fmtDateTime = (iso?: string) => (iso ? new Date(iso).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }) : "—");
 
+  const handlePublish = async (period: PeriodResponseDto) => {
+    const ok = await confirm({
+      title: "Phát hành đợt đánh giá?",
+      description: `Hạn nạp điểm tháng: ${fmtDateTime(period.ratingDeadline)} · Bắt đầu: ${new Date(period.startDate).toLocaleDateString("vi-VN")} · `
+        + `Hạn nộp cá nhân: ${fmtDateTime(period.personalDeadline)} · Hạn duyệt hồ sơ: ${fmtDateTime(period.reviewDeadline)} · `
+        + `Hạn nộp đơn vị: ${fmtDateTime(period.unitDeadline)}. Thư ký các đơn vị được báo nạp điểm tháng ngay. `
+        + `SAU KHI PHÁT HÀNH KHÔNG SỬA ĐƯỢC năm học, tên, công văn và lịch của đợt.`,
+      confirmText: "Phát hành",
+      destructive: false,
+    });
+    if (!ok) return;
     try {
-      await evaluationApi.updatePeriodStatus(period.id, nextStatus);
-      toast.success(nextStatus === "CLOSED" ? MSG.closePeriodSuccess : nextStatus === "PREPARING" ? "Đã phát hành — đang chờ các đơn vị nạp điểm tháng." : MSG.openPeriodSuccess);
+      await evaluationApi.updatePeriodStatus(period.id, "PREPARING");
+      toast.success("Đã phát hành — đang chờ các đơn vị nạp điểm tháng.");
       await loadPeriods();
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, MSG.updatePeriodStatusFailed));
+    }
+  };
+
+  const handleDelete = async (period: PeriodResponseDto) => {
+    const ok = await confirm({
+      title: "Xoá đợt nháp?",
+      description: `Đợt "${period.name}" (năm học ${period.academicYear}) sẽ bị xoá hẳn.`,
+      confirmText: "Xoá",
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await evaluationApi.deletePeriod(period.id);
+      toast.success("Đã xoá đợt nháp.");
+      await loadPeriods();
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, "Không xoá được đợt."));
     }
   };
 
@@ -420,46 +410,48 @@ export default function EvaluationPeriodsPage() {
     { header: "Tên đợt", className: "max-w-xs", cell: p => (
       <div>
         <div className="truncate font-medium text-slate-900" title={p.name}>{p.name}</div>
-        <div className="text-xs text-slate-500">{new Date(p.startDate).toLocaleDateString("vi-VN")} – {new Date(p.endDate).toLocaleDateString("vi-VN")}</div>
+        <div className="text-xs text-slate-500">Bắt đầu {new Date(p.startDate).toLocaleDateString("vi-VN")}</div>
       </div>
     ) },
     { header: "Trạng thái", cell: p => (
       <Badge variant={p.status === "OPEN" ? "success" : p.status === "DRAFT" ? "secondary" : "outline"} className={cn("whitespace-nowrap text-xs", p.status === "PREPARING" && "border-amber-200 bg-amber-50 text-amber-700")}>
-        {p.status === "OPEN" ? "Đang mở" : p.status === "DRAFT" ? "Bản nháp" : p.status === "PREPARING" ? "Chuẩn bị (nạp điểm)" : "Đã đóng"}
+        {p.status === "OPEN" ? "Đang mở" : p.status === "DRAFT" ? "Bản nháp" : p.status === "PREPARING" ? "Chuẩn bị (nạp điểm)" : "Đã kết thúc"}
       </Badge>
     ) },
     { header: "Giai đoạn", cell: p => { const info = getStageInfo(p); return <Badge variant="outline" className={cn("whitespace-nowrap text-xs", info.badgeClass)}>{info.label}</Badge>; } },
     { header: "Hạn cá nhân", cell: p => <span className="whitespace-nowrap text-xs">{new Date(p.personalDeadline).toLocaleDateString("vi-VN")}</span> },
     { header: "Hạn duyệt", cell: p => <span className="whitespace-nowrap text-xs">{p.reviewDeadline ? new Date(p.reviewDeadline).toLocaleDateString("vi-VN") : "—"}</span> },
     { header: "Hạn đơn vị", cell: p => <span className="whitespace-nowrap text-xs">{new Date(p.unitDeadline).toLocaleDateString("vi-VN")}</span> },
-    { header: "Thao tác", align: "right", cell: p => {
-      const isOpen = p.status === "OPEN";
-      return (
+    { header: "Thao tác", align: "right", cell: p => (
         <TableActions>
-          <Button variant="ghost" size="sm" onClick={() => handleOpenStageDialog(p, "stages")} className="text-[#21409A]" title="Điều phối giai đoạn" aria-label="Điều phối giai đoạn">
-            <FastForward className="h-4 w-4" />
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => handleOpenStageDialog(p, "deadlines")} className="text-slate-600" title="Sửa mốc thời gian" aria-label="Sửa mốc thời gian">
-            <Pencil className="h-4 w-4" />
-          </Button>
           {p.status === "DRAFT" ? (
-            <Button size="sm" onClick={() => handleToggleStatus(p)} className="gap-1.5 bg-emerald-600 text-xs text-white hover:bg-emerald-700">
-              <Unlock className="h-4 w-4" />Phát hành
-            </Button>
-          ) : p.status === "PREPARING" ? (
-            <span className="whitespace-nowrap text-xs text-slate-500" title="Tự mở lúc 00:00 ngày bắt đầu">
-              Mở {new Date(p.startDate).toLocaleDateString("vi-VN")}
-            </span>
+            <>
+              <Button variant="ghost" size="sm" onClick={() => handleOpenStageDialog(p, "deadlines")} className="text-slate-600" title="Sửa đợt nháp" aria-label="Sửa đợt nháp">
+                <Pencil className="h-4 w-4" />
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => handleDelete(p)} className="text-slate-600 hover:text-red-600" title="Xoá đợt nháp" aria-label="Xoá đợt nháp">
+                <Trash2 className="h-4 w-4" />
+              </Button>
+              <Button size="sm" onClick={() => handlePublish(p)} className="gap-1.5 bg-emerald-600 text-xs text-white hover:bg-emerald-700">
+                <Unlock className="h-4 w-4" />Phát hành
+              </Button>
+            </>
           ) : (
-            <Button variant="ghost" size="sm" onClick={() => handleToggleStatus(p)}
-              className={isOpen ? "text-slate-600 hover:text-red-600" : "text-emerald-700 hover:bg-emerald-50"}
-              title={isOpen ? "Đóng đợt" : "Mở lại đợt"} aria-label={isOpen ? "Đóng đợt" : "Mở lại đợt"}>
-              {isOpen ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
-            </Button>
+            <>
+              {(p.status === "PREPARING" || p.status === "OPEN") && (
+                <Button variant="ghost" size="sm" onClick={() => handleOpenStageDialog(p, "stages")} className="text-[#21409A]" title="Chuyển giai đoạn (kiểm thử)" aria-label="Chuyển giai đoạn (kiểm thử)">
+                  <FastForward className="h-4 w-4" />
+                </Button>
+              )}
+              {p.status === "PREPARING" && (
+                <span className="whitespace-nowrap text-xs text-slate-500" title="Tự mở lúc 00:00 ngày bắt đầu">
+                  Mở {new Date(p.startDate).toLocaleDateString("vi-VN")}
+                </span>
+              )}
+            </>
           )}
         </TableActions>
-      );
-    } },
+    ) },
   ];
 
   const openCount = periods.filter((p) => p.status === "OPEN").length;
@@ -515,7 +507,7 @@ export default function EvaluationPeriodsPage() {
                 </div>
                 <CardTitle className="text-base font-semibold">{activePeriod.name}</CardTitle>
                 <p className="text-xs text-slate-500">
-                  {new Date(activePeriod.startDate).toLocaleDateString("vi-VN")} – {new Date(activePeriod.endDate).toLocaleDateString("vi-VN")}
+                  Bắt đầu {new Date(activePeriod.startDate).toLocaleDateString("vi-VN")} · kết thúc khi ban hành quyết định khen thưởng
                 </p>
               </div>
 
@@ -526,25 +518,7 @@ export default function EvaluationPeriodsPage() {
                   className="gap-1.5 bg-[#21409A] hover:bg-[#1b347d] text-white"
                 >
                   <FastForward className="h-4 w-4" />
-                  Điều phối giai đoạn
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => handleOpenStageDialog(activePeriod, "deadlines")}
-                  className="gap-1.5 text-slate-700"
-                >
-                  <Pencil className="h-4 w-4" />
-                  Sửa mốc thời gian
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => handleToggleStatus(activePeriod)}
-                  className="gap-1.5 text-slate-700 hover:text-red-600 hover:border-red-200"
-                >
-                  <Lock className="h-4 w-4" />
-                  Đóng đợt
+                  Chuyển giai đoạn (kiểm thử)
                 </Button>
               </div>
             </div>
@@ -561,7 +535,7 @@ export default function EvaluationPeriodsPage() {
               <div className="space-y-1">
                 <h3 className="font-semibold text-sm text-slate-900">Chưa có đợt đánh giá đang mở</h3>
                 <p className="text-xs text-slate-500">
-                  Tạo đợt mới hoặc mở lại một đợt trong danh sách bên dưới.
+                  Tạo đợt mới, hoặc phát hành một đợt nháp trong danh sách bên dưới.
                 </p>
               </div>
             </div>
@@ -596,7 +570,7 @@ export default function EvaluationPeriodsPage() {
                   <SelectItem value="ALL" className="text-xs">Tất cả trạng thái</SelectItem>
                   <SelectItem value="DRAFT" className="text-xs">Bản nháp</SelectItem>
                   <SelectItem value="OPEN" className="text-xs">Đang mở</SelectItem>
-                  <SelectItem value="CLOSED" className="text-xs">Đã đóng</SelectItem>
+                  <SelectItem value="CLOSED" className="text-xs">Đã kết thúc</SelectItem>
                 </SelectContent>
               </Select>
             }
@@ -690,7 +664,7 @@ export default function EvaluationPeriodsPage() {
                   </dl>
                   <PhaseTimeline title="Các giai đoạn" progress={0} items={evaluationStageItems({
                     id: "new", academicYear: formData.academicYear, name: formData.name, status: "DRAFT", createdAt: "",
-                    ratingDeadline: formData.ratingDeadline, startDate: formData.startDate, personalDeadline: formData.personalDeadline, reviewDeadline: formData.reviewDeadline, unitDeadline: formData.unitDeadline, endDate: formData.endDate,
+                    ratingDeadline: formData.ratingDeadline, startDate: formData.startDate, personalDeadline: formData.personalDeadline, reviewDeadline: formData.reviewDeadline, unitDeadline: formData.unitDeadline,
                   })} />
                 </div>
               )}
@@ -741,17 +715,20 @@ export default function EvaluationPeriodsPage() {
                 onValueChange={(v) => setActiveStageDialogTab(v as "stages" | "deadlines")}
               >
                 <TabsList className="bg-slate-100 p-1 border border-slate-200 rounded-lg">
-                  <TabsTrigger value="stages" className="rounded-md text-xs font-semibold">
-                    Chuyển giai đoạn
-                  </TabsTrigger>
-                  <TabsTrigger value="deadlines" className="rounded-md text-xs font-semibold">
-                    Mốc thời gian
-                  </TabsTrigger>
+                  {editIsDraft ? (
+                    <TabsTrigger value="deadlines" className="rounded-md text-xs font-semibold">
+                      Sửa đợt nháp
+                    </TabsTrigger>
+                  ) : (
+                    <TabsTrigger value="stages" className="rounded-md text-xs font-semibold">
+                      Chuyển giai đoạn (kiểm thử)
+                    </TabsTrigger>
+                  )}
                 </TabsList>
 
                 <TabsContent value="stages" className="mt-4 max-h-[55vh] overflow-y-auto space-y-4">
-                  <p className="text-xs text-slate-500">
-                    Kết thúc sớm sẽ chốt hạn ngay và chuyển sang giai đoạn kế tiếp.
+                  <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                    Công cụ kiểm thử: dời mốc để nhảy / mở lại giai đoạn. Nghiệp vụ thật không sửa được lịch sau khi phát hành — sẽ ẩn khi lên production.
                   </p>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -855,34 +832,28 @@ export default function EvaluationPeriodsPage() {
                 </TabsContent>
 
                 <TabsContent value="deadlines" className="mt-4 max-h-[55vh] overflow-y-auto space-y-4">
-                  {!editIsDraft && (
-                    <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-                      Đợt đã phát hành: không sửa năm học, tên đợt, công văn. Các mốc chỉ được lùi (gia hạn).
-                    </p>
-                  )}
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <div className="space-y-1.5">
                       <Label htmlFor="editYear" className="text-xs font-semibold text-slate-700">Năm học</Label>
-                      <Input id="editYear" value={editDeadlinesData.academicYear} disabled={!editIsDraft} placeholder="VD: 2026-2027"
+                      <Input id="editYear" value={editDeadlinesData.academicYear} placeholder="VD: 2026-2027"
                         onBlur={(e) => { const y = normalizeAcademicYear(e.target.value); if (y) setEditDeadlinesData((d) => ({ ...d, academicYear: y, name: periodName(y) })); }}
                         onChange={(e) => setEditDeadlinesData({ ...editDeadlinesData, academicYear: e.target.value, name: periodName(e.target.value) })}
                         className="text-xs" />
                     </div>
                     <div className="space-y-1.5 sm:col-span-2">
                       <Label htmlFor="editName" className="text-xs font-semibold text-slate-700">Tên đợt</Label>
-                      <Input id="editName" value={editDeadlinesData.name} disabled={!editIsDraft}
+                      <Input id="editName" value={editDeadlinesData.name}
                         onChange={(e) => setEditDeadlinesData({ ...editDeadlinesData, name: e.target.value })}
                         className="text-xs" />
                     </div>
                   </div>
-                  {editIsDraft && editDeadlinesData.academicYear.trim() && !yearValid(editDeadlinesData.academicYear) && (
+                  {editDeadlinesData.academicYear.trim() && !yearValid(editDeadlinesData.academicYear) && (
                     <p role="alert" className="text-xs text-red-600">Năm học gồm hai năm liền nhau, ví dụ 2026-2027.</p>
                   )}
                   <GuidanceFields idPrefix="edit-guidance" number={editDeadlinesData.guidanceDocNumber} date={editDeadlinesData.guidanceDocDate}
-                    disabled={!editIsDraft} showErrors={editIsDraft}
                     onChange={(g) => setEditDeadlinesData({ ...editDeadlinesData, guidanceDocNumber: g.number, guidanceDocDate: g.date })} />
                   <MilestoneFields idPrefix="edit" value={pickMilestones(editDeadlinesData)}
-                    original={editOriginal} extendOnly={!editIsDraft} sequential={false}
+                    original={editOriginal} sequential={false}
                     onChange={(m) => setEditDeadlinesData({ ...editDeadlinesData, ...m })} />
 
                   <div className="pt-2 flex justify-end">
@@ -893,7 +864,7 @@ export default function EvaluationPeriodsPage() {
                       disabled={executingStageAction || !editValid}
                       className="bg-[#21409A] hover:bg-[#1b347d] text-white font-semibold"
                     >
-                      {executingStageAction ? "Đang lưu..." : "Lưu mốc thời gian"}
+                      {executingStageAction ? "Đang lưu..." : "Lưu thay đổi"}
                     </Button>
                   </div>
                 </TabsContent>

@@ -38,7 +38,8 @@ export interface PeriodResponseDto {
   /** Hạn chi bộ nhận xét & trưởng đơn vị duyệt = chốt danh sách bình xét. */
   reviewDeadline: string;
   unitDeadline: string;
-  endDate: string;
+  /** Không còn dùng (đợt kết thúc khi ban hành quyết định); đợt cũ / công cụ kiểm thử có thể có. */
+  endDate?: string;
   status: PeriodStatus;
   activeStage?: string;
   createdAt: string;
@@ -63,7 +64,6 @@ export interface UpdatePeriodRequestDto {
   personalDeadline?: string;
   reviewDeadline?: string;
   unitDeadline?: string;
-  endDate?: string;
   status?: PeriodStatus;
   activeStage?: string;
 }
@@ -80,7 +80,6 @@ export interface CreatePeriodRequest {
   /** Hạn chi bộ nhận xét & trưởng đơn vị duyệt = chốt danh sách bình xét. */
   reviewDeadline: string;
   unitDeadline: string;
-  endDate: string;
 }
 
 export interface RowErrorDto {

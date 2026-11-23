@@ -1,33 +1,37 @@
 
 /**
- * Ô nhập công văn và 6 mốc thời gian của đợt đánh giá — dùng chung cho Tạo đợt và Sửa đợt.
+ * Ô nhập công văn và 5 mốc thời gian của đợt đánh giá — dùng chung cho Tạo đợt và Sửa đợt (chỉ đợt nháp).
  * Kiểm tra ngay khi nhập (backend kiểm tra lại cùng quy tắc):
- * - mốc từ hôm nay trở đi (đợt nháp; mốc không đổi thì bỏ qua), đợt đã phát hành chỉ được lùi;
- * - đúng thứ tự: nạp điểm < bắt đầu < cá nhân < duyệt < đơn vị ≤ kết thúc;
+ * - mốc từ hôm nay trở đi (mốc không đổi khi sửa thì bỏ qua);
+ * - bắt đầu < hạn cá nhân < hạn duyệt < hạn đơn vị; hạn nạp điểm tháng ≤ hạn cá nhân;
+ * - không có ngày kết thúc: đợt kết thúc khi ban hành quyết định khen thưởng;
  * - nhập xong (và đúng) mốc trước mới mở mốc sau.
  */
-export type MilestoneKey = "ratingDeadline" | "startDate" | "personalDeadline" | "reviewDeadline" | "unitDeadline" | "endDate";
+export type MilestoneKey = "ratingDeadline" | "startDate" | "personalDeadline" | "reviewDeadline" | "unitDeadline";
 export type Milestones = Record<MilestoneKey, string>;
 
-/** dateOnly: chỉ chọn ngày, lưu dạng "YYYY-MM-DDT00:00". */
-export const MILESTONES: { key: MilestoneKey; label: string; hint?: string; dateOnly?: boolean }[] = [
-  { key: "ratingDeadline", label: "Hạn nạp điểm tháng" },
-  { key: "startDate", label: "Ngày bắt đầu", dateOnly: true },
-  { key: "personalDeadline", label: "Hạn nộp hồ sơ cá nhân" },
-  { key: "reviewDeadline", label: "Hạn duyệt hồ sơ (chốt DS bình xét)",
+/** dateOnly: chỉ chọn ngày, lưu dạng "YYYY-MM-DDT00:00". after: các mốc phải đứng trước (strict: phải sau hẳn). */
+export const MILESTONES: { key: MilestoneKey; label: string; hint?: string; dateOnly?: boolean;
+  after: { key: MilestoneKey; strict: boolean }[] }[] = [
+  { key: "ratingDeadline", label: "Hạn nạp điểm tháng", after: [],
+    hint: "Hạn khoa nạp và gửi danh sách xếp loại tháng; không sau hạn nộp hồ sơ cá nhân." },
+  { key: "startDate", label: "Ngày bắt đầu", dateOnly: true, after: [] },
+  { key: "personalDeadline", label: "Hạn nộp hồ sơ cá nhân",
+    after: [{ key: "startDate", strict: true }, { key: "ratingDeadline", strict: false }] },
+  { key: "reviewDeadline", label: "Hạn duyệt hồ sơ (chốt DS bình xét)", after: [{ key: "personalDeadline", strict: true }],
     hint: "Chi bộ nhận xét, trưởng đơn vị duyệt / trả về đến mốc này; sau đó bắt đầu giai đoạn bình xét." },
-  { key: "unitDeadline", label: "Hạn nộp hồ sơ đơn vị" },
-  { key: "endDate", label: "Ngày kết thúc" },
+  { key: "unitDeadline", label: "Hạn nộp hồ sơ đơn vị", after: [{ key: "reviewDeadline", strict: true }],
+    hint: "Sau mốc này là giai đoạn cấp Trường; đợt kết thúc khi ban hành quyết định khen thưởng." },
 ];
 
 export const EMPTY_MILESTONES: Milestones = {
-  ratingDeadline: "", startDate: "", personalDeadline: "", reviewDeadline: "", unitDeadline: "", endDate: "",
+  ratingDeadline: "", startDate: "", personalDeadline: "", reviewDeadline: "", unitDeadline: "",
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
 export const localDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const todayStart = () => `${localDay(new Date())}T00:00`;
-const fmt = (v: string) => new Date(v).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" });
+const labelOf = (key: MilestoneKey) => MILESTONES.find(m => m.key === key)!.label.toLowerCase();
 
 /** "2026 - 2027", "2026/2027", "2026–2027", "26-27" → "2026-2027"; null nếu không phải hai năm liền nhau. */
 export function normalizeAcademicYear(raw: string): string | null {
@@ -38,27 +42,30 @@ export function normalizeAcademicYear(raw: string): string | null {
   return b === a + 1 ? `${a}-${b}` : null;
 }
 
-export function milestoneErrors(v: Milestones, original?: Milestones, extendOnly = false) {
+export function milestoneErrors(v: Milestones, original?: Milestones) {
   const errors: Partial<Record<MilestoneKey, string>> = {};
-  MILESTONES.forEach(({ key }, i) => {
+  for (const { key, after } of MILESTONES) {
     const value = v[key];
-    if (!value) return;
+    if (!value) continue;
     const t = new Date(value).getTime();
-    const prev = i > 0 ? MILESTONES[i - 1] : null;
-    const isEnd = key === "endDate";
-    if (extendOnly && original?.[key] && t < new Date(original[key]).getTime()) {
-      errors[key] = `Đợt đã phát hành chỉ được lùi mốc (không trước ${fmt(original[key])}).`;
-    } else if (!extendOnly && (!original || value !== original[key]) && t < new Date(todayStart()).getTime()) {
+    if ((!original || value !== original[key]) && t < new Date(todayStart()).getTime()) {
       errors[key] = "Phải từ hôm nay trở đi.";
-    } else if (prev && v[prev.key] && (isEnd ? t < new Date(v[prev.key]).getTime() : t <= new Date(v[prev.key]).getTime())) {
-      errors[key] = isEnd ? `Không được trước ${prev.label.toLowerCase()}.` : `Phải sau ${prev.label.toLowerCase()}.`;
+      continue;
     }
-  });
+    const broken = after.find(a => v[a.key] && (a.strict ? t <= new Date(v[a.key]).getTime() : t < new Date(v[a.key]).getTime()));
+    if (broken) errors[key] = broken.strict ? `Phải sau ${labelOf(broken.key)}.` : `Không được trước ${labelOf(broken.key)}.`;
+  }
   return errors;
 }
 
-export const milestonesValid = (v: Milestones, original?: Milestones, extendOnly = false) =>
-  MILESTONES.every(({ key }) => !!v[key]) && Object.keys(milestoneErrors(v, original, extendOnly)).length === 0;
+/** Giá trị nhỏ nhất cho ô nhập (thuộc tính min): hôm nay hoặc mốc đứng trước muộn nhất. */
+export function milestoneMin(v: Milestones, key: MilestoneKey): string {
+  const floors = MILESTONES.find(m => m.key === key)!.after.map(a => v[a.key]).filter(Boolean);
+  return [todayStart(), ...floors].sort().at(-1)!;
+}
+
+export const milestonesValid = (v: Milestones, original?: Milestones) =>
+  MILESTONES.every(({ key }) => !!v[key]) && Object.keys(milestoneErrors(v, original)).length === 0;
 
 export function guidanceErrors(number: string, date: string) {
   const errors: { number?: string; date?: string } = {};

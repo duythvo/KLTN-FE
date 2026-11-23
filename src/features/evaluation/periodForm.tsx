@@ -1,26 +1,23 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { MILESTONES, guidanceErrors, localDay, milestoneErrors, todayStart, type Milestones } from "./periodMilestones";
+import { MILESTONES, guidanceErrors, milestoneErrors, milestoneMin, type Milestones } from "./periodMilestones";
 
-export function MilestoneFields({ value, onChange, original, extendOnly = false, sequential = true, idPrefix }: {
+export function MilestoneFields({ value, onChange, original, sequential = true, idPrefix }: {
   value: Milestones;
   onChange: (next: Milestones) => void;
-  /** Giá trị đã lưu (sửa đợt): mốc không đổi thì không bắt "từ hôm nay". */
+  /** Giá trị đã lưu (sửa đợt nháp): mốc không đổi thì không bắt "từ hôm nay". */
   original?: Milestones;
-  /** Đợt đã phát hành: chỉ được lùi mốc. */
-  extendOnly?: boolean;
   /** Nhập xong mốc trước mới mở mốc sau. */
   sequential?: boolean;
   idPrefix: string;
 }) {
-  const errors = milestoneErrors(value, original, extendOnly);
+  const errors = milestoneErrors(value, original);
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {MILESTONES.map(({ key, label, hint, dateOnly }, i) => {
         const prev = i > 0 ? MILESTONES[i - 1].key : null;
         const locked = sequential && !!prev && (!value[prev] || !!errors[prev]);
-        const floor = extendOnly ? original?.[key] : todayStart();
-        const min = prev && value[prev] && (!floor || value[prev] > floor) ? value[prev] : floor;
+        const min = milestoneMin(value, key);
         const id = `${idPrefix}-${key}`;
         return (
           <div key={key} className="space-y-1">
@@ -70,7 +67,7 @@ export function GuidanceFields({ number, date, onChange, disabled = false, idPre
         <Label htmlFor={`${idPrefix}-date`} className="text-xs font-semibold text-slate-700">
           Ngày công văn <span className="text-red-600">*</span>
         </Label>
-        <Input id={`${idPrefix}-date`} type="date" value={date} disabled={disabled} max={localDay(new Date())}
+        <Input id={`${idPrefix}-date`} type="date" value={date} disabled={disabled}
           aria-invalid={!!errors.date} onChange={(e) => onChange({ number, date: e.target.value })}
           className={`text-xs ${errors.date ? "border-red-500" : ""}`} />
         {errors.date && <p role="alert" className="text-xs text-red-600">{errors.date}</p>}

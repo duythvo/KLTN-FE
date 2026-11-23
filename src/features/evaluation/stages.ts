@@ -34,8 +34,8 @@ export function evaluationStageItems(period?: PeriodResponseDto | null): PhaseIt
     `${day(period.startDate)} – ${day(period.personalDeadline)}`,
     `${day(period.personalDeadline)} – ${day(period.reviewDeadline ?? period.unitDeadline)}`,
     `${day(period.reviewDeadline ?? period.personalDeadline)} – ${day(period.unitDeadline)}`,
-    `${day(period.unitDeadline)} – ${day(period.endDate)}`,
-    `Hạn ${day(period.endDate)}`,
+    `Từ ${day(period.unitDeadline)}`,
+    "Khi ban hành quyết định",
   ] : [];
   return EVALUATION_STAGES.map((stage, i) => ({
     key: stage.key,
