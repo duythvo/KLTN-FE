@@ -827,8 +827,8 @@ export default function PersonalEvaluationDossierPage() {
   const handleSeedDepartmentData = async () => {
     if (!selectedPeriodId) return;
     try {
-      await evaluationApi.seedDepartmentEvaluations("CNTT", selectedPeriodId);
-      toast.success(DOSSIER_MESSAGES.seedDepartmentSuccess);
+      const msg = await evaluationApi.seedDeclarations("CNTT,QTKD", selectedPeriodId);
+      toast.success(msg, { duration: 15000 });
       await loadDossier(selectedPeriodId);
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, DOSSIER_MESSAGES.seedDepartmentFailed));
@@ -1059,7 +1059,7 @@ export default function PersonalEvaluationDossierPage() {
                 variant="outline"
                 onClick={handleSeedDepartmentData}
                 className="h-8 gap-1.5 border-slate-200 bg-white text-sm text-slate-700 sm:ml-auto"
-                title="Tạo và nộp hồ sơ cho 10 viên chức Khoa CNTT để kiểm thử các bước sau"
+                title="Tạo và nộp hồ sơ kê khai cho viên chức Khoa CNTT và QTKD chưa nộp (người đã nộp giữ nguyên) để kiểm thử các bước sau"
               >
                 <Users className="h-4 w-4" />
                 Tạo dữ liệu Khoa
@@ -1599,7 +1599,7 @@ export default function PersonalEvaluationDossierPage() {
                           <div className="border-b border-slate-200 pb-1.5 text-sm font-semibold text-slate-900">
                             I. Sơ lược lý lịch
                           </div>
-                          <div className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
+                          <div className="grid grid-cols-2 items-end gap-3 text-sm md:grid-cols-4">
                             <div>
                               <Label htmlFor="m6-birth" className="text-sm font-medium text-slate-600">Ngày sinh <span className="text-red-600">*</span></Label>
                               <Input
@@ -1609,14 +1609,14 @@ export default function PersonalEvaluationDossierPage() {
                                 max={new Date().toISOString().slice(0, 10)}
                                 onChange={(e) => setCstdcsReport({ ...cstdcsReport, birthDate: e.target.value })}
                                 disabled={isReadOnly}
-                                className="mt-1 h-8 bg-white text-sm"
+                                className="mt-1 h-9 bg-white text-sm"
                               />
                             </div>
                             <div>
                               <Label className="text-sm font-medium text-slate-600">Giới tính <span className="text-red-600">*</span></Label>
                               <Select value={cstdcsReport.gender || ""} disabled={isReadOnly}
                                 onValueChange={(v) => setCstdcsReport({ ...cstdcsReport, gender: v })}>
-                                <SelectTrigger aria-label="Giới tính" className="mt-1 h-8 bg-white text-sm"><SelectValue placeholder="Chọn" /></SelectTrigger>
+                                <SelectTrigger aria-label="Giới tính" className="mt-1 h-9 bg-white text-sm"><SelectValue placeholder="Chọn" /></SelectTrigger>
                                 <SelectContent>
                                   <SelectItem value="Nam">Nam</SelectItem>
                                   <SelectItem value="Nữ">Nữ</SelectItem>
@@ -1627,7 +1627,7 @@ export default function PersonalEvaluationDossierPage() {
                               <Label className="text-sm font-medium text-slate-600">Dân tộc <span className="text-red-600">*</span></Label>
                               <Select value={cstdcsReport.ethnicity || ""} disabled={isReadOnly}
                                 onValueChange={(v) => setCstdcsReport({ ...cstdcsReport, ethnicity: v })}>
-                                <SelectTrigger aria-label="Dân tộc" className="mt-1 h-8 bg-white text-sm"><SelectValue placeholder="Chọn" /></SelectTrigger>
+                                <SelectTrigger aria-label="Dân tộc" className="mt-1 h-9 bg-white text-sm"><SelectValue placeholder="Chọn" /></SelectTrigger>
                                 <SelectContent>
                                   <SelectItem value="Kinh">Kinh</SelectItem>
                                   <SelectItem value="Khác">Khác</SelectItem>
@@ -1642,7 +1642,7 @@ export default function PersonalEvaluationDossierPage() {
                                 onChange={(e) => setCstdcsReport({ ...cstdcsReport, religion: e.target.value })}
                                 placeholder="Không / Phật giáo / Công giáo..."
                                 disabled={isReadOnly}
-                                className="mt-1 h-8 bg-white text-sm"
+                                className="mt-1 h-9 bg-white text-sm"
                               />
                             </div>
                             <div>
@@ -1652,7 +1652,7 @@ export default function PersonalEvaluationDossierPage() {
                                 onChange={(e) => setCstdcsReport({ ...cstdcsReport, position: e.target.value })}
                                 placeholder="Giảng viên"
                                 disabled={isReadOnly}
-                                className="mt-1 h-8 bg-white text-sm"
+                                className="mt-1 h-9 bg-white text-sm"
                               />
                             </div>
                             <div>
@@ -1663,7 +1663,7 @@ export default function PersonalEvaluationDossierPage() {
                                   onChange={(e) => setCstdcsReport({ ...cstdcsReport, homeTown: e.target.value })}
                                   placeholder="Không tải được danh sách tỉnh — gõ tay"
                                   disabled={isReadOnly}
-                                  className="mt-1 h-8 bg-white text-sm"
+                                  className="mt-1 h-9 bg-white text-sm"
                                 />
                               ) : (
                                 <SearchableSelect
@@ -1688,7 +1688,7 @@ export default function PersonalEvaluationDossierPage() {
                                 onChange={(e) => setCstdcsReport({ ...cstdcsReport, residence: e.target.value })}
                                 placeholder="Địa chỉ hiện tại..."
                                 disabled={isReadOnly}
-                                className="mt-1 h-8 bg-white text-sm"
+                                className="mt-1 h-9 bg-white text-sm"
                               />
                             </div>
                             <div>
@@ -1698,7 +1698,7 @@ export default function PersonalEvaluationDossierPage() {
                                 onChange={(e) => setCstdcsReport({ ...cstdcsReport, educationLevel: e.target.value })}
                                 placeholder="Trung cấp LLCT; Thạc sĩ CNTT..."
                                 disabled={isReadOnly}
-                                className="mt-1 h-8 bg-white text-sm"
+                                className="mt-1 h-9 bg-white text-sm"
                               />
                             </div>
                             <div>
@@ -1708,7 +1708,7 @@ export default function PersonalEvaluationDossierPage() {
                                 onChange={(e) => setCstdcsReport({ ...cstdcsReport, degree: e.target.value })}
                                 placeholder="Thạc sĩ / Tiến sĩ..."
                                 disabled={isReadOnly}
-                                className="mt-1 h-8 bg-white text-sm"
+                                className="mt-1 h-9 bg-white text-sm"
                               />
                             </div>
                           </div>

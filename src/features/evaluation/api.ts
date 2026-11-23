@@ -759,6 +759,14 @@ export const evaluationApi = {
   },
 
   // Dev & Testing Utilities
+  /** Sinh hồ sơ kê khai đã nộp cho các khoa (người đã nộp thì bỏ qua) — trả về danh sách đã tạo. */
+  seedDeclarations: async (departmentCodes: string, periodId?: string): Promise<string> => {
+    const params = new URLSearchParams({ departmentCodes });
+    if (periodId) params.append("periodId", periodId);
+    const res = await apiClient.post<ApiResponse<string>>(`/api/ees/v1/dev/seed-declarations?${params.toString()}`);
+    return res.data.result;
+  },
+
   seedDepartmentEvaluations: async (departmentCode?: string, periodId?: string): Promise<string> => {
     const params = new URLSearchParams();
     if (departmentCode) params.append("departmentCode", departmentCode);
