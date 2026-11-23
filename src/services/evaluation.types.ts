@@ -52,6 +52,8 @@ export interface EndStageEarlyRequestDto {
 }
 
 export interface UpdatePeriodRequestDto {
+  /** Chỉ sửa được khi đợt còn Nháp. */
+  academicYear?: string;
   /** Công văn hướng dẫn tổng kết thi đua của Trường (in vào Tờ trình Mẫu 1). */
   guidanceDocNumber?: string;
   guidanceDocDate?: string;

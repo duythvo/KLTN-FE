@@ -42,6 +42,8 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { cn, getErrorMessage } from "@/lib/utils";
 import { EVALUATION_ADMIN_MESSAGES as MSG } from "@/constants/messages-evaluation-admin";
+import { GuidanceFields, MilestoneFields } from "@/features/evaluation/periodForm";
+import { EMPTY_MILESTONES, guidanceErrors, milestonesValid, type Milestones } from "@/features/evaluation/periodMilestones";
 
 // 5 Giai đoạn chuẩn theo quy chế IUH
 
@@ -72,7 +74,9 @@ export default function EvaluationPeriodsPage() {
   const [selectedPeriodForStage, setSelectedPeriodForStage] = useState<PeriodResponseDto | null>(null);
   const [executingStageAction, setExecutingStageAction] = useState(false);
   const [activeStageDialogTab, setActiveStageDialogTab] = useState<"stages" | "deadlines">("stages");
+  const [editOriginal, setEditOriginal] = useState<Milestones>(EMPTY_MILESTONES);
   const [editDeadlinesData, setEditDeadlinesData] = useState({
+    academicYear: "",
     name: "",
     guidanceDocNumber: "",
     guidanceDocDate: "",
@@ -86,24 +90,24 @@ export default function EvaluationPeriodsPage() {
 
   // Form State cho Tạo Đợt Mới
   const [formData, setFormData] = useState({
-    academicYear: "2026-2027",
-    name: "Đánh giá, phân loại viên chức và xét thi đua năm học 2026-2027",
+    academicYear: "",
+    name: "",
     guidanceDocNumber: "",
     guidanceDocDate: "",
-    ratingDeadline: "2027-05-25T17:00",
-    startDate: "2027-06-01",
-    personalDeadline: "2027-07-10T17:00",
-    reviewDeadline: "2027-07-15T17:00",
-    unitDeadline: "2027-07-20T16:00",
-    endDate: "2027-07-31T23:59",
+    ...EMPTY_MILESTONES,
   });
+  const pickMilestones = (d: Milestones): Milestones => ({
+    ratingDeadline: d.ratingDeadline, startDate: d.startDate, personalDeadline: d.personalDeadline,
+    reviewDeadline: d.reviewDeadline, unitDeadline: d.unitDeadline, endDate: d.endDate,
+  });
+  const periodName = (year: string) => `Đánh giá, phân loại viên chức và xét thi đua năm học ${year}`;
 
   // Tự động sinh tên đợt khi đổi năm học
   const handleAcademicYearChange = (year: string) => {
     setFormData((prev) => ({
       ...prev,
       academicYear: year,
-      name: `Đánh giá, phân loại viên chức và xét thi đua năm học ${year}`,
+      name: periodName(year),
     }));
   };
 
@@ -254,16 +258,21 @@ export default function EvaluationPeriodsPage() {
       return d.toISOString().slice(0, 10);
     };
 
-    setEditDeadlinesData({
-      name: p.name || "",
-      guidanceDocNumber: p.guidanceDocNumber || "",
-      guidanceDocDate: toDateInputFormat(p.guidanceDocDate),
+    const saved: Milestones = {
       ratingDeadline: toInputFormat(p.ratingDeadline),
-      startDate: toDateInputFormat(p.startDate),
+      startDate: toInputFormat(p.startDate),
       personalDeadline: toInputFormat(p.personalDeadline),
       reviewDeadline: toInputFormat(p.reviewDeadline),
       unitDeadline: toInputFormat(p.unitDeadline),
       endDate: toInputFormat(p.endDate),
+    };
+    setEditOriginal(saved);
+    setEditDeadlinesData({
+      academicYear: p.academicYear || "",
+      name: p.name || "",
+      guidanceDocNumber: p.guidanceDocNumber || "",
+      guidanceDocDate: toDateInputFormat(p.guidanceDocDate),
+      ...saved,
     });
     setActiveStageDialogTab(initialTab);
     setStageDialogOpen(true);
@@ -293,9 +302,13 @@ export default function EvaluationPeriodsPage() {
     setExecutingStageAction(true);
     try {
       await evaluationApi.updatePeriod(selectedPeriodForStage.id, {
-        name: editDeadlinesData.name.trim() || undefined,
-        guidanceDocNumber: editDeadlinesData.guidanceDocNumber.trim() || undefined,
-        guidanceDocDate: editDeadlinesData.guidanceDocDate ? new Date(editDeadlinesData.guidanceDocDate).toISOString() : undefined,
+        // năm học, tên, công văn chỉ sửa khi còn Nháp (đã phát hành: chỉ gia hạn mốc)
+        ...(editIsDraft ? {
+          academicYear: editDeadlinesData.academicYear.trim() || undefined,
+          name: editDeadlinesData.name.trim() || undefined,
+          guidanceDocNumber: editDeadlinesData.guidanceDocNumber.trim() || undefined,
+          guidanceDocDate: editDeadlinesData.guidanceDocDate ? new Date(editDeadlinesData.guidanceDocDate).toISOString() : undefined,
+        } : {}),
         ratingDeadline: editDeadlinesData.ratingDeadline ? new Date(editDeadlinesData.ratingDeadline).toISOString() : undefined,
         startDate: editDeadlinesData.startDate ? new Date(editDeadlinesData.startDate).toISOString() : undefined,
         personalDeadline: editDeadlinesData.personalDeadline ? new Date(editDeadlinesData.personalDeadline).toISOString() : undefined,
@@ -313,21 +326,25 @@ export default function EvaluationPeriodsPage() {
     }
   };
 
-  const createStep1Valid = !!formData.academicYear.trim() && /^\d{4}-\d{4}$/.test(formData.academicYear.trim()) && !!formData.name.trim();
-  // Bắt đầu < Hạn cá nhân < Hạn duyệt hồ sơ < Hạn đơn vị ≤ Kết thúc (backend kiểm tra lại cùng quy tắc)
-  const createStep2Valid = !!formData.ratingDeadline && new Date(formData.ratingDeadline) < new Date(formData.startDate)
-    && !!formData.startDate && !!formData.personalDeadline && !!formData.reviewDeadline && !!formData.unitDeadline && !!formData.endDate
-    && new Date(formData.startDate) < new Date(formData.personalDeadline)
-    && new Date(formData.personalDeadline) < new Date(formData.reviewDeadline)
-    && new Date(formData.reviewDeadline) < new Date(formData.unitDeadline)
-    && new Date(formData.unitDeadline) <= new Date(formData.endDate);
+  const yearValid = (y: string) => {
+    const m = /^(\d{4})-(\d{4})$/.exec(y.trim());
+    return !!m && Number(m[2]) === Number(m[1]) + 1;
+  };
+  const createStep1Valid = yearValid(formData.academicYear) && !!formData.name.trim()
+    && Object.keys(guidanceErrors(formData.guidanceDocNumber, formData.guidanceDocDate)).length === 0;
+  // Nạp điểm < Bắt đầu < Hạn cá nhân < Hạn duyệt < Hạn đơn vị ≤ Kết thúc, từ hôm nay, khớp năm học (backend kiểm tra lại)
+  const createStep2Valid = milestonesValid(pickMilestones(formData), formData.academicYear);
+  const editIsDraft = selectedPeriodForStage?.status === "DRAFT";
+  const editValid = milestonesValid(pickMilestones(editDeadlinesData), editDeadlinesData.academicYear, editOriginal, !editIsDraft)
+    && (!editIsDraft || (yearValid(editDeadlinesData.academicYear) && !!editDeadlinesData.name.trim()
+      && Object.keys(guidanceErrors(editDeadlinesData.guidanceDocNumber, editDeadlinesData.guidanceDocDate)).length === 0));
   const openCreateDialog = () => { setCreateStep(1); setDialogOpen(true); };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (createStep < 3) {
       if ((createStep === 1 && createStep1Valid) || (createStep === 2 && createStep2Valid)) setCreateStep(createStep + 1);
-      else toast.error(createStep === 1 ? "Nhập năm học (vd 2026-2027) và tên đợt." : "Các mốc phải theo thứ tự: hạn nạp điểm → bắt đầu → hạn cá nhân → hạn duyệt hồ sơ → hạn đơn vị → kết thúc.");
+      else toast.error(createStep === 1 ? "Nhập năm học (vd 2026-2027), tên đợt, số và ngày công văn." : "Nhập đủ 6 mốc và sửa các mốc đang báo lỗi.");
       return;
     }
     if (!formData.academicYear || !formData.name) {
@@ -345,8 +362,8 @@ export default function EvaluationPeriodsPage() {
       await evaluationApi.createPeriod({
         academicYear: formData.academicYear,
         name: formData.name,
-        guidanceDocNumber: formData.guidanceDocNumber.trim() || undefined,
-        guidanceDocDate: formData.guidanceDocDate ? new Date(formData.guidanceDocDate).toISOString() : undefined,
+        guidanceDocNumber: formData.guidanceDocNumber.trim(),
+        guidanceDocDate: new Date(formData.guidanceDocDate).toISOString(),
         ratingDeadline: new Date(formData.ratingDeadline).toISOString(),
         startDate: new Date(formData.startDate).toISOString(),
         personalDeadline: new Date(formData.personalDeadline).toISOString(),
@@ -650,110 +667,19 @@ export default function EvaluationPeriodsPage() {
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="sm:col-span-2">
-                    <Label htmlFor="createGuidanceNo" className="text-xs font-semibold text-slate-700">Số Công văn hướng dẫn của Trường</Label>
-                    <Input id="createGuidanceNo" value={formData.guidanceDocNumber} onChange={(e) => setFormData({ ...formData, guidanceDocNumber: e.target.value })}
-                      placeholder="VD: 1234/ĐHCN-TCHC" className="text-xs mt-1" />
-                  </div>
-                  <div>
-                    <Label htmlFor="createGuidanceDate" className="text-xs font-semibold text-slate-700">Ngày Công văn</Label>
-                    <Input id="createGuidanceDate" type="date" value={formData.guidanceDocDate} onChange={(e) => setFormData({ ...formData, guidanceDocDate: e.target.value })} className="text-xs mt-1" />
-                  </div>
-                </div>
-                <p className="text-xs text-slate-500">In vào Tờ trình (Mẫu 1) của các đơn vị: "Thực hiện Công văn số … ngày …". Có thể bổ sung sau khi tạo đợt.</p>
+                {formData.academicYear.trim() && !yearValid(formData.academicYear) && (
+                  <p role="alert" className="text-xs text-red-600">Năm học phải có dạng YYYY-YYYY liên tiếp, ví dụ 2026-2027.</p>
+                )}
+                <GuidanceFields idPrefix="create-guidance" number={formData.guidanceDocNumber} date={formData.guidanceDocDate}
+                  showErrors={!!(formData.guidanceDocNumber || formData.guidanceDocDate)}
+                  onChange={(g) => setFormData({ ...formData, guidanceDocNumber: g.number, guidanceDocDate: g.date })} />
+                <p className="text-xs text-slate-500">In vào Tờ trình (Mẫu 1) của các đơn vị: "Thực hiện Công văn số … ngày …".</p>
               </div>}
 
               {createStep === 2 && <div className="space-y-3">
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <Label htmlFor="ratingDeadline" className="text-xs font-semibold text-slate-700">
-                      Hạn nạp điểm tháng (thư ký) <span className="text-red-600">*</span>
-                    </Label>
-                    <Input
-                      id="ratingDeadline"
-                      type="datetime-local"
-                      value={formData.ratingDeadline}
-                      onChange={(e) => setFormData({ ...formData, ratingDeadline: e.target.value })}
-                      className="text-xs mt-1"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <Label htmlFor="startDate" className="text-xs font-semibold text-slate-700">
-                      Ngày bắt đầu
-                    </Label>
-                    <Input
-                      id="startDate"
-                      type="date"
-                      value={formData.startDate}
-                      onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
-                      className="text-xs mt-1"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <Label htmlFor="personalDeadline" className="text-xs font-semibold text-slate-700">
-                      Hạn cá nhân (Mẫu 01/02) <span className="text-red-600">*</span>
-                    </Label>
-                    <Input
-                      id="personalDeadline"
-                      type="datetime-local"
-                      value={formData.personalDeadline}
-                      onChange={(e) => setFormData({ ...formData, personalDeadline: e.target.value })}
-                      className="text-xs mt-1"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <Label htmlFor="reviewDeadline" className="text-xs font-semibold text-slate-700">
-                      Hạn duyệt hồ sơ (chốt DS bình xét) <span className="text-red-600">*</span>
-                    </Label>
-                    <Input
-                      id="reviewDeadline"
-                      type="datetime-local"
-                      value={formData.reviewDeadline}
-                      onChange={(e) => setFormData({ ...formData, reviewDeadline: e.target.value })}
-                      className="text-xs mt-1"
-                      required
-                    />
-                    <p className="mt-1 text-sm leading-snug text-slate-500">
-                      Chi bộ nhận xét, trưởng đơn vị duyệt / trả về, cán bộ nộp lại hồ sơ bị trả về đến mốc này. Sau đó danh sách bình xét bị chốt để họp bỏ phiếu.
-                    </p>
-                  </div>
-
-                  <div>
-                    <Label htmlFor="unitDeadline" className="text-xs font-semibold text-slate-700">
-                      Hạn đơn vị (Khoa/Phòng) <span className="text-red-600">*</span>
-                    </Label>
-                    <Input
-                      id="unitDeadline"
-                      type="datetime-local"
-                      value={formData.unitDeadline}
-                      onChange={(e) => setFormData({ ...formData, unitDeadline: e.target.value })}
-                      className="text-xs mt-1"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <Label htmlFor="endDate" className="text-xs font-semibold text-slate-700">
-                      Ngày kết thúc (Hội đồng)
-                    </Label>
-                    <Input
-                      id="endDate"
-                      type="datetime-local"
-                      value={formData.endDate}
-                      onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
-                      className="text-xs mt-1"
-                      required
-                    />
-                  </div>
-                </div>
+                <p className="text-xs text-slate-500">Nhập lần lượt từng mốc (từ hôm nay trở đi); mốc sau mở khi mốc trước đúng.</p>
+                <MilestoneFields idPrefix="create" academicYear={formData.academicYear} value={pickMilestones(formData)}
+                  onChange={(m) => setFormData({ ...formData, ...m })} />
               </div>}
 
               {createStep === 3 && (
@@ -761,6 +687,8 @@ export default function EvaluationPeriodsPage() {
                   <dl className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm sm:grid-cols-2">
                     <div><dt className="text-xs text-slate-500">Năm học</dt><dd className="font-semibold text-[#21409A]">{formData.academicYear}</dd></div>
                     <div><dt className="text-xs text-slate-500">Tên đợt</dt><dd className="font-medium text-slate-900">{formData.name}</dd></div>
+                    <div className="sm:col-span-2"><dt className="text-xs text-slate-500">Công văn hướng dẫn</dt>
+                      <dd className="font-medium text-slate-900">Số {formData.guidanceDocNumber} ngày {formData.guidanceDocDate ? new Date(formData.guidanceDocDate).toLocaleDateString("vi-VN") : ""}</dd></div>
                   </dl>
                   <PhaseTimeline title="Các giai đoạn" progress={0} items={evaluationStageItems({
                     id: "new", academicYear: formData.academicYear, name: formData.name, status: "DRAFT", createdAt: "",
@@ -929,117 +857,41 @@ export default function EvaluationPeriodsPage() {
                 </TabsContent>
 
                 <TabsContent value="deadlines" className="mt-4 max-h-[55vh] overflow-y-auto space-y-4">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="editName" className="text-xs font-semibold text-slate-700">
-                      Tên đợt
-                    </Label>
-                    <Input
-                      id="editName"
-                      value={editDeadlinesData.name}
-                      onChange={(e) => setEditDeadlinesData({ ...editDeadlinesData, name: e.target.value })}
-                      className="text-xs"
-                    />
-                  </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="sm:col-span-2">
-                    <Label htmlFor="editGuidanceNo" className="text-xs font-semibold text-slate-700">Số Công văn hướng dẫn của Trường</Label>
-                    <Input id="editGuidanceNo" value={editDeadlinesData.guidanceDocNumber} onChange={(e) => setEditDeadlinesData({ ...editDeadlinesData, guidanceDocNumber: e.target.value })}
-                      placeholder="VD: 1234/ĐHCN-TCHC" className="text-xs mt-1" />
-                  </div>
-                  <div>
-                    <Label htmlFor="editGuidanceDate" className="text-xs font-semibold text-slate-700">Ngày Công văn</Label>
-                    <Input id="editGuidanceDate" type="date" value={editDeadlinesData.guidanceDocDate} onChange={(e) => setEditDeadlinesData({ ...editDeadlinesData, guidanceDocDate: e.target.value })} className="text-xs mt-1" />
-                  </div>
-                </div>
-                <p className="text-xs text-slate-500">In vào Tờ trình (Mẫu 1) của các đơn vị: "Thực hiện Công văn số … ngày …". Có thể bổ sung sau khi tạo đợt.</p>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {!editIsDraft && (
+                    <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                      Đợt đã phát hành: không sửa năm học, tên đợt, công văn. Các mốc chỉ được lùi (gia hạn).
+                    </p>
+                  )}
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <div className="space-y-1.5">
-                      <Label htmlFor="editRatingDl" className="text-xs font-semibold text-slate-700">
-                        Hạn nạp điểm tháng
-                      </Label>
-                      <Input
-                        id="editRatingDl"
-                        type="datetime-local"
-                        value={editDeadlinesData.ratingDeadline}
-                        onChange={(e) => setEditDeadlinesData({ ...editDeadlinesData, ratingDeadline: e.target.value })}
-                        className="text-xs"
-                      />
+                      <Label htmlFor="editYear" className="text-xs font-semibold text-slate-700">Năm học</Label>
+                      <Input id="editYear" value={editDeadlinesData.academicYear} disabled={!editIsDraft} placeholder="2026-2027"
+                        onChange={(e) => setEditDeadlinesData({ ...editDeadlinesData, academicYear: e.target.value, name: periodName(e.target.value) })}
+                        className="text-xs" />
                     </div>
-
-                    <div className="space-y-1.5">
-                      <Label htmlFor="editStartDate" className="text-xs font-semibold text-slate-700">
-                        Ngày bắt đầu
-                      </Label>
-                      <Input
-                        id="editStartDate"
-                        type="date"
-                        value={editDeadlinesData.startDate}
-                        onChange={(e) => setEditDeadlinesData({ ...editDeadlinesData, startDate: e.target.value })}
-                        className="text-xs"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label htmlFor="editPersonalDl" className="text-xs font-semibold text-slate-700">
-                        Hạn cá nhân (Mẫu 01/02)
-                      </Label>
-                      <Input
-                        id="editPersonalDl"
-                        type="datetime-local"
-                        value={editDeadlinesData.personalDeadline}
-                        onChange={(e) => setEditDeadlinesData({ ...editDeadlinesData, personalDeadline: e.target.value })}
-                        className="text-xs"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label htmlFor="editReviewDl" className="text-xs font-semibold text-slate-700">
-                        Hạn duyệt hồ sơ (chốt DS bình xét)
-                      </Label>
-                      <Input
-                        id="editReviewDl"
-                        type="datetime-local"
-                        value={editDeadlinesData.reviewDeadline}
-                        onChange={(e) => setEditDeadlinesData({ ...editDeadlinesData, reviewDeadline: e.target.value })}
-                        className="text-xs"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label htmlFor="editUnitDl" className="text-xs font-semibold text-slate-700">
-                        Hạn đơn vị (Mẫu 06/07)
-                      </Label>
-                      <Input
-                        id="editUnitDl"
-                        type="datetime-local"
-                        value={editDeadlinesData.unitDeadline}
-                        onChange={(e) => setEditDeadlinesData({ ...editDeadlinesData, unitDeadline: e.target.value })}
-                        className="text-xs"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label htmlFor="editEndDl" className="text-xs font-semibold text-slate-700">
-                        Ngày kết thúc (Hội đồng)
-                      </Label>
-                      <Input
-                        id="editEndDl"
-                        type="datetime-local"
-                        value={editDeadlinesData.endDate}
-                        onChange={(e) => setEditDeadlinesData({ ...editDeadlinesData, endDate: e.target.value })}
-                        className="text-xs"
-                      />
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <Label htmlFor="editName" className="text-xs font-semibold text-slate-700">Tên đợt</Label>
+                      <Input id="editName" value={editDeadlinesData.name} disabled={!editIsDraft}
+                        onChange={(e) => setEditDeadlinesData({ ...editDeadlinesData, name: e.target.value })}
+                        className="text-xs" />
                     </div>
                   </div>
+                  {editIsDraft && editDeadlinesData.academicYear.trim() && !yearValid(editDeadlinesData.academicYear) && (
+                    <p role="alert" className="text-xs text-red-600">Năm học phải có dạng YYYY-YYYY liên tiếp, ví dụ 2026-2027.</p>
+                  )}
+                  <GuidanceFields idPrefix="edit-guidance" number={editDeadlinesData.guidanceDocNumber} date={editDeadlinesData.guidanceDocDate}
+                    disabled={!editIsDraft} showErrors={editIsDraft}
+                    onChange={(g) => setEditDeadlinesData({ ...editDeadlinesData, guidanceDocNumber: g.number, guidanceDocDate: g.date })} />
+                  <MilestoneFields idPrefix="edit" academicYear={editDeadlinesData.academicYear} value={pickMilestones(editDeadlinesData)}
+                    original={editOriginal} extendOnly={!editIsDraft} sequential={false}
+                    onChange={(m) => setEditDeadlinesData({ ...editDeadlinesData, ...m })} />
 
                   <div className="pt-2 flex justify-end">
                     <Button
                       type="button"
                       size="sm"
                       onClick={handleSaveDeadlines}
-                      disabled={executingStageAction}
+                      disabled={executingStageAction || !editValid}
                       className="bg-[#21409A] hover:bg-[#1b347d] text-white font-semibold"
                     >
                       {executingStageAction ? "Đang lưu..." : "Lưu mốc thời gian"}
