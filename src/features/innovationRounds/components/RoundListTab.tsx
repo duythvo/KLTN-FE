@@ -41,6 +41,7 @@ XCircle,
 } from "lucide-react";
 import { useCallback,useMemo,useState } from "react";
 import { toast } from "sonner";
+import { RoundPhaseJumpButtons } from "@/features/testTools/RoundPhaseJumpPanel";
 import {
 useActivateInnovationRound,
 useDeleteInnovationRound,
@@ -236,7 +237,7 @@ export function RoundListTab({
       },
       {
         header: "Thao tác",
-        className: "w-36 text-right pr-4 whitespace-nowrap",
+        className: "text-right pr-4 whitespace-nowrap",
         cell: (round) => (
           <TableActions>
             <TableViewButton
@@ -257,6 +258,7 @@ export function RoundListTab({
                 {isActivating ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}Kích hoạt
               </Button>
             )}
+            <RoundPhaseJumpButtons roundId={round.id} phaseCount={round.phaseCount ?? 0} status={round.innovationRoundStatus} />
             {canManage && onEditRound && (
               <TableEditButton
                 title={
