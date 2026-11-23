@@ -18,7 +18,7 @@ export const UNIT_REVIEW_MESSAGES = {
   exportCstdcsFailed: "Không thể xuất báo cáo CSTĐCS",
 
   // Party cell review
-  reviewRequiredFields: "Vui lòng nhập đủ các mục nhận xét bắt buộc",
+  reviewRequiredFields: "Vui lòng nhập đủ các mục nhận xét (Mẫu 03 không được để trống ô nào — không có khuyết điểm thì ghi \"Không\")",
   signatureRequired: "Vui lòng ký xác nhận trước khi gửi nhận xét",
   signatureSaved: "Đã áp chữ ký vào biểu mẫu",
   submitReviewSuccess: "Gửi nhận xét Chi bộ thành công",

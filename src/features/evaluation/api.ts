@@ -93,6 +93,12 @@ export const evaluationApi = {
     return res.data.result;
   },
 
+  /** Cảnh báo trước khi phát hành: đơn vị chưa có trưởng đơn vị, Đảng viên quản lý chưa có người nhận xét chi bộ. */
+  getPeriodReadiness: async (): Promise<string[]> => {
+    const res = await apiClient.get<ApiResponse<string[]>>("/api/ees/v1/periods/readiness");
+    return res.data.result ?? [];
+  },
+
   updatePeriodStatus: async (periodId: string, status: PeriodStatus): Promise<PeriodResponseDto> => {
     const res = await apiClient.patch<ApiResponse<PeriodResponseDto>>(
       `/api/ees/v1/periods/${periodId}/status?status=${status}`

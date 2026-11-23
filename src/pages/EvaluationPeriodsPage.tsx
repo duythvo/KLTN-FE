@@ -361,12 +361,15 @@ export default function EvaluationPeriodsPage() {
   const fmtDateTime = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("vi-VN") : "—");
 
   const handlePublish = async (period: PeriodResponseDto) => {
+    // cảnh báo (không chặn): đơn vị không có người duyệt, Đảng viên quản lý không có người nhận xét chi bộ
+    const gaps = await evaluationApi.getPeriodReadiness().catch(() => [] as string[]);
     const ok = await confirm({
       title: "Phát hành đợt đánh giá?",
       description: `Hạn nạp điểm tháng: ${fmtDateTime(period.ratingDeadline)} · Bắt đầu: ${new Date(period.startDate).toLocaleDateString("vi-VN")} · `
         + `Hạn nộp cá nhân: ${fmtDateTime(period.personalDeadline)} · Hạn duyệt hồ sơ: ${fmtDateTime(period.reviewDeadline)} · `
         + `Hạn nộp đơn vị: ${fmtDateTime(period.unitDeadline)}. Thư ký các đơn vị được báo nạp điểm tháng ngay. `
-        + `SAU KHI PHÁT HÀNH KHÔNG SỬA ĐƯỢC năm học, tên, công văn và lịch của đợt.`,
+        + `SAU KHI PHÁT HÀNH KHÔNG SỬA ĐƯỢC năm học, tên, công văn và lịch của đợt.`
+        + (gaps.length ? ` ⚠ CẦN XỬ LÝ TRƯỚC HẠN DUYỆT (nếu không hồ sơ sẽ bị treo): ${gaps.join(" • ")}` : ""),
       confirmText: "Phát hành",
       destructive: false,
     });

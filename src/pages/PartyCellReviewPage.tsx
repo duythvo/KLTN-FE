@@ -335,7 +335,7 @@ export default function PartyCellReviewPage() {
 
   const handleSubmitReview = async () => {
     if (!selectedEval) return;
-    if ([politicalIdeology, ethicsLifestyle, disciplineAwareness, workStyle, dutyAssessment, leadershipAssessment].some((v) => !v.trim())) {
+    if ([politicalIdeology, ethicsLifestyle, disciplineAwareness, workStyle, dutyAssessment, leadershipAssessment, weaknesses].some((v) => !v.trim())) {
       toast.warning(UNIT_REVIEW_MESSAGES.reviewRequiredFields);
       return;
     }
@@ -910,7 +910,7 @@ export default function PartyCellReviewPage() {
                   {/* Mục 2 — Khuyết điểm, hạn chế (đề mục chính thức của Mẫu 03) */}
                   <div className="space-y-1.5 p-3 bg-slate-50 border border-slate-200 rounded-lg">
                     <Label className="text-xs font-semibold text-slate-700">
-                      2. Khuyết điểm, hạn chế (nếu có)
+                      2. Khuyết điểm, hạn chế <span className="text-red-600">*</span>
                     </Label>
                     <Textarea
                       rows={2}
