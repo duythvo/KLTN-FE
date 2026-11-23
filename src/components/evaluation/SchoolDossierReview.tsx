@@ -7,7 +7,7 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { ProgressSteps } from "@/components/common/ProgressSteps";
 import { Textarea } from "@/components/ui/textarea";
 import { evaluationApi, type LeaderComments, type SchoolDecision, type SchoolPeople, type SchoolPersonRow } from "@/features/evaluation/api";
-import { exportMau0102, exportMau06, mau0102Values, buildMau06Data, part4From, RATING_LABELS, type DossierForExport } from "@/features/evaluation/exportDossier";
+import { exportMau0102, exportMau06, mau0102Values, buildMau06Data, part4From, RATING_LABELS, LEADER_PART_BLANK, type DossierForExport } from "@/features/evaluation/exportDossier";
 import type { EmulationDossierResponseDto } from "@/services/evaluation.types";
 import { getErrorMessage } from "@/lib/utils";
 import { SchoolCollectiveTab } from "@/components/evaluation/SchoolCollectiveTab";
@@ -100,6 +100,7 @@ export function SchoolDossierReview({ periodId, departmentId, dossierId, departm
   const withDept = (e: DossierForExport) => ({ ...e, departmentName: e.departmentName || departmentName });
   const part3 = (id: string) => {
     const l = leaderRow(id);
+    if (l?.leaderSelf) return { ...(l.collectiveOpinion ? { collectiveOpinion: l.collectiveOpinion } : {}), ...LEADER_PART_BLANK };
     const signed = !!dossier?.leaderSignature;
     const [y = "", m = "", d = ""] = (dossier?.proposalDate || "").split("-");
     return {

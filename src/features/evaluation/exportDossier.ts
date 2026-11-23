@@ -33,6 +33,9 @@ function signDate(submittedAt?: string) {
 const isWorkerForm = (formType?: string | null) => formType === "MAU_02_NGUOI_LAO_DONG" || formType === "MAU_06_NGUOI_LAO_DONG";
 
 /** Mục III (đơn vị / lãnh đạo ghi): ý kiến tập thể, nhận xét của lãnh đạo, ngày + chữ ký + tên người nhận xét. */
+/** Mẫu 01 III.2 của chính trưởng đơn vị: để trống hẳn (không dòng chấm). */
+export const LEADER_PART_BLANK = { leaderComment: "", leaderSignature: "", leaderName: "", leaderSignDay: "", leaderSignMonth: "", leaderSignYear: "" };
+
 export type Mau0102Part3 = Partial<Record<"collectiveOpinion" | "leaderComment" | "leaderSignature" | "leaderName"
   | "leaderSignDay" | "leaderSignMonth" | "leaderSignYear", string>>;
 

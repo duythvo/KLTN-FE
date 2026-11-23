@@ -37,7 +37,7 @@ export function LeaderCommentsPanel({ periodId, departmentId, data, canEdit, onS
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
-  const rows = useMemo(() => data?.rows ?? [], [data]);
+  const rows = useMemo(() => (data?.rows ?? []).filter((r) => !r.leaderSelf), [data]);
   const done = rows.filter((r) => r.leaderComment?.trim()).length;
   const locked = !data?.meetingFinished;
   const editable = canEdit && !locked && !!data?.editable;

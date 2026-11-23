@@ -32,7 +32,7 @@ import { Pagination } from "@/components/common/Pagination";
 import { DocumentPreviewDialog, type PreviewDoc } from "@/features/evaluation/components/DocumentPreviewDialog";
 import { useAuth } from "@/context/AuthContext";
 import { LeaderCommentsPanel } from "@/components/evaluation/LeaderCommentsPanel";
-import { exportMau0102, mau0102Blob, part4From, type Mau0102Part3 } from "@/features/evaluation/exportDossier";
+import { exportMau0102, LEADER_PART_BLANK, mau0102Blob, part4From, type Mau0102Part3 } from "@/features/evaluation/exportDossier";
 import type { LeaderCommentRow } from "@/features/evaluation/api";
 import { useEvaluationDevTools } from "@/features/evaluation/useEvaluationDevTools";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -843,11 +843,13 @@ export default function UnitEvaluationProposalMasterPage() {
   const stageStarted = !reviewDeadline || new Date() >= new Date(reviewDeadline);
   const stageStartText = reviewDeadline ? new Date(reviewDeadline).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }) : "";
   const meetingDone = !!leaderComments?.meetingFinished;
-  const commentsDone = !!leaderComments?.meetingFinished && leaderComments.rows.every((r) => !!r.leaderComment?.trim());
+  const commentsDone = !!leaderComments?.meetingFinished && leaderComments.rows.every((r) => r.leaderSelf || !!r.leaderComment?.trim());
   const unitDone = !!unitEval?.proposedRating && mau07Valid(parseMau07(unitEval?.criteriaScoresJson));
 
   /** Mục III Mẫu 01/02: ngày + chữ ký + tên chỉ có sau khi Trưởng khoa ký duyệt & nộp. */
   const part3For = (r: LeaderCommentRow): Mau0102Part3 => {
+    // trưởng đơn vị: chỉ ý kiến tập thể; nhận xét + chữ ký lãnh đạo trực tiếp để trống
+    if (r.leaderSelf) return { ...(r.collectiveOpinion ? { collectiveOpinion: r.collectiveOpinion } : {}), ...LEADER_PART_BLANK };
     const signed = !!dossier?.leaderSignature;
     const [y = "", m = "", d = ""] = signDay().split("-");
     return {

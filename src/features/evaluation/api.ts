@@ -864,6 +864,8 @@ export interface LeaderCommentRow {
   cstdcs: boolean;
   collectiveOpinion: string;
   leaderComment: string | null;
+  /** Hồ sơ của chính trưởng đơn vị: không nhận xét lãnh đạo, Mẫu 01 III.2 + chữ ký để trống. */
+  leaderSelf?: boolean;
 }
 export interface LeaderComments {
   meetingFinished: boolean;
