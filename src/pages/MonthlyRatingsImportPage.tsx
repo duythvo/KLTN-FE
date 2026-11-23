@@ -474,7 +474,7 @@ export default function MonthlyRatingsImportPage() {
               Đã ban hành <b className="text-emerald-700">{unitProgress.filter((u) => u.state === "PUBLISHED").length}/{unitProgress.length}</b> đơn vị
               · Chờ duyệt <b>{unitProgress.filter((u) => u.state === "SUBMITTED").length}</b>
               · Chưa gửi <b className="text-amber-700">{notSent.length}</b>
-              {activePeriod?.ratingDeadline && <> · Hạn nạp điểm của khoa: {fmtTime(activePeriod.ratingDeadline)}</>}
+              {activePeriod?.ratingDeadline && <> · Hạn nạp điểm của khoa: hết ngày {new Date(activePeriod.ratingDeadline).toLocaleDateString("vi-VN")}</>}
             </p>
           </CardHeader>
           {notSent.length > 0 && (

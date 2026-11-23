@@ -100,11 +100,6 @@ export const evaluationApi = {
     return res.data.result;
   },
 
-  /** Xoá đợt — chỉ đợt nháp. */
-  deletePeriod: async (periodId: string): Promise<void> => {
-    await apiClient.delete(`/api/ees/v1/periods/${periodId}`);
-  },
-
   endStageEarly: async (periodId: string, data?: EndStageEarlyRequestDto): Promise<PeriodResponseDto> => {
     const res = await apiClient.post<ApiResponse<PeriodResponseDto>>(
       `/api/ees/v1/periods/${periodId}/end-stage-early`,

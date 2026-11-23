@@ -15,7 +15,6 @@ import {
   Clock,
   Lock,
   Unlock,
-  Trash2,
   FastForward,
   Pencil,
   RotateCcw,
@@ -44,7 +43,7 @@ import { toast } from "sonner";
 import { cn, getErrorMessage } from "@/lib/utils";
 import { EVALUATION_ADMIN_MESSAGES as MSG } from "@/constants/messages-evaluation-admin";
 import { GuidanceFields, MilestoneFields } from "@/features/evaluation/periodForm";
-import { EMPTY_MILESTONES, guidanceErrors, milestonesValid, normalizeAcademicYear, type Milestones } from "@/features/evaluation/periodMilestones";
+import { EMPTY_MILESTONES, dayToIso, guidanceErrors, isoToDay, milestonesValid, normalizeAcademicYear, type Milestones } from "@/features/evaluation/periodMilestones";
 
 // 5 Giai đoạn chuẩn theo quy chế IUH
 
@@ -243,11 +242,6 @@ export default function EvaluationPeriodsPage() {
 
   const handleOpenStageDialog = (p: PeriodResponseDto, initialTab: "stages" | "deadlines" = "stages") => {
     setSelectedPeriodForStage(p);
-    const toInputFormat = (dStr?: string) => {
-      if (!dStr) return "";
-      const d = new Date(dStr);
-      return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-    };
     const toDateInputFormat = (dStr?: string) => {
       if (!dStr) return "";
       const d = new Date(dStr);
@@ -255,11 +249,11 @@ export default function EvaluationPeriodsPage() {
     };
 
     const saved: Milestones = {
-      ratingDeadline: toInputFormat(p.ratingDeadline),
-      startDate: toInputFormat(p.startDate),
-      personalDeadline: toInputFormat(p.personalDeadline),
-      reviewDeadline: toInputFormat(p.reviewDeadline),
-      unitDeadline: toInputFormat(p.unitDeadline),
+      ratingDeadline: isoToDay(p.ratingDeadline),
+      startDate: isoToDay(p.startDate),
+      personalDeadline: isoToDay(p.personalDeadline),
+      reviewDeadline: isoToDay(p.reviewDeadline),
+      unitDeadline: isoToDay(p.unitDeadline),
     };
     setEditOriginal(saved);
     setEditDeadlinesData({
@@ -302,11 +296,11 @@ export default function EvaluationPeriodsPage() {
         name: editDeadlinesData.name.trim() || undefined,
         guidanceDocNumber: editDeadlinesData.guidanceDocNumber.trim() || undefined,
         guidanceDocDate: editDeadlinesData.guidanceDocDate ? new Date(editDeadlinesData.guidanceDocDate).toISOString() : undefined,
-        ratingDeadline: editDeadlinesData.ratingDeadline ? new Date(editDeadlinesData.ratingDeadline).toISOString() : undefined,
-        startDate: editDeadlinesData.startDate ? new Date(editDeadlinesData.startDate).toISOString() : undefined,
-        personalDeadline: editDeadlinesData.personalDeadline ? new Date(editDeadlinesData.personalDeadline).toISOString() : undefined,
-        reviewDeadline: editDeadlinesData.reviewDeadline ? new Date(editDeadlinesData.reviewDeadline).toISOString() : undefined,
-        unitDeadline: editDeadlinesData.unitDeadline ? new Date(editDeadlinesData.unitDeadline).toISOString() : undefined,
+        ratingDeadline: editDeadlinesData.ratingDeadline ? dayToIso("ratingDeadline", editDeadlinesData.ratingDeadline) : undefined,
+        startDate: editDeadlinesData.startDate ? dayToIso("startDate", editDeadlinesData.startDate) : undefined,
+        personalDeadline: editDeadlinesData.personalDeadline ? dayToIso("personalDeadline", editDeadlinesData.personalDeadline) : undefined,
+        reviewDeadline: editDeadlinesData.reviewDeadline ? dayToIso("reviewDeadline", editDeadlinesData.reviewDeadline) : undefined,
+        unitDeadline: editDeadlinesData.unitDeadline ? dayToIso("unitDeadline", editDeadlinesData.unitDeadline) : undefined,
       });
       toast.success(MSG.saveDeadlinesSuccess);
       setStageDialogOpen(false);
@@ -321,7 +315,7 @@ export default function EvaluationPeriodsPage() {
   const yearValid = (y: string) => normalizeAcademicYear(y) !== null;
   const createStep1Valid = yearValid(formData.academicYear) && !!formData.name.trim()
     && Object.keys(guidanceErrors(formData.guidanceDocNumber, formData.guidanceDocDate)).length === 0;
-  // Bắt đầu < Hạn cá nhân < Hạn duyệt < Hạn đơn vị; hạn nạp điểm ≤ hạn cá nhân; từ hôm nay (backend kiểm tra lại)
+  // Hạn nạp điểm < Bắt đầu < Hạn cá nhân < Hạn duyệt < Hạn đơn vị, khác ngày nhau, từ hôm nay (backend kiểm tra lại)
   const createStep2Valid = milestonesValid(pickMilestones(formData));
   const editIsDraft = selectedPeriodForStage?.status === "DRAFT";
   const editValid = editIsDraft && milestonesValid(pickMilestones(editDeadlinesData), editOriginal)
@@ -333,7 +327,7 @@ export default function EvaluationPeriodsPage() {
     e.preventDefault();
     if (createStep < 3) {
       if ((createStep === 1 && createStep1Valid) || (createStep === 2 && createStep2Valid)) setCreateStep(createStep + 1);
-      else toast.error(createStep === 1 ? "Nhập năm học (vd 2026-2027), tên đợt, số và ngày công văn." : "Nhập đủ 5 mốc và sửa các mốc đang báo lỗi.");
+      else toast.error(createStep === 1 ? "Nhập năm học (vd 2026-2027), tên đợt, số và ngày công văn." : "Nhập đủ 5 mốc (theo thứ tự, không trùng ngày) và sửa các mốc đang báo lỗi.");
       return;
     }
     if (!formData.academicYear || !formData.name) {
@@ -348,11 +342,11 @@ export default function EvaluationPeriodsPage() {
         name: formData.name,
         guidanceDocNumber: formData.guidanceDocNumber.trim(),
         guidanceDocDate: new Date(formData.guidanceDocDate).toISOString(),
-        ratingDeadline: new Date(formData.ratingDeadline).toISOString(),
-        startDate: new Date(formData.startDate).toISOString(),
-        personalDeadline: new Date(formData.personalDeadline).toISOString(),
-        reviewDeadline: new Date(formData.reviewDeadline).toISOString(),
-        unitDeadline: new Date(formData.unitDeadline).toISOString(),
+        ratingDeadline: dayToIso("ratingDeadline", formData.ratingDeadline),
+        startDate: dayToIso("startDate", formData.startDate),
+        personalDeadline: dayToIso("personalDeadline", formData.personalDeadline),
+        reviewDeadline: dayToIso("reviewDeadline", formData.reviewDeadline),
+        unitDeadline: dayToIso("unitDeadline", formData.unitDeadline),
       });
       toast.success(MSG.createPeriodSuccess);
       setDialogOpen(false);
@@ -364,7 +358,7 @@ export default function EvaluationPeriodsPage() {
     }
   };
 
-  const fmtDateTime = (iso?: string) => (iso ? new Date(iso).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }) : "—");
+  const fmtDateTime = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("vi-VN") : "—");
 
   const handlePublish = async (period: PeriodResponseDto) => {
     const ok = await confirm({
@@ -383,23 +377,6 @@ export default function EvaluationPeriodsPage() {
       await loadPeriods();
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, MSG.updatePeriodStatusFailed));
-    }
-  };
-
-  const handleDelete = async (period: PeriodResponseDto) => {
-    const ok = await confirm({
-      title: "Xoá đợt nháp?",
-      description: `Đợt "${period.name}" (năm học ${period.academicYear}) sẽ bị xoá hẳn.`,
-      confirmText: "Xoá",
-      destructive: true,
-    });
-    if (!ok) return;
-    try {
-      await evaluationApi.deletePeriod(period.id);
-      toast.success("Đã xoá đợt nháp.");
-      await loadPeriods();
-    } catch (err: unknown) {
-      toast.error(getErrorMessage(err, "Không xoá được đợt."));
     }
   };
 
@@ -428,9 +405,6 @@ export default function EvaluationPeriodsPage() {
             <>
               <Button variant="ghost" size="sm" onClick={() => handleOpenStageDialog(p, "deadlines")} className="text-slate-600" title="Sửa đợt nháp" aria-label="Sửa đợt nháp">
                 <Pencil className="h-4 w-4" />
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => handleDelete(p)} className="text-slate-600 hover:text-red-600" title="Xoá đợt nháp" aria-label="Xoá đợt nháp">
-                <Trash2 className="h-4 w-4" />
               </Button>
               <Button size="sm" onClick={() => handlePublish(p)} className="gap-1.5 bg-emerald-600 text-xs text-white hover:bg-emerald-700">
                 <Unlock className="h-4 w-4" />Phát hành
@@ -649,7 +623,7 @@ export default function EvaluationPeriodsPage() {
               </div>}
 
               {createStep === 2 && <div className="space-y-3">
-                <p className="text-xs text-slate-500">Nhập lần lượt từng mốc (từ hôm nay trở đi); mốc sau mở khi mốc trước đúng.</p>
+                <p className="text-xs text-slate-500">Chọn lần lượt từng ngày (từ hôm nay trở đi, mốc sau phải sau ngày mốc trước); hạn tính đến hết ngày đó.</p>
                 <MilestoneFields idPrefix="create" value={pickMilestones(formData)}
                   onChange={(m) => setFormData({ ...formData, ...m })} />
               </div>}

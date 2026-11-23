@@ -1,26 +1,23 @@
 
 /**
  * Ô nhập công văn và 5 mốc thời gian của đợt đánh giá — dùng chung cho Tạo đợt và Sửa đợt (chỉ đợt nháp).
+ * Mốc chỉ chọn ngày ("YYYY-MM-DD"): ngày bắt đầu tính từ 00:00, các hạn tính hết 23:59:59 của ngày đó.
  * Kiểm tra ngay khi nhập (backend kiểm tra lại cùng quy tắc):
  * - mốc từ hôm nay trở đi (mốc không đổi khi sửa thì bỏ qua);
- * - bắt đầu < hạn cá nhân < hạn duyệt < hạn đơn vị; hạn nạp điểm tháng ≤ hạn cá nhân;
+ * - hạn nạp điểm < bắt đầu < hạn cá nhân < hạn duyệt < hạn đơn vị, mỗi mốc khác ngày mốc trước;
  * - không có ngày kết thúc: đợt kết thúc khi ban hành quyết định khen thưởng;
  * - nhập xong (và đúng) mốc trước mới mở mốc sau.
  */
 export type MilestoneKey = "ratingDeadline" | "startDate" | "personalDeadline" | "reviewDeadline" | "unitDeadline";
 export type Milestones = Record<MilestoneKey, string>;
 
-/** dateOnly: chỉ chọn ngày, lưu dạng "YYYY-MM-DDT00:00". after: các mốc phải đứng trước (strict: phải sau hẳn). */
-export const MILESTONES: { key: MilestoneKey; label: string; hint?: string; dateOnly?: boolean;
-  after: { key: MilestoneKey; strict: boolean }[] }[] = [
-  { key: "ratingDeadline", label: "Hạn nạp điểm tháng", after: [],
-    hint: "Hạn khoa nạp và gửi danh sách xếp loại tháng; không sau hạn nộp hồ sơ cá nhân." },
-  { key: "startDate", label: "Ngày bắt đầu", dateOnly: true, after: [] },
-  { key: "personalDeadline", label: "Hạn nộp hồ sơ cá nhân",
-    after: [{ key: "startDate", strict: true }, { key: "ratingDeadline", strict: false }] },
-  { key: "reviewDeadline", label: "Hạn duyệt hồ sơ (chốt DS bình xét)", after: [{ key: "personalDeadline", strict: true }],
-    hint: "Chi bộ nhận xét, trưởng đơn vị duyệt / trả về đến mốc này; sau đó bắt đầu giai đoạn bình xét." },
-  { key: "unitDeadline", label: "Hạn nộp hồ sơ đơn vị", after: [{ key: "reviewDeadline", strict: true }],
+export const MILESTONES: { key: MilestoneKey; label: string; hint?: string }[] = [
+  { key: "ratingDeadline", label: "Hạn nạp điểm tháng", hint: "Hạn khoa nạp và gửi danh sách xếp loại tháng cho Phòng TC-HC." },
+  { key: "startDate", label: "Ngày bắt đầu" },
+  { key: "personalDeadline", label: "Hạn nộp hồ sơ cá nhân" },
+  { key: "reviewDeadline", label: "Hạn duyệt hồ sơ (chốt DS bình xét)",
+    hint: "Chi bộ nhận xét, trưởng đơn vị duyệt / trả về đến hết ngày này; sau đó bắt đầu giai đoạn bình xét." },
+  { key: "unitDeadline", label: "Hạn nộp hồ sơ đơn vị",
     hint: "Sau mốc này là giai đoạn cấp Trường; đợt kết thúc khi ban hành quyết định khen thưởng." },
 ];
 
@@ -30,8 +27,13 @@ export const EMPTY_MILESTONES: Milestones = {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 export const localDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-export const todayStart = () => `${localDay(new Date())}T00:00`;
-const labelOf = (key: MilestoneKey) => MILESTONES.find(m => m.key === key)!.label.toLowerCase();
+const nextDay = (day: string) => { const d = new Date(`${day}T00:00`); d.setDate(d.getDate() + 1); return localDay(d); };
+
+/** Ngày đã lưu (ISO) → "YYYY-MM-DD" theo giờ máy. */
+export const isoToDay = (iso?: string) => (iso ? localDay(new Date(iso)) : "");
+/** "YYYY-MM-DD" → ISO gửi backend: ngày bắt đầu 00:00, các hạn 23:59:59. */
+export const dayToIso = (key: MilestoneKey, day: string) =>
+  new Date(`${day}T${key === "startDate" ? "00:00:00" : "23:59:59"}`).toISOString();
 
 /** "2026 - 2027", "2026/2027", "2026–2027", "26-27" → "2026-2027"; null nếu không phải hai năm liền nhau. */
 export function normalizeAcademicYear(raw: string): string | null {
@@ -44,24 +46,23 @@ export function normalizeAcademicYear(raw: string): string | null {
 
 export function milestoneErrors(v: Milestones, original?: Milestones) {
   const errors: Partial<Record<MilestoneKey, string>> = {};
-  for (const { key, after } of MILESTONES) {
-    const value = v[key];
-    if (!value) continue;
-    const t = new Date(value).getTime();
-    if ((!original || value !== original[key]) && t < new Date(todayStart()).getTime()) {
-      errors[key] = "Phải từ hôm nay trở đi.";
-      continue;
-    }
-    const broken = after.find(a => v[a.key] && (a.strict ? t <= new Date(v[a.key]).getTime() : t < new Date(v[a.key]).getTime()));
-    if (broken) errors[key] = broken.strict ? `Phải sau ${labelOf(broken.key)}.` : `Không được trước ${labelOf(broken.key)}.`;
-  }
+  const today = localDay(new Date());
+  MILESTONES.forEach(({ key }, i) => {
+    const day = v[key];
+    if (!day) return;
+    const prev = i > 0 ? MILESTONES[i - 1] : null;
+    if ((!original || day !== original[key]) && day < today) errors[key] = "Phải từ hôm nay trở đi.";
+    else if (prev && v[prev.key] && day <= v[prev.key]) errors[key] = `Phải sau ngày ${prev.label.toLowerCase()} (không trùng ngày).`;
+  });
   return errors;
 }
 
-/** Giá trị nhỏ nhất cho ô nhập (thuộc tính min): hôm nay hoặc mốc đứng trước muộn nhất. */
+/** Ngày nhỏ nhất chọn được (thuộc tính min): hôm nay, hoặc ngày sau mốc trước. */
 export function milestoneMin(v: Milestones, key: MilestoneKey): string {
-  const floors = MILESTONES.find(m => m.key === key)!.after.map(a => v[a.key]).filter(Boolean);
-  return [todayStart(), ...floors].sort().at(-1)!;
+  const i = MILESTONES.findIndex(m => m.key === key);
+  const today = localDay(new Date());
+  const prev = i > 0 ? v[MILESTONES[i - 1].key] : "";
+  return prev && nextDay(prev) > today ? nextDay(prev) : today;
 }
 
 export const milestonesValid = (v: Milestones, original?: Milestones) =>
