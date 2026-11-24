@@ -12,7 +12,7 @@ import type { PersonalEvaluationResponseDto } from "@/services/evaluation.types"
 export type DossierForExport = Pick<PersonalEvaluationResponseDto,
   "fullName" | "personalId" | "departmentName" | "formType" | "selfRating" | "isManager" | "strengths" | "weaknesses"
   | "remedies" | "criteriaScoresJson" | "cstdcsReportJson" | "signatureUrl" | "submittedAt" | "academicYear">
-  & Partial<Pick<PersonalEvaluationResponseDto, "leaderSignatureUrl" | "leaderSignerName">> & { id?: string };
+  & Partial<Pick<PersonalEvaluationResponseDto, "leaderSignatureUrl" | "leaderSignerName" | "extraValues">> & { id?: string };
 
 /** Phiếu của người này: hệ thống lấy "Dữ liệu hệ thống" của mẫu theo đúng phiếu (người, đợt, đơn vị). */
 const ctxOf = (d: DossierForExport) => (d.id ? { evaluationId: d.id } : undefined);
@@ -111,6 +111,7 @@ export function mau0102Values(d: DossierForExport) {
   ].filter(Boolean).join("\n\n");
 
   return {
+      ...(d.extraValues ?? {}), // "Thông tin bổ sung" — ô nhập tự sinh từ biến của mẫu
       academicYear: d.academicYear || "",
       fullName: d.fullName || "",
       position: c.position || "",

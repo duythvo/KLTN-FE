@@ -236,6 +236,8 @@ export interface PersonalEvaluationRequestDto {
   criteriaScoresJson?: string;
   signatureUrl?: string;
   cstdcsReportJson?: string;
+  /** "Thông tin bổ sung" (ô nhập tự sinh từ mẫu V3): tên biến → giá trị. */
+  extraValues?: Record<string, unknown>;
   isProxy?: boolean;
   proxyTargetUserId?: string;
   proxySignatureScanUrl?: string;
@@ -298,6 +300,8 @@ export interface PersonalEvaluationResponseDto {
   leaderSignerName?: string | null;
   signedAt?: string;
   cstdcsReportJson?: string;
+  /** "Thông tin bổ sung" (ô nhập tự sinh từ mẫu V3). */
+  extraValues?: Record<string, unknown> | null;
   isProxy?: boolean;
   proxyUserId?: string;
   proxyUserName?: string;

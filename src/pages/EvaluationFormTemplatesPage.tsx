@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { InputFieldsPreview } from "@/features/evaluation/InputFieldsPreview";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, Check, CheckCircle2, Copy, History, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
@@ -149,6 +150,7 @@ export default function EvaluationFormTemplatesPage() {
             ? <span className="inline-flex items-center gap-1 text-emerald-700"><CheckCircle2 className="size-4" />Đang dùng: {f.v3TemplateName}</span>
             : <span>Chưa có mẫu — đang xuất bằng mẫu mặc định</span>}
         </p>
+        {f.v3TemplateId && <InputFieldsPreview code={f.code} />}
       </div>
       <div className="col-span-2 flex flex-wrap items-center justify-end gap-2 sm:col-span-1 sm:flex-nowrap">
         {/* cùng bố cục với card thư viện sáng kiến: nút chính có màu + menu ⋯ (Sửa · Nhân bản · — · Xóa) */}

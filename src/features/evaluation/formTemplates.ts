@@ -70,6 +70,9 @@ export const formTemplateApi = {
   /** context: đợt / đơn vị / người / hồ sơ — để hệ thống tự lấy "Dữ liệu hệ thống" của mẫu (danh sách danh hiệu theo mốc…). */
   renderV3: async (code: FormTemplateCode, values: Record<string, unknown>, context?: SourceContext) =>
     (await apiClient.post<Blob>(`${BASE}/${code}/render`, { values, context }, { responseType: "blob", timeout: 60_000 })).data,
+  /** Ô nhập tự sinh: biến của mẫu V3 (mẫu đợt nếu có periodId) mà hệ thống không có dữ liệu. */
+  inputFields: async (code: FormTemplateCode, periodId?: string) =>
+    (await apiClient.get<{ result: import("@/services/formTemplate.types").FieldSchema[] }>(`${BASE}/${code}/input-fields`, { params: { periodId } })).data.result ?? [],
   /** Biểu mẫu đợt đã ghim (mỗi chức năng một phiên bản mẫu V3). */
   periodTemplates: async (periodId: string) =>
     (await apiClient.get<{ result: PeriodTemplatePin[] }>(`${BASE}/period/${periodId}`)).data.result ?? [],
