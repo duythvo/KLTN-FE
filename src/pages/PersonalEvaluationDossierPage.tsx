@@ -1,4 +1,4 @@
-import { exportMau0102, exportMau06, part4From, type DossierForExport } from "@/features/evaluation/exportDossier";
+import { downloadStoredFile, exportMau0102, exportMau06, part4From, type DossierForExport } from "@/features/evaluation/exportDossier";
 import { PageLoading } from "@/components/common/PageLoading";
 import { historyApi, toDossierTables } from "@/features/evaluation/history";
 import { MonthlyRatingGrid } from "@/features/evaluation/components/MonthlyRatingGrid";
@@ -849,9 +849,15 @@ export default function PersonalEvaluationDossierPage() {
     signatureUrl: signatureUrl || dossier?.signatureUrl,
   } as DossierForExport);
 
+  /** Bản đã lưu lúc đơn vị nộp (không đổi khi đổi mẫu); chưa lưu / lỗi tra cứu → undefined, sinh như cũ. */
+  const storedKey = async (code: "MAU_0102" | "MAU_06") => !dossier?.id ? undefined
+    : (await evaluationApi.getMySubmittedDossiers().catch(() => [])).find((m) => m.evaluationId === dossier.id)?.files?.[code];
+
   const handleExportFilledDocx = async () => {
     try {
-      await exportMau0102(exportSource(), dossier?.leaderComment ? { leaderComment: dossier.leaderComment } : {}, part4From(dossier ?? {}, decision));
+      const key = await storedKey("MAU_0102");
+      if (key) await downloadStoredFile(key);
+      else await exportMau0102(exportSource(), dossier?.leaderComment ? { leaderComment: dossier.leaderComment } : {}, part4From(dossier ?? {}, decision));
       toast.success(DOSSIER_MESSAGES.exportFormSuccess);
     } catch (err) {
       toast.error(getErrorMessage(err, DOSSIER_MESSAGES.exportFormFailed));
@@ -860,7 +866,9 @@ export default function PersonalEvaluationDossierPage() {
 
   const handleExportCstdcsDocx = async () => {
     try {
-      await exportMau06(exportSource());
+      const key = await storedKey("MAU_06");
+      if (key) await downloadStoredFile(key);
+      else await exportMau06(exportSource());
       toast.success(DOSSIER_MESSAGES.exportCstdcsSuccess);
     } catch (err) {
       toast.error(getErrorMessage(err, DOSSIER_MESSAGES.exportCstdcsFailed));

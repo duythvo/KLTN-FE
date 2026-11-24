@@ -1,4 +1,11 @@
+import { saveAs } from "file-saver";
+import { evaluationApi } from "@/features/evaluation/api";
 import { exportForm, fillForm } from "@/features/evaluation/formTemplates";
+
+/** Tải file đã lưu trong bộ hồ sơ lúc nộp (tên gốc, bỏ tiền tố uuid_ của kho). */
+export async function downloadStoredFile(key: string) {
+  saveAs(await evaluationApi.getDossierScan(key), (key.split("/").pop() ?? "ho_so.docx").replace(/^[0-9a-f-]{36}_/, ""));
+}
 import type { PersonalEvaluationResponseDto } from "@/services/evaluation.types";
 
 /** The fields of a personal evaluation the Word forms need; the dossier page passes its unsaved state in this shape. */

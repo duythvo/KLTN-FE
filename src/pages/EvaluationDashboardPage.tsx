@@ -17,6 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { evaluationStageItems } from "@/features/evaluation/stages";
 import { DonutChart } from "@/features/dashboard/components/DonutChart";
 import { useAuth } from "@/context/AuthContext";
+import { SIMPLE_SCHOOL } from "@/features/evaluation/schoolMode";
 import { StatKpiCard } from "@/features/dashboard/components/StatKpiCard";
 import { evaluationApi, type EvaluationStatistics, type PartyStatRow } from "@/features/evaluation/api";
 import { MonthlyRatingGrid } from "@/features/evaluation/components/MonthlyRatingGrid";
@@ -27,10 +28,12 @@ import { declaresEvaluation, isEmulationCouncilMember, isPartyCellMember, isUnit
 import type { PeriodResponseDto, PersonalEvaluationResponseDto } from "@/services/evaluation.types";
 
 
-const UNIT_STATUS: Record<string, string> = { DRAFT: "Đang soạn", SUBMITTED: "Đã nộp", APPRAISED: "Đã thẩm định", APPROVED: "Đã duyệt" };
+const UNIT_STATUS: Record<string, string> = { DRAFT: "Đang soạn", SUBMITTED: "Đã nộp", APPRAISED: "Đã thẩm định", APPROVED: "Đã duyệt", RETURNED: "Bị trả về" };
 const DOSSIER_STATUS: Record<string, string> = {
-  DRAFT: "Đang soạn", SUBMITTED: "Đã nộp trường", PENDING_COUNCIL_EXCEPTION: "Chờ Hội đồng", COUNCIL_APPROVED: "Trường thông qua",
+  DRAFT: "Đang soạn", SUBMITTED: "Đã nộp trường", PENDING_COUNCIL_EXCEPTION: "Chờ Hội đồng", COUNCIL_APPROVED: "Trường thông qua", RETURNED: "Trường trả về",
 };
+/** Badge trạng thái Mẫu 07 / hồ sơ thi đua: bị trả về đỏ, đã nộp trở đi xanh, chưa có viền. */
+const statusVariant = (s?: string | null) => (s === "RETURNED" ? "destructive" : s && s !== "DRAFT" ? "success" : "outline");
 const TITLE_LABEL: Record<string, string> = { TITLE_LDTT_CN: "Lao động tiên tiến", TITLE_CSTDCS: "Chiến sĩ thi đua cơ sở" };
 /** Nhóm người cần đôn đốc, theo thứ tự cần xử lý trước. */
 const FOLLOW_UP: { keys: string[]; label: string; tone: string }[] = [
@@ -264,7 +267,7 @@ function SchoolView({ period }: { period: PeriodResponseDto }) {
               <StatKpiCard index={3} title="Đã bình xét" value={reviewed} icon={BadgeCheck} colorTheme="emerald" share={staff ? reviewed / staff : 0} shareLabel="cán bộ" subtitle={`${s.FINAL_APPROVED ?? 0} trường đã công nhận`} />
             </div>
 
-            {q && (
+            {q && !SIMPLE_SCHOOL && (
               <Card className={`border shadow-2xs ${q.groupA > q.ceiling ? "border-rose-200 bg-rose-50/50" : "border-slate-200"}`}>
                 <CardContent className="flex flex-col gap-4 p-5 md:flex-row md:items-center">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[#21409A]"><Scale className="h-5 w-5" /></span>
@@ -326,8 +329,8 @@ function SchoolView({ period }: { period: PeriodResponseDto }) {
                             <TableCell className="text-right tabular-nums">{u.reviewed}</TableCell>
                             <TableCell>
                               <div className="flex flex-col items-start gap-1 whitespace-nowrap">
-                                <Badge title="Mẫu 07" variant={u.unitEvaluationStatus && u.unitEvaluationStatus !== "DRAFT" ? "success" : "outline"}>07: {UNIT_STATUS[u.unitEvaluationStatus ?? ""] ?? "Chưa có"}</Badge>
-                                <Badge title="Hồ sơ thi đua" variant={u.dossierStatus && u.dossierStatus !== "DRAFT" ? "success" : "outline"}>HS: {DOSSIER_STATUS[u.dossierStatus ?? ""] ?? "Chưa có"}</Badge>
+                                <Badge title="Mẫu 07" variant={statusVariant(u.unitEvaluationStatus)}>07: {UNIT_STATUS[u.unitEvaluationStatus ?? ""] ?? "Chưa có"}</Badge>
+                                <Badge title="Hồ sơ thi đua" variant={statusVariant(u.dossierStatus)}>HS: {DOSSIER_STATUS[u.dossierStatus ?? ""] ?? "Chưa có"}</Badge>
                               </div>
                             </TableCell>
                           </TableRow>
@@ -392,12 +395,12 @@ function SubmittedTable({ rows }: { rows: EvaluationStatistics["submittedList"] 
               <TableHead>Tự xếp loại</TableHead>
               <TableHead>Danh hiệu đăng ký</TableHead>
               <TableHead>Đơn vị xếp loại</TableHead>
-              <TableHead>Trường xếp loại</TableHead>
+              {!SIMPLE_SCHOOL && <TableHead>Trường xếp loại</TableHead>}
               <TableHead>Trạng thái</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {list.length === 0 && <TableRow><TableCell colSpan={6} className="py-8 text-center text-sm text-slate-500">Không có hồ sơ.</TableCell></TableRow>}
+            {list.length === 0 && <TableRow><TableCell colSpan={SIMPLE_SCHOOL ? 5 : 6} className="py-8 text-center text-sm text-slate-500">Không có hồ sơ.</TableCell></TableRow>}
             {list.map((r) => (
               <TableRow key={r.personalId ?? r.fullName}>
                 <TableCell className="font-medium text-slate-900">{r.fullName}<span className="block text-xs font-normal text-slate-500">{r.personalId}</span></TableCell>
@@ -407,7 +410,7 @@ function SubmittedTable({ rows }: { rows: EvaluationStatistics["submittedList"] 
                     : <div className="flex flex-wrap gap-1">{r.titles.map((t) => <Badge key={t} variant="outline" className="text-xs font-semibold" style={TITLE_COLOR[t] ? { color: TITLE_COLOR[t], borderColor: `${TITLE_COLOR[t]}66`, background: `${TITLE_COLOR[t]}14` } : undefined}>{SHORT_TITLE[t] ?? t}</Badge>)}</div>}
                 </TableCell>
                 <TableCell className={`text-sm ${changed(r.selfRating, r.unitRating) ? "font-medium text-amber-700" : ""}`}>{rating(r.unitRating)}</TableCell>
-                <TableCell className={`text-sm ${changed(r.unitRating ?? r.selfRating, r.schoolRating) ? "font-medium text-amber-700" : ""}`}>{rating(r.schoolRating)}</TableCell>
+                {!SIMPLE_SCHOOL && <TableCell className={`text-sm ${changed(r.unitRating ?? r.selfRating, r.schoolRating) ? "font-medium text-amber-700" : ""}`}>{rating(r.schoolRating)}</TableCell>}
                 <TableCell><Badge variant={r.status === "FINAL_APPROVED" ? "success" : r.status === "UNIT_REVIEWED" || r.status === "UNIT_APPROVED" ? "default" : "secondary"}>{DOSSIER_STATUS_LABEL[r.status] ?? r.status}</Badge></TableCell>
               </TableRow>
             ))}
@@ -452,6 +455,8 @@ function UnitView({ period }: { period: PeriodResponseDto }) {
   const overdue = left != null && left < 0;
   const groups = overdue ? OVERDUE : FOLLOW_UP;
   const r = data.unitResult;
+  // cấp Trường rút gọn: không ghi kết quả riêng — duyệt hồ sơ là giữ nguyên kết quả của khoa
+  const kept = SIMPLE_SCHOOL && r?.dossierStatus === "COUNCIL_APPROVED";
   const s = data.byStatus;
   const lateTone = left != null && left <= 3 && submitted < staff;
 
@@ -467,8 +472,8 @@ function UnitView({ period }: { period: PeriodResponseDto }) {
           </p>
         )}
         {unit && <>
-          <span className="flex items-center gap-1.5 text-sm text-slate-600">Mẫu 07 <Badge variant={unit.unitEvaluationStatus && unit.unitEvaluationStatus !== "DRAFT" ? "success" : "outline"}>{UNIT_STATUS[unit.unitEvaluationStatus ?? ""] ?? "Chưa có"}</Badge></span>
-          <span className="flex items-center gap-1.5 text-sm text-slate-600">Hồ sơ thi đua <Badge variant={unit.dossierStatus && unit.dossierStatus !== "DRAFT" ? "success" : "outline"}>{DOSSIER_STATUS[unit.dossierStatus ?? ""] ?? "Chưa có"}</Badge></span>
+          <span className="flex items-center gap-1.5 text-sm text-slate-600">Mẫu 07 <Badge variant={statusVariant(unit.unitEvaluationStatus)}>{UNIT_STATUS[unit.unitEvaluationStatus ?? ""] ?? "Chưa có"}</Badge></span>
+          <span className="flex items-center gap-1.5 text-sm text-slate-600">Hồ sơ thi đua <Badge variant={statusVariant(unit.dossierStatus)}>{DOSSIER_STATUS[unit.dossierStatus ?? ""] ?? "Chưa có"}</Badge></span>
         </>}
         <Button variant="outline" size="sm" onClick={reload} className="ml-auto"><RefreshCw className="h-4 w-4" />Làm mới</Button>
       </div>
@@ -483,9 +488,9 @@ function UnitView({ period }: { period: PeriodResponseDto }) {
       <div className="grid gap-4 lg:grid-cols-3">
       {r && (
         <div className="space-y-4">
-          <ResultTile label="Mức độ hoàn thành" proposed={rating(r.proposedRating)} school={r.schoolRating ? rating(r.schoolRating) : null} changed={!!r.schoolRating && r.schoolRating !== r.proposedRating} />
+          <ResultTile label="Mức độ hoàn thành" proposed={rating(r.proposedRating)} school={kept ? rating(r.proposedRating) : r.schoolRating ? rating(r.schoolRating) : null} changed={!kept && !!r.schoolRating && r.schoolRating !== r.proposedRating} />
           <ResultTile label="Danh hiệu tập thể" proposed={COLLECTIVE_TITLE[r.titleProposed ?? "NONE"] ?? r.titleProposed ?? "—"}
-            school={r.schoolTitle ? COLLECTIVE_TITLE[r.schoolTitle] ?? r.schoolTitle : null} changed={!!r.schoolTitle && r.schoolTitle !== (r.titleProposed ?? "NONE")} />
+            school={kept ? COLLECTIVE_TITLE[r.titleProposed ?? "NONE"] ?? r.titleProposed ?? "—" : r.schoolTitle ? COLLECTIVE_TITLE[r.schoolTitle] ?? r.schoolTitle : null} changed={!kept && !!r.schoolTitle && r.schoolTitle !== (r.titleProposed ?? "NONE")} />
         </div>
       )}
         <div className={r ? "lg:col-span-2" : "lg:col-span-3"}><TitlesCard data={data} /></div>
@@ -671,11 +676,11 @@ function PersonalView({ period }: { period: PeriodResponseDto }) {
           </CardContent>
         </Card>
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className={`grid gap-4 ${SIMPLE_SCHOOL ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
           {[
             { label: "Tự xếp loại", value: rating(ev.selfRating) },
             { label: "Đơn vị xếp loại", value: rating(ev.unitRating) },
-            { label: "Trường xếp loại", value: rating(ev.schoolRating) },
+            ...(SIMPLE_SCHOOL ? [] : [{ label: "Trường xếp loại", value: rating(ev.schoolRating) }]),
           ].map((x) => (
             <Card key={x.label} className="border border-slate-200 shadow-2xs">
               <CardContent className="p-4">
@@ -756,11 +761,12 @@ function StageStrip({ period }: { period: PeriodResponseDto }) {
 
 export default function EvaluationDashboardPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const school = isEmulationCouncilMember(user);
   const unit = !school && isUnitOperator(user);
   const party = isPartyCellMember(user);
   const declares = declaresEvaluation(user);
-  // chỉ đợt đang diễn ra (quyết định 2026-11-23)
+  // chỉ đợt đang diễn ra (quyết định 2026-11-23); CLOSED = đã sang giai đoạn quyết định, Trường còn duyệt / ban hành
   const [period, setPeriod] = useState<PeriodResponseDto | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [selectedTab, setTab] = useState<string>();
@@ -769,7 +775,7 @@ export default function EvaluationDashboardPage() {
   useEffect(() => {
     evaluationApi
       .getPeriods()
-      .then((list) => setPeriod((list ?? []).find((p) => p.status === "OPEN") ?? null))
+      .then((list) => setPeriod((list ?? []).find((p) => p.status === "OPEN") ?? (list ?? []).find((p) => p.status === "CLOSED") ?? null))
       .catch(() => setPeriod(null))
       .finally(() => setLoaded(true));
   }, []);
@@ -778,7 +784,10 @@ export default function EvaluationDashboardPage() {
     <div className="eval-dashboard mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-5 pb-12">
       <PageHeader title="Tổng quan đánh giá & thi đua" breadcrumbs={[{ label: "Đánh giá & Thi đua" }, { label: "Tổng quan" }]} />
       {!loaded ? <Skeleton /> : !period ? (
-        <div className="rounded-xl border border-dashed border-slate-200 bg-white py-16 text-center text-sm text-slate-500">Hiện không có đợt đánh giá nào đang diễn ra.</div>
+        <div className="space-y-3 rounded-xl border border-dashed border-slate-200 bg-white py-16 text-center text-sm text-slate-500">
+          <p>Hiện không có đợt đánh giá nào đang diễn ra.</p>
+          <Button variant="outline" onClick={() => navigate("/evaluation/submitted-dossiers")}>Xem hồ sơ đã nộp các đợt trước</Button>
+        </div>
       ) : (
         <>
         <PendingMinutesBanner periodId={period.id} />

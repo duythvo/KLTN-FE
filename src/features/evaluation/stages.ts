@@ -1,12 +1,13 @@
 import type { PhaseItem } from "@/components/common/PhaseTimeline";
 import type { PeriodResponseDto } from "@/services/evaluation.types";
+import { SIMPLE_SCHOOL } from "@/features/evaluation/schoolMode";
 
 /** The five stages of an evaluation period, in order. */
 export const EVALUATION_STAGES = [
   { key: "STAGE_1_INDIVIDUAL", title: "Cá nhân kê khai" },
   { key: "STAGE_2_PARTY_REVIEW", title: "Chi bộ nhận xét & đơn vị duyệt hồ sơ" },
   { key: "STAGE_3_UNIT_MEETING", title: "Đơn vị họp bình xét" },
-  { key: "STAGE_4_COUNCIL_APPRAISAL", title: "Hội đồng trường thẩm định" },
+  { key: "STAGE_4_COUNCIL_APPRAISAL", title: SIMPLE_SCHOOL ? "Nhà trường duyệt hồ sơ" : "Hội đồng trường thẩm định" },
   { key: "STAGE_5_DECISION_ARCHIVE", title: "Quyết định & lưu trữ" },
 ] as const;
 

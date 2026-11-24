@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Download, Eye } from "lucide-react";
-import { saveAs } from "file-saver";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/utils";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -11,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/context/AuthContext";
 import { evaluationApi } from "@/features/evaluation/api";
+import { downloadStoredFile } from "@/features/evaluation/exportDossier";
 
 const UNIT_STATUS: Record<string, string> = {
   SUBMITTED: "Đã nộp",
@@ -30,7 +30,7 @@ const FILE_LABEL: Record<string, string> = { MAU_0102: "Mẫu 01/02", MAU_06: "M
 /** Tải file đã lưu trong bộ hồ sơ (tên gốc, bỏ tiền tố uuid_ của kho). */
 async function downloadStored(key: string) {
   try {
-    saveAs(await evaluationApi.getDossierScan(key), (key.split("/").pop() ?? "ho_so.docx").replace(/^[0-9a-f-]{36}_/, ""));
+    await downloadStoredFile(key);
   } catch (e) {
     toast.error(getErrorMessage(e, "Không tải được file."));
   }
