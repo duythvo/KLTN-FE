@@ -48,7 +48,7 @@ function minutesValues(m: MinutesInfo, f: Form, secretarySignature: string) {
  */
 export default function MinutesSignPage() {
   const { id = "" } = useParams();
-  const { user, refreshUser } = useAuth();
+  const { refreshUser } = useAuth();
   const cache = useQueryClient();
   const [drawing, setDrawing] = useState(false);
   const [rejecting, setRejecting] = useState(false);
@@ -91,7 +91,7 @@ export default function MinutesSignPage() {
     if (!m || !form) return;
     setPreviewing(true);
     try {
-      const blob = await fillForm("MAU_2_BIEN_BAN", minutesValues(m, form, m.signed ? user?.signatureUrl ?? "" : ""), undefined, { dossierId: id });
+      const blob = await fillForm("MAU_2_BIEN_BAN", minutesValues(m, form, m.signed ? m.signature ?? "" : ""), undefined, { dossierId: id });
       setPreview({ title: `Biên bản họp thi đua — ${m.departmentName}`, fileName: `Bien_ban_hop_thi_dua_${m.departmentName}.docx`, kind: "docx", blob });
     } catch {
       toast.error("Không tạo được bản xem trước.");
@@ -206,17 +206,10 @@ export default function MinutesSignPage() {
                   <div><p className="font-medium">Chưa ký được:</p><ul className="list-disc pl-4">{m.signBlockers.map((b) => <li key={b}>{b}</li>)}</ul></div>
                 </div>
               )}
-              {user?.signatureUrl ? (
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <img src={user.signatureUrl} alt="Chữ ký trong Profile của bạn" className="max-h-20 max-w-[200px] rounded border border-slate-200 bg-slate-50 object-contain p-1" />
-                  <p className="text-sm text-slate-700">Chữ ký trong Profile của bạn sẽ được chèn vào ô <strong>Thư ký</strong> của biên bản.</p>
-                </div>
-              ) : (
-                <p className="text-sm text-amber-800">Bạn chưa có chữ ký trong Profile. Bấm <strong>Ký biên bản</strong> để vẽ / tải ảnh chữ ký — chữ ký được lưu vào Profile luôn.</p>
-              )}
+              <p className="text-sm text-slate-700">Bấm <strong>Ký biên bản</strong> để chọn chữ ký trong Profile hoặc ký mới — chữ ký được chèn vào ô <strong>Thư ký</strong> của biên bản.</p>
               <div className="flex flex-wrap gap-2">
                 <Button type="button" className="bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={!canSign || sign.isPending}
-                  onClick={() => (user?.signatureUrl ? sign.mutate(undefined) : setDrawing(true))}>
+                  onClick={() => setDrawing(true)}>
                   {sign.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <PenLine className="h-4 w-4" />}Ký biên bản
                 </Button>
                 <Button type="button" variant="outline" className="text-red-700" onClick={() => setRejecting((v) => !v)}>Báo Trưởng đơn vị sửa</Button>
@@ -236,8 +229,8 @@ export default function MinutesSignPage() {
         </>
       )}
 
-      <SignatureCaptureModal open={drawing} onOpenChange={setDrawing} mode="profile" onConfirm={(sig) => sign.mutate(sig)}
-        title="Chữ ký của bạn" description="Chữ ký được lưu vào Profile và chèn vào biên bản họp." />
+      <SignatureCaptureModal open={drawing} onOpenChange={setDrawing} onConfirm={(sig) => sign.mutate(sig)}
+        title="Ký biên bản họp" description="Chọn chữ ký trong Profile hoặc ký mới cho biên bản này." />
       <DocumentPreviewDialog doc={preview} onClose={() => setPreview(null)} />
     </main>
   );

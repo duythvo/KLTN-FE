@@ -3,3 +3,9 @@
  * Ẩn thẩm định chi tiết, họp Hội đồng trường, trần 20%. Bật lại đủ bước: false (đồng bộ với backend SchoolReviewService.SIMPLE_SCHOOL).
  */
 export const SIMPLE_SCHOOL = true;
+
+/**
+ * TẠM (2026-11-25): khoa nạp điểm tháng là có hiệu lực ngay (không gửi TC-HC duyệt), nạp lại ghi đè được đến khi khoa nộp
+ * hồ sơ lên Trường. Bật lại luồng TC-HC duyệt: false (đồng bộ backend MonthlyRatingServiceImpl.UNIT_DIRECT_PUBLISH).
+ */
+export const UNIT_DIRECT_RATINGS = true;

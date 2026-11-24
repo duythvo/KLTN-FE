@@ -858,6 +858,8 @@ export interface MinutesInfo {
   requested: boolean;
   signed: boolean;
   signedAt: string | null;
+  /** Chữ ký thư ký đã chèn vào biên bản (null khi chưa ký / cần ký lại). */
+  signature?: string | null;
   rejectReason: string | null;
   editable: boolean;
   /** Người đang xem là thư ký cuộc họp của hồ sơ này. */

@@ -62,9 +62,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/utils";
+import { useEvaluationDevTools } from "@/features/evaluation/useEvaluationDevTools";
 
 export default function VotingRoomPage() {
   const { user } = useAuth();
+  const devTools = useEvaluationDevTools();
   const [sessions, setSessions] = useState<VoteSessionResponseDto[]>([]);
   const [selectedSessionId, setSelectedSessionId] = useState<string>("");
   const [sessionDetail, setSessionDetail] = useState<VoteSessionResponseDto | null>(null);
@@ -502,7 +504,7 @@ export default function VotingRoomPage() {
                   Xem biên bản
                 </Button>
 
-                {isCouncilAdmin && (
+                {devTools && isCouncilAdmin && (
                   <Button
                     size="sm"
                     variant="ghost"

@@ -29,6 +29,7 @@ const ICONS: Record<NotificationType, typeof Bell> = {
   UNIT_HEAD_ASSIGNED: BadgeCheck,
   VOTE_OPENED: AlarmClock,
   RATING_IMPORT_REQUESTED: CalendarCheck2,
+  DECISION_ISSUED: BadgeCheck,
 };
 
 /** "5 phút trước", "2 giờ trước", "3 ngày trước", hoặc ngày dd/MM/yyyy. */
@@ -51,8 +52,10 @@ export function NotificationBell() {
   const unread = useQuery({
     queryKey: ["notifications", "unread"],
     queryFn: notificationApi.unreadCount,
-    refetchInterval: 60_000,
+    // 20 giây + khi quay lại tab: thao tác của người khác hiện số nhanh, không phải chờ 1 phút
+    refetchInterval: 20_000,
     refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
   });
   const list = useQuery({ queryKey: ["notifications", "list"], queryFn: () => notificationApi.list(0, 10), enabled: false });
   const refresh = () => cache.invalidateQueries({ queryKey: ["notifications"] });
@@ -68,7 +71,7 @@ export function NotificationBell() {
 
   const count = unread.data ?? 0;
   return (
-    <DropdownMenu onOpenChange={(o) => { if (o) void list.refetch(); }}>
+    <DropdownMenu onOpenChange={(o) => { if (o) { void list.refetch(); void unread.refetch(); } }}>
       <DropdownMenuTrigger asChild>
         <Button
           id="notification-bell"

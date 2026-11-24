@@ -473,6 +473,8 @@ export interface EmulationNominationDto {
 
 export interface EmulationDossierRequestDto {
   periodId: string;
+  /** Chữ ký Trưởng đơn vị chọn khi nộp (Profile hoặc ký mới); trống = chữ ký Profile. */
+  leaderSignature?: string;
   departmentId: string;
   proposalNumber?: string;
   proposalDate?: string;

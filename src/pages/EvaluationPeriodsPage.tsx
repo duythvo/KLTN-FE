@@ -43,12 +43,15 @@ import { toast } from "sonner";
 import { cn, getErrorMessage } from "@/lib/utils";
 import { EVALUATION_ADMIN_MESSAGES as MSG } from "@/constants/messages-evaluation-admin";
 import { GuidanceFields, MilestoneFields } from "@/features/evaluation/periodForm";
+import { useEvaluationDevTools } from "@/features/evaluation/useEvaluationDevTools";
 import { EMPTY_MILESTONES, dayToIso, guidanceErrors, isoToDay, milestonesValid, normalizeAcademicYear, type Milestones } from "@/features/evaluation/periodMilestones";
 
 // 5 Giai đoạn chuẩn theo quy chế IUH
 
 export default function EvaluationPeriodsPage() {
   const navigate = useNavigate();
+  // công cụ kiểm thử (dời mốc nhảy giai đoạn): chỉ khi bật APP_TEST_TOOLS_ENABLED
+  const devTools = useEvaluationDevTools();
 
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
   const [, setLoading] = useState(false);
@@ -415,7 +418,7 @@ export default function EvaluationPeriodsPage() {
             </>
           ) : (
             <>
-              {(p.status === "PREPARING" || p.status === "OPEN") && (
+              {devTools && (p.status === "PREPARING" || p.status === "OPEN") && (
                 <Button variant="ghost" size="sm" onClick={() => handleOpenStageDialog(p, "stages")} className="text-[#21409A]" title="Chuyển giai đoạn (kiểm thử)" aria-label="Chuyển giai đoạn (kiểm thử)">
                   <FastForward className="h-4 w-4" />
                 </Button>
@@ -488,7 +491,7 @@ export default function EvaluationPeriodsPage() {
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              {devTools && <div className="flex flex-wrap items-center gap-2">
                 <Button
                   size="sm"
                   onClick={() => handleOpenStageDialog(activePeriod, "stages")}
@@ -497,7 +500,7 @@ export default function EvaluationPeriodsPage() {
                   <FastForward className="h-4 w-4" />
                   Chuyển giai đoạn (kiểm thử)
                 </Button>
-              </div>
+              </div>}
             </div>
           </CardHeader>
 

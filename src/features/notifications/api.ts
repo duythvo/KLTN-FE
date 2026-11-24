@@ -4,6 +4,7 @@ import { apiClient } from "@/lib/axios";
 export type NotificationType =
   | "REMINDER_DEADLINE"
   | "DOSSIER_RETURNED"
+  | "DECISION_ISSUED"
   | "DOSSIER_APPROVED"
   | "MONTHLY_RATING_PUBLISHED"
   | "MONTHLY_RATING_BATCH_REJECTED"

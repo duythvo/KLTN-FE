@@ -84,6 +84,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { toast } from "sonner";
+import SignatureCaptureModal from "@/components/common/SignatureCaptureModal";
 
 // Ô tải bản scan có chữ ký: file được tải lên server, giá trị lưu là key do server cấp (PHASE-10 WP3)
 interface AttachmentUploaderProps {
@@ -703,7 +704,8 @@ export default function UnitEvaluationProposalMasterPage() {
     }
   };
 
-  const handleSubmit = async () => {
+  /** Không có signature: kiểm tra đủ điều kiện rồi mở hộp chọn chữ ký (Profile / ký mới); chọn xong gọi lại với chữ ký đó. */
+  const handleSubmit = async (signature?: string) => {
     if (!selectedPeriodId || !selectedDeptId) return;
 
     if (isCeilingExceeded && (!hasExceptionExplanation || !exceptionExplanationText.trim())) {
@@ -719,10 +721,13 @@ export default function UnitEvaluationProposalMasterPage() {
       (collectiveReport.meetingAgreeCount === "" || Number(collectiveReport.meetingAgreeCount) > attendeeCount) && "số người nhất trí (không vượt số dự họp)",
       !meetingSecretaryId && "thư ký cuộc họp",
       !dossier?.secretarySigned && "chữ ký thư ký cuộc họp trên biên bản",
-      !user?.signatureUrl && "chữ ký của bạn trong Profile",
     ].filter(Boolean);
     if (missing.length) {
       toast.error(`Chưa nộp được — còn thiếu: ${missing.join(", ")}.`);
+      return;
+    }
+    if (!signature) {
+      setSigning(true);
       return;
     }
 
@@ -734,7 +739,7 @@ export default function UnitEvaluationProposalMasterPage() {
       // người ký là người đang nộp: tên dưới chữ ký và tên chủ trì phải khớp chữ ký
       const base = exportInput();
       const signer = user?.fullName ?? unitLeaderName;
-      const input = { ...base, leaderName: signer, leaderSignature: user?.signatureUrl ?? "", meeting: { ...base.meeting, chairmanName: signer } };
+      const input = { ...base, leaderName: signer, leaderSignature: signature, meeting: { ...base.meeting, chairmanName: signer } };
       const put = async (blob: Blob, name: string) =>
         (await evaluationApi.uploadDossierScan(new File([blob], name), selectedPeriodId, selectedDeptId)).objectKey;
       const files = {
@@ -745,7 +750,7 @@ export default function UnitEvaluationProposalMasterPage() {
           ? await put(await fill(collectiveTemplate().code, await collectiveData(input)), `${collectiveTemplate().name}_${fileDept}.docx`)
           : undefined,
       };
-      const submitted = await evaluationApi.submitEmulationDossier({ ...buildDossierRequestDto(), ...files });
+      const submitted = await evaluationApi.submitEmulationDossier({ ...buildDossierRequestDto(), ...files, leaderSignature: signature });
       setDossier(submitted);
       autoArchive.current = true; // lưu bộ hồ sơ sau khi tải lại (đủ chữ ký trưởng đơn vị)
       if (submitted.status === "PENDING_COUNCIL_EXCEPTION") {
@@ -1022,6 +1027,7 @@ export default function UnitEvaluationProposalMasterPage() {
   const [previewDoc, setPreviewDoc] = useState<PreviewDoc | null>(null);
   const [docBusy, setDocBusy] = useState<string | null>(null);
   const [archiving, setArchiving] = useState<{ done: number; total: number } | null>(null);
+  const [signing, setSigning] = useState(false);
   const autoArchive = useRef(false);
   const [recPage, setRecPage] = useState(0);
   /** archiveKey: mã của file trong bộ hồ sơ lưu lúc nộp (Mẫu 7, từng người 01/02, 03, 6). */
@@ -1143,7 +1149,6 @@ export default function UnitEvaluationProposalMasterPage() {
     { label: "Số tờ trình", ok: !!proposalNumber.trim(), href: "#don-vi-to-trinh" },
     { label: "Thông tin cuộc họp và thư ký", ok: meetingInfoOk, href: "#khoi-bien-ban" },
     { label: "Thư ký cuộc họp ký biên bản", ok: !!dossier?.secretarySigned, wait: !!dossier?.meetingSecretaryId && !dossier?.secretarySigned, href: "#khoi-bien-ban" },
-    ...(!isSecretary ? [{ label: "Chữ ký của bạn trong Profile", ok: !!user?.signatureUrl, href: "#khoi-xem-truoc" }] : []),
   ];
   const missingCount = readiness.filter((r) => !r.ok).length;
   const recPages = Math.max(1, Math.ceil(recommendedPeople.length / 10));
@@ -1802,10 +1807,8 @@ export default function UnitEvaluationProposalMasterPage() {
                 <div className="font-medium text-slate-900">{unitLeaderName || "—"}</div>
                 {dossier?.leaderSignature ? (
                   <p className="flex items-center gap-1.5 text-emerald-700"><CheckCircle2 className="h-4 w-4" />Đã ký khi nộp hồ sơ.</p>
-                ) : isDeanOrHead && !user?.signatureUrl ? (
-                  <p className="text-red-700">Bạn chưa có chữ ký trong Profile — <a href="/profile" className="font-medium underline">cập nhật chữ ký</a> trước khi nộp.</p>
                 ) : (
-                  <p className="text-slate-600">Khi bấm <strong>Ký duyệt & nộp</strong>, hệ thống lấy chữ ký trong Profile của Trưởng đơn vị chèn vào Mẫu 1, 2, 3, 4/5.</p>
+                  <p className="text-slate-600">Khi bấm <strong>Ký duyệt & nộp</strong>, chọn chữ ký trong Profile hoặc ký mới — chữ ký được chèn vào mọi mẫu của bộ hồ sơ đơn vị.</p>
                 )}
               </div>
             </CardContent>
@@ -2145,7 +2148,7 @@ export default function UnitEvaluationProposalMasterPage() {
                   <Save className="h-4 w-4" />Lưu chờ duyệt
                 </Button>
               ) : (
-                <Button type="button" onClick={handleSubmit} disabled={saving || isReadOnly || missingCount > 0}
+                <Button type="button" onClick={() => void handleSubmit()} disabled={saving || isReadOnly || missingCount > 0}
                   title={missingCount ? "Còn thiếu mục trong \"Sẵn sàng nộp\"" : undefined} className="bg-[#21409A] text-white hover:bg-[#1b347d]">
                   <Send className="h-4 w-4" />Ký duyệt & nộp
                 </Button>
@@ -2153,6 +2156,8 @@ export default function UnitEvaluationProposalMasterPage() {
             </div>
           </div>
           <DocumentPreviewDialog doc={previewDoc} onClose={() => setPreviewDoc(null)} />
+          <SignatureCaptureModal open={signing} onOpenChange={setSigning} onConfirm={(sig) => { setSigning(false); void handleSubmit(sig); }}
+            title="Ký duyệt & nộp hồ sơ" description="Chọn chữ ký trong Profile hoặc ký mới — chữ ký được chèn vào Mẫu 1, 2, 3, 4/5, 7, phần nhận xét Mẫu 01/02 và Mẫu 6." />
         </TabsContent>
         {/* Công cụ dữ liệu thử nghiệm (thu gọn mặc định) — chỉ khi backend bật công cụ thử nghiệm */}
         {devTools && <details className="group rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-xs shadow-2xs">

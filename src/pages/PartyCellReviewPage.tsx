@@ -794,8 +794,8 @@ export default function PartyCellReviewPage() {
                           Đã khóa
                         </Badge>
                       )}
-                      {/* Nút tiện ích điền nhanh nhận xét mẫu */}
-                      <Button
+                      {/* Nút tiện ích điền nhanh nhận xét mẫu — công cụ kiểm thử */}
+                      {devTools && <Button
                         type="button"
                         variant="outline"
                         size="sm"
@@ -819,7 +819,7 @@ export default function PartyCellReviewPage() {
                       >
                         <FilePen className="h-4 w-4" />
                         Điền mẫu
-                      </Button>
+                      </Button>}
                     </div>
                   </div>
                 </CardHeader>

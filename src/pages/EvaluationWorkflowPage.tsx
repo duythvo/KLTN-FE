@@ -48,6 +48,7 @@ import {
   declaresEvaluation,
 } from "@/lib/roleUtils";
 import type { PeriodResponseDto } from "@/services/evaluation.types";
+import { useEvaluationDevTools } from "@/features/evaluation/useEvaluationDevTools";
 
 export type WorkflowStageId =
   | "STAGE_1_INDIVIDUAL"
@@ -196,10 +197,11 @@ export default function EvaluationWorkflowPage() {
 
   const currentRealStage = computeCurrentStage(selectedPeriod);
 
-  // Stage Control for Admin / Period Creator
-  const canManageStages =
+  // Điều phối giai đoạn (kết thúc sớm / mở lại / nhảy): công cụ kiểm thử — lịch đợt khoá sau khi phát hành; chỉ khi bật APP_TEST_TOOLS_ENABLED
+  const devTools = useEvaluationDevTools();
+  const canManageStages = devTools && (
     isSuper ||
-    user?.roles?.some((r) => r.name === "ADMIN_TCHC" || r.name === "QUAN_TRI_VIEN_HE_THONG");
+    user?.roles?.some((r) => r.name === "ADMIN_TCHC" || r.name === "QUAN_TRI_VIEN_HE_THONG"));
 
   const [stageControlModalOpen, setStageControlModalOpen] = useState(false);
   const [stageActionLoading, setStageActionLoading] = useState(false);
@@ -573,7 +575,7 @@ export default function EvaluationWorkflowPage() {
             </div>
             <h2 className="text-lg font-semibold text-slate-900">Chưa có đợt đánh giá viên chức</h2>
             <p className="text-sm text-slate-600">Quy trình sẽ hiển thị khi có đợt đánh giá đang mở.</p>
-            {canManageStages && (
+            {(isSuper || user?.roles?.some((r) => r.name === "ADMIN_TCHC" || r.name === "QUAN_TRI_VIEN_HE_THONG")) && (
               <Button className="mt-2 bg-[#21409A] text-white hover:bg-[#1b347d]" onClick={() => navigate("/admin/evaluation-periods")}>
                 Quản lý đợt đánh giá
               </Button>
