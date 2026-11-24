@@ -261,6 +261,8 @@ export interface PartyCellReviewResponseDto {
   weaknesses?: string;
   signatureUrl?: string;
   reviewedAt: string;
+  /** Biến mới của mẫu Mẫu 03 (form sinh theo mẫu). */
+  extraValues?: Record<string, unknown> | null;
 }
 
 export interface PartyCellReviewRequestDto {
@@ -274,6 +276,8 @@ export interface PartyCellReviewRequestDto {
   leadershipAssessment: string;
   weaknesses?: string;
   signatureUrl?: string;
+  /** Biến mới của mẫu Mẫu 03 (form sinh theo mẫu). */
+  extraValues?: Record<string, unknown> | null;
 }
 
 export interface PersonalEvaluationResponseDto {
@@ -514,11 +518,15 @@ export interface EmulationDossierRequestDto {
   collectiveReportJson?: string;
   /** Thư ký cuộc họp (PHASE-14). */
   meetingSecretaryId?: string;
+  /** "Thông tin bổ sung" của các mẫu đơn vị: {mã mẫu: {biến: giá trị}}. */
+  extraValues?: Record<string, Record<string, unknown>>;
 }
 
 export interface EmulationDossierResponseDto {
   /** Bộ hồ sơ đã lưu lúc nộp: mã tài liệu (MAU_07, MAU_0102:<evaluationId>, MAU_03:…, MAU_06:…) -> object key. */
   archivedFiles?: Record<string, string>;
+  /** "Thông tin bổ sung" của các mẫu đơn vị: {mã mẫu: {biến: giá trị}}. */
+  extraValues?: Record<string, Record<string, unknown>>;
   id: string;
   periodId: string;
   academicYear?: string;

@@ -7,6 +7,14 @@ import { LibraryTemplatePicker } from "@/features/innovationRounds/components/Li
 import { NO_SCHOOL } from "@/features/evaluation/schoolMode";
 import { useDataCatalog } from "@/features/templateEditorV3/eesCatalog";
 import { EES_AUDIENCES } from "@/features/templateEditorV3/templateMeta";
+import { EVALUATION_STAGES } from "@/features/evaluation/stages";
+
+/** Giai đoạn của từng chức năng (mẫu gắn vào giai đoạn nào). */
+const PHASE_OF: Record<string, string> = {
+  MAU_01: "STAGE_1_INDIVIDUAL", MAU_02: "STAGE_1_INDIVIDUAL", MAU_06_CSTDCS: "STAGE_1_INDIVIDUAL", MAU_03: "STAGE_2_PARTY_REVIEW",
+  MAU_1_TO_TRINH: "STAGE_3_UNIT_MEETING", MAU_2_BIEN_BAN: "STAGE_3_UNIT_MEETING", MAU_4_TAP_THE_LDTT: "STAGE_3_UNIT_MEETING",
+  MAU_5_TAP_THE_LDXS: "STAGE_3_UNIT_MEETING", MAU_07_DON_VI: "STAGE_3_UNIT_MEETING",
+};
 
 /** Chức năng gắn được vào đợt (khớp backend PeriodTemplateService.codes()). */
 const PERIOD_TEMPLATE_CODES = ["MAU_01", "MAU_02", "MAU_06_CSTDCS", "MAU_03", "MAU_1_TO_TRINH", "MAU_2_BIEN_BAN",
@@ -58,16 +66,29 @@ export function PeriodTemplatePicker({ value, onChange }: { value: Record<string
         Chọn mẫu trong thư viện. Mỗi chức năng dùng một mẫu (chọn mẫu khác cùng loại là thay); <strong>mẫu bổ sung</strong> chọn được nhiều.
         Tạo đợt thì đợt giữ đúng phiên bản mẫu lúc này — sửa mẫu ở thư viện sau đó không làm đổi mẫu của đợt.
       </p>
-      {/* tóm tắt theo chức năng: chức năng chưa chọn dùng mẫu mặc định */}
-      <ul className="grid grid-cols-1 gap-1.5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm sm:grid-cols-2" aria-label="Mẫu theo chức năng">
-        {PERIOD_TEMPLATE_CODES.map((code) => (
-          <li key={code} className="flex min-w-0 items-center justify-between gap-2">
-            <span className="truncate text-slate-600">{functionName(code)}</span>
-            {value[code] ? <Badge variant="success" className="max-w-[55%] truncate">{nameOf(value[code]) ?? "Đã chọn"}</Badge>
-              : <Badge variant="outline" className="text-slate-500">Mẫu mặc định</Badge>}
-          </li>
-        ))}
-      </ul>
+      {/* mẫu theo giai đoạn: form của giai đoạn sinh theo mẫu đã chọn; chức năng chưa chọn dùng mẫu mặc định */}
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+        {EVALUATION_STAGES.map((stage, i) => {
+          const codes = PERIOD_TEMPLATE_CODES.filter((c) => PHASE_OF[c] === stage.key);
+          const extras = Object.keys(value).filter((k) => k.startsWith(`${SUPPLEMENT}:`)
+            && templates.find((t) => t.id === value[k])?.targetAudience === EES_AUDIENCES[i === 0 ? 0 : i === 1 ? 1 : 2]);
+          return (
+            <section key={stage.key} className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm" aria-label={stage.title}>
+              <h4 className="text-xs font-semibold text-[#21409A]">Giai đoạn {i + 1}: {stage.title}</h4>
+              <ul className="space-y-1">
+                {codes.map((code) => (
+                  <li key={code} className="flex min-w-0 items-center justify-between gap-2">
+                    <span className="truncate text-slate-600">{functionName(code)}</span>
+                    {value[code] ? <Badge variant="success" className="max-w-[55%] truncate">{nameOf(value[code]) ?? "Đã chọn"}</Badge>
+                      : <Badge variant="outline" className="text-slate-500">Mẫu mặc định</Badge>}
+                  </li>
+                ))}
+                {extras.map((k) => <li key={k} className="truncate text-slate-600">Mẫu bổ sung: <strong>{nameOf(value[k])}</strong></li>)}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
       <LibraryTemplatePicker templates={templates} loading={library.isLoading || bound.isLoading} error={library.isError}
         selected={Object.values(value)} onToggle={toggle} audiences={EES_AUDIENCES}
         empty="Thư viện chưa có mẫu đánh giá V3 — tạo mẫu ở Cấu hình mẫu biểu." />

@@ -369,6 +369,18 @@ export default function PersonalEvaluationDossierPage() {
     staleTime: 5 * 60_000,
   });
   const extraFields = formType ? extraFieldsQuery.data ?? [] : [];
+  // Phương án A — form sinh theo mẫu của đợt: thứ tự, nhãn, ô bắt buộc theo mẫu; ô có ý nghĩa nghiệp vụ (bind) ghi vào đúng
+  // trường hệ thống (các bước sau đọc như cũ), biến mới vào "Thông tin bổ sung". Chưa có mẫu V3 → form cố định như trước.
+  const formFieldsQuery = useQuery({
+    queryKey: ["ees-form-fields", extraCode, selectedPeriodId],
+    queryFn: () => formTemplateApi.formFields(extraCode, selectedPeriodId || undefined),
+    enabled: !!formType && !!selectedPeriodId,
+    staleTime: 5 * 60_000,
+  });
+  const managerForm = !!dossier?.isManager && formType === "MAU_01_VIEN_CHUC";
+  const MANAGER_BINDS = ["unitOperationResult", "leadershipCapacity", "solidarityCapacity"];
+  const dynFields = (formType ? formFieldsQuery.data ?? [] : []).filter((x) => !(x.bind && MANAGER_BINDS.includes(x.bind) && !managerForm));
+  const dynamicDeclaration = dynFields.some((x) => x.bind);
   const isReadOnly =
     (dossier ? dossier.status !== "DRAFT" && dossier.status !== "RETURNED" : false) ||
     isPeriodClosed ||
@@ -496,7 +508,26 @@ export default function PersonalEvaluationDossierPage() {
 
   const filled = (...v: string[]) => v.every((x) => x.trim() !== "");
   /** Các trường bắt buộc còn trống (backend kiểm lại khi nộp). */
+  const bindState: Record<string, [string, (v: string) => void]> = {
+    position: [position, setPosition], politicalIdeology: [politicalIdeology, setPoliticalIdeology], ethicsLifestyle: [ethicsLifestyle, setEthicsLifestyle],
+    workStyle: [workStyle, setWorkStyle], disciplineSense: [disciplineSense, setDisciplineSense], taskPerformance: [taskPerformance, setTaskPerformance],
+    serviceAttitude: [serviceAttitude, setServiceAttitude], unitOperationResult: [unitOperationResult, setUnitOperationResult],
+    leadershipCapacity: [leadershipCapacity, setLeadershipCapacity], solidarityCapacity: [solidarityCapacity, setSolidarityCapacity],
+    strengths: [strengths, setStrengths], weaknesses: [weaknesses, setWeaknesses], remedies: [remedies, setRemedies],
+  };
+  const dynValues = Object.fromEntries(dynFields.map((x) => [x.field.name, x.bind ? bindState[x.bind]?.[0] ?? "" : extraValues[x.field.name]]));
+  const applyDyn = (v: Record<string, unknown>) => {
+    const extras = { ...extraValues };
+    for (const x of dynFields) {
+      const val = v[x.field.name];
+      if (x.bind) bindState[x.bind]?.[1](val == null ? "" : String(val));
+      else extras[x.field.name] = val;
+    }
+    setExtraValues(extras);
+  };
+  const dynCheck = markerFormSchema(dynFields.map((x) => x.field)).safeParse(dynValues);
   const declarationMissing = () => {
+    if (dynamicDeclaration) return [...(formType ? [] : ["Biểu mẫu (Mẫu 01 / Mẫu 02)"]), ...(dynCheck.success ? [] : dynCheck.error.issues.map((i) => i.message))];
     const fields: [string, string][] = [
       [position, "Chức vụ, chức danh"], [politicalIdeology, "Tư tưởng chính trị"], [ethicsLifestyle, "Phẩm chất đạo đức, lối sống"],
       [workStyle, "Tác phong, lề lối làm việc"], [disciplineSense, "Ý thức tổ chức kỷ luật"], [taskPerformance, "Kết quả thực hiện nhiệm vụ"],
@@ -516,10 +547,10 @@ export default function PersonalEvaluationDossierPage() {
   const dossierTasks: DossierTask[] = [
     {
       key: "muc-1", label: "Điền kết quả tự đánh giá (mục I)", level: "required", href: "#muc-1",
-      done: filled(politicalIdeology, ethicsLifestyle, workStyle, disciplineSense, taskPerformance, serviceAttitude)
+      done: dynamicDeclaration ? dynCheck.success : filled(politicalIdeology, ethicsLifestyle, workStyle, disciplineSense, taskPerformance, serviceAttitude)
         && (!dossier?.isManager || formType === "MAU_02_NGUOI_LAO_DONG" || filled(unitOperationResult, leadershipCapacity, solidarityCapacity)),
     },
-    { key: "muc-2", label: "Viết ưu điểm, khuyết điểm, hướng khắc phục và chọn mức tự xếp loại", level: "required", href: "#muc-2", done: filled(strengths, weaknesses, remedies) },
+    { key: "muc-2", label: "Viết ưu điểm, khuyết điểm, hướng khắc phục và chọn mức tự xếp loại", level: "required", href: "#muc-2", done: dynamicDeclaration ? dynCheck.success : filled(strengths, weaknesses, remedies) },
     { key: "danh-hieu", label: "Chọn danh hiệu muốn đăng ký", level: "optional", href: "#danh-hieu", done: selectedTitleOption !== "NONE" },
     ...(selectedTitleOption === "TITLE_CSTDCS"
       ? [{ key: "mau-06", label: "Điền báo cáo thành tích (Mẫu 06)", level: "required" as const, href: "#mau-06", done: mau06Missing().length === 0 }]
@@ -1175,6 +1206,21 @@ export default function PersonalEvaluationDossierPage() {
             </CardContent>
           </Card>
 
+          {dynamicDeclaration && (
+            <Card id="muc-1" className="scroll-mt-24 border border-slate-200 shadow-xs">
+              <CardHeader className="border-b border-slate-200 pb-3">
+                <CardTitle className="text-base font-semibold">I. Nội dung tự đánh giá</CardTitle>
+                <p className="text-sm text-slate-500">Theo biểu mẫu {extraCode === "MAU_02" ? "Mẫu 02" : "Mẫu 01"} của đợt; mục có dấu * bắt buộc khi nộp.</p>
+              </CardHeader>
+              <CardContent className="pt-4">
+                <MarkerTemplateForm key={`dyn-${extraCode}-${dossier?.id ?? ""}-${dynFields.map((x) => x.field.name).join(",")}`}
+                  fields={dynFields.map((x) => x.field)} initialValues={dynValues as never} readOnly={isReadOnly}
+                  onChange={(v) => applyDyn(v as Record<string, unknown>)}
+                  onSubmit={async () => { toast.success("Nội dung tự đánh giá hợp lệ."); }} submitLabel="Kiểm tra nội dung" />
+              </CardContent>
+            </Card>
+          )}
+          {!dynamicDeclaration && (<>
           {/* SECTION I (Mẫu 01 / Mẫu 02) */}
           <Card id="muc-1" className="scroll-mt-24 border border-slate-200 shadow-xs">
             <CardHeader className="border-b border-slate-200 pb-3">
@@ -1342,6 +1388,7 @@ export default function PersonalEvaluationDossierPage() {
             </CardContent>
           </Card>
 
+          </>)}
           {/* SECTION II: TỰ NHẬN XÉT, XẾP LOẠI CHẤT LƯỢNG */}
           <Card id="muc-2" className="scroll-mt-24 border border-slate-200 shadow-xs">
             <CardHeader className="border-b border-slate-200 pb-3">
@@ -1350,6 +1397,7 @@ export default function PersonalEvaluationDossierPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-6 pt-4">
+              {!dynamicDeclaration && (<>
               {/* Tự nhận xét ưu, khuyết điểm */}
               <div className="space-y-4">
                 <h4 className="border-b border-slate-200 pb-1 text-sm font-semibold text-primary">
@@ -1398,8 +1446,9 @@ export default function PersonalEvaluationDossierPage() {
                 </div>
               </div>
 
+              </>)}
               {/* Thông tin bổ sung: biến của mẫu Mẫu 01 / 02 (mẫu của đợt) mà hệ thống không có dữ liệu */}
-              {extraFields.length > 0 && (
+              {!dynamicDeclaration && extraFields.length > 0 && (
                 <div id="extra-info" className="scroll-mt-24 space-y-3 border-t border-slate-200 pt-4">
                   <h4 className="text-sm font-semibold text-primary">Thông tin bổ sung</h4>
                   <p className="text-xs text-slate-500">Các mục do biểu mẫu của đợt yêu cầu thêm; mục có dấu * bắt buộc khi nộp.</p>

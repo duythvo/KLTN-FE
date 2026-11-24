@@ -1,7 +1,10 @@
 import { useState, useEffect } from "react";
 import { SupplementForms } from "@/features/evaluation/SupplementForms";
 import { exportMau06 } from "@/features/evaluation/exportDossier";
-import { exportForm } from "@/features/evaluation/formTemplates";
+import { exportForm, formTemplateApi } from "@/features/evaluation/formTemplates";
+import { useQuery } from "@tanstack/react-query";
+import { MarkerTemplateForm } from "@/features/formTemplates/components/MarkerTemplateForm";
+import { markerFormSchema } from "@/features/formTemplates/markerFormValidation";
 import {
   AlertCircle,
   Send,
@@ -156,6 +159,8 @@ export default function PartyCellReviewPage() {
   const [dutyAssessment, setDutyAssessment] = useState("");
   const [leadershipAssessment, setLeadershipAssessment] = useState("");
   const [weaknesses, setWeaknesses] = useState("");
+  // Phương án A — form Mẫu 03 sinh theo mẫu của đợt (biến mới lưu vào extraValues)
+  const [extraValues, setExtraValues] = useState<Record<string, unknown>>({});
 
   // Secretary Signature
   const [secretarySignature, setSecretarySignature] = useState<string>("");
@@ -234,6 +239,7 @@ export default function PartyCellReviewPage() {
       setDutyAssessment(ev.partyCellReview.dutyAssessment || "");
       setLeadershipAssessment(ev.partyCellReview.leadershipAssessment || "");
       setWeaknesses(ev.partyCellReview.weaknesses || "");
+      setExtraValues((ev.partyCellReview.extraValues as Record<string, unknown> | null) ?? {});
       setSecretarySignature(ev.partyCellReview.signatureUrl || "");
     } else {
       setPoliticalIdeology("");
@@ -243,6 +249,7 @@ export default function PartyCellReviewPage() {
       setDutyAssessment("");
       setLeadershipAssessment("");
       setWeaknesses("");
+      setExtraValues({});
     }
   };
 
@@ -333,12 +340,38 @@ export default function PartyCellReviewPage() {
     return true;
   });
 
+  const form03 = useQuery({
+    queryKey: ["ees-form-fields", "MAU_03", selectedPeriodId],
+    queryFn: () => formTemplateApi.formFields("MAU_03", selectedPeriodId || undefined),
+    enabled: !!selectedPeriodId,
+    staleTime: 5 * 60_000,
+  });
+  const dyn03 = form03.data ?? [];
+  const dynamic03 = dyn03.some((x) => x.bind);
+  const bind03: Record<string, [string, (v: string) => void]> = {
+    politicalIdeology: [politicalIdeology, setPoliticalIdeology], ethicsLifestyle: [ethicsLifestyle, setEthicsLifestyle],
+    disciplineAwareness: [disciplineAwareness, setDisciplineAwareness], workStyle: [workStyle, setWorkStyle],
+    dutyAssessment: [dutyAssessment, setDutyAssessment], leadershipAssessment: [leadershipAssessment, setLeadershipAssessment],
+    weaknesses: [weaknesses, setWeaknesses],
+  };
+  const dyn03Values = Object.fromEntries(dyn03.map((x) => [x.field.name, x.bind ? bind03[x.bind]?.[0] ?? "" : extraValues[x.field.name]]));
+  const dyn03Check = markerFormSchema(dyn03.map((x) => x.field)).safeParse(dyn03Values);
+  const applyDyn03 = (v: Record<string, unknown>) => {
+    const extras = { ...extraValues };
+    for (const x of dyn03) {
+      const val = v[x.field.name];
+      if (x.bind) bind03[x.bind]?.[1](val == null ? "" : String(val));
+      else extras[x.field.name] = val;
+    }
+    setExtraValues(extras);
+  };
   const pendingCount = evaluations.filter((ev) => ev.status !== "DRAFT" && !ev.partyCellReview).length;
   const reviewedCount = evaluations.filter((ev) => ev.status !== "DRAFT" && !!ev.partyCellReview).length;
 
   const handleSubmitReview = async () => {
     if (!selectedEval) return;
-    if ([politicalIdeology, ethicsLifestyle, disciplineAwareness, workStyle, dutyAssessment, leadershipAssessment, weaknesses].some((v) => !v.trim())) {
+    if (dynamic03 ? !dyn03Check.success
+      : [politicalIdeology, ethicsLifestyle, disciplineAwareness, workStyle, dutyAssessment, leadershipAssessment, weaknesses].some((v) => !v.trim())) {
       toast.warning(UNIT_REVIEW_MESSAGES.reviewRequiredFields);
       return;
     }
@@ -360,6 +393,7 @@ export default function PartyCellReviewPage() {
         dutyAssessment: dutyAssessment.trim(),
         leadershipAssessment: leadershipAssessment.trim(),
         weaknesses: weaknesses.trim(),
+        extraValues,
         signatureUrl: secretarySignature,
       };
       await evaluationApi.submitPartyCellReview(req);
@@ -825,6 +859,17 @@ export default function PartyCellReviewPage() {
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-5 pt-4">
+                  {dynamic03 && (
+                    <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                      <p className="text-xs text-slate-500">Theo biểu mẫu Mẫu 03 của đợt; mục có dấu * bắt buộc.</p>
+                      <MarkerTemplateForm key={`dyn03-${selectedEval.id}-${dyn03.map((x) => x.field.name).join(",")}`}
+                        fields={dyn03.map((x) => x.field)} initialValues={dyn03Values as never}
+                        readOnly={!!selectedEval.partyCellReview && !isEditingReviewed}
+                        onChange={(v) => applyDyn03(v as Record<string, unknown>)}
+                        onSubmit={async () => { toast.success("Nhận xét hợp lệ."); }} submitLabel="Kiểm tra nhận xét" />
+                    </div>
+                  )}
+                  {!dynamic03 && (<>
                   {/* Mục 1 — Ưu điểm (đề mục chính thức của Mẫu 03) */}
                   <div className="space-y-3 p-3 bg-slate-50 border border-slate-200 rounded-lg">
                     <div className="font-semibold text-sm text-slate-900 border-b border-slate-200 pb-1">
@@ -925,6 +970,7 @@ export default function PartyCellReviewPage() {
                     />
                   </div>
 
+                  </>)}
                   {/* Chữ ký Bí thư Chi bộ */}
                   <div className="p-3 bg-white border border-slate-200 rounded-lg space-y-2">
                     <div className="flex items-center justify-between gap-2">
