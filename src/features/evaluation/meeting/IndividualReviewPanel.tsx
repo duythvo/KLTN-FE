@@ -34,7 +34,7 @@ const wantsCstdcs = (e: PersonalEvaluationResponseDto) => (e.registeredTitles ??
  * "Họp & bình xét cá nhân" (sau khi chốt danh sách): vòng 1 biểu quyết xếp loại — đạt khi > 50% **số người dự họp** đồng ý (PHASE-10 S2-D2);
  * người không đạt được đơn vị xếp loại lại; người còn đủ điều kiện CSTĐCS sau họp (mức đơn vị chốt + điểm tháng thật) vào vòng 2
  * (> 50%, xếp theo tỷ lệ, tối đa 15% số người đạt LĐTT — CV 882 tr.5; bằng tỷ lệ ở suất cuối thì bầu lại — PHASE-12).
- * Họp trực tiếp bằng phiếu giấy: nhập tay kết quả (S2-D3). Số người dự họp ≥ 2/3 thành viên; ứng viên có mặt không tự bầu (mẫu số − 1).
+ * Họp trực tiếp bằng phiếu giấy: nhập tay kết quả (S2-D3). (Yêu cầu ≥ 2/3 thành viên dự họp đang TẠM TẮT — backend REQUIRE_TWO_THIRDS.) Ứng viên có mặt không tự bầu (mẫu số − 1).
  */
 export function IndividualReviewPanel({ periodId, departmentId, evaluations, readOnly, onChanged, onDone }: {
   periodId: string;
@@ -396,7 +396,7 @@ function RulesHint() {
         <Info className="h-4 w-4" />Quy tắc
       </summary>
       <div className="absolute right-0 z-20 mt-1 w-80 rounded-lg border border-slate-200 bg-white p-3 text-xs leading-relaxed text-slate-600 shadow-lg">
-        Số người dự họp tối thiểu 2/3 thành viên đơn vị. Đạt khi phiếu đồng ý &gt; 50% số người dự họp (ứng viên có mặt không tự bầu: mẫu số trừ 1).
+        Đạt khi phiếu đồng ý &gt; 50% số người dự họp (ứng viên có mặt không tự bầu: mẫu số trừ 1).
         Vòng 2 (CSTĐCS) xếp theo tỷ lệ, tối đa 15% số người đạt LĐTT; bằng tỷ lệ ở suất cuối thì bầu lại.
       </div>
     </details>
@@ -551,7 +551,7 @@ function RoundCard({ kind, session, query, readOnly, periodId, departmentId, att
           <Button variant="outline" className="border-red-200 bg-white text-red-700 hover:bg-red-50" disabled={close.isPending}
             onClick={async () => {
               if (await confirm({ title: "Đóng hòm phiếu?", description: cast < att
-                  ? `Mới có ${cast}/${att} phiếu. Người chưa bỏ phiếu không tính vào biểu quyết: kết quả tính trên ${cast} người đã bỏ phiếu (cần ít nhất 2/3 thành viên đơn vị).`
+                  ? `Mới có ${cast}/${att} phiếu. Người chưa bỏ phiếu không tính vào biểu quyết: kết quả tính trên ${cast} người đã bỏ phiếu.`
                   : `${cast}/${att} người dự họp đã bỏ phiếu. Sau khi đóng sẽ kiểm phiếu ngay.`, confirmText: "Đóng hòm phiếu" }))
                 close.mutate();
             }}>
