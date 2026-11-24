@@ -31,14 +31,16 @@ export function TemplateGrid({ templates, loading, error, empty, actions }: {
 }
 
 /** Library templates with search, audience filter and a checkbox per template (several can be picked at once). */
-export function LibraryTemplatePicker({ templates, loading, error, selected, onToggle, disabled, empty }: {
+export function LibraryTemplatePicker({ templates, loading, error, selected, onToggle, disabled, empty, audiences }: {
   templates: FormTemplateListResponse[]; loading?: boolean; error?: boolean;
   selected: string[]; onToggle: (id: string) => void; disabled?: boolean; empty?: ReactNode;
+  /** đối tượng để lọc (mặc định: đối tượng của sáng kiến) */
+  audiences?: readonly string[];
 }) {
   const [keyword, setKeyword] = useState("");
   const [audience, setAudience] = useState("ALL");
   return <div className="space-y-3">
-    <TemplateFilters keyword={keyword} onKeyword={setKeyword} audience={audience} onAudience={setAudience} />
+    <TemplateFilters keyword={keyword} onKeyword={setKeyword} audience={audience} onAudience={setAudience} audiences={audiences} />
     <TemplateGrid templates={filterTemplates(templates, keyword, audience)} loading={loading} error={error}
       empty={templates.length ? M.noMatches : (empty ?? M.emptyLibrary)}
       actions={template => {

@@ -1,4 +1,3 @@
-import { StepperBar } from "@/components/common/StepperBar";
 import { PhaseTimeline } from "@/components/common/PhaseTimeline";
 import { evaluationProgress, evaluationStageItems } from "@/features/evaluation/stages";
 import { StatKpiCard } from "@/features/dashboard/components/StatKpiCard";
@@ -45,7 +44,7 @@ import { EVALUATION_ADMIN_MESSAGES as MSG } from "@/constants/messages-evaluatio
 import { GuidanceFields, MilestoneFields, PhaseFields } from "@/features/evaluation/periodForm";
 import { NO_SCHOOL } from "@/features/evaluation/schoolMode";
 import { defaultPhases } from "@/features/evaluation/stages";
-import { PeriodTemplatePicker } from "@/features/evaluation/PeriodTemplatePicker";
+import { PeriodCreateWizard } from "@/features/evaluation/PeriodCreateWizard";
 import type { PeriodPhase } from "@/services/evaluation.types";
 import { useEvaluationDevTools } from "@/features/evaluation/useEvaluationDevTools";
 import { EMPTY_MILESTONES, dayToIso, guidanceErrors, isoToDay, milestonesValid, normalizeAcademicYear, type Milestones } from "@/features/evaluation/periodMilestones";
@@ -59,9 +58,8 @@ export default function EvaluationPeriodsPage() {
 
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
   const [, setLoading] = useState(false);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [createStep, setCreateStep] = useState(1);
-  const [submitting, setSubmitting] = useState(false);
+  // tạo đợt: trang wizard (giống tạo đợt sáng kiến) thay cho danh sách
+  const [creating, setCreating] = useState(false);
   const [confirm, confirmDialog] = useConfirmDialog();
 
   // Filters & Views
@@ -83,10 +81,6 @@ export default function EvaluationPeriodsPage() {
   const [activeStageDialogTab, setActiveStageDialogTab] = useState<"stages" | "deadlines">("stages");
   const [editOriginal, setEditOriginal] = useState<Milestones>(EMPTY_MILESTONES);
   // thẻ giai đoạn (tên, mô tả) — deploy_v6
-  const [createPhases, setCreatePhases] = useState<PeriodPhase[]>(defaultPhases);
-  const [createTemplates, setCreateTemplates] = useState<Record<string, string>>({});
-  // bước của wizard tạo đợt: Thông tin → Giai đoạn → Biểu mẫu → Xem lại
-  const LAST_CREATE_STEP = 4;
   const [editPhases, setEditPhases] = useState<PeriodPhase[]>(defaultPhases);
   const phasesValid = (list: PeriodPhase[]) => !NO_SCHOOL || list.every((p) => p.name.trim());
   /** Hạn nạp điểm không còn nhập (NO_SCHOOL): không gửi, backend tự đặt. */
@@ -103,28 +97,11 @@ export default function EvaluationPeriodsPage() {
     unitDeadline: "",
   });
 
-  // Form State cho Tạo Đợt Mới
-  const [formData, setFormData] = useState({
-    academicYear: "",
-    name: "",
-    guidanceDocNumber: "",
-    guidanceDocDate: "",
-    ...EMPTY_MILESTONES,
-  });
   const pickMilestones = (d: Milestones): Milestones => ({
     ratingDeadline: d.ratingDeadline, startDate: d.startDate, personalDeadline: d.personalDeadline,
     reviewDeadline: d.reviewDeadline, unitDeadline: d.unitDeadline,
   });
   const periodName = (year: string) => `Đánh giá, phân loại viên chức và xét thi đua năm học ${year}`;
-
-  // Tự động sinh tên đợt khi đổi năm học
-  const handleAcademicYearChange = (year: string) => {
-    setFormData((prev) => ({
-      ...prev,
-      academicYear: year,
-      name: periodName(year),
-    }));
-  };
 
   const loadPeriods = async () => {
     setLoading(true);
@@ -331,52 +308,11 @@ export default function EvaluationPeriodsPage() {
   };
 
   const yearValid = (y: string) => normalizeAcademicYear(y) !== null;
-  const createStep1Valid = yearValid(formData.academicYear) && !!formData.name.trim()
-    && Object.keys(guidanceErrors(formData.guidanceDocNumber, formData.guidanceDocDate)).length === 0;
-  // Hạn nạp điểm < Bắt đầu < Hạn cá nhân < Hạn duyệt < Hạn đơn vị, khác ngày nhau, từ hôm nay (backend kiểm tra lại)
-  const createStep2Valid = milestonesValid(pickMilestones(formData)) && phasesValid(createPhases);
   const editIsDraft = selectedPeriodForStage?.status === "DRAFT";
   const editValid = editIsDraft && milestonesValid(pickMilestones(editDeadlinesData), editOriginal) && phasesValid(editPhases)
     && yearValid(editDeadlinesData.academicYear) && !!editDeadlinesData.name.trim()
     && Object.keys(guidanceErrors(editDeadlinesData.guidanceDocNumber, editDeadlinesData.guidanceDocDate)).length === 0;
-  const openCreateDialog = () => { setCreateStep(1); setCreatePhases(defaultPhases()); setCreateTemplates({}); setDialogOpen(true); };
-
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (createStep < LAST_CREATE_STEP) {
-      if ((createStep === 1 && createStep1Valid) || (createStep === 2 && createStep2Valid) || createStep === 3) setCreateStep(createStep + 1);
-      else toast.error(createStep === 1 ? "Nhập năm học (vd 2026-2027), tên đợt, số và ngày công văn." : "Nhập đủ 5 mốc (theo thứ tự, không trùng ngày) và sửa các mốc đang báo lỗi.");
-      return;
-    }
-    if (!formData.academicYear || !formData.name) {
-      toast.error(MSG.periodRequiredFields);
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      await evaluationApi.createPeriod({
-        academicYear: normalizeAcademicYear(formData.academicYear) ?? formData.academicYear,
-        name: formData.name,
-        guidanceDocNumber: formData.guidanceDocNumber.trim(),
-        guidanceDocDate: new Date(formData.guidanceDocDate).toISOString(),
-        ratingDeadline: ratingIso(formData.ratingDeadline),
-        phases: NO_SCHOOL ? createPhases.map((p) => ({ ...p, name: p.name.trim(), description: p.description.trim() })) : undefined,
-        templates: createTemplates,
-        startDate: dayToIso("startDate", formData.startDate),
-        personalDeadline: dayToIso("personalDeadline", formData.personalDeadline),
-        reviewDeadline: dayToIso("reviewDeadline", formData.reviewDeadline),
-        unitDeadline: dayToIso("unitDeadline", formData.unitDeadline),
-      });
-      toast.success(MSG.createPeriodSuccess);
-      setDialogOpen(false);
-      await loadPeriods();
-    } catch (err: unknown) {
-      toast.error(getErrorMessage(err, MSG.createPeriodFailed));
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  const openCreateDialog = () => setCreating(true);
 
   const fmtDateTime = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("vi-VN") : "—");
 
@@ -454,6 +390,14 @@ export default function EvaluationPeriodsPage() {
   const openCount = periods.filter((p) => p.status === "OPEN").length;
   const closedCount = periods.filter((p) => p.status === "CLOSED" || p.status === "ARCHIVED").length;
   const draftCount = periods.filter((p) => p.status === "DRAFT").length;
+
+  if (creating) {
+    return (
+      <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-4 pb-16">
+        <PeriodCreateWizard onCancel={() => setCreating(false)} onCreated={() => { setCreating(false); void loadPeriods(); }} />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
@@ -592,106 +536,6 @@ export default function EvaluationPeriodsPage() {
           }}
         />
       </DataTableCard>
-
-      {/* ─── Modal: Tạo Đợt Đánh Giá Mới ───────────────────────────────── */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-[680px]" aria-describedby={undefined}>
-          <form onSubmit={handleCreate} className="space-y-4">
-            <DialogHeader>
-              <DialogTitle className="text-base font-semibold text-slate-900">Tạo đợt đánh giá</DialogTitle>
-            </DialogHeader>
-            <StepperBar steps={["Thông tin đợt", NO_SCHOOL ? "Giai đoạn & thời gian" : "Mốc thời gian", "Biểu mẫu", "Xem lại"]} current={createStep} onStep={setCreateStep}
-              canGoTo={step => step === 1 || (step === 2 && createStep1Valid) || (step >= 3 && createStep1Valid && createStep2Valid)} />
-
-            <div className="space-y-4 max-h-[60vh] overflow-y-auto">
-              {createStep === 1 && <div className="space-y-3">
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <Label htmlFor="academicYear" className="text-xs font-semibold text-slate-700">
-                      Năm học <span className="text-red-600">*</span>
-                    </Label>
-                    <Input
-                      id="academicYear"
-                      value={formData.academicYear}
-                      onChange={(e) => handleAcademicYearChange(e.target.value)}
-                      onBlur={(e) => { const y = normalizeAcademicYear(e.target.value); if (y) handleAcademicYearChange(y); }}
-                      placeholder="VD: 2026-2027"
-                      className="text-xs mt-1"
-                      required
-                    />
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <Label htmlFor="name" className="text-xs font-semibold text-slate-700">
-                      Tên đợt <span className="text-red-600">*</span>
-                    </Label>
-                    <Input
-                      id="name"
-                      value={formData.name}
-                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                      placeholder="Đánh giá, phân loại viên chức năm học..."
-                      className="text-xs mt-1"
-                      required
-                    />
-                  </div>
-                </div>
-                {formData.academicYear.trim() && !yearValid(formData.academicYear) && (
-                  <p role="alert" className="text-xs text-red-600">Năm học gồm hai năm liền nhau, ví dụ 2026-2027.</p>
-                )}
-                <GuidanceFields idPrefix="create-guidance" number={formData.guidanceDocNumber} date={formData.guidanceDocDate}
-                  showErrors={!!(formData.guidanceDocNumber || formData.guidanceDocDate)}
-                  onChange={(g) => setFormData({ ...formData, guidanceDocNumber: g.number, guidanceDocDate: g.date })} />
-                <p className="text-xs text-slate-500">In vào Tờ trình (Mẫu 1) của các đơn vị: "Thực hiện Công văn số … ngày …".</p>
-              </div>}
-
-              {createStep === 2 && <div className="space-y-3">
-                <p className="text-xs text-slate-500">Chọn lần lượt từng ngày (từ hôm nay trở đi, ngày sau phải sau ngày trước); hạn tính đến hết ngày đó.</p>
-                {NO_SCHOOL ? (
-                  <PhaseFields idPrefix="create" value={pickMilestones(formData)} onChange={(m) => setFormData({ ...formData, ...m })}
-                    phases={createPhases} onPhasesChange={setCreatePhases} />
-                ) : (
-                  <MilestoneFields idPrefix="create" value={pickMilestones(formData)}
-                    onChange={(m) => setFormData({ ...formData, ...m })} />
-                )}
-              </div>}
-
-              {createStep === 3 && <PeriodTemplatePicker value={createTemplates} onChange={setCreateTemplates} />}
-
-              {createStep === 4 && (
-                <div className="space-y-3">
-                  <dl className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm sm:grid-cols-2">
-                    <div><dt className="text-xs text-slate-500">Năm học</dt><dd className="font-semibold text-[#21409A]">{formData.academicYear}</dd></div>
-                    <div><dt className="text-xs text-slate-500">Tên đợt</dt><dd className="font-medium text-slate-900">{formData.name}</dd></div>
-                    <div className="sm:col-span-2"><dt className="text-xs text-slate-500">Công văn hướng dẫn</dt>
-                      <dd className="font-medium text-slate-900">Số {formData.guidanceDocNumber} ngày {formData.guidanceDocDate ? new Date(formData.guidanceDocDate).toLocaleDateString("vi-VN") : ""}</dd></div>
-                  </dl>
-                  <PhaseTimeline title="Các giai đoạn" progress={0} items={evaluationStageItems({
-                    id: "new", academicYear: formData.academicYear, name: formData.name, status: "DRAFT", createdAt: "",
-                    ratingDeadline: formData.ratingDeadline, startDate: formData.startDate, personalDeadline: formData.personalDeadline, reviewDeadline: formData.reviewDeadline, unitDeadline: formData.unitDeadline,
-                    phases: NO_SCHOOL ? createPhases : null,
-                  })} />
-                </div>
-              )}
-            </div>
-
-            <DialogFooter>
-              <Button type="button" variant="outline" size="sm" onClick={() => (createStep > 1 ? setCreateStep(createStep - 1) : setDialogOpen(false))}>
-                {createStep > 1 ? "Quay lại" : "Hủy"}
-              </Button>
-              <Button
-                type="submit"
-                disabled={submitting}
-                loading={submitting}
-                size="sm"
-                className="bg-[#21409A] hover:bg-[#1b347d] text-white font-semibold"
-              >
-                {createStep < LAST_CREATE_STEP ? "Tiếp theo" : submitting ? "Đang lưu..." : "Tạo đợt"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
 
       {/* ─── Modal: Điều Phối Giai Đoạn & Sửa Mốc Thời Gian ────────────────── */}
       <Dialog open={stageDialogOpen} onOpenChange={setStageDialogOpen}>
