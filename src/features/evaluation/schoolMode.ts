@@ -12,7 +12,6 @@ export const SIMPLE_SCHOOL = true;
 export const NO_SCHOOL = true;
 
 /**
- * TẠM (2026-11-25): khoa nạp điểm tháng là có hiệu lực ngay (không gửi TC-HC duyệt), nạp lại ghi đè được đến khi khoa nộp
- * hồ sơ lên Trường. Bật lại luồng TC-HC duyệt: false (đồng bộ backend MonthlyRatingServiceImpl.UNIT_DIRECT_PUBLISH).
+ * TẠM (2026-11-25): khoa nạp điểm tháng → bản nháp xem lại → khoa tự Ban hành (không gửi TC-HC duyệt); đã ban hành thì khoá. Bật lại luồng TC-HC duyệt: false (đồng bộ backend MonthlyRatingServiceImpl.UNIT_DIRECT_PUBLISH).
  */
 export const UNIT_DIRECT_RATINGS = true;

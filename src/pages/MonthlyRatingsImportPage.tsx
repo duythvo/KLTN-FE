@@ -33,7 +33,7 @@ const SCHOOL_ROLES = ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "ADMIN_TCHC"];
 const BATCH_STATUS: Record<MonthlyRatingBatchStatus, { label: string; variant: "secondary" | "success" | "destructive" | "outline" }> = {
   DRAFT: { label: UNIT_DIRECT_RATINGS ? "Nháp – chưa xác nhận" : "Nháp – chưa gửi", variant: "outline" },
   SUBMITTED: { label: "Chờ TC-HC duyệt", variant: "secondary" },
-  PUBLISHED: { label: UNIT_DIRECT_RATINGS ? "Đã có hiệu lực" : "Đã ban hành", variant: "success" },
+  PUBLISHED: { label: "Đã ban hành", variant: "success" },
   REJECTED: { label: "Bị trả lại", variant: "destructive" },
   WITHDRAWN: { label: "Đã thay thế", variant: "outline" },
 };
@@ -190,12 +190,14 @@ export default function MonthlyRatingsImportPage() {
   const submitDraft = async () => {
     if (!viewing) return;
     const blank = viewing.unconfirmedCount ?? 0;
+    // tên viên chức có tháng để trống (không liệt kê tháng; nhiều thì rút gọn)
+    const blankNames = (viewing.missing ?? []).filter((m) => !m.confirmed).map((m) => m.fullName);
+    const shownNames = blankNames.slice(0, 10).join(", ") + (blankNames.length > 10 ? ` và ${blankNames.length - 10} người khác` : "");
     if (!(await confirm(UNIT_DIRECT_RATINGS ? {
-      title: blank > 0 ? "Có tháng để trống — xác nhận nạp điểm?" : "Xác nhận nạp điểm tháng?",
-      description: (blank > 0 ? `Có ${blank} người có tháng để trống; các tháng này sẽ ghi "Không xếp loại" (tháng không được đánh giá). `
-        + "Xác nhận đây là chủ đích, không phải nhập thiếu? Nếu thiếu dữ liệu, hãy huỷ, sửa file và nạp lại. " : "")
-        + "Điểm có hiệu lực ngay. Nạp lại file để sửa được đến khi đơn vị nộp hồ sơ thi đua lên Trường.",
-      confirmText: "Xác nhận nạp điểm",
+      title: blank > 0 ? "Có viên chức có tháng không được xếp loại" : "Ban hành điểm tháng?",
+      description: (blank > 0 ? `Viên chức có tháng để trống: ${shownNames}. Các tháng trống sẽ ghi "Không xếp loại". ` : "")
+        + "Bạn có chắc muốn ban hành không? Đã ban hành thì không sửa được nữa.",
+      confirmText: "Ban hành",
     } : blank > 0 ? {
       title: "Có tháng để trống — gửi cho Phòng TC-HC?",
       description: `Có ${blank} người có tháng để trống; các tháng này sẽ ghi "Không xếp loại" (tháng không được đánh giá). `
@@ -211,11 +213,11 @@ export default function MonthlyRatingsImportPage() {
     try {
       if (blank > 0) await evaluationApi.confirmMonthlyRatingMissing(viewing.id, [], true);
       await evaluationApi.submitMonthlyRatingBatch(viewing.id);
-      toast.success(UNIT_DIRECT_RATINGS ? "Đã nạp điểm tháng, điểm có hiệu lực." : "Đã gửi danh sách xếp loại, chờ Phòng TC-HC duyệt.");
+      toast.success(UNIT_DIRECT_RATINGS ? "Đã ban hành điểm tháng." : "Đã gửi danh sách xếp loại, chờ Phòng TC-HC duyệt.");
       setViewing(null);
       refreshAll();
     } catch (err: unknown) {
-      toast.error(getErrorMessage(err, UNIT_DIRECT_RATINGS ? "Không nạp được điểm." : "Không gửi được lô."));
+      toast.error(getErrorMessage(err, UNIT_DIRECT_RATINGS ? "Không ban hành được." : "Không gửi được lô."));
     } finally {
       setActing(false);
     }
@@ -361,7 +363,7 @@ export default function MonthlyRatingsImportPage() {
 
       {!isSchool && (
         <ol className="flex flex-wrap items-center gap-2 text-xs text-slate-600" aria-label="Quy trình nạp điểm tháng">
-          {(UNIT_DIRECT_RATINGS ? ["1. Tải file mẫu, điền điểm", "2. Nạp file (lưu nháp), kiểm tra & xác nhận tháng trống", "3. Xác nhận nạp điểm — có hiệu lực ngay"]
+          {(UNIT_DIRECT_RATINGS ? ["1. Tải file mẫu, điền điểm", "2. Nạp file → bản nháp, xem lại (nạp lại thì bản nháp cũ được thay thế)", "3. Ban hành — có hiệu lực, không sửa được nữa"]
             : ["1. Tải file mẫu, điền điểm", "2. Nạp file (lưu nháp), kiểm tra & xác nhận tháng trống", "3. Gửi TC-HC duyệt",
             "4. TC-HC ban hành (hoặc trả lại kèm lý do)"]).map((step, i) => (
             <li key={step} className="flex items-center gap-2">
@@ -378,14 +380,14 @@ export default function MonthlyRatingsImportPage() {
             <AlertTriangle className="h-4 w-4 shrink-0" />
             {draftLocked
               ? <>Danh sách xếp loại đang <strong>lưu nháp</strong> do <strong>{draftBatch.submittedByName ?? draftBatch.submittedBy}</strong> nạp — chỉ người đó được nạp lại và gửi.</>
-              : <>Danh sách xếp loại đang <strong>lưu nháp</strong> — {UNIT_DIRECT_RATINGS ? "kiểm tra lại rồi xác nhận nạp điểm." : "cần kiểm tra lại và gửi cho Phòng TC-HC."}</>}
+              : <>Danh sách xếp loại đang <strong>lưu nháp</strong> — {UNIT_DIRECT_RATINGS ? "xem lại rồi bấm Ban hành." : "cần kiểm tra lại và gửi cho Phòng TC-HC."}</>}
           </span>
           <span className="flex gap-2">
             {draftLocked && isUnitHead && (
               <Button size="sm" variant="outline" disabled={acting} onClick={() => void takeOver(draftBatch)}>Tiếp quản lô</Button>
             )}
             <Button size="sm" className="gap-1 bg-[#21409A] text-white hover:bg-[#1b347d]" onClick={() => openBatch(draftBatch)}>
-              <Eye className="h-4 w-4" />{draftLocked ? "Xem" : UNIT_DIRECT_RATINGS ? "Kiểm tra & xác nhận" : "Kiểm tra & gửi"}
+              <Eye className="h-4 w-4" />{draftLocked ? "Xem" : UNIT_DIRECT_RATINGS ? "Xem lại & ban hành" : "Kiểm tra & gửi"}
             </Button>
           </span>
         </div>
@@ -572,7 +574,7 @@ export default function MonthlyRatingsImportPage() {
           <p className="text-xs text-slate-500">
             {isSchool
               ? "Lô do Thư ký Khoa gửi chỉ có hiệu lực sau khi Phòng TC-HC ban hành."
-              : UNIT_DIRECT_RATINGS ? "Nạp file tạo lô nháp; kiểm tra, xác nhận tháng trống rồi xác nhận nạp — điểm có hiệu lực ngay. Nạp lại file để sửa (ghi đè) được đến khi đơn vị nộp hồ sơ thi đua lên Trường."
+              : UNIT_DIRECT_RATINGS ? "Nạp file tạo bản nháp để xem lại; nạp lại thì bản nháp cũ ghi \"Đã thay thế\". Bấm Ban hành thì điểm có hiệu lực và không sửa được nữa (người chưa có điểm vẫn nạp bổ sung được)."
               : "Nạp file tạo lô nháp; kiểm tra, xác nhận tháng trống rồi gửi. Đã gửi thì không sửa được, trừ khi Phòng TC-HC trả về. Điểm chỉ có hiệu lực sau khi được ban hành."}
           </p>
         </CardHeader>
@@ -649,7 +651,7 @@ export default function MonthlyRatingsImportPage() {
               </div>
               {viewing?.status === "DRAFT" && !isSchool && (
                 <p className="text-xs text-slate-600">
-                  Kiểm tra lại: nếu là <strong>thiếu dữ liệu</strong> thì sửa file và nạp lại. Khi {UNIT_DIRECT_RATINGS ? "xác nhận nạp" : "gửi"}, hệ thống hỏi xác nhận
+                  Kiểm tra lại: nếu là <strong>thiếu dữ liệu</strong> thì sửa file và nạp lại. Khi {UNIT_DIRECT_RATINGS ? "ban hành" : "gửi"}, hệ thống hỏi xác nhận
                   một lần cho cả lô rằng các tháng này <strong>không được đánh giá</strong> (ghi "Không xếp loại").
                 </p>
               )}
@@ -784,7 +786,7 @@ export default function MonthlyRatingsImportPage() {
             <DialogFooter className="items-center gap-2">
               {ownsBatch(viewing) ? (
                 <Button className="gap-1 bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={acting} onClick={() => void submitDraft()}>
-                  <Send className="h-4 w-4" />{UNIT_DIRECT_RATINGS ? "Xác nhận nạp điểm" : "Gửi TC-HC"}
+                  <Send className="h-4 w-4" />{UNIT_DIRECT_RATINGS ? "Ban hành" : "Gửi TC-HC"}
                 </Button>
               ) : (
                 <>
