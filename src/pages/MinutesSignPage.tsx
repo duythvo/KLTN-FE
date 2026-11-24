@@ -84,7 +84,7 @@ export default function MinutesSignPage() {
     if (!m || !form) return;
     setPreviewing(true);
     try {
-      const blob = await fillForm("MAU_2_BIEN_BAN", minutesValues(m, form, m.signed ? user?.signatureUrl ?? "" : ""));
+      const blob = await fillForm("MAU_2_BIEN_BAN", minutesValues(m, form, m.signed ? user?.signatureUrl ?? "" : ""), undefined, { dossierId: id });
       setPreview({ title: `Biên bản họp thi đua — ${m.departmentName}`, fileName: `Bien_ban_hop_thi_dua_${m.departmentName}.docx`, kind: "docx", blob });
     } catch {
       toast.error("Không tạo được bản xem trước.");

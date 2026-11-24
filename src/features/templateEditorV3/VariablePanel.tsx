@@ -24,6 +24,9 @@ import { COLUMN_TYPES,isChoiceType,isPictureType,TEXT_TYPES,TYPE_LABELS } from "
 import { fieldBadge,TEXT_WRAP_OPTIONS,WRAP_OPTIONS } from "./panelOptions";
 import { INNOVATION_KEYS,typeForSource,USER_KEYS,type SmartType } from "./sources";
 import { WrapPicker } from "./WrapPicker";
+import { DataOrigin, ManualRules, SignerFields } from "./SmartDataFields";
+import { useEesEditor } from "./eesEditorContext";
+import { TableColumnsEditor } from "./TableColumnsEditor";
 
 const input = "mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm focus:outline-2 focus:outline-[#21409A]";
 const label = "block text-xs font-medium text-slate-700";
@@ -185,8 +188,8 @@ export function DateScanCard({ candidates, busy, onCreate, onClose }: {
 
 // ==================================================================== 2. edit the selected variable
 
-export function FieldEditor({ field, image, occurrences, textWrap, busy, inRepeat, onChange, onRename, onDelete, onDuplicate, onReveal, onWrap, onResize, onTextLayout, onClose }: {
-  field: FieldSchema; image?: PlacedImage; occurrences: PlacedVariable[]; textWrap: V3TextWrap; busy: boolean; inRepeat?: boolean;
+export function FieldEditor({ field, path = field.name, image, occurrences, textWrap, busy, inRepeat, onChange, onRename, onDelete, onDuplicate, onReveal, onWrap, onResize, onTextLayout, onClose }: {
+  field: FieldSchema; path?: string; image?: PlacedImage; occurrences: PlacedVariable[]; textWrap: V3TextWrap; busy: boolean; inRepeat?: boolean;
   onChange: (patch: Partial<FieldSchema>) => void; onRename: (name: string) => void; onDelete: () => void;
   onDuplicate: () => void; onReveal: (id: string) => void; onWrap: (imageId: string, wrap: V3WrapType) => void;
   onResize: (imageId: string, widthPt: number, heightPt: number) => void; onTextLayout: (wrap: V3TextWrap, widthPt?: number) => void; onClose: () => void;
@@ -197,6 +200,8 @@ export function FieldEditor({ field, image, occurrences, textWrap, busy, inRepea
   const picture = isPictureType(field.type);
   const textLike = !picture && !isChoiceType(field.type) && field.type !== "table";
   const { tag, Icon } = fieldBadge(field);
+  const ees = useEesEditor();
+  const maxStep = Math.max(0, ...(ees?.signatureFields ?? []).map((f) => f.signer?.step ?? 0));
   return (
     <Card field={field} onClose={onClose} data-field-editor
       icon={<Icon className="size-4 shrink-0" />}
@@ -213,7 +218,10 @@ export function FieldEditor({ field, image, occurrences, textWrap, busy, inRepea
         </label>
       )}
       {field.type !== "table" && field.type !== "repeat" && <FieldPlaceholderInput field={field} onChange={onChange} />}
-      {textLike && <TypeSourceFields field={field} onChange={onChange} pictures={!inRepeat} />}
+      {textLike && (ees ? <DataOrigin field={field} path={path} onChange={onChange} /> : <TypeSourceFields field={field} onChange={onChange} pictures={!inRepeat} />)}
+      {ees && field.type === "signature" && <SignerFields field={field} maxStep={maxStep} onChange={onChange} />}
+      {ees && field.type === "signature" && !field.signer && <DataOrigin field={field} path={path} onChange={onChange} />}
+      {ees && field.type === "table" && <DataOrigin field={field} path={path} onChange={onChange} />}
       {isChoiceType(field.type) && (
         <label className={label}>Cách chọn
           <select className={input} value={field.type} onChange={(e) => onChange({ type: e.target.value as MarkerFieldType })}>
@@ -235,29 +243,14 @@ export function FieldEditor({ field, image, occurrences, textWrap, busy, inRepea
         </label>
       )}
 
-      {field.type === "table" && (
-        <div className="space-y-1.5 rounded-lg border border-cyan-200 bg-cyan-50/40 p-2 text-xs">
-          <p className="font-semibold text-cyan-900">Các cột của bảng ({field.columns?.length ?? 0}) · người điền thêm được nhiều dòng</p>
-          {(field.columns ?? []).map((c, i) => {
-            const setColumn = (patch: Partial<FieldSchema>) => onChange({ columns: field.columns!.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
-            return (
-              <div key={c.name} className="space-y-1 rounded border border-cyan-200 bg-white p-1.5">
-                <div className="flex items-center gap-1">
-                  <input aria-label={`Nhãn cột ${c.name}`} className="min-w-0 flex-1 rounded border border-slate-300 p-1" value={c.label} onChange={(e) => setColumn({ label: e.target.value })} />
-                  <span className="shrink-0 font-mono text-xs text-cyan-800">[{c.name}]</span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <label className="flex shrink-0 items-center gap-1"><input type="checkbox" checked={!!c.required} onChange={(e) => setColumn({ required: e.target.checked })} />Bắt buộc</label>
-                </div>
-                <TypeSourceFields field={c} onChange={setColumn} types={COLUMN_TYPES} ariaLabel={`Kiểu cột ${c.name}`} />
-                <FieldPlaceholderInput field={c} onChange={setColumn} />
-              </div>
-            );
-          })}
-        </div>
+      {/* bảng lấy danh sách hệ thống: cột nối trong phần "Hệ thống tự lấy"; bảng người điền nhập: cấu hình từng cột */}
+      {field.type === "table" && field.source?.kind !== "system" && (
+        <TableColumnsEditor field={field} onChange={onChange}
+          rules={(c, set) => ees ? <ManualRules field={c} onChange={set} /> : <TypeSourceFields field={c} onChange={set} types={COLUMN_TYPES} ariaLabel={`Kiểu cột ${c.name}`} />}
+          placeholder={(c, set) => <FieldPlaceholderInput field={c} onChange={set} />} />
       )}
 
-      {field.type === "table" && <SourceConfiguration field={field} onChange={onChange} />}
+      {field.type === "table" && !ees && <SourceConfiguration field={field} onChange={onChange} />}
       {(picture || isChoiceType(field.type)) && <TypeSourceFields field={field} onChange={onChange} types={[field.type]} />}
       {picture && image && (
         <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/40 p-2 text-xs text-slate-700">

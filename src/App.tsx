@@ -51,6 +51,7 @@ const EvaluationFormTemplatesPage    = lazy(() => import("@/pages/EvaluationForm
 const MonthlyRatingsImportPage       = lazy(() => import("@/pages/MonthlyRatingsImportPage"));
 const MyEmulationHistoryPage         = lazy(() => import("@/pages/MyEmulationHistoryPage"));
 const MinutesSignPage               = lazy(() => import("@/pages/MinutesSignPage"));
+const SignRequestsPage              = lazy(() => import("@/pages/SignRequestsPage"));
 const PersonalEvaluationDossierPage  = lazy(() => import("@/pages/PersonalEvaluationDossierPage"));
 const CvSupplementPage              = lazy(() => import("@/pages/CvSupplementPage"));
 // tạm ẩn nộp hộ (PHASE-16 E): const ProxyEvaluationPage = lazy(() => import("@/pages/ProxyEvaluationPage"));
@@ -169,6 +170,8 @@ function App() {
               <Route path="/evaluation/my-eligibility" element={<Navigate to="/evaluation/my-dossier" replace />} />
               <Route path="/evaluation/my-history" element={<MyEmulationHistoryPage />} />
               <Route path="/evaluation/minutes-sign/:id" element={<MinutesSignPage />} />
+              <Route path="/evaluation/sign-requests" element={<SignRequestsPage />} />
+              <Route path="/evaluation/sign-requests/:id" element={<SignRequestsPage />} />
               <Route path="/evaluation/my-dossier" element={<PersonalEvaluationDossierPage />} />
               <Route path="/evaluation/cv-supplement" element={<CvSupplementPage />} />
               <Route path="/evaluation/unit-voting" element={<RoleRoute allowedRoles={ROUTE_ROLES["/evaluation/unit-voting"]}><UnitVotingPage /></RoleRoute>} />

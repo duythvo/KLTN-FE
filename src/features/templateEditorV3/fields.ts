@@ -39,6 +39,8 @@ export function tableField(table: V3TableAnalysis, key: string, columns: { key: 
     type: "table",
     required: previous?.required ?? false,
     confidence: 1,
+    // quét lại bảng giữ nguồn dữ liệu đã chọn (danh sách hệ thống…)
+    ...(previous?.source ? { source: previous.source } : {}),
     // a column already configured keeps its type / required / format; only its label follows the scan panel
     columns: columns.map((c) => {
       const before = old.get(c.key);

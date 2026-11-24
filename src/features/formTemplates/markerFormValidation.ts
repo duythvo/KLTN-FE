@@ -1,5 +1,7 @@
 import { z } from "zod";
 import type { FieldSchema } from "@/services/formTemplate.types";
+import { presetIssue, presetOf } from "./validationPresets";
+import { computeValues } from "./computed";
 
 export type MarkerFormValues = Record<string, unknown>;
 export interface ValueIssue { path: (string | number)[]; message: string }
@@ -12,8 +14,10 @@ export function formatVietnameseDecimal(value: string): string {
   return sign + new Intl.NumberFormat("vi-VN").format(BigInt(integer)) + (fraction ? "," + fraction : "");
 }
 export function valueIssues(fields: FieldSchema[], values: MarkerFormValues, prefix: (string | number)[] = []): ValueIssue[] {
-  const issues: ValueIssue[] = [];
+  const issues: ValueIssue[] = computeValues(fields, values).issues
+    .map(({ field, message }) => ({ path: [...prefix, field.name], message: `${field.label}: ${message}` }));
   for (const field of fields) {
+    if (field.compute) continue; // tự tính, không ai nhập
     const value = values[field.name]; const path = [...prefix, field.name];
     const fail = (message: string) => issues.push({ path, message: `${field.label}: ${message}` });
     if (field.required && (empty(value) || field.type === "checkbox" && !field.options && value !== true)) { fail("bắt buộc nhập"); continue; }
@@ -39,6 +43,8 @@ export function valueIssues(fields: FieldSchema[], values: MarkerFormValues, pre
     const text = String(value);
     if (field.type === "number" || field.type === "currency") {
       if (!/^-?\d+(\.\d+)?$/.test(text) || !Number.isFinite(Number(text))) fail("số không hợp lệ");
+      else if (field.min != null && Number(text) < field.min || field.max != null && Number(text) > field.max)
+        fail(`phải trong khoảng ${field.min ?? "…"} – ${field.max ?? "…"}`);
     } else if (field.type === "date") {
       const parsed = new Date(text + "T00:00:00Z");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0,10) !== text) fail("ngày không hợp lệ");
@@ -47,9 +53,11 @@ export function valueIssues(fields: FieldSchema[], values: MarkerFormValues, pre
     else if (field.type === "tel" && !/^[+\d ()-]{7,20}$/.test(text)) fail("điện thoại không hợp lệ");
     else if ((field.type === "select" || field.type === "radio") && !field.options?.includes(text)) fail("lựa chọn không có trong danh sách");
     if (field.pattern) {
-      try { if (!new RegExp(field.pattern).test(text)) fail("không đúng mẫu quy định"); }
+      try { if (!new RegExp(field.pattern).test(text)) fail(presetOf(field)?.hint ? `cần ${presetOf(field)!.hint}` : "không đúng mẫu quy định"); }
       catch { fail("cấu hình mẫu kiểm tra không hợp lệ"); }
     }
+    const extra = presetIssue(field, text);
+    if (extra) fail(extra);
   }
   return issues;
 }

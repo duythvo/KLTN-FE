@@ -11,11 +11,20 @@ export interface FieldTextStyle { fontSizePt?:12|13; lineSpacing?:number }
 export interface SignatureSlotSpacing { heightPt:number; beforePt:number; afterPt:number }
 
 export interface FieldSource {
-  kind: "innovation" | "user" | "reference" | "score" | "innovations";
+  kind: "innovation" | "user" | "reference" | "score" | "innovations" | "system";
   key?: string; templateId?: string; paths?: string[]; displayFormat?: string;
   statuses?: string[]; isScore?: boolean; roundId?: string; criterionId?: string;
+  /** kind "system": parameters of the catalog entry (danh hiệu, mốc, phạm vi…). */
+  params?: Record<string, string>;
 }
-export interface SourceContext { innovationId?: string | null; roundId?: string | null; departmentId?: string | null; rowBindings?: Record<string, string[]> }
+export interface SourceContext {
+  innovationId?: string | null; roundId?: string | null; departmentId?: string | null; rowBindings?: Record<string, string[]>;
+  /** Biểu mẫu đánh giá viên chức / thi đua: đợt, người (hoặc phiếu), hồ sơ thi đua đơn vị. */
+  periodId?: string | null; userId?: string | null; evaluationId?: string | null; dossierId?: string | null;
+}
+/** Ô chữ ký: ai ký và ở bước thứ mấy của luồng ký (cùng bước = ký song song). */
+export type SignerKind = "CREATOR" | "SUBJECT" | "MEETING_SECRETARY" | "PARTY_SECRETARY" | "UNIT_ROLE" | "SCHOOL_ROLE" | "PICK";
+export interface FieldSigner { kind: SignerKind; role?: string; step: number }
 export interface SourceIssue { path: string; message: string; required: boolean }
 export interface ResolvedSources { values: Record<string, unknown>; context: SourceContext; warnings: SourceIssue[]; lockedPaths: string[] }
 export interface FieldSchema {
@@ -38,6 +47,16 @@ export interface FieldSchema {
   confidence: number;
   smartType?: string;
   userFieldKey?: string;
+  /** Number / currency bounds (inclusive). */
+  min?: number;
+  max?: number;
+  /** Validation preset picked in the editor (label only; the rule is type + pattern + options + min/max). */
+  preset?: string;
+  signer?: FieldSigner;
+  /** Read-only, computed from other fields: "sum" = tổng; "pick" = chọn 1 mức (only one source filled, its value). */
+  compute?: { op: "sum" | "pick"; of: string[] };
+  /** Filled by the signer of this step of the signing flow (cột BGH chấm…), not by the sender. */
+  fillStep?: number;
 }
 
 /** Engine v3: how a variable sits on the page (stored client-side only; the DOCX is the source of truth). */

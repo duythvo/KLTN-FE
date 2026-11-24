@@ -8,14 +8,16 @@ import { TEMPLATE_MESSAGES as M } from "@/constants/messages";
 import type { FormTemplateListResponse } from "@/services/formTemplate.types";
 import { filterTemplates } from "../templateFilter";
 
-export function TemplateFilters({ keyword, onKeyword, audience, onAudience }: {
+export function TemplateFilters({ keyword, onKeyword, audience, onAudience, audiences = AUDIENCES }: {
   keyword: string; onKeyword: (value: string) => void; audience: string; onAudience: (value: string) => void;
+  /** đối tượng của module (đánh giá viên chức: nhóm người dùng theo giai đoạn) */
+  audiences?: readonly string[];
 }) {
   return <DataTableToolbar searchValue={keyword} onSearch={onKeyword} searchPlaceholder="Tìm tên hoặc loại mẫu…"
     hasActiveFilters={!!keyword || audience !== "ALL"} onReset={() => { onKeyword(""); onAudience("ALL"); }}
     filters={<Select value={audience} onValueChange={onAudience}>
       <SelectTrigger aria-label="Lọc đối tượng" className="h-9 w-full bg-white text-sm lg:w-64"><SelectValue placeholder="Đối tượng" /></SelectTrigger>
-      <SelectContent><SelectItem value="ALL">Tất cả đối tượng</SelectItem>{AUDIENCES.map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent>
+      <SelectContent><SelectItem value="ALL">Tất cả đối tượng</SelectItem>{audiences.map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent>
     </Select>} />;
 }
 
