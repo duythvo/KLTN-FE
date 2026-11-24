@@ -93,8 +93,8 @@ export default function CouncilDecisionIssuancePage() {
   };
   const download = async (kind: "qd" | "bb") => {
     try {
-      if (kind === "qd") await exportForm("QD_KHEN_THUONG", decisionData(decision), `QD_KhenThuong_${period?.academicYear ?? ""}${decision ? "" : "_du_thao"}.docx`);
-      else await exportForm("BIEN_BAN_HD_TRUONG", minutesData(decision), `BienBan_HoiDongTruong_${period?.academicYear ?? ""}.docx`);
+      if (kind === "qd") await exportForm("QD_KHEN_THUONG", decisionData(decision), `QD_KhenThuong_${period?.academicYear ?? ""}${decision ? "" : "_du_thao"}.docx`, undefined, { periodId });
+      else await exportForm("BIEN_BAN_HD_TRUONG", minutesData(decision), `BienBan_HoiDongTruong_${period?.academicYear ?? ""}.docx`, undefined, { periodId });
     } catch (e) { console.error(e); toast.error("Không xuất được file."); }
   };
   const sign = async () => {

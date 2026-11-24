@@ -97,7 +97,8 @@ try {
   });
 
   await step("NT-03", "Quét bảng có viền ngoài đầy đủ", "Chỉ bảng có viền, header lá làm cột", async (note) => {
-    await page.getByRole("button", { name: "Quét bảng" }).click();
+    await page.getByRole("button", { name: "Quét tự động" }).click();
+    await page.getByRole("menuitem", { name: "Quét bảng" }).click();
     await page.getByText(/Bảng dữ liệu \(1\)/).waitFor();
     await page.getByText(/bảng không có viền ngoài đầy đủ/).waitFor();
     await page.getByRole("button", { name: "Tạo biến cho bảng này" }).click();
@@ -149,7 +150,8 @@ try {
     await l.scrollIntoViewIfNeeded(); await page.waitForTimeout(200);
     const b = await l.boundingBox();
     await page.mouse.click(b.x + 2, b.y + b.height / 2);
-    await page.getByRole("button", { name: "Ô chữ ký" }).click();
+    await page.getByRole("button", { name: "Chèn" }).click();
+    await page.getByRole("menuitem", { name: "Ô chữ ký" }).click();
     await panel.getByText("[chu_ky]", { exact: true }).waitFor();
     await settle();
     await shot("05-editor");

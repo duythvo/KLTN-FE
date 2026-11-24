@@ -81,6 +81,14 @@ export const v3TemplateApi = {
     const res = await apiClient.post<Blob>(`/api/form-templates/v3/tables/${index}/apply`, body, { responseType: "blob" });
     return res.data;
   },
+  /** Bảng chấm điểm: each chosen fixed cell becomes its own variable; returns the updated document. */
+  applyCells: async (docx: Blob, index: number, cells: { row: number; gridStart: number; key: string; label: string }[]) => {
+    const body = new FormData();
+    body.append("file", asFile(docx));
+    body.append("spec", new Blob([JSON.stringify({ cells })], { type: "application/json" }));
+    const res = await apiClient.post<Blob>(`/api/form-templates/v3/tables/${index}/cells`, body, { responseType: "blob" });
+    return res.data;
+  },
   /** Moves a text variable into a floating text box (or back inline); returns the updated document. */
   floatVariable: async (docx: Blob, spec: V3FloatSpec) => {
     const body = new FormData();

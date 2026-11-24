@@ -60,7 +60,7 @@ createRoot(document.getElementById('root')).render(React.createElement(TemplateD
     await route.fulfill({ contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", body: await readFile(output) });
   });
   await page.goto(base + "/table-layout.html");
-  await page.getByRole("button", { name: "Quét bảng", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Quét tự động", exact: true }).waitFor();
   await page.waitForFunction(() => window.__kltnSuperdoc && document.querySelector(".superdoc-line"));
   const geometry = () => page.evaluate(() => {
     const cells = [...document.querySelectorAll(".superdoc-table-fragment > [data-superdoc-table-row-role]")];
@@ -74,7 +74,8 @@ createRoot(document.getElementById('root')).render(React.createElement(TemplateD
   assert.equal(before.length, 7, "seven header cells must be measured");
   await page.screenshot({ path: `${out}/before.png`, fullPage: true });
   for (let scan = 0; scan < 2; scan++) {
-    await page.getByRole("button", { name: "Quét bảng", exact: true }).click();
+    await page.getByRole("button", { name: "Quét tự động", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Quét bảng", exact: true }).click();
     await page.getByRole("button", { name: scan === 0 ? "Tạo biến cho bảng này" : "Quét lại bảng này" }).click();
     await page.locator('[data-sdt-tag="kltn:bang_1.ho_va_ten"]').first().waitFor();
     await page.waitForFunction(() => ![...document.querySelectorAll('[role="status"]')].some((el) => /^Đang/.test(el.textContent ?? "")));

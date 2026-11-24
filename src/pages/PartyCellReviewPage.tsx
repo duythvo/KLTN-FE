@@ -296,7 +296,9 @@ export default function PartyCellReviewPage() {
       await exportForm(
         "MAU_03",
         dataToMerge,
-        `03_Nhan_xet_chi_bo_${selectedEval.personalId || "dang_vien"}.docx`
+        `03_Nhan_xet_chi_bo_${selectedEval.personalId || "dang_vien"}.docx`,
+        undefined,
+        { evaluationId: selectedEval.id },
       );
       toast.success(UNIT_REVIEW_MESSAGES.exportMau03Success);
     } catch (e: unknown) {

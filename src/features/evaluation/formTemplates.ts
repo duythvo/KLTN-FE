@@ -1,5 +1,6 @@
 import { saveAs } from "file-saver";
 import { apiClient } from "@/lib/axios";
+import type { SourceContext } from "@/services/formTemplate.types";
 
 /** Mẫu biểu Word cấu hình được (backend: /api/ees/v1/form-templates). */
 export type FormTemplateCode = "MAU_01" | "MAU_02" | "MAU_03" | "MAU_06_CSTDCS"
@@ -18,7 +19,7 @@ export interface FormTemplateStatus {
   v3TemplateName?: string | null;
 }
 
-export interface V3Field { name: string; label?: string; type?: string; columns?: V3Field[] | null }
+export interface V3Field { name: string; label?: string; type?: string; columns?: V3Field[] | null; source?: { kind: string; key?: string } | null }
 export interface V3Option { id: string; name: string; version?: number; fields: V3Field[] }
 export interface V3Check { code: FormTemplateCode; templateId: string; unknown: string[]; missing: string[]; wrongType: string[] }
 
@@ -60,9 +61,13 @@ export const formTemplateApi = {
   bindV3: async (code: FormTemplateCode, templateId: string) =>
     (await apiClient.put<{ result: V3Check }>(`${BASE}/${code}/v3`, { templateId })).data.result,
   unbindV3: async (code: FormTemplateCode) => (await apiClient.delete(`${BASE}/${code}/v3`)).data,
+  /** Dựng mẫu V3 từ bộ biểu mẫu gốc (bỏ dòng hướng dẫn, mọi biến đã chọn dữ liệu) và dùng cho chức năng. */
+  fromDefault: async (code: FormTemplateCode) =>
+    (await apiClient.post<{ result: { code: string; templateId: string; fields: number } }>(`${BASE}/${code}/v3/default`, {}, { timeout: 60_000 })).data.result,
   /** Điền bằng mẫu V3 đang gắn (server). */
-  renderV3: async (code: FormTemplateCode, values: Record<string, unknown>) =>
-    (await apiClient.post<Blob>(`${BASE}/${code}/render`, { values }, { responseType: "blob", timeout: 60_000 })).data,
+  /** context: đợt / đơn vị / người / hồ sơ — để hệ thống tự lấy "Dữ liệu hệ thống" của mẫu (danh sách danh hiệu theo mốc…). */
+  renderV3: async (code: FormTemplateCode, values: Record<string, unknown>, context?: SourceContext) =>
+    (await apiClient.post<Blob>(`${BASE}/${code}/render`, { values, context }, { responseType: "blob", timeout: 60_000 })).data,
   /** File mẫu đã tải lên; null nếu đang dùng mẫu mặc định. */
   downloadCustom: async (code: FormTemplateCode): Promise<Blob | null> => {
     try {
@@ -95,8 +100,8 @@ async function boundV3(code: FormTemplateCode): Promise<boolean> {
  * Điền biểu mẫu: mẫu V3 đang gắn → server điền (đúng định dạng trường cấu hình trong V3);
  * chưa gắn → mẫu {tenBien} (file TC-HC tải lên hoặc mẫu mặc định) điền trên trình duyệt.
  */
-export async function fillForm(code: FormTemplateCode, data: Record<string, unknown>, fallback?: string): Promise<Blob> {
-  if (await boundV3(code)) return formTemplateApi.renderV3(code, data);
+export async function fillForm(code: FormTemplateCode, data: Record<string, unknown>, fallback?: string, context?: SourceContext): Promise<Blob> {
+  if (await boundV3(code)) return formTemplateApi.renderV3(code, data, context);
   // docxtemplater/pizzip load on demand; the blob URL is released once the docx is built.
   const { generateDocxBlobWithData } = await import("@/lib/docxExportHelper");
   const url = await formTemplateUrl(code, fallback ?? DEFAULT_TEMPLATE_URL[code]);
@@ -107,6 +112,6 @@ export async function fillForm(code: FormTemplateCode, data: Record<string, unkn
   }
 }
 
-export async function exportForm(code: FormTemplateCode, data: Record<string, unknown>, fileName: string, fallback?: string) {
-  saveAs(await fillForm(code, data, fallback), fileName);
+export async function exportForm(code: FormTemplateCode, data: Record<string, unknown>, fileName: string, fallback?: string, context?: SourceContext) {
+  saveAs(await fillForm(code, data, fallback, context), fileName);
 }

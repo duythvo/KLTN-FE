@@ -16,8 +16,8 @@ export const markerTemplateApi = {
   generate: (id: string, versionId: string, values: Record<string, unknown>, missingPolicy: "blank" | "error" = "blank", context?: import("@/services/formTemplate.types").SourceContext) =>
     apiClient.post<ApiResponse<DocumentGenerateResponse>>(`/api/form-templates/${id}/marker-generate`, { versionId, values, missingPolicy, context }),
   /** Filled document for an on-screen preview; nothing is stored. */
-  preview: (id: string, versionId: string, values: Record<string, unknown>) =>
-    apiClient.post<Blob>(`/api/form-templates/${id}/marker-preview`, { versionId, values, missingPolicy: "blank" }, { responseType: "blob" }),
+  preview: (id: string, versionId: string, values: Record<string, unknown>, context?: import("@/services/formTemplate.types").SourceContext) =>
+    apiClient.post<Blob>(`/api/form-templates/${id}/marker-preview`, { versionId, values, missingPolicy: "blank", context }, { responseType: "blob" }),
   create: (metadata: MarkerTemplateSaveRequest, original: File, compiled: Blob) =>
     apiClient.post<ApiResponse<MarkerTemplateUploadResponse>>("/api/form-templates/marker", markerTemplateMultipart(metadata, original, compiled)),
   addVersion: (id: string, metadata: MarkerTemplateSaveRequest, original: File | null, compiled: Blob) =>

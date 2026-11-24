@@ -6,7 +6,8 @@ import { SuperDocEditor } from "@superdoc-dev/react";
 import "@superdoc-dev/react/style.css";
 import type { SuperDoc } from "superdoc";
 import { toast } from "sonner";
-import { CalendarDays, CheckCircle2, ImageIcon, Layers, ListChecks, MousePointerClick, PenLine, SquareCheck, Table2, X } from "lucide-react";
+import { Calculator, CalendarDays, CheckCircle2, ChevronDown, ImageIcon, Layers, ListChecks, MousePointerClick, PenLine, Plus, ScanSearch, SquareCheck, Table2, X } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/utils";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
@@ -24,6 +25,11 @@ import { SUPERDOC_UI_VI, translateSuperdocUi } from "./superdocVi";
 import { useVariableDrag, type DragSource, type DropEvent } from "./useVariableDrag";
 import { suggestSource, typeForSource, type SmartType } from "./sources";
 import { useRepeatGroupOutlines } from "./useRepeatGroupOutlines";
+import { entriesFor, fieldFromEntry, isListEntry, isSignatureEntry, suggestEntry, systemColumn, useDataCatalog, type CatalogEntry } from "./eesCatalog";
+import { ScoreSheetPanel } from "./ScoreSheetPanel";
+import type { CellSpec } from "./scoreSheet";
+import { SignFlowCard } from "./SmartDataFields";
+import { EesEditorContext, type EesEditor } from "./eesEditorContext";
 
 export interface TemplateDocxEditorProps {
   roundId?: string;
@@ -39,11 +45,11 @@ export interface TemplateDocxEditorProps {
   /** set by the editor: reads the current document and variables (for the draft kept in the browser) */
   snapshotRef?: React.RefObject<EditorSnapshot | null>;
   /**
-   * Đánh giá viên chức: danh mục biến của biểu mẫu. Có danh mục thì "Tạo biến" dùng đúng mã trong danh mục
-   * (bôi chọn "{tenBien}" → tự khớp; chữ khác → chọn từ danh sách), một biến dùng được nhiều chỗ, biến …Signature là ô chữ ký;
-   * không tự đoán nguồn dữ liệu sáng kiến / biến ngày. Không truyền = hành vi cũ (sáng kiến).
+   * Đánh giá viên chức / thi đua: "Tạo biến" hỏi lấy dữ liệu từ đâu — "Dữ liệu thông minh" của hệ thống (danh mục EES, ưu tiên dữ liệu
+   * trang của chức năng `slot` gửi) hoặc người điền tự nhập; ô chữ ký cấu hình được người ký và thứ tự ký.
+   * Không truyền = hành vi của mẫu sáng kiến.
    */
-  catalog?: string[];
+  ees?: { slot?: string };
 }
 
 /** The document being edited and its variables; null while no Word file is shown yet. */
@@ -110,7 +116,9 @@ function describeError(e: unknown): string {
 }
 const PX_PER_PT = 96 / 72;
 
-export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSave, onDirty, snapshotRef, catalog }: TemplateDocxEditorProps) {
+export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSave, onDirty, snapshotRef, ees }: TemplateDocxEditorProps) {
+  const catalogQuery = useDataCatalog(!!ees);
+  const dataCatalog = catalogQuery.data;
   const [docFile, setDocFile] = useState<File | null>(file);
   const [docKey, setDocKey] = useState(0);
   /** the Word file shown in the editor (null: still the empty start-up document) */
@@ -122,8 +130,8 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
   const [placed, setPlaced] = useState<PlacedVariable[]>([]);
   const [images, setImages] = useState<PlacedImage[]>([]);
   const [fields, setFields] = useState<FieldSchema[]>(initialFields ?? []);
-  /** Đánh giá viên chức: vùng chọn đang chờ chọn biến từ danh mục. */
-  const [pick, setPick] = useState<{ selection?: unknown; text: string } | null>(null);
+  /** "Luồng ký": bảng thứ tự các ô chữ ký đang mở. */
+  const [showFlow, setShowFlow] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [sweepMode, setSweepMode] = useState<SweepMode>("variable");
   /** option group the next swept ☐ goes into ("" = start a new group) */
@@ -131,6 +139,8 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
   /** "Ngày tháng" scan: blanks found in the document, waiting for the user to pick */
   const [dates, setDates] = useState<{ candidates: DateCandidate[]; found: Map<string, { paragraph: ParagraphText; match: DateMatch }> } | null>(null);
   const [tables, setTables] = useState<V3TableAnalysis[] | null>(null);
+  /** "Bảng chấm điểm": tables of the document while the score-sheet panel is open */
+  const [scoreTables, setScoreTables] = useState<V3TableAnalysis[] | null>(null);
   // the variable panel is resizable (table scans need room); remembered per browser
   const [panelWidth, setPanelWidth] = useState(() => { try { return Number(localStorage.getItem("kltn.v3.panel-w")) || 400; } catch { return 400; } });
   const resizePanel = (w: number) => {
@@ -363,37 +373,68 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
   }, undefined, { refresh: false });
 
   /** Sweep = variable created at once (text by default, data source guessed from the label), configured on the right. */
-  /** Đánh giá viên chức: biến theo đúng mã danh mục; cùng mã đặt nhiều chỗ được; …Signature / signatureImage là ô chữ ký (ảnh). */
-  const createCatalogVariable = (name: string, selection?: unknown) => {
-    const signature = /signature/i.test(name);
+  /**
+   * Đánh giá viên chức: biến lấy một mục "Dữ liệu thông minh". Mục không tham số dùng lại một biến cho mọi chỗ đặt;
+   * mục có tham số (danh sách theo mốc…) mỗi lần là một biến riêng và mở cột phải để chọn tham số.
+   */
+  const createFromEntry = (entry: CatalogEntry, selection?: unknown) => {
+    const signature = isSignatureEntry(entry);
+    const reuse = entry.params?.length ? undefined
+      : fieldEntries(fields).find(({ field }) => field.source?.kind === "system" && field.source.key === entry.key && !field.source.params)?.field;
+    // mã biến tiếng Việt viết tắt của danh mục (ho_ten, nam_hoc…)
+    const name = reuse?.name ?? uniqueName(entry.code ?? (variableKey(entry.key) || "bien"), takenNames());
+    reserved.current.add(name);
     return run("Đang tạo biến…", async () => {
-      await adapter.current!.insertVariable({ key: name, label: name, mode: "replace", controlType: "text", selection });
+      await adapter.current!.insertVariable({ key: name, label: entry.label, mode: "replace", controlType: "text", selection });
       const v = (await adapter.current!.listVariables()).filter((p) => p.key === name && p.kind === "scalar" && !p.floating).at(-1);
       if (!v) throw new Error("Không tìm thấy biến vừa đặt.");
       if (signature) await pictureAtVariable(v.id, [v.id], name, "signature"); // V3 lưu ô chữ ký dạng khung ảnh
       else await caretAfterVariable(v.id); // bỏ chọn biến vừa thay: lượt "Shift + quét" kế tiếp không nối từ biến này
-      const existing = fieldAt(fields, name);
-      if (!existing) await upsertField(signature
-        ? { name, label: name, type: "signature", required: false, confidence: 1, signature: { widthPt: 150 } }
-        : { name, label: name, type: "text", required: false, confidence: 1 });
-      // không mở bảng "Chỉnh sửa biến": biến danh mục không cần cấu hình, và bảng đó lấy focus khỏi văn bản
-      // (cú bấm kế tiếp chỉ lấy lại focus → "Shift + quét" nối từ biến vừa tạo)
-      toast.success(existing ? `Đã đặt thêm biến [${name}]` : `Đã tạo biến [${name}]`, {
-        description: signature ? "Ô chữ ký: hệ thống chèn ảnh chữ ký trong Profile khi xuất" : "Hệ thống điền giá trị khi xuất",
+      if (!reuse) {
+        const path = await upsertField(fieldFromEntry(entry, name, signatureFieldNames()));
+        setSelected(path); setCollapsed(false); // cột phải: ô "Dữ liệu của biến" để đổi, tham số nếu có
+      }
+      toast.success(reuse ? `Đã đặt thêm “${entry.label}”` : `Đã tạo biến “${entry.label}”`, {
+        description: entry.params?.length ? "Chọn danh hiệu / mốc… ở cột bên phải" : entry.server ? "Hệ thống tự lấy khi điền" : "Trang của chức năng gửi kèm khi xuất",
       });
     }, undefined, { refresh: false });
   };
 
-  const createFromSelection = async (text: string, selection?: unknown) => {
-    if (catalog) {
+  const signatureFieldNames = () => fieldEntries(fields).filter(({ field }) => field.type === "signature").map(({ field }) => field.name);
+
+  /** Đổi dữ liệu của biến có sẵn sang một mục danh mục (bảng: cột giữ tên trong Word, nối lần lượt với cột của danh sách). */
+  const applyEntry = (path: string, entry: CatalogEntry) => {
+    const f = fieldAt(fields, path);
+    if (!f) return;
+    const made = fieldFromEntry(entry, f.name, signatureFieldNames());
+    if (f.type === "table") {
+      const cols = entry.columns ?? [];
+      updateField(path, { source: made.source, columns: (f.columns ?? []).map((c, i) => cols[i] ? { ...systemColumn(cols[i], c.name), label: c.label } : { ...c, source: undefined }) });
+    } else {
+      updateField(path, { source: made.source, type: f.type === "signature" || f.type === "image" ? f.type : made.type, smartType: undefined, userFieldKey: undefined,
+        preset: undefined, pattern: undefined, min: undefined, max: undefined, format: undefined, options: undefined, optionKeys: undefined,
+        ...(f.label === f.name || !f.label ? { label: entry.label } : {}) });
+    }
+  };
+
+  /** Ô "Dữ liệu của biến": biến ở `path` lấy mục danh mục `key`. */
+  const applyEntryKey = (path: string, key: string) => {
+    const entry = dataCatalog?.entries.find((e) => e.key === key);
+    if (entry) applyEntry(path, entry);
+  };
+
+  const createFromSelection = async (text: string, selection?: unknown, manual = false) => {
+    if (ees && !manual) {
       // vùng chọn còn nằm trên chữ "[mã]" của biến vừa tạo (kiểu thay thế) — không phải lượt quét mới
       if (/^\[[A-Za-z0-9_.]+\]$/.test(text.trim())) return;
-      // "{tenBien}" / "{%tenBien}" của "File có biến" → khớp thẳng; chữ khác → hỏi chọn biến
+      // "{tenBien}" / "{%tenBien}" của "File có biến" → khớp thẳng mã danh mục; chữ khác → hỏi lấy dữ liệu từ đâu
       const token = text.trim().replace(/^\{[%#/]?|\}$/g, "").toLowerCase();
-      const hit = catalog.find((v) => v.toLowerCase() === token);
-      if (hit) return createCatalogVariable(hit, selection);
-      setPick({ selection, text: text.trim() });
-      return;
+      // khớp mã danh mục hoặc nhãn quét trùng nhãn một mục → lấy dữ liệu hệ thống; còn lại là biến người điền nhập.
+      // Cả hai mở cột phải, đổi bằng ô "Dữ liệu của biến".
+      const usable = dataCatalog ? entriesFor(dataCatalog, ees.slot).filter((e) => !isListEntry(e) && !isSignatureEntry(e)) : [];
+      const hit = usable.find((e) => e.key.toLowerCase() === token) ?? suggestEntry(text, usable);
+      if (hit) return createFromEntry(hit, selection);
+      return createFromSelection(text, selection, true);
     }
     // a sweep anywhere on a date / school-year line takes the whole line
     const paragraph = await adapter.current?.paragraphOf(selection).catch(() => null);
@@ -413,7 +454,8 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
     const taken = takenNames();
     const draft = leader ? { name: uniqueName("bien_moi", taken), label: "Biến mới", type: "text" as const, confidence: 1 } : suggestField(text, taken);
     reserved.current.add(draft.name);
-    const source = leader ? null : suggestSource(draft.label);
+    // mẫu đánh giá viên chức: nguồn chọn ở ô "Dữ liệu của biến", không đoán nguồn kiểu mẫu sáng kiến
+    const source = leader || ees ? null : suggestSource(draft.label);
     if (source?.smartType) Object.assign(draft, source, { type: typeForSource(source.smartType as SmartType, source.userFieldKey, draft.type) });
     const mode: InsertMode = leader ? "replace" : "after";
     return run("Đang tạo biến…", async () => {
@@ -924,7 +966,21 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
     setFields((prev) => [...prev.filter((f) => !updates.some((u) => u.name === f.name)), ...updates]);
     await reloadWith(blob);
     setTables(null);
-  }, "Đã tạo biến cho bảng. Tài liệu được tải lại.");
+    // một bảng: mở luôn cấu hình của nó (đánh giá viên chức: chọn "Người điền nhập" hay "Hệ thống tự lấy" danh sách)
+    if (updates.length === 1) { setSelected(updates[0].name); setCollapsed(false); }
+  }, ees ? "Đã tạo biến cho bảng. Chọn lấy dữ liệu cho bảng ở cột bên phải." : "Đã tạo biến cho bảng. Tài liệu được tải lại.");
+
+  const openScoreSheet = () => run("Đang phân tích bảng…", async () => {
+    setScoreTables((await v3TemplateApi.analyze(await adapter.current!.exportDocx())).tables);
+    setCollapsed(false);
+  });
+
+  const applyScoreSheet = (index: number, cells: CellSpec[], made: FieldSchema[]) => run("Đang tạo biến cho bảng chấm điểm…", async () => {
+    const blob = await v3TemplateApi.applyCells(await adapter.current!.exportDocx(), index, cells);
+    setFields((prev) => [...prev.filter((f) => !made.some((m) => m.name === f.name)), ...made]);
+    await reloadWith(blob);
+    setScoreTables(null);
+  }, `Đã tạo biến cho bảng chấm điểm. Ô tổng tự cộng; điểm không vượt quá mức tối đa của từng dòng.`);
 
   // ---------------------------------------------------------------- check & save
 
@@ -960,10 +1016,13 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
 
   // ---------------------------------------------------------------- render
 
+  const signatureFields = useMemo(() => fieldEntries(fields).filter(({ field }) => field.type === "signature").map(({ field }) => field), [fields]);
+  const eesEditor = useMemo<EesEditor | null>(() => ees && dataCatalog ? { catalog: dataCatalog, slot: ees.slot, signatureFields, applyEntry: applyEntryKey } : null,
+    [ees, dataCatalog, signatureFields, fields]); // eslint-disable-line react-hooks/exhaustive-deps -- applyEntryKey reads `fields`
   const occurrences = (name: string) => placed.filter((p) => placedPath(p) === name && (p.kind === "scalar" || p.kind === "option"));
 
   return (
-    <SourceRoundContext.Provider value={roundId}><div style={{ "--panel-w": `${panelWidth}px` } as React.CSSProperties} className={`kltn-v3-editor grid h-[calc(100vh-170px)] min-h-[640px] grid-cols-1 gap-3 ${collapsed ? "lg:grid-cols-[1fr_48px]" : "lg:grid-cols-[1fr_var(--panel-w)]"}`}>
+    <SourceRoundContext.Provider value={roundId}><EesEditorContext.Provider value={eesEditor}><div style={{ "--panel-w": `${panelWidth}px` } as React.CSSProperties} className={`kltn-v3-editor grid h-[calc(100vh-170px)] min-h-[640px] grid-cols-1 gap-3 ${collapsed ? "lg:grid-cols-[1fr_48px]" : "lg:grid-cols-[1fr_var(--panel-w)]"}`}>
       <style>{EDITOR_CSS + css}</style>
       <section className="relative flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-b border-slate-200 bg-white px-3 py-2" data-editor-actions>
@@ -979,16 +1038,44 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
           </div>
           <span aria-hidden className="hidden h-6 w-px bg-slate-200 sm:block" />
           <div className="flex flex-wrap justify-center gap-2">
-            <Button size="sm" variant="outline" disabled={!ready || !!busy} onMouseDown={(e) => e.preventDefault()} onClick={() => insertPicture("signature")}><PenLine className="size-4 text-emerald-600" />Ô chữ ký</Button>
-            <Button size="sm" variant="outline" disabled={!ready || !!busy} onMouseDown={(e) => e.preventDefault()} onClick={() => insertPicture("image")}><ImageIcon className="size-4 text-teal-600" />Ô ảnh</Button>
-            <Button size="sm" variant="outline" disabled={!ready || !!busy} onClick={scanTables}><Table2 className="size-4 text-cyan-700" />Quét bảng</Button>
-            <Button size="sm" variant="outline" disabled={!ready || !!busy} onClick={scanDates} data-scan-dates><CalendarDays className="size-4 text-[#21409A]" />Ngày tháng</Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline" disabled={!ready || !!busy} onMouseDown={(e) => e.preventDefault()}><Plus className="size-4" />Chèn<ChevronDown className="size-3.5 opacity-60" /></Button>
+              </DropdownMenuTrigger>
+              {/* focus stays out of the menu on close: the picture goes in at the caret */}
+              <DropdownMenuContent align="start" onCloseAutoFocus={(e) => e.preventDefault()}>
+                <DropdownMenuItem onSelect={() => insertPicture("signature")}><PenLine className="size-4 text-emerald-600" />Ô chữ ký</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => insertPicture("image")}><ImageIcon className="size-4 text-teal-600" />Ô ảnh</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline" disabled={!ready || !!busy}><ScanSearch className="size-4" />Quét tự động<ChevronDown className="size-3.5 opacity-60" /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                <DropdownMenuItem onSelect={scanTables}><Table2 className="size-4 text-cyan-700" />Quét bảng</DropdownMenuItem>
+                <DropdownMenuItem onSelect={scanDates} data-scan-dates><CalendarDays className="size-4 text-[#21409A]" />Ngày tháng</DropdownMenuItem>
+                <DropdownMenuItem onSelect={openScoreSheet}><Calculator className="size-4 text-indigo-700" />Bảng chấm điểm</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {eesEditor && (
+              <Button size="sm" variant={showFlow ? "default" : "outline"} aria-pressed={showFlow} disabled={!ready}
+                onClick={() => { setShowFlow((v) => !v); setCollapsed(false); }}>
+                <PenLine className="size-4 text-emerald-600" />Luồng ký{signatureFields.length ? ` (${signatureFields.filter((f) => f.signer).length}/${signatureFields.length})` : ""}
+              </Button>
+            )}
             <Button size="sm" variant="outline" disabled={!ready || !!busy} onClick={() => void check().then((r) => { setReport(r); setCollapsed(false); })}><ListChecks className="size-4" />Kiểm tra</Button>
             <Button size="sm" className="bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={!ready || !!busy || saving} onClick={save} data-save-template>
               <CheckCircle2 className="size-4" />{saving ? "Đang lưu…" : "Lưu mẫu"}
             </Button>
           </div>
         </div>
+        {ees && catalogQuery.isError && (
+          <div role="alert" className="flex items-center gap-2 border-b border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
+            Không tải được danh mục “Dữ liệu thông minh” — cột phải đang ở chế độ cấu hình cơ bản.
+            <button type="button" className="font-semibold underline" onClick={() => void catalogQuery.refetch()}>Thử lại</button>
+          </div>
+        )}
         {(!ready || opening) && (
           <div role="status" aria-live="polite" data-editor-loading className="absolute inset-x-0 top-12 z-20 flex justify-center">
             <span className="mt-16 flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 shadow">
@@ -1051,6 +1138,7 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
           <FieldEditor
             key={selectedField.name}
             field={selectedField}
+            path={selected!}
             inRepeat={selected?.includes(".")}
             image={imageOf(selectedField.name)}
             occurrences={occurrences(selected!)}
@@ -1071,31 +1159,16 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
           />
         )}
 
+        {scoreTables && (
+          <ScoreSheetPanel tables={scoreTables} busy={!!busy} used={names} onClose={() => setScoreTables(null)} onApply={applyScoreSheet}
+            maxStep={Math.max(0, ...signatureFields.map((f) => f.signer?.step ?? 0))} />
+        )}
+        {showFlow && eesEditor && (
+          <SignFlowCard fields={signatureFields} onSelect={(n) => selectField(n)} onClose={() => setShowFlow(false)}
+            onStep={(name, step) => { const f = fieldAt(fields, name); if (f?.signer) updateField(name, { signer: { ...f.signer, step } }); }} />
+        )}
         <FieldList fields={fields} placed={placed} selected={selected} onSelect={(n) => selectField(n)} onDelete={deleteField} />
       </PanelFrame>
-      {pick && catalog && (
-        <div role="dialog" aria-modal="true" aria-label="Chọn biến" className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
-          onKeyDown={(e) => { if (e.key === "Escape") setPick(null); }}>
-          <div className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-4 shadow-xl">
-            <h2 className="text-base font-semibold text-primary">Chọn biến cho “{pick.text.slice(0, 60)}”</h2>
-            <ul className="mt-3 grid grid-cols-1 gap-1 sm:grid-cols-2">
-              {catalog.map((v) => {
-                const used = names.has(v);
-                return (
-                  <li key={v}>
-                    <button type="button" autoFocus={v === catalog[0]}
-                      className={`w-full rounded border px-2 py-1.5 text-left font-mono text-xs hover:border-[#21409A] hover:bg-blue-50 ${used ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-slate-200 text-slate-800"}`}
-                      onClick={() => { const p = pick; setPick(null); void createCatalogVariable(v, p.selection); }}>
-                      {v}{/signature/i.test(v) ? " ✍" : ""}{used ? " ✓" : ""}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-            <div className="mt-3 flex justify-end"><Button size="sm" variant="outline" onClick={() => setPick(null)}>Huỷ</Button></div>
-          </div>
-        </div>
-      )}
-    </div></SourceRoundContext.Provider>
+    </div></EesEditorContext.Provider></SourceRoundContext.Provider>
   );
 }

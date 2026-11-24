@@ -4,7 +4,7 @@ import { useMyCouncils } from "@/features/councils/hooks/useCouncils";
 import iuhLogo from "@/assets/1. Logo chính thức/Logo chính thức.webp";
 import iuhLogoMini from "@/assets/2. Logo rút gọn/Logo rút gọn.webp";
 import { useAuth } from "@/context/AuthContext";
-import { History as HistoryIcon, FolderArchive } from "lucide-react";
+import { History as HistoryIcon, FolderArchive, PenLine } from "lucide-react";
 import {
 canCreateCouncil,
 canCreateInnovation,
@@ -715,6 +715,14 @@ export function Sidebar({
             p === "/evaluation/workflow" ||
             p === "/evaluation/stages" ||
             p === "/evaluation/process",
+        },
+        {
+          // văn bản điền từ biểu mẫu đi qua luồng ký: chờ tôi ký / tôi gửi
+          label: "Văn bản ký",
+          to: "/evaluation/sign-requests",
+          icon: PenLine,
+          show: true,
+          isMatch: (p: string) => p.startsWith("/evaluation/sign-requests"),
         },
       ],
     },

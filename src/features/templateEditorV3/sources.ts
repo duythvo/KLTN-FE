@@ -96,7 +96,8 @@ export function suggestSource(label: string): Pick<FieldSchema, "smartType" | "u
 }
 
 export function sourceLabel(field: FieldSchema): string | null {
-  if (field.source) return ({ innovation: "Dữ liệu sáng kiến", user: "Dữ liệu người dùng", reference: "Tham chiếu mẫu", score: "Điểm HĐ Khoa", innovations: "Danh sách sáng kiến" })[field.source.kind];
+  if (field.source) return ({ innovation: "Dữ liệu sáng kiến", user: "Dữ liệu người dùng", reference: "Tham chiếu mẫu", score: "Điểm HĐ Khoa",
+    innovations: "Danh sách sáng kiến", system: "Dữ liệu hệ thống" })[field.source.kind];
   const smart = field.smartType as SmartType | undefined;
   if (!smart || !(smart in SOURCE_LABELS)) return null;
   const key = [...USER_KEYS, ...INNOVATION_KEYS].find((k) => k.key === field.userFieldKey);

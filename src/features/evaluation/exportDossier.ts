@@ -5,7 +5,10 @@ import type { PersonalEvaluationResponseDto } from "@/services/evaluation.types"
 export type DossierForExport = Pick<PersonalEvaluationResponseDto,
   "fullName" | "personalId" | "departmentName" | "formType" | "selfRating" | "isManager" | "strengths" | "weaknesses"
   | "remedies" | "criteriaScoresJson" | "cstdcsReportJson" | "signatureUrl" | "submittedAt" | "academicYear">
-  & Partial<Pick<PersonalEvaluationResponseDto, "leaderSignatureUrl" | "leaderSignerName">>;
+  & Partial<Pick<PersonalEvaluationResponseDto, "leaderSignatureUrl" | "leaderSignerName">> & { id?: string };
+
+/** Phiếu của người này: hệ thống lấy "Dữ liệu hệ thống" của mẫu theo đúng phiếu (người, đợt, đơn vị). */
+const ctxOf = (d: DossierForExport) => (d.id ? { evaluationId: d.id } : undefined);
 
 type HistoryRow = { year: string; content: string; decision: string };
 
@@ -75,7 +78,7 @@ export function part4From(e: { schoolComment?: string | null; schoolRating?: str
 
 /** Mẫu 01/02 đã điền (cả mục III, IV nếu có) — dùng cho gói ZIP. */
 export async function mau0102Blob(d: DossierForExport, part3: Mau0102Part3 = {}, part4: Mau0102Part4 = {}) {
-  return { name: mau0102File(d), blob: await fillForm(isWorkerForm(d.formType) ? "MAU_02" : "MAU_01", { ...mau0102Values(d), ...PART3_BLANK, ...part3, ...PART4_BLANK, ...part4 }) };
+  return { name: mau0102File(d), blob: await fillForm(isWorkerForm(d.formType) ? "MAU_02" : "MAU_01", { ...mau0102Values(d), ...PART3_BLANK, ...part3, ...PART4_BLANK, ...part4 }, undefined, ctxOf(d)) };
 }
 
 /** Chưa có dữ liệu mục III: giữ dòng chấm như mẫu gốc để ghi tay. */
@@ -86,7 +89,7 @@ const PART3_BLANK: Mau0102Part3 = {
 
 /** Mẫu 01 (viên chức) or Mẫu 02 (người lao động), chosen from the form type. */
 export async function exportMau0102(d: DossierForExport, part3: Mau0102Part3 = {}, part4: Mau0102Part4 = {}) {
-  await exportForm(isWorkerForm(d.formType) ? "MAU_02" : "MAU_01", { ...mau0102Values(d), ...PART3_BLANK, ...part3, ...PART4_BLANK, ...part4 }, mau0102File(d));
+  await exportForm(isWorkerForm(d.formType) ? "MAU_02" : "MAU_01", { ...mau0102Values(d), ...PART3_BLANK, ...part3, ...PART4_BLANK, ...part4 }, mau0102File(d), undefined, ctxOf(d));
 }
 
 /** Nội dung Mẫu 01/02 cá nhân kê khai (dùng cả cho màn xem của Nhà trường). */
@@ -178,6 +181,8 @@ export async function exportMau06(d: DossierForExport) {
     "MAU_06_CSTDCS",
     buildMau06Data(d),
     `06_Bao_cao_CSTDCS_${d.personalId || "can_bo"}.docx`,
+    undefined,
+    ctxOf(d),
   );
 }
 
@@ -200,5 +205,5 @@ export async function mau03PartyBlob(ev: PersonalEvaluationResponseDto, partyCel
     signDay: String(t.getDate()).padStart(2, "0"), signMonth: String(t.getMonth() + 1).padStart(2, "0"), signYear: String(t.getFullYear()),
     secretarySignature: r.signatureUrl || "", secretaryName: r.reviewerName || "",
   };
-  return { name: `03_Nhan_xet_chi_bo_${ev.personalId || "dang_vien"}.docx`, blob: await fillForm("MAU_03", data) };
+  return { name: `03_Nhan_xet_chi_bo_${ev.personalId || "dang_vien"}.docx`, blob: await fillForm("MAU_03", data, undefined, { evaluationId: ev.id }) };
 }

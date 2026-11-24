@@ -206,14 +206,16 @@ try {
 
   // Backend unreachable: a clear message instead of "Network Error"
   await page.route("**/test-api/api/form-templates/v3/analyze", (route) => route.abort("connectionrefused"));
-  await page.getByRole("button", { name: "Quét bảng" }).click();
+  await page.getByRole("button", { name: "Quét tự động" }).click();
+  await page.getByRole("menuitem", { name: "Quét bảng" }).click();
   await page.getByText(/Không kết nối được máy chủ KLTN-BE/).first().waitFor();
   await page.unroute("**/test-api/api/form-templates/v3/analyze");
   await page.waitForFunction(() => ![...document.querySelectorAll("[role=status]")].some((e) => /^Đang/.test(e.textContent ?? "")));
   log("Backend không chạy: báo 'Không kết nối được máy chủ KLTN-BE' thay vì Network Error");
 
   // 1. Table scan (first, because the mocked apply returns a scan of the pristine source)
-  await page.getByRole("button", { name: "Quét bảng" }).click();
+  await page.getByRole("button", { name: "Quét tự động" }).click();
+  await page.getByRole("menuitem", { name: "Quét bảng" }).click();
   await page.getByText("Bảng dữ liệu (1)").waitFor();
   await page.getByText("1 bảng không có viền ngoài đầy đủ").waitFor();
   await page.getByRole("button", { name: "Tạo biến cho bảng này" }).click();
@@ -312,6 +314,7 @@ try {
   assert.equal(await editor.getByLabel("Loại field").inputValue(), "smart:current_date", "biến ngày lấy mặc định ngày hiện tại");
   log("Ctrl+quét dòng 'ngày ....tháng....năm 2025' → một biến [ngay_ky], 3 ô ngày/tháng/năm (thay cả năm in sẵn)");
   // "Ngày tháng": the other date lines and the printed school year of the title, created at once
+  await page.getByRole("button", { name: "Quét tự động" }).click();
   await page.locator("[data-scan-dates]").click();
   await idle();
   const dateCard = page.locator("[data-date-scan]");
@@ -450,7 +453,8 @@ try {
   // 4. Signature frame at the caret (toolbar)
   const sigLine = await boxOf("I. KẾT QUẢ");
   await page.mouse.click(sigLine.x + 2, sigLine.y + sigLine.height / 2);
-  await page.getByRole("button", { name: "Ô chữ ký" }).click();
+  await page.getByRole("button", { name: "Chèn" }).click();
+  await page.getByRole("menuitem", { name: "Ô chữ ký" }).click();
   await panelList.getByText("[chu_ky]", { exact: true }).waitFor();
   assert.equal(await panelList.getByText("[chu_ky]", { exact: true }).count(), 1, "ô chữ ký chỉ có một biến");
   await idle();

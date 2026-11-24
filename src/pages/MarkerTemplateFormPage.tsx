@@ -1,4 +1,5 @@
 import { DynamicTemplateForm, hasDynamicSources } from "@/features/formTemplates/components/DynamicTemplateForm";
+import { EesTemplateForm } from "@/features/formTemplates/components/EesTemplateForm";
 import type { SourceContext } from "@/services/formTemplate.types";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -55,7 +56,9 @@ export default function MarkerTemplateFormPage({ template, savedValues, document
     <PageHeader title={template.name} breadcrumbs={[{ label: template.name }]} badge={readOnly ? <span className="text-sm text-slate-600">Chỉ xem</span> : undefined} />
     {draftError && <p role="status" className="text-sm text-amber-800">{draftError}</p>}
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-    {hasDynamicSources(version.fieldsV2Json ?? []) ? <DynamicTemplateForm templateId={template.id} versionId={version.id} fields={version.fieldsV2Json ?? []}
+    {(template.templateType ?? "").toUpperCase().startsWith("EES:") && !readOnly
+      ? <EesTemplateForm templateId={template.id} versionId={version.id} templateName={template.name} fields={version.fieldsV2Json ?? []} />
+      : hasDynamicSources(version.fieldsV2Json ?? []) ? <DynamicTemplateForm templateId={template.id} versionId={version.id} fields={version.fieldsV2Json ?? []}
       initialValues={savedValues ?? submittedValues ?? initial} initialContext={sourceContext} roundId={template.innovationRoundId ?? undefined} readOnly={readOnly}
       onSubmit={readOnly ? undefined : async (values, context) => {
         const response = await markerTemplateApi.generate(template.id, version.id, values, "blank", context);

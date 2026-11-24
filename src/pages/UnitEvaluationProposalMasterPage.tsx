@@ -1,6 +1,6 @@
 import { IndividualReviewPanel } from "@/features/evaluation/meeting/IndividualReviewPanel";
 import { buildMau06Data, type DossierForExport } from "@/features/evaluation/exportDossier";
-import { exportForm, fillForm } from "@/features/evaluation/formTemplates";
+import { exportForm, fillForm, type FormTemplateCode } from "@/features/evaluation/formTemplates";
 import { PageLoading } from "@/components/common/PageLoading";
 import { ActivePeriodLabel } from "@/components/evaluation/ActivePeriodLabel";
 import { useState, useEffect, useRef } from "react";
@@ -231,6 +231,10 @@ export default function UnitEvaluationProposalMasterPage() {
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>("");
   const [departments, setDepartments] = useState<DepartmentResponse[]>([]);
   const [selectedDeptId, setSelectedDeptId] = useState<string>("");
+  /** Biểu mẫu của đơn vị: hệ thống tự lấy dữ liệu theo đợt + đơn vị đang chọn (danh sách danh hiệu theo mốc…). */
+  const unitContext = () => ({ periodId: selectedPeriodId || undefined, departmentId: selectedDeptId || undefined });
+  const fill = (code: FormTemplateCode, data: Record<string, unknown>) => fillForm(code, data, undefined, unitContext());
+  const exportUnit = (code: FormTemplateCode, data: Record<string, unknown>, fileName: string) => exportForm(code, data, fileName, undefined, unitContext());
 
   const currentDept = departments.find((d) => d.id === selectedDeptId);
   const selectedPeriod = periods.find((p) => p.id === selectedPeriodId);
@@ -734,11 +738,11 @@ export default function UnitEvaluationProposalMasterPage() {
       const put = async (blob: Blob, name: string) =>
         (await evaluationApi.uploadDossierScan(new File([blob], name), selectedPeriodId, selectedDeptId)).objectKey;
       const files = {
-        scannedProposalUrl: await put(await fillForm("MAU_1_TO_TRINH", buildMau01(input)), `01_ToTrinh_${fileDept}.docx`),
-        scannedMinutesUrl: await put(await fillForm("MAU_2_BIEN_BAN", buildMau02(input)), `02_BienBanHopThiDua_${fileDept}.docx`),
+        scannedProposalUrl: await put(await fill("MAU_1_TO_TRINH", buildMau01(input)), `01_ToTrinh_${fileDept}.docx`),
+        scannedMinutesUrl: await put(await fill("MAU_2_BIEN_BAN", buildMau02(input)), `02_BienBanHopThiDua_${fileDept}.docx`),
         scannedSummaryListUrl: await put(await mau03Bytes(input), `03_TongHopKhenThuong_${fileDept}.xlsx`),
         scannedCollectiveReportUrl: UNIT_TITLE_LABEL[unitTitleProposed]
-          ? await put(await fillForm(collectiveTemplate().code, await collectiveData(input)), `${collectiveTemplate().name}_${fileDept}.docx`)
+          ? await put(await fill(collectiveTemplate().code, await collectiveData(input)), `${collectiveTemplate().name}_${fileDept}.docx`)
           : undefined,
       };
       const submitted = await evaluationApi.submitEmulationDossier({ ...buildDossierRequestDto(), ...files });
@@ -831,7 +835,7 @@ export default function UnitEvaluationProposalMasterPage() {
   const handleExportCollectiveReportWithData = async () => {
     try {
       const t = collectiveTemplate();
-      await exportForm(t.code, await collectiveData(), `${t.name}_${fileDept}.docx`);
+      await exportUnit(t.code, await collectiveData(), `${t.name}_${fileDept}.docx`);
       toast.success(MSG.exportCollectiveSuccess);
     } catch (err: unknown) {
       console.error(err);
@@ -853,7 +857,7 @@ export default function UnitEvaluationProposalMasterPage() {
   });
   const handleExportMau07 = async () => {
     try {
-      await exportForm("MAU_07_DON_VI", mau07Data(), `07_PhieuDanhGiaDonVi_${fileDept}.docx`);
+      await exportUnit("MAU_07_DON_VI", mau07Data(), `07_PhieuDanhGiaDonVi_${fileDept}.docx`);
       toast.success(MSG.exportMau07Success);
     } catch (err: unknown) {
       console.error(err);
@@ -1023,17 +1027,17 @@ export default function UnitEvaluationProposalMasterPage() {
   const stored = (key: string, make: () => Promise<Blob>) => () => (isDossierFinal && key ? evaluationApi.getDossierScan(key) : make());
   const unitDocs: UnitDoc[] = [
     { form: "Mẫu số 1", title: "Tờ trình đề nghị khen thưởng", kind: "docx", fileName: `01_ToTrinh_${fileDept}.docx`,
-      make: stored(scannedProposalUrl, () => fillForm("MAU_1_TO_TRINH", buildMau01(exportInput()))) },
+      make: stored(scannedProposalUrl, () => fill("MAU_1_TO_TRINH", buildMau01(exportInput()))) },
     { form: "Mẫu số 2", title: "Biên bản họp thi đua đơn vị", kind: "docx", fileName: `02_BienBanHopThiDua_${fileDept}.docx`,
-      make: stored(scannedMinutesUrl, () => fillForm("MAU_2_BIEN_BAN", buildMau02(exportInput()))) },
+      make: stored(scannedMinutesUrl, () => fill("MAU_2_BIEN_BAN", buildMau02(exportInput()))) },
     { form: "Mẫu số 3", title: "Danh sách đề nghị khen thưởng", kind: "xlsx", fileName: `03_TongHopKhenThuong_${fileDept}.xlsx`,
       make: stored(scannedSummaryListUrl, () => mau03Bytes(exportInput())) },
     ...(UNIT_TITLE_LABEL[unitTitleProposed] ? [{
       form: unitTitleProposed === "TITLE_LDXS_TT" ? "Mẫu số 5" : "Mẫu số 4", title: "Báo cáo thành tích tập thể", kind: "docx" as const,
-      fileName: `${collectiveTpl.name}_${fileDept}.docx`, make: stored(scannedCollectiveReportUrl, async () => fillForm(collectiveTpl.code, await collectiveData())),
+      fileName: `${collectiveTpl.name}_${fileDept}.docx`, make: stored(scannedCollectiveReportUrl, async () => fill(collectiveTpl.code, await collectiveData())),
     }] : []),
     { form: "Mẫu số 7", title: "Phiếu đánh giá, xếp loại đơn vị", kind: "docx", fileName: `07_DanhGiaXepLoaiDonVi_${fileDept}.docx`,
-      make: () => fillForm("MAU_07_DON_VI", mau07Data()) },
+      make: () => fill("MAU_07_DON_VI", mau07Data()) },
   ];
   // hồ sơ cá nhân: Mẫu 01/02 mọi người; Mẫu 03 nếu chi bộ đã nhận xét; Mẫu 6 nếu được đề nghị CSTĐCS
   const { data: partyCells = [] } = usePartyCells();
@@ -1053,7 +1057,7 @@ export default function UnitEvaluationProposalMasterPage() {
     });
     if (isCstdcsNominee(ev.userId)) out.push({
       folder: "CSTDCS", form: "Mẫu 6", title: r.fullName, kind: "docx", fileName: `06_Bao_cao_CSTDCS_${ev.personalId || r.fullName}.docx`,
-      make: () => fillForm("MAU_06_CSTDCS", buildMau06Data(ev)),
+      make: () => fillForm("MAU_06_CSTDCS", buildMau06Data(ev), undefined, { evaluationId: ev.id }), // theo phiếu của người này
     });
     return out;
   };

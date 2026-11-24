@@ -17,6 +17,7 @@ import { innovationRoundApi } from "@/features/innovationRounds/api";
 import type { FieldSchema, MarkerTemplateSaveRequest } from "@/services/formTemplate.types";
 import { AUDIENCES, EES_BASE, EES_TYPE_PREFIX, eesRoutes, rememberSavedTemplate, V3_BASE, v3Routes, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
 import { formTemplateApi as eesFormApi } from "@/features/evaluation/formTemplates";
+import { slotOf, useDataCatalog } from "@/features/templateEditorV3/eesCatalog";
 import { TemplateTypeSelect } from "@/features/templateEditorV3/TemplateTypeSelect";
 import { TEMPLATE_MESSAGES } from "@/constants/messages";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
@@ -39,6 +40,7 @@ export default function TemplateDocxEditorPage() {
   const ees = location.pathname.startsWith(EES_BASE);
   const listPath = ees ? eesRoutes.list : inWorkspace ? v3Routes.list : "/innovation-rounds?tab=templates";
   const eesForms = useQuery({ queryKey: ["form-templates"], queryFn: eesFormApi.list, enabled: ees });
+  const dataCatalog = useDataCatalog(ees).data;
 
   const [original, setOriginal] = useState<File | null>(state.file ?? null);
   const [working, setWorking] = useState<File | null>(state.file ?? null);
@@ -207,7 +209,8 @@ export default function TemplateDocxEditorPage() {
     try {
       const metadata: MarkerTemplateSaveRequest = {
         name: name.trim(), engineVersion: "v3", schemaVersion: 2, fields: schema,
-        innovationRoundId: round || null, templateType: templateType.trim(), targetAudience: audience,
+        // đánh giá viên chức: đối tượng theo chức năng của mẫu (giai đoạn / nhóm người dùng), không chọn tay
+        innovationRoundId: round || null, templateType: templateType.trim(), targetAudience: slotOf(dataCatalog, templateType)?.audience ?? audience,
         ...(reuse ? { originalSha256: storedOriginalSha! } : {}),
       };
       const addVersion = async () => {
@@ -229,6 +232,14 @@ export default function TemplateDocxEditorPage() {
       await draftStore.remove(key).catch((e) => console.warn("draft", e));
       toast.success(COMMON_UI_MESSAGES.formTemplateSaved);
       rememberSavedTemplate(response.data.result.id);
+      // chức năng chưa dùng mẫu nào: mẫu vừa lưu được dùng luôn (đổi mẫu khác ở trang Cấu hình mẫu biểu)
+      const code = templateType.startsWith(EES_TYPE_PREFIX) ? templateType.slice(EES_TYPE_PREFIX.length) : null;
+      const form = code ? eesForms.data?.find((f) => f.code === code) : undefined;
+      if (form && !form.v3TemplateId) {
+        await eesFormApi.bindV3(form.code, response.data.result.id)
+          .then(() => toast.success(`Đã dùng mẫu này cho “${form.name}”.`))
+          .catch((e) => toast.warning(getErrorMessage(e, "Chưa gắn được mẫu vào chức năng — gắn ở trang Cấu hình mẫu biểu.")));
+      }
       // Back to the page the editor was opened from (workspace list, "Cấu hình biểu mẫu" tab…); it reloads its list.
       if ((window.history.state?.idx ?? 0) > 0) navigate(-1);
       else navigate(listPath, { replace: true });
@@ -251,6 +262,11 @@ export default function TemplateDocxEditorPage() {
             value={name}
             onChange={(e) => { setName(e.target.value); setDirty(true); }}
           />
+          {ees && slotOf(dataCatalog, templateType) && (
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700" title="Đối tượng tự theo chức năng của mẫu">
+              {slotOf(dataCatalog, templateType)!.audience} · {slotOf(dataCatalog, templateType)!.stage}
+            </span>
+          )}
           {ees ? (
             <select aria-label="Biểu mẫu đánh giá viên chức" className="rounded border border-slate-300 p-2 text-sm" value={templateType}
               onChange={(e) => { setTemplateType(e.target.value); setDirty(true); }}>
@@ -322,7 +338,8 @@ export default function TemplateDocxEditorPage() {
           onSave={save}
           onDirty={() => { setDirty(true); scheduleDraft(); }}
           snapshotRef={snapshot}
-          catalog={ees ? (eesForms.data ?? []).find((f) => EES_TYPE_PREFIX + f.code === templateType)?.variables ?? [] : undefined}
+          // mẫu đánh giá viên chức (loại "EES:…") dùng "Dữ liệu thông minh" dù mở từ trang nào
+          ees={ees || templateType.toUpperCase().startsWith(EES_TYPE_PREFIX) ? { slot: templateType.toUpperCase().startsWith(EES_TYPE_PREFIX) ? templateType.slice(EES_TYPE_PREFIX.length) : undefined } : undefined}
         />
       )}
 
