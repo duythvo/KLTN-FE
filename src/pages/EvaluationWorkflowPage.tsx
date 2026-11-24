@@ -1,5 +1,5 @@
 import { OpenVoteBanner } from "@/features/evaluation/meeting/OpenVoteBanner";
-import { SIMPLE_SCHOOL } from "@/features/evaluation/schoolMode";
+import { NO_SCHOOL, SIMPLE_SCHOOL } from "@/features/evaluation/schoolMode";
 import { PendingMinutesBanner } from "@/features/evaluation/components/PendingMinutesBanner";
 import { PhaseTimeline } from "@/components/common/PhaseTimeline";
 import { evaluationProgress, evaluationStageItems } from "@/features/evaluation/stages";
@@ -166,7 +166,7 @@ export default function EvaluationWorkflowPage() {
   // Auto-detect current stage based on active period and today's date
   const computeCurrentStage = (period?: PeriodResponseDto | null): WorkflowStageId => {
     if (!period) return "STAGE_1_INDIVIDUAL";
-    if (period.status === "CLOSED") return "STAGE_5_DECISION_ARCHIVE";
+    if (period.status === "CLOSED") return NO_SCHOOL ? "STAGE_3_UNIT_MEETING" : "STAGE_5_DECISION_ARCHIVE";
 
     if (period.activeStage) {
       return period.activeStage as WorkflowStageId;
@@ -192,7 +192,7 @@ export default function EvaluationWorkflowPage() {
       return "STAGE_3_UNIT_MEETING";
     }
 
-    return "STAGE_4_COUNCIL_APPRAISAL";
+    return NO_SCHOOL ? "STAGE_3_UNIT_MEETING" : "STAGE_4_COUNCIL_APPRAISAL";
   };
 
   const currentRealStage = computeCurrentStage(selectedPeriod);
@@ -267,7 +267,7 @@ export default function EvaluationWorkflowPage() {
   }, [selectedPeriodId]);
 
   // Stage configurations
-  const stages: WorkflowStageConfig[] = [
+  const allStages: WorkflowStageConfig[] = [
     {
       id: "STAGE_1_INDIVIDUAL",
       step: 1,
@@ -523,6 +523,17 @@ export default function EvaluationWorkflowPage() {
       ],
     },
   ];
+  // deploy_v6: 3 giai đoạn (kê khai → chi bộ nhận xét → bình xét); bỏ trưởng đơn vị duyệt và cấp Trường
+  const stages: WorkflowStageConfig[] = !NO_SCHOOL ? allStages : allStages
+    .filter((s) => s.id !== "STAGE_4_COUNCIL_APPRAISAL" && s.id !== "STAGE_5_DECISION_ARCHIVE")
+    .map((s) => s.id === "STAGE_2_PARTY_REVIEW" ? {
+      ...s, subtitle: "Chi bộ nhận xét",
+      objective: "Chi bộ nhận xét (Mẫu 03) hồ sơ viên chức quản lý là Đảng viên; nhận xét xong hồ sơ tự vào danh sách bình xét. Hồ sơ khác vào danh sách ngay khi nộp.",
+      participants: "Bí thư / Chi ủy viên Chi bộ", view: s.view ? { ...s.view, UNIT: undefined } : s.view,
+      tasks: s.tasks.filter((t) => t.id !== "task_2_2"),
+    } : s.id === "STAGE_3_UNIT_MEETING" ? {
+      ...s, tasks: s.tasks.map((t) => t.id === "task_3_3" ? { ...t, title: "Tổng hợp hồ sơ CV 882 & ký hoàn tất", actionLabel: "Tải ZIP & ký hoàn tất" } : t),
+    } : s);
 
   const selectedStage = stages.find((s) => s.id === activeStageId) || stages[0];
   const stageView = (perspective !== "ALL" && perspective !== "COUNCIL" && selectedStage.view?.[perspective]) || selectedStage;

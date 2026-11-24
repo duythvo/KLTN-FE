@@ -315,7 +315,8 @@ export default function TemplateDocxEditorPage() {
         <CreateTemplateDialog
           initial={{ name: state.name, innovationRoundId: round, templateType: state.templateType, targetAudience: state.targetAudience }}
           rounds={rounds.data ?? []}
-          eesForms={ees ? (eesForms.data ?? []).map((f) => ({ code: f.code, name: f.name })) : undefined}
+          eesForms={ees ? [...(eesForms.data ?? []).map((f) => ({ code: f.code, name: f.name })),
+            { code: "BO_SUNG", name: "Mẫu bổ sung (tự chọn đối tượng, gắn vào đợt khi tạo đợt)" }] : undefined}
           onClose={() => navigate(listPath)}
           onStart={(start) => {
             pickFile(start.file);

@@ -1,5 +1,5 @@
 import { canAccessPath } from "@/lib/routeAccess";
-import { SIMPLE_SCHOOL } from "@/features/evaluation/schoolMode";
+import { NO_SCHOOL, SIMPLE_SCHOOL } from "@/features/evaluation/schoolMode";
 import { useMyCouncils } from "@/features/councils/hooks/useCouncils";
 import iuhLogo from "@/assets/1. Logo chính thức/Logo chính thức.webp";
 import iuhLogoMini from "@/assets/2. Logo rút gọn/Logo rút gọn.webp";
@@ -858,7 +858,7 @@ export function Sidebar({
           label: "Thẩm định hồ sơ toàn trường",
           to: "/council/appraisal-dashboard",
           icon: Gavel,
-          show: isEmulationCouncilUser,
+          show: isEmulationCouncilUser && !NO_SCHOOL, // deploy_v6: không còn cấp Trường
           isMatch: (p: string) => p === "/council/appraisal-dashboard",
         },
         {
@@ -872,7 +872,7 @@ export function Sidebar({
           label: "Quyết định khen thưởng",
           to: "/council/decision-issuance",
           icon: Award,
-          show: isEmulationCouncilUser,
+          show: isEmulationCouncilUser && !NO_SCHOOL,
           isMatch: (p: string) => p === "/council/decision-issuance",
         },
         // "Danh hiệu Cấp cao & Thâm niên" (/council/advanced-awards) ngoài phạm vi hiện tại (chỉ LĐTT, CSTĐCS, tập thể) — ẩn khỏi menu.

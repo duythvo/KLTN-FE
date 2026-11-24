@@ -38,6 +38,8 @@ export interface PeriodResponseDto {
   /** Hạn chi bộ nhận xét & trưởng đơn vị duyệt = chốt danh sách bình xét. */
   reviewDeadline: string;
   unitDeadline: string;
+  /** Tên / mô tả từng giai đoạn (thẻ giai đoạn khi tạo đợt); null = tên mặc định. */
+  phases?: PeriodPhase[] | null;
   /** Không còn dùng (đợt kết thúc khi ban hành quyết định); đợt cũ / công cụ kiểm thử có thể có. */
   endDate?: string;
   status: PeriodStatus;
@@ -52,7 +54,15 @@ export interface EndStageEarlyRequestDto {
   note?: string;
 }
 
+/** Thẻ giai đoạn của đợt: key STAGE_1_INDIVIDUAL | STAGE_2_PARTY_REVIEW | STAGE_3_UNIT_MEETING. */
+export interface PeriodPhase {
+  key: string;
+  name: string;
+  description: string;
+}
+
 export interface UpdatePeriodRequestDto {
+  phases?: PeriodPhase[];
   /** Chỉ sửa được khi đợt còn Nháp. */
   academicYear?: string;
   /** Công văn hướng dẫn tổng kết thi đua của Trường (in vào Tờ trình Mẫu 1). */
@@ -74,7 +84,11 @@ export interface CreatePeriodRequest {
   guidanceDocDate?: string;
   academicYear: string;
   name: string;
-  ratingDeadline: string;
+  /** deploy_v6: không gửi — backend tự đặt trước ngày bắt đầu. */
+  ratingDeadline?: string;
+  phases?: PeriodPhase[];
+  /** Biểu mẫu của đợt: mã chức năng → id mẫu V3. */
+  templates?: Record<string, string>;
   startDate: string;
   personalDeadline: string;
   /** Hạn chi bộ nhận xét & trưởng đơn vị duyệt = chốt danh sách bình xét. */
@@ -222,6 +236,8 @@ export interface PersonalEvaluationRequestDto {
   criteriaScoresJson?: string;
   signatureUrl?: string;
   cstdcsReportJson?: string;
+  /** "Thông tin bổ sung" (ô nhập tự sinh từ mẫu V3): tên biến → giá trị. */
+  extraValues?: Record<string, unknown>;
   isProxy?: boolean;
   proxyTargetUserId?: string;
   proxySignatureScanUrl?: string;
@@ -284,6 +300,8 @@ export interface PersonalEvaluationResponseDto {
   leaderSignerName?: string | null;
   signedAt?: string;
   cstdcsReportJson?: string;
+  /** "Thông tin bổ sung" (ô nhập tự sinh từ mẫu V3). */
+  extraValues?: Record<string, unknown> | null;
   isProxy?: boolean;
   proxyUserId?: string;
   proxyUserName?: string;

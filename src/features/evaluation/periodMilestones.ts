@@ -11,15 +11,19 @@
 export type MilestoneKey = "ratingDeadline" | "startDate" | "personalDeadline" | "reviewDeadline" | "unitDeadline";
 export type Milestones = Record<MilestoneKey, string>;
 
-export const MILESTONES: { key: MilestoneKey; label: string; hint?: string }[] = [
+import { NO_SCHOOL } from "@/features/evaluation/schoolMode";
+
+const ALL_MILESTONES: { key: MilestoneKey; label: string; hint?: string }[] = [
   { key: "ratingDeadline", label: "Hạn nạp điểm tháng", hint: "Hạn khoa nạp và gửi danh sách xếp loại tháng cho Phòng TC-HC." },
   { key: "startDate", label: "Ngày bắt đầu" },
   { key: "personalDeadline", label: "Hạn nộp hồ sơ cá nhân" },
   { key: "reviewDeadline", label: "Hạn duyệt hồ sơ (chốt DS bình xét)",
     hint: "Chi bộ nhận xét, trưởng đơn vị duyệt / trả về đến hết ngày này; sau đó bắt đầu giai đoạn bình xét." },
   { key: "unitDeadline", label: "Hạn nộp hồ sơ đơn vị",
-    hint: "Sau mốc này là giai đoạn cấp Trường; đợt kết thúc khi ban hành quyết định khen thưởng." },
+    hint: NO_SCHOOL ? "Hết ngày này đợt tự kết thúc." : "Sau mốc này là giai đoạn cấp Trường; đợt kết thúc khi ban hành quyết định khen thưởng." },
 ];
+/** deploy_v6: nạp điểm tháng không còn là giai đoạn — bỏ mốc hạn nạp điểm (backend tự đặt trước ngày bắt đầu). */
+export const MILESTONES = NO_SCHOOL ? ALL_MILESTONES.filter((m) => m.key !== "ratingDeadline") : ALL_MILESTONES;
 
 export const EMPTY_MILESTONES: Milestones = {
   ratingDeadline: "", startDate: "", personalDeadline: "", reviewDeadline: "", unitDeadline: "",

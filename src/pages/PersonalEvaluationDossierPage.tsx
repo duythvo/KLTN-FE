@@ -1,4 +1,8 @@
 import { downloadStoredFile, exportMau0102, exportMau06, part4From, type DossierForExport } from "@/features/evaluation/exportDossier";
+import { SupplementForms } from "@/features/evaluation/SupplementForms";
+import { MarkerTemplateForm } from "@/features/formTemplates/components/MarkerTemplateForm";
+import { markerFormSchema } from "@/features/formTemplates/markerFormValidation";
+import { formTemplateApi } from "@/features/evaluation/formTemplates";
 import { PageLoading } from "@/components/common/PageLoading";
 import { historyApi, toDossierTables } from "@/features/evaluation/history";
 import { MonthlyRatingGrid } from "@/features/evaluation/components/MonthlyRatingGrid";
@@ -134,6 +138,8 @@ export default function PersonalEvaluationDossierPage() {
   // Form states - Section II
   /** "" = chưa chọn: người kê khai tự chọn Mẫu 01 (viên chức) / Mẫu 02 (người lao động). */
   const [formType, setFormType] = useState<EvaluationFormType | "">("");
+  // "Thông tin bổ sung": ô nhập tự sinh từ biến của mẫu Mẫu 01 / 02 của đợt mà hệ thống không có dữ liệu (deploy_v6)
+  const [extraValues, setExtraValues] = useState<Record<string, unknown>>({});
   // Quê quán: 34 tỉnh / thành mới (sau sáp nhập 2025) từ API công khai; lỗi mạng thì cho gõ tay
   const provinces = useQuery({
     queryKey: ["vn-provinces-v2"],
@@ -278,6 +284,7 @@ export default function PersonalEvaluationDossierPage() {
         if (data.signatureUrl) {
           setSignatureUrl(data.signatureUrl);
         }
+        setExtraValues((data.extraValues as Record<string, unknown> | null) ?? {});
         if (data.cstdcsReportJson) {
           try {
             const parsed = typeof data.cstdcsReportJson === "string" ? JSON.parse(data.cstdcsReportJson) : data.cstdcsReportJson;
@@ -354,6 +361,14 @@ export default function PersonalEvaluationDossierPage() {
 
   // Form is editable as long as it is a DRAFT or RETURNED, still within its deadline, and period is not CLOSED.
   // Chưa đủ 12 tháng điểm vẫn được kê khai bản tự kiểm điểm (NĐ 90); điều kiện danh hiệu do engine CV 882 quyết định.
+  const extraCode = formType === "MAU_02_NGUOI_LAO_DONG" ? "MAU_02" : "MAU_01";
+  const extraFieldsQuery = useQuery({
+    queryKey: ["ees-input-fields", extraCode, selectedPeriodId],
+    queryFn: () => formTemplateApi.inputFields(extraCode, selectedPeriodId || undefined),
+    enabled: !!formType && !!selectedPeriodId,
+    staleTime: 5 * 60_000,
+  });
+  const extraFields = formType ? extraFieldsQuery.data ?? [] : [];
   const isReadOnly =
     (dossier ? dossier.status !== "DRAFT" && dossier.status !== "RETURNED" : false) ||
     isPeriodClosed ||
@@ -596,6 +611,7 @@ export default function PersonalEvaluationDossierPage() {
         criteriaScoresJson: getCriteriaScoresJson(),
         signatureUrl: signatureUrl || undefined,
         cstdcsReportJson: JSON.stringify(cstdcsReport),
+        extraValues,
         isProxy: false,
       };
       const res = await evaluationApi.saveDraft(req);
@@ -610,7 +626,9 @@ export default function PersonalEvaluationDossierPage() {
 
   const handleSubmit = async () => {
     if (!selectedPeriodId) return;
-    const missing = [...declarationMissing(), ...(selectedTitleOption === "TITLE_CSTDCS" ? mau06Missing().map((m) => `Mẫu 06: ${m}`) : [])];
+    const extraCheck = markerFormSchema(extraFields).safeParse(extraValues);
+    const missing = [...declarationMissing(), ...(selectedTitleOption === "TITLE_CSTDCS" ? mau06Missing().map((m) => `Mẫu 06: ${m}`) : []),
+      ...(extraCheck.success ? [] : extraCheck.error.issues.map((i) => `Thông tin bổ sung: ${i.message}`))];
     if (missing.length > 0) {
       toast.error(`Chưa điền đủ mẫu kê khai. Còn thiếu: ${missing.join(", ")}`);
       return;
@@ -650,6 +668,7 @@ export default function PersonalEvaluationDossierPage() {
         criteriaScoresJson: getCriteriaScoresJson(),
         signatureUrl: signatureUrl || undefined,
         cstdcsReportJson: JSON.stringify(cstdcsReport),
+        extraValues,
         isProxy: false,
       };
       const res = await evaluationApi.submitEvaluation(req);
@@ -845,7 +864,7 @@ export default function PersonalEvaluationDossierPage() {
   // the Word forms use the unsaved state of the page, in the same shape as a saved dossier
   const exportSource = () => ({
     ...dossier, academicYear: selectedPeriod?.academicYear, formType: formType || undefined, selfRating: selfRating || undefined, strengths, weaknesses, remedies,
-    criteriaScoresJson: getCriteriaScoresJson(), cstdcsReportJson: JSON.stringify(cstdcsReport),
+    criteriaScoresJson: getCriteriaScoresJson(), cstdcsReportJson: JSON.stringify(cstdcsReport), extraValues,
     signatureUrl: signatureUrl || dossier?.signatureUrl,
   } as DossierForExport);
 
@@ -1378,6 +1397,22 @@ export default function PersonalEvaluationDossierPage() {
                   />
                 </div>
               </div>
+
+              {/* Thông tin bổ sung: biến của mẫu Mẫu 01 / 02 (mẫu của đợt) mà hệ thống không có dữ liệu */}
+              {extraFields.length > 0 && (
+                <div id="extra-info" className="scroll-mt-24 space-y-3 border-t border-slate-200 pt-4">
+                  <h4 className="text-sm font-semibold text-primary">Thông tin bổ sung</h4>
+                  <p className="text-xs text-slate-500">Các mục do biểu mẫu của đợt yêu cầu thêm; mục có dấu * bắt buộc khi nộp.</p>
+                  <MarkerTemplateForm key={`${extraCode}-${extraFields.map((f) => f.name).join(",")}`} fields={extraFields}
+                    initialValues={extraValues as never} readOnly={isReadOnly} onChange={(v) => setExtraValues(v)}
+                    onSubmit={async () => { toast.success("Thông tin bổ sung hợp lệ."); }} submitLabel="Kiểm tra thông tin bổ sung" />
+                </div>
+              )}
+
+              {/* Mẫu bổ sung của đợt cho viên chức (điền theo hồ sơ đã lưu nháp) */}
+              {dossier?.id && selectedPeriodId && (
+                <SupplementForms periodId={selectedPeriodId} ownerType="PERSON" ownerId={dossier.id} readOnly={isReadOnly} />
+              )}
 
               {/* Tự xếp loại chất lượng */}
               <div id="self-rating" className="scroll-mt-24 space-y-3 border-t border-slate-200 pt-4">
