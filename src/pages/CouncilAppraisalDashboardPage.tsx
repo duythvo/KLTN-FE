@@ -26,6 +26,8 @@ import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 import { getErrorMessage } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import { hasRole, ROLES } from "@/lib/roleUtils";
+import { SIMPLE_SCHOOL } from "@/features/evaluation/schoolMode";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 
 type UnitState = "PENDING" | "APPROVED" | "RETURNED" | "NOT_SUBMITTED";
 interface UnitRow {
@@ -68,6 +70,10 @@ export default function CouncilAppraisalDashboardPage() {
   const [inspectDept, setInspectDept] = useState<DepartmentAppraisalItemDto | null>(null);
   const [filter, setFilter] = useState<UnitState | "ALL">("PENDING");
   const [viewStep, setViewStep] = useState<number | null>(null);
+  const [rejectDept, setRejectDept] = useState<DepartmentAppraisalItemDto | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [confirm, confirmDialog] = useConfirmDialog();
 
   useEffect(() => {
     async function loadPeriods() {
@@ -124,17 +130,42 @@ export default function CouncilAppraisalDashboardPage() {
   // ── các bước của giai đoạn cấp trường ──
   const voteDone = !!flow.task_4_2;
   const decided = !!flow.task_5_1;
-  const steps: ProgressStep[] = [
+  const steps: ProgressStep[] = SIMPLE_SCHOOL ? [
+    { key: "appraise", label: `Duyệt hồ sơ khoa (${approved.length}/${approved.length + pending.length})` },
+    { key: "issue", label: "Ban hành quyết định" },
+  ] : [
     { key: "appraise", label: `Thẩm định hồ sơ khoa (${approved.length}/${approved.length + pending.length})` },
     { key: "vote", label: "Họp Hội đồng trường" },
     { key: "issue", label: "Chốt danh sách & ban hành QĐ" },
   ];
-  const current = decided ? 3 : pending.length > 0 || approved.length === 0 ? 0 : !voteDone ? 1 : 2;
-  const shownStep = viewStep ?? Math.min(current, 2);
+  const issueIdx = steps.length - 1;
+  const current = decided ? steps.length : pending.length > 0 || approved.length === 0 ? 0 : !SIMPLE_SCHOOL && !voteDone ? 1 : issueIdx;
+  const shownStep = viewStep ?? Math.min(current, issueIdx);
+
+  const approve = async (d: DepartmentAppraisalItemDto) => {
+    if (!(await confirm({ title: `Duyệt hồ sơ ${d.departmentName}?`, description: "Giữ nguyên kết quả đơn vị đề nghị. Sau khi duyệt, đơn vị không sửa được hồ sơ.", confirmText: "Duyệt", destructive: false }))) return;
+    setBusy(true);
+    try { await evaluationApi.concludeSchoolReview(d.dossierId, true, ""); toast.success(`Đã duyệt hồ sơ ${d.departmentName}.`); void loadData(selectedPeriodId); }
+    catch (e) { toast.error(getErrorMessage(e, "Không duyệt được.")); } finally { setBusy(false); }
+  };
+  const reject = async () => {
+    if (!rejectDept || !rejectReason.trim()) return;
+    setBusy(true);
+    try {
+      await evaluationApi.concludeSchoolReview(rejectDept.dossierId, false, rejectReason.trim());
+      toast.success(`Đã trả hồ sơ ${rejectDept.departmentName} về đơn vị.`);
+      setRejectDept(null); setRejectReason(""); void loadData(selectedPeriodId);
+    } catch (e) { toast.error(getErrorMessage(e, "Không trả về được.")); } finally { setBusy(false); }
+  };
   const firstPending = pending[0];
 
-  const todo: { text: string; action?: { label: string; run: () => void } }[] =
+  const todo: { text: string; action?: { label: string; run: () => void } }[] = SIMPLE_SCHOOL ? (
     current === 0 ? [
+      { text: pending.length > 0 ? `${pending.length} khoa chờ duyệt: ${pending.slice(0, 4).map((r) => r.departmentName).join(", ")}${pending.length > 4 ? "…" : ""}.` : "Chưa có khoa nào nộp hồ sơ lên trường. Chờ các khoa ký nộp." },
+      ...(notSubmitted.length > 0 ? [{ text: `${notSubmitted.length} khoa chưa nộp hoặc đang sửa hồ sơ bị trả về.` }] : []),
+    ] : current === 1 ? [{ text: "Mọi hồ sơ đã nộp đều đã duyệt. Nhập số quyết định để ban hành và kết thúc đợt.", action: { label: "Ban hành quyết định", run: () => navigate("/council/decision-issuance") } }]
+      : [{ text: "Đã ban hành quyết định. Đợt thi đua đã kết thúc.", action: { label: "Xem quyết định", run: () => navigate("/council/decision-issuance") } }]
+  ) : current === 0 ? [
       ...(pending.length > 0 ? [{
         text: `${pending.length} khoa chờ thẩm định: ${pending.slice(0, 4).map((r) => r.departmentName).join(", ")}${pending.length > 4 ? "…" : ""}.`,
         action: firstPending?.dept ? { label: `Thẩm định ${firstPending.departmentName}`, run: () => setInspectDept(firstPending.dept!) } : undefined,
@@ -187,15 +218,17 @@ export default function CouncilAppraisalDashboardPage() {
           <StatKpiCard compact title="Đơn vị đã nộp hồ sơ" value={`${summary.totalDossiersSubmitted} / ${rows.length || summary.totalDepartments}`}
             icon={Building2} colorTheme="blue"
             share={rows.length ? summary.totalDossiersSubmitted / rows.length : undefined} shareLabel="đơn vị" />
+          {!SIMPLE_SCHOOL && <>
           <StatKpiCard compact title="Tổng LĐTT toàn trường" value={summary.totalEligibleLdttAllSchool} unit="người" icon={Users} colorTheme="emerald" />
           <StatKpiCard compact title="Trần CSTĐCS (20%)" value={summary.schoolCstdcsCeiling} unit="người tối đa" icon={Award} colorTheme="amber" />
           <StatKpiCard compact title="CSTĐCS đề xuất" value={summary.totalCstdcsNominatedAllSchool} unit="ứng viên" icon={AlertTriangle}
             colorTheme="cyan" alert={summary.isSchoolCeilingExceeded}
             subtitle={summary.isSchoolCeilingExceeded ? `Vượt trần ${summary.totalCstdcsNominatedAllSchool - summary.schoolCstdcsCeiling} người` : "Trong hạn mức trần 20%"} />
+          </>}
         </div>
       )}
 
-      {summary?.isSchoolCeilingExceeded && (
+      {!SIMPLE_SCHOOL && summary?.isSchoolCeilingExceeded && (
         <div className="flex items-start gap-3 rounded-xl border border-red-300 bg-red-50 p-4 text-red-900 shadow-xs">
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
           <p className="text-sm">
@@ -226,14 +259,14 @@ export default function CouncilAppraisalDashboardPage() {
                   <TableHead>Đơn vị</TableHead>
                   <TableHead className="text-center">LĐTT</TableHead>
                   <TableHead className="text-center">CSTĐCS (ĐX / chỉ tiêu)</TableHead>
-                  <TableHead>Tiến độ thẩm định</TableHead>
+                  {!SIMPLE_SCHOOL && <TableHead>Tiến độ thẩm định</TableHead>}
                   <TableHead>Trạng thái</TableHead>
                   <TableHead className="text-right">Thao tác</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {shown.length === 0 && (
-                  <TableRow><TableCell colSpan={6} className="py-8 text-center text-sm text-slate-500">Không có đơn vị nào trong mục này.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={SIMPLE_SCHOOL ? 5 : 6} className="py-8 text-center text-sm text-slate-500">Không có đơn vị nào trong mục này.</TableCell></TableRow>
                 )}
                 {shown.map((r) => {
                   const d = r.dept;
@@ -255,7 +288,7 @@ export default function CouncilAppraisalDashboardPage() {
                           </div>
                         ) : "—"}
                       </TableCell>
-                      <TableCell>
+                      {!SIMPLE_SCHOOL && <TableCell>
                         {submitted && p ? (
                           <div className="space-y-0.5 text-xs text-slate-600">
                             <div>Mục IV: <span className={p.withComment === p.people ? "text-emerald-700" : "font-medium text-slate-900"}>{p.withComment}/{p.people}</span></div>
@@ -263,7 +296,7 @@ export default function CouncilAppraisalDashboardPage() {
                             <div>Tập thể: {p.collectiveDone ? <span className="text-emerald-700">đã chấm</span> : <span className="font-medium text-slate-900">chưa chấm</span>}</div>
                           </div>
                         ) : <span className="text-xs text-slate-400">—</span>}
-                      </TableCell>
+                      </TableCell>}
                       <TableCell>
                         {r.state === "APPROVED" ? <Badge variant="success" className="gap-1"><CheckCircle2 className="h-3.5 w-3.5" />Đã thông qua</Badge>
                           : r.state === "PENDING" ? <Badge className="gap-1 border-amber-200 bg-amber-50 text-amber-700"><Clock3 className="h-3.5 w-3.5" />{d?.status === "PENDING_COUNCIL_EXCEPTION" ? "Chờ xét đặc cách" : "Chờ thẩm định"}</Badge>
@@ -271,7 +304,14 @@ export default function CouncilAppraisalDashboardPage() {
                               : <Badge variant="outline">Chưa nộp</Badge>}
                       </TableCell>
                       <TableCell className="text-right">
-                        {d && submitted && (
+                        {SIMPLE_SCHOOL ? (d && r.state === "PENDING" && !decided && (
+                          <div className="flex justify-end gap-2">
+                            <Button size="sm" variant="outline" disabled={busy} className="text-red-700" onClick={() => { setRejectDept(d); setRejectReason(""); }}>Không duyệt</Button>
+                            <Button size="sm" disabled={busy} className="gap-1.5 bg-[#21409A] text-white hover:bg-[#1b347d]" onClick={() => void approve(d)}>
+                              <CheckCircle2 className="h-4 w-4" />Duyệt
+                            </Button>
+                          </div>
+                        )) : d && submitted && (
                           <Button size="sm" variant={r.state === "PENDING" ? "default" : "outline"} onClick={() => setInspectDept(d)}
                             className={r.state === "PENDING" ? "gap-1.5 bg-[#21409A] text-white hover:bg-[#1b347d]" : "gap-1.5"}>
                             {r.state === "PENDING" ? <>{started ? "Tiếp tục" : "Bắt đầu"} thẩm định<ArrowRight className="h-4 w-4" /></> : <><Eye className="h-4 w-4" />Xem lại</>}
@@ -288,10 +328,10 @@ export default function CouncilAppraisalDashboardPage() {
       )}
 
       {/* ── Bước 2: họp Hội đồng trường ── */}
-      {shownStep === 1 && <SchoolVotePanel periodId={selectedPeriodId} />}
+      {!SIMPLE_SCHOOL && shownStep === 1 && <SchoolVotePanel periodId={selectedPeriodId} />}
 
       {/* ── Bước 3: chốt danh sách & ban hành ── */}
-      {shownStep === 2 && (
+      {shownStep === issueIdx && (
         <Card className="border-slate-200 shadow-xs">
           <CardContent className="flex flex-col gap-4 p-5 md:flex-row md:items-center">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[#21409A]"><FileSignature className="h-5 w-5" /></span>
@@ -299,17 +339,36 @@ export default function CouncilAppraisalDashboardPage() {
               <p className="text-base font-semibold text-slate-900">{decided ? "Đã ban hành quyết định công nhận" : "Chốt danh sách & ban hành quyết định"}</p>
               <p className="text-sm text-slate-600">
                 {decided ? "Kết quả đã gửi tới các cá nhân và đơn vị."
+                  : SIMPLE_SCHOOL ? (current < issueIdx ? "Mở sau khi mọi hồ sơ đã nộp đều được duyệt. Có thể xem trước danh sách dự kiến." : "Nhập số quyết định và người ký để ban hành, kết thúc đợt.")
                   : current < 2 ? "Mở sau khi thẩm định xong mọi hồ sơ và họp Hội đồng trường. Có thể xem trước danh sách dự kiến."
                     : isChair ? "Kiểm tra danh sách LĐTT, CSTĐCS, tập thể rồi ký ban hành bằng chữ ký trong Profile."
                       : "TC-HC chuẩn bị số quyết định và kiểm tra dự thảo; chỉ Chủ tịch Hội đồng trường ký ban hành."}
               </p>
             </div>
             <Button onClick={() => navigate("/council/decision-issuance")} className="shrink-0 gap-1.5 bg-[#21409A] text-white hover:bg-[#1b347d]">
-              {decided ? "Xem quyết định" : isChair && current === 2 ? "Ký & ban hành quyết định" : "Xem danh sách chốt"}<ArrowRight className="h-4 w-4" />
+              {decided ? "Xem quyết định" : SIMPLE_SCHOOL ? (current === issueIdx ? "Ban hành quyết định" : "Xem danh sách dự kiến") : isChair && current === 2 ? "Ký & ban hành quyết định" : "Xem danh sách chốt"}<ArrowRight className="h-4 w-4" />
             </Button>
           </CardContent>
         </Card>
       )}
+
+      {/* ── Không duyệt: lý do trả về ── */}
+      <Dialog open={!!rejectDept} onOpenChange={(open) => !open && setRejectDept(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Không duyệt hồ sơ {rejectDept?.departmentName}</DialogTitle>
+            <DialogDescription>Hồ sơ trả về đơn vị để sửa và nộp lại. Lý do được gửi tới trưởng đơn vị.</DialogDescription>
+          </DialogHeader>
+          <label htmlFor="reject-reason" className="text-sm font-medium text-slate-700">Lý do <span className="text-red-600">*</span></label>
+          <textarea id="reject-reason" value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} rows={4}
+            className="w-full rounded-md border border-slate-300 p-2 text-sm" />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRejectDept(null)}>Huỷ</Button>
+            <Button variant="destructive" disabled={busy || !rejectReason.trim()} onClick={() => void reject()}>Trả về đơn vị</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {confirmDialog}
 
       {/* ── Hồ sơ một khoa ── */}
       <Dialog open={!!inspectDept} onOpenChange={(open) => !open && setInspectDept(null)}>

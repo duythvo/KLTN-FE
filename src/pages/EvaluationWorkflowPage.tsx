@@ -1,4 +1,5 @@
 import { OpenVoteBanner } from "@/features/evaluation/meeting/OpenVoteBanner";
+import { SIMPLE_SCHOOL } from "@/features/evaluation/schoolMode";
 import { PendingMinutesBanner } from "@/features/evaluation/components/PendingMinutesBanner";
 import { PhaseTimeline } from "@/components/common/PhaseTimeline";
 import { evaluationProgress, evaluationStageItems } from "@/features/evaluation/stages";
@@ -439,16 +440,16 @@ export default function EvaluationWorkflowPage() {
       tasks: [
         {
           id: "task_4_1",
-          title: "Thẩm định hồ sơ & kiểm soát trần 20% CSTĐCS",
+          title: SIMPLE_SCHOOL ? "Duyệt hồ sơ thi đua các khoa" : "Thẩm định hồ sơ & kiểm soát trần 20% CSTĐCS",
           role: "COUNCIL",
           roleLabel: "Hội đồng Trường (TCHC)",
-          desc: "Kiểm tra tính chính xác của Mẫu 04 & Mẫu 03, đối soát điều kiện thâm niên, kiểm soát trần 15% từng đơn vị và áp dụng trần khống chế 20% CSTĐCS toàn trường.",
+          desc: SIMPLE_SCHOOL ? "Duyệt hoặc không duyệt (trả về kèm lý do) từng hồ sơ khoa đã nộp; giữ nguyên kết quả đơn vị đề nghị." : "Kiểm tra tính chính xác của Mẫu 04 & Mẫu 03, đối soát điều kiện thâm niên, kiểm soát trần 15% từng đơn vị và áp dụng trần khống chế 20% CSTĐCS toàn trường.",
           forms: ["Bảng đối soát dữ liệu toàn trường"],
-          actionLabel: "Thẩm định hồ sơ",
+          actionLabel: SIMPLE_SCHOOL ? "Duyệt hồ sơ" : "Thẩm định hồ sơ",
           actionPath: "/council/appraisal-dashboard",
           isPrimary: true,
         },
-        {
+        ...(SIMPLE_SCHOOL ? [] : [{
           id: "task_4_2",
           title: "Tổ chức phiên bỏ phiếu kín điện tử cho các danh hiệu thi đua",
           role: "COUNCIL",
@@ -458,7 +459,7 @@ export default function EvaluationWorkflowPage() {
           actionLabel: "Vào phòng bỏ phiếu",
           actionPath: "/council/voting-room",
           isPrimary: true,
-        },
+        } as StageTask]),
         {
           id: "task_4_3",
           optional: true,

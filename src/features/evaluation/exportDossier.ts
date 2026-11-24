@@ -30,7 +30,7 @@ function signDate(submittedAt?: string) {
   return { signDay: String(d.getDate()).padStart(2, "0"), signMonth: String(d.getMonth() + 1).padStart(2, "0"), signYear: String(d.getFullYear()) };
 }
 
-const isWorkerForm = (formType?: string | null) => formType === "MAU_02_NGUOI_LAO_DONG" || formType === "MAU_06_NGUOI_LAO_DONG";
+export const isWorkerForm = (formType?: string | null) => formType === "MAU_02_NGUOI_LAO_DONG" || formType === "MAU_06_NGUOI_LAO_DONG";
 
 /** Mục III (đơn vị / lãnh đạo ghi): ý kiến tập thể, nhận xét của lãnh đạo, ngày + chữ ký + tên người nhận xét. */
 /** Mẫu 01 III.2 của chính trưởng đơn vị: để trống hẳn (không dòng chấm). */
@@ -179,4 +179,26 @@ export async function exportMau06(d: DossierForExport) {
     buildMau06Data(d),
     `06_Bao_cao_CSTDCS_${d.personalId || "can_bo"}.docx`,
   );
+}
+
+/** Mẫu 03: nhận xét của chi bộ đối với đảng viên (từ nhận xét đã lưu); null nếu chưa có nhận xét. */
+export async function mau03PartyBlob(ev: PersonalEvaluationResponseDto, partyCellName?: string) {
+  const r = ev.partyCellReview;
+  if (!r) return null;
+  const t = new Date(r.reviewedAt || Date.now());
+  const proper = (partyCellName || (ev.departmentName ? `Chi bộ ${ev.departmentName}` : "")).replace(/^chi bộ\s*/i, "").trim();
+  const split = !!(r.politicalIdeology || r.ethicsLifestyle || r.disciplineAwareness || r.workStyle);
+  let position = "";
+  try { position = (JSON.parse(ev.criteriaScoresJson || "{}") as { position?: string }).position || ""; } catch { /* để trống */ }
+  const data = {
+    partyCellDisplay: proper.toUpperCase(), partyCellProperName: proper,
+    partyCellName: `Chi bộ ${proper}`, partyCellUpper: `CHI BỘ ${proper.toUpperCase()}`,
+    fullName: (ev.fullName || "").toUpperCase(), position, departmentName: ev.departmentName || "",
+    politicalIdeology: split ? r.politicalIdeology || "" : r.politicalMoralAssessment || "",
+    ethicsLifestyle: r.ethicsLifestyle || "", disciplineAwareness: r.disciplineAwareness || "", workStyle: r.workStyle || "",
+    dutyAssessment: r.dutyAssessment || "", leadershipAssessment: r.leadershipAssessment || "", weaknesses: r.weaknesses || "",
+    signDay: String(t.getDate()).padStart(2, "0"), signMonth: String(t.getMonth() + 1).padStart(2, "0"), signYear: String(t.getFullYear()),
+    secretarySignature: r.signatureUrl || "", secretaryName: r.reviewerName || "",
+  };
+  return { name: `03_Nhan_xet_chi_bo_${ev.personalId || "dang_vien"}.docx`, blob: await fillForm("MAU_03", data) };
 }

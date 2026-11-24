@@ -32,7 +32,8 @@ import { Pagination } from "@/components/common/Pagination";
 import { DocumentPreviewDialog, type PreviewDoc } from "@/features/evaluation/components/DocumentPreviewDialog";
 import { useAuth } from "@/context/AuthContext";
 import { LeaderCommentsPanel } from "@/components/evaluation/LeaderCommentsPanel";
-import { exportMau0102, LEADER_PART_BLANK, mau0102Blob, part4From, type Mau0102Part3 } from "@/features/evaluation/exportDossier";
+import { exportMau0102, isWorkerForm, LEADER_PART_BLANK, mau0102Blob, mau03PartyBlob, part4From, type Mau0102Part3 } from "@/features/evaluation/exportDossier";
+import { usePartyCells } from "@/features/users/hooks/usePartyCells";
 import type { LeaderCommentRow } from "@/features/evaluation/api";
 import { useEvaluationDevTools } from "@/features/evaluation/useEvaluationDevTools";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -565,79 +566,19 @@ export default function UnitEvaluationProposalMasterPage() {
 
 
 
-  // Xuất trọn gói toàn bộ hồ sơ thi đua (.ZIP) theo CV 882 nộp về Trường
+  // Xuất trọn gói hồ sơ thi đua (.ZIP): Don_vi/ (1, 2, 3, 4/5, 7), Ca_nhan/ (01/02), Chi_bo/ (03), CSTDCS/ (06)
   const handleDownloadAllZipPackage = async () => {
     try {
       toast.info(MSG.zipStarting);
       const { default: JSZip } = await import("jszip");
       const zip = new JSZip();
-      const deptName = currentDept?.departmentName || "DonVi";
-      const year = selectedPeriod?.academicYear ?? "";
-      const cleanDeptName = deptName.replace(/[^a-zA-Z0-9_\u00C0-\u1EF9]/g, "_");
-
-      const input = exportInput();
-      try {
-        zip.file(`1_To_Trinh_${cleanDeptName}.docx`, await fillForm("MAU_1_TO_TRINH", buildMau01(input)));
-      } catch (e) {
-        console.warn("Could not add Mau 1 to zip:", e);
-      }
-      try {
-        zip.file(`2_Bien_Ban_Hop_Thi_Dua_${cleanDeptName}.docx`, await fillForm("MAU_2_BIEN_BAN", buildMau02(input)));
-      } catch (e) {
-        console.warn("Could not add Mau 2 to zip:", e);
-      }
-      zip.file(`3_Tong_Hop_De_Nghi_Khen_Thuong_${cleanDeptName}.xlsx`, await mau03Bytes(input));
-      try {
-        zip.file(`7_Phieu_Danh_Gia_Xep_Loai_Don_Vi_${cleanDeptName}.docx`, await fillForm("MAU_07_DON_VI", mau07Data()));
-        for (const r of leaderComments?.rows ?? []) {
-          const ev = evaluationOf(r);
-          if (!ev) continue;
-          const f = await mau0102Blob({ ...ev, departmentName: ev.departmentName || deptName, academicYear: ev.academicYear || year }, part3For(r),
-            part4From(ev as Parameters<typeof part4From>[0], decision));
-          zip.file(`Mau_01_02_ca_nhan/${f.name}`, f.blob);
-        }
-      } catch (e) {
-        console.warn("Could not add Mau 07 to zip:", e);
-      }
-      if (UNIT_TITLE_LABEL[unitTitleProposed]) {
-        try {
-          const t = collectiveTemplate();
-          zip.file(`${t.name}_${cleanDeptName}.docx`, await fillForm(t.code, await collectiveData()));
-        } catch (e) {
-          console.warn("Could not add Mau 4/5 to zip:", e);
-        }
-      }
-
-      // 5. Báo cáo thành tích Mẫu 06 cho cá nhân CSTĐCS
-      const cstdCandidates = nominations.filter(
-        (n) =>
-          (n.awardTitle?.toUpperCase() === "TITLE_CSTDCS" ||
-            n.awardTitle?.toUpperCase() === "TITLE_CSTĐCS") &&
-          n.isRecommended
-      );
-      for (const cand of cstdCandidates) {
-        try {
-          const staffMatch = staffEvaluations.find(s => s.personalId === cand.personalId || s.userId === cand.userId);
-          const cstdBlob = await fillForm(
-            "MAU_06_CSTDCS",
-            buildMau06Data({
-              ...(staffMatch ?? {}),
-              fullName: cand.userFullName,
-              departmentName: deptName,
-              academicYear: year,
-              personalId: cand.personalId || staffMatch?.personalId,
-            } as DossierForExport),
-          );
-          const candCleanName = (cand.userFullName || "can_bo").replace(/[^a-zA-Z0-9_\u00C0-\u1EF9]/g, "_");
-          zip.file(`6_Bao_Cao_Thanh_Tich_CSTDCS_${candCleanName}.docx`, cstdBlob);
-        } catch (err) {
-          console.warn(`Could not add Mau 06 for ${cand.userFullName}:`, err);
-        }
-      }
-
-      // Generate zip and save
-      const zipBlob = await zip.generateAsync({ type: "blob" });
-      saveAs(zipBlob, `Ho_So_Thi_Dua_${cleanDeptName}_${year}.zip`);
+      const cleanDeptName = (currentDept?.departmentName || "DonVi").replace(/[^a-zA-Z0-9_\u00C0-\u1EF9]/g, "_");
+      const add = async (folder: string, d: UnitDoc) => {
+        try { zip.file(`${folder}/${d.fileName}`, await d.make()); } catch (e) { console.warn("Không thêm được " + d.fileName, e); }
+      };
+      for (const d of unitDocs) await add("Don_vi", d);
+      for (const r of leaderComments?.rows ?? []) for (const d of personDocs(r)) await add(d.folder, d);
+      saveAs(await zip.generateAsync({ type: "blob" }), `Ho_So_Thi_Dua_${cleanDeptName}_${selectedPeriod?.academicYear ?? ""}.zip`);
       toast.success(MSG.zipSuccess);
     } catch (error: unknown) {
       console.error("Lỗi đóng gói hồ sơ ZIP:", error);
@@ -1071,18 +1012,45 @@ export default function UnitEvaluationProposalMasterPage() {
   const [recPage, setRecPage] = useState(0);
   type UnitDoc = { form: string; title: string; kind: PreviewDoc["kind"]; fileName: string; make: () => Promise<Blob> };
   const collectiveTpl = collectiveTemplate();
+  // đã nộp: dùng đúng file đã sinh và ký lúc nộp; chưa nộp: sinh bản xem trước
+  const stored = (key: string, make: () => Promise<Blob>) => () => (isDossierFinal && key ? evaluationApi.getDossierScan(key) : make());
   const unitDocs: UnitDoc[] = [
     { form: "Mẫu số 1", title: "Tờ trình đề nghị khen thưởng", kind: "docx", fileName: `01_ToTrinh_${fileDept}.docx`,
-      make: () => fillForm("MAU_1_TO_TRINH", buildMau01(exportInput())) },
+      make: stored(scannedProposalUrl, () => fillForm("MAU_1_TO_TRINH", buildMau01(exportInput()))) },
     { form: "Mẫu số 2", title: "Biên bản họp thi đua đơn vị", kind: "docx", fileName: `02_BienBanHopThiDua_${fileDept}.docx`,
-      make: () => fillForm("MAU_2_BIEN_BAN", buildMau02(exportInput())) },
-    { form: "Mẫu số 3", title: "Bảng tổng hợp đề nghị khen thưởng", kind: "xlsx", fileName: `03_TongHopKhenThuong_${fileDept}.xlsx`,
-      make: () => mau03Bytes(exportInput()) },
+      make: stored(scannedMinutesUrl, () => fillForm("MAU_2_BIEN_BAN", buildMau02(exportInput()))) },
+    { form: "Mẫu số 3", title: "Danh sách đề nghị khen thưởng", kind: "xlsx", fileName: `03_TongHopKhenThuong_${fileDept}.xlsx`,
+      make: stored(scannedSummaryListUrl, () => mau03Bytes(exportInput())) },
     ...(UNIT_TITLE_LABEL[unitTitleProposed] ? [{
       form: unitTitleProposed === "TITLE_LDXS_TT" ? "Mẫu số 5" : "Mẫu số 4", title: "Báo cáo thành tích tập thể", kind: "docx" as const,
-      fileName: `${collectiveTpl.name}_${fileDept}.docx`, make: async () => fillForm(collectiveTpl.code, await collectiveData()),
+      fileName: `${collectiveTpl.name}_${fileDept}.docx`, make: stored(scannedCollectiveReportUrl, async () => fillForm(collectiveTpl.code, await collectiveData())),
     }] : []),
+    { form: "Mẫu số 7", title: "Phiếu đánh giá, xếp loại đơn vị", kind: "docx", fileName: `07_DanhGiaXepLoaiDonVi_${fileDept}.docx`,
+      make: () => fillForm("MAU_07_DON_VI", mau07Data()) },
   ];
+  // hồ sơ cá nhân: Mẫu 01/02 mọi người; Mẫu 03 nếu chi bộ đã nhận xét; Mẫu 6 nếu được đề nghị CSTĐCS
+  const { data: partyCells = [] } = usePartyCells();
+  const isCstdcsNominee = (userId: string) => nominations.some((n) => n.userId === userId && n.isRecommended && /CSTDCS|CSTĐCS/i.test(n.awardTitle ?? ""));
+  const personDocs = (r: LeaderCommentRow): (UnitDoc & { folder: string })[] => {
+    const full = staffEvaluations.find((e) => e.id === r.evaluationId);
+    if (!full) return [];
+    const ev = { ...full, departmentName: full.departmentName || currentDept?.departmentName, academicYear: full.academicYear || selectedPeriod?.academicYear };
+    const worker = isWorkerForm(ev.formType);
+    const out: (UnitDoc & { folder: string })[] = [{
+      folder: "Ca_nhan", form: worker ? "Mẫu 02" : "Mẫu 01", title: r.fullName, kind: "docx", fileName: `${worker ? "02" : "01"}_${ev.personalId || r.fullName}.docx`,
+      make: async () => (await mau0102Blob(ev, part3For(r), part4From(ev as Parameters<typeof part4From>[0], decision))).blob,
+    }];
+    if (ev.partyCellReview) out.push({
+      folder: "Chi_bo", form: "Mẫu 03", title: r.fullName, kind: "docx", fileName: `03_Nhan_xet_chi_bo_${ev.personalId || r.fullName}.docx`,
+      make: async () => (await mau03PartyBlob(ev, partyCells.find((c) => c.id === ev.partyCellId)?.name))!.blob,
+    });
+    if (isCstdcsNominee(ev.userId)) out.push({
+      folder: "CSTDCS", form: "Mẫu 6", title: r.fullName, kind: "docx", fileName: `06_Bao_cao_CSTDCS_${ev.personalId || r.fullName}.docx`,
+      make: () => fillForm("MAU_06_CSTDCS", buildMau06Data(ev)),
+    });
+    return out;
+  };
+  const isUnitHead = (user?.roles ?? []).some((r) => r.name === "TRUONG_KHOA" || r.name === "TRUONG_DON_VI");
   const runDoc = async (d: UnitDoc, mode: "view" | "download") => {
     setDocBusy(`${d.form}-${mode}`);
     try {
@@ -1248,6 +1216,10 @@ export default function UnitEvaluationProposalMasterPage() {
                 <strong>{new Date(selectedPeriod.unitDeadline).toLocaleDateString("vi-VN")} (hết ngày)</strong>
               </span>
             </div>
+          )}
+          {isDossierFinal && isUnitHead && (
+            <UnitPackageCard unitDocs={unitDocs} rows={(leaderComments?.rows ?? []).map((r) => ({ name: r.fullName, docs: personDocs(r) }))}
+              busy={docBusy} onDoc={(d, mode) => void runDoc(d, mode)} onZip={() => void handleDownloadAllZipPackage()} />
           )}
           <DossierTaskList tasks={unitTasks} onSelect={openUnitTask} />
         </aside>
@@ -2154,6 +2126,64 @@ function SubmitBlock({ id, n, title, status, statusText, children }: {
         <ChevronDown className={cn("h-4 w-4 shrink-0 text-slate-500 transition-transform", open && "rotate-180")} />
       </button>
       {open && <CardContent className="space-y-4 border-t border-slate-200 pt-4">{children}</CardContent>}
+    </Card>
+  );
+}
+
+type PackageDoc = { form: string; title: string; kind: PreviewDoc["kind"]; fileName: string; make: () => Promise<Blob> };
+
+/** Hồ sơ đơn vị đã nộp — trưởng đơn vị xem / tải từng file hoặc cả gói để nộp thủ công. */
+function UnitPackageCard({ unitDocs, rows, busy, onDoc, onZip }: {
+  unitDocs: PackageDoc[]; rows: { name: string; docs: PackageDoc[] }[]; busy: string | null;
+  onDoc: (d: PackageDoc, mode: "view" | "download") => void; onZip: () => void;
+}) {
+  const [q, setQ] = useState("");
+  const shown = rows.filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const DocButtons = ({ d }: { d: PackageDoc }) => (
+    <span className="inline-flex items-center gap-1">
+      <span className="text-xs font-medium text-slate-700">{d.form}</span>
+      <Button type="button" size="icon" variant="ghost" className="h-7 w-7" title={`Xem ${d.form}`} aria-label={`Xem ${d.form} ${d.title}`}
+        disabled={!!busy} onClick={() => onDoc(d, "view")}><Eye className="h-4 w-4" /></Button>
+      <Button type="button" size="icon" variant="ghost" className="h-7 w-7" title={`Tải ${d.form}`} aria-label={`Tải ${d.form} ${d.title}`}
+        disabled={!!busy} onClick={() => onDoc(d, "download")}><Download className="h-4 w-4" /></Button>
+    </span>
+  );
+  return (
+    <Card className="border-emerald-200 shadow-xs">
+      <CardHeader className="flex flex-col gap-2 border-b border-slate-100 pb-3 sm:flex-row sm:items-center sm:justify-between">
+        <CardTitle className="flex items-center gap-2 text-base"><FolderDown className="h-4 w-4 text-emerald-700" />Hồ sơ đơn vị đã nộp</CardTitle>
+        <Button type="button" size="sm" className="bg-[#21409A] text-white hover:bg-[#1b347d]" onClick={onZip}>
+          <FolderDown className="h-4 w-4" />Tải toàn bộ (ZIP)
+        </Button>
+      </CardHeader>
+      <CardContent className="space-y-4 pt-4">
+        <div>
+          <p className="mb-2 text-sm font-semibold text-slate-800">Hồ sơ của đơn vị</p>
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            {unitDocs.map((d) => <span key={d.form} className="rounded-md border border-slate-200 px-2 py-1"><DocButtons d={d} /> <span className="text-xs text-slate-500">{d.title}</span></span>)}
+          </div>
+        </div>
+        <div>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-slate-800">Hồ sơ cá nhân ({rows.length})</p>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm theo tên" aria-label="Tìm hồ sơ cá nhân theo tên"
+              className="h-8 w-48 rounded-md border border-slate-300 px-2 text-sm" />
+          </div>
+          <div className="max-h-80 overflow-y-auto rounded-md border border-slate-200">
+            <table className="w-full text-sm">
+              <tbody>
+                {shown.map((r) => (
+                  <tr key={r.name} className="border-t border-slate-100 first:border-t-0">
+                    <td className="px-3 py-1.5 font-medium text-slate-900">{r.name}</td>
+                    <td className="px-3 py-1.5"><div className="flex flex-wrap justify-end gap-3">{r.docs.map((d) => <DocButtons key={d.fileName} d={d} />)}</div></td>
+                  </tr>
+                ))}
+                {shown.length === 0 && <tr><td className="px-3 py-4 text-center text-xs text-slate-500">Không có hồ sơ.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </CardContent>
     </Card>
   );
 }

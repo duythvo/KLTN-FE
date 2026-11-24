@@ -470,6 +470,10 @@ export const evaluationApi = {
   },
 
   /** Mở bản scan đã tải lên (cần đăng nhập nên tải qua blob). */
+  /** File đã sinh và lưu lúc nộp hồ sơ đơn vị. */
+  getDossierScan: async (key: string): Promise<Blob> =>
+    (await apiClient.get<Blob>("/api/ees/v1/emulation-dossiers/scans", { params: { key }, responseType: "blob" })).data,
+
   openDossierScan: async (key: string): Promise<void> => {
     const res = await apiClient.get<Blob>("/api/ees/v1/emulation-dossiers/scans", { params: { key }, responseType: "blob" });
     const url = URL.createObjectURL(res.data);
@@ -518,7 +522,7 @@ export const evaluationApi = {
     (await apiClient.get<ApiResponse<FinalList>>("/api/ees/v1/council/final-list", { params: { periodId }, timeout: HEAVY_TIMEOUT })).data.result,
   getDecision: async (periodId: string): Promise<SchoolDecision | null> =>
     (await apiClient.get<ApiResponse<SchoolDecision | null>>("/api/ees/v1/council/decision", { params: { periodId } })).data.result ?? null,
-  issueDecision: async (body: { periodId: string; decisionNumber: string; signerTitle?: string; summary?: string }): Promise<SchoolDecision> =>
+  issueDecision: async (body: { periodId: string; decisionNumber: string; signerTitle?: string; summary?: string; signerName?: string }): Promise<SchoolDecision> =>
     (await apiClient.post<ApiResponse<SchoolDecision>>("/api/ees/v1/council/decision", body, { timeout: HEAVY_TIMEOUT })).data.result,
 
   returnEmulationDossier: async (

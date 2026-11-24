@@ -1,4 +1,5 @@
 import { canAccessPath } from "@/lib/routeAccess";
+import { SIMPLE_SCHOOL } from "@/features/evaluation/schoolMode";
 import { useMyCouncils } from "@/features/councils/hooks/useCouncils";
 import iuhLogo from "@/assets/1. Logo chính thức/Logo chính thức.webp";
 import iuhLogoMini from "@/assets/2. Logo rút gọn/Logo rút gọn.webp";
@@ -849,7 +850,7 @@ export function Sidebar({
           label: "Bỏ phiếu kín điện tử",
           to: "/council/voting-room",
           icon: Vote,
-          show: isEmulationCouncilUser,
+          show: isEmulationCouncilUser && !SIMPLE_SCHOOL, // cấp Trường đơn giản: không họp Hội đồng trường
           isMatch: (p: string) => p === "/council/voting-room",
         },
         {

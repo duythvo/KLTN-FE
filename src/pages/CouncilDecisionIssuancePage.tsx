@@ -12,6 +12,7 @@ import { decisionDay, RATING_LABELS } from "@/features/evaluation/exportDossier"
 import { exportForm } from "@/features/evaluation/formTemplates";
 import { getErrorMessage } from "@/lib/utils";
 import type { PeriodResponseDto } from "@/services/evaluation.types";
+import { SIMPLE_SCHOOL } from "@/features/evaluation/schoolMode";
 
 /**
  * PHASE-15 ③④ — Chốt danh sách và ký ban hành quyết định.
@@ -20,6 +21,9 @@ import type { PeriodResponseDto } from "@/services/evaluation.types";
 export default function CouncilDecisionIssuancePage() {
   const { user } = useAuth();
   const isChair = !!user?.roles?.some((r) => r.name === "CHU_TICH_HD_TRUONG");
+  // chế độ đơn giản: TC-HC ghi nhận QĐ giấy (không ký trên hệ thống)
+  const canIssue = SIMPLE_SCHOOL ? !!user?.roles?.some((r) => ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "ADMIN_TCHC", "CHU_TICH_HD_TRUONG"].includes(r.name)) : isChair;
+  const [signerName, setSignerName] = useState("");
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
   const [periodId, setPeriodId] = useState("");
   const [list, setList] = useState<FinalList | null>(null);
@@ -55,9 +59,9 @@ export default function CouncilDecisionIssuancePage() {
   const ldtt = people.filter((p) => p.isLdtt);
   const collectives = (list?.collectives ?? []).filter((c) => c.titleLabel);
   const blockers = [
-    list && !list.pool.ready && `Còn hồ sơ chưa thẩm định: ${list.pool.pending.join(", ")}`,
-    list && !list.voteFinished && "Chưa xong họp Hội đồng trường (còn vòng đang mở hoặc người bằng phiếu cần bầu lại)",
-    list && !list.collectives.length && "Chưa có hồ sơ đơn vị nào được Thông qua",
+    list && !list.pool.ready && `Còn hồ sơ chưa ${SIMPLE_SCHOOL ? "duyệt" : "thẩm định"}: ${list.pool.pending.join(", ")}`,
+    list && !SIMPLE_SCHOOL && !list.voteFinished && "Chưa xong họp Hội đồng trường (còn vòng đang mở hoặc người bằng phiếu cần bầu lại)",
+    list && !list.collectives.length && `Chưa có hồ sơ đơn vị nào được ${SIMPLE_SCHOOL ? "duyệt" : "Thông qua"}`,
   ].filter(Boolean) as string[];
 
   /** Dữ liệu QĐ: chữ ký chỉ có sau khi ký (dự thảo để trống). */
@@ -67,7 +71,7 @@ export default function CouncilDecisionIssuancePage() {
     return {
       academicYear: period?.academicYear ?? d?.academicYear ?? "", decisionNumber: d?.decisionNumber ?? (number || "……/QĐ-ĐHCN"),
       signDay: t.day || "....", signMonth: t.month || "....", signYear: t.year || "20…",
-      signerTitle: d?.signerTitle ?? signerTitle, signerName: d?.signerName ?? "", signature: d?.signature ?? "",
+      signerTitle: d?.signerTitle ?? signerTitle, signerName: d?.signerName ?? (SIMPLE_SCHOOL ? signerName : ""), signature: d?.signature ?? "",
       cstdcsCount: String(cstdcs.length), ldttCount: String(ldtt.length), collectiveCount: String(collectives.length),
       cstdcs: num(cstdcs.map((p) => ({ fullName: p.fullName, departmentName: p.departmentName }))),
       ldtt: num(ldtt.map((p) => ({ fullName: p.fullName, departmentName: p.departmentName }))),
@@ -94,7 +98,11 @@ export default function CouncilDecisionIssuancePage() {
     } catch (e) { console.error(e); toast.error("Không xuất được file."); }
   };
   const sign = async () => {
-    const ok = await confirm({
+    const ok = await confirm(SIMPLE_SCHOOL ? {
+      title: "Ban hành quyết định và kết thúc đợt?",
+      description: <>Ghi nhận Quyết định số <strong>{number}</strong> do {signerTitle} <strong>{signerName}</strong> ký. Kết quả các hồ sơ đã duyệt được công bố, ghi vào lịch sử thi đua; đợt kết thúc và không sửa được.</>,
+      confirmText: "Ban hành", destructive: false,
+    } : {
       title: "Ký và ban hành quyết định?",
       description: <>Chữ ký trong Hồ sơ của bạn sẽ được dùng cho Quyết định số <strong>{number}</strong>, mục IV mọi Mẫu 01/02 và phần Ban Giám hiệu mọi Mẫu 07; kết quả được công bố ngay và không sửa được.</>,
       confirmText: "Ký & ban hành", destructive: false,
@@ -102,15 +110,15 @@ export default function CouncilDecisionIssuancePage() {
     if (!ok) return;
     setBusy(true);
     try {
-      setDecision(await evaluationApi.issueDecision({ periodId, decisionNumber: number, signerTitle }));
-      toast.success("Đã ký và ban hành quyết định.");
+      setDecision(await evaluationApi.issueDecision({ periodId, decisionNumber: number, signerTitle, signerName: signerName.trim() }));
+      toast.success(SIMPLE_SCHOOL ? "Đã ban hành quyết định, đợt đã kết thúc." : "Đã ký và ban hành quyết định.");
       void load(periodId);
     } catch (e) { toast.error(getErrorMessage(e, "Không ban hành được.")); } finally { setBusy(false); }
   };
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 pb-16">
-      <PageHeader breadcrumbs={[{ label: "Hội đồng cấp Trường" }, { label: "Ban hành quyết định" }]} title="Chốt danh sách & ban hành quyết định khen thưởng" />
+      <PageHeader breadcrumbs={[{ label: "Hội đồng cấp Trường" }, { label: "Ban hành quyết định" }]} title={SIMPLE_SCHOOL ? "Ban hành quyết định khen thưởng" : "Chốt danh sách & ban hành quyết định khen thưởng"} />
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor="period" className="text-sm font-medium text-slate-700">Đợt đánh giá</label>
         <select id="period" value={periodId} onChange={(e) => setPeriodId(e.target.value)} className="h-9 rounded-md border border-slate-300 px-2 text-sm">
@@ -121,7 +129,7 @@ export default function CouncilDecisionIssuancePage() {
       {loading || !list ? <PageLoading /> : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {([["LĐTT", ldtt.length], ["CSTĐCS", cstdcs.length], [`Trần CSTĐCS 20%`, list.pool.ceiling], ["Tập thể có danh hiệu", collectives.length]] as [string, number][]).map(([k, v]) => (
+            {([["LĐTT", ldtt.length], ["CSTĐCS", cstdcs.length], ...(SIMPLE_SCHOOL ? [] : [[`Trần CSTĐCS 20%`, list.pool.ceiling]]), ["Tập thể có danh hiệu", collectives.length]] as [string, number][]).map(([k, v]) => (
               <div key={k} className="rounded-lg border border-slate-200 bg-white p-3"><div className="text-xs text-slate-500">{k}</div><div className="text-2xl font-semibold tabular-nums">{v}</div></div>
             ))}
           </div>
@@ -149,16 +157,19 @@ export default function CouncilDecisionIssuancePage() {
                     <label className="text-xs text-slate-600">Số quyết định
                       <input value={number} onChange={(e) => setNumber(e.target.value)} placeholder="…/QĐ-ĐHCN" className="mt-1 block h-9 w-56 rounded border border-slate-300 px-2 text-sm" />
                     </label>
+                    {SIMPLE_SCHOOL && <label className="text-xs text-slate-600">Họ tên người ký
+                      <input value={signerName} onChange={(e) => setSignerName(e.target.value)} className="mt-1 block h-9 w-56 rounded border border-slate-300 px-2 text-sm" />
+                    </label>}
                     <label className="text-xs text-slate-600">Chức danh người ký
                       <input value={signerTitle} onChange={(e) => setSignerTitle(e.target.value)} className="mt-1 block h-9 w-56 rounded border border-slate-300 px-2 text-sm" />
                     </label>
                     <Button type="button" variant="outline" onClick={() => void download("qd")}><Download className="h-4 w-4" />Xem dự thảo QĐ</Button>
                     {list.candidates.length > 0 && <Button type="button" variant="outline" onClick={() => void download("bb")}><Download className="h-4 w-4" />Biên bản Hội đồng (dự thảo)</Button>}
-                    <Button type="button" className="ml-auto bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={busy || !isChair || !number.trim() || blockers.length > 0} onClick={() => void sign()}>
-                      <FileSignature className="h-4 w-4" />Ký & ban hành
+                    <Button type="button" className="ml-auto bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={busy || !canIssue || !number.trim() || (SIMPLE_SCHOOL && !signerName.trim()) || blockers.length > 0} onClick={() => void sign()}>
+                      <FileSignature className="h-4 w-4" />{SIMPLE_SCHOOL ? "Ban hành" : "Ký & ban hành"}
                     </Button>
                   </div>
-                  {!isChair && <p className="text-xs text-slate-500">Chỉ Chủ tịch Hội đồng trường ký ban hành.</p>}
+                  {!canIssue && <p className="text-xs text-slate-500">{SIMPLE_SCHOOL ? "Chỉ TC-HC ghi nhận ban hành quyết định." : "Chỉ Chủ tịch Hội đồng trường ký ban hành."}</p>}
                 </>
               )}
             </CardContent>
