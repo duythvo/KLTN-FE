@@ -38,6 +38,8 @@ export interface PeriodResponseDto {
   /** Hạn chi bộ nhận xét & trưởng đơn vị duyệt = chốt danh sách bình xét. */
   reviewDeadline: string;
   unitDeadline: string;
+  /** Tên / mô tả từng giai đoạn (thẻ giai đoạn khi tạo đợt); null = tên mặc định. */
+  phases?: PeriodPhase[] | null;
   /** Không còn dùng (đợt kết thúc khi ban hành quyết định); đợt cũ / công cụ kiểm thử có thể có. */
   endDate?: string;
   status: PeriodStatus;
@@ -52,7 +54,15 @@ export interface EndStageEarlyRequestDto {
   note?: string;
 }
 
+/** Thẻ giai đoạn của đợt: key STAGE_1_INDIVIDUAL | STAGE_2_PARTY_REVIEW | STAGE_3_UNIT_MEETING. */
+export interface PeriodPhase {
+  key: string;
+  name: string;
+  description: string;
+}
+
 export interface UpdatePeriodRequestDto {
+  phases?: PeriodPhase[];
   /** Chỉ sửa được khi đợt còn Nháp. */
   academicYear?: string;
   /** Công văn hướng dẫn tổng kết thi đua của Trường (in vào Tờ trình Mẫu 1). */
@@ -74,7 +84,9 @@ export interface CreatePeriodRequest {
   guidanceDocDate?: string;
   academicYear: string;
   name: string;
-  ratingDeadline: string;
+  /** deploy_v6: không gửi — backend tự đặt trước ngày bắt đầu. */
+  ratingDeadline?: string;
+  phases?: PeriodPhase[];
   startDate: string;
   personalDeadline: string;
   /** Hạn chi bộ nhận xét & trưởng đơn vị duyệt = chốt danh sách bình xét. */
