@@ -497,6 +497,8 @@ export interface EmulationDossierRequestDto {
 }
 
 export interface EmulationDossierResponseDto {
+  /** Bộ hồ sơ đã lưu lúc nộp: mã tài liệu (MAU_07, MAU_0102:<evaluationId>, MAU_03:…, MAU_06:…) -> object key. */
+  archivedFiles?: Record<string, string>;
   id: string;
   periodId: string;
   academicYear?: string;

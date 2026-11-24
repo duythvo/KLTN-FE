@@ -1,7 +1,10 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Eye } from "lucide-react";
+import { Download, Eye } from "lucide-react";
+import { saveAs } from "file-saver";
+import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,6 +25,16 @@ const PERSONAL_STATUS: Record<string, string> = {
   FINAL_APPROVED: "Trường đã phê duyệt",
 };
 const day = (d?: string | null) => (d ? new Date(d).toLocaleDateString("vi-VN") : "—");
+const FILE_LABEL: Record<string, string> = { MAU_0102: "Mẫu 01/02", MAU_06: "Mẫu 6" };
+
+/** Tải file đã lưu trong bộ hồ sơ (tên gốc, bỏ tiền tố uuid_ của kho). */
+async function downloadStored(key: string) {
+  try {
+    saveAs(await evaluationApi.getDossierScan(key), (key.split("/").pop() ?? "ho_so.docx").replace(/^[0-9a-f-]{36}_/, ""));
+  } catch (e) {
+    toast.error(getErrorMessage(e, "Không tải được file."));
+  }
+}
 
 /** Hồ sơ đã nộp qua các đợt: trưởng đơn vị — đơn vị mình; TC-HC — mọi đơn vị; ai cũng xem hồ sơ cá nhân của mình. */
 export default function SubmittedDossiersPage() {
@@ -121,9 +134,17 @@ export default function SubmittedDossiersPage() {
                     <TableCell>{day(m.submittedAt)}</TableCell>
                     <TableCell>{PERSONAL_STATUS[m.status] ?? m.status}</TableCell>
                     <TableCell className="text-right">
-                      <Button size="sm" variant="outline" onClick={() => navigate(`/evaluation/my-dossier?periodId=${m.periodId}`)}>
-                        <Eye className="h-4 w-4" />Xem hồ sơ
-                      </Button>
+                      <div className="flex flex-wrap justify-end gap-2">
+                        {/* bản đã lưu lúc đơn vị nộp — không đổi theo mẫu / dữ liệu mới */}
+                        {Object.entries(m.files ?? {}).map(([k, key]) => (
+                          <Button key={k} size="sm" variant="outline" onClick={() => void downloadStored(key)}>
+                            <Download className="h-4 w-4" />{FILE_LABEL[k] ?? k}
+                          </Button>
+                        ))}
+                        <Button size="sm" variant="outline" onClick={() => navigate(`/evaluation/my-dossier?periodId=${m.periodId}`)}>
+                          <Eye className="h-4 w-4" />Xem hồ sơ
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}

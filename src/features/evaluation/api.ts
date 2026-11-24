@@ -474,6 +474,10 @@ export const evaluationApi = {
   getDossierScan: async (key: string): Promise<Blob> =>
     (await apiClient.get<Blob>("/api/ees/v1/emulation-dossiers/scans", { params: { key }, responseType: "blob" })).data,
 
+  /** Ghi nhận file bộ hồ sơ đã nộp (chỉ thêm mã còn thiếu, không ghi đè); trả về toàn bộ danh sách đã lưu. */
+  addArchivedFiles: async (dossierId: string, files: Record<string, string>) =>
+    (await apiClient.post<ApiResponse<Record<string, string>>>(`/api/ees/v1/emulation-dossiers/${dossierId}/archived-files`, files)).data.result,
+
   /** Hồ sơ đơn vị đã nộp qua các đợt (trưởng đơn vị: đơn vị mình; TC-HC: mọi đơn vị). */
   getSubmittedUnitDossiers: async () =>
     (await apiClient.get<ApiResponse<{ periodId: string; periodName: string; academicYear: string; periodStatus: string;
@@ -481,7 +485,7 @@ export const evaluationApi = {
   /** Hồ sơ cá nhân đã nộp của chính mình qua các đợt. */
   getMySubmittedDossiers: async () =>
     (await apiClient.get<ApiResponse<{ evaluationId: string; periodId: string; periodName: string; academicYear: string;
-      periodStatus: string; status: string; submittedAt?: string | null }[]>>("/api/ees/v1/submitted-dossiers/mine")).data.result,
+      periodStatus: string; status: string; submittedAt?: string | null; files: Record<string, string> }[]>>("/api/ees/v1/submitted-dossiers/mine")).data.result,
 
   openDossierScan: async (key: string): Promise<void> => {
     const res = await apiClient.get<Blob>("/api/ees/v1/emulation-dossiers/scans", { params: { key }, responseType: "blob" });
