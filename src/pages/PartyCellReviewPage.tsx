@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { SupplementForms } from "@/features/evaluation/SupplementForms";
 import { exportMau06 } from "@/features/evaluation/exportDossier";
 import { exportForm } from "@/features/evaluation/formTemplates";
 import {
@@ -981,6 +982,11 @@ export default function PartyCellReviewPage() {
                           ? "Hồ sơ đang bị trả về, chờ cán bộ nộp lại."
                           : `Đã qua hạn duyệt hồ sơ${selectedEval.reviewDeadline ? ` (${new Date(selectedEval.reviewDeadline).toLocaleString("vi-VN")})` : ""}, danh sách bình xét đã chốt.`}
                     </p>
+                  )}
+
+                  {/* Mẫu bổ sung của đợt cho chi bộ (theo hồ sơ cá nhân này) */}
+                  {selectedPeriodId && (
+                    <SupplementForms periodId={selectedPeriodId} ownerType="PARTY" ownerId={selectedEval.id} readOnly={!canReviewSelected} />
                   )}
 
                   {/* Actions */}

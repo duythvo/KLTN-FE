@@ -1,4 +1,8 @@
 import { IndividualReviewPanel } from "@/features/evaluation/meeting/IndividualReviewPanel";
+import { useQuery } from "@tanstack/react-query";
+import type { SourceContext } from "@/services/formTemplate.types";
+import { formTemplateApi, type SupplementItem } from "@/features/evaluation/formTemplates";
+import { SupplementForms } from "@/features/evaluation/SupplementForms";
 import { buildMau06Data, type DossierForExport } from "@/features/evaluation/exportDossier";
 import { exportForm, fillForm, type FormTemplateCode } from "@/features/evaluation/formTemplates";
 import { PageLoading } from "@/components/common/PageLoading";
@@ -1055,6 +1059,18 @@ export default function UnitEvaluationProposalMasterPage() {
   // hồ sơ cá nhân: Mẫu 01/02 mọi người; Mẫu 03 nếu chi bộ đã nhận xét; Mẫu 6 nếu được đề nghị CSTĐCS
   const { data: partyCells = [] } = usePartyCells();
   const isCstdcsNominee = (userId: string) => nominations.some((n) => n.userId === userId && n.isRecommended && /CSTDCS|CSTĐCS/i.test(n.awardTitle ?? ""));
+  // mẫu bổ sung của đợt (đơn vị, từng người, chi bộ) — vào bộ hồ sơ như các mẫu khác
+  const { data: supplementDocs } = useQuery({
+    queryKey: ["ees-supplements-dossier", dossier?.id],
+    queryFn: () => formTemplateApi.supplementsOfDossier(dossier!.id),
+    enabled: !!dossier?.id,
+  });
+  const supplementDoc = (s: SupplementItem, ownerId: string, folder: string, who: string, context: SourceContext) => ({
+    folder, form: "Mẫu bổ sung", title: `${s.name}${who ? ` — ${who}` : ""}`, kind: "docx" as const,
+    fileName: `BS_${s.name.replace(/[\\/:*?"<>|]+/g, "_")}${who ? `_${who}` : ""}.docx`, archiveKey: `BS:${s.templateId}:${ownerId}`,
+    make: kept(`BS:${s.templateId}:${ownerId}`, () => formTemplateApi.renderSupplement(s.templateId, s.values, context)),
+  });
+  unitDocs.push(...(supplementDocs?.unit ?? []).map((s) => supplementDoc(s, dossier!.id, "", "", { periodId: selectedPeriodId, dossierId: dossier!.id })));
   const personDocs = (r: LeaderCommentRow): (UnitDoc & { folder: string })[] => {
     const full = staffEvaluations.find((e) => e.id === r.evaluationId);
     if (!full) return [];
@@ -1075,6 +1091,9 @@ export default function UnitEvaluationProposalMasterPage() {
       archiveKey: `MAU_06:${ev.id}`,
       make: kept(`MAU_06:${ev.id}`, () => fillForm("MAU_06_CSTDCS", buildMau06Data(ev), undefined, { evaluationId: ev.id })), // theo phiếu của người này
     });
+    const who = ev.personalId || r.fullName;
+    for (const s of supplementDocs?.persons?.[ev.id] ?? []) out.push(supplementDoc(s, ev.id, "Ca_nhan", who, { periodId: selectedPeriodId, evaluationId: ev.id }));
+    for (const s of supplementDocs?.party?.[ev.id] ?? []) out.push(supplementDoc(s, ev.id, "Chi_bo", who, { periodId: selectedPeriodId, evaluationId: ev.id }));
     return out;
   };
   const isUnitHead = (user?.roles ?? []).some((r) => r.name === "TRUONG_KHOA" || r.name === "TRUONG_DON_VI");
@@ -2155,6 +2174,9 @@ export default function UnitEvaluationProposalMasterPage() {
               )}
             </div>
           </div>
+          {dossier?.id && selectedPeriodId && (
+            <SupplementForms periodId={selectedPeriodId} ownerType="UNIT" ownerId={dossier.id} readOnly={isDossierFinal || isReadOnly} />
+          )}
           <DocumentPreviewDialog doc={previewDoc} onClose={() => setPreviewDoc(null)} />
           <SignatureCaptureModal open={signing} onOpenChange={setSigning} onConfirm={(sig) => { setSigning(false); void handleSubmit(sig); }}
             title="Ký duyệt & nộp hồ sơ" description="Chọn chữ ký trong Profile hoặc ký mới — chữ ký được chèn vào Mẫu 1, 2, 3, 4/5, 7, phần nhận xét Mẫu 01/02 và Mẫu 6." />

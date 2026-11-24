@@ -40,6 +40,30 @@ export function PeriodTemplatePicker({ value, onChange }: { value: Record<string
         Chọn mẫu cho từng chức năng. Tạo đợt thì đợt giữ đúng phiên bản mẫu lúc này — sửa mẫu ở thư viện sau đó không làm đổi mẫu của đợt.
         Chức năng không chọn mẫu V3 dùng mẫu mặc định.
       </p>
+      {/* Mẫu bổ sung (loại EES:BO_SUNG): gắn tuỳ chọn; đối tượng của mẫu quyết định ai điền và ở trang nào */}
+      {(() => {
+        const extras = (options.data ?? []).filter((o) => (o.type ?? "").toUpperCase() === "EES:BO_SUNG");
+        if (!extras.length) return null;
+        return (
+          <fieldset className="space-y-2 rounded-lg border border-slate-200 p-3">
+            <legend className="px-1 text-xs font-semibold text-[#21409A]">Mẫu bổ sung</legend>
+            <p className="text-xs text-slate-500">Viên chức điền khi kê khai, Chi bộ khi nhận xét, Đơn vị khi bình xét; nộp thì phải điền đủ.</p>
+            {extras.map((o) => {
+              const key = `BO_SUNG:${o.id}`;
+              return (
+                <label key={o.id} className="flex items-start gap-2 text-xs text-slate-700">
+                  <input type="checkbox" className="mt-0.5" checked={!!value[key]} onChange={(e) => {
+                    const next = { ...value };
+                    if (e.target.checked) next[key] = o.id; else delete next[key];
+                    onChange(next);
+                  }} />
+                  <span>{o.name}{o.version ? ` · phiên bản ${o.version}` : ""} <span className="text-slate-500">— {o.audience ?? "chưa chọn đối tượng"}</span></span>
+                </label>
+              );
+            })}
+          </fieldset>
+        );
+      })()}
       {groups.map((g) => (
         <fieldset key={g} className="space-y-2 rounded-lg border border-slate-200 p-3">
           <legend className="px-1 text-xs font-semibold text-[#21409A]">Đối tượng: {g}</legend>

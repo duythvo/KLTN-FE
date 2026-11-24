@@ -1,4 +1,5 @@
 import { downloadStoredFile, exportMau0102, exportMau06, part4From, type DossierForExport } from "@/features/evaluation/exportDossier";
+import { SupplementForms } from "@/features/evaluation/SupplementForms";
 import { MarkerTemplateForm } from "@/features/formTemplates/components/MarkerTemplateForm";
 import { markerFormSchema } from "@/features/formTemplates/markerFormValidation";
 import { formTemplateApi } from "@/features/evaluation/formTemplates";
@@ -1406,6 +1407,11 @@ export default function PersonalEvaluationDossierPage() {
                     initialValues={extraValues as never} readOnly={isReadOnly} onChange={(v) => setExtraValues(v)}
                     onSubmit={async () => { toast.success("Thông tin bổ sung hợp lệ."); }} submitLabel="Kiểm tra thông tin bổ sung" />
                 </div>
+              )}
+
+              {/* Mẫu bổ sung của đợt cho viên chức (điền theo hồ sơ đã lưu nháp) */}
+              {dossier?.id && selectedPeriodId && (
+                <SupplementForms periodId={selectedPeriodId} ownerType="PERSON" ownerId={dossier.id} readOnly={isReadOnly} />
               )}
 
               {/* Tự xếp loại chất lượng */}
