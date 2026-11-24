@@ -1245,7 +1245,7 @@ export default function UnitEvaluationProposalMasterPage() {
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>
                 Hạn nộp hồ sơ cấp Trường:{" "}
-                <strong>{new Date(selectedPeriod.unitDeadline).toLocaleDateString("vi-VN")} 16:00</strong>
+                <strong>{new Date(selectedPeriod.unitDeadline).toLocaleDateString("vi-VN")} (hết ngày)</strong>
               </span>
             </div>
           )}
