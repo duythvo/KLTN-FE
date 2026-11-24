@@ -4,7 +4,7 @@ import { exportForm, fillForm } from "@/features/evaluation/formTemplates";
 import { PageLoading } from "@/components/common/PageLoading";
 import { ActivePeriodLabel } from "@/components/evaluation/ActivePeriodLabel";
 import { useState, useEffect, useRef } from "react";
-import { useSearchParams, useNavigate } from "react-router-dom";
+import { useSearchParams, useNavigate, useLocation } from "react-router-dom";
 import {
   Building2,
   Save,
@@ -207,6 +207,11 @@ export default function UnitEvaluationProposalMasterPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
+  // Mở từ trang "Hồ sơ đã nộp": chỉ xem / tải bộ hồ sơ của đợt và đơn vị được chọn
+  const location = useLocation();
+  const archiveView = location.pathname === "/evaluation/submitted-dossiers/unit";
+  const archivePeriodId = searchParams.get("periodId");
+  const archiveDeptId = searchParams.get("departmentId");
 
   const isDeanOrHead =
     user?.roles?.some(
@@ -367,7 +372,7 @@ export default function UnitEvaluationProposalMasterPage() {
       .getPeriods()
       .then((data) => {
         setPeriods(data);
-        const active = data.find((p) => p.status === "OPEN");
+        const active = archiveView ? data.find((p) => p.id === archivePeriodId) : data.find((p) => p.status === "OPEN");
         if (active) setSelectedPeriodId(active.id);
       })
       .catch((err) => toast.error(getErrorMessage(err, MSG.loadPeriodsFailed)));
@@ -378,7 +383,9 @@ export default function UnitEvaluationProposalMasterPage() {
         setDepartments(depts);
         const u = userRes.data.result;
         const matched = depts.find((d) => d.departmentName === u.departmentName);
-        if (matched) {
+        if (archiveView && archiveDeptId) {
+          setSelectedDeptId(archiveDeptId); // backend chỉ cho trưởng đơn vị xem đơn vị mình, TC-HC mọi đơn vị
+        } else if (matched) {
           setSelectedDeptId(matched.id);
         } else if (depts.length > 0) {
           setSelectedDeptId(depts[0].id);
@@ -1151,6 +1158,25 @@ export default function UnitEvaluationProposalMasterPage() {
     }
   })();
 
+
+  if (archiveView) {
+    return (
+      <div className="mx-auto max-w-7xl space-y-6 pb-16">
+        <PageHeader
+          title={`Hồ sơ đã nộp — ${currentDept?.departmentName ?? ""}`}
+          breadcrumbs={[{ label: "Hồ sơ đã nộp", href: "/evaluation/submitted-dossiers" }, { label: selectedPeriod?.academicYear ?? "" }]}
+          actions={<Button variant="outline" onClick={() => navigate("/evaluation/submitted-dossiers")}>Quay lại danh sách</Button>}
+        />
+        {loadingData ? <PageLoading text="Đang tải hồ sơ..." /> : isDossierFinal ? (
+          <UnitPackageCard unitDocs={unitDocs} rows={(leaderComments?.rows ?? []).map((r) => ({ name: r.fullName, docs: personDocs(r) }))}
+            busy={docBusy} onDoc={(d, mode) => void runDoc(d, mode)} onZip={() => void handleDownloadAllZipPackage()} />
+        ) : (
+          <p className="rounded-lg border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">Đơn vị chưa có hồ sơ đã nộp trong đợt này.</p>
+        )}
+        <DocumentPreviewDialog doc={previewDoc} onClose={() => setPreviewDoc(null)} />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 pb-16 2xl:max-w-[1760px]">

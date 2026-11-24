@@ -474,6 +474,15 @@ export const evaluationApi = {
   getDossierScan: async (key: string): Promise<Blob> =>
     (await apiClient.get<Blob>("/api/ees/v1/emulation-dossiers/scans", { params: { key }, responseType: "blob" })).data,
 
+  /** Hồ sơ đơn vị đã nộp qua các đợt (trưởng đơn vị: đơn vị mình; TC-HC: mọi đơn vị). */
+  getSubmittedUnitDossiers: async () =>
+    (await apiClient.get<ApiResponse<{ periodId: string; periodName: string; academicYear: string; periodStatus: string;
+      departmentId: string; departmentName: string; status: string; submittedAt?: string | null }[]>>("/api/ees/v1/submitted-dossiers/units")).data.result,
+  /** Hồ sơ cá nhân đã nộp của chính mình qua các đợt. */
+  getMySubmittedDossiers: async () =>
+    (await apiClient.get<ApiResponse<{ evaluationId: string; periodId: string; periodName: string; academicYear: string;
+      periodStatus: string; status: string; submittedAt?: string | null }[]>>("/api/ees/v1/submitted-dossiers/mine")).data.result,
+
   openDossierScan: async (key: string): Promise<void> => {
     const res = await apiClient.get<Blob>("/api/ees/v1/emulation-dossiers/scans", { params: { key }, responseType: "blob" });
     const url = URL.createObjectURL(res.data);

@@ -50,6 +50,7 @@ const EvaluationPeriodsPage          = lazy(() => import("@/pages/EvaluationPeri
 const EvaluationFormTemplatesPage    = lazy(() => import("@/pages/EvaluationFormTemplatesPage"));
 const MonthlyRatingsImportPage       = lazy(() => import("@/pages/MonthlyRatingsImportPage"));
 const MyEmulationHistoryPage         = lazy(() => import("@/pages/MyEmulationHistoryPage"));
+const SubmittedDossiersPage          = lazy(() => import("@/pages/SubmittedDossiersPage"));
 const MinutesSignPage               = lazy(() => import("@/pages/MinutesSignPage"));
 const PersonalEvaluationDossierPage  = lazy(() => import("@/pages/PersonalEvaluationDossierPage"));
 const CvSupplementPage              = lazy(() => import("@/pages/CvSupplementPage"));
@@ -168,6 +169,15 @@ function App() {
               {/* Staff evaluation pages */}
               <Route path="/evaluation/my-eligibility" element={<Navigate to="/evaluation/my-dossier" replace />} />
               <Route path="/evaluation/my-history" element={<MyEmulationHistoryPage />} />
+              <Route path="/evaluation/submitted-dossiers" element={<SubmittedDossiersPage />} />
+              <Route
+                path="/evaluation/submitted-dossiers/unit"
+                element={
+                  <RoleRoute allowedRoles={ROUTE_ROLES["/evaluation/submitted-dossiers/unit"]}>
+                    <UnitEvaluationProposalMasterPage />
+                  </RoleRoute>
+                }
+              />
               <Route path="/evaluation/minutes-sign/:id" element={<MinutesSignPage />} />
               <Route path="/evaluation/my-dossier" element={<PersonalEvaluationDossierPage />} />
               <Route path="/evaluation/cv-supplement" element={<CvSupplementPage />} />

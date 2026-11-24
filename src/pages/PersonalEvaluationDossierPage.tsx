@@ -186,6 +186,13 @@ export default function PersonalEvaluationDossierPage() {
     evaluationApi
       .getPeriods()
       .then((data) => {
+        // Mở từ trang "Hồ sơ đã nộp": đúng đợt được chọn (kể cả đợt đã đóng)
+        const asked = queryPeriodId ? (data || []).find((p) => p.id === queryPeriodId) : undefined;
+        if (asked) {
+          setPeriods([asked]);
+          setSelectedPeriodId(asked.id);
+          return;
+        }
         // Khóa lại chỉ hiển thị đợt đang mở
         const openPeriods = (data || []).filter((p) => p.status === "OPEN");
         setPeriods(openPeriods.length > 0 ? openPeriods : (data || []));

@@ -38,6 +38,8 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   "/unit/staff-evaluations": ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "TRUONG_KHOA", "TRUONG_DON_VI"],
   "/unit/quality-evaluation": UNIT_MANAGERS,
   "/unit/emulation-proposal": UNIT_MANAGERS,
+  // GET /submitted-dossiers/units: trưởng đơn vị (đơn vị mình), TC-HC (mọi đơn vị)
+  "/evaluation/submitted-dossiers/unit": [...EVALUATION_ADMINS, "TRUONG_KHOA", "TRUONG_DON_VI"],
   "/council/appraisal-dashboard": SCHOOL_APPRAISERS,
   "/council/decision-issuance": SCHOOL_APPRAISERS,
   // phòng bỏ phiếu của HĐ TĐKT Trường — TV_HOI_DONG là hội đồng sáng kiến cấp Khoa, không thuộc HĐ này

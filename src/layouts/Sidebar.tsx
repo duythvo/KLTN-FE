@@ -4,7 +4,7 @@ import { useMyCouncils } from "@/features/councils/hooks/useCouncils";
 import iuhLogo from "@/assets/1. Logo chính thức/Logo chính thức.webp";
 import iuhLogoMini from "@/assets/2. Logo rút gọn/Logo rút gọn.webp";
 import { useAuth } from "@/context/AuthContext";
-import { History as HistoryIcon } from "lucide-react";
+import { History as HistoryIcon, FolderArchive } from "lucide-react";
 import {
 canCreateCouncil,
 canCreateInnovation,
@@ -735,6 +735,13 @@ export function Sidebar({
           icon: HistoryIcon,
           show: true,
           isMatch: (p: string) => p === "/evaluation/my-history",
+        },
+        {
+          label: "Hồ sơ đã nộp",
+          to: "/evaluation/submitted-dossiers",
+          icon: FolderArchive,
+          show: true,
+          isMatch: (p: string) => p.startsWith("/evaluation/submitted-dossiers"),
         },
         {
           label: "Bổ sung lý lịch (09/10)",
