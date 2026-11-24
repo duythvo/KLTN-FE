@@ -76,6 +76,10 @@ export const formTemplateApi = {
   /** context: đợt / đơn vị / người / hồ sơ — để hệ thống tự lấy "Dữ liệu hệ thống" của mẫu (danh sách danh hiệu theo mốc…). */
   renderV3: async (code: FormTemplateCode, values: Record<string, unknown>, context?: SourceContext) =>
     (await apiClient.post<Blob>(`${BASE}/${code}/render`, { values, context }, { responseType: "blob", timeout: 60_000 })).data,
+  /** Form sinh theo mẫu (phương án A): ô người điền nhập theo thứ tự mẫu, bind = ý nghĩa nghiệp vụ (null = biến mới). */
+  formFields: async (code: FormTemplateCode, periodId?: string) =>
+    (await apiClient.get<{ result: { field: import("@/services/formTemplate.types").FieldSchema; bind?: string | null }[] }>(
+      `${BASE}/${code}/form-fields`, { params: { periodId } })).data.result ?? [],
   /** Ô nhập tự sinh: biến của mẫu V3 (mẫu đợt nếu có periodId) mà hệ thống không có dữ liệu. */
   inputFields: async (code: FormTemplateCode, periodId?: string) =>
     (await apiClient.get<{ result: import("@/services/formTemplate.types").FieldSchema[] }>(`${BASE}/${code}/input-fields`, { params: { periodId } })).data.result ?? [],
@@ -90,6 +94,11 @@ export const formTemplateApi = {
       `${BASE}/supplements/dossier/${dossierId}`)).data.result,
   renderSupplement: async (templateId: string, values: Record<string, unknown>, context?: SourceContext) =>
     (await apiClient.post<Blob>(`${BASE}/supplements/${templateId}/render`, { values, context }, { responseType: "blob", timeout: 60_000 })).data,
+  /** Biến cấp Trường / BGH sẽ bỏ khỏi các mẫu đang dùng (xem trước) và áp dụng (mỗi mẫu thành phiên bản mới). */
+  schoolFields: async () =>
+    (await apiClient.get<{ result: { code: string; templateId: string; templateName: string; version?: number; removed: string[] }[] }>(`${BASE}/school-fields`)).data.result ?? [],
+  removeSchoolFields: async () =>
+    (await apiClient.post<{ result: { code: string; templateName: string; removed: string[] }[] }>(`${BASE}/school-fields/remove`, {}, { timeout: 120_000 })).data.result ?? [],
   /** Biểu mẫu đợt đã ghim (mỗi chức năng một phiên bản mẫu V3). */
   periodTemplates: async (periodId: string) =>
     (await apiClient.get<{ result: PeriodTemplatePin[] }>(`${BASE}/period/${periodId}`)).data.result ?? [],

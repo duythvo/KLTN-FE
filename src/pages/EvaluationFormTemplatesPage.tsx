@@ -33,6 +33,24 @@ type View = "functions" | "library";
 export default function EvaluationFormTemplatesPage() {
   const navigate = useNavigate();
   const cache = useQueryClient();
+  // Không còn cấp Trường: bỏ biến cấp Trường / BGH (chữ ký người có thẩm quyền, cột BGH, ghi chú Mẫu 07…) khỏi mẫu đang dùng
+  const [stripping, setStripping] = useState(false);
+  const stripSchoolFields = async () => {
+    setStripping(true);
+    try {
+      const preview = await formTemplateApi.schoolFields();
+      if (!preview.length) { toast.success("Các mẫu đang dùng không còn biến cấp Trường."); return; }
+      const lines = preview.map((p) => `• ${p.templateName}: ${p.removed.length} biến`).join("\n");
+      if (!window.confirm(`Bỏ biến cấp Trường / Ban giám hiệu khỏi ${preview.length} mẫu (nội dung Word giữ nguyên; mỗi mẫu thành phiên bản mới, đợt đã tạo giữ phiên bản cũ):\n${lines}\n\nTiếp tục?`)) return;
+      const done = await formTemplateApi.removeSchoolFields();
+      toast.success(`Đã bỏ biến cấp Trường khỏi ${done.length} mẫu.`);
+      void cache.invalidateQueries();
+    } catch (e) {
+      toast.error(errorMessage(e, "Không bỏ được biến cấp Trường."));
+    } finally {
+      setStripping(false);
+    }
+  };
   const [justSaved] = useState(peekSavedTemplate);
   useEffect(() => forgetSavedTemplate(), []);
   const [view, setView] = useState<View>(justSaved ? "library" : "functions");
@@ -181,7 +199,10 @@ export default function EvaluationFormTemplatesPage() {
   return (
     <main className="mx-auto w-full max-w-[1400px] space-y-4 xl:max-w-none">
       <PageHeader title="Cấu hình mẫu biểu" breadcrumbs={[{ label: "Đánh giá & Thi đua" }, { label: "Cấu hình mẫu biểu" }]}
-        actions={<Button className={primary} onClick={() => create()}><Plus className="size-4" />Tạo biểu mẫu</Button>} />
+        actions={<>
+          <Button variant="outline" disabled={stripping} onClick={() => void stripSchoolFields()}>Bỏ biến cấp Trường</Button>
+          <Button className={primary} onClick={() => create()}><Plus className="size-4" />Tạo biểu mẫu</Button>
+        </>} />
 
       <Tabs value={view} onValueChange={(v) => { setView(v as View); setPage(0); }} className="space-y-4">
         <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">

@@ -1,4 +1,5 @@
 import { IndividualReviewPanel } from "@/features/evaluation/meeting/IndividualReviewPanel";
+import { UnitExtraForms } from "@/features/evaluation/UnitExtraForms";
 import { NO_SCHOOL } from "@/features/evaluation/schoolMode";
 import { useQuery } from "@tanstack/react-query";
 import type { SourceContext } from "@/services/formTemplate.types";
@@ -237,10 +238,13 @@ export default function UnitEvaluationProposalMasterPage() {
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>("");
   const [departments, setDepartments] = useState<DepartmentResponse[]>([]);
   const [selectedDeptId, setSelectedDeptId] = useState<string>("");
+  // "Thông tin bổ sung" của các mẫu đơn vị (phương án A) đang sửa — gộp với bản đã lưu khi xuất và khi lưu hồ sơ
+  const [unitExtras, setUnitExtras] = useState<Record<string, Record<string, unknown>>>({});
+  const extrasOf = (code: string) => ({ ...(dossier?.extraValues?.[code] ?? {}), ...(unitExtras[code] ?? {}) });
   /** Biểu mẫu của đơn vị: hệ thống tự lấy dữ liệu theo đợt + đơn vị đang chọn (danh sách danh hiệu theo mốc…). */
   const unitContext = () => ({ periodId: selectedPeriodId || undefined, departmentId: selectedDeptId || undefined });
-  const fill = (code: FormTemplateCode, data: Record<string, unknown>) => fillForm(code, data, undefined, unitContext());
-  const exportUnit = (code: FormTemplateCode, data: Record<string, unknown>, fileName: string) => exportForm(code, data, fileName, undefined, unitContext());
+  const fill = (code: FormTemplateCode, data: Record<string, unknown>) => fillForm(code, { ...extrasOf(code), ...data }, undefined, unitContext());
+  const exportUnit = (code: FormTemplateCode, data: Record<string, unknown>, fileName: string) => exportForm(code, { ...extrasOf(code), ...data }, fileName, undefined, unitContext());
 
   const currentDept = departments.find((d) => d.id === selectedDeptId);
   const selectedPeriod = periods.find((p) => p.id === selectedPeriodId);
@@ -671,6 +675,7 @@ export default function UnitEvaluationProposalMasterPage() {
     return {
       periodId: selectedPeriodId,
       departmentId: selectedDeptId,
+      extraValues: { ...(dossier?.extraValues ?? {}), ...unitExtras },
       proposalNumber,
       unitTitleProposed,
       meetingMinutesNumber,
@@ -2177,6 +2182,11 @@ export default function UnitEvaluationProposalMasterPage() {
           </div>
           {dossier?.id && selectedPeriodId && (
             <SupplementForms periodId={selectedPeriodId} ownerType="UNIT" ownerId={dossier.id} readOnly={isDossierFinal || isReadOnly} />
+          )}
+          {selectedPeriodId && (
+            <UnitExtraForms periodId={selectedPeriodId} readOnly={isDossierFinal || isReadOnly}
+              values={{ ...(dossier?.extraValues ?? {}), ...unitExtras }}
+              onChange={(code, v) => setUnitExtras((prev) => ({ ...prev, [code]: v }))} />
           )}
           <DocumentPreviewDialog doc={previewDoc} onClose={() => setPreviewDoc(null)} />
           <SignatureCaptureModal open={signing} onOpenChange={setSigning} onConfirm={(sig) => { setSigning(false); void handleSubmit(sig); }}

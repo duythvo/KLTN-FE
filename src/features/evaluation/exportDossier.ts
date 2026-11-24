@@ -208,6 +208,7 @@ export async function mau03PartyBlob(ev: PersonalEvaluationResponseDto, partyCel
   let position = "";
   try { position = (JSON.parse(ev.criteriaScoresJson || "{}") as { position?: string }).position || ""; } catch { /* để trống */ }
   const data = {
+    ...(r.extraValues ?? {}), // biến mới của mẫu Mẫu 03 (form sinh theo mẫu)
     partyCellDisplay: proper.toUpperCase(), partyCellProperName: proper,
     partyCellName: `Chi bộ ${proper}`, partyCellUpper: `CHI BỘ ${proper.toUpperCase()}`,
     fullName: (ev.fullName || "").toUpperCase(), position, departmentName: ev.departmentName || "",
