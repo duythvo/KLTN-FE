@@ -13,10 +13,11 @@ export const EVALUATION_STAGES = [
 
 const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("vi-VN") : "");
 
-/** Index of the running stage; 5 once the period is closed (all done), -1 for a draft. */
+/** Index of the running stage; CLOSED = stage 5 running (decision not issued yet); 5 once archived (all done); -1 for a draft. */
 export function evaluationStageIndex(period?: Pick<PeriodResponseDto, "status" | "activeStage"> | null): number {
   if (!period || period.status === "DRAFT") return -1;
-  if (period.status === "CLOSED" || period.status === "ARCHIVED") return EVALUATION_STAGES.length;
+  if (period.status === "ARCHIVED") return EVALUATION_STAGES.length;
+  if (period.status === "CLOSED") return EVALUATION_STAGES.length - 1;
   const i = EVALUATION_STAGES.findIndex(s => s.key === period.activeStage);
   return i < 0 ? 0 : i;
 }
