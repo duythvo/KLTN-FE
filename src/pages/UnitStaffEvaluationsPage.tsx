@@ -1,4 +1,5 @@
 import { exportMau06 } from "@/features/evaluation/exportDossier";
+import { NO_SCHOOL } from "@/features/evaluation/schoolMode";
 import { ActivePeriodLabel } from "@/components/evaluation/ActivePeriodLabel";
 import { StatKpiCard } from "@/features/dashboard/components/StatKpiCard";
 import { Users, Undo2, BadgeCheck, CheckCheck, Lock } from "lucide-react";
@@ -354,7 +355,7 @@ export default function UnitStaffEvaluationsPage() {
     <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
       <PageHeader
         breadcrumbs={[{ label: "Đánh giá thi đua" }, { label: "Hồ sơ cán bộ đơn vị" }]}
-        title="Duyệt hồ sơ tự đánh giá"
+        title={NO_SCHOOL ? "Hồ sơ tự đánh giá của đơn vị" : "Duyệt hồ sơ tự đánh giá"}
         actions={
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
@@ -573,7 +574,7 @@ export default function UnitStaffEvaluationsPage() {
                   Xem
                 </Button>
 
-                {(item.status === "SUBMITTED" || item.status === "PARTY_REVIEWED") && (
+                {!NO_SCHOOL && (item.status === "SUBMITTED" || item.status === "PARTY_REVIEWED") && (
                   <Button
                     size="sm"
                     className="h-8 text-xs flex items-center gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800"
@@ -587,7 +588,7 @@ export default function UnitStaffEvaluationsPage() {
                   </Button>
                 )}
 
-                {item.returnable && (
+                {!NO_SCHOOL && item.returnable && (
                   <Button
                     variant="destructive"
                     size="sm"
@@ -612,7 +613,7 @@ export default function UnitStaffEvaluationsPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-sm font-semibold text-primary">Hồ sơ cán bộ</h3>
-                {selectedIds.size > 0 && (
+                {!NO_SCHOOL && selectedIds.size > 0 && (
                   <Button
                     size="sm"
                     className="h-8 gap-1.5 bg-emerald-700 text-xs text-white hover:bg-emerald-800"
@@ -887,7 +888,7 @@ export default function UnitStaffEvaluationsPage() {
 
             <DialogFooter className="border-t border-slate-200 pt-3 flex justify-between items-center">
               <div className="flex flex-wrap items-center gap-2">
-                {viewingEval.returnable && (
+                {!NO_SCHOOL && viewingEval.returnable && (
                   <Button
                     variant="destructive"
                     size="sm"
@@ -901,7 +902,7 @@ export default function UnitStaffEvaluationsPage() {
                     Trả về
                   </Button>
                 )}
-                {(viewingEval.status === "SUBMITTED" || viewingEval.status === "PARTY_REVIEWED") && (
+                {!NO_SCHOOL && (viewingEval.status === "SUBMITTED" || viewingEval.status === "PARTY_REVIEWED") && (
                   <Button
                     size="sm"
                     className="flex items-center gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800"

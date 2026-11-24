@@ -17,7 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { evaluationStageItems } from "@/features/evaluation/stages";
 import { DonutChart } from "@/features/dashboard/components/DonutChart";
 import { useAuth } from "@/context/AuthContext";
-import { SIMPLE_SCHOOL } from "@/features/evaluation/schoolMode";
+import { NO_SCHOOL, SIMPLE_SCHOOL } from "@/features/evaluation/schoolMode";
 import { StatKpiCard } from "@/features/dashboard/components/StatKpiCard";
 import { evaluationApi, type EvaluationStatistics, type PartyStatRow } from "@/features/evaluation/api";
 import { MonthlyRatingGrid } from "@/features/evaluation/components/MonthlyRatingGrid";
@@ -30,7 +30,7 @@ import type { PeriodResponseDto, PersonalEvaluationResponseDto } from "@/service
 
 const UNIT_STATUS: Record<string, string> = { DRAFT: "Đang soạn", SUBMITTED: "Đã nộp", APPRAISED: "Đã thẩm định", APPROVED: "Đã duyệt", RETURNED: "Bị trả về" };
 const DOSSIER_STATUS: Record<string, string> = {
-  DRAFT: "Đang soạn", SUBMITTED: "Đã nộp trường", PENDING_COUNCIL_EXCEPTION: "Chờ Hội đồng", COUNCIL_APPROVED: "Trường thông qua", RETURNED: "Trường trả về",
+  DRAFT: "Đang soạn", SUBMITTED: NO_SCHOOL ? "Đơn vị đã duyệt" : "Đã nộp trường", PENDING_COUNCIL_EXCEPTION: "Chờ Hội đồng", COUNCIL_APPROVED: "Trường thông qua", RETURNED: "Trường trả về",
 };
 /** Badge trạng thái Mẫu 07 / hồ sơ thi đua: bị trả về đỏ, đã nộp trở đi xanh, chưa có viền. */
 const statusVariant = (s?: string | null) => (s === "RETURNED" ? "destructive" : s && s !== "DRAFT" ? "success" : "outline");
@@ -40,13 +40,13 @@ const FOLLOW_UP: { keys: string[]; label: string; tone: string }[] = [
   { keys: ["RETURNED"], label: "Bị trả về, chờ sửa và nộp lại", tone: "text-rose-600" },
   { keys: ["NOT_STARTED"], label: "Chưa tạo hồ sơ", tone: "text-slate-700" },
   { keys: ["DRAFT"], label: "Đang soạn, chưa nộp", tone: "text-slate-700" },
-  { keys: ["WAITING"], label: "Đã nộp, chờ đơn vị duyệt", tone: "text-[#21409A]" },
+  { keys: ["WAITING"], label: NO_SCHOOL ? "Đã nộp, chờ chi bộ nhận xét" : "Đã nộp, chờ đơn vị duyệt", tone: "text-[#21409A]" },
 ];
 /** Quá hạn nộp: người chưa nộp thành "không nộp". */
 const OVERDUE: { keys: string[]; label: string; tone: string }[] = [
   { keys: ["NOT_STARTED", "DRAFT"], label: "Không nộp hồ sơ", tone: "text-rose-600" },
   { keys: ["RETURNED"], label: "Bị trả về, chưa nộp lại", tone: "text-rose-600" },
-  { keys: ["WAITING"], label: "Đã nộp, chờ đơn vị duyệt", tone: "text-[#21409A]" },
+  { keys: ["WAITING"], label: NO_SCHOOL ? "Đã nộp, chờ chi bộ nhận xét" : "Đã nộp, chờ đơn vị duyệt", tone: "text-[#21409A]" },
 ];
 const COLLECTIVE_TITLE: Record<string, string> = {
   NONE: "Không đề nghị", TITLE_LDTT_TT: "Tập thể Lao động tiên tiến", TITLE_LDXS_TT: "Tập thể Lao động xuất sắc",
@@ -168,10 +168,10 @@ function stageSegments(data: EvaluationStatistics): Segment[] {
     { key: "none", label: "Chưa tạo hồ sơ", value: data.notStarted, color: NEUTRAL },
     { key: "returned", label: "Bị trả về", value: s.RETURNED ?? 0, color: CRITICAL, note: "chờ cán bộ sửa và nộp lại" },
     { key: "draft", label: "Đang soạn", value: s.DRAFT ?? 0, color: STAGE_RAMP[0] },
-    { key: "waiting", label: "Chờ đơn vị duyệt", value: (s.SUBMITTED ?? 0) + (s.PARTY_REVIEWED ?? 0), color: STAGE_RAMP[1] },
-    { key: "approved", label: "Đơn vị đã duyệt", value: s.UNIT_APPROVED ?? 0, color: STAGE_RAMP[2] },
-    { key: "reviewed", label: "Đã bình xét", value: s.UNIT_REVIEWED ?? 0, color: STAGE_RAMP[3] },
-    { key: "final", label: "Trường công nhận", value: s.FINAL_APPROVED ?? 0, color: STAGE_RAMP[4] },
+    { key: "waiting", label: NO_SCHOOL ? "Chờ chi bộ nhận xét" : "Chờ đơn vị duyệt", value: (s.SUBMITTED ?? 0) + (s.PARTY_REVIEWED ?? 0), color: STAGE_RAMP[1] },
+    { key: "approved", label: NO_SCHOOL ? "Trong danh sách bình xét" : "Đơn vị đã duyệt", value: s.UNIT_APPROVED ?? 0, color: STAGE_RAMP[2] },
+    { key: "reviewed", label: NO_SCHOOL ? "Đơn vị đã duyệt" : "Đã bình xét", value: s.UNIT_REVIEWED ?? 0, color: STAGE_RAMP[3] },
+    ...(NO_SCHOOL ? [] : [{ key: "final", label: "Trường công nhận", value: s.FINAL_APPROVED ?? 0, color: STAGE_RAMP[4] }]),
   ];
 }
 
@@ -263,8 +263,8 @@ function SchoolView({ period }: { period: PeriodResponseDto }) {
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <StatKpiCard index={0} title="Cán bộ phải kê khai" value={staff} icon={Users} colorTheme="blue" subtitle={`${data.notStarted} người chưa tạo hồ sơ`} />
               <StatKpiCard index={1} title="Đã nộp hồ sơ" value={submitted} icon={FileText} colorTheme="cyan" share={staff ? submitted / staff : 0} shareLabel="cán bộ" />
-              <StatKpiCard index={2} title="Đơn vị đã duyệt" value={approved} icon={ClipboardCheck} colorTheme="amber" share={staff ? approved / staff : 0} shareLabel="cán bộ" />
-              <StatKpiCard index={3} title="Đã bình xét" value={reviewed} icon={BadgeCheck} colorTheme="emerald" share={staff ? reviewed / staff : 0} shareLabel="cán bộ" subtitle={`${s.FINAL_APPROVED ?? 0} trường đã công nhận`} />
+              <StatKpiCard index={2} title={NO_SCHOOL ? "Vào danh sách bình xét" : "Đơn vị đã duyệt"} value={approved} icon={ClipboardCheck} colorTheme="amber" share={staff ? approved / staff : 0} shareLabel="cán bộ" />
+              <StatKpiCard index={3} title={NO_SCHOOL ? "Đơn vị đã duyệt" : "Đã bình xét"} value={reviewed} icon={BadgeCheck} colorTheme="emerald" share={staff ? reviewed / staff : 0} shareLabel="cán bộ" subtitle={NO_SCHOOL ? undefined : `${s.FINAL_APPROVED ?? 0} trường đã công nhận`} />
             </div>
 
             {q && !SIMPLE_SCHOOL && (
@@ -481,19 +481,19 @@ function UnitView({ period }: { period: PeriodResponseDto }) {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatKpiCard index={0} title="Cán bộ phải kê khai" value={staff} icon={Users} colorTheme="blue" subtitle={`${data.notStarted} người chưa tạo hồ sơ`} />
         <StatKpiCard index={1} title="Đã nộp hồ sơ" value={submitted} icon={FileText} colorTheme="cyan" share={staff ? submitted / staff : 0} shareLabel="cán bộ" />
-        <StatKpiCard index={2} title="Đơn vị đã duyệt" value={approved} icon={ClipboardCheck} colorTheme="amber" share={staff ? approved / staff : 0} shareLabel="cán bộ" />
-        <StatKpiCard index={3} title="Đã bình xét" value={reviewed} icon={BadgeCheck} colorTheme="emerald" share={staff ? reviewed / staff : 0} shareLabel="cán bộ" subtitle={`${s.FINAL_APPROVED ?? 0} trường đã công nhận`} />
+        <StatKpiCard index={2} title={NO_SCHOOL ? "Vào danh sách bình xét" : "Đơn vị đã duyệt"} value={approved} icon={ClipboardCheck} colorTheme="amber" share={staff ? approved / staff : 0} shareLabel="cán bộ" />
+        <StatKpiCard index={3} title={NO_SCHOOL ? "Đơn vị đã duyệt" : "Đã bình xét"} value={reviewed} icon={BadgeCheck} colorTheme="emerald" share={staff ? reviewed / staff : 0} shareLabel="cán bộ" subtitle={NO_SCHOOL ? undefined : `${s.FINAL_APPROVED ?? 0} trường đã công nhận`} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-      {r && (
+      {r && !NO_SCHOOL && (
         <div className="space-y-4">
           <ResultTile label="Mức độ hoàn thành" proposed={rating(r.proposedRating)} school={kept ? rating(r.proposedRating) : r.schoolRating ? rating(r.schoolRating) : null} changed={!kept && !!r.schoolRating && r.schoolRating !== r.proposedRating} />
           <ResultTile label="Danh hiệu tập thể" proposed={COLLECTIVE_TITLE[r.titleProposed ?? "NONE"] ?? r.titleProposed ?? "—"}
             school={kept ? COLLECTIVE_TITLE[r.titleProposed ?? "NONE"] ?? r.titleProposed ?? "—" : r.schoolTitle ? COLLECTIVE_TITLE[r.schoolTitle] ?? r.schoolTitle : null} changed={!kept && !!r.schoolTitle && r.schoolTitle !== (r.titleProposed ?? "NONE")} />
         </div>
       )}
-        <div className={r ? "lg:col-span-2" : "lg:col-span-3"}><TitlesCard data={data} /></div>
+        <div className={r && !NO_SCHOOL ? "lg:col-span-2" : "lg:col-span-3"}><TitlesCard data={data} /></div>
       </div>
 
       <div className="grid gap-5 xl:grid-cols-3">

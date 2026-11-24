@@ -1,3 +1,4 @@
+import { NO_SCHOOL } from "@/features/evaluation/schoolMode";
 import type { ProgressStep } from "@/components/common/ProgressSteps";
 import type { TimelineEvent } from "@/components/common/StepTimeline";
 import type { EvaluationAction, EvaluationActionLogDto } from "@/services/evaluation.types";
@@ -26,20 +27,25 @@ export function dossierSteps(status: string | undefined, history: EvaluationActi
     { key: "draft", label: "Kê khai", waiting: "Hoàn thành kê khai rồi ký và nộp" },
     { key: "submit", label: "Nộp hồ sơ", at: lastAt("SUBMITTED", "RESUBMITTED") },
     ...(needsParty ? [{ key: "party", label: "Chi bộ nhận xét", at: lastAt("PARTY_REVIEWED"), waiting: "Đang chờ Bí thư Chi bộ nhận xét (Mẫu 03)" }] : []),
-    { key: "unit", label: "Đơn vị duyệt", at: lastAt("APPROVED"), waiting: "Đang chờ Trưởng đơn vị duyệt hồ sơ" },
+    // deploy_v6: không còn bước đơn vị duyệt và cấp Trường — nộp (chi bộ nhận xét) là vào danh sách, khoa ký nộp là xong
+    ...(NO_SCHOOL ? [] : [{ key: "unit", label: "Đơn vị duyệt", at: lastAt("APPROVED"), waiting: "Đang chờ Trưởng đơn vị duyệt hồ sơ" }]),
     { key: "meeting", label: "Bình xét tại đơn vị", waiting: "Đang chờ đơn vị họp bình xét và bỏ phiếu" },
-    { key: "dossier", label: "Khoa nộp lên trường", at: journey?.dossierSubmittedAt ?? undefined, waiting: "Đang chờ đơn vị tổng hợp, ký và nộp hồ sơ lên trường" },
-    { key: "council", label: "Trường thẩm định", waiting: "Hội đồng Thi đua – Khen thưởng trường đang thẩm định hồ sơ đơn vị" },
-    { key: "decision", label: "Quyết định công nhận", at: journey?.decisionSignDate ?? undefined, waiting: "Đang chờ Hiệu trưởng ký ban hành quyết định" },
+    { key: "dossier", label: NO_SCHOOL ? "Đơn vị duyệt" : "Khoa nộp lên trường", at: journey?.dossierSubmittedAt ?? undefined,
+      waiting: NO_SCHOOL ? "Đang chờ đơn vị tổng hợp, ký và hoàn tất hồ sơ" : "Đang chờ đơn vị tổng hợp, ký và nộp hồ sơ lên trường" },
+    ...(NO_SCHOOL ? [] : [
+      { key: "council", label: "Trường thẩm định", waiting: "Hội đồng Thi đua – Khen thưởng trường đang thẩm định hồ sơ đơn vị" },
+      { key: "decision", label: "Quyết định công nhận", at: journey?.decisionSignDate ?? undefined, waiting: "Đang chờ Hiệu trưởng ký ban hành quyết định" },
+    ]),
   ];
   const idx = (key: string) => steps.findIndex((s) => s.key === key);
   const ds = journey?.dossierStatus;
   const current =
-    status === "SUBMITTED" ? idx(needsParty ? "party" : "unit")
-    : status === "PARTY_REVIEWED" ? idx("unit")
+    status === "SUBMITTED" ? idx(needsParty ? "party" : NO_SCHOOL ? "meeting" : "unit")
+    : status === "PARTY_REVIEWED" ? idx(NO_SCHOOL ? "meeting" : "unit")
     : status === "UNIT_APPROVED" ? idx("meeting")
     : status === "UNIT_REVIEWED" ? (
-      journey?.decisionNumber ? steps.length
+      NO_SCHOOL ? (journey?.dossierSubmittedAt ? steps.length : idx("dossier"))
+      : journey?.decisionNumber ? steps.length
       : ds === "COUNCIL_APPROVED" ? idx("decision")
       : ds === "SUBMITTED" || ds === "PENDING_COUNCIL_EXCEPTION" ? idx("council")
       : idx("dossier"))
@@ -53,8 +59,8 @@ export const DOSSIER_STATUS_LABEL: Record<string, string> = {
   DRAFT: "Bản nháp",
   SUBMITTED: "Đã nộp",
   PARTY_REVIEWED: "Chi bộ đã nhận xét",
-  UNIT_APPROVED: "Đơn vị đã duyệt",
-  UNIT_REVIEWED: "Đơn vị đã bình xét",
+  UNIT_APPROVED: NO_SCHOOL ? "Trong danh sách bình xét" : "Đơn vị đã duyệt",
+  UNIT_REVIEWED: NO_SCHOOL ? "Đơn vị đã duyệt" : "Đơn vị đã bình xét",
   FINAL_APPROVED: "Trường đã phê duyệt",
   RETURNED: "Bị trả về",
 };
@@ -63,7 +69,7 @@ const EVENT: Record<string, Pick<TimelineEvent, "step" | "label" | "tone">> = {
   SUBMITTED: { step: "submit", label: "Nộp hồ sơ" },
   RESUBMITTED: { step: "submit", label: "Nộp lại sau khi sửa" },
   PARTY_REVIEWED: { step: "party", label: "Chi bộ nhận xét (Mẫu 03)" },
-  APPROVED: { step: "unit", label: "Đơn vị duyệt vào danh sách bình xét", tone: "success" },
+  APPROVED: { step: NO_SCHOOL ? "meeting" : "unit", label: NO_SCHOOL ? "Vào danh sách bình xét" : "Đơn vị duyệt vào danh sách bình xét", tone: "success" },
   RETURNED: { step: "unit", label: "Đơn vị trả về để sửa", tone: "danger" },
 };
 
@@ -107,7 +113,7 @@ export function dossierEvents(
     });
   }
   if (journey.dossierSubmittedAt) {
-    events.push({ step: "dossier", label: "Đơn vị đã nộp hồ sơ thi đua lên trường", at: journey.dossierSubmittedAt, tone: "success" });
+    events.push({ step: "dossier", label: NO_SCHOOL ? "Đơn vị đã duyệt — hoàn tất hồ sơ thi đua" : "Đơn vị đã nộp hồ sơ thi đua lên trường", at: journey.dossierSubmittedAt, tone: "success" });
   }
   if (journey.decisionNumber && journey.decisionSignDate) {
     events.push({
