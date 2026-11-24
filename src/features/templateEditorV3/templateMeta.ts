@@ -14,6 +14,17 @@ export const TEMPLATE_TYPES = [
 /** Đối tượng of a template (shared with the "Cấu hình biểu mẫu" tab of the innovation rounds). */
 export const AUDIENCES = ["Viên chức/Người lao động", "Đơn vị/Khoa/Viện", "Phòng QLKH & HTQT"];
 
+/** Đối tượng (nhóm người điền) của mẫu đánh giá viên chức — khớp danh mục dữ liệu (ees-data-catalog.json). */
+export const EES_AUDIENCES = ["Viên chức / Người lao động", "Chi bộ (Bí thư, chi ủy)", "Đơn vị (Trưởng đơn vị, thư ký)", "Nhà trường (TC-HC, Hội đồng, Hiệu trưởng)"];
+/** Đối tượng mặc định theo chức năng (EES:MAU_01 → Viên chức…). */
+export function eesAudienceOf(type?: string | null) {
+  const code = (type ?? "").toUpperCase().replace(/^EES:/, "");
+  if (["MAU_01", "MAU_02", "MAU_06_CSTDCS"].includes(code)) return EES_AUDIENCES[0];
+  if (code === "MAU_03") return EES_AUDIENCES[1];
+  if (["QD_KHEN_THUONG", "BIEN_BAN_HD_TRUONG"].includes(code)) return EES_AUDIENCES[3];
+  return EES_AUDIENCES[2];
+}
+
 export const templateTypeLabel = (value?: string | null) =>
   TEMPLATE_TYPES.find((t) => t.value === (value ?? "").toUpperCase())?.label ?? value ?? "—";
 

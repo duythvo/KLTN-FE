@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TEMPLATE_MESSAGES } from "@/constants/messages";
-import { AUDIENCES, EES_TYPE_PREFIX, TEMPLATE_TYPES, type V3UploadState } from "./templateMeta";
+import { AUDIENCES, EES_AUDIENCES, EES_TYPE_PREFIX, TEMPLATE_TYPES, eesAudienceOf, type V3UploadState } from "./templateMeta";
 import { TemplateTypeSelect } from "./TemplateTypeSelect";
 
 
@@ -24,6 +24,8 @@ export function CreateTemplateDialog({ initial, rounds, onClose, onStart, eesFor
   const [type, setType] = useState(TEMPLATE_TYPES.find(item => item.value === initial.templateType?.toUpperCase())?.value ?? initial.templateType ?? (eesForms ? "" : "MAU_1"));
   const templateType = type.trim();
   const [audience, setAudience] = useState(AUDIENCES.find(value => value === initial.targetAudience) ?? AUDIENCES[0]);
+  // mẫu đánh giá viên chức: đối tượng mặc định theo chức năng, đổi được (mẫu mới cho nhóm người dùng khác)
+  const [eesAudience, setEesAudience] = useState(EES_AUDIENCES.find(v => v === initial.targetAudience) ?? eesAudienceOf(initial.templateType));
   const [error, setError] = useState("");
   const pick = (f?: File) => {
     if (!f) return;
@@ -49,6 +51,7 @@ export function CreateTemplateDialog({ initial, rounds, onClose, onStart, eesFor
             <label htmlFor="create-template-ees-form" className="min-w-0 text-sm font-medium text-slate-700 sm:col-span-2">Biểu mẫu đánh giá viên chức
               <Select value={type.startsWith(EES_TYPE_PREFIX) ? type : ""} onValueChange={value => {
                 setType(value);
+                setEesAudience(eesAudienceOf(value));
                 if (!name.trim()) setName(eesForms.find(f => EES_TYPE_PREFIX + f.code === value)?.name ?? "");
               }}>
                 <SelectTrigger id="create-template-ees-form" className="mt-1 w-full min-w-0"><SelectValue placeholder="Chọn biểu mẫu" /></SelectTrigger>
@@ -61,6 +64,14 @@ export function CreateTemplateDialog({ initial, rounds, onClose, onStart, eesFor
           <label className="text-sm font-medium text-slate-700 sm:col-span-2">Tên mẫu
             <Input className="mt-1" maxLength={255} value={name} onChange={(e) => setName(e.target.value)} placeholder="Nhập tên biểu mẫu" />
           </label>
+          {eesForms && (
+            <label htmlFor="create-template-ees-audience" className="min-w-0 text-sm font-medium text-slate-700 sm:col-span-2">Đối tượng
+              <Select value={eesAudience} onValueChange={setEesAudience}>
+                <SelectTrigger id="create-template-ees-audience" className="mt-1 w-full min-w-0"><SelectValue /></SelectTrigger>
+                <SelectContent className="max-w-[calc(100vw-2rem)]">{EES_AUDIENCES.map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent>
+              </Select>
+            </label>
+          )}
           {!eesForms && <>
           <label htmlFor="create-template-scope" className="min-w-0 text-sm font-medium text-slate-700">Phạm vi
             <Select value={round || "library"} onValueChange={value => setRound(value === "library" ? "" : value)}>
@@ -88,7 +99,7 @@ export function CreateTemplateDialog({ initial, rounds, onClose, onStart, eesFor
           <Button variant="outline" onClick={onClose}>Huỷ</Button>
           <Button className="bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={!file || !name.trim() || !templateType || (!!eesForms && !templateType.startsWith(EES_TYPE_PREFIX))}
             onClick={() => file && templateType && onStart({ file, name: name.trim(), innovationRoundId: eesForms ? null : round || null, templateType,
-              targetAudience: eesForms ? AUDIENCES[1] : audience })}>
+              targetAudience: eesForms ? eesAudience : audience })}>
             <FilePenLine className="size-4" />Soạn mẫu
           </Button>
         </DialogFooter>

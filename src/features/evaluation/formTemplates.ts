@@ -20,7 +20,9 @@ export interface FormTemplateStatus {
 }
 
 export interface V3Field { name: string; label?: string; type?: string; columns?: V3Field[] | null; source?: { kind: string; key?: string } | null }
-export interface V3Option { id: string; name: string; version?: number; fields: V3Field[] }
+export interface V3Option { id: string; name: string; version?: number; fields: V3Field[]; /** Loại mẫu EES:MAU_01… */ type?: string | null; audience?: string | null }
+/** Mẫu V3 đợt đã ghim cho một chức năng. */
+export interface PeriodTemplatePin { code: FormTemplateCode; templateId: string; versionId: string; templateName: string; versionNumber?: number | null }
 export interface V3Check { code: FormTemplateCode; templateId: string; unknown: string[]; missing: string[]; wrongType: string[] }
 
 export interface FormTemplateUploadResult {
@@ -68,6 +70,9 @@ export const formTemplateApi = {
   /** context: đợt / đơn vị / người / hồ sơ — để hệ thống tự lấy "Dữ liệu hệ thống" của mẫu (danh sách danh hiệu theo mốc…). */
   renderV3: async (code: FormTemplateCode, values: Record<string, unknown>, context?: SourceContext) =>
     (await apiClient.post<Blob>(`${BASE}/${code}/render`, { values, context }, { responseType: "blob", timeout: 60_000 })).data,
+  /** Biểu mẫu đợt đã ghim (mỗi chức năng một phiên bản mẫu V3). */
+  periodTemplates: async (periodId: string) =>
+    (await apiClient.get<{ result: PeriodTemplatePin[] }>(`${BASE}/period/${periodId}`)).data.result ?? [],
   /** File mẫu đã tải lên; null nếu đang dùng mẫu mặc định. */
   downloadCustom: async (code: FormTemplateCode): Promise<Blob | null> => {
     try {
@@ -101,7 +106,14 @@ async function boundV3(code: FormTemplateCode): Promise<boolean> {
  * chưa gắn → mẫu {tenBien} (file TC-HC tải lên hoặc mẫu mặc định) điền trên trình duyệt.
  */
 export async function fillForm(code: FormTemplateCode, data: Record<string, unknown>, fallback?: string, context?: SourceContext): Promise<Blob> {
-  if (await boundV3(code)) return formTemplateApi.renderV3(code, data, context);
+  // có ngữ cảnh (đợt / hồ sơ): server dùng mẫu đợt đã ghim, không có thì mẫu gắn chung; 404 = chưa có mẫu V3 nào
+  if (context || await boundV3(code)) {
+    try {
+      return await formTemplateApi.renderV3(code, data, context);
+    } catch (e) {
+      if ((e as { response?: { status?: number } })?.response?.status !== 404) throw e;
+    }
+  }
   // docxtemplater/pizzip load on demand; the blob URL is released once the docx is built.
   const { generateDocxBlobWithData } = await import("@/lib/docxExportHelper");
   const url = await formTemplateUrl(code, fallback ?? DEFAULT_TEMPLATE_URL[code]);

@@ -45,6 +45,7 @@ import { EVALUATION_ADMIN_MESSAGES as MSG } from "@/constants/messages-evaluatio
 import { GuidanceFields, MilestoneFields, PhaseFields } from "@/features/evaluation/periodForm";
 import { NO_SCHOOL } from "@/features/evaluation/schoolMode";
 import { defaultPhases } from "@/features/evaluation/stages";
+import { PeriodTemplatePicker } from "@/features/evaluation/PeriodTemplatePicker";
 import type { PeriodPhase } from "@/services/evaluation.types";
 import { useEvaluationDevTools } from "@/features/evaluation/useEvaluationDevTools";
 import { EMPTY_MILESTONES, dayToIso, guidanceErrors, isoToDay, milestonesValid, normalizeAcademicYear, type Milestones } from "@/features/evaluation/periodMilestones";
@@ -83,6 +84,9 @@ export default function EvaluationPeriodsPage() {
   const [editOriginal, setEditOriginal] = useState<Milestones>(EMPTY_MILESTONES);
   // thẻ giai đoạn (tên, mô tả) — deploy_v6
   const [createPhases, setCreatePhases] = useState<PeriodPhase[]>(defaultPhases);
+  const [createTemplates, setCreateTemplates] = useState<Record<string, string>>({});
+  // bước của wizard tạo đợt: Thông tin → Giai đoạn → Biểu mẫu → Xem lại
+  const LAST_CREATE_STEP = 4;
   const [editPhases, setEditPhases] = useState<PeriodPhase[]>(defaultPhases);
   const phasesValid = (list: PeriodPhase[]) => !NO_SCHOOL || list.every((p) => p.name.trim());
   /** Hạn nạp điểm không còn nhập (NO_SCHOOL): không gửi, backend tự đặt. */
@@ -335,12 +339,12 @@ export default function EvaluationPeriodsPage() {
   const editValid = editIsDraft && milestonesValid(pickMilestones(editDeadlinesData), editOriginal) && phasesValid(editPhases)
     && yearValid(editDeadlinesData.academicYear) && !!editDeadlinesData.name.trim()
     && Object.keys(guidanceErrors(editDeadlinesData.guidanceDocNumber, editDeadlinesData.guidanceDocDate)).length === 0;
-  const openCreateDialog = () => { setCreateStep(1); setCreatePhases(defaultPhases()); setDialogOpen(true); };
+  const openCreateDialog = () => { setCreateStep(1); setCreatePhases(defaultPhases()); setCreateTemplates({}); setDialogOpen(true); };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (createStep < 3) {
-      if ((createStep === 1 && createStep1Valid) || (createStep === 2 && createStep2Valid)) setCreateStep(createStep + 1);
+    if (createStep < LAST_CREATE_STEP) {
+      if ((createStep === 1 && createStep1Valid) || (createStep === 2 && createStep2Valid) || createStep === 3) setCreateStep(createStep + 1);
       else toast.error(createStep === 1 ? "Nhập năm học (vd 2026-2027), tên đợt, số và ngày công văn." : "Nhập đủ 5 mốc (theo thứ tự, không trùng ngày) và sửa các mốc đang báo lỗi.");
       return;
     }
@@ -358,6 +362,7 @@ export default function EvaluationPeriodsPage() {
         guidanceDocDate: new Date(formData.guidanceDocDate).toISOString(),
         ratingDeadline: ratingIso(formData.ratingDeadline),
         phases: NO_SCHOOL ? createPhases.map((p) => ({ ...p, name: p.name.trim(), description: p.description.trim() })) : undefined,
+        templates: createTemplates,
         startDate: dayToIso("startDate", formData.startDate),
         personalDeadline: dayToIso("personalDeadline", formData.personalDeadline),
         reviewDeadline: dayToIso("reviewDeadline", formData.reviewDeadline),
@@ -595,8 +600,8 @@ export default function EvaluationPeriodsPage() {
             <DialogHeader>
               <DialogTitle className="text-base font-semibold text-slate-900">Tạo đợt đánh giá</DialogTitle>
             </DialogHeader>
-            <StepperBar steps={["Thông tin đợt", NO_SCHOOL ? "Giai đoạn & thời gian" : "Mốc thời gian", "Xem lại"]} current={createStep} onStep={setCreateStep}
-              canGoTo={step => step === 1 || (step === 2 && createStep1Valid) || (step === 3 && createStep1Valid && createStep2Valid)} />
+            <StepperBar steps={["Thông tin đợt", NO_SCHOOL ? "Giai đoạn & thời gian" : "Mốc thời gian", "Biểu mẫu", "Xem lại"]} current={createStep} onStep={setCreateStep}
+              canGoTo={step => step === 1 || (step === 2 && createStep1Valid) || (step >= 3 && createStep1Valid && createStep2Valid)} />
 
             <div className="space-y-4 max-h-[60vh] overflow-y-auto">
               {createStep === 1 && <div className="space-y-3">
@@ -651,7 +656,9 @@ export default function EvaluationPeriodsPage() {
                 )}
               </div>}
 
-              {createStep === 3 && (
+              {createStep === 3 && <PeriodTemplatePicker value={createTemplates} onChange={setCreateTemplates} />}
+
+              {createStep === 4 && (
                 <div className="space-y-3">
                   <dl className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm sm:grid-cols-2">
                     <div><dt className="text-xs text-slate-500">Năm học</dt><dd className="font-semibold text-[#21409A]">{formData.academicYear}</dd></div>
@@ -679,7 +686,7 @@ export default function EvaluationPeriodsPage() {
                 size="sm"
                 className="bg-[#21409A] hover:bg-[#1b347d] text-white font-semibold"
               >
-                {createStep < 3 ? "Tiếp theo" : submitting ? "Đang lưu..." : "Tạo đợt"}
+                {createStep < LAST_CREATE_STEP ? "Tiếp theo" : submitting ? "Đang lưu..." : "Tạo đợt"}
               </Button>
             </DialogFooter>
           </form>

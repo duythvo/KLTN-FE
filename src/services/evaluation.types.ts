@@ -87,6 +87,8 @@ export interface CreatePeriodRequest {
   /** deploy_v6: không gửi — backend tự đặt trước ngày bắt đầu. */
   ratingDeadline?: string;
   phases?: PeriodPhase[];
+  /** Biểu mẫu của đợt: mã chức năng → id mẫu V3. */
+  templates?: Record<string, string>;
   startDate: string;
   personalDeadline: string;
   /** Hạn chi bộ nhận xét & trưởng đơn vị duyệt = chốt danh sách bình xét. */
