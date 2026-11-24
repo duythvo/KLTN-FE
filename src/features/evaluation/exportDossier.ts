@@ -1,3 +1,4 @@
+import { NO_SCHOOL } from "@/features/evaluation/schoolMode";
 import { saveAs } from "file-saver";
 import { evaluationApi } from "@/features/evaluation/api";
 import { exportForm, fillForm } from "@/features/evaluation/formTemplates";
@@ -57,10 +58,13 @@ export type Mau0102Part4 = Partial<Record<"schoolComment" | "schoolRatingText" |
   | "schoolSignDay" | "schoolSignMonth" | "schoolSignYear", string>>;
 
 const DOTS = "..............................................................................................................";
-const PART4_BLANK: Mau0102Part4 = {
-  schoolComment: DOTS, schoolRatingText: DOTS, schoolSignature: "", schoolSignerName: "",
-  schoolSignDay: "....", schoolSignMonth: "....", schoolSignYear: "20…",
-};
+// không còn cấp Trường (NO_SCHOOL): mục IV để trắng hẳn; có cấp Trường thì giữ dòng chấm để ghi tay như mẫu gốc
+const PART4_BLANK: Mau0102Part4 = NO_SCHOOL
+  ? { schoolComment: "", schoolRatingText: "", schoolSignature: "", schoolSignerName: "", schoolSignDay: "", schoolSignMonth: "", schoolSignYear: "" }
+  : {
+    schoolComment: DOTS, schoolRatingText: DOTS, schoolSignature: "", schoolSignerName: "",
+    schoolSignDay: "....", schoolSignMonth: "....", schoolSignYear: "20…",
+  };
 
 /** Ngày ký của quyết định → {prefix}SignDay/Month/Year. */
 export function decisionDay(signDate: string | undefined | null) {
