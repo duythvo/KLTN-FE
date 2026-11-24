@@ -25,7 +25,7 @@ const PERSONAL_STATUS: Record<string, string> = {
   FINAL_APPROVED: "Trường đã phê duyệt",
 };
 const day = (d?: string | null) => (d ? new Date(d).toLocaleDateString("vi-VN") : "—");
-const FILE_LABEL: Record<string, string> = { MAU_0102: "Mẫu 01/02", MAU_06: "Mẫu 6" };
+const FILE_LABEL: Record<string, string> = { MAU_0102: "Mẫu 01/02", MAU_03: "Mẫu 03", MAU_06: "Mẫu 6" };
 
 /** Tải file đã lưu trong bộ hồ sơ (tên gốc, bỏ tiền tố uuid_ của kho). */
 async function downloadStored(key: string) {
