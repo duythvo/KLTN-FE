@@ -1,4 +1,5 @@
 import { IndividualReviewPanel } from "@/features/evaluation/meeting/IndividualReviewPanel";
+import { NO_SCHOOL } from "@/features/evaluation/schoolMode";
 import { useQuery } from "@tanstack/react-query";
 import type { SourceContext } from "@/services/formTemplate.types";
 import { formTemplateApi, type SupplementItem } from "@/features/evaluation/formTemplates";
@@ -1178,7 +1179,7 @@ export default function UnitEvaluationProposalMasterPage() {
     { key: "xep-loai", label: "Đề xuất xếp loại chất lượng đơn vị", level: "required", tab: "collective", href: "#don-vi-xep-loai", done: isDossierFinal || (meetingDone && !!proposedRating) },
     { key: "danh-hieu", label: "Đề xuất danh hiệu tập thể", level: "optional", tab: "collective", href: "#don-vi-danh-hieu", done: meetingDone && unitTitleProposed !== "NONE" },
     { key: "to-trinh", label: "Nhập số tờ trình", level: "required", tab: "proposal", href: "#don-vi-to-trinh", done: isDossierFinal || (meetingDone && !!proposalNumber.trim()) },
-    { key: "nop", label: "Ký duyệt và nộp cấp Trường", level: "required", tab: "proposal", href: "#don-vi-to-trinh", done: isDossierFinal },
+    { key: "nop", label: NO_SCHOOL ? "Ký và hoàn tất hồ sơ đơn vị" : "Ký duyệt và nộp cấp Trường", level: "required", tab: "proposal", href: "#don-vi-to-trinh", done: isDossierFinal },
   ];
   const openUnitTask = (task: DossierTask) => {
     const step = stepList.find((st) => st.id === unitTasks.find((t) => t.key === task.key)?.tab);
@@ -1322,7 +1323,7 @@ export default function UnitEvaluationProposalMasterPage() {
             <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-700">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>
-                Hạn nộp hồ sơ cấp Trường:{" "}
+                {NO_SCHOOL ? "Hạn bình xét (đợt tự kết thúc):" : "Hạn nộp hồ sơ cấp Trường:"}{" "}
                 <strong>{new Date(selectedPeriod.unitDeadline).toLocaleDateString("vi-VN")} (hết ngày)</strong>
               </span>
             </div>
@@ -1827,7 +1828,7 @@ export default function UnitEvaluationProposalMasterPage() {
                 {dossier?.leaderSignature ? (
                   <p className="flex items-center gap-1.5 text-emerald-700"><CheckCircle2 className="h-4 w-4" />Đã ký khi nộp hồ sơ.</p>
                 ) : (
-                  <p className="text-slate-600">Khi bấm <strong>Ký duyệt & nộp</strong>, chọn chữ ký trong Profile hoặc ký mới — chữ ký được chèn vào mọi mẫu của bộ hồ sơ đơn vị.</p>
+                  <p className="text-slate-600">Khi bấm <strong>{NO_SCHOOL ? "Ký & hoàn tất" : "Ký duyệt & nộp"}</strong>, chọn chữ ký trong Profile hoặc ký mới — chữ ký được chèn vào mọi mẫu của bộ hồ sơ đơn vị.</p>
                 )}
               </div>
             </CardContent>
@@ -1873,7 +1874,7 @@ export default function UnitEvaluationProposalMasterPage() {
             <div role="status" className="flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 sm:flex-row sm:items-center sm:justify-between">
               <p className="flex items-center gap-2 text-sm text-emerald-800">
                 <CheckCircle2 className="h-5 w-5 shrink-0" />
-                <span>Đã ký duyệt và nộp lên Trường{dossier?.submittedAt ? ` lúc ${new Date(dossier.submittedAt).toLocaleString("vi-VN")}` : ""}. Kết quả Hội đồng trường xét xem ở trang Tổng quan.</span>
+                <span>{NO_SCHOOL ? "Đã ký và hoàn tất hồ sơ đơn vị" : "Đã ký duyệt và nộp lên Trường"}{dossier?.submittedAt ? ` lúc ${new Date(dossier.submittedAt).toLocaleString("vi-VN")}` : ""}. {NO_SCHOOL ? "Hồ sơ cá nhân đã thành Đơn vị đã duyệt và được ghi vào Lịch sử thi đua." : "Kết quả Hội đồng trường xét xem ở trang Tổng quan."}</span>
               </p>
               <Button type="button" size="sm" variant="outline" className="shrink-0 bg-white" onClick={() => navigate("/evaluation/dashboard")}>
                 Xem Tổng quan<ArrowRight className="h-4 w-4" />
@@ -1883,7 +1884,7 @@ export default function UnitEvaluationProposalMasterPage() {
             <Card className={cn("shadow-xs", missingCount ? "border-slate-200" : "border-emerald-200 bg-emerald-50/40")}>
               <CardContent className="space-y-3 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-base font-semibold text-primary">Sẵn sàng nộp lên Trường?</h3>
+                  <h3 className="text-base font-semibold text-primary">{NO_SCHOOL ? "Sẵn sàng hoàn tất hồ sơ đơn vị?" : "Sẵn sàng nộp lên Trường?"}</h3>
                   <span className={cn("text-sm font-medium", missingCount ? "text-amber-700" : "text-emerald-700")}>
                     {missingCount ? `Còn thiếu ${missingCount} mục` : "Đủ điều kiện ký duyệt và nộp"}
                   </span>
@@ -1901,7 +1902,7 @@ export default function UnitEvaluationProposalMasterPage() {
                   ))}
                 </ul>
                 <p className="text-xs text-slate-500">
-                  {isSecretary ? <>Thư ký lưu hồ sơ; <strong>Trưởng đơn vị</strong> ký duyệt và nộp lên cấp Trường.</> : "Kiểm tra danh sách đề xuất trước khi ký duyệt và nộp lên Hội đồng Trường."}
+                  {isSecretary ? <>Thư ký lưu hồ sơ; <strong>Trưởng đơn vị</strong> {NO_SCHOOL ? "ký và hoàn tất hồ sơ." : "ký duyệt và nộp lên cấp Trường."}</> : NO_SCHOOL ? "Kiểm tra danh sách đề xuất trước khi ký và hoàn tất — hồ sơ cá nhân thành Đơn vị đã duyệt." : "Kiểm tra danh sách đề xuất trước khi ký duyệt và nộp lên Hội đồng Trường."}
                 </p>
               </CardContent>
             </Card>
@@ -2098,7 +2099,7 @@ export default function UnitEvaluationProposalMasterPage() {
           <SubmitBlock id="khoi-xem-truoc" n={4} title="Xem trước hồ sơ nộp Trường" status="info"
             statusText={isDossierFinal ? "Đã nộp" : "Hệ thống tự điền và ký khi nộp"}>
             <p className="text-xs text-slate-600">
-              Xem ngay trên trình duyệt hoặc tải về. Khi bấm <strong>Ký duyệt & nộp</strong>, hệ thống tự điền chữ ký và đính kèm các file này — không cần in, ký tay hay scan.
+              Xem ngay trên trình duyệt hoặc tải về. Khi bấm <strong>{NO_SCHOOL ? "Ký & hoàn tất" : "Ký duyệt & nộp"}</strong>, hệ thống tự điền chữ ký và đính kèm các file này — không cần in, ký tay hay scan.
             </p>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-4">
               {unitDocs.map((d) => (
@@ -2169,7 +2170,7 @@ export default function UnitEvaluationProposalMasterPage() {
               ) : (
                 <Button type="button" onClick={() => void handleSubmit()} disabled={saving || isReadOnly || missingCount > 0}
                   title={missingCount ? "Còn thiếu mục trong \"Sẵn sàng nộp\"" : undefined} className="bg-[#21409A] text-white hover:bg-[#1b347d]">
-                  <Send className="h-4 w-4" />Ký duyệt & nộp
+                  <Send className="h-4 w-4" />{NO_SCHOOL ? "Ký & hoàn tất" : "Ký duyệt & nộp"}
                 </Button>
               )}
             </div>
@@ -2179,7 +2180,7 @@ export default function UnitEvaluationProposalMasterPage() {
           )}
           <DocumentPreviewDialog doc={previewDoc} onClose={() => setPreviewDoc(null)} />
           <SignatureCaptureModal open={signing} onOpenChange={setSigning} onConfirm={(sig) => { setSigning(false); void handleSubmit(sig); }}
-            title="Ký duyệt & nộp hồ sơ" description="Chọn chữ ký trong Profile hoặc ký mới — chữ ký được chèn vào Mẫu 1, 2, 3, 4/5, 7, phần nhận xét Mẫu 01/02 và Mẫu 6." />
+            title={NO_SCHOOL ? "Ký & hoàn tất hồ sơ đơn vị" : "Ký duyệt & nộp hồ sơ"} description="Chọn chữ ký trong Profile hoặc ký mới — chữ ký được chèn vào Mẫu 1, 2, 3, 4/5, 7, phần nhận xét Mẫu 01/02 và Mẫu 6." />
         </TabsContent>
         {/* Công cụ dữ liệu thử nghiệm (thu gọn mặc định) — chỉ khi backend bật công cụ thử nghiệm */}
         {devTools && <details className="group rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-xs shadow-2xs">
