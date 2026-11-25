@@ -323,11 +323,35 @@ export default function EvaluationPeriodsPage() {
     const gaps = await evaluationApi.getPeriodReadiness().catch(() => [] as string[]);
     const ok = await confirm({
       title: "Phát hành đợt đánh giá?",
-      description: `Hạn nạp điểm tháng: ${fmtDateTime(period.ratingDeadline)} · Bắt đầu: ${new Date(period.startDate).toLocaleDateString("vi-VN")} · `
-        + `Hạn nộp cá nhân: ${fmtDateTime(period.personalDeadline)} · Hạn duyệt hồ sơ: ${fmtDateTime(period.reviewDeadline)} · `
-        + `Hạn nộp đơn vị: ${fmtDateTime(period.unitDeadline)}. Thư ký các đơn vị được báo nạp điểm tháng ngay. `
-        + `SAU KHI PHÁT HÀNH KHÔNG SỬA ĐƯỢC năm học, tên, công văn và lịch của đợt.`
-        + (gaps.length ? ` ⚠ CẦN XỬ LÝ TRƯỚC HẠN DUYỆT (nếu không hồ sơ sẽ bị treo): ${gaps.join(" • ")}` : ""),
+      description: (
+        <div className="space-y-3">
+          <p className="font-medium text-slate-900">{period.name} <span className="font-normal text-slate-500">· {period.academicYear}</span></p>
+          <dl className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+            {([
+              ["Hạn nạp điểm tháng", fmtDateTime(period.ratingDeadline)],
+              ["Bắt đầu", fmtDateTime(period.startDate)],
+              ["Hạn nộp cá nhân", fmtDateTime(period.personalDeadline)],
+              ["Hạn duyệt hồ sơ", fmtDateTime(period.reviewDeadline)],
+              ["Hạn nộp hồ sơ đơn vị", fmtDateTime(period.unitDeadline)],
+            ] as const).map(([label, value]) => (
+              <div key={label} className="flex items-center justify-between gap-3 px-3 py-1.5">
+                <dt className="text-slate-600">{label}</dt>
+                <dd className="font-medium tabular-nums text-slate-900">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p>Thư ký các đơn vị được báo nạp điểm tháng ngay sau khi phát hành.</p>
+          <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-amber-800">
+            Sau khi phát hành <strong>không sửa được</strong> năm học, tên, công văn, lịch và biểu mẫu của đợt.
+          </p>
+          {gaps.length > 0 && (
+            <div role="alert" className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-rose-800">
+              <p className="font-semibold">Cần xử lý trước hạn duyệt hồ sơ (nếu không hồ sơ sẽ bị treo):</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5">{gaps.map((g) => <li key={g}>{g}</li>)}</ul>
+            </div>
+          )}
+        </div>
+      ),
       confirmText: "Phát hành",
       destructive: false,
     });
