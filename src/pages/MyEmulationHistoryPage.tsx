@@ -28,7 +28,7 @@ function StatusBadge({ row }: { row: HistoryItem }) {
   return (
     <span title={status === "REJECTED" && row.reviewNote ? `Lý do: ${row.reviewNote}` : undefined}
       className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${STATUS_STYLE[status]}`}>
-      {row.source === "SYSTEM" ? "Hệ thống ghi nhận" : HISTORY_STATUS_LABEL[status]}
+      {row.source === "SYSTEM" ? "Khoa đã ghi nhận" : HISTORY_STATUS_LABEL[status]}
     </span>
   );
 }
