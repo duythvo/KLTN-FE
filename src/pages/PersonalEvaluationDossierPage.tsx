@@ -1206,6 +1206,8 @@ export default function PersonalEvaluationDossierPage() {
             </CardContent>
           </Card>
 
+          {/* Chưa chọn mẫu → không hiện form nào (tránh form cũ gán cứng) */}
+          {formType && (<>
           {dynamicDeclaration && (
             <Card id="muc-1" className="scroll-mt-24 border border-slate-200 shadow-xs">
               <CardHeader className="border-b border-slate-200 pb-3">
@@ -2036,6 +2038,7 @@ export default function PersonalEvaluationDossierPage() {
               </Button>
             </div>
           )}
+          </>)}
           </div>
           </div>
 

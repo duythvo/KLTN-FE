@@ -678,7 +678,7 @@ function PersonalView({ period }: { period: PeriodResponseDto }) {
 
         <div className={`grid gap-4 ${SIMPLE_SCHOOL ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
           {[
-            { label: "Tự xếp loại", value: rating(ev.selfRating) },
+            { label: "Tự xếp loại", value: ev.status === "DRAFT" ? "—" : rating(ev.selfRating) }, // nháp: BE gán sẵn HTT mặc định, chưa phải mức tự xếp loại đã nộp
             { label: "Đơn vị xếp loại", value: rating(ev.unitRating) },
             ...(SIMPLE_SCHOOL ? [] : [{ label: "Trường xếp loại", value: rating(ev.schoolRating) }]),
           ].map((x) => (

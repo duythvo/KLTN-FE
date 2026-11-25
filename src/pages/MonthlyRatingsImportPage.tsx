@@ -318,15 +318,19 @@ export default function MonthlyRatingsImportPage() {
           title: "Có viên chức đang thiếu điểm",
           description: (
             <div className="space-y-2">
-              <p>Các viên chức sau có ô xếp loại để trống trong file:</p>
+              <p>{names.length} viên chức có ô xếp loại để trống trong file:</p>
               <ul className="max-h-48 list-disc space-y-0.5 overflow-y-auto pl-5 font-medium text-slate-900">
                 {names.map((n) => <li key={n}>{n}</li>)}
               </ul>
-              <p>Tháng để trống sẽ ghi "Không xếp loại". Bạn có chắc muốn nạp file không?</p>
+              <p><strong>Sửa file:</strong> bổ sung điểm còn thiếu rồi chọn lại file để nạp.</p>
+              <p><strong>Vẫn nạp:</strong> các tháng để trống được ghi là "Không xếp loại".</p>
             </div>
           ),
+          cancelText: "Sửa file",
           confirmText: "Vẫn nạp",
+          destructive: false,
         })) await handleImport(allowAfterFreeze, true);
+        else toast.info("Bổ sung điểm còn thiếu trong file rồi chọn lại file để nạp.");
         return;
       }
       setImportResult(result);
