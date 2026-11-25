@@ -291,7 +291,7 @@ export default function MonthlyRatingsImportPage() {
     }
   };
 
-  const handleImport = async (allowAfterFreeze = false) => {
+  const handleImport = async (allowAfterFreeze = false, allowBlank = false) => {
     if (!file) {
       toast.error(MSG.ratingFileRequired);
       return;
@@ -301,7 +301,7 @@ export default function MonthlyRatingsImportPage() {
       return;
     }
 
-    if (isSchool && !allowAfterFreeze && !(await confirm({
+    if (isSchool && !allowAfterFreeze && !allowBlank && !(await confirm({
       title: "Nạp và ban hành ngay?",
       description: "Điểm do Phòng TC-HC nạp có hiệu lực ngay (không qua bước duyệt) và cán bộ sẽ nhận thông báo.",
       confirmText: "Nạp và ban hành",
@@ -309,7 +309,26 @@ export default function MonthlyRatingsImportPage() {
 
     setUploading(true);
     try {
-      const result = await evaluationApi.importMonthlyRatings(file, selectedPeriodId, allowAfterFreeze);
+      const result = await evaluationApi.importMonthlyRatings(file, selectedPeriodId, allowAfterFreeze, allowBlank);
+      // ô xếp loại để trống: hỏi trước, đồng ý thì nạp lại cùng tệp
+      if (result.needsBlankConfirm) {
+        setUploading(false);
+        const names = result.blankStaff ?? [];
+        if (await confirm({
+          title: "Có viên chức đang thiếu điểm",
+          description: (
+            <div className="space-y-2">
+              <p>Các viên chức sau có ô xếp loại để trống trong file:</p>
+              <ul className="max-h-48 list-disc space-y-0.5 overflow-y-auto pl-5 font-medium text-slate-900">
+                {names.map((n) => <li key={n}>{n}</li>)}
+              </ul>
+              <p>Tháng để trống sẽ ghi "Không xếp loại". Bạn có chắc muốn nạp file không?</p>
+            </div>
+          ),
+          confirmText: "Vẫn nạp",
+        })) await handleImport(allowAfterFreeze, true);
+        return;
+      }
       setImportResult(result);
       if (!result.batchId) {
         toast.error(result.message || MSG.importRatingsFailed);
@@ -326,7 +345,7 @@ export default function MonthlyRatingsImportPage() {
     } catch (err: unknown) {
       if (!allowAfterFreeze && isAfterFreezeConflict(err)) {
         setUploading(false);
-        if (await confirmAfterFreeze(err)) await handleImport(true);
+        if (await confirmAfterFreeze(err)) await handleImport(true, allowBlank);
         return;
       }
       toast.error(getErrorMessage(err, MSG.importRatingsFailed));
@@ -517,7 +536,7 @@ export default function MonthlyRatingsImportPage() {
                       <TableHeader>
                         <TableRow>
                           <TableHead>Dòng</TableHead>
-                          <TableHead>Mã cán bộ</TableHead>
+                          <TableHead>Viên chức</TableHead>
                           <TableHead>Lý do</TableHead>
                         </TableRow>
                       </TableHeader>
@@ -525,7 +544,7 @@ export default function MonthlyRatingsImportPage() {
                         {importResult.errors.map((err, idx) => (
                           <TableRow key={idx}>
                             <TableCell className="text-xs font-semibold text-slate-700">{err.rowNumber}</TableCell>
-                            <TableCell className="text-xs font-mono text-red-600">{err.personalId}</TableCell>
+                            <TableCell className="text-xs font-medium text-red-600">{err.fullName || err.personalId}</TableCell>
                             <TableCell className="text-xs text-slate-600">{err.reason}</TableCell>
                           </TableRow>
                         ))}

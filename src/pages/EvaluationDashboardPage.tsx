@@ -733,7 +733,7 @@ function PersonalView({ period }: { period: PeriodResponseDto }) {
 function StageStrip({ period }: { period: PeriodResponseDto }) {
   const items = evaluationStageItems(period);
   return (
-    <ol aria-label="Các giai đoạn của đợt" className="mb-5 grid gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4 md:grid-cols-5 md:gap-0">
+    <ol aria-label="Các giai đoạn của đợt" className={`mb-5 grid gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4 md:gap-0 ${items.length === 3 ? "md:grid-cols-3" : "md:grid-cols-5"}`}>
       {items.map((s, i) => {
         const done = s.status === "COMPLETED", active = s.status === "ACTIVE";
         return (

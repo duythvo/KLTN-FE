@@ -124,11 +124,12 @@ export const evaluationApi = {
 
   // Monthly Ratings
   /** allowAfterFreeze: TC-HC xác nhận vẫn nạp sau khi danh sách bình xét đã chốt (backend trả mã 3018 nếu chưa xác nhận). */
-  importMonthlyRatings: async (file: File, periodId: string, allowAfterFreeze = false): Promise<MonthlyRatingImportResultDto> => {
+  importMonthlyRatings: async (file: File, periodId: string, allowAfterFreeze = false, allowBlank = false): Promise<MonthlyRatingImportResultDto> => {
     const formData = new FormData();
     formData.append("file", file);
     formData.append("periodId", periodId);
     if (allowAfterFreeze) formData.append("allowAfterFreeze", "true");
+    if (allowBlank) formData.append("allowBlank", "true");
 
     const res = await apiClient.post<ApiResponse<MonthlyRatingImportResultDto>>(
       "/api/ees/v1/monthly-ratings/import",

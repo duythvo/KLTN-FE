@@ -99,6 +99,8 @@ export interface CreatePeriodRequest {
 export interface RowErrorDto {
   rowNumber: number;
   personalId: string;
+  /** Họ tên trong hệ thống (rỗng nếu mã không tồn tại). */
+  fullName?: string | null;
   reason: string;
 }
 
@@ -124,6 +126,10 @@ export interface MonthlyRatingImportResultDto {
   /** SUBMITTED: Thư ký nạp, chờ TC-HC duyệt · PUBLISHED: TC-HC nạp, có hiệu lực ngay. */
   batchStatus?: MonthlyRatingBatchStatus | null;
   message?: string | null;
+  /** Họ tên người có ô xếp loại để trống. */
+  blankStaff?: string[];
+  /** true: tệp có ô trống, chưa nạp — xác nhận rồi gửi lại với allowBlank. */
+  needsBlankConfirm?: boolean;
 }
 
 /** Một lô điểm tháng (Thư ký Khoa nạp → TC-HC ban hành / trả lại). */
