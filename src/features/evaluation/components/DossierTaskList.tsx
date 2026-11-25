@@ -25,7 +25,8 @@ export function DossierTaskList({ tasks, onSelect }: {
   /** Thay cho nhảy neo mặc định, ví dụ khi phải mở đúng tab trước. */
   onSelect?: (task: DossierTask) => void;
 }) {
-  const counted = tasks.filter((t) => t.level !== "optional");
+  // việc tùy chọn chỉ tính khi đã làm: mỗi dấu tích đều được đếm, không làm thì không kéo tiến độ xuống
+  const counted = tasks.filter((t) => t.level !== "optional" || t.done);
   const doneCount = counted.filter((t) => t.done).length;
   const nextKey = tasks.find((t) => !t.done && t.level !== "optional")?.key;
 

@@ -94,6 +94,8 @@ export interface CstdcsReportState {
   ratingsHistory: HistoryRecord[];
   titlesHistory: HistoryRecord[];
   awardsHistory: HistoryRecord[];
+  /** Biến mới của mẫu Mẫu 6 của đợt (ngoài các ô lý lịch / thành tích cố định). */
+  extraValues?: Record<string, unknown>;
 }
 
 const initialCstdcsReport: CstdcsReportState = {
@@ -377,6 +379,30 @@ export default function PersonalEvaluationDossierPage() {
     enabled: !!formType && !!selectedPeriodId,
     staleTime: 5 * 60_000,
   });
+  // Mẫu 6 cũng sinh theo mẫu của đợt: ô lý lịch / thành tích (bind) hiện khi có trong mẫu, biến mới → extraValues của báo cáo
+  const m6FieldsQuery = useQuery({
+    queryKey: ["ees-form-fields", "MAU_06_CSTDCS", selectedPeriodId],
+    queryFn: () => formTemplateApi.formFields("MAU_06_CSTDCS", selectedPeriodId || undefined),
+    enabled: !!formType && !!selectedPeriodId,
+    staleTime: 5 * 60_000,
+  });
+  const m6Fields = m6FieldsQuery.data ?? [];
+  const m6Dynamic = m6Fields.some((x) => x.bind);
+  /** Ô cố định của Mẫu 6 có trong mẫu của đợt không (Tôn giáo đi cùng ô "Dân tộc, tôn giáo"). */
+  const m6Asks = (key: string) => !m6Dynamic || m6Fields.some((x) => x.bind === (key === "religion" ? "ethnicity" : key));
+  const m6Extra = m6Fields.filter((x) => !x.bind).map((x) => x.field);
+  // nhãn nguồn form: theo mẫu đợt đã ghim (tên + phiên bản) / mẫu gắn chung / form cố định
+  const pinsQuery = useQuery({
+    queryKey: ["ees-period-templates", selectedPeriodId],
+    queryFn: () => formTemplateApi.periodTemplates(selectedPeriodId),
+    enabled: !!formType && !!selectedPeriodId,
+    staleTime: 5 * 60_000,
+  });
+  const formSource = (code: string, dynamic: boolean) => {
+    if (!dynamic) return "Form cố định (mẫu của đợt chưa có ô nhập)";
+    const pin = (pinsQuery.data ?? []).find((p) => p.code === code);
+    return pin ? `Theo mẫu của đợt: ${pin.templateName}${pin.versionNumber ? ` (v${pin.versionNumber})` : ""}` : "Theo mẫu đang dùng chung";
+  };
   const managerForm = !!dossier?.isManager && formType === "MAU_01_VIEN_CHUC";
   const MANAGER_BINDS = ["unitOperationResult", "leadershipCapacity", "solidarityCapacity"];
   const dynFields = (formType ? formFieldsQuery.data ?? [] : []).filter((x) => !(x.bind && MANAGER_BINDS.includes(x.bind) && !managerForm));
@@ -526,6 +552,12 @@ export default function PersonalEvaluationDossierPage() {
     setExtraValues(extras);
   };
   const dynCheck = markerFormSchema(dynFields.map((x) => x.field)).safeParse(dynValues);
+  // việc mục I / mục II xét riêng: lỗi của ô ưu/khuyết điểm, khắc phục thuộc mục II, còn lại thuộc mục I
+  const MUC2_BINDS = ["strengths", "weaknesses", "remedies"];
+  const muc2Names = new Set(dynFields.filter((x) => x.bind && MUC2_BINDS.includes(x.bind)).map((x) => x.field.name));
+  const dynIssues = dynCheck.success ? [] : dynCheck.error.issues;
+  const dynMuc1Ok = !dynIssues.some((i) => !muc2Names.has(String(i.path[0])));
+  const dynMuc2Ok = !dynIssues.some((i) => muc2Names.has(String(i.path[0])));
   const declarationMissing = () => {
     if (dynamicDeclaration) return [...(formType ? [] : ["Biểu mẫu (Mẫu 01 / Mẫu 02)"]), ...(dynCheck.success ? [] : dynCheck.error.issues.map((i) => i.message))];
     const fields: [string, string][] = [
@@ -538,22 +570,26 @@ export default function PersonalEvaluationDossierPage() {
     ];
     return [...(formType ? [] : ["Biểu mẫu (Mẫu 01 / Mẫu 02)"]), ...fields.filter(([v]) => !v.trim()).map(([, label]) => label)];
   };
-  const mau06Missing = () => ([
-    [cstdcsReport.birthDate, "Ngày sinh"], [cstdcsReport.gender, "Giới tính"], [cstdcsReport.ethnicity, "Dân tộc"],
-    [cstdcsReport.religion, "Tôn giáo"], [cstdcsReport.homeTown, "Quê quán"], [cstdcsReport.residence, "Nơi thường trú"],
-    [cstdcsReport.position, "Chức vụ (Đảng, chính quyền, đoàn thể)"], [cstdcsReport.duties, "Quyền hạn, nhiệm vụ được giao"],
-    [cstdcsReport.results, "Thành tích đã đạt được của cá nhân"],
-  ] as [string | undefined, string][]).filter(([v]) => !v?.trim()).map(([, label]) => label);
+  const m6ExtraCheck = markerFormSchema(m6Extra).safeParse(cstdcsReport.extraValues ?? {});
+  const mau06Missing = () => [
+    ...([
+      ["birthDate", "Ngày sinh"], ["gender", "Giới tính"], ["ethnicity", "Dân tộc"], ["religion", "Tôn giáo"], ["homeTown", "Quê quán"],
+      ["residence", "Nơi thường trú"], ["position", "Chức vụ (Đảng, chính quyền, đoàn thể)"], ["duties", "Quyền hạn, nhiệm vụ được giao"],
+      ["results", "Thành tích đã đạt được của cá nhân"],
+    ] as [keyof CstdcsReportState, string][]).filter(([k]) => m6Asks(k) && !String(cstdcsReport[k] ?? "").trim()).map(([, label]) => label),
+    ...(m6ExtraCheck.success ? [] : m6ExtraCheck.error.issues.map((i) => i.message)),
+  ];
+  const m6Left = mau06Missing().length;
   const dossierTasks: DossierTask[] = [
     {
       key: "muc-1", label: "Điền kết quả tự đánh giá (mục I)", level: "required", href: "#muc-1",
-      done: dynamicDeclaration ? dynCheck.success : filled(politicalIdeology, ethicsLifestyle, workStyle, disciplineSense, taskPerformance, serviceAttitude)
+      done: dynamicDeclaration ? dynMuc1Ok : filled(politicalIdeology, ethicsLifestyle, workStyle, disciplineSense, taskPerformance, serviceAttitude)
         && (!dossier?.isManager || formType === "MAU_02_NGUOI_LAO_DONG" || filled(unitOperationResult, leadershipCapacity, solidarityCapacity)),
     },
-    { key: "muc-2", label: "Viết ưu điểm, khuyết điểm, hướng khắc phục và chọn mức tự xếp loại", level: "required", href: "#muc-2", done: dynamicDeclaration ? dynCheck.success : filled(strengths, weaknesses, remedies) },
+    { key: "muc-2", label: "Viết ưu điểm, khuyết điểm, hướng khắc phục và chọn mức tự xếp loại", level: "required", href: "#muc-2", done: dynamicDeclaration ? dynMuc2Ok : filled(strengths, weaknesses, remedies) },
     { key: "danh-hieu", label: "Chọn danh hiệu muốn đăng ký", level: "optional", href: "#danh-hieu", done: selectedTitleOption !== "NONE" },
     ...(selectedTitleOption === "TITLE_CSTDCS"
-      ? [{ key: "mau-06", label: "Điền báo cáo thành tích (Mẫu 06)", level: "required" as const, href: "#mau-06", done: mau06Missing().length === 0 }]
+      ? [{ key: "mau-06", label: `Điền báo cáo thành tích (Mẫu 06)${m6Left ? ` — còn ${m6Left} ô` : ""}`, level: "required" as const, href: "#mau-06", done: m6Left === 0 }]
       : []),
     { key: "ky", label: "Ký xác nhận", level: "required", href: "#ky-nop", done: !!signatureUrl },
     { key: "nop", label: "Nộp hồ sơ", level: "required", href: "#nop", done: !!dossier && dossier.status !== "DRAFT" && dossier.status !== "RETURNED" },
@@ -1212,7 +1248,7 @@ export default function PersonalEvaluationDossierPage() {
             <Card id="muc-1" className="scroll-mt-24 border border-slate-200 shadow-xs">
               <CardHeader className="border-b border-slate-200 pb-3">
                 <CardTitle className="text-base font-semibold">I. Nội dung tự đánh giá</CardTitle>
-                <p className="text-sm text-slate-500">Theo biểu mẫu {extraCode === "MAU_02" ? "Mẫu 02" : "Mẫu 01"} của đợt; mục có dấu * bắt buộc khi nộp.</p>
+                <p className="text-sm text-slate-500">{formSource(extraCode, true)} · mục có dấu * bắt buộc khi nộp.</p>
               </CardHeader>
               <CardContent className="pt-4">
                 <MarkerTemplateForm key={`dyn-${extraCode}-${dossier?.id ?? ""}-${dynFields.map((x) => x.field.name).join(",")}`}
@@ -1229,6 +1265,7 @@ export default function PersonalEvaluationDossierPage() {
               <CardTitle className="text-base font-semibold">
                 I. Kết quả tự đánh giá
               </CardTitle>
+              <p className="text-sm text-slate-500">{formSource(extraCode, false)}</p>
             </CardHeader>
             <CardContent className="space-y-4 pt-4">
               <div>
@@ -1682,6 +1719,7 @@ export default function PersonalEvaluationDossierPage() {
                         <div className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-3 sm:flex-row sm:items-center">
                           <div className="text-sm font-semibold text-primary">
                             Báo cáo thành tích CSTĐCS (Mẫu 06)
+                            <span className="mt-0.5 block text-xs font-normal text-slate-500">{formSource("MAU_06_CSTDCS", m6Dynamic || m6Extra.length > 0)}</span>
                           </div>
                           <Button
                             type="button"
@@ -1701,7 +1739,7 @@ export default function PersonalEvaluationDossierPage() {
                             I. Sơ lược lý lịch
                           </div>
                           <div className="grid grid-cols-2 items-end gap-3 text-sm md:grid-cols-4">
-                            <div>
+                            <div className={m6Asks("birthDate") ? undefined : "hidden"}>
                               <Label htmlFor="m6-birth" className="text-sm font-medium text-slate-600">Ngày sinh <span className="text-red-600">*</span></Label>
                               <Input
                                 id="m6-birth"
@@ -1713,7 +1751,7 @@ export default function PersonalEvaluationDossierPage() {
                                 className="mt-1 h-9 bg-white text-sm"
                               />
                             </div>
-                            <div>
+                            <div className={m6Asks("gender") ? undefined : "hidden"}>
                               <Label className="text-sm font-medium text-slate-600">Giới tính <span className="text-red-600">*</span></Label>
                               <Select value={cstdcsReport.gender || ""} disabled={isReadOnly}
                                 onValueChange={(v) => setCstdcsReport({ ...cstdcsReport, gender: v })}>
@@ -1724,7 +1762,7 @@ export default function PersonalEvaluationDossierPage() {
                                 </SelectContent>
                               </Select>
                             </div>
-                            <div>
+                            <div className={m6Asks("ethnicity") ? undefined : "hidden"}>
                               <Label className="text-sm font-medium text-slate-600">Dân tộc <span className="text-red-600">*</span></Label>
                               <Select value={cstdcsReport.ethnicity || ""} disabled={isReadOnly}
                                 onValueChange={(v) => setCstdcsReport({ ...cstdcsReport, ethnicity: v })}>
@@ -1735,7 +1773,7 @@ export default function PersonalEvaluationDossierPage() {
                                 </SelectContent>
                               </Select>
                             </div>
-                            <div>
+                            <div className={m6Asks("religion") ? undefined : "hidden"}>
                               <Label htmlFor="m6-religion" className="text-sm font-medium text-slate-600">Tôn giáo <span className="text-red-600">*</span></Label>
                               <Input
                                 id="m6-religion"
@@ -1746,7 +1784,7 @@ export default function PersonalEvaluationDossierPage() {
                                 className="mt-1 h-9 bg-white text-sm"
                               />
                             </div>
-                            <div>
+                            <div className={m6Asks("position") ? undefined : "hidden"}>
                               <Label className="text-sm font-medium text-slate-600">Chức vụ (Đảng, chính quyền, đoàn thể) <span className="text-red-600">*</span></Label>
                               <Input
                                 value={cstdcsReport.position || ""}
@@ -1756,7 +1794,7 @@ export default function PersonalEvaluationDossierPage() {
                                 className="mt-1 h-9 bg-white text-sm"
                               />
                             </div>
-                            <div>
+                            <div className={m6Asks("homeTown") ? undefined : "hidden"}>
                               <Label className="text-sm font-medium text-slate-600">Quê quán (tỉnh / thành) <span className="text-red-600">*</span></Label>
                               {provinces.isError ? (
                                 <Input
@@ -1782,7 +1820,7 @@ export default function PersonalEvaluationDossierPage() {
                                 />
                               )}
                             </div>
-                            <div>
+                            <div className={m6Asks("residence") ? undefined : "hidden"}>
                               <Label className="text-sm font-medium text-slate-600">Nơi thường trú <span className="text-red-600">*</span></Label>
                               <Input
                                 value={cstdcsReport.residence || ""}
@@ -1792,7 +1830,7 @@ export default function PersonalEvaluationDossierPage() {
                                 className="mt-1 h-9 bg-white text-sm"
                               />
                             </div>
-                            <div>
+                            <div className={m6Asks("educationLevel") ? undefined : "hidden"}>
                               <Label className="text-sm font-medium text-slate-600">Trình độ lý luận chính trị, chuyên môn, nghiệp vụ (nếu có)</Label>
                               <Input
                                 value={cstdcsReport.educationLevel || ""}
@@ -1802,7 +1840,7 @@ export default function PersonalEvaluationDossierPage() {
                                 className="mt-1 h-9 bg-white text-sm"
                               />
                             </div>
-                            <div>
+                            <div className={m6Asks("degree") ? undefined : "hidden"}>
                               <Label className="text-sm font-medium text-slate-600">Học hàm, học vị, danh hiệu, giải thưởng (nếu có)</Label>
                               <Input
                                 value={cstdcsReport.degree || ""}
@@ -1816,7 +1854,7 @@ export default function PersonalEvaluationDossierPage() {
                         </div>
 
                         {/* I. Quyền hạn, nhiệm vụ được giao */}
-                        <div className="space-y-1">
+                        <div className={cn("space-y-1", !m6Asks("duties") && "hidden")}>
                           <Label className="text-sm font-semibold text-slate-900">
                             II.1. Quyền hạn, nhiệm vụ được giao hoặc đảm nhận <span className="text-red-600">*</span>
                           </Label>
@@ -1831,7 +1869,7 @@ export default function PersonalEvaluationDossierPage() {
                         </div>
 
                         {/* II. Kết quả đạt được */}
-                        <div className="space-y-1">
+                        <div className={cn("space-y-1", !m6Asks("results") && "hidden")}>
                           <Label className="text-sm font-semibold text-slate-900">
                             II.2. Thành tích đã đạt được của cá nhân trong năm học <span className="text-red-600">*</span>
                           </Label>
@@ -1849,6 +1887,16 @@ export default function PersonalEvaluationDossierPage() {
                             className="bg-white text-sm"
                           />
                         </div>
+
+                        {m6Extra.length > 0 && (
+                          <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3.5">
+                            <div className="text-sm font-semibold text-slate-900">Thông tin bổ sung theo mẫu Mẫu 06</div>
+                            <MarkerTemplateForm key={`m6-${dossier?.id ?? ""}-${m6Extra.map((f) => f.name).join(",")}`} fields={m6Extra}
+                              initialValues={(cstdcsReport.extraValues ?? {}) as never} readOnly={isReadOnly}
+                              onChange={(v) => setCstdcsReport((prev) => ({ ...prev, extraValues: v as Record<string, unknown> }))}
+                              onSubmit={async () => { toast.success("Thông tin bổ sung Mẫu 06 hợp lệ."); }} submitLabel="Kiểm tra thông tin bổ sung" />
+                          </div>
+                        )}
 
                         {/* II.2 (tiếp): Sáng kiến — chỉ in vào Mẫu 6 khi có */}
                         <div className="space-y-3 border-t border-slate-200 pt-3">

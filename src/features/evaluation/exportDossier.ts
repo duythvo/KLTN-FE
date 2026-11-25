@@ -142,6 +142,7 @@ export function mau0102Values(d: DossierForExport) {
 type Initiative = { name?: string; year?: string; coauthor?: boolean; summary?: string; scope?: string; decision?: string };
 type Mau06Json = Record<string, string> & {
   initiatives?: Initiative[]; ratingsHistory?: HistoryRow[]; titlesHistory?: HistoryRow[]; awardsHistory?: HistoryRow[];
+  extraValues?: Record<string, unknown>;
 };
 
 /** Dòng trống của mẫu gốc (II.3) khi chưa có quyết định đã xác thực — để ghi tay, không phải dữ liệu. */
@@ -162,6 +163,7 @@ export function buildMau06Data(d: DossierForExport) {
   const start = Number((d.academicYear ?? "").slice(0, 4));
   const prev = r.ratingsHistory?.[0];
   return {
+    ...(r.extraValues ?? {}), // biến mới của mẫu Mẫu 6 (form sinh theo mẫu)
     fullName: d.fullName || "",
     departmentName: d.departmentName || "",
     position: r.position || "",
