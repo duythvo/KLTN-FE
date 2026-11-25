@@ -141,7 +141,7 @@ export default function EvaluationPeriodsPage() {
     }
     if (p.status === "DRAFT" || p.status === "PREPARING") {
       return {
-        label: p.status === "DRAFT" ? "Chưa phát hành" : "GĐ 0: Nạp điểm tháng",
+        label: p.status === "DRAFT" ? "Chưa phát hành" : NO_SCHOOL ? "Chờ ngày bắt đầu" : "GĐ 0: Nạp điểm tháng",
         step: 0,
         badgeClass: "bg-amber-50 text-amber-700 border-amber-200",
         indicatorClass: "bg-amber-400",
@@ -328,7 +328,8 @@ export default function EvaluationPeriodsPage() {
           <p className="font-medium text-slate-900">{period.name} <span className="font-normal text-slate-500">· {period.academicYear}</span></p>
           <dl className="divide-y divide-slate-100 rounded-lg border border-slate-200">
             {([
-              ["Hạn nạp điểm tháng", fmtDateTime(period.ratingDeadline)],
+              // NO_SCHOOL: nạp điểm tháng không còn là giai đoạn — hạn nạp điểm do backend tự đặt, không hiển thị
+              ...(NO_SCHOOL ? [] : [["Hạn nạp điểm tháng", fmtDateTime(period.ratingDeadline)]] as const),
               ["Bắt đầu", fmtDateTime(period.startDate)],
               ["Hạn nộp cá nhân", fmtDateTime(period.personalDeadline)],
               ["Hạn duyệt hồ sơ", fmtDateTime(period.reviewDeadline)],
@@ -340,7 +341,7 @@ export default function EvaluationPeriodsPage() {
               </div>
             ))}
           </dl>
-          <p>Thư ký các đơn vị được báo nạp điểm tháng ngay sau khi phát hành.</p>
+          <p>{NO_SCHOOL ? "Đợt tự mở cho viên chức kê khai vào ngày bắt đầu." : "Thư ký các đơn vị được báo nạp điểm tháng ngay sau khi phát hành."}</p>
           <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-amber-800">
             Sau khi phát hành <strong>không sửa được</strong> năm học, tên, công văn, lịch và biểu mẫu của đợt.
           </p>
@@ -358,7 +359,7 @@ export default function EvaluationPeriodsPage() {
     if (!ok) return;
     try {
       await evaluationApi.updatePeriodStatus(period.id, "PREPARING");
-      toast.success("Đã phát hành — đang chờ các đơn vị nạp điểm tháng.");
+      toast.success(NO_SCHOOL ? "Đã phát hành — đợt tự mở vào ngày bắt đầu." : "Đã phát hành — đang chờ các đơn vị nạp điểm tháng.");
       await loadPeriods();
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, MSG.updatePeriodStatusFailed));
@@ -377,7 +378,7 @@ export default function EvaluationPeriodsPage() {
     ) },
     { header: "Trạng thái", cell: p => (
       <Badge variant={p.status === "OPEN" ? "success" : p.status === "DRAFT" ? "secondary" : "outline"} className={cn("whitespace-nowrap text-xs", p.status === "PREPARING" && "border-amber-200 bg-amber-50 text-amber-700")}>
-        {p.status === "OPEN" ? "Đang mở" : p.status === "DRAFT" ? "Bản nháp" : p.status === "PREPARING" ? "Chuẩn bị (nạp điểm)" : "Đã kết thúc"}
+        {p.status === "OPEN" ? "Đang mở" : p.status === "DRAFT" ? "Bản nháp" : p.status === "PREPARING" ? (NO_SCHOOL ? "Chờ mở" : "Chuẩn bị (nạp điểm)") : "Đã kết thúc"}
       </Badge>
     ) },
     { header: "Giai đoạn", cell: p => { const info = getStageInfo(p); return <Badge variant="outline" className={cn("whitespace-nowrap text-xs", info.badgeClass)}>{info.label}</Badge>; } },
