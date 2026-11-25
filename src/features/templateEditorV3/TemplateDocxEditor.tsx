@@ -884,7 +884,7 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
   };
 
   /** Signature/image frame where the text variable `atId` is painted; the text variables `removeIds` are deleted. */
-  const pictureAtVariable = async (atId: string, removeIds: string[], key: string, type: "signature" | "image") => {
+  const pictureAtVariable = async (atId: string, removeIds: string[], key: string, type: "signature" | "image", floating = true) => {
     const box = await paintedBox(atId);
     const point = box ? textPointAt(box.left + 1, box.top + box.height / 2) : null;
     if (!point) throw new Error("Không xác định được vị trí của biến trên trang.");
@@ -892,7 +892,7 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
     await adapter.current!.setCaret(point);
     const widthPt = type === "signature" ? 150 : 120, heightPt = type === "signature" ? 60 : 120;
     const label = type === "signature" ? "Chữ ký" : "Hình ảnh";
-    await adapter.current!.insertPictureVariable({ key, label: `${label} [${key}]`, widthPt, heightPt, floating: true, wrap: "Square" });
+    await adapter.current!.insertPictureVariable({ key, label: `${label} [${key}]`, widthPt, heightPt, floating, wrap: floating ? "Square" : "Inline" });
     return widthPt;
   };
 
@@ -905,6 +905,23 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
     updateField(f.name, { type, smartType: undefined, userFieldKey: undefined, pattern: undefined, format: undefined, signature: { widthPt } });
     setSelected(f.name);
   }, `Đã đổi thành khung ${type === "signature" ? "chữ ký" : "ảnh"}: kéo khung trên trang để đặt vị trí`);
+
+  // Mẫu dựng tự động (biểu mẫu đánh giá) để ô chữ ký là biến chữ: mở mẫu thì đổi thành khung chữ ký CÙNG DÒNG tại chỗ
+  // (giữ căn giữa / đối xứng dưới chức danh), để kiểm tra "Ô ảnh không còn khung ảnh" không chặn lưu.
+  const picturesRepaired = useRef(false);
+  useEffect(() => {
+    if (picturesRepaired.current || !adapter.current || !placed.length) return;
+    const broken = fieldEntries(fields).map((e) => e.field).filter((f) => isPictureType(f.type) && !imageOf(f.name)
+      && placed.some((p) => placedPath(p) === f.name && p.kind === "scalar" && !p.floating));
+    picturesRepaired.current = true;
+    if (!broken.length) return;
+    void run("Đang đổi ô chữ ký thành khung ảnh…", async () => {
+      for (const f of broken) {
+        const mine = placed.filter((p) => placedPath(p) === f.name && p.kind === "scalar");
+        await pictureAtVariable(mine[0].id, mine.map((p) => p.id), f.name, f.type as "signature" | "image", false);
+      }
+    }, `Đã đổi ${broken.length} ô chữ ký thành khung ảnh tại chỗ — kiểm tra rồi Lưu.`);
+  }, [placed, fields, images]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const changeField = (name: string, patch: Partial<FieldSchema>) => {
     const f = fieldAt(fields, name);
