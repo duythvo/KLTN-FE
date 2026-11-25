@@ -91,6 +91,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { toast } from "sonner";
+import { highestTitles } from "@/features/evaluation/titles";
 import SignatureCaptureModal from "@/components/common/SignatureCaptureModal";
 
 // Ô tải bản scan có chữ ký: file được tải lên server, giá trị lưu là key do server cấp (PHASE-10 WP3)
@@ -544,7 +545,8 @@ export default function UnitEvaluationProposalMasterPage() {
       if (!entry.titles.some((t) => (t.awardTitle || "").toUpperCase().replace("Đ", "D") === title)) entry.titles.push(n);
       byPerson.set(key, entry);
     });
-    return [...byPerson.values()];
+    // người được đề nghị CSTĐCS chỉ hiện CSTĐCS (đề nghị LĐTT đi kèm vẫn giữ để tính trần / tỷ lệ)
+    return [...byPerson.values()].map((p) => ({ ...p, titles: highestTitles(p.titles, (t) => t.awardTitle) }));
   })();
 
   const totalEligibleLdtt = Math.max(

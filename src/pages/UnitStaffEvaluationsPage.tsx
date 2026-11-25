@@ -50,6 +50,7 @@ import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { StepTimeline } from "@/components/common/StepTimeline";
 import { EligibilityChecklist } from "@/features/evaluation/components/EligibilityChecklist";
 import { buildEligibilityChecklist } from "@/features/evaluation/eligibilityChecklist";
+import { highestTitles } from "@/features/evaluation/titles";
 import { dossierEvents, dossierSteps } from "@/features/evaluation/dossierSteps";
 
 /** Còn chưa đầy `days` ngày đến mốc (gọi từ event handler, không gọi khi render). */
@@ -508,7 +509,7 @@ export default function UnitStaffEvaluationsPage() {
             header: "Danh hiệu đăng ký",
             cell: (item) => (
               <div className="flex flex-wrap gap-1">
-                {item.registeredTitles?.map((t) => (
+                {highestTitles(item.registeredTitles).map((t) => (
                   <Badge
                     key={t}
                     variant="outline"
@@ -806,7 +807,7 @@ export default function UnitStaffEvaluationsPage() {
                     <div>
                       <strong className="text-slate-600 block">Danh hiệu đăng ký:</strong>
                       <div className="flex gap-1 mt-0.5">
-                        {viewingEval.registeredTitles?.map((t) => (
+                        {highestTitles(viewingEval.registeredTitles).map((t) => (
                           <Badge key={t} variant="secondary">
                             {t.includes("CSTDCS") ? "CSTĐCS" : "LĐTT"}
                           </Badge>

@@ -45,6 +45,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { highestTitles } from "@/features/evaluation/titles";
 import { toast } from "sonner";
 
 
@@ -97,8 +98,9 @@ function renderRatingBadge(rating?: string) {
   );
 }
 
-function renderTitlesBadge(titles?: string[]) {
-  if (!titles || titles.length === 0) {
+function renderTitlesBadge(registered?: string[]) {
+  const titles = highestTitles(registered);
+  if (titles.length === 0) {
     return <span className="text-slate-400 italic text-xs">Không đăng ký danh hiệu</span>;
   }
   return (
