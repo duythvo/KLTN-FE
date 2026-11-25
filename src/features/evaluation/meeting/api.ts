@@ -91,4 +91,5 @@ export const mmss = (seconds: number) => {
 
 /** Votes open for the signed-in user right now (unit meeting rounds and the school council vote). */
 export const useOpenVotes = () =>
-  useQuery({ queryKey: ["open-votes"], queryFn: meetingApi.openForMe, refetchInterval: 10_000 });
+  // 30 giây, dừng khi tab ẩn: vòng mở / đóng do tác vụ nền (≤ 30 giây) — không cần hỏi dày
+  useQuery({ queryKey: ["open-votes"], queryFn: meetingApi.openForMe, refetchInterval: 30_000, refetchIntervalInBackground: false });
