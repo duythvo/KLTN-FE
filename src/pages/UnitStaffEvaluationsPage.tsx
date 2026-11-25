@@ -1,4 +1,5 @@
 import { exportMau06 } from "@/features/evaluation/exportDossier";
+import { Mau06View } from "@/features/evaluation/components/Mau06Form";
 import { NO_SCHOOL } from "@/features/evaluation/schoolMode";
 import { ActivePeriodLabel } from "@/components/evaluation/ActivePeriodLabel";
 import { StatKpiCard } from "@/features/dashboard/components/StatKpiCard";
@@ -840,47 +841,7 @@ export default function UnitStaffEvaluationsPage() {
                       Tải Mẫu 06
                     </Button>
                   </div>
-                  {(() => {
-                    let parsed: any = {};
-                    if (viewingEval.cstdcsReportJson) {
-                      try {
-                        parsed =
-                          typeof viewingEval.cstdcsReportJson === "string"
-                            ? JSON.parse(viewingEval.cstdcsReportJson)
-                            : viewingEval.cstdcsReportJson;
-                      } catch {
-                        parsed = {};
-                      }
-                    }
-                    return (
-                      <div className="space-y-2 text-xs bg-white p-3 rounded border border-slate-200 text-slate-800">
-                        <div>
-                          <strong className="text-slate-600 block">Tên sáng kiến / Đề tài NCKH:</strong>
-                          <p className="font-medium text-slate-900">{parsed.initiativeName || "—"}</p>
-                        </div>
-                        <div>
-                          <strong className="text-slate-600 block">Số quyết định / Giấy công nhận:</strong>
-                          <p className="font-mono text-blue-700">{parsed.decisionNumber || "—"}</p>
-                        </div>
-                        <div>
-                          <strong className="text-slate-600 block">Tóm tắt hiệu quả áp dụng:</strong>
-                          <p className="text-slate-700 leading-relaxed">{parsed.initiativeSummary || "—"}</p>
-                        </div>
-                        {parsed.duties && (
-                          <div>
-                            <strong className="text-slate-600 block">Nhiệm vụ được giao:</strong>
-                            <p className="text-slate-700">{parsed.duties}</p>
-                          </div>
-                        )}
-                        {parsed.results && (
-                          <div>
-                            <strong className="text-slate-600 block">Kết quả công tác cá nhân:</strong>
-                            <p className="text-slate-700">{parsed.results}</p>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })()}
+                  <Mau06View periodId={viewingEval.periodId} reportJson={viewingEval.cstdcsReportJson} />
                 </div>
               )}
             </div>

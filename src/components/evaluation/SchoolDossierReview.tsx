@@ -8,6 +8,7 @@ import { ProgressSteps } from "@/components/common/ProgressSteps";
 import { Textarea } from "@/components/ui/textarea";
 import { evaluationApi, type LeaderComments, type SchoolDecision, type SchoolPeople, type SchoolPersonRow } from "@/features/evaluation/api";
 import { exportMau0102, exportMau06, mau0102Values, buildMau06Data, part4From, RATING_LABELS, LEADER_PART_BLANK, type DossierForExport } from "@/features/evaluation/exportDossier";
+import { Mau06View } from "@/features/evaluation/components/Mau06Form";
 import type { EmulationDossierResponseDto } from "@/services/evaluation.types";
 import { getErrorMessage } from "@/lib/utils";
 import { SchoolCollectiveTab } from "@/components/evaluation/SchoolCollectiveTab";
@@ -42,10 +43,6 @@ const MAU0102_FIELDS: [string, string][] = [
   ["strengthsWeaknessesRemedies", "II. Ưu, khuyết điểm và hướng khắc phục"],
   ["selfRating", "Tự xếp loại"],
 ];
-const MAU06_FIELDS: [string, string][] = [
-  ["position", "Chức vụ"], ["degree", "Học hàm, học vị"], ["duties", "Chức năng, nhiệm vụ được giao"], ["results", "Thành tích đạt được"],
-];
-
 const ratingLabel = (r?: string | null) => (r && RATING_LABELS[r]) || "—";
 
 /**
@@ -302,7 +299,7 @@ export function SchoolDossierReview({ periodId, departmentId, dossierId, departm
           </div>
 
           {open && (
-            <PersonPanel row={open} evaluation={evalOf(open.evaluationId)} leaderComment={leaderRow(open.evaluationId)?.leaderComment}
+            <PersonPanel periodId={periodId} row={open} evaluation={evalOf(open.evaluationId)} leaderComment={leaderRow(open.evaluationId)?.leaderComment}
               collectiveOpinion={leaderRow(open.evaluationId)?.collectiveOpinion} editable={editable}
               onClose={() => setOpenId(null)} onDownload={(k) => void download(open.evaluationId, k)} onReviewed={(v) => void markReviewed(open, v)} />
           )}
@@ -369,8 +366,8 @@ function ConcludeTab({ dossierId, editable, status, onDone }: { dossierId: strin
   );
 }
 
-function PersonPanel({ row, evaluation, leaderComment, collectiveOpinion, editable, onClose, onDownload, onReviewed }: {
-  row: SchoolPersonRow; evaluation?: DossierForExport; leaderComment?: string | null; collectiveOpinion?: string; editable: boolean;
+function PersonPanel({ periodId, row, evaluation, leaderComment, collectiveOpinion, editable, onClose, onDownload, onReviewed }: {
+  periodId: string; row: SchoolPersonRow; evaluation?: DossierForExport; leaderComment?: string | null; collectiveOpinion?: string; editable: boolean;
   onClose: () => void; onDownload: (k: "0102" | "06") => void; onReviewed: (v: boolean) => void;
 }) {
   const v = evaluation ? (mau0102Values(evaluation) as Record<string, string>) : {};
@@ -414,9 +411,7 @@ function PersonPanel({ row, evaluation, leaderComment, collectiveOpinion, editab
             <h5 className="text-xs font-semibold uppercase text-slate-500">Mẫu 6 — báo cáo thành tích</h5>
             <Button type="button" size="sm" variant="outline" className="h-7" onClick={() => onDownload("06")}><Download className="h-3.5 w-3.5" />Word</Button>
           </div>
-          {MAU06_FIELDS.filter(([k]) => m6[k]).map(([k, l]) => (
-            <div key={k}><div className="text-xs text-slate-500">{l}</div><p className="whitespace-pre-line text-slate-800">{String(m6[k])}</p></div>
-          ))}
+          <Mau06View periodId={periodId} reportJson={evaluation?.cstdcsReportJson} />
           {Array.isArray(m6.initiatives) && (m6.initiatives as { name: string; decision: string }[]).map((i) => (
             <div key={i.name} className="rounded bg-slate-50 p-1.5 text-xs"><strong>Sáng kiến:</strong> {i.name}{i.decision && ` — QĐ ${i.decision}`}</div>
           ))}

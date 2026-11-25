@@ -9,6 +9,7 @@ import { MonthlyRatingGrid } from "@/features/evaluation/components/MonthlyRatin
 import { EligibilityChecklist } from "@/features/evaluation/components/EligibilityChecklist";
 import { DossierStatusCard } from "@/features/evaluation/components/DossierStatusCard";
 import { DossierTaskList, type DossierTask } from "@/features/evaluation/components/DossierTaskList";
+import { applyMau06Values, mau06Values, useMau06Fields, withProvinces, type Mau06Report } from "@/features/evaluation/mau06Fields";
 import { buildEligibilityChecklist } from "@/features/evaluation/eligibilityChecklist";
 import { BELOW_A } from "@/features/evaluation/grades";
 import { useState, useEffect, useRef } from "react";
@@ -36,7 +37,6 @@ import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { DOSSIER_MESSAGES } from "@/constants/messages-dossier";
 import { cn, getErrorMessage, scrollPageToTop } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
-import { SearchableSelect } from "@/components/ui/searchable-select";
 import { evaluationApi } from "@/features/evaluation/api";
 import type {
   PeriodResponseDto,
@@ -47,7 +47,6 @@ import type {
 } from "@/services/evaluation.types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
@@ -380,17 +379,6 @@ export default function PersonalEvaluationDossierPage() {
     staleTime: 5 * 60_000,
   });
   // Mẫu 6 cũng sinh theo mẫu của đợt: ô lý lịch / thành tích (bind) hiện khi có trong mẫu, biến mới → extraValues của báo cáo
-  const m6FieldsQuery = useQuery({
-    queryKey: ["ees-form-fields", "MAU_06_CSTDCS", selectedPeriodId],
-    queryFn: () => formTemplateApi.formFields("MAU_06_CSTDCS", selectedPeriodId || undefined),
-    enabled: !!formType && !!selectedPeriodId,
-    staleTime: 5 * 60_000,
-  });
-  const m6Fields = m6FieldsQuery.data ?? [];
-  const m6Dynamic = m6Fields.some((x) => x.bind);
-  /** Ô cố định của Mẫu 6 có trong mẫu của đợt không (Tôn giáo đi cùng ô "Dân tộc, tôn giáo"). */
-  const m6Asks = (key: string) => !m6Dynamic || m6Fields.some((x) => x.bind === (key === "religion" ? "ethnicity" : key));
-  const m6Extra = m6Fields.filter((x) => !x.bind).map((x) => x.field);
   // nhãn nguồn form: theo mẫu đợt đã ghim (tên + phiên bản) / mẫu gắn chung / form cố định
   const pinsQuery = useQuery({
     queryKey: ["ees-period-templates", selectedPeriodId],
@@ -398,6 +386,8 @@ export default function PersonalEvaluationDossierPage() {
     enabled: !!formType && !!selectedPeriodId,
     staleTime: 5 * 60_000,
   });
+  const m6FieldsQuery = useMau06Fields(selectedPeriodId, !!formType);
+  const m6Fields = m6FieldsQuery.data ?? [];
   const formSource = (code: string, dynamic: boolean) => {
     if (!dynamic) return "Form cố định (mẫu của đợt chưa có ô nhập)";
     const pin = (pinsQuery.data ?? []).find((p) => p.code === code);
@@ -570,15 +560,10 @@ export default function PersonalEvaluationDossierPage() {
     ];
     return [...(formType ? [] : ["Biểu mẫu (Mẫu 01 / Mẫu 02)"]), ...fields.filter(([v]) => !v.trim()).map(([, label]) => label)];
   };
-  const m6ExtraCheck = markerFormSchema(m6Extra).safeParse(cstdcsReport.extraValues ?? {});
-  const mau06Missing = () => [
-    ...([
-      ["birthDate", "Ngày sinh"], ["gender", "Giới tính"], ["ethnicity", "Dân tộc"], ["religion", "Tôn giáo"], ["homeTown", "Quê quán"],
-      ["residence", "Nơi thường trú"], ["position", "Chức vụ (Đảng, chính quyền, đoàn thể)"], ["duties", "Quyền hạn, nhiệm vụ được giao"],
-      ["results", "Thành tích đã đạt được của cá nhân"],
-    ] as [keyof CstdcsReportState, string][]).filter(([k]) => m6Asks(k) && !String(cstdcsReport[k] ?? "").trim()).map(([, label]) => label),
-    ...(m6ExtraCheck.success ? [] : m6ExtraCheck.error.issues.map((i) => i.message)),
-  ];
+  const m6Values = mau06Values(cstdcsReport as unknown as Mau06Report, m6Fields);
+  const m6Check = markerFormSchema(m6Fields.map((x) => x.field)).safeParse(m6Values);
+  // Mẫu 6 luôn theo mẫu của đợt: mẫu không có ô nhập (hoặc chưa có mẫu) → không có gì phải điền
+  const mau06Missing = () => m6Check.success ? [] : m6Check.error.issues.map((i) => i.message);
   const m6Left = mau06Missing().length;
   const dossierTasks: DossierTask[] = [
     {
@@ -982,40 +967,6 @@ export default function PersonalEvaluationDossierPage() {
 
     }
   };
-
-  const renderCstdcsHistoryTable = (label: string, contentHeader: string, rows: HistoryRecord[] | undefined) => (
-    <div className="space-y-2">
-      <Label className="text-sm font-semibold text-slate-900">{label}</Label>
-      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <Table className="text-sm">
-          <TableHeader>
-            <TableRow className="bg-slate-50 hover:bg-slate-50">
-              <TableHead className="w-12 text-center text-sm">STT</TableHead>
-              <TableHead className="w-36 text-sm">Năm học</TableHead>
-              <TableHead className="text-sm">{contentHeader}</TableHead>
-              <TableHead className="text-sm">Số QĐ, ngày ký</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows && rows.length > 0 ? (
-              rows.map((row, idx) => (
-                <TableRow key={idx}>
-                  <TableCell className="text-center text-slate-500">{idx + 1}</TableCell>
-                  <TableCell>{row.year}</TableCell>
-                  <TableCell>{row.content}</TableCell>
-                  <TableCell className="text-slate-600">{row.decision}</TableCell>
-                </TableRow>
-              ))
-            ) : (
-              <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={4} className="py-4 text-center text-sm text-slate-500">Chưa có dữ liệu</TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </div>
-    </div>
-  );
 
   return (
     <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
@@ -1719,7 +1670,7 @@ export default function PersonalEvaluationDossierPage() {
                         <div className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-3 sm:flex-row sm:items-center">
                           <div className="text-sm font-semibold text-primary">
                             Báo cáo thành tích CSTĐCS (Mẫu 06)
-                            <span className="mt-0.5 block text-xs font-normal text-slate-500">{formSource("MAU_06_CSTDCS", m6Dynamic || m6Extra.length > 0)}</span>
+                            <span className="mt-0.5 block text-xs font-normal text-slate-500">{formSource("MAU_06_CSTDCS", true)}</span>
                           </div>
                           <Button
                             type="button"
@@ -1733,221 +1684,21 @@ export default function PersonalEvaluationDossierPage() {
                           </Button>
                         </div>
 
-                        {/* Sơ yếu lý lịch ứng viên CSTĐCS */}
-                        <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3.5">
-                          <div className="border-b border-slate-200 pb-1.5 text-sm font-semibold text-slate-900">
-                            I. Sơ lược lý lịch
-                          </div>
-                          <div className="grid grid-cols-2 items-end gap-3 text-sm md:grid-cols-4">
-                            <div className={m6Asks("birthDate") ? undefined : "hidden"}>
-                              <Label htmlFor="m6-birth" className="text-sm font-medium text-slate-600">Ngày sinh <span className="text-red-600">*</span></Label>
-                              <Input
-                                id="m6-birth"
-                                type="date"
-                                value={/^\d{4}-\d{2}-\d{2}$/.test(cstdcsReport.birthDate || "") ? cstdcsReport.birthDate : ""}
-                                max={new Date().toISOString().slice(0, 10)}
-                                onChange={(e) => setCstdcsReport({ ...cstdcsReport, birthDate: e.target.value })}
-                                disabled={isReadOnly}
-                                className="mt-1 h-9 bg-white text-sm"
-                              />
-                            </div>
-                            <div className={m6Asks("gender") ? undefined : "hidden"}>
-                              <Label className="text-sm font-medium text-slate-600">Giới tính <span className="text-red-600">*</span></Label>
-                              <Select value={cstdcsReport.gender || ""} disabled={isReadOnly}
-                                onValueChange={(v) => setCstdcsReport({ ...cstdcsReport, gender: v })}>
-                                <SelectTrigger aria-label="Giới tính" className="mt-1 h-9 bg-white text-sm"><SelectValue placeholder="Chọn" /></SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="Nam">Nam</SelectItem>
-                                  <SelectItem value="Nữ">Nữ</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-                            <div className={m6Asks("ethnicity") ? undefined : "hidden"}>
-                              <Label className="text-sm font-medium text-slate-600">Dân tộc <span className="text-red-600">*</span></Label>
-                              <Select value={cstdcsReport.ethnicity || ""} disabled={isReadOnly}
-                                onValueChange={(v) => setCstdcsReport({ ...cstdcsReport, ethnicity: v })}>
-                                <SelectTrigger aria-label="Dân tộc" className="mt-1 h-9 bg-white text-sm"><SelectValue placeholder="Chọn" /></SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="Kinh">Kinh</SelectItem>
-                                  <SelectItem value="Khác">Khác</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-                            <div className={m6Asks("religion") ? undefined : "hidden"}>
-                              <Label htmlFor="m6-religion" className="text-sm font-medium text-slate-600">Tôn giáo <span className="text-red-600">*</span></Label>
-                              <Input
-                                id="m6-religion"
-                                value={cstdcsReport.religion || ""}
-                                onChange={(e) => setCstdcsReport({ ...cstdcsReport, religion: e.target.value })}
-                                placeholder="Không / Phật giáo / Công giáo..."
-                                disabled={isReadOnly}
-                                className="mt-1 h-9 bg-white text-sm"
-                              />
-                            </div>
-                            <div className={m6Asks("position") ? undefined : "hidden"}>
-                              <Label className="text-sm font-medium text-slate-600">Chức vụ (Đảng, chính quyền, đoàn thể) <span className="text-red-600">*</span></Label>
-                              <Input
-                                value={cstdcsReport.position || ""}
-                                onChange={(e) => setCstdcsReport({ ...cstdcsReport, position: e.target.value })}
-                                placeholder="Giảng viên"
-                                disabled={isReadOnly}
-                                className="mt-1 h-9 bg-white text-sm"
-                              />
-                            </div>
-                            <div className={m6Asks("homeTown") ? undefined : "hidden"}>
-                              <Label className="text-sm font-medium text-slate-600">Quê quán (tỉnh / thành) <span className="text-red-600">*</span></Label>
-                              {provinces.isError ? (
-                                <Input
-                                  value={cstdcsReport.homeTown || ""}
-                                  onChange={(e) => setCstdcsReport({ ...cstdcsReport, homeTown: e.target.value })}
-                                  placeholder="Không tải được danh sách tỉnh — gõ tay"
-                                  disabled={isReadOnly}
-                                  className="mt-1 h-9 bg-white text-sm"
-                                />
-                              ) : (
-                                <SearchableSelect
-                                  className="mt-1"
-                                  value={cstdcsReport.homeTown || ""}
-                                  onChange={(v) => setCstdcsReport({ ...cstdcsReport, homeTown: v })}
-                                  options={[...(provinces.data ?? []),
-                                    // giá trị cũ không còn trong 34 tỉnh mới vẫn hiện để người dùng chọn lại
-                                    ...(cstdcsReport.homeTown && !(provinces.data ?? []).some((p) => p.value === cstdcsReport.homeTown)
-                                      ? [{ value: cstdcsReport.homeTown, label: cstdcsReport.homeTown }] : [])]}
-                                  isLoading={provinces.isLoading}
-                                  placeholder="Chọn tỉnh / thành"
-                                  searchPlaceholder="Gõ để tìm (vd: k → Khánh Hòa, Đắk Lắk...)"
-                                  disabled={isReadOnly}
-                                />
-                              )}
-                            </div>
-                            <div className={m6Asks("residence") ? undefined : "hidden"}>
-                              <Label className="text-sm font-medium text-slate-600">Nơi thường trú <span className="text-red-600">*</span></Label>
-                              <Input
-                                value={cstdcsReport.residence || ""}
-                                onChange={(e) => setCstdcsReport({ ...cstdcsReport, residence: e.target.value })}
-                                placeholder="Địa chỉ hiện tại..."
-                                disabled={isReadOnly}
-                                className="mt-1 h-9 bg-white text-sm"
-                              />
-                            </div>
-                            <div className={m6Asks("educationLevel") ? undefined : "hidden"}>
-                              <Label className="text-sm font-medium text-slate-600">Trình độ lý luận chính trị, chuyên môn, nghiệp vụ (nếu có)</Label>
-                              <Input
-                                value={cstdcsReport.educationLevel || ""}
-                                onChange={(e) => setCstdcsReport({ ...cstdcsReport, educationLevel: e.target.value })}
-                                placeholder="Trung cấp LLCT; Thạc sĩ CNTT..."
-                                disabled={isReadOnly}
-                                className="mt-1 h-9 bg-white text-sm"
-                              />
-                            </div>
-                            <div className={m6Asks("degree") ? undefined : "hidden"}>
-                              <Label className="text-sm font-medium text-slate-600">Học hàm, học vị, danh hiệu, giải thưởng (nếu có)</Label>
-                              <Input
-                                value={cstdcsReport.degree || ""}
-                                onChange={(e) => setCstdcsReport({ ...cstdcsReport, degree: e.target.value })}
-                                placeholder="Thạc sĩ / Tiến sĩ..."
-                                disabled={isReadOnly}
-                                className="mt-1 h-9 bg-white text-sm"
-                              />
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* I. Quyền hạn, nhiệm vụ được giao */}
-                        <div className={cn("space-y-1", !m6Asks("duties") && "hidden")}>
-                          <Label className="text-sm font-semibold text-slate-900">
-                            II.1. Quyền hạn, nhiệm vụ được giao hoặc đảm nhận <span className="text-red-600">*</span>
-                          </Label>
-                          <Textarea
-                            rows={2}
-                            value={cstdcsReport.duties}
-                            onChange={(e) => setCstdcsReport({ ...cstdcsReport, duties: e.target.value })}
-                            placeholder="Ghi rõ khối lượng giảng dạy, NCKH, hướng dẫn tốt nghiệp và nhiệm vụ được phân công..."
-                            disabled={isReadOnly}
-                            className="bg-white text-sm"
-                          />
-                        </div>
-
-                        {/* II. Kết quả đạt được */}
-                        <div className={cn("space-y-1", !m6Asks("results") && "hidden")}>
-                          <Label className="text-sm font-semibold text-slate-900">
-                            II.2. Thành tích đã đạt được của cá nhân trong năm học <span className="text-red-600">*</span>
-                          </Label>
-                          <p className="text-sm italic text-slate-500">
-                            Nêu kết quả thực hiện nhiệm vụ được giao: năng suất, chất lượng, hiệu quả; giải pháp đổi mới công tác; học tập
-                            nâng cao trình độ, phẩm chất đạo đức; vai trò trong công tác Đảng, đoàn thể, hoạt động xã hội (hướng dẫn của mẫu số 6).
-                            {!isRatingExcellent && " Đăng ký theo tiêu chí sáng kiến: trình bày sáng kiến ở phần bên dưới."}
-                          </p>
-                          <Textarea
-                            rows={5}
-                            value={cstdcsReport.results}
-                            onChange={(e) => setCstdcsReport({ ...cstdcsReport, results: e.target.value })}
-                            placeholder="Khối lượng hoàn thành nhiệm vụ, năng suất, chất lượng, hiệu quả giảng dạy và công tác..."
-                            disabled={isReadOnly}
-                            className="bg-white text-sm"
-                          />
-                        </div>
-
-                        {m6Extra.length > 0 && (
-                          <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3.5">
-                            <div className="text-sm font-semibold text-slate-900">Thông tin bổ sung theo mẫu Mẫu 06</div>
-                            <MarkerTemplateForm key={`m6-${dossier?.id ?? ""}-${m6Extra.map((f) => f.name).join(",")}`} fields={m6Extra}
-                              initialValues={(cstdcsReport.extraValues ?? {}) as never} readOnly={isReadOnly}
-                              onChange={(v) => setCstdcsReport((prev) => ({ ...prev, extraValues: v as Record<string, unknown> }))}
-                              onSubmit={async () => { toast.success("Thông tin bổ sung Mẫu 06 hợp lệ."); }} submitLabel="Kiểm tra thông tin bổ sung" />
-                          </div>
-                        )}
-
-                        {/* II.2 (tiếp): Sáng kiến — chỉ in vào Mẫu 6 khi có */}
-                        <div className="space-y-3 border-t border-slate-200 pt-3">
-                          <span className="block text-sm font-semibold text-slate-900">
-                            Sáng kiến được Hội đồng sáng kiến công nhận (nếu có) — trình bày trong mục II.2
-                          </span>
-                          <p className="text-sm text-slate-500">
-                            Lấy tự động từ hệ thống Sáng kiến: sáng kiến được Hội đồng sáng kiến Trường công nhận trong năm học
-                            (kể cả đồng tác giả) — không nhập tay.
-                            {isRatingExcellent ? " Đăng ký theo tiêu chí Hoàn thành xuất sắc nhiệm vụ: không bắt buộc có sáng kiến." : ""}
-                          </p>
-                          {(cstdcsReport.initiatives ?? []).length === 0 ? (
-                            <p className="rounded-lg border border-dashed border-slate-300 bg-white p-3 text-sm text-slate-500">
-                              Chưa có sáng kiến nào được công nhận trong năm học này.
+                        {(
+                          <>
+                            {m6FieldsQuery.isLoading ? <p className="text-sm text-slate-500">Đang tải Mẫu 06…</p>
+                              : m6Fields.length === 0 ? <p className="rounded-lg border border-dashed border-slate-300 bg-white p-3 text-sm text-slate-500">Mẫu 06 của đợt không có ô cần nhập — hệ thống tự điền khi xuất.</p>
+                              : <MarkerTemplateForm key={`m6-${dossier?.id ?? ""}-${m6Fields.map((x) => x.field.name).join(",")}`}
+                              fields={withProvinces(m6Fields, provinces.data?.map((x) => x.value), cstdcsReport.homeTown)}
+                              initialValues={m6Values as never} readOnly={isReadOnly}
+                              onChange={(v) => setCstdcsReport((prev) => applyMau06Values(prev as unknown as Mau06Report, m6Fields, v as Record<string, unknown>) as unknown as CstdcsReportState)}
+                              onSubmit={async () => { toast.success("Báo cáo thành tích hợp lệ."); }} submitLabel="Kiểm tra Mẫu 06" />}
+                            <p className="text-sm text-slate-500">
+                              Họ tên, đơn vị, sáng kiến được công nhận, xếp loại năm trước, danh hiệu và khen thưởng (nếu mẫu có) do hệ thống tự điền khi xuất —
+                              cập nhật lịch sử ở <Link to="/evaluation/my-history" className="text-[#21409A] underline">Lịch sử thi đua</Link>.
                             </p>
-                          ) : (
-                            <ul className="space-y-1.5">
-                              {cstdcsReport.initiatives.map((it, idx) => (
-                                <li key={idx} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
-                                  <span className="font-medium text-slate-900">{it.name}</span>
-                                  <span className="text-slate-500"> · {it.year} · {it.coauthor ? "Đồng tác giả" : "Tác giả"}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </div>
-
-                        {/* 3 bảng lịch sử trong Mẫu 06 */}
-                        <div className="space-y-4 border-t border-slate-200 pt-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-sm text-slate-500">Lấy từ trang Lịch sử thi đua — chỉ các dòng đã được Phòng TC-HC xác thực</span>
-                            <Button asChild type="button" size="sm" variant="outline" className="h-7 text-sm">
-                              <Link to="/evaluation/my-history">Cập nhật ở Lịch sử thi đua</Link>
-                            </Button>
-                          </div>
-                          {renderCstdcsHistoryTable(
-                            "II.3. Quyết định đánh giá viên chức (năm học liền trước)",
-                            "Xếp loại đánh giá",
-                            cstdcsReport.ratingsHistory
-                          )}
-                          {renderCstdcsHistoryTable(
-                            "III. Các hình thức đã được khen thưởng — Danh hiệu thi đua",
-                            "Danh hiệu thi đua đạt được",
-                            cstdcsReport.titlesHistory
-                          )}
-                          {renderCstdcsHistoryTable(
-                            "III. Các hình thức đã được khen thưởng — Hình thức khen thưởng",
-                            "Hình thức khen thưởng",
-                            cstdcsReport.awardsHistory
-                          )}
-                        </div>
+                          </>
+                        )}
                       </div>
                     )}
                   </div>

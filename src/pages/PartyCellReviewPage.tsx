@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { SupplementForms } from "@/features/evaluation/SupplementForms";
 import { exportMau06 } from "@/features/evaluation/exportDossier";
+import { Mau06View } from "@/features/evaluation/components/Mau06Form";
 import { exportForm, formTemplateApi } from "@/features/evaluation/formTemplates";
 import { useQuery } from "@tanstack/react-query";
 import { MarkerTemplateForm } from "@/features/formTemplates/components/MarkerTemplateForm";
@@ -692,35 +693,7 @@ export default function PartyCellReviewPage() {
                           Tải Mẫu 06
                         </Button>
                       </div>
-                      {(() => {
-                        let parsed: any = {};
-                        if (selectedEval.cstdcsReportJson) {
-                          try {
-                            parsed =
-                              typeof selectedEval.cstdcsReportJson === "string"
-                                ? JSON.parse(selectedEval.cstdcsReportJson)
-                                : selectedEval.cstdcsReportJson;
-                          } catch {
-                            parsed = {};
-                          }
-                        }
-                        return (
-                          <div className="text-xs space-y-1.5 text-slate-800 bg-white p-3 rounded-lg border border-slate-200">
-                            <div>
-                              <strong className="text-slate-600">Sáng kiến / Đề tài:</strong>{" "}
-                              <span>{parsed.initiativeName || "Đang cập nhật"}</span>
-                            </div>
-                            <div>
-                              <strong className="text-slate-600">Số quyết định công nhận:</strong>{" "}
-                              <span className="font-mono text-blue-700">{parsed.decisionNumber || "Đang cập nhật"}</span>
-                            </div>
-                            <div>
-                              <strong className="text-slate-600">Hiệu quả áp dụng:</strong>{" "}
-                              <p className="text-slate-700 mt-0.5">{parsed.initiativeSummary || "—"}</p>
-                            </div>
-                          </div>
-                        );
-                      })()}
+                      <Mau06View periodId={selectedEval.periodId} reportJson={selectedEval.cstdcsReportJson} />
                     </div>
                   )}
 
