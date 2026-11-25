@@ -13,6 +13,7 @@ import { evaluationApi } from "@/features/evaluation/api";
 import { GuidanceFields, MilestoneFields, PhaseFields } from "@/features/evaluation/periodForm";
 import { EMPTY_MILESTONES, dayToIso, guidanceErrors, milestonesValid, normalizeAcademicYear, type Milestones } from "@/features/evaluation/periodMilestones";
 import { PeriodTemplatePicker } from "@/features/evaluation/PeriodTemplatePicker";
+import { missingTemplateCodes } from "@/features/evaluation/periodTemplateRules";
 import { NO_SCHOOL } from "@/features/evaluation/schoolMode";
 import { defaultPhases, evaluationStageItems } from "@/features/evaluation/stages";
 import { getErrorMessage } from "@/lib/utils";
@@ -36,15 +37,19 @@ export function PeriodCreateWizard({ onCancel, onCreated }: { onCancel: () => vo
   const yearOk = normalizeAcademicYear(form.academicYear) !== null;
   const step1Ok = yearOk && !!form.name.trim() && Object.keys(guidanceErrors(form.guidanceDocNumber, form.guidanceDocDate)).length === 0;
   const step2Ok = milestonesValid(pick(form)) && (!NO_SCHOOL || phases.every((p) => p.name.trim()));
-  const canGoTo = (s: number) => s === 1 || (s === 2 && step1Ok) || (s >= 3 && step1Ok && step2Ok);
+  // bước Biểu mẫu: mỗi giai đoạn phải đủ mẫu bắt buộc
+  const step3Ok = missingTemplateCodes(templates).length === 0;
+  const canGoTo = (s: number) => s === 1 || (s === 2 && step1Ok) || (s === 3 && step1Ok && step2Ok) || (s >= 4 && step1Ok && step2Ok && step3Ok);
   const next = () => {
     if (canGoTo(step + 1)) setStep(step + 1);
     else toast.error(step === 1 ? "Nhập năm học (vd 2026-2027), tên đợt, số và ngày công văn."
+      : step === 3 ? "Mỗi giai đoạn phải chọn đủ các mẫu bắt buộc."
       : "Nhập đủ tên và ngày các giai đoạn (theo thứ tự, không trùng ngày) và sửa các ngày đang báo lỗi.");
   };
 
   const create = async () => {
     if (!step1Ok || !step2Ok) { toast.error(MSG.periodRequiredFields); return; }
+    if (!step3Ok) { toast.error("Mỗi giai đoạn phải chọn đủ các mẫu bắt buộc."); setStep(3); return; }
     setSubmitting(true);
     try {
       await evaluationApi.createPeriod({
@@ -173,7 +178,7 @@ export function PeriodCreateWizard({ onCancel, onCreated }: { onCancel: () => vo
               <div><dt className="text-xs text-slate-500">Công văn hướng dẫn</dt>
                 <dd className="font-medium text-slate-900">Số {form.guidanceDocNumber} ngày {form.guidanceDocDate ? new Date(form.guidanceDocDate).toLocaleDateString("vi-VN") : ""}</dd></div>
               <div><dt className="text-xs text-slate-500">Biểu mẫu</dt>
-                <dd className="font-medium text-slate-900">{chosen.filter((k) => !k.startsWith("BO_SUNG:")).length} chức năng đã chọn mẫu · {chosen.filter((k) => k.startsWith("BO_SUNG:")).length} mẫu bổ sung</dd></div>
+                <dd className="font-medium text-slate-900">{chosen.filter((k) => !k.startsWith("BO_SUNG:")).length} mẫu bắt buộc · {chosen.filter((k) => k.startsWith("BO_SUNG:")).length} mẫu bổ sung</dd></div>
             </dl>
             <PhaseTimeline title="Các giai đoạn" progress={0} items={evaluationStageItems({
               id: "new", academicYear: form.academicYear, name: form.name, status: "DRAFT", createdAt: "",
