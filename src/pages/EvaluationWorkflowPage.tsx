@@ -1,6 +1,5 @@
 import { OpenVoteBanner } from "@/features/evaluation/meeting/OpenVoteBanner";
 import { NO_SCHOOL, SIMPLE_SCHOOL } from "@/features/evaluation/schoolMode";
-import { PendingMinutesBanner } from "@/features/evaluation/components/PendingMinutesBanner";
 import { PhaseTimeline } from "@/components/common/PhaseTimeline";
 import { evaluationProgress, evaluationStageItems } from "@/features/evaluation/stages";
 import { useState, useEffect, useMemo } from "react";
@@ -619,7 +618,6 @@ export default function EvaluationWorkflowPage() {
       />
 
       <OpenVoteBanner />
-      <PendingMinutesBanner periodId={selectedPeriodId} />
 
       {selectedPeriod && (
         <PhaseTimeline

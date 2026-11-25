@@ -12,8 +12,6 @@ export interface MyJourney {
   schoolReviewed: boolean;
   decisionNumber?: string | null;
   decisionSignDate?: string | null;
-  /** Biên bản họp đơn vị đang chờ chính mình (thư ký cuộc họp) điền và ký. */
-  pendingMinutes?: { dossierId: string; departmentName: string }[];
 }
 
 /**

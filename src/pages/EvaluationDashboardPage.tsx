@@ -21,7 +21,6 @@ import { NO_SCHOOL, SIMPLE_SCHOOL } from "@/features/evaluation/schoolMode";
 import { StatKpiCard } from "@/features/dashboard/components/StatKpiCard";
 import { evaluationApi, type EvaluationStatistics, type PartyStatRow } from "@/features/evaluation/api";
 import { MonthlyRatingGrid } from "@/features/evaluation/components/MonthlyRatingGrid";
-import { PendingMinutesBanner } from "@/features/evaluation/components/PendingMinutesBanner";
 import { DOSSIER_STATUS_LABEL, dossierSteps, type MyJourney } from "@/features/evaluation/dossierSteps";
 import { RATING_LABELS } from "@/features/evaluation/exportDossier";
 import { declaresEvaluation, isEmulationCouncilMember, isPartyCellMember, isUnitOperator } from "@/lib/roleUtils";
@@ -790,7 +789,6 @@ export default function EvaluationDashboardPage() {
         </div>
       ) : (
         <>
-        <PendingMinutesBanner periodId={period.id} />
         <Tabs value={tab} onValueChange={setTab}>
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <TabsList>

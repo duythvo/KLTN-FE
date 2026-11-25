@@ -43,7 +43,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -348,7 +347,6 @@ export default function PartyCellReviewPage() {
     staleTime: 5 * 60_000,
   });
   const dyn03 = form03.data ?? [];
-  const dynamic03 = dyn03.some((x) => x.bind);
   const bind03: Record<string, [string, (v: string) => void]> = {
     politicalIdeology: [politicalIdeology, setPoliticalIdeology], ethicsLifestyle: [ethicsLifestyle, setEthicsLifestyle],
     disciplineAwareness: [disciplineAwareness, setDisciplineAwareness], workStyle: [workStyle, setWorkStyle],
@@ -371,8 +369,8 @@ export default function PartyCellReviewPage() {
 
   const handleSubmitReview = async () => {
     if (!selectedEval) return;
-    if (dynamic03 ? !dyn03Check.success
-      : [politicalIdeology, ethicsLifestyle, disciplineAwareness, workStyle, dutyAssessment, leadershipAssessment, weaknesses].some((v) => !v.trim())) {
+    // Mẫu 03 luôn theo mẫu của đợt (mẫu không có ô nhập → không bắt ô nào)
+    if (!dyn03Check.success) {
       toast.warning(UNIT_REVIEW_MESSAGES.reviewRequiredFields);
       return;
     }
@@ -832,7 +830,7 @@ export default function PartyCellReviewPage() {
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-5 pt-4">
-                  {dynamic03 && (
+                  {dyn03.length > 0 && (
                     <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
                       <p className="text-xs text-slate-500">Theo biểu mẫu Mẫu 03 của đợt; mục có dấu * bắt buộc.</p>
                       <MarkerTemplateForm key={`dyn03-${selectedEval.id}-${dyn03.map((x) => x.field.name).join(",")}`}
@@ -842,108 +840,9 @@ export default function PartyCellReviewPage() {
                         onSubmit={async () => { toast.success("Nhận xét hợp lệ."); }} submitLabel="Kiểm tra nhận xét" />
                     </div>
                   )}
-                  {!dynamic03 && (<>
-                  {/* Mục 1 — Ưu điểm (đề mục chính thức của Mẫu 03) */}
-                  <div className="space-y-3 p-3 bg-slate-50 border border-slate-200 rounded-lg">
-                    <div className="font-semibold text-sm text-slate-900 border-b border-slate-200 pb-1">
-                      1. Ưu điểm
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label className="text-xs font-semibold text-slate-700">
-                        1.1. Về tư tưởng chính trị, phẩm chất đạo đức, lối sống; ý thức tổ chức kỷ luật <span className="text-red-500">*</span>
-                      </Label>
-                      <div className="space-y-1 pl-3">
-                        <Label className="text-xs font-medium text-slate-600">- Về tư tưởng chính trị</Label>
-                        <Textarea
-                          rows={2}
-                          placeholder="Trung thành với chủ nghĩa Mác - Lênin, tư tưởng Hồ Chí Minh và đường lối đổi mới của Đảng; chấp hành, tuyên truyền chủ trương, chính sách..."
-                          value={politicalIdeology}
-                          onChange={(e) => setPoliticalIdeology(e.target.value)}
-                          disabled={!!selectedEval.partyCellReview && !isEditingReviewed}
-                          className="text-xs bg-white"
-                        />
-                      </div>
-                      <div className="space-y-1 pl-3">
-                        <Label className="text-xs font-medium text-slate-600">- Về phẩm chất đạo đức, lối sống</Label>
-                        <Textarea
-                          rows={2}
-                          placeholder="Học tập và làm theo tư tưởng, đạo đức, phong cách Hồ Chí Minh; giữ gìn đạo đức, lối sống, tính tiền phong, gương mẫu..."
-                          value={ethicsLifestyle}
-                          onChange={(e) => setEthicsLifestyle(e.target.value)}
-                          disabled={!!selectedEval.partyCellReview && !isEditingReviewed}
-                          className="text-xs bg-white"
-                        />
-                      </div>
-                      <div className="space-y-1 pl-3">
-                        <Label className="text-xs font-medium text-slate-600">- Về ý thức tổ chức kỷ luật</Label>
-                        <Textarea
-                          rows={2}
-                          placeholder="Thực hiện nghiêm nguyên tắc tập trung dân chủ; gương mẫu chấp hành nghị quyết, chỉ thị, quyết định, sự phân công của tổ chức..."
-                          value={disciplineAwareness}
-                          onChange={(e) => setDisciplineAwareness(e.target.value)}
-                          disabled={!!selectedEval.partyCellReview && !isEditingReviewed}
-                          className="text-xs bg-white"
-                        />
-                      </div>
-                      <div className="space-y-1 pl-3">
-                        <Label className="text-xs font-medium text-slate-600">- Tác phong, lề lối làm việc</Label>
-                        <Textarea
-                          rows={2}
-                          placeholder="Thực hành tiết kiệm, không quan liêu, tham nhũng, lãng phí; xây dựng cơ quan, đơn vị, giữ gìn đoàn kết..."
-                          value={workStyle}
-                          onChange={(e) => setWorkStyle(e.target.value)}
-                          disabled={!!selectedEval.partyCellReview && !isEditingReviewed}
-                          className="text-xs bg-white"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-1">
-                      <Label className="text-xs font-semibold text-slate-700">
-                        1.2. Về thực hiện chức trách, nhiệm vụ được giao <span className="text-red-500">*</span>
-                      </Label>
-                      <Textarea
-                        rows={2}
-                        placeholder="Nhận xét về kết quả thực hiện nhiệm vụ chuyên môn giảng dạy, nghiên cứu khoa học, hoàn thành kế hoạch..."
-                        value={dutyAssessment}
-                        onChange={(e) => setDutyAssessment(e.target.value)}
-                        disabled={!!selectedEval.partyCellReview && !isEditingReviewed}
-                        className="text-xs bg-white"
-                      />
-                    </div>
-
-                    <div className="space-y-1">
-                      <Label className="text-xs font-semibold text-slate-700">
-                        1.3. Về năng lực lãnh đạo, quản lý; tinh thần đoàn kết nội bộ <span className="text-red-500">*</span>
-                      </Label>
-                      <Textarea
-                        rows={2}
-                        placeholder="Nhận xét về năng lực quản lý điều hành, tinh thần trách nhiệm, xây dựng khối đoàn kết nội bộ..."
-                        value={leadershipAssessment}
-                        onChange={(e) => setLeadershipAssessment(e.target.value)}
-                        disabled={!!selectedEval.partyCellReview && !isEditingReviewed}
-                        className="text-xs bg-white"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Mục 2 — Khuyết điểm, hạn chế (đề mục chính thức của Mẫu 03) */}
-                  <div className="space-y-1.5 p-3 bg-slate-50 border border-slate-200 rounded-lg">
-                    <Label className="text-xs font-semibold text-slate-700">
-                      2. Khuyết điểm, hạn chế <span className="text-red-600">*</span>
-                    </Label>
-                    <Textarea
-                      rows={2}
-                      placeholder="Ghi rõ tồn tại, hạn chế hoặc khuyết điểm cần khắc phục..."
-                      value={weaknesses}
-                      onChange={(e) => setWeaknesses(e.target.value)}
-                      disabled={!!selectedEval.partyCellReview && !isEditingReviewed}
-                      className="text-xs bg-white"
-                    />
-                  </div>
-
-                  </>)}
+                  {dyn03.length === 0 && !form03.isPending && (
+                    <p className="rounded-lg border border-dashed border-slate-300 p-3 text-xs text-slate-500">Mẫu 03 của đợt không có ô cần nhập — hệ thống tự điền khi xuất.</p>
+                  )}
                   {/* Chữ ký Bí thư Chi bộ */}
                   <div className="p-3 bg-white border border-slate-200 rounded-lg space-y-2">
                     <div className="flex items-center justify-between gap-2">

@@ -522,8 +522,6 @@ export interface EmulationDossierRequestDto {
   scannedMinutesUrl?: string;
   scannedSummaryListUrl?: string;
   collectiveReportJson?: string;
-  /** Thư ký cuộc họp (PHASE-14). */
-  meetingSecretaryId?: string;
   /** "Thông tin bổ sung" của các mẫu đơn vị: {mã mẫu: {biến: giá trị}}. */
   extraValues?: Record<string, Record<string, unknown>>;
 }
@@ -564,13 +562,6 @@ export interface EmulationDossierResponseDto {
   councilNote?: string;
   // PHASE-14: chữ ký từ Profile
   leaderName?: string;
-  meetingSecretaryId?: string;
-  meetingSecretaryName?: string;
-  minutesSignRequested?: boolean;
-  secretarySigned?: boolean;
-  secretarySignedAt?: string;
-  secretarySignature?: string;
-  secretaryRejectReason?: string;
   leaderSignature?: string;
   nominations: EmulationNominationDto[];
   version: number;

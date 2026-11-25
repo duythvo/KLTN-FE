@@ -51,7 +51,6 @@ const EvaluationFormTemplatesPage    = lazy(() => import("@/pages/EvaluationForm
 const MonthlyRatingsImportPage       = lazy(() => import("@/pages/MonthlyRatingsImportPage"));
 const MyEmulationHistoryPage         = lazy(() => import("@/pages/MyEmulationHistoryPage"));
 const SubmittedDossiersPage          = lazy(() => import("@/pages/SubmittedDossiersPage"));
-const MinutesSignPage               = lazy(() => import("@/pages/MinutesSignPage"));
 const SignRequestsPage              = lazy(() => import("@/pages/SignRequestsPage"));
 const PersonalEvaluationDossierPage  = lazy(() => import("@/pages/PersonalEvaluationDossierPage"));
 const CvSupplementPage              = lazy(() => import("@/pages/CvSupplementPage"));
@@ -179,7 +178,6 @@ function App() {
                   </RoleRoute>
                 }
               />
-              <Route path="/evaluation/minutes-sign/:id" element={<MinutesSignPage />} />
               <Route path="/evaluation/sign-requests" element={<SignRequestsPage />} />
               <Route path="/evaluation/sign-requests/:id" element={<SignRequestsPage />} />
               <Route path="/evaluation/my-dossier" element={<PersonalEvaluationDossierPage />} />

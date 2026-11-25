@@ -63,7 +63,6 @@ export const UNIT_PROPOSAL_MESSAGES = {
   // Lưu / nộp
   saveDraftSuccess: "Lưu hồ sơ thành công",
   saveDraftFailed: "Không thể lưu hồ sơ",
-  secretarySaved: "Lưu hồ sơ chờ Trưởng khoa duyệt thành công",
   ceilingNeedsExplanation: "Vượt trần CSTĐCS: cần nhập giải trình đặc cách",
   submitExceptionSuccess: "Nộp hồ sơ kèm giải trình đặc cách thành công",
   submitSuccess: "Đã ký và hoàn tất hồ sơ đơn vị",

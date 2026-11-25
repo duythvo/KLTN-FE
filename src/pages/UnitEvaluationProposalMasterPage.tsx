@@ -1,5 +1,6 @@
 import { IndividualReviewPanel } from "@/features/evaluation/meeting/IndividualReviewPanel";
-import { UnitExtraForms } from "@/features/evaluation/UnitExtraForms";
+import { MarkerTemplateForm } from "@/features/formTemplates/components/MarkerTemplateForm";
+import { shapeFields, splitUnitForm, unitFormIssues, unitFormValues, useUnitFormFields } from "@/features/evaluation/unitTemplateForm";
 import { NO_SCHOOL } from "@/features/evaluation/schoolMode";
 import { useQuery } from "@tanstack/react-query";
 import type { SourceContext } from "@/services/formTemplate.types";
@@ -52,11 +53,11 @@ import { evaluationApi } from "@/features/evaluation/api";
 import { meetingApi } from "@/features/evaluation/meeting/api";
 import { achievementApi } from "@/features/evaluation/history";
 import {
-  agreement, buildMau01, buildMau02, buildMau0405, mau03Bytes, UNIT_TITLE_LABEL, type UnitDossierExport,
+  buildMau01, buildMau0405, mau03Bytes, UNIT_TITLE_LABEL, type UnitDossierExport,
 } from "@/features/evaluation/exportUnitDossier";
 
 import {
-  buildMau07Data, EMPTY_MAU07, MAU07_I, MAU07_II1, MAU07_II2, mau07Json, mau07Totals, mau07Valid, parseMau07, type Mau07Input,
+  buildMau07Data, EMPTY_MAU07, MAU07_II1, MAU07_II2, mau07Json, mau07Totals, parseMau07, type Mau07Input,
 } from "@/features/evaluation/mau07";
 
 const reportGender = (json?: string | null): string => {
@@ -228,10 +229,6 @@ export default function UnitEvaluationProposalMasterPage() {
         r.name === "ADMIN" ||
         r.name === "QUAN_TRI_VIEN_HE_THONG"
     ) || false;
-  const isSecretary =
-    (user?.roles?.some((r) => r.name === "THU_KY" || r.name === "QUAN_TRI_VIEN_KHOA") &&
-      !isDeanOrHead) ||
-    false;
 
   const [activeTab, setActiveTab] = useState<string>(() => normalizeTab(searchParams.get("tab")));
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
@@ -245,6 +242,11 @@ export default function UnitEvaluationProposalMasterPage() {
   const unitContext = () => ({ periodId: selectedPeriodId || undefined, departmentId: selectedDeptId || undefined });
   const fill = (code: FormTemplateCode, data: Record<string, unknown>) => fillForm(code, { ...extrasOf(code), ...data }, undefined, unitContext());
   const exportUnit = (code: FormTemplateCode, data: Record<string, unknown>, fileName: string) => exportForm(code, { ...extrasOf(code), ...data }, fileName, undefined, unitContext());
+  // Tờ trình, Mẫu 07, Mẫu 4/5 sinh theo mẫu của đợt (ô bind + biến mới); mẫu không có ô nhập → không hiện form
+  const m1Query = useUnitFormFields("MAU_1_TO_TRINH", selectedPeriodId);
+  const m07Query = useUnitFormFields("MAU_07_DON_VI", selectedPeriodId);
+  const m4Query = useUnitFormFields("MAU_4_TAP_THE_LDTT", selectedPeriodId);
+  const m5Query = useUnitFormFields("MAU_5_TAP_THE_LDXS", selectedPeriodId);
 
   const currentDept = departments.find((d) => d.id === selectedDeptId);
   const selectedPeriod = periods.find((p) => p.id === selectedPeriodId);
@@ -256,7 +258,6 @@ export default function UnitEvaluationProposalMasterPage() {
   const [saving, setSaving] = useState(false);
 
   // Chữ ký (PHASE-14): Trưởng đơn vị và thư ký cuộc họp ký bằng chữ ký Profile — không vẽ / scan trên trang này
-  const [meetingSecretaryId, setMeetingSecretaryId] = useState<string>("");
   /** Nhận xét của lãnh đạo (Mẫu 01/02 III) — mở sau khi họp xong. */
   const [leaderComments, setLeaderComments] = useState<import("@/features/evaluation/api").LeaderComments | null>(null);
   /** PHASE-15: quyết định đã ký — điền mục IV Mẫu 01/02 và phần Nhà trường Mẫu 07. */
@@ -293,7 +294,7 @@ export default function UnitEvaluationProposalMasterPage() {
     useState<AnnualEvaluationRating | undefined>(undefined);
 
   // ── MẪU 07: Phiếu tự chấm điểm đơn vị (Thang 100 điểm chuẩn) ───────
-  // ── THÔNG TIN CUỘC HỌP CHUNG CỦA ĐƠN VỊ (Mẫu 05, 08 & Biên bản 02) ────
+  // ── KẾT QUẢ BÌNH XÉT ONLINE (ngày = ngày đóng vòng 1; số người dự = số người đã bỏ phiếu) ────
   const [meetingDate, setMeetingDate] = useState("");
   const [totalStaffCount, setTotalStaffCount] = useState<number>(0);
   // Số người dự họp lấy từ vòng 1 cuộc họp đơn vị (mẫu số tỷ lệ biểu quyết, PHASE-10 S2-D2)
@@ -301,7 +302,6 @@ export default function UnitEvaluationProposalMasterPage() {
   const [absentCount, setAbsentCount] = useState<number>(0);
   const [voteRatioQuality, setVoteRatioQuality] = useState<number>(100);
   const [scannedQualityMinutesUrl, setScannedQualityMinutesUrl] = useState("");
-  const [scannedMinutesUrl, setScannedMinutesUrl] = useState("");
 
   // ── BÌNH XÉT THI ĐUA (Tờ trình 01, Bảng tổng hợp Mẫu 03) ──────────
   const [unitTitleProposed, setUnitTitleProposed] = useState("NONE");
@@ -335,14 +335,7 @@ export default function UnitEvaluationProposalMasterPage() {
     measuresAndCauses: string;
     partyPolicyCompliance: string;
     partyAndUnionActivities: string;
-    // Thông tin cuộc họp in vào Biên bản Mẫu 2
-    meetingLocation: string;
     chairmanName: string;
-    chairmanPosition: string;
-    secretaryName: string;
-    secretaryPosition: string;
-    meetingEndTime: string;
-    meetingAgreeCount: string;
   }>({
     address: "",
     phone: "",
@@ -354,24 +347,9 @@ export default function UnitEvaluationProposalMasterPage() {
     measuresAndCauses: "",
     partyPolicyCompliance: "",
     partyAndUnionActivities: "",
-    meetingLocation: "",
     chairmanName: "",
-    chairmanPosition: "",
-    secretaryName: "",
-    secretaryPosition: "",
-    meetingEndTime: "",
-    meetingAgreeCount: "",
   });
-  const meetingLocation = collectiveReport.meetingLocation;
   const meetingChairman = dossier?.leaderName || collectiveReport.chairmanName;
-  // Thư ký cuộc họp: chọn trong viên chức của đơn vị (mặc định người có vai trò Thư ký)
-  const secretaryOptions = (() => {
-    const list = staffEvaluations.map((s) => ({ id: s.userId, name: s.fullName }));
-    if (dossier?.meetingSecretaryId && !list.some((o) => o.id === dossier.meetingSecretaryId))
-      list.unshift({ id: dossier.meetingSecretaryId, name: dossier.meetingSecretaryName || "Thư ký đơn vị" });
-    return list;
-  })();
-  const meetingSecretary = secretaryOptions.find((o) => o.id === meetingSecretaryId)?.name ?? "";
   const unitLeaderName = dossier?.leaderName || "";
   // Sau khi nộp: bản sao chữ ký lúc nộp; trước khi nộp: chữ ký Profile của Trưởng đơn vị đang đăng nhập
   const unitLeaderSignature = dossier?.leaderSignature || (isDeanOrHead ? user?.signatureUrl ?? "" : "");
@@ -431,7 +409,6 @@ export default function UnitEvaluationProposalMasterPage() {
         evaluationApi.getDepartmentEvaluations(deptId, periodId).catch(() => []),
       ]);
       const round1 = await meetingApi.current(periodId, deptId, "UNIT_RATING").catch(() => null);
-      const round2 = await meetingApi.current(periodId, deptId, "UNIT_CSTDCS").catch(() => null);
 
       setUnitEval(evalData);
       setDossier(dossierData);
@@ -458,7 +435,7 @@ export default function UnitEvaluationProposalMasterPage() {
       setProposedRating(evalData.proposedRating || undefined);
 
       // Cuộc họp chung
-      const dateCommon = dossierData.meetingDate || evalData.meetingDate || round1?.openedAt;
+      const dateCommon = round1?.closedAt || round1?.openedAt || dossierData.meetingDate || evalData.meetingDate;
       setMeetingDate(localDay(dateCommon));
       const staffTotal = evalData.totalStaffCount || precheckData.totalStaff || 0;
       const attendees = round1?.attendeeCount ?? dossierData.attendeeCount ?? 0;
@@ -472,9 +449,7 @@ export default function UnitEvaluationProposalMasterPage() {
       setScannedProposalUrl(dossierData.scannedProposalUrl || "");
       setScannedIndividualMinutesUrl(dossierData.scannedIndividualMinutesUrl || "");
       setScannedQualityMinutesUrl(dossierData.scannedQualityMinutesUrl || "");
-      setScannedMinutesUrl(dossierData.scannedMinutesUrl || "");
       setScannedSummaryListUrl(dossierData.scannedSummaryListUrl || "");
-      setMeetingSecretaryId(dossierData.meetingSecretaryId || "");
       evaluationApi.getLeaderComments(periodId, deptId).then(setLeaderComments).catch(() => setLeaderComments(null));
       evaluationApi.getDecision(periodId).then(setDecision).catch(() => setDecision(null));
 
@@ -489,13 +464,6 @@ export default function UnitEvaluationProposalMasterPage() {
         } catch {
           // ignore parse error
         }
-      }
-      // giờ kết thúc họp: chưa nhập thì lấy lúc đóng vòng bầu cuối cùng
-      const endAt = round2?.closedAt ?? round1?.closedAt;
-      if (endAt) {
-        const t = new Date(endAt);
-        const hhmm = `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
-        setCollectiveReport((prev) => (prev.meetingEndTime ? prev : { ...prev, meetingEndTime: hhmm }));
       }
 
       // Bình xét thi đua
@@ -663,7 +631,7 @@ export default function UnitEvaluationProposalMasterPage() {
       workReportSummary: JSON.stringify(reportData),
       criteriaScoresJson: mau07Json(mau07),
       proposedRating,
-      meetingMinutesSummary: `Cuộc họp tại ${meetingLocation}. Chủ trì: ${meetingChairman}, Thư ký: ${meetingSecretary}. Biểu quyết thống nhất xếp loại: ${voteRatioQuality}%.`,
+      meetingMinutesSummary: `Bình xét online. Trưởng đơn vị: ${meetingChairman}. Biểu quyết thống nhất xếp loại: ${voteRatioQuality}%.`,
       meetingDate: meetingDate || undefined,
       attendeeCount,
       totalStaffCount: totalStaffCount || precheck?.totalStaff || 0,
@@ -689,10 +657,8 @@ export default function UnitEvaluationProposalMasterPage() {
       scannedProposalUrl,
       scannedIndividualMinutesUrl,
       scannedQualityMinutesUrl,
-      scannedMinutesUrl,
       scannedSummaryListUrl,
       collectiveReportJson: JSON.stringify(collectiveReport),
-      meetingSecretaryId: meetingSecretaryId || undefined,
     };
   };
 
@@ -701,7 +667,7 @@ export default function UnitEvaluationProposalMasterPage() {
     setSaving(true);
     try {
       await Promise.all([
-        // đánh giá tập thể chỉ lưu được sau bình xét cá nhân (server chặn); trước đó chỉ lưu hồ sơ (vd. thư ký tạm)
+        // đánh giá tập thể chỉ lưu được sau bình xét cá nhân (server chặn); trước đó chỉ lưu hồ sơ
         meetingDone ? evaluationApi.saveUnitEvaluationDraft(buildEvaluationRequestDto()) : Promise.resolve(),
         evaluationApi.saveEmulationDossierDraft(buildDossierRequestDto()),
       ]);
@@ -724,13 +690,8 @@ export default function UnitEvaluationProposalMasterPage() {
     }
 
     const missing = [
-      !proposalNumber.trim() && "số tờ trình",
-      !meetingDate && "ngày họp",
-      !meetingLocation.trim() && "địa điểm họp",
-      !collectiveReport.meetingEndTime && "giờ kết thúc họp",
-      (collectiveReport.meetingAgreeCount === "" || Number(collectiveReport.meetingAgreeCount) > attendeeCount) && "số người nhất trí (không vượt số dự họp)",
-      !meetingSecretaryId && "thư ký cuộc họp",
-      !dossier?.secretarySigned && "chữ ký thư ký cuộc họp trên biên bản",
+      m1Issues.length > 0 && `tờ trình (${m1Issues.join("; ")})`,
+      mCIssues.length > 0 && `báo cáo thành tích tập thể (${mCIssues.join("; ")})`,
     ].filter(Boolean);
     if (missing.length) {
       toast.error(`Chưa nộp được — còn thiếu: ${missing.join(", ")}.`);
@@ -745,7 +706,7 @@ export default function UnitEvaluationProposalMasterPage() {
     try {
       await evaluationApi.saveUnitEvaluationDraft(buildEvaluationRequestDto());
       await evaluationApi.saveEmulationDossierDraft(buildDossierRequestDto());
-      // Hệ thống điền Mẫu 1, 2, 3, 4/5 kèm chữ ký Profile và đính vào hồ sơ (thay bản scan — PHASE-14)
+      // Hệ thống điền Mẫu 1, 3, 4/5 kèm chữ ký Profile và đính vào hồ sơ (bình xét online: không còn biên bản Mẫu 2)
       // người ký là người đang nộp: tên dưới chữ ký và tên chủ trì phải khớp chữ ký
       const base = exportInput();
       const signer = user?.fullName ?? unitLeaderName;
@@ -754,7 +715,6 @@ export default function UnitEvaluationProposalMasterPage() {
         (await evaluationApi.uploadDossierScan(new File([blob], name), selectedPeriodId, selectedDeptId)).objectKey;
       const files = {
         scannedProposalUrl: await put(await fill("MAU_1_TO_TRINH", buildMau01(input)), `01_ToTrinh_${fileDept}.docx`),
-        scannedMinutesUrl: await put(await fill("MAU_2_BIEN_BAN", buildMau02(input)), `02_BienBanHopThiDua_${fileDept}.docx`),
         scannedSummaryListUrl: await put(await mau03Bytes(input), `03_TongHopKhenThuong_${fileDept}.xlsx`),
         scannedCollectiveReportUrl: UNIT_TITLE_LABEL[unitTitleProposed]
           ? await put(await fill(collectiveTemplate().code, await collectiveData(input)), `${collectiveTemplate().name}_${fileDept}.docx`)
@@ -784,35 +744,77 @@ export default function UnitEvaluationProposalMasterPage() {
     proposalDate: signDay(),
     unitTitleProposed,
     unitRating: proposedRating,
+    // bình xét online: ngày = ngày đóng vòng 1, số người dự = số người đã bỏ phiếu; không còn địa điểm / thư ký
     meeting: {
       date: meetingDate,
-      location: meetingLocation,
+      location: "",
       chairmanName: meetingChairman,
-      chairmanPosition: collectiveReport.chairmanPosition,
-      secretaryName: meetingSecretary,
-      secretaryPosition: collectiveReport.secretaryPosition,
+      chairmanPosition: "",
+      secretaryName: "",
+      secretaryPosition: "",
       attendeeCount: attendeeCount || null,
       absentCount: attendeeCount ? absentCount : null,
-      endTime: collectiveReport.meetingEndTime,
-      agreeCount: collectiveReport.meetingAgreeCount === "" ? null : Number(collectiveReport.meetingAgreeCount),
+      endTime: "",
+      agreeCount: null,
     },
     guidance: { number: selectedPeriod?.guidanceDocNumber, date: selectedPeriod?.guidanceDocDate },
     leaderName: unitLeaderName,
     leaderSignature: unitLeaderSignature,
-    secretarySignature: dossier?.secretarySignature,
     nominations,
     genderByUser: Object.fromEntries(staffEvaluations.map((s) => [s.userId, reportGender(s.cstdcsReportJson)])),
   });
   const fileDept = currentDept?.departmentCode || "DonVi";
 
-  // Thứ tự giai đoạn bình xét: chọn thư ký tạm (khi giai đoạn bắt đầu) → bình xét cá nhân →
+  // Thứ tự giai đoạn bình xét: bình xét cá nhân online →
   // nhận xét của lãnh đạo + đánh giá tập thể (song song) → tổng hợp & ký nộp (cần cả hai)
-  const reviewDeadline = selectedPeriod?.reviewDeadline;
-  const stageStarted = !reviewDeadline || new Date() >= new Date(reviewDeadline);
-  const stageStartText = reviewDeadline ? new Date(reviewDeadline).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }) : "";
   const meetingDone = !!leaderComments?.meetingFinished;
   const commentsDone = !!leaderComments?.meetingFinished && leaderComments.rows.every((r) => r.leaderSelf || !!r.leaderComment?.trim());
-  const unitDone = !!unitEval?.proposedRating && mau07Valid(parseMau07(unitEval?.criteriaScoresJson));
+  // ── Mẫu 07: ô theo mẫu, phần tính điểm (tổng I, II, II.1 hệ thống) giữ trong code ──
+  const ii2Option = (l: (typeof MAU07_II2)[number]) => `${l.level} · ${l.text} (${l.score} điểm)`;
+  const m07Fields = shapeFields(m07Query.data ?? [], ({ bind }) =>
+    bind && /^i[1-5]$/.test(bind) ? { type: "number", min: 0, max: 20, placeholder: "0–20" }
+      : bind === "ii2" ? { type: "select", options: MAU07_II2.map(ii2Option), placeholder: "Chọn 1 mức" }
+      : bind === "ii3" ? { type: "number", min: 0, max: 5, placeholder: "Số nhiệm vụ khác (1 nhiệm vụ = 2 điểm, tối đa 5)" } : null);
+  const m07Values = (x: Mau07Input) => unitFormValues(m07Fields, {
+    i1: x.i[0], i2: x.i[1], i3: x.i[2], i4: x.i[3], i5: x.i[4], ii3: x.ii3Count,
+    ii2: (() => { const l = MAU07_II2.find((v) => v.level === x.ii2Level); return l ? ii2Option(l) : ""; })(),
+  }, extrasOf("MAU_07_DON_VI"));
+  const mau07Ok = (x: Mau07Input) => unitFormIssues(m07Fields.map((f) => f.field), m07Values(x)).length === 0;
+  const applyM07 = (v: Record<string, unknown>) => {
+    const { binds, extras } = splitUnitForm(m07Fields, v);
+    setMau07((prev) => ({
+      i: prev.i.map((old, k) => (`i${k + 1}` in binds ? binds[`i${k + 1}`] : old)),
+      ii2Level: "ii2" in binds ? MAU07_II2.find((l) => ii2Option(l) === binds.ii2)?.level ?? "" : prev.ii2Level,
+      ii3Count: "ii3" in binds ? binds.ii3 : prev.ii3Count,
+    }));
+    setUnitExtras((p) => ({ ...p, MAU_07_DON_VI: extras }));
+  };
+  const unitDone = !!unitEval?.proposedRating && mau07Ok(parseMau07(unitEval?.criteriaScoresJson));
+
+  // ── Tờ trình (Mẫu 1): số tờ trình + biến mới theo mẫu ──
+  const m1Fields = m1Query.data ?? [];
+  const m1Values = unitFormValues(m1Fields, { proposalNumber }, extrasOf("MAU_1_TO_TRINH"));
+  const m1Issues = unitFormIssues(m1Fields.map((f) => f.field), m1Values);
+  const applyM1 = (v: Record<string, unknown>) => {
+    const { binds, extras } = splitUnitForm(m1Fields, v);
+    if ("proposalNumber" in binds) setProposalNumber(binds.proposalNumber);
+    setUnitExtras((p) => ({ ...p, MAU_1_TO_TRINH: extras }));
+  };
+
+  // ── Báo cáo thành tích tập thể (Mẫu 4 / 5) theo danh hiệu tập thể đề nghị ──
+  const collectiveCode: FormTemplateCode = unitTitleProposed === "TITLE_LDXS_TT" ? "MAU_5_TAP_THE_LDXS" : "MAU_4_TAP_THE_LDTT";
+  const mCFields = (collectiveCode === "MAU_5_TAP_THE_LDXS" ? m5Query : m4Query).data ?? [];
+  const mCValues = unitFormValues(mCFields, {
+    ...collectiveReport,
+    tasksResult: collectiveReport.tasksResult || reportKetQua2, measuresAndCauses: collectiveReport.measuresAndCauses || reportPhuongHuong,
+    partyPolicyCompliance: collectiveReport.partyPolicyCompliance || reportKetQua1, partyAndUnionActivities: collectiveReport.partyAndUnionActivities || reportKetQua3,
+  }, extrasOf(collectiveCode));
+  const mCIssues = unitTitleProposed !== "NONE" ? unitFormIssues(mCFields.map((f) => f.field), mCValues) : [];
+  const applyMC = (v: Record<string, unknown>) => {
+    const { binds, extras } = splitUnitForm(mCFields, v);
+    setCollectiveReport((prev) => ({ ...prev, ...binds }));
+    setUnitExtras((p) => ({ ...p, [collectiveCode]: extras }));
+  };
 
   /** Mục III Mẫu 01/02: ngày + chữ ký + tên chỉ có sau khi Trưởng khoa ký duyệt & nộp. */
   const part3For = (r: LeaderCommentRow): Mau0102Part3 => {
@@ -890,14 +892,14 @@ export default function UnitEvaluationProposalMasterPage() {
     dossier?.status === "COUNCIL_APPROVED";
 
   // phần tập thể / hồ sơ đơn vị: trưởng đơn vị và thư ký sửa (QTV khoa chỉ xem); quản trị hệ thống vẫn sửa được
-  const canEditUnit = (user?.roles ?? []).some((r) => ["TRUONG_KHOA", "TRUONG_DON_VI", "THU_KY", "ADMIN", "QUAN_TRI_VIEN_HE_THONG"].includes(r.name));
+  const canEditUnit = (user?.roles ?? []).some((r) => ["TRUONG_KHOA", "TRUONG_DON_VI", "ADMIN", "QUAN_TRI_VIEN_HE_THONG"].includes(r.name));
   const isReadOnly = isDossierFinal || !canEditUnit;
 
   // ── (1) Dữ liệu chưa lưu giữ trong trình duyệt: Mẫu 07, báo cáo tập thể, tờ trình / cuộc họp ──
-  // Lưu tạm ở trình duyệt (không tự lưu lên server: tự lưu thông tin cuộc họp sẽ làm chữ ký thư ký mất hiệu lực).
+  // Lưu tạm ở trình duyệt (chỉ lưu lên server khi bấm Lưu nháp).
   const draftKey = selectedPeriodId && selectedDeptId && user?.personalId ? `ees-unit-draft:${selectedPeriodId}:${selectedDeptId}:${user.personalId}` : "";
   const formSnapshot = JSON.stringify({
-    mau07, collectiveReport, proposalNumber, proposalDate, meetingDate, meetingSecretaryId, proposedRating, unitTitleProposed,
+    mau07, collectiveReport, proposalNumber, proposalDate, proposedRating, unitTitleProposed,
     reportKetQua1, reportKetQua2, reportKetQua3, reportKetQua4, reportTonTai, reportNguyenNhan, reportPhuongHuong,
     hasExceptionExplanation, exceptionExplanationText,
   });
@@ -907,7 +909,6 @@ export default function UnitEvaluationProposalMasterPage() {
     if (d.mau07) setMau07(d.mau07 as Mau07Input);
     if (d.collectiveReport) setCollectiveReport(d.collectiveReport as typeof collectiveReport);
     setProposalNumber(String(d.proposalNumber ?? "")); setProposalDate(String(d.proposalDate ?? ""));
-    setMeetingDate(String(d.meetingDate ?? "")); setMeetingSecretaryId(String(d.meetingSecretaryId ?? ""));
     if (d.proposedRating) setProposedRating(d.proposedRating as AnnualEvaluationRating);
     if (d.unitTitleProposed) setUnitTitleProposed(String(d.unitTitleProposed));
     setReportKetQua1(String(d.reportKetQua1 ?? "")); setReportKetQua2(String(d.reportKetQua2 ?? ""));
@@ -954,40 +955,6 @@ export default function UnitEvaluationProposalMasterPage() {
     setRestoredAt(null);
     if (selectedPeriodId && selectedDeptId) void loadData(selectedPeriodId, selectedDeptId);
   };
-
-  // ── (2) Đang chờ thư ký ký biên bản: kiểm tra mỗi 10 giây (và khi quay lại tab) ──
-  const waitingMinutes = !!dossier?.id && !!dossier.meetingSecretaryId && !dossier.secretarySigned && !isReadOnly;
-  // thông tin cuộc họp lần gần nhất đọc từ máy chủ — đổi (thư ký vừa lưu) thì nạp vào form, không đè khi chỉ mình sửa
-  const lastMinutesRef = useRef<string | null>(null);
-  const checkMinutes = async (manual = false) => {
-    if (!dossier?.id) return;
-    try {
-      const m = await evaluationApi.getMinutes(dossier.id);
-      const snap = JSON.stringify([m.meetingDate, m.meetingLocation, m.meetingEndTime, m.agreeCount, m.chairmanPosition, m.secretaryPosition]);
-      if (lastMinutesRef.current !== null && lastMinutesRef.current !== snap && !m.signed) {
-        setMeetingDate(m.meetingDate || "");
-        setCollectiveReport((prev) => ({ ...prev, meetingLocation: m.meetingLocation, meetingEndTime: m.meetingEndTime,
-          meetingAgreeCount: m.agreeCount, chairmanPosition: m.chairmanPosition, secretaryPosition: m.secretaryPosition }));
-        toast.info(`${m.secretaryName || "Thư ký"} vừa cập nhật thông tin cuộc họp.`);
-      }
-      lastMinutesRef.current = snap;
-      if (m.signed) {
-        toast.success(`${m.secretaryName || "Thư ký"} đã ký biên bản.`);
-        setDossier((d) => d ? { ...d, secretarySigned: true, secretarySignedAt: m.signedAt ?? undefined } : d);
-        if (selectedPeriodId && selectedDeptId) void loadData(selectedPeriodId, selectedDeptId); // lấy ảnh chữ ký để điền biên bản
-      } else if (m.rejectReason) {
-        setDossier((d) => d ? { ...d, minutesSignRequested: false, secretaryRejectReason: m.rejectReason ?? undefined } : d);
-        toast.warning("Thư ký báo sai biên bản: " + m.rejectReason);
-      } else if (manual) toast.info("Thư ký chưa ký.");
-    } catch { if (manual) toast.error("Không kiểm tra được trạng thái ký."); }
-  };
-  useEffect(() => {
-    if (!waitingMinutes) return;
-    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void checkMinutes(); }, 10_000);
-    const onFocus = () => void checkMinutes();
-    window.addEventListener("focus", onFocus);
-    return () => { window.clearInterval(timer); window.removeEventListener("focus", onFocus); };
-  }, [waitingMinutes, dossier?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Bước 1: Họp Đơn Vị & Bình Xét Cá Nhân (Mở sẵn)
   // Họp xong thật (backend: đã đóng vòng cuối / danh sách rỗng) — không suy từ danh sách đề cử
@@ -1051,8 +1018,6 @@ export default function UnitEvaluationProposalMasterPage() {
   const unitDocs: UnitDoc[] = [
     { form: "Mẫu số 1", title: "Tờ trình đề nghị khen thưởng", kind: "docx", fileName: `01_ToTrinh_${fileDept}.docx`,
       make: stored(scannedProposalUrl, () => fill("MAU_1_TO_TRINH", buildMau01(exportInput()))) },
-    { form: "Mẫu số 2", title: "Biên bản họp thi đua đơn vị", kind: "docx", fileName: `02_BienBanHopThiDua_${fileDept}.docx`,
-      make: stored(scannedMinutesUrl, () => fill("MAU_2_BIEN_BAN", buildMau02(exportInput()))) },
     { form: "Mẫu số 3", title: "Danh sách đề nghị khen thưởng", kind: "xlsx", fileName: `03_TongHopKhenThuong_${fileDept}.xlsx`,
       make: stored(scannedSummaryListUrl, () => mau03Bytes(exportInput())) },
     ...(UNIT_TITLE_LABEL[unitTitleProposed] ? [{
@@ -1164,26 +1129,23 @@ export default function UnitEvaluationProposalMasterPage() {
       missing={archiveTargets().length} archiving={archiving} onArchive={isUnitHead ? () => void archiveAll() : undefined} />
   );
 
-  const agreeOk = collectiveReport.meetingAgreeCount !== "" && Number(collectiveReport.meetingAgreeCount) <= attendeeCount;
-  const meetingInfoOk = !!meetingDate && !!meetingLocation?.trim() && !!collectiveReport.meetingEndTime && agreeOk && !!meetingSecretaryId;
   const explanationOk = !isCeilingExceeded || (hasExceptionExplanation && !!exceptionExplanationText.trim());
   // cùng điều kiện với handleSubmit — hiện trước để người dùng biết còn thiếu gì
   const readiness: { label: string; ok: boolean; wait?: boolean; href: string }[] = [
     { label: "Đánh giá đơn vị (Mẫu 07) đã lưu", ok: unitDone, href: "#unit-steps" },
     ...(isCeilingExceeded ? [{ label: "Giải trình vượt chỉ tiêu CSTĐCS", ok: explanationOk, href: "#khoi-danh-sach" }] : []),
-    { label: "Số tờ trình", ok: !!proposalNumber.trim(), href: "#don-vi-to-trinh" },
-    { label: "Thông tin cuộc họp và thư ký", ok: meetingInfoOk, href: "#khoi-bien-ban" },
-    { label: "Thư ký cuộc họp ký biên bản", ok: !!dossier?.secretarySigned, wait: !!dossier?.meetingSecretaryId && !dossier?.secretarySigned, href: "#khoi-bien-ban" },
+    { label: "Tờ trình (Mẫu 1)", ok: m1Issues.length === 0, href: "#don-vi-to-trinh" },
+    ...(unitTitleProposed !== "NONE" ? [{ label: "Báo cáo thành tích tập thể (Mẫu 4/5)", ok: mCIssues.length === 0, href: "#don-vi-danh-hieu" }] : []),
   ];
   const missingCount = readiness.filter((r) => !r.ok).length;
   const recPages = Math.max(1, Math.ceil(recommendedPeople.length / 10));
   const recSafePage = Math.min(recPage, recPages - 1);
   const unitTasks: (DossierTask & { tab: string })[] = [
-    { key: "hop", label: "Họp và bình xét cá nhân", level: "required", tab: "meeting_individual", href: "#unit-steps", done: isStep1Completed },
-    { key: "mau07", label: "Tự đánh giá đơn vị (Mẫu 07)", level: "required", tab: "collective", href: "#don-vi-mau07", done: isDossierFinal || (meetingDone && mau07Valid(mau07)) },
+    { key: "hop", label: "Bình xét cá nhân (bỏ phiếu online)", level: "required", tab: "meeting_individual", href: "#unit-steps", done: isStep1Completed },
+    { key: "mau07", label: "Tự đánh giá đơn vị (Mẫu 07)", level: "required", tab: "collective", href: "#don-vi-mau07", done: isDossierFinal || (meetingDone && mau07Ok(mau07)) },
     { key: "xep-loai", label: "Đề xuất xếp loại chất lượng đơn vị", level: "required", tab: "collective", href: "#don-vi-xep-loai", done: isDossierFinal || (meetingDone && !!proposedRating) },
     { key: "danh-hieu", label: "Đề xuất danh hiệu tập thể", level: "optional", tab: "collective", href: "#don-vi-danh-hieu", done: meetingDone && unitTitleProposed !== "NONE" },
-    { key: "to-trinh", label: "Nhập số tờ trình", level: "required", tab: "proposal", href: "#don-vi-to-trinh", done: isDossierFinal || (meetingDone && !!proposalNumber.trim()) },
+    { key: "to-trinh", label: "Điền tờ trình (Mẫu 1)", level: "required", tab: "proposal", href: "#don-vi-to-trinh", done: isDossierFinal || (meetingDone && m1Issues.length === 0) },
     { key: "nop", label: NO_SCHOOL ? "Ký và hoàn tất hồ sơ đơn vị" : "Ký duyệt và nộp cấp Trường", level: "required", tab: "proposal", href: "#don-vi-to-trinh", done: isDossierFinal },
   ];
   const openUnitTask = (task: DossierTask) => {
@@ -1353,29 +1315,12 @@ export default function UnitEvaluationProposalMasterPage() {
             BƯỚC 1: CUỘC HỌP ĐƠN VỊ & BÌNH XÉT CÁ NHÂN VIÊN CHỨC
         ══════════════════════════════════════════════════════════════════ */}
         <TabsContent value="meeting_individual" className="space-y-6 pt-4">
-          {/* Thư ký tạm: chọn ngay khi vào giai đoạn bình xét, người này điền & ký biên bản (đổi được ở bước 3) */}
-          <div className="flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-2xs">
-            <div className="min-w-[240px] flex-1 space-y-1.5">
-              <Label htmlFor="meeting-secretary-early" className="text-xs font-semibold">Thư ký cuộc họp (tạm)</Label>
-              <select id="meeting-secretary-early" value={meetingSecretaryId} onChange={(e) => setMeetingSecretaryId(e.target.value)}
-                disabled={isReadOnly || !stageStarted || saving}
-                className="h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm disabled:bg-slate-50">
-                <option value="">— Chọn viên chức —</option>
-                {secretaryOptions.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-              </select>
-            </div>
-            <Button type="button" variant="outline" disabled={isReadOnly || !stageStarted || saving || meetingSecretaryId === (dossier?.meetingSecretaryId ?? "")}
-              onClick={() => void handleSaveDraft()}>Lưu thư ký</Button>
-            {!stageStarted && (
-              <p role="status" className="w-full text-xs text-amber-800">Chưa tới giai đoạn bình xét thi đua (bắt đầu từ {stageStartText}).</p>
-            )}
-          </div>
           <IndividualReviewPanel
             periodId={selectedPeriodId}
             departmentId={selectedDeptId}
             evaluations={staffEvaluations}
-            // điều hành họp: trưởng đơn vị / thư ký (thư ký cuộc họp điều hành ở trang Biên bản họp)
-            readOnly={isReadOnly || !(user?.roles ?? []).some((r) => ["TRUONG_KHOA", "TRUONG_DON_VI", "THU_KY"].includes(r.name))}
+            // bình xét online: chỉ Trưởng đơn vị đặt lịch, xếp loại lại, chọn khi bằng phiếu
+            readOnly={isReadOnly || !(user?.roles ?? []).some((r) => ["TRUONG_KHOA", "TRUONG_DON_VI"].includes(r.name))}
             onChanged={() => void loadData(selectedPeriodId, selectedDeptId)}
             onDone={() => { void loadData(selectedPeriodId, selectedDeptId); handleTabChange("collective"); }}
           />
@@ -1445,7 +1390,6 @@ export default function UnitEvaluationProposalMasterPage() {
           {/* Mẫu 07: Phiếu đánh giá, xếp loại chất lượng đơn vị — căn cứ chọn mức xếp loại (PHASE-13) */}
           {(() => {
             const t = mau07Totals(mau07, precheck?.criteriaII1Score);
-            const setI = (k: number, v: string) => setMau07({ ...mau07, i: mau07.i.map((x, j) => (j === k ? v : x)) });
             return (
               <Card id="don-vi-mau07" className="scroll-mt-24 border-slate-200 shadow-xs">
                 <CardHeader className="border-b border-slate-200 pb-3">
@@ -1458,58 +1402,35 @@ export default function UnitEvaluationProposalMasterPage() {
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-5 pt-5 text-sm">
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between font-semibold text-slate-900">
-                      <span>Tiêu chí I — Tiêu chí chung</span>
-                      <span className="tabular-nums">{t.totalI ?? "—"} / 100</span>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-3 font-semibold text-slate-900">
+                      <span>Tiêu chí I — Tiêu chí chung</span><span className="tabular-nums">{t.totalI ?? "—"} / 100</span>
                     </div>
-                    {MAU07_I.map((text, k) => (
-                      <div key={k} className="flex items-start justify-between gap-3">
-                        <Label htmlFor={`m07-i${k}`} className="text-xs font-normal leading-snug text-slate-700">{k + 1}. {text}</Label>
-                        <Input id={`m07-i${k}`} type="number" min={0} max={20} placeholder="0–20" className="h-8 w-20 shrink-0 bg-white"
-                          value={mau07.i[k]} onChange={(e) => setI(k, e.target.value)} disabled={isReadOnly} />
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between font-semibold text-slate-900">
-                      <span>Tiêu chí II — Kết quả ĐG, XLCL của VC, NLĐ và thực hiện nhiệm vụ</span>
-                      <span className="tabular-nums">{t.totalII ?? "—"} / 100</span>
-                    </div>
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
-                      <div className="flex items-center justify-between font-semibold text-slate-800">
-                        <span>1. Kết quả đánh giá VC, NLĐ (hệ thống tính)</span>
-                        <span className="tabular-nums">{precheck?.criteriaII1Score ?? "—"} / 60</span>
-                      </div>
-                      <p className="mt-1 text-slate-600">
-                        {precheck?.criteriaII1Level
-                          ? `Mức ${precheck.criteriaII1Level}: ${MAU07_II1.find((l) => l.level === precheck.criteriaII1Level)?.text}. `
-                          : "Chưa xác định mức. "}
-                        {precheck?.criteriaII1Reason}
-                      </p>
-                    </div>
-                    <div className="space-y-1.5">
-                      <span className="text-xs font-semibold text-slate-800">2. Thực hiện nhiệm vụ (chọn 1 mức)</span>
-                      {MAU07_II2.map((l) => (
-                        <label key={l.level} className="flex cursor-pointer items-start gap-2 text-xs text-slate-700">
-                          <input type="radio" name="m07-ii2" className="mt-0.5 h-4 w-4 accent-[#21409A]" disabled={isReadOnly}
-                            checked={mau07.ii2Level === l.level} onChange={() => setMau07({ ...mau07, ii2Level: l.level })} />
-                          <span>{l.level} · {l.text} <strong className="tabular-nums">({l.score} điểm)</strong></span>
-                        </label>
-                      ))}
-                    </div>
-                    <div className="flex items-start justify-between gap-3">
-                      <Label htmlFor="m07-ii3" className="text-xs font-normal leading-snug text-slate-700">
-                        3. Nhiệm vụ khác được Nhà trường phê duyệt (hội nghị, hội thảo, đề án, hoạt động cho SV / VC, NLĐ, phục vụ cộng đồng…) —
-                        nhập <strong>số nhiệm vụ</strong> (1 nhiệm vụ = 2 điểm, tối đa 10)
-                      </Label>
-                      <Input id="m07-ii3" type="number" min={0} max={5} placeholder="0–5" className="h-8 w-20 shrink-0 bg-white"
-                        value={mau07.ii3Count} onChange={(e) => setMau07({ ...mau07, ii3Count: e.target.value })} disabled={isReadOnly} />
+                    <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-3 font-semibold text-slate-900">
+                      <span>Tiêu chí II — Kết quả và thực hiện nhiệm vụ</span><span className="tabular-nums">{t.totalII ?? "—"} / 100</span>
                     </div>
                   </div>
-                  {!mau07Valid(mau07) && (
-                    <p className="text-xs text-amber-700">Cần nhập đủ 5 mục Tiêu chí I (0–20), chọn mức II.2 và số nhiệm vụ II.3 trước khi nộp.</p>
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+                    <div className="flex items-center justify-between font-semibold text-slate-800">
+                      <span>II.1 Kết quả đánh giá VC, NLĐ (hệ thống tính)</span>
+                      <span className="tabular-nums">{precheck?.criteriaII1Score ?? "—"} / 60</span>
+                    </div>
+                    <p className="mt-1 text-slate-600">
+                      {precheck?.criteriaII1Level
+                        ? `Mức ${precheck.criteriaII1Level}: ${MAU07_II1.find((l) => l.level === precheck.criteriaII1Level)?.text}. `
+                        : "Chưa xác định mức. "}
+                      {precheck?.criteriaII1Reason}
+                    </p>
+                  </div>
+                  {m07Query.isPending ? <p className="text-xs text-slate-500">Đang tải Mẫu 07…</p> : m07Fields.length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-slate-300 p-3 text-xs text-slate-500">Mẫu 07 của đợt không có ô cần nhập — hệ thống tự điền khi xuất.</p>
+                  ) : (
+                    <MarkerTemplateForm key={`m07-${loadedTick}-${m07Fields.map((f) => f.field.name).join(",")}`} fields={m07Fields.map((f) => f.field)}
+                      initialValues={m07Values(mau07) as never} readOnly={isReadOnly} onChange={(v) => applyM07(v as Record<string, unknown>)}
+                      onSubmit={async () => { toast.success("Phiếu Mẫu 07 hợp lệ."); }} submitLabel="Kiểm tra Mẫu 07" />
+                  )}
+                  {!mau07Ok(mau07) && (
+                    <p className="text-xs text-amber-700">Còn ô bắt buộc của Mẫu 07 chưa điền hoặc chưa hợp lệ.</p>
                   )}
                   <p className="text-xs text-slate-500">Cột "Ban Giám hiệu đánh giá" và phần "Kết quả xếp loại của Nhà trường" do Trường thực hiện.</p>
                 </CardContent>
@@ -1526,7 +1447,7 @@ export default function UnitEvaluationProposalMasterPage() {
               <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-slate-700">
                 <Users className="h-4 w-4 shrink-0 text-slate-500" />
                 <span>
-                  Chủ trì: <strong>{meetingChairman || "—"}</strong> · Thư ký: <strong>{meetingSecretary || "—"}</strong> · Có mặt:{" "}
+                  Trưởng đơn vị: <strong>{meetingChairman || "—"}</strong> · Đã bỏ phiếu (vòng 1):{" "}
                   <strong>
                     {attendeeCount || totalStaffCount || 0}/{totalStaffCount || 0}
                   </strong>
@@ -1694,115 +1615,14 @@ export default function UnitEvaluationProposalMasterPage() {
 
               {isCollectiveReportOpen && (
                 <CardContent className="space-y-6 pt-4">
-                  {/* I. Sơ lược đặc điểm, tình hình (mục chính thức của Mẫu 04/05) */}
-                  <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
-                    <h4 className="text-sm font-semibold text-primary">
-                      I. Sơ lược đặc điểm, tình hình & chức năng nhiệm vụ
-                    </h4>
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                      <div>
-                        <Label className="text-xs font-medium">Trụ sở chính</Label>
-                        <Input
-                          className="mt-1 h-8 bg-white text-xs"
-                          value={collectiveReport.address}
-                          onChange={(e) => setCollectiveReport({ ...collectiveReport, address: e.target.value })}
-                          disabled={isReadOnly}
-                        />
-                      </div>
-                      <div>
-                        <Label className="text-xs font-medium">Điện thoại</Label>
-                        <Input
-                          className="mt-1 h-8 bg-white text-xs"
-                          value={collectiveReport.phone}
-                          onChange={(e) => setCollectiveReport({ ...collectiveReport, phone: e.target.value })}
-                          disabled={isReadOnly}
-                        />
-                      </div>
-                      <div>
-                        <Label className="text-xs font-medium">Website / Email</Label>
-                        <Input
-                          className="mt-1 h-8 bg-white text-xs"
-                          value={collectiveReport.website}
-                          onChange={(e) => setCollectiveReport({ ...collectiveReport, website: e.target.value })}
-                          disabled={isReadOnly}
-                        />
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-1 gap-3 pt-2 md:grid-cols-2">
-                      <div>
-                        <Label className="text-xs font-medium">Quá trình thành lập & phát triển</Label>
-                        <Textarea
-                          className="mt-1 min-h-[60px] bg-white text-xs"
-                          value={collectiveReport.establishmentHistory}
-                          onChange={(e) => setCollectiveReport({ ...collectiveReport, establishmentHistory: e.target.value })}
-                          disabled={isReadOnly}
-                        />
-                      </div>
-                      <div>
-                        <Label className="text-xs font-medium">Cơ cấu tổ chức & nhân sự</Label>
-                        <Textarea
-                          className="mt-1 min-h-[60px] bg-white text-xs"
-                          value={collectiveReport.organizationOverview}
-                          onChange={(e) => setCollectiveReport({ ...collectiveReport, organizationOverview: e.target.value })}
-                          disabled={isReadOnly}
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <Label className="text-xs font-medium">Chức năng, nhiệm vụ</Label>
-                      <Input
-                        className="mt-1 h-8 bg-white text-xs"
-                        value={collectiveReport.functionsAndTasks}
-                        onChange={(e) => setCollectiveReport({ ...collectiveReport, functionsAndTasks: e.target.value })}
-                        disabled={isReadOnly}
-                      />
-                    </div>
-                  </div>
-
-                  {/* II. Thành tích đạt được */}
-                  <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
-                    <h4 className="text-sm font-semibold text-primary">II. Thành tích đạt được</h4>
-                    <div className="space-y-3">
-                      <div>
-                        <Label className="text-xs font-medium">1. Kết quả thực hiện nhiệm vụ chính trị, chuyên môn, NCKH</Label>
-                        <Textarea
-                          className="mt-1 min-h-[60px] bg-white text-xs"
-                          value={collectiveReport.tasksResult || reportKetQua2}
-                          onChange={(e) => setCollectiveReport({ ...collectiveReport, tasksResult: e.target.value })}
-                          disabled={isReadOnly}
-                        />
-                      </div>
-                      <div>
-                        <Label className="text-xs font-medium">2. Biện pháp, nguyên nhân đạt thành tích; phong trào thi đua</Label>
-                        <Textarea
-                          className="mt-1 min-h-[50px] bg-white text-xs"
-                          value={collectiveReport.measuresAndCauses || reportPhuongHuong}
-                          onChange={(e) => setCollectiveReport({ ...collectiveReport, measuresAndCauses: e.target.value })}
-                          disabled={isReadOnly}
-                        />
-                      </div>
-                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                        <div>
-                          <Label className="text-xs font-medium">3. Thực hiện chủ trương, chính sách Đảng, pháp luật</Label>
-                          <Textarea
-                            className="mt-1 min-h-[50px] bg-white text-xs"
-                            value={collectiveReport.partyPolicyCompliance || reportKetQua1}
-                            onChange={(e) => setCollectiveReport({ ...collectiveReport, partyPolicyCompliance: e.target.value })}
-                            disabled={isReadOnly}
-                          />
-                        </div>
-                        <div>
-                          <Label className="text-xs font-medium">4. Hoạt động của tổ chức Đảng, đoàn thể</Label>
-                          <Textarea
-                            className="mt-1 min-h-[50px] bg-white text-xs"
-                            value={collectiveReport.partyAndUnionActivities || reportKetQua3}
-                            onChange={(e) => setCollectiveReport({ ...collectiveReport, partyAndUnionActivities: e.target.value })}
-                            disabled={isReadOnly}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                  {(collectiveCode === "MAU_5_TAP_THE_LDXS" ? m5Query : m4Query).isPending ? <p className="text-xs text-slate-500">Đang tải mẫu…</p>
+                    : mCFields.length === 0 ? (
+                      <p className="rounded-lg border border-dashed border-slate-300 p-3 text-xs text-slate-500">Mẫu báo cáo tập thể của đợt không có ô cần nhập — hệ thống tự điền khi xuất.</p>
+                    ) : (
+                      <MarkerTemplateForm key={`mc-${collectiveCode}-${loadedTick}-${mCFields.map((f) => f.field.name).join(",")}`} fields={mCFields.map((f) => f.field)}
+                        initialValues={mCValues as never} readOnly={isReadOnly} onChange={(v) => applyMC(v as Record<string, unknown>)}
+                        onSubmit={async () => { toast.success("Báo cáo thành tích tập thể hợp lệ."); }} submitLabel="Kiểm tra báo cáo" />
+                    )}
 
                   {/* III. Lấy từ lịch sử tập thể đã được TC-HC xác thực */}
                   <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
@@ -1907,7 +1727,7 @@ export default function UnitEvaluationProposalMasterPage() {
                   ))}
                 </ul>
                 <p className="text-xs text-slate-500">
-                  {isSecretary ? <>Thư ký lưu hồ sơ; <strong>Trưởng đơn vị</strong> {NO_SCHOOL ? "ký và hoàn tất hồ sơ." : "ký duyệt và nộp lên cấp Trường."}</> : NO_SCHOOL ? "Kiểm tra danh sách đề xuất trước khi ký và hoàn tất — hồ sơ cá nhân thành Đơn vị đã duyệt." : "Kiểm tra danh sách đề xuất trước khi ký duyệt và nộp lên Hội đồng Trường."}
+                  {NO_SCHOOL ? "Kiểm tra danh sách đề xuất trước khi ký và hoàn tất — hồ sơ cá nhân thành Đơn vị đã duyệt." : "Kiểm tra danh sách đề xuất trước khi ký duyệt và nộp lên Hội đồng Trường."}
                 </p>
               </CardContent>
             </Card>
@@ -1998,19 +1818,24 @@ export default function UnitEvaluationProposalMasterPage() {
 
           {!(unitDone && commentsDone) && (
             <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-              Tờ trình và biên bản mở sau khi <strong>xong đánh giá tập thể</strong> (mức xếp loại đơn vị + đủ Mẫu 07)
+              Tờ trình mở sau khi <strong>xong đánh giá tập thể</strong> (mức xếp loại đơn vị + đủ Mẫu 07)
               và <strong>có nhận xét của lãnh đạo cho tất cả mọi người</strong> (tab Đánh giá tập thể).
             </p>
           )}
           <fieldset disabled={!(unitDone && commentsDone)} className="space-y-6 disabled:opacity-60">
           {/* ② Tờ trình */}
           <SubmitBlock id="don-vi-to-trinh" n={2} title="Tờ trình"
-            status={proposalNumber.trim() ? "ok" : "warn"}
-            statusText={proposalNumber.trim() ? `Số ${proposalNumber}` : "Thiếu số tờ trình"}>
+            status={m1Issues.length === 0 ? "ok" : "warn"}
+            statusText={m1Issues.length === 0 ? (proposalNumber.trim() ? `Số ${proposalNumber}` : "Đủ") : "Còn ô chưa điền"}>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="proposal-number" className="text-xs font-semibold">Số tờ trình <span className="text-red-600">*</span></Label>
-                <Input id="proposal-number" placeholder="VD: 25/TTr-FIT" value={proposalNumber} onChange={(e) => setProposalNumber(e.target.value)} disabled={isReadOnly} className="bg-white" />
+              <div className="md:col-span-2">
+                {m1Query.isPending ? <p className="text-xs text-slate-500">Đang tải tờ trình…</p> : m1Fields.length === 0 ? (
+                  <p className="text-xs text-slate-500">Tờ trình của đợt không có ô cần nhập — hệ thống tự điền khi xuất.</p>
+                ) : (
+                  <MarkerTemplateForm key={`m1-${loadedTick}-${m1Fields.map((f) => f.field.name).join(",")}`} fields={m1Fields.map((f) => f.field)}
+                    initialValues={m1Values as never} readOnly={isReadOnly} onChange={(v) => applyM1(v as Record<string, unknown>)}
+                    onSubmit={async () => { toast.success("Tờ trình hợp lệ."); }} submitLabel="Kiểm tra tờ trình" />
+                )}
               </div>
               <div className="space-y-1.5">
                 <span className="text-xs font-semibold text-slate-700">Ngày tờ trình</span>
@@ -2022,86 +1847,8 @@ export default function UnitEvaluationProposalMasterPage() {
             </div>
           </SubmitBlock>
 
-          {/* ③ Biên bản họp */}
-          <SubmitBlock id="khoi-bien-ban" n={3} title="Biên bản họp (Mẫu 2)"
-            status={dossier?.secretarySigned ? "ok" : !meetingInfoOk ? "warn" : "wait"}
-            statusText={dossier?.secretarySigned ? "Thư ký đã ký" : !dossier?.meetingSecretaryId ? "Chưa chọn thư ký" : !meetingInfoOk ? "Thiếu thông tin cuộc họp" : "Chờ thư ký ký"}>
-            <p className="text-xs text-slate-500">
-              Đã tự điền từ buổi họp: ngày họp, số người dự họp ({attendeeCount || "—"}/{totalStaffCount || "—"}), giờ kết thúc (lúc đóng vòng bầu cuối), chủ trì. Kiểm tra lại rồi bổ sung phần còn thiếu.
-            </p>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="meeting-date" className="text-xs font-semibold">Ngày họp <span className="text-red-600">*</span></Label>
-                <Input id="meeting-date" type="date" value={meetingDate} onChange={(e) => setMeetingDate(e.target.value)} disabled={isReadOnly} className="bg-white" />
-              </div>
-              <div className="space-y-1.5 md:col-span-2">
-                <Label htmlFor="meeting-location" className="text-xs font-semibold">Địa điểm <span className="text-red-600">*</span></Label>
-                <Input id="meeting-location" value={meetingLocation} onChange={(e) => setCollectiveReport({ ...collectiveReport, meetingLocation: e.target.value })} disabled={isReadOnly} className="bg-white" />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="meeting-end" className="text-xs font-semibold">Giờ kết thúc <span className="text-red-600">*</span></Label>
-                <Input id="meeting-end" type="time" value={collectiveReport.meetingEndTime} onChange={(e) => setCollectiveReport({ ...collectiveReport, meetingEndTime: e.target.value })} disabled={isReadOnly} className="bg-white" />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="meeting-agree" className="text-xs font-semibold">Số người nhất trí <span className="text-red-600">*</span></Label>
-                <Input id="meeting-agree" type="number" min={0} max={attendeeCount || undefined} value={collectiveReport.meetingAgreeCount}
-                  onChange={(e) => setCollectiveReport({ ...collectiveReport, meetingAgreeCount: e.target.value.replace(/\D/g, "") })} disabled={isReadOnly} className="bg-white" />
-                <p className="text-xs text-slate-500">
-                  {collectiveReport.meetingAgreeCount && attendeeCount
-                    ? `${collectiveReport.meetingAgreeCount}/${attendeeCount} người — tỉ lệ ${agreement(Number(collectiveReport.meetingAgreeCount), attendeeCount).agreeRatio}%`
-                    : `Trên ${attendeeCount || "—"} người dự họp`}
-                </p>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Chủ trì (Trưởng đơn vị)</Label>
-                <Input value={meetingChairman || "—"} disabled className="bg-slate-50" />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="chair-position" className="text-xs font-semibold">Chức vụ chủ trì</Label>
-                <Input id="chair-position" value={collectiveReport.chairmanPosition} onChange={(e) => setCollectiveReport({ ...collectiveReport, chairmanPosition: e.target.value })} disabled={isReadOnly} className="bg-white" placeholder="VD: Trưởng khoa" />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="meeting-secretary" className="text-xs font-semibold">Thư ký cuộc họp <span className="text-red-600">*</span></Label>
-                <select id="meeting-secretary" value={meetingSecretaryId} onChange={(e) => setMeetingSecretaryId(e.target.value)} disabled={isReadOnly}
-                  className="h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm disabled:bg-slate-50">
-                  <option value="">— Chọn viên chức —</option>
-                  {secretaryOptions.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-                </select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="secretary-position" className="text-xs font-semibold">Chức vụ thư ký</Label>
-                <Input id="secretary-position" value={collectiveReport.secretaryPosition} onChange={(e) => setCollectiveReport({ ...collectiveReport, secretaryPosition: e.target.value })} disabled={isReadOnly} className="bg-white" placeholder="VD: Giảng viên" />
-              </div>
-            </div>
-
-            {/* Thư ký cuộc họp ký biên bản bằng chữ ký Profile (PHASE-14) */}
-            <div role="status" className={cn("flex flex-col gap-2 rounded-lg border p-3 text-sm sm:flex-row sm:items-center sm:justify-between",
-              dossier?.secretarySigned ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                : dossier?.secretaryRejectReason ? "border-red-200 bg-red-50 text-red-800" : "border-amber-200 bg-amber-50 text-amber-800")}>
-              <div>
-                {dossier?.secretarySigned ? (
-                  <span className="flex items-center gap-1.5 font-medium"><CheckCircle2 className="h-4 w-4" />{meetingSecretary} đã ký biên bản
-                    {dossier.secretarySignedAt && ` lúc ${new Date(dossier.secretarySignedAt).toLocaleString("vi-VN")}`}.</span>
-                ) : dossier?.meetingSecretaryId ? (
-                  <span>
-                    {dossier.secretaryRejectReason && <><strong>Thư ký báo cần sửa:</strong> {dossier.secretaryRejectReason}. </>}
-                    <strong>{meetingSecretary}</strong> (thư ký cuộc họp) điền thông tin cuộc họp và ký biên bản. Trang tự cập nhật mỗi 10 giây; lãnh đạo / thư ký đơn vị vẫn sửa được ở trên.{" "}
-                    <button type="button" className="font-medium underline" onClick={() => void checkMinutes(true)}>Kiểm tra lại</button>
-                  </span>
-                ) : (
-                  <span>Chọn <strong>Thư ký cuộc họp</strong> ở trên rồi bấm <strong>Lưu nháp</strong> — hệ thống báo cho người đó vào điền và ký biên bản (không cần cấp vai trò).</span>
-                )}
-              </div>
-              {dossier?.id && dossier.meetingSecretaryId && (
-                <Button type="button" size="sm" variant="outline" className="shrink-0 bg-white" onClick={() => navigate(`/evaluation/minutes-sign/${dossier.id}`)}>
-                  Mở trang biên bản
-                </Button>
-              )}
-            </div>
-          </SubmitBlock>
-
-          {/* ④ Xem trước hồ sơ */}
-          <SubmitBlock id="khoi-xem-truoc" n={4} title="Xem trước hồ sơ nộp Trường" status="info"
+          {/* ③ Xem trước hồ sơ */}
+          <SubmitBlock id="khoi-xem-truoc" n={3} title="Xem trước hồ sơ nộp Trường" status="info"
             statusText={isDossierFinal ? "Đã nộp" : "Hệ thống tự điền và ký khi nộp"}>
             <p className="text-xs text-slate-600">
               Xem ngay trên trình duyệt hoặc tải về. Khi bấm <strong>{NO_SCHOOL ? "Ký & hoàn tất" : "Ký duyệt & nộp"}</strong>, hệ thống tự điền chữ ký và đính kèm các file này — không cần in, ký tay hay scan.
@@ -2138,7 +1885,6 @@ export default function UnitEvaluationProposalMasterPage() {
                   <span className="text-slate-600">File đã nộp:</span>
                   {([
                     ["Tờ trình", scannedProposalUrl],
-                    ["Biên bản", scannedMinutesUrl],
                     ["Bảng tổng hợp", scannedSummaryListUrl],
                     ...(UNIT_TITLE_LABEL[unitTitleProposed] ? [["Báo cáo tập thể", scannedCollectiveReportUrl]] : []),
                   ] as [string, string][]).filter(([, key]) => !!key).map(([label, key]) => (
@@ -2167,12 +1913,7 @@ export default function UnitEvaluationProposalMasterPage() {
               <Button type="button" variant="outline" onClick={handleSaveDraft} disabled={saving || isReadOnly}>
                 <Save className="h-4 w-4" />Lưu nháp
               </Button>
-              {isSecretary ? (
-                <Button type="button" onClick={async () => { await handleSaveDraft(); toast.success(MSG.secretarySaved); }}
-                  disabled={saving || isReadOnly} className="bg-[#21409A] text-white hover:bg-[#1b347d]">
-                  <Save className="h-4 w-4" />Lưu chờ duyệt
-                </Button>
-              ) : (
+              {(
                 <Button type="button" onClick={() => void handleSubmit()} disabled={saving || isReadOnly || missingCount > 0}
                   title={missingCount ? "Còn thiếu mục trong \"Sẵn sàng nộp\"" : undefined} className="bg-[#21409A] text-white hover:bg-[#1b347d]">
                   <Send className="h-4 w-4" />{NO_SCHOOL ? "Ký & hoàn tất" : "Ký duyệt & nộp"}
@@ -2183,14 +1924,9 @@ export default function UnitEvaluationProposalMasterPage() {
           {dossier?.id && selectedPeriodId && (
             <SupplementForms periodId={selectedPeriodId} ownerType="UNIT" ownerId={dossier.id} readOnly={isDossierFinal || isReadOnly} />
           )}
-          {selectedPeriodId && (
-            <UnitExtraForms periodId={selectedPeriodId} readOnly={isDossierFinal || isReadOnly}
-              values={{ ...(dossier?.extraValues ?? {}), ...unitExtras }}
-              onChange={(code, v) => setUnitExtras((prev) => ({ ...prev, [code]: v }))} />
-          )}
           <DocumentPreviewDialog doc={previewDoc} onClose={() => setPreviewDoc(null)} />
           <SignatureCaptureModal open={signing} onOpenChange={setSigning} onConfirm={(sig) => { setSigning(false); void handleSubmit(sig); }}
-            title={NO_SCHOOL ? "Ký & hoàn tất hồ sơ đơn vị" : "Ký duyệt & nộp hồ sơ"} description="Chọn chữ ký trong Profile hoặc ký mới — chữ ký được chèn vào Mẫu 1, 2, 3, 4/5, 7, phần nhận xét Mẫu 01/02 và Mẫu 6." />
+            title={NO_SCHOOL ? "Ký & hoàn tất hồ sơ đơn vị" : "Ký duyệt & nộp hồ sơ"} description="Chọn chữ ký trong Profile hoặc ký mới — chữ ký được chèn vào Mẫu 1, 3, 4/5, 7, phần nhận xét Mẫu 01/02 và Mẫu 6." />
         </TabsContent>
         {/* Công cụ dữ liệu thử nghiệm (thu gọn mặc định) — chỉ khi backend bật công cụ thử nghiệm */}
         {devTools && <details className="group rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-xs shadow-2xs">

@@ -495,19 +495,6 @@ export const evaluationApi = {
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   },
 
-  // PHASE-14: thư ký cuộc họp ký biên bản bằng chữ ký Profile
-  requestMinutesSignature: async (periodId: string, departmentId: string): Promise<EmulationDossierResponseDto> =>
-    (await apiClient.post<ApiResponse<EmulationDossierResponseDto>>(
-      `/api/ees/v1/emulation-dossiers/minutes/request?periodId=${periodId}&departmentId=${departmentId}`)).data.result,
-  saveMinutesInfo: async (dossierId: string, body: Partial<Record<"meetingDate" | "meetingLocation" | "meetingEndTime" | "meetingAgreeCount" | "chairmanPosition" | "secretaryPosition", string>>): Promise<MinutesInfo> =>
-    (await apiClient.put<ApiResponse<MinutesInfo>>(`/api/ees/v1/emulation-dossiers/${dossierId}/minutes`, body)).data.result,
-  getMinutes: async (dossierId: string): Promise<MinutesInfo> =>
-    (await apiClient.get<ApiResponse<MinutesInfo>>(`/api/ees/v1/emulation-dossiers/${dossierId}/minutes`)).data.result,
-  signMinutes: async (dossierId: string, signature?: string): Promise<MinutesInfo> =>
-    (await apiClient.post<ApiResponse<MinutesInfo>>(`/api/ees/v1/emulation-dossiers/${dossierId}/minutes/sign`, { signature })).data.result,
-  rejectMinutes: async (dossierId: string, reason: string): Promise<MinutesInfo> =>
-    (await apiClient.post<ApiResponse<MinutesInfo>>(`/api/ees/v1/emulation-dossiers/${dossierId}/minutes/reject`, { reason })).data.result,
-
   // PHASE-14: nhận xét của lãnh đạo (Mẫu 01/02 III)
   getLeaderComments: async (periodId: string, departmentId: string): Promise<LeaderComments> =>
     (await apiClient.get<ApiResponse<LeaderComments>>(`/api/ees/v1/emulation-dossiers/leader-comments?periodId=${periodId}&departmentId=${departmentId}`)).data.result,
@@ -837,41 +824,6 @@ export const evaluationApi = {
   },
 };
 
-/** Biên bản họp thi đua để thư ký cuộc họp xem và ký (PHASE-14). */
-export interface MinutesInfo {
-  dossierId: string;
-  periodId: string;
-  departmentId: string;
-  periodName: string;
-  academicYear: string;
-  departmentName: string;
-  meetingDate: string;
-  meetingLocation: string;
-  meetingEndTime: string;
-  agreeCount: string;
-  attendeeCount: number | null;
-  absentCount: number | null;
-  unitTitleProposed: string | null;
-  ldttCount: number;
-  cstdcsCount: number;
-  chairmanName: string;
-  secretaryName: string;
-  requested: boolean;
-  signed: boolean;
-  signedAt: string | null;
-  /** Chữ ký thư ký đã chèn vào biên bản (null khi chưa ký / cần ký lại). */
-  signature?: string | null;
-  rejectReason: string | null;
-  editable: boolean;
-  /** Người đang xem là thư ký cuộc họp của hồ sơ này. */
-  isSecretary: boolean;
-  /** Được sửa thông tin cuộc họp (thư ký của hồ sơ hoặc quản lý đơn vị, hồ sơ chưa nộp). */
-  canEdit: boolean;
-  chairmanPosition: string;
-  secretaryPosition: string;
-  /** Lý do chưa ký được (rỗng = ký được). */
-  signBlockers: string[];
-}
 
 /** Nhận xét của lãnh đạo / ý kiến tập thể từng người (Mẫu 01/02 III). */
 export interface LeaderCommentRow {

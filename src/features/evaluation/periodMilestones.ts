@@ -5,6 +5,7 @@
  * Kiểm tra ngay khi nhập (backend kiểm tra lại cùng quy tắc):
  * - mốc từ hôm nay trở đi (mốc không đổi khi sửa thì bỏ qua);
  * - hạn nạp điểm < bắt đầu < hạn cá nhân < hạn duyệt < hạn đơn vị, mỗi mốc khác ngày mốc trước;
+ * - giai đoạn bình xét (hạn duyệt → hạn đơn vị) ≥ MIN_MEETING_DAYS ngày: 3 vòng bỏ phiếu online (mỗi vòng ≥ 1 ngày) + 1 ngày hoàn tất;
  * - không có ngày kết thúc: đợt kết thúc khi ban hành quyết định khen thưởng;
  * - nhập xong (và đúng) mốc trước mới mở mốc sau.
  */
@@ -31,7 +32,10 @@ export const EMPTY_MILESTONES: Milestones = {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 export const localDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const nextDay = (day: string) => { const d = new Date(`${day}T00:00`); d.setDate(d.getDate() + 1); return localDay(d); };
+const addDays = (day: string, n: number) => { const d = new Date(`${day}T00:00`); d.setDate(d.getDate() + n); return localDay(d); };
+const nextDay = (day: string) => addDays(day, 1);
+/** Giai đoạn bình xét tối thiểu (đồng bộ với backend EvaluationPeriodServiceImpl.MIN_MEETING_DAYS). */
+export const MIN_MEETING_DAYS = 4;
 
 /** Ngày đã lưu (ISO) → "YYYY-MM-DD" theo giờ máy. */
 export const isoToDay = (iso?: string) => (iso ? localDay(new Date(iso)) : "");
@@ -57,6 +61,8 @@ export function milestoneErrors(v: Milestones, original?: Milestones) {
     const prev = i > 0 ? MILESTONES[i - 1] : null;
     if ((!original || day !== original[key]) && day < today) errors[key] = "Phải từ hôm nay trở đi.";
     else if (prev && v[prev.key] && day <= v[prev.key]) errors[key] = `Phải sau ngày ${prev.label.toLowerCase()} (không trùng ngày).`;
+    else if (key === "unitDeadline" && v.reviewDeadline && day < addDays(v.reviewDeadline, MIN_MEETING_DAYS))
+      errors[key] = `Giai đoạn bình xét phải dài ít nhất ${MIN_MEETING_DAYS} ngày (3 vòng bỏ phiếu, mỗi vòng ≥ 1 ngày, và 1 ngày hoàn tất) — từ ${addDays(v.reviewDeadline, MIN_MEETING_DAYS).split("-").reverse().join("/")}.`;
   });
   return errors;
 }
@@ -66,7 +72,8 @@ export function milestoneMin(v: Milestones, key: MilestoneKey): string {
   const i = MILESTONES.findIndex(m => m.key === key);
   const today = localDay(new Date());
   const prev = i > 0 ? v[MILESTONES[i - 1].key] : "";
-  return prev && nextDay(prev) > today ? nextDay(prev) : today;
+  const after = prev ? (key === "unitDeadline" ? addDays(prev, MIN_MEETING_DAYS) : nextDay(prev)) : "";
+  return after && after > today ? after : today;
 }
 
 export const milestonesValid = (v: Milestones, original?: Milestones) =>

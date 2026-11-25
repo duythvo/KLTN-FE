@@ -16,7 +16,7 @@ export const EVALUATION_STAGES = NO_SCHOOL ? ALL_STAGES.slice(0, 3) : ALL_STAGES
 export const PHASE_DESCRIPTIONS: Record<string, string> = {
   STAGE_1_INDIVIDUAL: "Viên chức kê khai phiếu tự đánh giá (Mẫu 01/02, Mẫu 6 nếu đăng ký CSTĐCS), ký và nộp. Nộp xong hồ sơ vào danh sách bình xét.",
   STAGE_2_PARTY_REVIEW: "Chi bộ nhận xét (Mẫu 03) hồ sơ viên chức quản lý là Đảng viên; nhận xét xong hồ sơ vào danh sách bình xét. Hết giai đoạn này danh sách được chốt.",
-  STAGE_3_UNIT_MEETING: "Đơn vị họp bình xét, bỏ phiếu, nhận xét, đánh giá tập thể (Mẫu 07), tổng hợp và ký hoàn tất bộ hồ sơ. Hết giai đoạn này đợt tự kết thúc.",
+  STAGE_3_UNIT_MEETING: "Trưởng khoa đặt lịch bỏ phiếu online (vòng 1 xếp loại, vòng 2 CSTĐCS, vòng 3 tuỳ chọn khi bằng phiếu); sau đó đánh giá tập thể (Mẫu 07), tờ trình và ký hoàn tất bộ hồ sơ. Hết giai đoạn này đợt tự kết thúc.",
 };
 /** Thẻ giai đoạn mặc định khi tạo đợt. */
 export const defaultPhases = () => EVALUATION_STAGES.map((s) => ({ key: s.key as string, name: s.title as string, description: PHASE_DESCRIPTIONS[s.key] ?? "" }));
