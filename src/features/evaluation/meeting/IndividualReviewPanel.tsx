@@ -7,6 +7,7 @@ import { Pagination } from "@/components/common/Pagination";
 import { ProgressSteps, type ProgressStep } from "@/components/common/ProgressSteps";
 import { toast } from "sonner";
 import { SectionHeader } from "@/components/common/SectionHeader";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -176,7 +177,7 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
 
           <div className="border-t border-slate-100 pt-4">
             {shownKey === "r1" && (
-              <RoundCard kind="UNIT_RATING" session={r1.data} query={r1} onChanged={refresh}
+              <RoundCard kind="UNIT_RATING" readOnly={readOnly} session={r1.data} query={r1} onChanged={refresh}
                 planned={schedule ? [schedule.round1Start, schedule.round1End] : null}
                 waiting={!schedule ? "Chưa đặt lịch bỏ phiếu." : declared.length === 0 ? "Chưa có hồ sơ nào được duyệt." : undefined} />
             )}
@@ -233,7 +234,7 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
                     </ul>
                   </div>
                 )}
-                <RoundCard kind="UNIT_CSTDCS" session={r2.data} query={r2} onChanged={refresh}
+                <RoundCard kind="UNIT_CSTDCS" readOnly={readOnly} session={r2.data} query={r2} onChanged={refresh}
                   planned={schedule ? [schedule.round2Start, schedule.round2End] : null}
                   waiting={!closed(r1.data) ? "Mở sau khi vòng 1 kết thúc." : pending > 0 ? `Chờ Trưởng khoa xếp loại lại ${pending} người — xếp xong vòng 2 mở ngay.`
                     : preview.isPending ? "Đang xét lại điều kiện CSTĐCS…"
@@ -246,7 +247,7 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
                 afterRound3={closed(r3.data)}
                 tied={tied.map(c => ({ evaluationId: c.evaluationId!, fullName: c.nomineeName }))} onChanged={refresh} />
             ) : (
-              <RoundCard kind="UNIT_CSTDCS_TIE" session={r3.data} query={r3} onChanged={refresh}
+              <RoundCard kind="UNIT_CSTDCS_TIE" readOnly={readOnly} session={r3.data} query={r3} onChanged={refresh}
                 planned={schedule?.round3Start && schedule.round3End ? [schedule.round3Start, schedule.round3End] : null} />
             ))}
 
@@ -435,7 +436,7 @@ function RulesHint() {
   );
 }
 
-/** Lịch 3 vòng do Trưởng khoa đặt: mỗi vòng ≥ 1 ngày, nối tiếp nhau, trong giai đoạn bình xét; vòng đã mở khoá giờ. */
+/** Lịch 3 vòng do Trưởng khoa đặt: kết thúc sau bắt đầu (cùng ngày khác giờ được), nối tiếp nhau, trong giai đoạn bình xét; vòng đã mở khoá giờ. */
 function ScheduleCard({ view, loading, error, onRetry, readOnly, periodId, departmentId, onSaved, started }: {
   view?: UnitVoteScheduleView; loading: boolean; error: unknown; onRetry: () => void; readOnly?: boolean;
   periodId: string; departmentId: string; onSaved: () => void; started: { r1: boolean; r2: boolean; r3: boolean };
@@ -505,7 +506,7 @@ function ScheduleCard({ view, loading, error, onRetry, readOnly, periodId, depar
           <div className="space-y-2">
             {rows.map((r) => {
               const off = r.optional && !s.round3Enabled;
-              const short = !off && hours(s[r.start] as string, s[r.end] as string) < 24;
+              const short = !off && hours(s[r.start] as string, s[r.end] as string) <= 0;
               return (
                 <div key={r.key} className="grid gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end">
                   <div className="text-sm font-medium text-slate-900">
@@ -517,7 +518,7 @@ function ScheduleCard({ view, loading, error, onRetry, readOnly, periodId, depar
                       </label>
                     ) : r.label}
                     {r.locked && <span className="ml-2 text-xs font-normal text-slate-500">(đã mở — giữ nguyên giờ)</span>}
-                    {short && formOpen && !r.locked && <p className="text-xs font-normal text-rose-600">Mỗi vòng ít nhất 1 ngày (24 giờ).</p>}
+                    {short && formOpen && !r.locked && <p className="text-xs font-normal text-rose-600">Giờ kết thúc phải sau giờ bắt đầu.</p>}
                   </div>
                   {off ? <p className="text-sm text-slate-500 sm:col-span-2">Không bật — bằng phiếu thì Trưởng khoa chọn.</p> : formOpen && !r.locked ? (
                     <>
@@ -552,8 +553,9 @@ function ScheduleCard({ view, loading, error, onRetry, readOnly, periodId, depar
 }
 
 /** Một vòng bỏ phiếu: chờ tới giờ / đang bỏ phiếu (tiến độ + đồng hồ) / đã đóng (tóm tắt). Không còn mở / đóng tay. */
-function RoundCard({ kind, session, query, planned, waiting, onChanged }: {
+function RoundCard({ kind, session, query, planned, waiting, onChanged, readOnly }: {
   kind: RoundKind;
+  readOnly?: boolean;
   query: { isPending: boolean; isError: boolean; error: unknown; refetch: () => unknown };
   session?: VoteSessionResponseDto | null;
   /** Giờ trong lịch [bắt đầu, kết thúc]. */
@@ -564,6 +566,12 @@ function RoundCard({ kind, session, query, planned, waiting, onChanged }: {
 }) {
   const open = session?.status === "OPENED";
   const left = useSecondsLeft(open ? session?.expiresAt : undefined);
+  const [confirm, confirmDialog] = useConfirmDialog();
+  const endNow = useMutation({
+    mutationFn: () => meetingApi.close(session!.id),
+    onSuccess: () => { toast.success("Đã kết thúc vòng và kiểm phiếu."); onChanged(); },
+    onError: (e) => toast.error(getErrorMessage(e, "Không kết thúc được vòng.")),
+  });
   // máy chủ đóng vòng khi hết giờ (khi có người xem / mỗi phút): hết giờ thì tải lại
   useEffect(() => {
     if (!open || left > 0) return;
@@ -610,10 +618,19 @@ function RoundCard({ kind, session, query, planned, waiting, onChanged }: {
             <p className="text-2xl font-semibold tabular-nums text-slate-900">{mmss(left)}</p>
             {/* Trưởng khoa cũng là thành viên đơn vị: bỏ phiếu như mọi người */}
             <Button asChild size="sm" variant="outline" className="mt-2 bg-white"><Link to="/evaluation/unit-voting">Bỏ phiếu của tôi</Link></Button>
+            {!readOnly && (
+              <Button size="sm" variant="outline" className="mt-2 ml-2 border-red-200 bg-white text-red-700 hover:bg-red-50" loading={endNow.isPending}
+                onClick={async () => {
+                  if (await confirm({ title: "Kết thúc sớm vòng này?", destructive: false, confirmText: "Kết thúc & kiểm phiếu",
+                    description: `Mới có ${cast}/${members} thành viên bỏ phiếu. Kết quả tính trên ${cast} người đã bỏ phiếu${cast === 0 ? " — không ai bỏ phiếu thì không ai đạt" : ""}; vòng sau mở theo lịch.` }))
+                    endNow.mutate();
+                }}>Kết thúc sớm</Button>
+            )}
           </div>
         </div>
       )}
 
+      {confirmDialog}
       {!session && query.isPending && <PageLoading text="Đang tải vòng bỏ phiếu…" />}
       {!session && query.isError && (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-red-700">

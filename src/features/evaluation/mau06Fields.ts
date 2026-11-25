@@ -19,9 +19,10 @@ export function useMau06Fields(periodId?: string | null, enabled = true) {
   });
 }
 
-/** Quê quán: danh sách 34 tỉnh / thành (mẫu để ô chữ) thay cho ô gõ tay; không tải được thì giữ nguyên. */
+/** Ngày sinh: ô chọn ngày; Quê quán: danh sách 34 tỉnh / thành (mẫu để ô chữ) thay cho ô gõ tay — không tải được thì giữ nguyên. */
 export function withProvinces(fields: Mau06Field[], provinces?: string[], current?: unknown): FieldSchema[] {
   return fields.map(({ field, bind }) => {
+    if (bind === "birthDate") return { ...field, type: "date" };
     if (bind !== "homeTown" || !provinces?.length || field.options?.length) return field;
     const cur = typeof current === "string" && current && !provinces.includes(current) ? [current] : [];
     return { ...field, type: "select", options: [...provinces, ...cur] };
