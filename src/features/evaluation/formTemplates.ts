@@ -80,6 +80,10 @@ export const formTemplateApi = {
   formFields: async (code: FormTemplateCode, periodId?: string) =>
     (await apiClient.get<{ result: { field: import("@/services/formTemplate.types").FieldSchema; bind?: string | null }[] }>(
       `${BASE}/${code}/form-fields`, { params: { periodId } })).data.result ?? [],
+  /** Phần nhận xét của lãnh đạo (Mẫu 01/02 III) sinh theo mẫu: ô nhận xét (bind leaderComment) + biến mới của lãnh đạo. */
+  leaderFields: async (code: FormTemplateCode, periodId?: string) =>
+    (await apiClient.get<{ result: { field: import("@/services/formTemplate.types").FieldSchema; bind?: string | null }[] }>(
+      `${BASE}/${code}/leader-fields`, { params: { periodId } })).data.result ?? [],
   /** Ô nhập tự sinh: biến của mẫu V3 (mẫu đợt nếu có periodId) mà hệ thống không có dữ liệu. */
   inputFields: async (code: FormTemplateCode, periodId?: string) =>
     (await apiClient.get<{ result: import("@/services/formTemplate.types").FieldSchema[] }>(`${BASE}/${code}/input-fields`, { params: { periodId } })).data.result ?? [],

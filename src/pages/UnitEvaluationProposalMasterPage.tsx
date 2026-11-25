@@ -247,6 +247,13 @@ export default function UnitEvaluationProposalMasterPage() {
   const m07Query = useUnitFormFields("MAU_07_DON_VI", selectedPeriodId);
   const m4Query = useUnitFormFields("MAU_4_TAP_THE_LDTT", selectedPeriodId);
   const m5Query = useUnitFormFields("MAU_5_TAP_THE_LDXS", selectedPeriodId);
+  // nhận xét của lãnh đạo theo mẫu Mẫu 01: bắt buộc khi mẫu đánh dấu ô nhận xét bắt buộc (chưa có mẫu: như trước)
+  const leaderQuery = useQuery({
+    queryKey: ["ees-leader-fields", "MAU_01", selectedPeriodId],
+    queryFn: () => formTemplateApi.leaderFields("MAU_01", selectedPeriodId),
+    enabled: !!selectedPeriodId,
+    staleTime: 5 * 60_000,
+  });
 
   const currentDept = departments.find((d) => d.id === selectedDeptId);
   const selectedPeriod = periods.find((p) => p.id === selectedPeriodId);
@@ -768,7 +775,9 @@ export default function UnitEvaluationProposalMasterPage() {
   // Thứ tự giai đoạn bình xét: bình xét cá nhân online →
   // nhận xét của lãnh đạo + đánh giá tập thể (song song) → tổng hợp & ký nộp (cần cả hai)
   const meetingDone = !!leaderComments?.meetingFinished;
-  const commentsDone = !!leaderComments?.meetingFinished && leaderComments.rows.every((r) => r.leaderSelf || !!r.leaderComment?.trim());
+  const leaderFieldList = leaderQuery.data ?? [];
+  const commentRequired = leaderFieldList.length === 0 || leaderFieldList.some((f) => f.bind === "leaderComment" && !!f.field.required);
+  const commentsDone = !!leaderComments?.meetingFinished && (!commentRequired || leaderComments.rows.every((r) => r.leaderSelf || !!r.leaderComment?.trim()));
   // ── Mẫu 07: ô theo mẫu, phần tính điểm (tổng I, II, II.1 hệ thống) giữ trong code ──
   const ii2Option = (l: (typeof MAU07_II2)[number]) => `${l.level} · ${l.text} (${l.score} điểm)`;
   const m07Fields = shapeFields(m07Query.data ?? [], ({ bind }) =>

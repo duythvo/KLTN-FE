@@ -498,7 +498,8 @@ export const evaluationApi = {
   // PHASE-14: nhận xét của lãnh đạo (Mẫu 01/02 III)
   getLeaderComments: async (periodId: string, departmentId: string): Promise<LeaderComments> =>
     (await apiClient.get<ApiResponse<LeaderComments>>(`/api/ees/v1/emulation-dossiers/leader-comments?periodId=${periodId}&departmentId=${departmentId}`)).data.result,
-  applyLeaderComment: async (body: { periodId: string; departmentId: string; evaluationIds: string[]; comment: string }): Promise<LeaderComments> =>
+  /** extraValues: biến mới của phần nhận xét lãnh đạo (mẫu Mẫu 01 của đợt). */
+  applyLeaderComment: async (body: { periodId: string; departmentId: string; evaluationIds: string[]; comment: string; extraValues?: Record<string, unknown> }): Promise<LeaderComments> =>
     (await apiClient.put<ApiResponse<LeaderComments>>("/api/ees/v1/emulation-dossiers/leader-comments", body)).data.result,
 
   // PHASE-15 ①: Nhà trường thẩm định từng khoa

@@ -61,10 +61,13 @@ function dmy(iso?: string) {
     : { day: "", month: "", year: "" };
 }
 
+/** Số cá nhân theo danh hiệu cao nhất: người được đề nghị CSTĐCS không tính thêm vào LĐTT (2 người: 1 LĐTT + 1 CSTĐCS → 1 và 1). */
 export function counts(nominations: EmulationNominationDto[]) {
+  const who = (n: EmulationNominationDto) => n.userId ?? n.personalId ?? n.id ?? "";
+  const cstdcs = new Set(nominations.filter(n => isTitle(n, "TITLE_CSTDCS")).map(who));
   return {
-    ldttCount: nominations.filter(n => isTitle(n, "TITLE_LDTT_CN")).length,
-    cstdcsCount: nominations.filter(n => isTitle(n, "TITLE_CSTDCS")).length,
+    ldttCount: new Set(nominations.filter(n => isTitle(n, "TITLE_LDTT_CN") && !cstdcs.has(who(n))).map(who)).size,
+    cstdcsCount: cstdcs.size,
   };
 }
 

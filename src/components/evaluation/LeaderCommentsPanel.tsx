@@ -1,4 +1,8 @@
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { MarkerTemplateForm } from "@/features/formTemplates/components/MarkerTemplateForm";
+import { formTemplateApi } from "@/features/evaluation/formTemplates";
+import { unitFormIssues } from "@/features/evaluation/unitTemplateForm";
 import { CheckCircle2, Download, Lock, PencilLine } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -31,12 +35,27 @@ const SAMPLES = [
 
 /**
  * Nhận xét của lãnh đạo trực tiếp (Mẫu 01/02 mục III.2) — mở sau khi họp xong (đã đóng vòng bầu CSTĐCS).
+ * Ô nhập sinh theo mẫu Mẫu 01 của đợt (ô nhận xét + biến mới của lãnh đạo; nhãn / bắt buộc theo mẫu); chưa có mẫu thì ô nhận xét cố định.
  * Viết một nhận xét → chọn người → "Áp dụng cho N người"; người có nhận xét khác thì chọn riêng và áp dụng nội dung khác.
  */
 export function LeaderCommentsPanel({ periodId, departmentId, data, canEdit, onSaved, onDownload }: Props) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [text, setText] = useState("");
+  const [extras, setExtras] = useState<Record<string, unknown>>({});
+  // đặt lại form khi chọn câu mẫu / "Nhận xét riêng"
+  const [formKey, setFormKey] = useState(0);
   const [saving, setSaving] = useState(false);
+  const leaderQuery = useQuery({
+    queryKey: ["ees-leader-fields", "MAU_01", periodId],
+    queryFn: () => formTemplateApi.leaderFields("MAU_01", periodId),
+    enabled: !!periodId,
+    staleTime: 5 * 60_000,
+  });
+  const leaderFields = leaderQuery.data ?? [];
+  const commentField = leaderFields.find((f) => f.bind === "leaderComment")?.field.name;
+  const formValues: Record<string, unknown> = { ...extras, ...(commentField ? { [commentField]: text } : {}) };
+  const formIssues = leaderFields.length ? unitFormIssues(leaderFields.map((f) => f.field), formValues) : (text.trim() ? [] : ["Nhập nội dung nhận xét."]);
+  const setComment = (t: string) => { setText(t); setFormKey((k) => k + 1); };
   const rows = useMemo(() => (data?.rows ?? []).filter((r) => !r.leaderSelf), [data]);
   const done = rows.filter((r) => r.leaderComment?.trim()).length;
   const locked = !data?.meetingFinished;
@@ -59,7 +78,8 @@ export function LeaderCommentsPanel({ periodId, departmentId, data, canEdit, onS
   const apply = async () => {
     setSaving(true);
     try {
-      const next = await evaluationApi.applyLeaderComment({ periodId, departmentId, evaluationIds: [...selected], comment: text });
+      const next = await evaluationApi.applyLeaderComment({ periodId, departmentId, evaluationIds: [...selected], comment: text,
+        extraValues: leaderFields.length ? extras : undefined });
       onSaved(next);
       toast.success(`Đã áp dụng nhận xét cho ${selected.size} người.`);
       setSelected(new Set());
@@ -97,19 +117,32 @@ export function LeaderCommentsPanel({ periodId, departmentId, data, canEdit, onS
               <Button type="button" size="sm" variant="outline" className="h-7 bg-white" onClick={() => choose(rows.filter((r) => !r.leaderComment?.trim()).map((r) => r.evaluationId))}>Chưa có nhận xét</Button>
               <Button type="button" size="sm" variant="ghost" className="h-7" onClick={() => choose([])}>Bỏ chọn</Button>
             </div>
-            <label htmlFor="leader-comment" className="block text-xs font-semibold text-slate-700">Nội dung nhận xét</label>
-            <Textarea id="leader-comment" rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} className="bg-white text-sm"
-              placeholder="Viết nhận xét rồi chọn những người áp dụng" />
+            {leaderFields.length > 0 ? (
+              <MarkerTemplateForm key={`leader-${formKey}-${leaderFields.map((f) => f.field.name).join(",")}`} fields={leaderFields.map((f) => f.field)}
+                initialValues={formValues as never}
+                onChange={(v) => {
+                  const next = v as Record<string, unknown>;
+                  if (commentField) setText(next[commentField] == null ? "" : String(next[commentField]));
+                  setExtras(Object.fromEntries(Object.entries(next).filter(([k]) => k !== commentField)));
+                }}
+                onSubmit={async () => { toast.success("Nhận xét hợp lệ."); }} submitLabel="Kiểm tra nhận xét" />
+            ) : (
+              <>
+                <label htmlFor="leader-comment" className="block text-xs font-semibold text-slate-700">Nội dung nhận xét</label>
+                <Textarea id="leader-comment" rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} className="bg-white text-sm"
+                  placeholder="Viết nhận xét rồi chọn những người áp dụng" />
+              </>
+            )}
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
               <span className="text-slate-500">Câu mẫu:</span>
               {SAMPLES.map((s) => (
-                <button key={s} type="button" onClick={() => setText(s)} className="rounded border border-slate-200 bg-white px-2 py-0.5 text-left text-slate-700 hover:border-[#21409A]">
+                <button key={s} type="button" onClick={() => setComment(s)} className="rounded border border-slate-200 bg-white px-2 py-0.5 text-left text-slate-700 hover:border-[#21409A]">
                   {s.length > 40 ? s.slice(0, 40) + "…" : s}
                 </button>
               ))}
             </div>
             <div className="flex justify-end">
-              <Button type="button" className="bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={saving || !text.trim() || !selected.size} onClick={() => void apply()}>
+              <Button type="button" className="bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={saving || formIssues.length > 0 || !selected.size} onClick={() => void apply()}>
                 Áp dụng cho {selected.size} người đã chọn
               </Button>
             </div>
@@ -169,7 +202,7 @@ export function LeaderCommentsPanel({ periodId, departmentId, data, canEdit, onS
                       : <span className="text-xs text-red-700">Chưa có</span>}
                     {editable && (
                       <button type="button" className="mt-1 flex items-center gap-1 text-xs text-[#21409A] hover:underline"
-                        onClick={() => { choose([r.evaluationId]); setText(r.leaderComment ?? ""); }}>
+                        onClick={() => { choose([r.evaluationId]); setComment(r.leaderComment ?? ""); }}>
                         <PencilLine className="h-3 w-3" />Nhận xét riêng
                       </button>
                     )}

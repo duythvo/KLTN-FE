@@ -572,7 +572,16 @@ function RoundCard({ kind, session, query, planned, waiting, onChanged, readOnly
     onSuccess: () => { toast.success("Đã kết thúc vòng và kiểm phiếu."); onChanged(); },
     onError: (e) => toast.error(getErrorMessage(e, "Không kết thúc được vòng.")),
   });
-  // máy chủ đóng vòng khi hết giờ (khi có người xem / mỗi phút): hết giờ thì tải lại
+  // tới giờ mở theo lịch: tải lại ngay (gọi lại lịch → máy chủ mở vòng), không cần F5
+  const startAt = !session && planned?.[0] ? new Date(planned[0]).getTime() : 0;
+  useEffect(() => {
+    if (!startAt) return;
+    const wait = startAt - Date.now();
+    if (wait < 0 || wait > 24 * 3600_000) return;
+    const t = setTimeout(onChanged, wait + 1500);
+    return () => clearTimeout(t);
+  }, [startAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  // máy chủ đóng vòng khi hết giờ (khi có người xem / mỗi 20 giây): hết giờ thì tải lại
   useEffect(() => {
     if (!open || left > 0) return;
     const t = setTimeout(onChanged, 1500);
