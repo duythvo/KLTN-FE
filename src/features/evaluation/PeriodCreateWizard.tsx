@@ -134,11 +134,6 @@ export function PeriodCreateWizard({ onCancel, onCreated, editing }: { onCancel:
             <Button type="button" variant="ghost" size="sm" onClick={onCancel} className="h-9 gap-1 border border-slate-200 px-3 text-sm text-slate-700">
               <ArrowLeft className="h-3 w-3" />Quay lại
             </Button>
-            {step === LAST && (
-              <Button type="button" size="sm" onClick={() => void create()} disabled={submitting} className="h-9 gap-1 bg-[#21409A] px-3 text-sm font-semibold text-white hover:bg-[#21409A]/90">
-                {submitting ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}{editing ? "Lưu thay đổi" : "Tạo đợt"}
-              </Button>
-            )}
           </div>
         </div>
         <StepperBar steps={STEPS} current={step} onStep={setStep} canGoTo={canGoTo} />

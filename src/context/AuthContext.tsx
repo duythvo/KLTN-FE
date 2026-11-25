@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { apiClient, getStoredToken, setStoredToken, clearStoredToken } from "@/lib/axios";
 import { clearReturnPath, rememberReturnPath, returnPath, runBeforeSignOut } from "@/lib/sessionGuard";
 import type { AuthenticationRequest, AuthenticationResponse } from "@/services/auth.types";
@@ -35,6 +36,8 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
+  // dữ liệu đã tải là của tài khoản cũ (vd. "đã bỏ phiếu"): xoá khi đổi tài khoản, kẻo người sau thấy dữ liệu người trước
+  const queryClient = useQueryClient();
   // BrowserRouter gives a new navigate on every route change; a ref keeps logout and the context value stable.
   const navigateRef = useRef(navigate);
   useEffect(() => { navigateRef.current = navigate; }, [navigate]);
@@ -98,6 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         credentials
       );
       const { token: newToken, user: userInfo } = data.result;
+      queryClient.clear();
       setStoredToken(newToken);
       setToken(newToken);
 
@@ -109,7 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(meData.result);
       }
     },
-    []
+    [queryClient]
   );
 
   const logout = useCallback(async () => {
@@ -123,10 +127,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     clearStoredToken();
     clearReturnPath();
+    queryClient.clear();
     setToken(null);
     setUser(null);
     navigateRef.current("/login", { replace: true });
-  }, []);
+  }, [queryClient]);
 
   const value = useMemo<AuthContextValue>(() => ({
     user,

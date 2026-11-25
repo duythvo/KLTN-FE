@@ -589,7 +589,7 @@ function RoundCard({ kind, session, query, planned, waiting, onChanged, readOnly
   }, [open, left]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const cast = session?.totalParticipatedVoters ?? 0;
-  const members = session?.totalEligibleVoters ?? 0;
+
   const passed = (session?.candidates ?? []).filter(c => c.isPassed === true).length;
   const failed = (session?.candidates ?? []).filter(c => c.isPassed === false).length;
   const status = !session ? <Badge variant="secondary">Chưa mở</Badge> : open ? <Badge className="border-amber-200 bg-amber-50 text-amber-700">Đang bỏ phiếu</Badge> : <Badge variant="success">Đã đóng</Badge>;
@@ -613,13 +613,8 @@ function RoundCard({ kind, session, query, planned, waiting, onChanged, readOnly
       {open && (
         <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-center">
           <div>
-            <div className="mb-1 flex justify-between text-sm">
-              <span className="text-slate-700">Đã bỏ phiếu</span>
-              <span className="font-semibold tabular-nums text-slate-900">{cast}/{members} thành viên đơn vị</span>
-            </div>
-            <div className="h-3 rounded-full bg-white ring-1 ring-amber-200" role="progressbar" aria-label="Đã bỏ phiếu" aria-valuenow={members ? Math.round((cast / members) * 100) : 0} aria-valuemin={0} aria-valuemax={100}>
-              <div className="h-3 rounded-full bg-amber-500" style={{ width: `${members ? Math.min(100, (cast / members) * 100) : 0}%` }} />
-            </div>
+            {/* tỷ lệ tính trên số người đã bỏ phiếu (không phải ai cũng bỏ phiếu) — chỉ hiện số đã bỏ phiếu */}
+            <p className="text-sm text-slate-700">Đã bỏ phiếu: <strong className="tabular-nums text-slate-900">{cast}</strong> người</p>
             <p className="mt-1 text-xs text-slate-500">{session!.candidates.length} người được xét · kết thúc {when(session!.expiresAt)}</p>
           </div>
           <div className="text-center">
@@ -631,7 +626,7 @@ function RoundCard({ kind, session, query, planned, waiting, onChanged, readOnly
               <Button size="sm" variant="outline" className="mt-2 ml-2 border-red-200 bg-white text-red-700 hover:bg-red-50" loading={endNow.isPending}
                 onClick={async () => {
                   if (await confirm({ title: "Kết thúc sớm vòng này?", destructive: false, confirmText: "Kết thúc & kiểm phiếu",
-                    description: `Mới có ${cast}/${members} thành viên bỏ phiếu. Kết quả tính trên ${cast} người đã bỏ phiếu${cast === 0 ? " — không ai bỏ phiếu thì không ai đạt" : ""}; vòng sau mở theo lịch.` }))
+                    description: `Mới có ${cast} người bỏ phiếu. Kết quả tính trên ${cast} người đã bỏ phiếu${cast === 0 ? " — không ai bỏ phiếu thì không ai đạt" : ""}; vòng sau mở theo lịch.` }))
                     endNow.mutate();
                 }}>Kết thúc sớm</Button>
             )}

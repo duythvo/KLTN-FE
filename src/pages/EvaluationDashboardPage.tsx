@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
 import { differenceInCalendarDays, format } from "date-fns";
@@ -730,7 +731,10 @@ function PersonalView({ period }: { period: PeriodResponseDto }) {
 
 /** Stepper of the period's stages, shown on every tab; the running stage pulses. */
 function StageStrip({ period }: { period: PeriodResponseDto }) {
-  const items = evaluationStageItems(period);
+  const journey = useQuery({ queryKey: ["my-journey", period.id], queryFn: () => evaluationApi.getMyJourney(period.id), staleTime: 60_000 });
+  const unitDone = !!journey.data?.dossierStatus && journey.data.dossierStatus !== "DRAFT" && journey.data.dossierStatus !== "RETURNED";
+  const items = evaluationStageItems(period).map((s) =>
+    unitDone && s.key === "STAGE_3_UNIT_MEETING" && s.status === "ACTIVE" ? { ...s, status: "COMPLETED" as const, finishedEarly: true } : { ...s, finishedEarly: false });
   return (
     <ol aria-label="Các giai đoạn của đợt" className={`mb-5 grid gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4 md:gap-0 ${items.length === 3 ? "md:grid-cols-3" : "md:grid-cols-5"}`}>
       {items.map((s, i) => {
@@ -750,6 +754,7 @@ function StageStrip({ period }: { period: PeriodResponseDto }) {
               <p className={`text-sm font-semibold ${active ? "text-[#21409A]" : done ? "text-slate-900" : "text-slate-500"}`}>{s.title}</p>
               <p className="text-xs tabular-nums text-slate-500">{s.dateText}</p>
               {active && <p className="mt-0.5 text-xs font-medium text-[#21409A]">Đang diễn ra</p>}
+              {s.finishedEarly && <p className="mt-0.5 text-xs font-medium text-emerald-700">Đơn vị đã hoàn tất</p>}
             </div>
           </li>
         );
@@ -765,7 +770,8 @@ export default function EvaluationDashboardPage() {
   const unit = !school && isUnitOperator(user);
   const party = isPartyCellMember(user);
   const declares = declaresEvaluation(user);
-  // chỉ đợt đang diễn ra (quyết định 2026-11-23); CLOSED = đã sang giai đoạn quyết định, Trường còn duyệt / ban hành
+  // xem được mọi đợt đã phát hành; mặc định đợt đang mở, không có thì đợt mới nhất
+  const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
   const [period, setPeriod] = useState<PeriodResponseDto | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [selectedTab, setTab] = useState<string>();
@@ -774,7 +780,12 @@ export default function EvaluationDashboardPage() {
   useEffect(() => {
     evaluationApi
       .getPeriods()
-      .then((list) => setPeriod((list ?? []).find((p) => p.status === "OPEN") ?? (list ?? []).find((p) => p.status === "CLOSED") ?? null))
+      .then((list) => {
+        const shown = (list ?? []).filter((p) => p.status !== "DRAFT")
+          .sort((a, b) => (b.startDate ?? b.createdAt ?? "").localeCompare(a.startDate ?? a.createdAt ?? ""));
+        setPeriods(shown);
+        setPeriod(shown.find((p) => p.status === "OPEN") ?? shown[0] ?? null);
+      })
       .catch(() => setPeriod(null))
       .finally(() => setLoaded(true));
   }, []);
@@ -784,7 +795,7 @@ export default function EvaluationDashboardPage() {
       <PageHeader title="Tổng quan đánh giá & thi đua" breadcrumbs={[{ label: "Đánh giá & Thi đua" }, { label: "Tổng quan" }]} />
       {!loaded ? <Skeleton /> : !period ? (
         <div className="space-y-3 rounded-xl border border-dashed border-slate-200 bg-white py-16 text-center text-sm text-slate-500">
-          <p>Hiện không có đợt đánh giá nào đang diễn ra.</p>
+          <p>Chưa có đợt đánh giá nào.</p>
           <Button variant="outline" onClick={() => navigate("/evaluation/submitted-dossiers")}>Xem hồ sơ đã nộp các đợt trước</Button>
         </div>
       ) : (
@@ -797,13 +808,23 @@ export default function EvaluationDashboardPage() {
               {party && <TabsTrigger value="party">Chi bộ</TabsTrigger>}
               {declares && <TabsTrigger value="personal">Cá nhân</TabsTrigger>}
             </TabsList>
-            <p className="text-sm text-slate-600">Đợt: <span className="font-medium text-slate-900">{period.name}</span></p>
+            <div className="flex items-center gap-2 text-sm text-slate-600">
+              <span>Đợt:</span>
+              <Select value={period.id} onValueChange={(id) => setPeriod(periods.find((p) => p.id === id) ?? period)}>
+                <SelectTrigger aria-label="Chọn đợt" className="h-9 w-[260px] bg-white"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {periods.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>{p.name}{p.status === "OPEN" ? " (đang diễn ra)" : p.status === "ARCHIVED" || p.status === "CLOSED" ? " (đã kết thúc)" : ""}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
-          <StageStrip period={period} />
-          {school && <TabsContent value="school"><SchoolView period={period} /></TabsContent>}
-          {unit && <TabsContent value="unit"><UnitView period={period} /></TabsContent>}
-          {party && <TabsContent value="party"><PartyView period={period} /></TabsContent>}
-          {declares && <TabsContent value="personal"><PersonalView period={period} /></TabsContent>}
+          <StageStrip key={`stage-${period.id}`} period={period} />
+          {school && <TabsContent value="school"><SchoolView key={period.id} period={period} /></TabsContent>}
+          {unit && <TabsContent value="unit"><UnitView key={period.id} period={period} /></TabsContent>}
+          {party && <TabsContent value="party"><PartyView key={period.id} period={period} /></TabsContent>}
+          {declares && <TabsContent value="personal"><PersonalView key={period.id} period={period} /></TabsContent>}
         </Tabs>
         </>
       )}

@@ -1153,11 +1153,14 @@ export default function UnitEvaluationProposalMasterPage() {
   const recSafePage = Math.min(recPage, recPages - 1);
   const unitTasks: (DossierTask & { tab: string })[] = [
     { key: "hop", label: "Bình xét cá nhân (bỏ phiếu online)", level: "required", tab: "meeting_individual", href: "#unit-steps", done: isStep1Completed },
-    { key: "mau07", label: "Tự đánh giá đơn vị (Mẫu 07)", level: "required", tab: "collective", href: "#don-vi-mau07", done: isDossierFinal || (meetingDone && mau07Ok(mau07)) },
-    { key: "xep-loai", label: "Đề xuất xếp loại chất lượng đơn vị", level: "required", tab: "collective", href: "#don-vi-xep-loai", done: isDossierFinal || (meetingDone && !!proposedRating) },
-    { key: "danh-hieu", label: "Đề xuất danh hiệu tập thể", level: "optional", tab: "collective", href: "#don-vi-danh-hieu", done: meetingDone && unitTitleProposed !== "NONE" },
-    { key: "to-trinh", label: "Điền tờ trình (Mẫu 1)", level: "required", tab: "proposal", href: "#don-vi-to-trinh", done: isDossierFinal || (meetingDone && m1Issues.length === 0) },
-    { key: "nop", label: NO_SCHOOL ? "Ký và hoàn tất hồ sơ đơn vị" : "Ký duyệt và nộp cấp Trường", level: "required", tab: "proposal", href: "#don-vi-to-trinh", done: isDossierFinal },
+    // bước tập thể: chỉ tích khi đã LƯU lên hệ thống (không tính lựa chọn chưa lưu / giá trị hệ thống tự điền)
+    { key: "nhan-xet", label: "Nhận xét các cá nhân", level: "required", tab: "collective", href: "#don-vi-nhan-xet", done: isDossierFinal || commentsDone },
+    { key: "mau07", label: "Tự đánh giá đơn vị (Mẫu 07)", level: "required", tab: "collective", href: "#don-vi-mau07",
+      done: isDossierFinal || (meetingDone && !!unitEval?.criteriaScoresJson && mau07Ok(parseMau07(unitEval.criteriaScoresJson))) },
+    { key: "xep-loai", label: "Đề xuất xếp loại chất lượng đơn vị", level: "required", tab: "collective", href: "#don-vi-xep-loai", done: isDossierFinal || (meetingDone && !!unitEval?.proposedRating) },
+    { key: "danh-hieu", label: "Đề xuất danh hiệu tập thể", level: "optional", tab: "collective", href: "#don-vi-danh-hieu",
+      done: meetingDone && !!dossier?.unitTitleProposed && dossier.unitTitleProposed !== "NONE" },
+    { key: "nop", label: NO_SCHOOL ? "Ký và hoàn tất (tờ trình, ký)" : "Ký duyệt và nộp cấp Trường", level: "required", tab: "proposal", href: "#don-vi-to-trinh", done: isDossierFinal },
   ];
   const openUnitTask = (task: DossierTask) => {
     const step = stepList.find((st) => st.id === unitTasks.find((t) => t.key === task.key)?.tab);
@@ -1347,6 +1350,7 @@ export default function UnitEvaluationProposalMasterPage() {
               <Button type="button" size="sm" variant="outline" className="bg-white" onClick={discardDraft}>Bỏ bản nháp</Button>
             </div>
           )}
+          <div id="don-vi-nhan-xet" className="scroll-mt-24" />
           <LeaderCommentsPanel periodId={selectedPeriodId} departmentId={selectedDeptId} data={leaderComments}
             canEdit={isDeanOrHead && !isReadOnly} onSaved={setLeaderComments} onDownload={(r) => void downloadMau0102(r)} />
           {!meetingDone && (

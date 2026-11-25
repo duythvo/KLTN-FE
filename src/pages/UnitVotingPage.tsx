@@ -11,6 +11,7 @@ import { evaluationApi } from "@/features/evaluation/api";
 import { RATING_LABELS } from "@/features/evaluation/exportDossier";
 import { mmss, ROUND_TITLES, useOpenVotes, useSecondsLeft } from "@/features/evaluation/meeting/api";
 import { getErrorMessage, scrollPageToTop } from "@/lib/utils";
+import { useAuth } from "@/context/AuthContext";
 import type { VoteChoice, VoteSessionResponseDto } from "@/services/evaluation.types";
 
 /** Phiếu bình xét online: các vòng đang mở của đơn vị mình (tự mở theo lịch Trưởng khoa đặt) và vòng Hội đồng trường. */
@@ -37,7 +38,7 @@ export default function UnitVotingPage() {
               <Lock className="h-8 w-8 text-slate-400" aria-hidden />
               <h2 className="text-lg font-semibold text-slate-900">Chưa có vòng bỏ phiếu nào đang mở</h2>
               <p className="text-sm text-slate-600">
-                Các vòng bình xét tự mở theo lịch Trưởng khoa đặt; bạn nhận thông báo khi vòng mở.
+                Các vòng bình xét tự mở theo lịch Trưởng khoa đặt; bạn nhận thông báo khi vòng mở. Ứng viên Chiến sĩ thi đua cơ sở không bỏ phiếu ở vòng bầu CSTĐCS.
               </p>
             </CardContent>
           </Card>
@@ -49,7 +50,9 @@ export default function UnitVotingPage() {
 function Ballot({ session }: { session: VoteSessionResponseDto }) {
   const cache = useQueryClient();
   // Lựa chọn chưa gửi được giữ lại khi tải lại trang (theo từng vòng)
-  const draftKey = `unit-vote-draft:${session.id}`;
+  // bản nháp phiếu theo từng tài khoản (đổi tài khoản trên cùng trình duyệt không thấy lựa chọn của người trước)
+  const { user } = useAuth();
+  const draftKey = `unit-vote-draft:${user?.personalId ?? ""}:${session.id}`;
   const [choices, setChoices] = useState<Record<string, VoteChoice>>(() => {
     try { return JSON.parse(sessionStorage.getItem(draftKey) ?? "{}"); } catch { return {}; }
   });

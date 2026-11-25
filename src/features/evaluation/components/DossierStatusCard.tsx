@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { differenceInCalendarDays, format } from "date-fns";
-import { ProgressSteps } from "@/components/common/ProgressSteps";
 import { CheckCircle2, Clock3, Lock, PenLine, ShieldAlert, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -84,9 +83,8 @@ export function DossierStatusCard({ status, history, journey, needsParty, locked
 
   return (
     <Card className="overflow-hidden border border-slate-200 shadow-xs">
-      <ProgressSteps steps={steps} current={current} error={status === "RETURNED"} className="px-2 pt-5 pb-4 sm:px-6" />
 
-      <div className={cn("flex flex-col gap-4 border-t border-slate-200 px-5 py-4 sm:flex-row sm:items-center", tone.box)}>
+      <div className={cn("flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center", tone.box)}>
         <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", tone.icon)}>
           <next.icon className="h-5 w-5" aria-hidden />
         </span>
