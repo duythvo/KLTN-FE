@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, CalendarRange, Check, ClipboardCheck, FileStack, Layers, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { StepperBar } from "@/components/common/StepperBar";
@@ -11,13 +11,14 @@ import { Label } from "@/components/ui/label";
 import { EVALUATION_ADMIN_MESSAGES as MSG } from "@/constants/messages-evaluation-admin";
 import { evaluationApi } from "@/features/evaluation/api";
 import { GuidanceFields, MilestoneFields, PhaseFields } from "@/features/evaluation/periodForm";
-import { EMPTY_MILESTONES, dayToIso, guidanceErrors, milestonesValid, normalizeAcademicYear, type Milestones } from "@/features/evaluation/periodMilestones";
+import { EMPTY_MILESTONES, dayToIso, guidanceErrors, isoToDay, milestonesValid, normalizeAcademicYear, type Milestones } from "@/features/evaluation/periodMilestones";
+import { formTemplateApi } from "@/features/evaluation/formTemplates";
 import { PeriodTemplatePicker } from "@/features/evaluation/PeriodTemplatePicker";
 import { missingTemplateCodes } from "@/features/evaluation/periodTemplateRules";
 import { NO_SCHOOL } from "@/features/evaluation/schoolMode";
 import { defaultPhases, evaluationStageItems } from "@/features/evaluation/stages";
 import { getErrorMessage } from "@/lib/utils";
-import type { PeriodPhase } from "@/services/evaluation.types";
+import type { PeriodPhase, PeriodResponseDto } from "@/services/evaluation.types";
 
 const STEPS = ["Thông tin cơ bản", NO_SCHOOL ? "Giai đoạn & thời gian" : "Mốc thời gian", "Biểu mẫu", "Xem lại & hoàn tất"];
 const LAST = STEPS.length;
@@ -26,17 +27,37 @@ const pick = (d: Milestones): Milestones => ({
   ratingDeadline: d.ratingDeadline, startDate: d.startDate, personalDeadline: d.personalDeadline, reviewDeadline: d.reviewDeadline, unitDeadline: d.unitDeadline,
 });
 
-/** Tạo đợt đánh giá thi đua — trang wizard cùng bố cục tạo đợt sáng kiến (thanh bước, mỗi bước một khung, nút điều hướng trong khung). */
-export function PeriodCreateWizard({ onCancel, onCreated }: { onCancel: () => void; onCreated: () => void }) {
+const milestonesOf = (p: PeriodResponseDto): Milestones => ({
+  ratingDeadline: isoToDay(p.ratingDeadline), startDate: isoToDay(p.startDate), personalDeadline: isoToDay(p.personalDeadline),
+  reviewDeadline: isoToDay(p.reviewDeadline), unitDeadline: isoToDay(p.unitDeadline),
+});
+
+/**
+ * Tạo đợt đánh giá thi đua — trang wizard cùng bố cục tạo đợt sáng kiến (thanh bước, mỗi bước một khung, nút điều hướng trong khung).
+ * editing: đợt nháp cần sửa — mở lại đúng wizard này, điền sẵn thông tin, giai đoạn, biểu mẫu đã lưu.
+ */
+export function PeriodCreateWizard({ onCancel, onCreated, editing }: { onCancel: () => void; onCreated: () => void; editing?: PeriodResponseDto }) {
   const [step, setStep] = useState(1);
-  const [form, setForm] = useState({ academicYear: "", name: "", guidanceDocNumber: "", guidanceDocDate: "", ...EMPTY_MILESTONES });
-  const [phases, setPhases] = useState<PeriodPhase[]>(defaultPhases);
+  const original = editing ? milestonesOf(editing) : undefined;
+  const [form, setForm] = useState(() => editing ? {
+    academicYear: editing.academicYear ?? "", name: editing.name ?? "", guidanceDocNumber: editing.guidanceDocNumber ?? "",
+    guidanceDocDate: isoToDay(editing.guidanceDocDate), ...milestonesOf(editing),
+  } : { academicYear: "", name: "", guidanceDocNumber: "", guidanceDocDate: "", ...EMPTY_MILESTONES });
+  const [phases, setPhases] = useState<PeriodPhase[]>(() =>
+    defaultPhases().map((d) => ({ ...d, ...(editing?.phases ?? []).find((x) => x.key === d.key) })));
   const [templates, setTemplates] = useState<Record<string, string>>({});
+  // sửa đợt nháp: mẫu đã ghim cho đợt (mã chức năng / "BO_SUNG:<id>" → id mẫu)
+  useEffect(() => {
+    if (!editing) return;
+    formTemplateApi.periodTemplates(editing.id)
+      .then((pins) => setTemplates(Object.fromEntries(pins.map((p) => [p.code, p.templateId]))))
+      .catch(() => toast.error("Không tải được biểu mẫu của đợt."));
+  }, [editing]);
   const [submitting, setSubmitting] = useState(false);
 
   const yearOk = normalizeAcademicYear(form.academicYear) !== null;
   const step1Ok = yearOk && !!form.name.trim() && Object.keys(guidanceErrors(form.guidanceDocNumber, form.guidanceDocDate)).length === 0;
-  const step2Ok = milestonesValid(pick(form)) && (!NO_SCHOOL || phases.every((p) => p.name.trim()));
+  const step2Ok = milestonesValid(pick(form), original) && (!NO_SCHOOL || phases.every((p) => p.name.trim()));
   // bước Biểu mẫu: mỗi giai đoạn phải đủ mẫu bắt buộc
   const step3Ok = missingTemplateCodes(templates).length === 0;
   const canGoTo = (s: number) => s === 1 || (s === 2 && step1Ok) || (s === 3 && step1Ok && step2Ok) || (s >= 4 && step1Ok && step2Ok && step3Ok);
@@ -52,7 +73,7 @@ export function PeriodCreateWizard({ onCancel, onCreated }: { onCancel: () => vo
     if (!step3Ok) { toast.error("Mỗi giai đoạn phải chọn đủ các mẫu bắt buộc."); setStep(3); return; }
     setSubmitting(true);
     try {
-      await evaluationApi.createPeriod({
+      const payload = {
         academicYear: normalizeAcademicYear(form.academicYear) ?? form.academicYear,
         name: form.name.trim(),
         guidanceDocNumber: form.guidanceDocNumber.trim(),
@@ -64,11 +85,18 @@ export function PeriodCreateWizard({ onCancel, onCreated }: { onCancel: () => vo
         personalDeadline: dayToIso("personalDeadline", form.personalDeadline),
         reviewDeadline: dayToIso("reviewDeadline", form.reviewDeadline),
         unitDeadline: dayToIso("unitDeadline", form.unitDeadline),
-      });
-      toast.success(MSG.createPeriodSuccess);
+      };
+      if (editing) {
+        await evaluationApi.updatePeriod(editing.id, payload);
+        await formTemplateApi.pinPeriodTemplates(editing.id, templates);
+        toast.success("Đã lưu thay đổi của đợt.");
+      } else {
+        await evaluationApi.createPeriod(payload);
+        toast.success(MSG.createPeriodSuccess);
+      }
       onCreated();
     } catch (err: unknown) {
-      toast.error(getErrorMessage(err, MSG.createPeriodFailed));
+      toast.error(getErrorMessage(err, editing ? "Không lưu được thay đổi." : MSG.createPeriodFailed));
     } finally {
       setSubmitting(false);
     }
@@ -87,7 +115,7 @@ export function PeriodCreateWizard({ onCancel, onCreated }: { onCancel: () => vo
         </Button>
       ) : (
         <Button type="button" size="sm" onClick={() => void create()} disabled={submitting} className="h-8 gap-1.5 bg-[#21409A] text-xs font-semibold text-white hover:bg-[#1b347d]">
-          {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}Tạo đợt
+          {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}{editing ? "Lưu thay đổi" : "Tạo đợt"}
         </Button>
       )}
     </div>
@@ -99,7 +127,7 @@ export function PeriodCreateWizard({ onCancel, onCreated }: { onCancel: () => vo
       <div className="rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 shadow-2xs">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-lg font-semibold text-primary">Tạo đợt đánh giá mới</h3>
+            <h3 className="text-lg font-semibold text-primary">{editing ? `Chỉnh sửa đợt: ${editing.name}` : "Tạo đợt đánh giá mới"}</h3>
             <span className="text-[13px] font-medium text-[#21409A]">Bước {step}/{LAST}: {STEPS[step - 1]}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -108,7 +136,7 @@ export function PeriodCreateWizard({ onCancel, onCreated }: { onCancel: () => vo
             </Button>
             {step === LAST && (
               <Button type="button" size="sm" onClick={() => void create()} disabled={submitting} className="h-9 gap-1 bg-[#21409A] px-3 text-sm font-semibold text-white hover:bg-[#21409A]/90">
-                {submitting ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}Tạo đợt
+                {submitting ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}{editing ? "Lưu thay đổi" : "Tạo đợt"}
               </Button>
             )}
           </div>
@@ -149,7 +177,7 @@ export function PeriodCreateWizard({ onCancel, onCreated }: { onCancel: () => vo
             <SectionHeader icon={CalendarRange} title={STEPS[1]} />
             <p className="text-sm text-slate-700">Các giai đoạn đi theo thứ tự cố định; ngày từ hôm nay trở đi, ngày sau phải sau ngày trước, hạn tính đến hết ngày đó.</p>
             {NO_SCHOOL ? (
-              <PhaseFields idPrefix="create" value={pick(form)} onChange={(m) => setForm({ ...form, ...m })} phases={phases} onPhasesChange={setPhases} />
+              <PhaseFields idPrefix="create" value={pick(form)} original={original} sequential={!editing} onChange={(m) => setForm({ ...form, ...m })} phases={phases} onPhasesChange={setPhases} />
             ) : (
               <MilestoneFields idPrefix="create" value={pick(form)} onChange={(m) => setForm({ ...form, ...m })} />
             )}

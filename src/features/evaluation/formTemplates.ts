@@ -99,6 +99,9 @@ export const formTemplateApi = {
     (await apiClient.get<{ result: { code: string; templateId: string; templateName: string; version?: number; removed: string[] }[] }>(`${BASE}/school-fields`)).data.result ?? [],
   removeSchoolFields: async () =>
     (await apiClient.post<{ result: { code: string; templateName: string; removed: string[] }[] }>(`${BASE}/school-fields/remove`, {}, { timeout: 120_000 })).data.result ?? [],
+  /** Chọn lại mẫu cho đợt nháp (mã chức năng → id mẫu; mẫu bổ sung "BO_SUNG:<id>" → id) — ghim phiên bản mới nhất. */
+  pinPeriodTemplates: async (periodId: string, templates: Record<string, string>) =>
+    (await apiClient.put<{ result: PeriodTemplatePin[] }>(`${BASE}/period/${periodId}`, templates)).data.result ?? [],
   /** Biểu mẫu đợt đã ghim (mỗi chức năng một phiên bản mẫu V3). */
   periodTemplates: async (periodId: string) =>
     (await apiClient.get<{ result: PeriodTemplatePin[] }>(`${BASE}/period/${periodId}`)).data.result ?? [],

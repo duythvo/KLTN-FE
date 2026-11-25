@@ -60,6 +60,8 @@ export default function EvaluationPeriodsPage() {
   const [, setLoading] = useState(false);
   // tạo đợt: trang wizard (giống tạo đợt sáng kiến) thay cho danh sách
   const [creating, setCreating] = useState(false);
+  // sửa đợt nháp: mở lại wizard tạo đợt, điền sẵn dữ liệu đã lưu
+  const [editingPeriod, setEditingPeriod] = useState<PeriodResponseDto | null>(null);
   const [confirm, confirmDialog] = useConfirmDialog();
 
   // Filters & Views
@@ -362,7 +364,7 @@ export default function EvaluationPeriodsPage() {
         <TableActions>
           {p.status === "DRAFT" ? (
             <>
-              <Button variant="ghost" size="sm" onClick={() => handleOpenStageDialog(p, "deadlines")} className="text-slate-600" title="Sửa đợt nháp" aria-label="Sửa đợt nháp">
+              <Button variant="ghost" size="sm" onClick={() => setEditingPeriod(p)} className="text-slate-600" title="Sửa đợt nháp" aria-label="Sửa đợt nháp">
                 <Pencil className="h-4 w-4" />
               </Button>
               <Button size="sm" onClick={() => handlePublish(p)} className="gap-1.5 bg-emerald-600 text-xs text-white hover:bg-emerald-700">
@@ -391,10 +393,12 @@ export default function EvaluationPeriodsPage() {
   const closedCount = periods.filter((p) => p.status === "CLOSED" || p.status === "ARCHIVED").length;
   const draftCount = periods.filter((p) => p.status === "DRAFT").length;
 
-  if (creating) {
+  if (creating || editingPeriod) {
+    const close = () => { setCreating(false); setEditingPeriod(null); };
     return (
       <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-4 pb-16">
-        <PeriodCreateWizard onCancel={() => setCreating(false)} onCreated={() => { setCreating(false); void loadPeriods(); }} />
+        <PeriodCreateWizard key={editingPeriod?.id ?? "new"} editing={editingPeriod ?? undefined}
+          onCancel={close} onCreated={() => { close(); void loadPeriods(); }} />
       </div>
     );
   }
