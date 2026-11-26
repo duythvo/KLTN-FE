@@ -130,6 +130,7 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
   const [placed, setPlaced] = useState<PlacedVariable[]>([]);
   const [images, setImages] = useState<PlacedImage[]>([]);
   const [fields, setFields] = useState<FieldSchema[]>(initialFields ?? []);
+  const sections = [...new Set(fields.map((f) => f.section?.trim()).filter((s): s is string => !!s))];
   /** "Luồng ký": bảng thứ tự các ô chữ ký đang mở. */
   const [showFlow, setShowFlow] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -1149,7 +1150,7 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
         )}
 
         {selectedGroup && (
-          <RepeatGroupEditor key={selectedGroup.name} group={selectedGroup} busy={!!busy}
+          <RepeatGroupEditor key={selectedGroup.name} group={selectedGroup} busy={!!busy} sections={sections}
             onChange={(patch) => updateField(selectedGroup.name, patch)}
             onEditChild={(name) => selectField(`${selectedGroup.name}.${name}`)}
             onDeleteChild={(name) => deleteField(`${selectedGroup.name}.${name}`)}
@@ -1161,6 +1162,7 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
             field={selectedField}
             path={selected!}
             inRepeat={selected?.includes(".")}
+            sections={sections}
             image={imageOf(selectedField.name)}
             occurrences={occurrences(selected!)}
             textWrap={isFloating(selectedField.name) ? textWraps[selectedField.name] ?? "Square" : "Inline"}

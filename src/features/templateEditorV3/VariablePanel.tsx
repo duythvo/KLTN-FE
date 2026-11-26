@@ -17,7 +17,7 @@ import {
 CalendarDays,Copy,Hand,Layers,List,LocateFixed,PanelRightClose,PanelRightOpen,Pencil,
 SquareCheck,Table2,Trash2,X
 } from "lucide-react";
-import { useMemo,useState,type ReactNode } from "react";
+import { useId,useMemo,useState,type ReactNode } from "react";
 import type { PlacedImage,PlacedVariable } from "./adapter";
 import type { V3TableAnalysis } from "./api";
 import { COLUMN_TYPES,isChoiceType,isPictureType,TEXT_TYPES,TYPE_LABELS } from "./fields";
@@ -188,8 +188,21 @@ export function DateScanCard({ candidates, busy, onCreate, onClose }: {
 
 // ==================================================================== 2. edit the selected variable
 
-export function FieldEditor({ field, path = field.name, image, occurrences, textWrap, busy, inRepeat, onChange, onRename, onDelete, onDuplicate, onReveal, onWrap, onResize, onTextLayout, onClose }: {
+/** "Mục" of the document the variable belongs to; suggests the sections already typed so "II." and "II. " do not split. */
+function SectionInput({ field, sections, onChange }: { field: FieldSchema; sections: string[]; onChange: (patch: Partial<FieldSchema>) => void }) {
+  const list = useId();
+  return <label className={label}>Mục trong văn bản
+    <input aria-label="Mục trong văn bản" list={list} maxLength={200} className={input} placeholder="Vd. I. Thông tin chung" value={field.section ?? ""}
+      onChange={(e) => onChange({ section: e.target.value })} onBlur={(e) => onChange({ section: e.target.value.trim() || undefined })} />
+    <datalist id={list}>{sections.map((s) => <option key={s} value={s} />)}</datalist>
+    <span className="mt-1 block font-normal text-slate-500">Form nhập gom các ô cùng mục vào một thẻ. Để trống: ô nằm ở thẻ chung cuối form.</span>
+  </label>;
+}
+
+export function FieldEditor({ field, path = field.name, image, occurrences, textWrap, busy, inRepeat, sections = [], onChange, onRename, onDelete, onDuplicate, onReveal, onWrap, onResize, onTextLayout, onClose }: {
   field: FieldSchema; path?: string; image?: PlacedImage; occurrences: PlacedVariable[]; textWrap: V3TextWrap; busy: boolean; inRepeat?: boolean;
+  /** sections already used in the template, offered as suggestions */
+  sections?: string[];
   onChange: (patch: Partial<FieldSchema>) => void; onRename: (name: string) => void; onDelete: () => void;
   onDuplicate: () => void; onReveal: (id: string) => void; onWrap: (imageId: string, wrap: V3WrapType) => void;
   onResize: (imageId: string, widthPt: number, heightPt: number) => void; onTextLayout: (wrap: V3TextWrap, widthPt?: number) => void; onClose: () => void;
@@ -209,6 +222,8 @@ export function FieldEditor({ field, path = field.name, image, occurrences, text
       <label className={label}>Nhãn hiển thị trên form
         <input aria-label="Nhãn trên form" className={input} value={field.label} onChange={(e) => onChange({ label: e.target.value })} />
       </label>
+      {/* biến con của bảng / nhóm lặp lại đi theo mục của biến cha */}
+      {!inRepeat && <SectionInput field={field} sections={sections} onChange={onChange} />}
       {field.type !== "table" && (
         <label className={label}>Mã biến (trong Word)
           <div className="mt-1 flex gap-1">
@@ -326,8 +341,8 @@ export function FieldEditor({ field, path = field.name, image, occurrences, text
 
 // ==================================================================== 3. list
 
-export function RepeatGroupEditor({ group, busy, onChange, onEditChild, onDeleteChild, onDelete, onClose }: {
-  group: FieldSchema; busy: boolean; onChange: (patch: Partial<FieldSchema>) => void;
+export function RepeatGroupEditor({ group, busy, sections = [], onChange, onEditChild, onDeleteChild, onDelete, onClose }: {
+  group: FieldSchema; busy: boolean; sections?: string[]; onChange: (patch: Partial<FieldSchema>) => void;
   onEditChild: (name: string) => void; onDeleteChild: (name: string) => void; onDelete: () => void; onClose: () => void;
 }) {
   const [name, setName] = useState(group.label);
@@ -336,6 +351,7 @@ export function RepeatGroupEditor({ group, busy, onChange, onEditChild, onDelete
     <label className="block text-sm font-medium text-slate-700">Tên nhóm
       <input aria-label="Tên nhóm" className={input} value={name} onChange={(e) => setName(e.target.value)} />
     </label>
+    <SectionInput field={group} sections={sections} onChange={onChange} />
     <SourceConfiguration field={group} onChange={onChange} />
     <label className="flex items-center gap-2 text-sm text-slate-800">
       <input type="checkbox" checked={repeatable} onChange={(e) => setRepeatable(e.target.checked)} />Cho phép lặp lại nhiều lần

@@ -57,6 +57,8 @@ export interface FieldSchema {
   compute?: { op: "sum" | "pick"; of: string[] };
   /** Filled by the signer of this step of the signing flow (cột BGH chấm…), not by the sender. */
   fillStep?: number;
+  /** Mục của văn bản (vd. "I. Thông tin chung"): form nhập gom các ô cùng mục vào một thẻ. Chỉ dùng hiển thị. */
+  section?: string;
 }
 
 /** Engine v3: how a variable sits on the page (stored client-side only; the DOCX is the source of truth). */
