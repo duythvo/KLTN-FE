@@ -36,6 +36,8 @@ export default defineConfig({
       '/api': {
         target: 'http://localhost:8080',
         changeOrigin: true,
+        // giống nginx production: bỏ tiền tố /api trước khi tới BE
+        rewrite: (p) => p.replace(/^\/api/, ''),
       },
     },
   },
