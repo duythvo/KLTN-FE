@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { EvaluationStatusBadge, type StatusTone } from "@/components/evaluation/EvaluationStatusBadge";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
 import { differenceInCalendarDays, format } from "date-fns";
 import {
@@ -439,6 +439,32 @@ function ResultTile({ label, proposed, school, changed }: { label: string; propo
   );
 }
 
+/** Việc của đơn vị chưa xong: chưa có, đang soạn hoặc bị trả về. */
+const pendingUnit = (s?: string | null) => !s || s === "DRAFT" || s === "RETURNED";
+
+/** Thẻ "Việc cần làm" đầu trang đơn vị: mỗi việc một nút đi thẳng tới chỗ làm. */
+function UnitTasks({ tasks }: { tasks: { text: string; action: string; go: () => void }[] }) {
+  return (
+    <Card className={`border shadow-2xs ${tasks.length ? "border-[#21409A]/30 bg-blue-50/40" : "border-slate-200"}`}>
+      <CardContent className="space-y-3 p-5">
+        <h2 className="text-base font-semibold text-primary">Việc cần làm</h2>
+        {tasks.length === 0 ? (
+          <p className="flex items-center gap-2 text-sm text-emerald-700"><CheckCircle2 className="h-4 w-4" />Đơn vị không còn việc nào đang chờ trong đợt này.</p>
+        ) : (
+          <ul className="divide-y divide-slate-200/70">
+            {tasks.map((t) => (
+              <li key={t.action} className="flex flex-col gap-2 py-2 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+                <span className="text-sm text-slate-800">{t.text}</span>
+                <Button size="sm" onClick={t.go} className="shrink-0 gap-1.5 bg-[#21409A] text-white hover:bg-[#1b347d]">{t.action}<ArrowRight className="h-4 w-4" /></Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function UnitView({ period }: { period: PeriodResponseDto }) {
   const navigate = useNavigate();
   const [nonce, setNonce] = useState(0);
@@ -478,6 +504,12 @@ function UnitView({ period }: { period: PeriodResponseDto }) {
         </>}
         <Button variant="outline" size="sm" onClick={reload} className="ml-auto"><RefreshCw className="h-4 w-4" />Làm mới</Button>
       </div>
+
+      <UnitTasks tasks={[
+        ...(data.followUps.length > 0 ? [{ text: `${data.followUps.length} cán bộ cần đôn đốc (chưa nộp, bị trả về hoặc đang chờ xử lý)`, action: "Xem hồ sơ viên chức", go: () => open("/unit/staff-evaluations") }] : []),
+        ...(unit && pendingUnit(unit.unitEvaluationStatus) ? [{ text: `Đánh giá tập thể khoa (Mẫu 07): ${UNIT_STATUS[unit.unitEvaluationStatus ?? ""] ?? "chưa có"}`, action: "Mở Mẫu 07", go: () => open("/unit/quality-evaluation?tab=collective") }] : []),
+        ...(unit && pendingUnit(unit.dossierStatus) ? [{ text: `Tổng hợp & gửi TC-HC: ${DOSSIER_STATUS[unit.dossierStatus ?? ""] ?? "chưa có"}`, action: "Mở tổng hợp", go: () => open("/unit/quality-evaluation?tab=proposal") }] : []),
+      ]} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatKpiCard index={0} title="Cán bộ phải kê khai" value={staff} icon={Users} colorTheme="blue" subtitle={`${data.notStarted} người chưa tạo hồ sơ`} />
@@ -737,7 +769,8 @@ function StageStrip({ period }: { period: PeriodResponseDto }) {
   const items = evaluationStageItems(period).map((s) =>
     unitDone && s.key === "STAGE_3_UNIT_MEETING" && s.status === "ACTIVE" ? { ...s, status: "COMPLETED" as const, finishedEarly: true } : { ...s, finishedEarly: false });
   return (
-    <ol aria-label="Các giai đoạn của đợt" className={`mb-5 grid gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4 md:gap-0 ${items.length === 3 ? "md:grid-cols-3" : "md:grid-cols-5"}`}>
+    <div className="mb-5 space-y-1.5">
+    <ol aria-label="Các giai đoạn của đợt" className={`grid gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4 md:gap-0 ${items.length === 3 ? "md:grid-cols-3" : "md:grid-cols-5"}`}>
       {items.map((s, i) => {
         const done = s.status === "COMPLETED", active = s.status === "ACTIVE";
         return (
@@ -761,6 +794,13 @@ function StageStrip({ period }: { period: PeriodResponseDto }) {
         );
       })}
     </ol>
+    {/* trang Lộ trình không còn trên menu: vào từ đây */}
+    <div className="text-right">
+      <Link to={`/evaluation/workflow?periodId=${period.id}`} className="inline-flex items-center gap-1 text-sm font-medium text-[#21409A] hover:underline">
+        Xem chi tiết quy trình<ArrowRight className="h-3.5 w-3.5" />
+      </Link>
+    </div>
+    </div>
   );
 }
 

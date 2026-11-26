@@ -24,7 +24,7 @@ const TONE_OF: Record<string, StatusTone> = {
   CANCELLED: "muted",
 };
 
-export const statusTone = (status?: string | null): StatusTone => TONE_OF[status ?? ""] ?? "draft";
+const statusTone =(status?: string | null): StatusTone => TONE_OF[status ?? ""] ?? "draft";
 
 /** Nhãn lấy từ bảng nhãn của từng màn hình (ngữ cảnh khác nhau: "Bị trả về" / "Bị trả lại"…); màu theo trạng thái. */
 export function EvaluationStatusBadge({ status, tone, title, className, children }: {

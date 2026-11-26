@@ -1,6 +1,9 @@
 import { canAccessPath } from "@/lib/routeAccess";
 import { NO_SCHOOL, SIMPLE_SCHOOL } from "@/features/evaluation/schoolMode";
 import { useMyCouncils } from "@/features/councils/hooks/useCouncils";
+import { signFlowApi } from "@/features/evaluation/signFlowApi";
+import { meetingApi } from "@/features/evaluation/meeting/api";
+import { useQuery } from "@tanstack/react-query";
 import iuhLogo from "@/assets/1. Logo chính thức/Logo chính thức.webp";
 import iuhLogoMini from "@/assets/2. Logo rút gọn/Logo rút gọn.webp";
 import { useAuth } from "@/context/AuthContext";
@@ -33,10 +36,8 @@ Files,
 FileSpreadsheet,
 FileText,
 Gavel,
-HelpCircle,
 KeyRound,
 Landmark,
-Layers,
 LayoutDashboard,
 Lightbulb,
 ListOrdered,
@@ -67,6 +68,8 @@ interface NavItem {
   to?: string;
   icon: React.ComponentType<{ className?: string }>;
   show?: boolean;
+  /** số việc đang chờ; 0 / không có thì không hiện */
+  badge?: number;
   isMatch?: (pathname: string) => boolean;
   children?: NavSubItem[];
 }
@@ -93,6 +96,7 @@ function NavItemLink({
   to,
   icon: Icon,
   isMatch,
+  badge,
   onItemClick,
   isCollapsed = false,
 }: NavItem & { onItemClick?: () => void; isCollapsed?: boolean }) {
@@ -122,6 +126,7 @@ function NavItemLink({
               active ? "text-[#21409A]" : "text-slate-400 group-hover:text-[#21409A]"
             )}
           />
+          {!!badge && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" aria-label={`${badge} việc đang chờ`} />}
         </NavLink>
 
         {/* Floating Tooltip: smooth fade & subtle translate, no jank */}
@@ -163,6 +168,7 @@ function NavItemLink({
               )}
             />
             <span className="flex-1 truncate whitespace-nowrap">{label}</span>
+            {!!badge && <span className="ml-auto min-w-5 rounded-full bg-rose-500 px-1.5 text-center text-xs font-semibold leading-5 text-white" aria-label={`${badge} việc đang chờ`}>{badge > 99 ? "99+" : badge}</span>}
           </>
         );
       }}
@@ -390,6 +396,11 @@ export function Sidebar({
 }: SidebarProps) {
   const { user } = useAuth();
   const location = useLocation();
+  // số đếm trên menu: cùng khoá cache với trang Văn bản ký / Bỏ phiếu nên tự cập nhật khi ký / bỏ phiếu; lỗi thì không hiện số
+  const signBox = useQuery({ queryKey: ["sign-requests", "waiting"], queryFn: () => signFlowApi.list("waiting"), enabled: !!user, staleTime: 60_000 });
+  const votes = useQuery({ queryKey: ["open-votes"], queryFn: meetingApi.openForMe, enabled: !!user, staleTime: 60_000 });
+  const waitingToSign = (signBox.data ?? []).filter((r) => r.myPendingStepId).length;
+  const openVotes = votes.data?.length ?? 0;
 
   // Role-aware display name
   const roleNames = getPrimaryRoleLabel(user);
@@ -696,22 +707,14 @@ export function Sidebar({
           show: true,
           isMatch: (p: string) => p === "/evaluation/dashboard",
         },
-        {
-          label: "Lộ trình quy trình theo giai đoạn",
-          to: "/evaluation/workflow",
-          icon: Layers,
-          show: true,
-          isMatch: (p: string) =>
-            p === "/evaluation/workflow" ||
-            p === "/evaluation/stages" ||
-            p === "/evaluation/process",
-        },
+        // "Lộ trình quy trình" bỏ khỏi menu: stepper ở Tổng quan đã có, link "Xem chi tiết quy trình" dẫn tới /evaluation/workflow
         {
           // văn bản điền từ biểu mẫu đi qua luồng ký: chờ tôi ký / tôi gửi
           label: "Văn bản ký",
           to: "/evaluation/sign-requests",
           icon: PenLine,
           show: true,
+          badge: waitingToSign,
           isMatch: (p: string) => p.startsWith("/evaluation/sign-requests"),
         },
       ],
@@ -721,7 +724,7 @@ export function Sidebar({
       label: "Đánh giá Cá nhân",
       items: [
         {
-          label: "Kê khai đánh giá (01/02)",
+          label: "Kê khai của tôi",
           to: "/evaluation/my-dossier",
           icon: FileText,
           show: declaresEvaluation(user), // TC-HC / Hội đồng trường (không kiêm GV) và Bí thư chi bộ không kê khai
@@ -750,10 +753,12 @@ export function Sidebar({
           isMatch: (p: string) => p === "/evaluation/cv-supplement",
         },
         {
-          label: "Bỏ phiếu bình xét tại Đơn vị",
+          label: "Bỏ phiếu bình xét",
           to: "/evaluation/unit-voting",
           icon: Vote,
-          show: true,
+          // chỉ hiện khi có phiên bỏ phiếu đang mở cho mình (hoặc đang đứng ở trang này); link cũ vẫn mở được
+          show: openVotes > 0 || location.pathname === "/evaluation/unit-voting",
+          badge: openVotes,
           isMatch: (p: string) => p === "/evaluation/unit-voting",
         },
       ].filter((i) => i.show),
@@ -764,7 +769,7 @@ export function Sidebar({
       label: "Quản lý cấp Đơn vị",
       items: [
         {
-          label: "Duyệt hồ sơ nhân sự (01/02)",
+          label: "Duyệt hồ sơ viên chức",
           to: "/unit/staff-evaluations",
           icon: Users,
           show: isUnitOperatorUser,
@@ -790,13 +795,13 @@ export function Sidebar({
                 p === "/unit/voting-room" || (p === "/unit/quality-evaluation" && unitTab(s) === "meeting_individual"),
             },
             {
-              label: "Đánh giá tập thể (Mẫu 07)",
+              label: "Đánh giá tập thể khoa",
               to: "/unit/quality-evaluation?tab=collective",
               icon: Award,
               isMatch: (p: string, s: string) => p === "/unit/quality-evaluation" && unitTab(s) === "collective",
             },
             {
-              label: "Tổng hợp & nộp cấp Trường",
+              label: "Tổng hợp & gửi TC-HC",
               to: "/unit/quality-evaluation?tab=proposal",
               icon: ClipboardCheck,
               isMatch: (p: string, s: string) =>
@@ -862,7 +867,7 @@ export function Sidebar({
       ].filter((i) => i.show),
     },
     {
-      label: "Quản trị Phòng TC-HC",
+      label: "Quản trị TC-HC",
       items: [
         {
           label: "Quản lý đợt thi đua",
@@ -1113,35 +1118,11 @@ export function Sidebar({
               </button>
             )}
 
-            {/* Help link */}
-            {!isDesktopCollapsed ? (
-              <div className="pt-1">
-                <button
-                  type="button"
-                  id="nav-help"
-                  className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-400 transition-colors hover:bg-slate-50 hover:text-[#21409A]"
-                >
-                  <HelpCircle className="h-[18px] w-[18px] shrink-0" />
-                  <span>Hướng dẫn sử dụng</span>
-                </button>
-                <p className="mt-1 text-center text-xs text-slate-300">
-                  © {new Date().getFullYear()} ĐH Công nghiệp TP.HCM
-                </p>
-              </div>
-            ) : (
-              <div className="flex justify-center pt-1 group relative">
-                <button
-                  type="button"
-                  aria-label="Hướng dẫn sử dụng"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-[#21409A] transition-colors"
-                >
-                  <HelpCircle className="h-5 w-5" />
-                </button>
-                <div className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 z-50 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-[opacity,transform] duration-150 ease-out rounded-md bg-slate-900 px-2.5 py-1 text-xs font-medium text-white shadow-md whitespace-nowrap select-none">
-                  <span className="absolute -left-1 top-1/2 -translate-y-1/2 border-4 border-transparent border-r-slate-900" />
-                  Hướng dẫn sử dụng
-                </div>
-              </div>
+            {/* "Hướng dẫn sử dụng" ẩn cho tới khi có trang hướng dẫn (nút cũ không làm gì) */}
+            {!isDesktopCollapsed && (
+              <p className="pt-1 text-center text-xs text-slate-300">
+                © {new Date().getFullYear()} ĐH Công nghiệp TP.HCM
+              </p>
             )}
           </div>
         </div>

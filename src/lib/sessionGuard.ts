@@ -48,7 +48,7 @@ const isSafePath = (p: string | null): p is string => !!p && p.startsWith("/") &
 // search: địa chỉ CỦA TRANG ĐĂNG NHẬP (useLocation) — window.location có thể đã đổi khi form điều hướng trước
 export function loginTarget(search: string): string {
   const next = new URLSearchParams(search).get("next");
-  return isSafePath(next) ? next : returnPath() ?? "/dashboard";
+  return isSafePath(next) ? next : returnPath() ?? "/"; // "/" chọn trang đầu theo đợt đánh giá đang mở (HomeRedirect)
 }
 
 export function clearReturnPath(): void {

@@ -1,5 +1,6 @@
 import { ROUTE_ROLES } from "@/lib/routeAccess";
 import { RoleRoute } from "@/components/auth/RoleRoute";
+import { HomeRedirect } from "@/components/auth/HomeRedirect";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/context/AuthContext";
 import { DashboardLayout } from "@/layouts/DashboardLayout";
@@ -321,7 +322,7 @@ function App() {
             </Route>
 
             {/* ── Default redirect ───────────────────────────────────── */}
-            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/" element={<HomeRedirect />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
         </Suspense>
