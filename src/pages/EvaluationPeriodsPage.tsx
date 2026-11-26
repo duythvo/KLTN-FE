@@ -505,19 +505,10 @@ export default function EvaluationPeriodsPage() {
               <div className="space-y-1">
                 <h3 className="font-semibold text-sm text-slate-900">Chưa có đợt đánh giá đang mở</h3>
                 <p className="text-xs text-slate-500">
-                  Tạo đợt mới, hoặc phát hành một đợt nháp trong danh sách bên dưới.
+                  Bấm "Tạo đợt" ở đầu trang, hoặc phát hành một đợt nháp trong danh sách bên dưới.
                 </p>
               </div>
             </div>
-
-            <Button
-              onClick={() => openCreateDialog()}
-              size="sm"
-              className="gap-1.5 bg-[#21409A] hover:bg-[#1b347d] text-white shrink-0"
-            >
-              <Plus className="h-4 w-4" />
-              Tạo đợt
-            </Button>
           </CardContent>
         </Card>
       )}
