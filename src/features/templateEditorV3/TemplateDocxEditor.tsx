@@ -653,6 +653,8 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
       // SuperDoc's hidden IME textarea is the document keyboard target, not a configuration input.
       const typingInInput = target instanceof Element && !!target.closest("input, textarea, select")
         && !target.closest("[data-v2-ime-host]");
+      // Chrome gửi keydown không có key khi chọn gợi ý (datalist / tự điền) → bỏ qua
+      if (typeof event.key !== "string") return;
       const key = event.key.toLowerCase();
       const historyKey = (event.ctrlKey || event.metaKey) && !event.altKey && (key === "z" || key === "y");
       if (historyKey && inEditor && !typingInInput && !event.isComposing) {
