@@ -132,8 +132,8 @@ export default function EvaluationPeriodsPage() {
   const getStageInfo = (p: PeriodResponseDto) => {
     if (p.status === "CLOSED" || p.status === "ARCHIVED") {
       return {
-        label: "GĐ 5: Đã hoàn tất",
-        step: 5,
+        label: NO_SCHOOL ? "Đã kết thúc" : "GĐ 5: Đã hoàn tất",
+        step: NO_SCHOOL ? 3 : 5,
         badgeClass: "bg-slate-50 text-slate-700 border-slate-200",
         indicatorClass: "bg-slate-400",
         color: "slate",

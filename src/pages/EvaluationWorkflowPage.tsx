@@ -165,7 +165,7 @@ export default function EvaluationWorkflowPage() {
   // Auto-detect current stage based on active period and today's date
   const computeCurrentStage = (period?: PeriodResponseDto | null): WorkflowStageId => {
     if (!period) return "STAGE_1_INDIVIDUAL";
-    if (period.status === "CLOSED") return NO_SCHOOL ? "STAGE_3_UNIT_MEETING" : "STAGE_5_DECISION_ARCHIVE";
+    if (period.status === "CLOSED" || period.status === "ARCHIVED") return NO_SCHOOL ? "STAGE_3_UNIT_MEETING" : "STAGE_5_DECISION_ARCHIVE";
 
     if (period.activeStage) {
       return period.activeStage as WorkflowStageId;
