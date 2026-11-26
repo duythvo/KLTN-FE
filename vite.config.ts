@@ -30,7 +30,15 @@ function superDocWorkersAsIs(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
-  server: { watch: { ignored: ['**/artifacts/**'] } },
+  server: {
+    watch: { ignored: ['**/artifacts/**'] },
+    proxy: {
+      '/api': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+      },
+    },
+  },
   plugins: [
     superDocWorkersAsIs(),
     react(),

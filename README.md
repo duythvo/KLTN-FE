@@ -1,4 +1,32 @@
-# React + TypeScript + Vite
+# React + TypeScript + Vite + Multi-Environment Docker
+
+KLTN Frontend: single source code, multiple deployment targets.
+
+## Quick Start
+
+```bash
+npm install
+npm run dev  # dev server: http://localhost:5173, /api proxies to localhost:8080
+```
+
+## Deployment
+
+### Option A: Cloudflare (Test Environment)
+- Build: `VITE_API_BASE_URL=https://api.rushcord.click npm run build`
+- Deploy: push to main branch, Cloudflare automatically builds and deploys
+- FE calls https://api.rushcord.click (domain-specific API)
+
+### Option B: Docker (Server Trường / Production)
+- **Image:** `duythvo/kltn-fe:latest` (built via GitHub Actions)
+- **Run:** `docker run -p 8088:80 -e BACKEND_HOST=kltn-be-service kltn-fe:latest`
+  - Container nginx on port 80 (host: 8088)
+  - FE calls /api/* → nginx proxies to http://kltn-be-service:8080
+  - Reverse proxy phía trước handles HTTPS + SSL
+- **Env vars:**
+  - `BACKEND_HOST` (default: "backend"): BE service hostname
+  - `API_BASE_URL` (optional): Override API base (for edge cases)
+
+### Original Template
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
