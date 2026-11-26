@@ -11,6 +11,7 @@ import {
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { apiClient, getStoredToken, setStoredToken, clearStoredToken } from "@/lib/axios";
+import { withImpliedRoles } from "@/lib/roleUtils";
 import { clearReturnPath, rememberReturnPath, returnPath, runBeforeSignOut } from "@/lib/sessionGuard";
 import type { AuthenticationRequest, AuthenticationResponse } from "@/services/auth.types";
 import type { UserResponse } from "@/services/user.types";
@@ -51,7 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       setIsLoadingUser(true);
       const { data } = await apiClient.get<ApiResponse<UserResponse>>("/users/my-info");
-      setUser(data.result);
+      setUser(withImpliedRoles(data.result));
     } catch {
       setUser(null);
       setToken(null);
@@ -107,10 +108,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       // Fast-path: If user info was returned directly by /auth/token, avoid redundant round-trip
       if (userInfo) {
-        setUser(userInfo);
+        setUser(withImpliedRoles(userInfo));
       } else {
         const { data: meData } = await apiClient.get<ApiResponse<UserResponse>>("/users/my-info");
-        setUser(meData.result);
+        setUser(withImpliedRoles(meData.result));
       }
     },
     [queryClient]

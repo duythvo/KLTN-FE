@@ -226,7 +226,6 @@ export default function UnitEvaluationProposalMasterPage() {
     user?.roles?.some(
       (r) =>
         r.name === "TRUONG_KHOA" ||
-        r.name === "TRUONG_DON_VI" ||
         r.name === "ADMIN" ||
         r.name === "QUAN_TRI_VIEN_HE_THONG"
     ) || false;
@@ -903,7 +902,7 @@ export default function UnitEvaluationProposalMasterPage() {
     dossier?.status === "COUNCIL_APPROVED";
 
   // phần tập thể / hồ sơ đơn vị: trưởng đơn vị và thư ký sửa (QTV khoa chỉ xem); quản trị hệ thống vẫn sửa được
-  const canEditUnit = (user?.roles ?? []).some((r) => ["TRUONG_KHOA", "TRUONG_DON_VI", "ADMIN", "QUAN_TRI_VIEN_HE_THONG"].includes(r.name));
+  const canEditUnit = (user?.roles ?? []).some((r) => ["TRUONG_KHOA", "ADMIN", "QUAN_TRI_VIEN_HE_THONG"].includes(r.name));
   const isReadOnly = isDossierFinal || !canEditUnit;
 
   // ── (1) Dữ liệu chưa lưu giữ trong trình duyệt: Mẫu 07, báo cáo tập thể, tờ trình / cuộc họp ──
@@ -1078,7 +1077,7 @@ export default function UnitEvaluationProposalMasterPage() {
     for (const s of supplementDocs?.party?.[ev.id] ?? []) out.push(supplementDoc(s, ev.id, "Chi_bo", who, { periodId: selectedPeriodId, evaluationId: ev.id }));
     return out;
   };
-  const isUnitHead = (user?.roles ?? []).some((r) => r.name === "TRUONG_KHOA" || r.name === "TRUONG_DON_VI");
+  const isUnitHead = (user?.roles ?? []).some((r) => r.name === "TRUONG_KHOA");
   const archiveTargets = () => [...unitDocs, ...(leaderComments?.rows ?? []).flatMap(personDocs)].filter((d) => d.archiveKey && !archived[d.archiveKey]);
   /** Lưu bộ hồ sơ đã nộp thành file (tải lên kho của đơn vị), ghi nhận từng lô 10 file; lỗi giữa chừng thì lần sau lưu tiếp phần thiếu. */
   const archiveAll = async () => {
@@ -1334,7 +1333,7 @@ export default function UnitEvaluationProposalMasterPage() {
             departmentId={selectedDeptId}
             evaluations={staffEvaluations}
             // bình xét online: chỉ Trưởng đơn vị đặt lịch, xếp loại lại, chọn khi bằng phiếu
-            readOnly={isReadOnly || !(user?.roles ?? []).some((r) => ["TRUONG_KHOA", "TRUONG_DON_VI"].includes(r.name))}
+            readOnly={isReadOnly || !(user?.roles ?? []).some((r) => r.name === "TRUONG_KHOA")}
             onChanged={() => void loadData(selectedPeriodId, selectedDeptId)}
             onDone={() => { void loadData(selectedPeriodId, selectedDeptId); handleTabChange("collective"); }}
           />
