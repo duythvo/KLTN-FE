@@ -1,0 +1,35 @@
+# chỉ đưa vào image những gì cần để build và chạy
+node_modules
+dist
+.git
+.github
+.vscode
+.idea
+.env
+.env.*
+*.log
+*.md
+# test, script, công cụ dev
+tests
+scripts
+artifacts
+vitest.config.ts
+vercel.json
+components.json
+eslint.config.js
+# file mẫu / dữ liệu mẫu không được ứng dụng dùng
+public/sample_uploads
+public/templates/03.Nhanxetcuacapuychibodoivoivienchucquanlyladangvien.docx
+public/templates/05. MauBienbanhop.docx
+public/templates/05. MauBienbanhop_template.docx
+public/templates/06.MauBaocao.docx
+public/templates/06.MauBaocao_template.docx
+public/templates/07.Phieudanhgiadonvi.docx
+public/templates/08. MauBienbanhopdanhgiadonvi.docx
+public/templates/08. MauBienbanhopdanhgiadonvi_template.docx
+public/templates/1 To Trinh.docx
+public/templates/14 Danh sach Ky niem chuong VSG PT NCT.docx
+public/templates/16 Danh sach Ky niem chuong VSG Giao duc.docx
+public/templates/17 Bao cao thanh tich danh hieu Huanchuonglaodong_ca nhan.docx
+public/templates/2 Bien ban hop thi dua don vi.docx
+public/templates/Mau phieu binh xet danh hieu thi dua.docx

@@ -32,8 +32,9 @@ export function tokenExpiry(token: string | null): number | null {
 // ─── Axios instance ───────────────────────────────────────────────────────────
 
 export const apiClient = axios.create({
-  // Reads from .env file — set VITE_API_BASE_URL for each environment
-  baseURL: import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080",
+  // Docker: API_BASE_URL của container (public/config.js); dev / Vercel: VITE_API_BASE_URL trong .env
+  baseURL: (window as { __APP_CONFIG__?: { apiBaseUrl?: string } }).__APP_CONFIG__?.apiBaseUrl
+    || import.meta.env.VITE_API_BASE_URL || "http://localhost:8080",
   headers: { "Content-Type": "application/json" },
   timeout: 15_000,
 });
