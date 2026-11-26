@@ -118,7 +118,7 @@ export function LeaderCommentsPanel({ periodId, departmentId, data, canEdit, onS
               <Button type="button" size="sm" variant="ghost" className="h-7" onClick={() => choose([])}>Bỏ chọn</Button>
             </div>
             {leaderFields.length > 0 ? (
-              <MarkerTemplateForm key={`leader-${formKey}-${leaderFields.map((f) => f.field.name).join(",")}`} fields={leaderFields.map((f) => f.field)}
+              <MarkerTemplateForm sectioned key={`leader-${formKey}-${leaderFields.map((f) => f.field.name).join(",")}`} fields={leaderFields.map((f) => f.field)}
                 initialValues={formValues as never}
                 onChange={(v) => {
                   const next = v as Record<string, unknown>;

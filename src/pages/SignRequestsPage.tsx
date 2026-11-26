@@ -121,7 +121,7 @@ function Detail({ id }: { id: string }) {
       {r.myPendingStepId && !!r.myFields?.length && (
         <section className="space-y-2 rounded-xl border border-[#21409A]/30 bg-blue-50/40 p-4">
           <h2 className="text-sm font-semibold text-[#21409A]">Phần bạn cần điền trước khi ký ({r.myFields.length} ô)</h2>
-          <MarkerTemplateForm fields={r.myFields} initialValues={r.myValues ?? {}} submitLabel={sign.isPending ? "Đang ký…" : "Lưu phần điền & ký"}
+          <MarkerTemplateForm sectioned fields={r.myFields} initialValues={r.myValues ?? {}} submitLabel={sign.isPending ? "Đang ký…" : "Lưu phần điền & ký"}
             onSubmit={async (values) => { await sign.mutateAsync(values); }} />
         </section>
       )}

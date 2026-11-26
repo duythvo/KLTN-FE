@@ -114,7 +114,7 @@ export function EesTemplateForm({ templateId, versionId, templateName, fields }:
         </div>
       )}
       {resolved.data && (
-        <MarkerTemplateForm key={resolved.dataUpdatedAt} fields={formFields} initialValues={resolved.data.values}
+        <MarkerTemplateForm sectioned key={resolved.dataUpdatedAt} fields={formFields} initialValues={resolved.data.values}
           onChange={(next) => { values.current = next; }}
           previewing={busy === "preview"}
           onPreview={(v) => { values.current = v; void act("preview", async () => setPreview(await render())); }}

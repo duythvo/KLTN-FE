@@ -1439,7 +1439,7 @@ export default function UnitEvaluationProposalMasterPage() {
                   {m07Query.isPending ? <p className="text-xs text-slate-500">Đang tải Mẫu 07…</p> : m07Fields.length === 0 ? (
                     <p className="rounded-lg border border-dashed border-slate-300 p-3 text-xs text-slate-500">Mẫu 07 của đợt không có ô cần nhập — hệ thống tự điền khi xuất.</p>
                   ) : (
-                    <MarkerTemplateForm key={`m07-${loadedTick}-${m07Fields.map((f) => f.field.name).join(",")}`} fields={m07Fields.map((f) => f.field)}
+                    <MarkerTemplateForm sectioned key={`m07-${loadedTick}-${m07Fields.map((f) => f.field.name).join(",")}`} fields={m07Fields.map((f) => f.field)}
                       initialValues={m07Values(mau07) as never} readOnly={isReadOnly} onChange={(v) => applyM07(v as Record<string, unknown>)}
                       onSubmit={async () => { toast.success("Phiếu Mẫu 07 hợp lệ."); }} submitLabel="Kiểm tra Mẫu 07" />
                   )}
@@ -1633,7 +1633,7 @@ export default function UnitEvaluationProposalMasterPage() {
                     : mCFields.length === 0 ? (
                       <p className="rounded-lg border border-dashed border-slate-300 p-3 text-xs text-slate-500">Mẫu báo cáo tập thể của đợt không có ô cần nhập — hệ thống tự điền khi xuất.</p>
                     ) : (
-                      <MarkerTemplateForm key={`mc-${collectiveCode}-${loadedTick}-${mCFields.map((f) => f.field.name).join(",")}`} fields={mCFields.map((f) => f.field)}
+                      <MarkerTemplateForm sectioned key={`mc-${collectiveCode}-${loadedTick}-${mCFields.map((f) => f.field.name).join(",")}`} fields={mCFields.map((f) => f.field)}
                         initialValues={mCValues as never} readOnly={isReadOnly} onChange={(v) => applyMC(v as Record<string, unknown>)}
                         onSubmit={async () => { toast.success("Báo cáo thành tích tập thể hợp lệ."); }} submitLabel="Kiểm tra báo cáo" />
                     )}
@@ -1846,7 +1846,7 @@ export default function UnitEvaluationProposalMasterPage() {
                 {m1Query.isPending ? <p className="text-xs text-slate-500">Đang tải tờ trình…</p> : m1Fields.length === 0 ? (
                   <p className="text-xs text-slate-500">Tờ trình của đợt không có ô cần nhập — hệ thống tự điền khi xuất.</p>
                 ) : (
-                  <MarkerTemplateForm key={`m1-${loadedTick}-${m1Fields.map((f) => f.field.name).join(",")}`} fields={m1Fields.map((f) => f.field)}
+                  <MarkerTemplateForm sectioned key={`m1-${loadedTick}-${m1Fields.map((f) => f.field.name).join(",")}`} fields={m1Fields.map((f) => f.field)}
                     initialValues={m1Values as never} readOnly={isReadOnly} onChange={(v) => applyM1(v as Record<string, unknown>)}
                     onSubmit={async () => { toast.success("Tờ trình hợp lệ."); }} submitLabel="Kiểm tra tờ trình" />
                 )}

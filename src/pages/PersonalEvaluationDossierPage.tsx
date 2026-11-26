@@ -1208,7 +1208,7 @@ export default function PersonalEvaluationDossierPage() {
                 <p className="text-sm text-slate-500">{formSource(extraCode, true)} · mục có dấu * bắt buộc khi nộp.</p>
               </CardHeader>
               <CardContent className="pt-4">
-                <MarkerTemplateForm key={`dyn-${extraCode}-${dossier?.id ?? ""}-${dynFields.map((x) => x.field.name).join(",")}`}
+                <MarkerTemplateForm sectioned key={`dyn-${extraCode}-${dossier?.id ?? ""}-${dynFields.map((x) => x.field.name).join(",")}`}
                   fields={dynFields.map((x) => x.field)} initialValues={dynValues as never} readOnly={isReadOnly}
                   onChange={(v) => applyDyn(v as Record<string, unknown>)}
                   onSubmit={async () => { toast.success("Nội dung tự đánh giá hợp lệ."); }} submitLabel="Kiểm tra nội dung" />
@@ -1448,7 +1448,7 @@ export default function PersonalEvaluationDossierPage() {
                 <div id="extra-info" className="scroll-mt-24 space-y-3 border-t border-slate-200 pt-4">
                   <h4 className="text-sm font-semibold text-primary">Thông tin bổ sung</h4>
                   <p className="text-xs text-slate-500">Các mục do biểu mẫu của đợt yêu cầu thêm; mục có dấu * bắt buộc khi nộp.</p>
-                  <MarkerTemplateForm key={`${extraCode}-${extraFields.map((f) => f.name).join(",")}`} fields={extraFields}
+                  <MarkerTemplateForm sectioned key={`${extraCode}-${extraFields.map((f) => f.name).join(",")}`} fields={extraFields}
                     initialValues={extraValues as never} readOnly={isReadOnly} onChange={(v) => setExtraValues(v)}
                     onSubmit={async () => { toast.success("Thông tin bổ sung hợp lệ."); }} submitLabel="Kiểm tra thông tin bổ sung" />
                 </div>
@@ -1695,7 +1695,7 @@ export default function PersonalEvaluationDossierPage() {
                           <>
                             {m6FieldsQuery.isLoading ? <p className="text-sm text-slate-500">Đang tải Mẫu 06…</p>
                               : m6Fields.length === 0 ? <p className="rounded-lg border border-dashed border-slate-300 bg-white p-3 text-sm text-slate-500">Mẫu 06 của đợt không có ô cần nhập — hệ thống tự điền khi xuất.</p>
-                              : <MarkerTemplateForm key={`m6-${dossier?.id ?? ""}-${m6Fields.map((x) => x.field.name).join(",")}`}
+                              : <MarkerTemplateForm sectioned key={`m6-${dossier?.id ?? ""}-${m6Fields.map((x) => x.field.name).join(",")}`}
                               fields={withProvinces(m6Fields, provinces.data?.map((x) => x.value), cstdcsReport.homeTown)}
                               initialValues={m6Values as never} readOnly={isReadOnly}
                               onChange={(v) => setCstdcsReport((prev) => applyMau06Values(prev as unknown as Mau06Report, m6Fields, v as Record<string, unknown>) as unknown as CstdcsReportState)}

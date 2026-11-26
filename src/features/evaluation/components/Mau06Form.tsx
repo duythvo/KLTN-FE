@@ -13,7 +13,7 @@ export function Mau06View({ periodId, reportJson }: { periodId?: string | null; 
   const fields = q.data ?? [];
   if (fields.length === 0) return <p className="text-sm text-slate-500">Mẫu 06 của đợt không có ô kê khai — tải file Word để xem.</p>;
   return (
-    <MarkerTemplateForm key={`m6v-${fields.map((x) => x.field.name).join(",")}`} fields={fields.map((x) => x.field)}
+    <MarkerTemplateForm sectioned key={`m6v-${fields.map((x) => x.field.name).join(",")}`} fields={fields.map((x) => x.field)}
       initialValues={mau06Values(parseReport(reportJson), fields) as never} readOnly onSubmit={async () => undefined} submitLabel="" />
   );
 }

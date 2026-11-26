@@ -40,7 +40,7 @@ export function SupplementForms({ periodId, ownerType, ownerId, readOnly }: {
             </div>
           </div>
           {item.fields.length === 0 ? <p className="text-xs text-slate-500">Mẫu không có ô cần nhập — hệ thống tự điền.</p> : (
-            <MarkerTemplateForm key={`${item.templateId}-${ownerId}`} fields={item.fields} initialValues={item.values as never} readOnly={readOnly}
+            <MarkerTemplateForm sectioned key={`${item.templateId}-${ownerId}`} fields={item.fields} initialValues={item.values as never} readOnly={readOnly}
               submitLabel="Lưu mẫu bổ sung"
               onSubmit={async (values) => {
                 await formTemplateApi.saveSupplement(item.templateId, periodId, ownerType, ownerId, values);

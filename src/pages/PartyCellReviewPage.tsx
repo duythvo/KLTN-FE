@@ -835,7 +835,7 @@ export default function PartyCellReviewPage() {
                   {dyn03.length > 0 && (
                     <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
                       <p className="text-xs text-slate-500">Theo biểu mẫu Mẫu 03 của đợt; mục có dấu * bắt buộc.</p>
-                      <MarkerTemplateForm key={`dyn03-${selectedEval.id}-${dyn03.map((x) => x.field.name).join(",")}`}
+                      <MarkerTemplateForm sectioned key={`dyn03-${selectedEval.id}-${dyn03.map((x) => x.field.name).join(",")}`}
                         fields={dyn03.map((x) => x.field)} initialValues={dyn03Values as never}
                         readOnly={!!selectedEval.partyCellReview && !isEditingReviewed}
                         onChange={(v) => applyDyn03(v as Record<string, unknown>)}

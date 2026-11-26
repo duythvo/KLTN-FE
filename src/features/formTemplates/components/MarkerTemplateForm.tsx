@@ -1,11 +1,15 @@
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Lock } from "lucide-react";
 import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow } from "@/components/ui/table";
 import { prefillValues,sourceLabel,type PrefillContext } from "@/features/templateEditorV3/sources";
 import { computeValues } from "../computed";
 /** Rows come from a list (innovations of the round, a system list such as people with a title): no row is added or removed by hand. */
 const listSource = (field: FieldSchema) => field.source?.kind === "innovations" || field.source?.kind === "system" && !!field.columns;
 import type { FieldSchema } from "@/services/formTemplate.types";
-import { useRef,useState } from "react";
+import { createContext,useContext,useId,useRef,useState,type ReactNode } from "react";
 import type { MarkerFormValues } from "../markerFormValidation";
 import { formatVietnameseDecimal,isRecord,markerFormSchema,valueIssues } from "../markerFormValidation";
 import { sampleSignature,sampleValues } from "../markerSampleValues";
@@ -15,6 +19,14 @@ import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 import { getErrorMessage } from "@/lib/utils";
 
 const inputClass = "w-full rounded border border-slate-300 bg-white p-2 text-slate-900 disabled:opacity-100 disabled:cursor-default focus:outline-2 focus:outline-[#21409A]";
+/** Giao diện mới (form EES, `sectioned`): ô nhập của components/ui. Form Sáng kiến giữ giao diện cũ. */
+const Modern = createContext(false);
+// ô khoá (tự điền) vẫn đọc rõ: nền xám thay vì mờ; ô sai viền đỏ
+const modernFix = "disabled:opacity-100 disabled:cursor-default disabled:text-slate-700 aria-[invalid=true]:border-red-500";
+const modernSelect = "h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus-visible:outline-none focus-visible:border-[#21409A] focus-visible:ring-1 focus-visible:ring-[#21409A] disabled:bg-slate-50 disabled:cursor-default aria-[invalid=true]:border-red-500";
+/** Ô chiếm cả dòng trong lưới 2 cột; còn lại (chữ ngắn, ngày, số, chọn) nửa dòng. */
+const WIDE = new Set(["textarea", "table", "repeat", "file", "image", "signature", "radio"]);
+const isWide = (f: FieldSchema) => WIDE.has(f.type) || f.type === "checkbox" && !!f.options;
 interface ImageInputProps { id: string; value: unknown; drawing: boolean; onChange: (value: unknown) => void }
 function ImageInput({ id, value, drawing, onChange }: ImageInputProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -36,8 +48,12 @@ function ImageInput({ id, value, drawing, onChange }: ImageInputProps) {
     {error && <p role="alert" className="text-red-700">{error}</p>}
   </div>;
 }
-interface FieldProps { field: FieldSchema; value: unknown; path: string; onChange: (value: unknown) => void; prefill?: PrefillContext; readOnly?: boolean }
-function ValueInput({ field, value, path, onChange, prefill }: FieldProps) {
+interface FieldProps { field: FieldSchema; value: unknown; path: string; onChange: (value: unknown) => void; prefill?: PrefillContext; readOnly?: boolean; invalid?: boolean }
+function ValueInput({ field, value, path, onChange, prefill, invalid }: FieldProps) {
+  const modern = useContext(Modern);
+  const TextBox = modern ? Input : "input", TextArea = modern ? Textarea : "textarea";
+  const boxClass = modern ? modernFix : inputClass;
+  const ariaInvalid = invalid || undefined;
   if ((field.source || field.smartType || field.compute) && !listSource(field)) return <fieldset disabled className="min-w-0" data-source-locked>
     <ValueInput field={{ ...field, source: undefined, smartType: undefined, userFieldKey: undefined }} value={field.source?.kind === "score" && typeof value === "number" ? value.toFixed(1) : value} path={path} onChange={() => {}} prefill={prefill} />
   </fieldset>;
@@ -46,12 +62,12 @@ function ValueInput({ field, value, path, onChange, prefill }: FieldProps) {
   const hint = field.placeholder && <p className="text-sm text-slate-600">{field.placeholder}</p>;
   if (field.type === "signature" || field.type === "image") return <div className="space-y-2">{hint}<ImageInput id={path} value={value} drawing={field.type === "signature"} onChange={onChange} /></div>;
   if (field.type === "file") return <div className="space-y-2">{hint}<FileAttachmentInput id={path} value={value} onChange={onChange} /></div>;
-  if (field.type === "textarea") return <textarea id={path} className={inputClass} rows={5} placeholder={field.placeholder} value={text} onChange={e => onChange(e.target.value)} />;
-  if (field.type === "select") return <select id={path} className={inputClass} value={text} onChange={e => onChange(e.target.value)}><option value="">{field.placeholder || "Chọn…"}</option>{field.options?.map(option => <option key={option} value={option}>{option}</option>)}</select>;
+  if (field.type === "textarea") return <TextArea id={path} className={boxClass} rows={5} placeholder={field.placeholder} aria-invalid={ariaInvalid} value={text} onChange={e => onChange(e.target.value)} />;
+  if (field.type === "select") return <select id={path} className={modern ? modernSelect : inputClass} aria-invalid={ariaInvalid} value={text} onChange={e => onChange(e.target.value)}><option value="">{field.placeholder || "Chọn…"}</option>{field.options?.map(option => <option key={option} value={option}>{option}</option>)}</select>;
   if (field.type === "radio" || field.type === "checkbox" && field.options) return <div className="space-y-2">{hint}<fieldset className="flex flex-wrap gap-4" aria-label={field.label}>{field.options?.map(option => <label key={option} className="flex items-center gap-2"><input type={field.type === "radio" ? "radio" : "checkbox"} name={path} value={option} checked={field.type === "radio" ? text === option : Array.isArray(value) && value.includes(option)} onChange={e => onChange(field.type === "radio" ? option : e.target.checked ? [...(Array.isArray(value) ? value : []), option] : (Array.isArray(value) ? value : []).filter(v => v !== option))} />{option}</label>)}</fieldset></div>;
   if (field.type === "checkbox") return <div className="space-y-2">{hint}<input id={path} type="checkbox" checked={value === true} onChange={e => onChange(e.target.checked)} /></div>;
   const type = field.type === "date" ? "date" : field.type === "number" || field.type === "currency" ? "number" : field.type === "email" ? "email" : field.type === "tel" ? "tel" : "text";
-  return <div>{type === "date" && hint}<input id={path} className={inputClass} type={type} step="any" placeholder={field.placeholder} inputMode={field.type === "idNumber" ? "numeric" : undefined} value={text} onChange={e => onChange(e.target.value)} />{field.type === "currency" && text && Number.isFinite(Number(text)) && <p className="mt-1 text-sm text-slate-600">{formatVietnameseDecimal(text)}</p>}</div>;
+  return <div>{type === "date" && hint}<TextBox id={path} className={boxClass} type={type} step="any" aria-invalid={ariaInvalid} placeholder={field.placeholder} inputMode={field.type === "idNumber" ? "numeric" : undefined} value={text} onChange={e => onChange(e.target.value)} />{field.type === "currency" && text && Number.isFinite(Number(text)) && <p className="mt-1 text-sm text-slate-600">{formatVietnameseDecimal(text)}</p>}</div>;
 }
 function RepeatInput({ field, value, path, onChange, prefill }: FieldProps) {
   const items = Array.isArray(value) ? value.filter(isRecord) : [];
@@ -94,8 +110,20 @@ function TableInput({ field, value, path, onChange, readOnly = false }: FieldPro
     {error && <p role="alert" className="text-red-700">{error}</p>}
   </div>;
 }
-interface Props { fields: FieldSchema[]; initialValues?: MarkerFormValues; onChange?: (values: MarkerFormValues) => void; onSubmit?: (values: MarkerFormValues) => Promise<void>; readOnly?: boolean; onPreview?: (values: MarkerFormValues) => void; previewing?: boolean; prefill?: PrefillContext; submitLabel?: string }
-export function MarkerTemplateForm({ fields, initialValues = {}, onChange, onSubmit, onPreview, previewing, prefill, readOnly = false, submitLabel = "Tạo & tải Word" }: Props) {
+/** Các mục theo thứ tự ô đầu tiên của mục; ô chưa gán mục gom vào "Thông tin khác" ở cuối. */
+function groupBySection(fields: FieldSchema[]) {
+  const groups = new Map<string, FieldSchema[]>();
+  for (const f of fields) { const key = f.section?.trim() ?? ""; groups.set(key, [...(groups.get(key) ?? []), f]); }
+  const rest = groups.get(""); groups.delete("");
+  return [...[...groups].map(([title, list]) => ({ title, fields: list })), ...(rest ? [{ title: "Thông tin khác", fields: rest }] : [])];
+}
+/** Lỗi hiện ngay dưới ô nên bỏ tiền tố "Nhãn ô: " của thông báo. */
+const stripLabel = (field: FieldSchema, message: string) => message.startsWith(`${field.label}: `) ? message.slice(field.label.length + 2) : message;
+
+interface Props { fields: FieldSchema[]; initialValues?: MarkerFormValues; onChange?: (values: MarkerFormValues) => void; onSubmit?: (values: MarkerFormValues) => Promise<void>; readOnly?: boolean; onPreview?: (values: MarkerFormValues) => void; previewing?: boolean; prefill?: PrefillContext; submitLabel?: string;
+  /** Giao diện mới (form EES): thẻ theo mục, lưới 2 cột, lỗi dưới từng ô. Không bật = giao diện cũ (Sáng kiến). */
+  sectioned?: boolean }
+export function MarkerTemplateForm({ fields, initialValues = {}, onChange, onSubmit, onPreview, previewing, prefill, readOnly = false, submitLabel = "Tạo & tải Word", sectioned = false }: Props) {
   // "Trường thông minh": empty fields start from the user's profile, the innovation, today's date or school year.
   const [values,setValues] = useState<MarkerFormValues>(() => readOnly ? initialValues : computeValues(fields, prefillValues(fields, prefill ?? {}, initialValues)).values);
   const user = prefill?.user, innovation = prefill?.innovation;
@@ -109,9 +137,98 @@ export function MarkerTemplateForm({ fields, initialValues = {}, onChange, onSub
   const [busy,setBusy] = useState(false);
   // ô tự tính (tổng điểm, mức đã chọn) cập nhật ngay khi nhập
   const change = (name: string, value: unknown) => { if (readOnly) return; const next=computeValues(fields,{...values,[name]:value}).values; setValues(next); onChange?.(next); };
-  const fillSample = () => { const next=sampleValues(fields,values,sampleSignature()); setValues(next); onChange?.(next); setErrors([]); };
-  return <form noValidate className="space-y-5" onSubmit={e => { e.preventDefault(); if (readOnly || !onSubmit) return; if (e.currentTarget.querySelector("[data-file-uploading]")) { setErrors(["Vui lòng chờ tệp tải lên hoàn tất."]); return; } const parsed=markerFormSchema(fields).safeParse(values); if (!parsed.success) { setErrors(parsed.error.issues.map(i => i.message)); return; } setErrors([]); setBusy(true); void onSubmit(parsed.data).catch(e => setErrors([getErrorMessage(e, COMMON_UI_MESSAGES.documentGenerateFailed)])).finally(() => setBusy(false)); }}>
-    {errors.length > 0 && <div role="alert" tabIndex={-1} className="rounded border border-red-300 p-3 text-red-700"><ul className="list-disc pl-5">{errors.map((e,i) => <li key={i}>{e}</li>)}</ul></div>}
-    <fieldset disabled={busy || readOnly} className={`min-w-0 space-y-5 ${readOnly ? "[&_button]:hidden [&_input[type=file]]:hidden [&_details]:hidden" : ""}`}>{fields.map(field => <section key={field.name} className="space-y-2 rounded border bg-white p-4" onBlur={() => { if (readOnly) return; const issue=valueIssues([field],values); if (issue.length) setErrors(issue.map(i => i.message)); }}><label htmlFor={`field-${field.name}`} className="block font-medium text-[#21409A]">{field.label}{field.required ? " *" : ""}{!readOnly && sourceLabel(field) && <span className="ml-2 rounded bg-teal-50 px-1.5 py-0.5 text-xs font-normal text-teal-700">Tự điền: {sourceLabel(field)}</span>}{!readOnly && field.compute && <span className="ml-2 rounded bg-indigo-50 px-1.5 py-0.5 text-xs font-normal text-indigo-700">{field.compute.op === "pick" ? "Lấy mức đã chọn" : "Tự cộng"}</span>}{!readOnly && field.max != null && !field.compute && field.type === "number" && <span className="ml-2 text-xs font-normal text-slate-500">({field.min === field.max ? `nhập ${field.max} nếu đạt mức này` : `tối đa ${field.max}`})</span>}</label>{field.type === "table" ? <TableInput readOnly={readOnly} field={field} value={values[field.name]} path={`field-${field.name}`} onChange={v => change(field.name,v)} /> : <ValueInput field={field} value={values[field.name]} path={`field-${field.name}`} prefill={prefill} onChange={v => change(field.name,v)} />}</section>)}{!readOnly && <div className="flex flex-wrap gap-2">{!fields.some(f => f.source || f.columns?.some(c => c.source)) && <Button type="button" variant="outline" onClick={fillSample}>Điền dữ liệu mẫu</Button>}{onPreview && <Button type="button" variant="outline" disabled={previewing} onClick={(event) => { if (event.currentTarget.form?.querySelector("[data-file-uploading]")) { setErrors(["Vui lòng chờ tệp tải lên hoàn tất."]); return; } onPreview(values); }}>{previewing ? "Đang dựng bản xem trước…" : "Xem trước bản Word"}</Button>}<Button type="submit" className="bg-[#21409A] text-white">{busy ? "Đang xử lý…" : submitLabel}</Button></div>}</fieldset>
+  const fillSample = () => { const next=sampleValues(fields,values,sampleSignature()); setValues(next); onChange?.(next); setErrors([]); setFieldErrors({}); };
+  // giao diện mới: lỗi của từng ô (tên ô → thông báo); lỗi không gắn với ô nào vẫn hiện ở đầu form
+  const [fieldErrors,setFieldErrors] = useState<Record<string,string>>({});
+  const uid = useId();
+  const fail = (issues: readonly { path: readonly PropertyKey[]; message: string }[]) => {
+    if (!sectioned) { setErrors(issues.map(i => i.message)); return; }
+    const byField: Record<string,string> = {}, general: string[] = [];
+    for (const i of issues) {
+      const name = String(i.path[0] ?? "");
+      if (!fields.some(f => f.name === name)) general.push(i.message); else if (!(name in byField)) byField[name] = i.message;
+    }
+    setFieldErrors(byField); setErrors(general);
+  };
+  const blurCheck = (field: FieldSchema) => {
+    if (readOnly) return;
+    const issue = valueIssues([field], values);
+    if (!sectioned) { if (issue.length) setErrors(issue.map(i => i.message)); return; }
+    setFieldErrors(current => { const next = { ...current }; if (issue.length) next[field.name] = issue[0].message; else delete next[field.name]; return next; });
+  };
+  const fieldBoxId = (name: string) => `${uid}-f-${name}`;
+  const jumpToFirstError = () => {
+    const first = fields.find(f => fieldErrors[f.name]);
+    const box = first && document.getElementById(fieldBoxId(first.name));
+    box?.scrollIntoView({ block: "center", behavior: "smooth" });
+    box?.querySelector<HTMLElement>("input:not([type=hidden]),textarea,select")?.focus({ preventScroll: true });
+  };
+  const waitUpload = (form: HTMLFormElement | null | undefined) => { if (!form?.querySelector("[data-file-uploading]")) return false; setErrors(["Vui lòng chờ tệp tải lên hoàn tất."]); return true; };
+  const input = (field: FieldSchema, invalid?: boolean) => field.type === "table"
+    ? <TableInput readOnly={readOnly} field={field} value={values[field.name]} path={`field-${field.name}`} onChange={v => change(field.name,v)} />
+    : <ValueInput field={field} value={values[field.name]} path={`field-${field.name}`} prefill={prefill} invalid={invalid} onChange={v => change(field.name,v)} />;
+  const maxHint = (field: FieldSchema) => !readOnly && field.max != null && !field.compute && field.type === "number" &&
+    <span className="ml-2 text-xs font-normal text-slate-500">({field.min === field.max ? `nhập ${field.max} nếu đạt mức này` : `tối đa ${field.max}`})</span>;
+  const actions = (showSample: boolean) => <>
+    {showSample && !fields.some(f => f.source || f.columns?.some(c => c.source)) && <Button type="button" variant="outline" onClick={fillSample}>Điền dữ liệu mẫu</Button>}
+    {onPreview && <Button type="button" variant="outline" disabled={previewing} onClick={(event) => { if (waitUpload(event.currentTarget.form)) return; onPreview(values); }}>{previewing ? "Đang dựng bản xem trước…" : "Xem trước bản Word"}</Button>}
+    <Button type="submit" className="bg-[#21409A] text-white">{busy ? "Đang xử lý…" : submitLabel}</Button>
+  </>;
+  const onFormSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault(); if (readOnly || !onSubmit) return; if (waitUpload(e.currentTarget)) return;
+    const parsed=markerFormSchema(fields).safeParse(values); if (!parsed.success) { fail(parsed.error.issues); return; }
+    setErrors([]); setFieldErrors({}); setBusy(true);
+    void onSubmit(parsed.data).catch(e => setErrors([getErrorMessage(e, COMMON_UI_MESSAGES.documentGenerateFailed)])).finally(() => setBusy(false));
+  };
+  const generalErrors = errors.length > 0 && <div role="alert" tabIndex={-1} className="rounded border border-red-300 p-3 text-red-700"><ul className="list-disc pl-5">{errors.map((e,i) => <li key={i}>{e}</li>)}</ul></div>;
+  const lockedOnRead = readOnly ? "[&_button]:hidden [&_input[type=file]]:hidden [&_details]:hidden" : "";
+
+  if (sectioned) {
+    const groups = fields.some(f => f.section?.trim()) ? groupBySection(fields) : null;
+    const errorCount = Object.keys(fieldErrors).length;
+    const modernField = (field: FieldSchema) => {
+      const error = fieldErrors[field.name];
+      const note = readOnly ? "" : sourceLabel(field) ? `Tự điền: ${sourceLabel(field)}` : field.compute ? (field.compute.op === "pick" ? "Lấy mức đã chọn" : "Tự cộng") : "";
+      return <div key={field.name} id={fieldBoxId(field.name)} className={`min-w-0 space-y-1.5 ${isWide(field) ? "md:col-span-2" : ""}`} onBlur={() => blurCheck(field)}>
+        <Label htmlFor={`field-${field.name}`} className="leading-snug text-slate-700">{field.label}{field.required && <span className="text-red-600" aria-hidden="true"> *</span>}{maxHint(field)}</Label>
+        {input(field, !!error)}
+        {note && <p className="flex items-center gap-1 text-xs text-slate-500"><Lock className="size-3 shrink-0" aria-hidden="true" />{note}</p>}
+        {error && <p className="text-xs text-red-600">{stripLabel(field, error)}</p>}
+      </div>;
+    };
+    const grid = (list: FieldSchema[]) => <div className="grid gap-x-4 gap-y-5 md:grid-cols-2">{list.map(modernField)}</div>;
+    const sectionId = (i: number) => `${uid}-s-${i}`;
+    const toc: ReactNode = groups && groups.length >= 3 && <nav aria-label="Mục lục" className="hidden xl:block">
+      <div className="sticky top-4 space-y-1 border-l border-slate-200 pl-3 text-sm">
+        {groups.map((g, i) => <button key={g.title} type="button" className="block w-full truncate text-left text-slate-600 hover:text-[#21409A]" title={g.title}
+          onClick={() => document.getElementById(sectionId(i))?.scrollIntoView({ behavior: "smooth", block: "start" })}>{g.title}</button>)}
+      </div>
+    </nav>;
+    return <Modern.Provider value={true}><form noValidate className="space-y-4" onSubmit={onFormSubmit}>
+      {generalErrors}
+      {errorCount > 0 && <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+        Còn {errorCount} ô cần sửa.<button type="button" className="font-medium underline underline-offset-2" onClick={jumpToFirstError}>Đến ô đầu tiên</button>
+      </div>}
+      <fieldset disabled={busy || readOnly} className={`min-w-0 ${lockedOnRead}`}>
+        <div className={toc ? "xl:grid xl:grid-cols-[minmax(0,1fr)_12rem] xl:gap-6" : ""}>
+          <div className="min-w-0 space-y-4">
+            {groups ? groups.map((g, i) => <section key={g.title} id={sectionId(i)} aria-label={g.title} className="scroll-mt-4 rounded-xl border border-slate-200 bg-white">
+              <h3 className="border-b border-slate-100 px-4 py-3 text-sm font-semibold text-[#21409A]">{g.title}</h3>
+              <div className="p-4">{grid(g.fields)}</div>
+            </section>) : grid(fields)}
+          </div>
+          {toc}
+        </div>
+        {!readOnly && <div className="sticky bottom-0 z-10 mt-4 flex flex-wrap justify-end gap-2 border-t border-slate-200 bg-white/95 py-3 backdrop-blur">
+          {/* dữ liệu mẫu chỉ để thử khi phát triển */}
+          {actions(import.meta.env.DEV)}
+        </div>}
+      </fieldset>
+    </form></Modern.Provider>;
+  }
+
+  return <form noValidate className="space-y-5" onSubmit={onFormSubmit}>
+    {generalErrors}
+    <fieldset disabled={busy || readOnly} className={`min-w-0 space-y-5 ${lockedOnRead}`}>{fields.map(field => <section key={field.name} className="space-y-2 rounded border bg-white p-4" onBlur={() => { if (readOnly) return; const issue=valueIssues([field],values); if (issue.length) setErrors(issue.map(i => i.message)); }}><label htmlFor={`field-${field.name}`} className="block font-medium text-[#21409A]">{field.label}{field.required ? " *" : ""}{!readOnly && sourceLabel(field) && <span className="ml-2 rounded bg-teal-50 px-1.5 py-0.5 text-xs font-normal text-teal-700">Tự điền: {sourceLabel(field)}</span>}{!readOnly && field.compute && <span className="ml-2 rounded bg-indigo-50 px-1.5 py-0.5 text-xs font-normal text-indigo-700">{field.compute.op === "pick" ? "Lấy mức đã chọn" : "Tự cộng"}</span>}{!readOnly && field.max != null && !field.compute && field.type === "number" && <span className="ml-2 text-xs font-normal text-slate-500">({field.min === field.max ? `nhập ${field.max} nếu đạt mức này` : `tối đa ${field.max}`})</span>}</label>{field.type === "table" ? <TableInput readOnly={readOnly} field={field} value={values[field.name]} path={`field-${field.name}`} onChange={v => change(field.name,v)} /> : <ValueInput field={field} value={values[field.name]} path={`field-${field.name}`} prefill={prefill} onChange={v => change(field.name,v)} />}</section>)}{!readOnly && <div className="flex flex-wrap gap-2">{!fields.some(f => f.source || f.columns?.some(c => c.source)) && <Button type="button" variant="outline" onClick={fillSample}>Điền dữ liệu mẫu</Button>}{onPreview && <Button type="button" variant="outline" disabled={previewing} onClick={(event) => { if (event.currentTarget.form?.querySelector("[data-file-uploading]")) { setErrors(["Vui lòng chờ tệp tải lên hoàn tất."]); return; } onPreview(values); }}>{previewing ? "Đang dựng bản xem trước…" : "Xem trước bản Word"}</Button>}<Button type="submit" className="bg-[#21409A] text-white">{busy ? "Đang xử lý…" : submitLabel}</Button></div>}</fieldset>
   </form>;
 }
