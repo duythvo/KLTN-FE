@@ -10,10 +10,10 @@ const FACULTY_ADMINS = ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "TRUONG_KHOA", "QUAN_
 const SCHOOL_COUNCIL_ADMINS = ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "QUAN_TRI_VIEN_QLKH_HTQT", "CHU_TICH_HD_TRUONG"];
 const COUNCIL_CREATORS = [...SCHOOL_COUNCIL_ADMINS, "TRUONG_KHOA", "QUAN_TRI_VIEN_KHOA"];
 // GET /api/councils
-const COUNCIL_VIEWERS = ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "TRUONG_KHOA", "TV_HOI_DONG", "THU_KY", "QUAN_TRI_VIEN_QLKH_HTQT",
+const COUNCIL_VIEWERS = ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "TRUONG_KHOA", "TV_HOI_DONG", "QUAN_TRI_VIEN_QLKH_HTQT",
   "TV_HOI_DONG_TRUONG", "CHU_TICH_HD_TRUONG", "QUAN_TRI_VIEN_KHOA"];
 const EVALUATION_ADMINS = ["ADMIN", "ADMIN_TCHC", "QUAN_TRI_VIEN_HE_THONG"];
-const UNIT_MANAGERS = ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "TRUONG_KHOA", "TRUONG_DON_VI", "QUAN_TRI_VIEN_KHOA", "THU_KY"];
+const UNIT_MANAGERS = ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "TRUONG_KHOA", "QUAN_TRI_VIEN_KHOA"];
 // GET /api/ees/v1/council/appraisal-summary
 const SCHOOL_APPRAISERS = ["ADMIN", "ADMIN_TCHC", "QUAN_TRI_VIEN_HE_THONG", "CHU_TICH_HD_TRUONG", "TV_HOI_DONG_TRUONG"];
 const SYSTEM_ADMINS = ["ADMIN", "QUAN_TRI_VIEN_HE_THONG"];
@@ -26,20 +26,20 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   "/admin/evaluation-periods": EVALUATION_ADMINS,
   "/admin/evaluation-templates": EVALUATION_ADMINS,
   // POST /monthly-ratings/import, GET /batches: Trưởng khoa / Thư ký / QTV Khoa nạp cho đơn vị mình (chờ TC-HC ban hành)
-  "/admin/monthly-ratings": [...EVALUATION_ADMINS, "TRUONG_KHOA", "TRUONG_DON_VI", "THU_KY", "QUAN_TRI_VIEN_KHOA"],
+  "/admin/monthly-ratings": [...EVALUATION_ADMINS, "TRUONG_KHOA", "QUAN_TRI_VIEN_KHOA"],
   // /achievement-history: lãnh đạo duyệt lịch sử cán bộ; lãnh đạo / thư ký / QTV Khoa nhập lịch sử tập thể
   // TC-HC xác thực mọi lịch sử cá nhân; lãnh đạo / thư ký đơn vị xem và nhập lịch sử tập thể
   "/unit/history-review": [...UNIT_MANAGERS, "ADMIN_TCHC"],
   "/unit/proxy-evaluation": UNIT_MANAGERS,
   "/unit/voting-room": UNIT_MANAGERS,
   // /evaluation/unit-voting: mọi người đăng nhập — phòng chỉ mở bằng mã của vòng (QR chiếu tại cuộc họp)
-  "/party/evaluation-reviews": ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "BI_THU_CHI_BO", "CHI_UY_VIEN"],
+  "/party/evaluation-reviews": ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "BI_THU_CHI_BO"],
   // Duyệt hồ sơ: chỉ trưởng đơn vị (backend cũng chỉ cho trưởng đơn vị duyệt / trả về); thư ký dùng trang Nộp hộ
-  "/unit/staff-evaluations": ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "TRUONG_KHOA", "TRUONG_DON_VI"],
+  "/unit/staff-evaluations": ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "TRUONG_KHOA"],
   "/unit/quality-evaluation": UNIT_MANAGERS,
   "/unit/emulation-proposal": UNIT_MANAGERS,
   // GET /submitted-dossiers/units: trưởng đơn vị (đơn vị mình), TC-HC (mọi đơn vị)
-  "/evaluation/submitted-dossiers/unit": [...EVALUATION_ADMINS, "TRUONG_KHOA", "TRUONG_DON_VI"],
+  "/evaluation/submitted-dossiers/unit": [...EVALUATION_ADMINS, "TRUONG_KHOA"],
   "/council/appraisal-dashboard": SCHOOL_APPRAISERS,
   "/council/decision-issuance": SCHOOL_APPRAISERS,
   // phòng bỏ phiếu của HĐ TĐKT Trường — TV_HOI_DONG là hội đồng sáng kiến cấp Khoa, không thuộc HĐ này

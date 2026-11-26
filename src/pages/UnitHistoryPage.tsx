@@ -24,7 +24,7 @@ import { getErrorMessage } from "@/lib/utils";
 const KIND_LABEL: Record<HistoryKind, string> = { RATING: "Xếp loại", TITLE: "Danh hiệu", AWARD: "Khen thưởng" };
 const ICONS: Record<HistoryKind, typeof Award> = { RATING: TrendingUp, TITLE: Medal, AWARD: Award };
 const ADMIN_ROLES = ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "ADMIN_TCHC"];
-const LEADER_ROLES = ["TRUONG_KHOA", "TRUONG_DON_VI"];
+const LEADER_ROLES = ["TRUONG_KHOA"];
 const EMPTY = { academicYear: "", content: "", decisionNumber: "", decisionDate: "", issuingAuthority: "" };
 const STATUS_STYLE: Record<HistoryStatus, string> = {
   PENDING: "bg-amber-50 text-amber-800 ring-amber-200",

@@ -94,8 +94,6 @@ export const SIGNER_KINDS: { value: SignerKind; label: string; needsRole?: boole
 /** Roles offered for "Vai trò…" (any role name of the roles table is accepted by the server). */
 export const SIGNER_ROLES: { value: string; label: string; scope: "unit" | "school" }[] = [
   { value: "TRUONG_KHOA", label: "Trưởng khoa", scope: "unit" },
-  { value: "TRUONG_DON_VI", label: "Trưởng đơn vị", scope: "unit" },
-  { value: "THU_KY", label: "Thư ký đơn vị", scope: "unit" },
   { value: "QUAN_TRI_VIEN_KHOA", label: "Quản trị viên khoa", scope: "unit" },
   { value: "BI_THU_CHI_BO", label: "Bí thư chi bộ", scope: "unit" },
   { value: "CHU_TICH_HD_TRUONG", label: "Hiệu trưởng (Chủ tịch HĐ trường)", scope: "school" },

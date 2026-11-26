@@ -12,8 +12,6 @@ export const ROLES = {
   TRUONG_KHOA: "TRUONG_KHOA",
   /** Thành viên Hội đồng (khoa level) */
   TV_HOI_DONG: "TV_HOI_DONG",
-  /** Thư ký Hội đồng */
-  THU_KY: "THU_KY",
   /** Quản trị viên QLKH & HTQT — manages university-level rounds/councils */
   QUAN_TRI_VIEN_QLKH_HTQT: "QUAN_TRI_VIEN_QLKH_HTQT",
   /** Thành viên Hội đồng Trường */
@@ -27,6 +25,17 @@ export const ROLES = {
 export type RoleName = (typeof ROLES)[keyof typeof ROLES];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+
+/** Mọi vai trò quản lý: ADMIN bao gồm tất cả (giống phân cấp vai trò ở BE). */
+const ALL_ROLES = ["ADMIN", ROLES.QUAN_TRI_VIEN_HE_THONG, "ADMIN_TCHC", ROLES.QUAN_TRI_VIEN_QLKH_HTQT, ROLES.QUAN_TRI_VIEN_KHOA,
+  ROLES.TRUONG_KHOA, "BI_THU_CHI_BO", ROLES.TV_HOI_DONG, ROLES.TV_HOI_DONG_TRUONG, ROLES.CHU_TICH_HD_TRUONG, ROLES.GIANG_VIEN, "USER"];
+
+/** Người đăng nhập là ADMIN: bổ sung mọi vai trò vào user (một chỗ, mọi kiểm tra quyền đều thấy). */
+export function withImpliedRoles(user: UserResponse): UserResponse {
+  const names = (user.roles ?? []).map((r) => r.name);
+  if (!names.includes("ADMIN")) return user;
+  return { ...user, roles: [...(user.roles ?? []), ...ALL_ROLES.filter((n) => !names.includes(n)).map((name) => ({ name, description: "", permissions: [] }))] };
+}
 
 /** Extract the list of role name strings from a UserResponse */
 export function getUserRoleNames(user: UserResponse | null | undefined): string[] {
@@ -67,7 +76,7 @@ export const isDeptHead = (user: UserResponse | null | undefined) =>
   hasRole(user, ROLES.TRUONG_KHOA) || isAdmin(user);
 
 export const isCouncilMember = (user: UserResponse | null | undefined) =>
-  hasRole(user, ROLES.TV_HOI_DONG, ROLES.TV_HOI_DONG_TRUONG, ROLES.CHU_TICH_HD_TRUONG, ROLES.THU_KY) || isAdmin(user);
+  hasRole(user, ROLES.TV_HOI_DONG, ROLES.TV_HOI_DONG_TRUONG, ROLES.CHU_TICH_HD_TRUONG) || isAdmin(user);
 
 export const isUniversityAdmin = (user: UserResponse | null | undefined) =>
   hasRole(user, ROLES.QUAN_TRI_VIEN_QLKH_HTQT) || isAdmin(user);
@@ -150,7 +159,6 @@ export const canScore = (user: UserResponse | null | undefined) =>
     ROLES.TV_HOI_DONG,
     ROLES.TV_HOI_DONG_TRUONG,
     ROLES.CHU_TICH_HD_TRUONG,
-    ROLES.THU_KY,
     ROLES.QUAN_TRI_VIEN_HE_THONG,
     "ADMIN"
   ) || isAdmin(user);
@@ -159,15 +167,15 @@ export const canScore = (user: UserResponse | null | undefined) =>
 
 /** Lãnh đạo đơn vị — duyệt hồ sơ 01/02, ký nộp hồ sơ đơn vị */
 export const isUnitLeader = (user: UserResponse | null | undefined) =>
-  hasRole(user, ROLES.TRUONG_KHOA, "TRUONG_DON_VI") || isAdmin(user);
+  hasRole(user, ROLES.TRUONG_KHOA) || isAdmin(user);
 
-/** Nghiệp vụ đơn vị — lãnh đạo + thư ký / QTV Khoa (nhập hộ, họp bình xét, nạp điểm tháng) */
+/** Nghiệp vụ đơn vị — lãnh đạo + QTV Khoa (nạp điểm tháng, theo dõi) */
 export const isUnitOperator = (user: UserResponse | null | undefined) =>
-  hasRole(user, ROLES.TRUONG_KHOA, "TRUONG_DON_VI", ROLES.QUAN_TRI_VIEN_KHOA, ROLES.THU_KY) || isAdmin(user);
+  hasRole(user, ROLES.TRUONG_KHOA, ROLES.QUAN_TRI_VIEN_KHOA) || isAdmin(user);
 
-/** Bí thư / Chi ủy viên — nhận xét Đảng viên */
+/** Bí thư chi bộ — nhận xét Đảng viên */
 export const isPartyCellMember = (user: UserResponse | null | undefined) =>
-  hasRole(user, "BI_THU_CHI_BO", "CHI_UY_VIEN") || isAdmin(user);
+  hasRole(user, "BI_THU_CHI_BO") || isAdmin(user);
 
 /** Hội đồng Thi đua - Khen thưởng cấp Trường (TC-HC là thường trực hội đồng) */
 export const isEmulationCouncilMember = (user: UserResponse | null | undefined) =>
@@ -175,13 +183,12 @@ export const isEmulationCouncilMember = (user: UserResponse | null | undefined) 
 
 /** Phòng TC-HC — quản lý đợt, mẫu biểu, ban hành điểm tháng, xác thực lịch sử */
 /**
- * Thuộc diện kê khai đánh giá (cùng luật User.isEvaluatedStaff ở BE): không phải người chỉ giữ vai trò cấp trường
- * (TC-HC / Hội đồng trường, trừ khi kiêm Giảng viên) và không phải Bí thư chi bộ (tạm thời không kê khai — 2026-11-23).
+ * Thuộc diện kê khai đánh giá (cùng luật User.isEvaluatedStaff ở BE): mọi viên chức có cờ isEvaluationSubject,
+ * kể cả TC-HC, Ban giám hiệu, hội đồng; trừ Bí thư chi bộ (không kê khai — 2026-11-23). Tài khoản hệ thống không kê khai.
  */
 export const declaresEvaluation = (user: UserResponse | null | undefined) => {
-  if (!user) return false;
-  if (hasRole(user, "BI_THU_CHI_BO")) return false;
-  return !(hasRole(user, "ADMIN_TCHC", ROLES.TV_HOI_DONG_TRUONG, ROLES.CHU_TICH_HD_TRUONG, "HOI_DONG_THI_DUA_TRUONG") && !hasRole(user, ROLES.GIANG_VIEN));
+  if (!user || user.isEvaluationSubject === false) return false;
+  return !user.roles?.some((r) => r.name === "BI_THU_CHI_BO");
 };
 
 export const isTchcAdmin = (user: UserResponse | null | undefined) =>
@@ -198,17 +205,13 @@ export const ROLE_LABELS: Record<string, string> = {
   [ROLES.QUAN_TRI_VIEN_KHOA]: "Quản trị viên Khoa",
   [ROLES.TRUONG_KHOA]: "Trưởng Khoa",
   [ROLES.TV_HOI_DONG]: "Thành viên Hội đồng",
-  [ROLES.THU_KY]: "Thư ký Hội đồng",
   [ROLES.QUAN_TRI_VIEN_QLKH_HTQT]: "Quản trị viên QLKH",
   [ROLES.TV_HOI_DONG_TRUONG]: "TV Hội đồng Trường",
   [ROLES.CHU_TICH_HD_TRUONG]: "Chủ tịch HĐ Trường",
   [ROLES.QUAN_TRI_VIEN_HE_THONG]: "Quản trị viên Hệ thống",
   ADMIN: "Quản trị viên Hệ thống",
   ADMIN_TCHC: "Quản trị viên Phòng TCHC",
-  TRUONG_DON_VI: "Trưởng đơn vị",
-  THU_KY_DON_VI: "Thư ký đơn vị",
   BI_THU_CHI_BO: "Bí thư Chi bộ",
-  CHI_UY_VIEN: "Chi ủy viên",
   USER: "Người dùng",
 };
 
@@ -219,8 +222,7 @@ export function getRoleLabel(roleName: string): string {
 // Highest role first — roles come from a Set on the backend, so their order is random.
 const ROLE_PRIORITY = [
   "ADMIN", ROLES.QUAN_TRI_VIEN_HE_THONG, "ADMIN_TCHC", ROLES.CHU_TICH_HD_TRUONG, ROLES.TV_HOI_DONG_TRUONG,
-  ROLES.QUAN_TRI_VIEN_QLKH_HTQT, ROLES.TRUONG_KHOA, "TRUONG_DON_VI", ROLES.QUAN_TRI_VIEN_KHOA, "BI_THU_CHI_BO",
-  "CHI_UY_VIEN", ROLES.THU_KY, "THU_KY_DON_VI", ROLES.TV_HOI_DONG, ROLES.GIANG_VIEN, "USER",
+  ROLES.QUAN_TRI_VIEN_QLKH_HTQT, ROLES.TRUONG_KHOA, ROLES.QUAN_TRI_VIEN_KHOA, "BI_THU_CHI_BO", ROLES.TV_HOI_DONG, ROLES.GIANG_VIEN, "USER",
 ];
 
 export function getPrimaryRoleLabel(user: UserResponse | null | undefined): string {

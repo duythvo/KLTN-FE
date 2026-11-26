@@ -163,7 +163,7 @@ export default function MonthlyRatingsImportPage() {
   };
 
   const draftBatch = !isSchool ? batches.find((b) => b.status === "DRAFT") : undefined;
-  const isUnitHead = (user?.roles ?? []).some((r) => r.name === "TRUONG_KHOA" || r.name === "TRUONG_DON_VI");
+  const isUnitHead = (user?.roles ?? []).some((r) => r.name === "TRUONG_KHOA");
   /** Lô nháp thuộc người nạp đầu tiên: người khác chỉ xem (Trưởng khoa có thể tiếp quản). */
   const ownsBatch = (b?: MonthlyRatingBatchDto | null) => !!b && b.submittedBy === user?.personalId;
   const draftLocked = !!draftBatch && !ownsBatch(draftBatch);
