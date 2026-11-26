@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { EvaluationStatusBadge, type StatusTone } from "@/components/evaluation/EvaluationStatusBadge";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
@@ -32,8 +33,8 @@ const UNIT_STATUS: Record<string, string> = { DRAFT: "Đang soạn", SUBMITTED: 
 const DOSSIER_STATUS: Record<string, string> = {
   DRAFT: "Đang soạn", SUBMITTED: NO_SCHOOL ? "Đơn vị đã duyệt" : "Đã nộp trường", PENDING_COUNCIL_EXCEPTION: "Chờ Hội đồng", COUNCIL_APPROVED: "Trường thông qua", RETURNED: "Trường trả về",
 };
-/** Badge trạng thái Mẫu 07 / hồ sơ thi đua: bị trả về đỏ, đã nộp trở đi xanh, chưa có viền. */
-const statusVariant = (s?: string | null) => (s === "RETURNED" ? "destructive" : s && s !== "DRAFT" ? "success" : "outline");
+/** Màu trạng thái Mẫu 07 / hồ sơ thi đua của đơn vị: bị trả về đỏ, đã nộp trở đi xanh lá (đơn vị đã xong phần mình), chưa có xám. */
+const unitTone = (s?: string | null): StatusTone => (s === "RETURNED" ? "danger" : s && s !== "DRAFT" ? "success" : "draft");
 const TITLE_LABEL: Record<string, string> = { TITLE_LDTT_CN: "Lao động tiên tiến", TITLE_CSTDCS: "Chiến sĩ thi đua cơ sở" };
 /** Nhóm người cần đôn đốc, theo thứ tự cần xử lý trước. */
 const FOLLOW_UP: { keys: string[]; label: string; tone: string }[] = [
@@ -329,8 +330,8 @@ function SchoolView({ period }: { period: PeriodResponseDto }) {
                             <TableCell className="text-right tabular-nums">{u.reviewed}</TableCell>
                             <TableCell>
                               <div className="flex flex-col items-start gap-1 whitespace-nowrap">
-                                <Badge title="Mẫu 07" variant={statusVariant(u.unitEvaluationStatus)}>07: {UNIT_STATUS[u.unitEvaluationStatus ?? ""] ?? "Chưa có"}</Badge>
-                                <Badge title="Hồ sơ thi đua" variant={statusVariant(u.dossierStatus)}>HS: {DOSSIER_STATUS[u.dossierStatus ?? ""] ?? "Chưa có"}</Badge>
+                                <EvaluationStatusBadge title="Mẫu 07" tone={unitTone(u.unitEvaluationStatus)}>07: {UNIT_STATUS[u.unitEvaluationStatus ?? ""] ?? "Chưa có"}</EvaluationStatusBadge>
+                                <EvaluationStatusBadge title="Hồ sơ thi đua" tone={unitTone(u.dossierStatus)}>HS: {DOSSIER_STATUS[u.dossierStatus ?? ""] ?? "Chưa có"}</EvaluationStatusBadge>
                               </div>
                             </TableCell>
                           </TableRow>
@@ -411,7 +412,7 @@ function SubmittedTable({ rows }: { rows: EvaluationStatistics["submittedList"] 
                 </TableCell>
                 <TableCell className={`text-sm ${changed(r.selfRating, r.unitRating) ? "font-medium text-amber-700" : ""}`}>{rating(r.unitRating)}</TableCell>
                 {!SIMPLE_SCHOOL && <TableCell className={`text-sm ${changed(r.unitRating ?? r.selfRating, r.schoolRating) ? "font-medium text-amber-700" : ""}`}>{rating(r.schoolRating)}</TableCell>}
-                <TableCell><Badge variant={r.status === "FINAL_APPROVED" ? "success" : r.status === "UNIT_REVIEWED" || r.status === "UNIT_APPROVED" ? "default" : "secondary"}>{DOSSIER_STATUS_LABEL[r.status] ?? r.status}</Badge></TableCell>
+                <TableCell><EvaluationStatusBadge status={r.status}>{DOSSIER_STATUS_LABEL[r.status] ?? r.status}</EvaluationStatusBadge></TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -472,8 +473,8 @@ function UnitView({ period }: { period: PeriodResponseDto }) {
           </p>
         )}
         {unit && <>
-          <span className="flex items-center gap-1.5 text-sm text-slate-600">Mẫu 07 <Badge variant={statusVariant(unit.unitEvaluationStatus)}>{UNIT_STATUS[unit.unitEvaluationStatus ?? ""] ?? "Chưa có"}</Badge></span>
-          <span className="flex items-center gap-1.5 text-sm text-slate-600">Hồ sơ thi đua <Badge variant={statusVariant(unit.dossierStatus)}>{DOSSIER_STATUS[unit.dossierStatus ?? ""] ?? "Chưa có"}</Badge></span>
+          <span className="flex items-center gap-1.5 text-sm text-slate-600">Mẫu 07 <EvaluationStatusBadge tone={unitTone(unit.unitEvaluationStatus)}>{UNIT_STATUS[unit.unitEvaluationStatus ?? ""] ?? "Chưa có"}</EvaluationStatusBadge></span>
+          <span className="flex items-center gap-1.5 text-sm text-slate-600">Hồ sơ thi đua <EvaluationStatusBadge tone={unitTone(unit.dossierStatus)}>{DOSSIER_STATUS[unit.dossierStatus ?? ""] ?? "Chưa có"}</EvaluationStatusBadge></span>
         </>}
         <Button variant="outline" size="sm" onClick={reload} className="ml-auto"><RefreshCw className="h-4 w-4" />Làm mới</Button>
       </div>
@@ -647,7 +648,7 @@ function PersonalView({ period }: { period: PeriodResponseDto }) {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-base font-semibold text-primary">{editing ? "Việc cần làm" : "Hồ sơ của bạn"}</h2>
-                  <Badge variant={returned ? "destructive" : ev.status === "FINAL_APPROVED" ? "success" : "secondary"}>{DOSSIER_STATUS_LABEL[ev.status] ?? ev.status}</Badge>
+                  <EvaluationStatusBadge status={ev.status}>{DOSSIER_STATUS_LABEL[ev.status] ?? ev.status}</EvaluationStatusBadge>
                 </div>
                 <p className={`mt-1 text-sm ${returned ? "text-rose-700" : "text-slate-700"}`}>
                   {returned

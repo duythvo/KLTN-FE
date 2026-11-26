@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { EvaluationStatusBadge } from "@/components/evaluation/EvaluationStatusBadge";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Award, Download, Medal, Pencil, Plus, Trash2, TrendingUp, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -12,24 +13,17 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { getErrorMessage } from "@/lib/utils";
 import {
   HISTORY_SECTIONS, HISTORY_STATUS_LABEL, downloadHistoryTemplate, formatDecisionDate, historyApi, readHistoryFile,
-  type HistoryItem, type HistoryKind, type HistoryStatus,
+  type HistoryItem, type HistoryKind,
 } from "@/features/evaluation/history";
 
 const ICONS: Record<HistoryKind, typeof Award> = { RATING: TrendingUp, TITLE: Medal, AWARD: Award };
 const EMPTY = { academicYear: "", content: "", decisionNumber: "", decisionDate: "", issuingAuthority: "" };
-const STATUS_STYLE: Record<HistoryStatus, string> = {
-  PENDING: "bg-amber-50 text-amber-800 ring-amber-200",
-  VERIFIED: "bg-emerald-50 text-emerald-800 ring-emerald-200",
-  REJECTED: "bg-red-50 text-red-800 ring-red-200",
-};
-
 function StatusBadge({ row }: { row: HistoryItem }) {
   const status = row.status ?? "PENDING";
   return (
-    <span title={status === "REJECTED" && row.reviewNote ? `Lý do: ${row.reviewNote}` : undefined}
-      className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${STATUS_STYLE[status]}`}>
+    <EvaluationStatusBadge status={status} title={status === "REJECTED" && row.reviewNote ? `Lý do: ${row.reviewNote}` : undefined}>
       {row.source === "SYSTEM" ? "Khoa đã ghi nhận" : HISTORY_STATUS_LABEL[status]}
-    </span>
+    </EvaluationStatusBadge>
   );
 }
 

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from "react";
+import { EvaluationStatusBadge } from "@/components/evaluation/EvaluationStatusBadge";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { saveAs } from "file-saver";
@@ -58,9 +59,8 @@ function List() {
 }
 
 function StatusBadge({ r }: { r: SignRequestView }) {
-  const cls = { SIGNING: "bg-blue-100 text-blue-900", RETURNED: "bg-rose-100 text-rose-900", COMPLETED: "bg-emerald-100 text-emerald-900", CANCELLED: "bg-slate-100 text-slate-600" }[r.status];
   const total = new Set(r.steps.map((s) => s.step)).size;
-  return <span className={`rounded px-2 py-0.5 text-xs font-semibold ${cls}`}>{SIGN_STATUS_LABEL[r.status]}{r.status === "SIGNING" && r.currentStep ? ` · bước ${[...new Set(r.steps.map((s) => s.step))].sort((a, b) => a - b).indexOf(r.currentStep) + 1}/${total}` : ""}</span>;
+  return <EvaluationStatusBadge status={r.status}>{SIGN_STATUS_LABEL[r.status]}{r.status === "SIGNING" && r.currentStep ? ` · bước ${[...new Set(r.steps.map((s) => s.step))].sort((a, b) => a - b).indexOf(r.currentStep) + 1}/${total}` : ""}</EvaluationStatusBadge>;
 }
 
 function Detail({ id }: { id: string }) {

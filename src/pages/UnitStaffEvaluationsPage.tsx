@@ -1,4 +1,5 @@
 import { exportMau06 } from "@/features/evaluation/exportDossier";
+import { EvaluationStatusBadge } from "@/components/evaluation/EvaluationStatusBadge";
 import { Mau06View } from "@/features/evaluation/components/Mau06Form";
 import { NO_SCHOOL } from "@/features/evaluation/schoolMode";
 import { ActivePeriodLabel } from "@/components/evaluation/ActivePeriodLabel";
@@ -258,52 +259,18 @@ export default function UnitStaffEvaluationsPage() {
   };
 
   const renderStatusBadge = (status: string) => {
+    const icon = "h-3.5 w-3.5";
     switch (status) {
-      case "SUBMITTED":
-        return (
-          <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 font-medium flex items-center gap-1">
-            <Clock className="h-4 w-4" /> Đã nộp
-          </Badge>
-        );
-      case "RETURNED":
-        return (
-          <Badge variant="outline" className="bg-red-50 text-red-600 border-red-200 font-medium flex items-center gap-1">
-            <AlertTriangle className="h-4 w-4" /> Bị trả về
-          </Badge>
-        );
-      case "DRAFT":
-        return (
-          <Badge variant="outline" className="bg-slate-100 text-slate-600 border-slate-200 font-medium flex items-center gap-1">
-            Bản nháp
-          </Badge>
-        );
-      case "PARTY_REVIEWED":
-        return (
-          <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 font-medium flex items-center gap-1">
-            <CheckCircle2 className="h-4 w-4" /> Chi bộ đã nhận xét
-          </Badge>
-        );
-      case "UNIT_APPROVED":
-        return (
-          <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 font-medium flex items-center gap-1">
-            <BadgeCheck className="h-4 w-4" /> Đã duyệt
-          </Badge>
-        );
-      case "UNIT_REVIEWED":
-        return (
-          <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 font-medium flex items-center gap-1">
-            <CheckCircle2 className="h-4 w-4" /> Khoa đã bình xét
-          </Badge>
-        );
+      case "SUBMITTED": return <EvaluationStatusBadge status={status}><Clock className={icon} /> Đã nộp</EvaluationStatusBadge>;
+      case "RETURNED": return <EvaluationStatusBadge status={status}><AlertTriangle className={icon} /> Bị trả về</EvaluationStatusBadge>;
+      case "DRAFT": return <EvaluationStatusBadge status={status}>Bản nháp</EvaluationStatusBadge>;
+      case "PARTY_REVIEWED": return <EvaluationStatusBadge status={status}><CheckCircle2 className={icon} /> Chi bộ đã nhận xét</EvaluationStatusBadge>;
+      // với Trưởng khoa "Đã duyệt" là phần việc của mình đã xong → xanh lá
+      case "UNIT_APPROVED": return <EvaluationStatusBadge tone="success"><BadgeCheck className={icon} /> Đã duyệt</EvaluationStatusBadge>;
+      case "UNIT_REVIEWED": return <EvaluationStatusBadge tone="success"><CheckCircle2 className={icon} /> Khoa đã bình xét</EvaluationStatusBadge>;
       case "FINAL_APPROVED":
-      case "APPROVED":
-        return (
-          <Badge className="bg-emerald-600 text-white font-medium flex items-center gap-1">
-            <CheckCircle2 className="h-4 w-4" /> Trường đã phê chuẩn
-          </Badge>
-        );
-      default:
-        return <Badge variant="outline">{status}</Badge>;
+      case "APPROVED": return <EvaluationStatusBadge status="FINAL_APPROVED"><CheckCircle2 className={icon} /> Trường đã phê chuẩn</EvaluationStatusBadge>;
+      default: return <EvaluationStatusBadge status={status}>{status}</EvaluationStatusBadge>;
     }
   };
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { EvaluationStatusBadge } from "@/components/evaluation/EvaluationStatusBadge";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Award, Check, Medal, Pencil, Plus, Trash2, TrendingUp, X } from "lucide-react";
 import { toast } from "sonner";
@@ -26,19 +27,12 @@ const ICONS: Record<HistoryKind, typeof Award> = { RATING: TrendingUp, TITLE: Me
 const ADMIN_ROLES = ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "ADMIN_TCHC"];
 const LEADER_ROLES = ["TRUONG_KHOA"];
 const EMPTY = { academicYear: "", content: "", decisionNumber: "", decisionDate: "", issuingAuthority: "" };
-const STATUS_STYLE: Record<HistoryStatus, string> = {
-  PENDING: "bg-amber-50 text-amber-800 ring-amber-200",
-  VERIFIED: "bg-emerald-50 text-emerald-800 ring-emerald-200",
-  REJECTED: "bg-red-50 text-red-800 ring-red-200",
-};
-
 function StatusBadge({ item }: { item: HistoryItem }) {
   const s = item.status ?? "PENDING";
   return (
-    <span title={s === "REJECTED" && item.reviewNote ? `Lý do: ${item.reviewNote}` : undefined}
-      className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${STATUS_STYLE[s]}`}>
+    <EvaluationStatusBadge status={s} title={s === "REJECTED" && item.reviewNote ? `Lý do: ${item.reviewNote}` : undefined}>
       {item.source === "SYSTEM" ? "Khoa đã ghi nhận" : HISTORY_STATUS_LABEL[s]}
-    </span>
+    </EvaluationStatusBadge>
   );
 }
 
