@@ -1,4 +1,4 @@
-import logoiuhWhite from "@/assets/2. Logo rút gọn/Logo rút gọn.webp";
+import iuhLogoWhite from "@/assets/2. Logo rút gọn/Logo rút gọn_bản vàng - trắng.webp";
 import { Button } from "@/components/ui/button";
 import {
 DropdownMenu,
@@ -26,7 +26,6 @@ export function Header({ onMenuToggle, isSidebarOpen, isDesktopCollapsed = false
   const navigate = useNavigate();
   const { user } = useAuth();
   const { mutate: logout, isPending: isLoggingOut } = useLogout();
-  const appName = import.meta.env.VITE_APP_NAME || "logoiuh";
 
   const displayName = user?.fullName ?? user?.personalId ?? "Người dùng";
   const initials = displayName
@@ -61,12 +60,12 @@ export function Header({ onMenuToggle, isSidebarOpen, isDesktopCollapsed = false
         <Menu className="h-5 w-5" />
       </Button>
 
-      {/* ── Logo (mobile) ────────────────────────────────────────── */}
-      <img src={logoiuhWhite} alt="logoiuh" className="h-8 w-auto object-contain lg:hidden" />
+      {/* ── IUH logo (mobile) ────────────────────────────────────────── */}
+      <img src={iuhLogoWhite} alt="IUH" className="h-8 w-auto object-contain lg:hidden" />
 
       {/* ── System title ─────────────────────────────────────────────── */}
       <p className="min-w-0 flex-1 text-sm font-semibold text-white md:text-base">
-        {appName}
+        Hệ thống quản lý sáng kiến
       </p>
 
       {/* ── Actions ──────────────────────────────────────────────────── */}
