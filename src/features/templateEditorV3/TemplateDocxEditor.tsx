@@ -885,6 +885,10 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
 
   /** Signature/image frame where the text variable `atId` is painted; the text variables `removeIds` are deleted. */
   const pictureAtVariable = async (atId: string, removeIds: string[], key: string, type: "signature" | "image", floating = true) => {
+    // tìm vị trí chữ theo toạ độ chỉ được trong vùng đang hiện: ô chữ ký thường ở cuối trang, ngoài màn hình lúc mở mẫu
+    if (await paintedBox(atId))
+      document.querySelector(`.superdoc-structured-content-inline[data-sdt-id="${CSS.escape(atId)}"]`)?.scrollIntoView({ block: "center" });
+    await new Promise((r) => requestAnimationFrame(() => r(null)));
     const box = await paintedBox(atId);
     const point = box ? textPointAt(box.left + 1, box.top + box.height / 2) : null;
     if (!point) throw new Error("Không xác định được vị trí của biến trên trang.");

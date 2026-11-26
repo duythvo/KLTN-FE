@@ -116,6 +116,12 @@ const initialCstdcsReport: CstdcsReportState = {
 };
 
 /** Có sáng kiến được Hội đồng sáng kiến Nhà trường công nhận (backend tra module Sáng kiến, trả trong metrics thẩm định). */
+/** Lưu nháp / nộp trả bản hồ sơ rút gọn (không kèm thẩm định): giữ phần điều kiện, lưới tháng đang hiện. */
+const keepEligibility = (res: PersonalEvaluationResponseDto, prev: PersonalEvaluationResponseDto | null): PersonalEvaluationResponseDto =>
+  res.ldttResult || !prev ? res : {
+    ...res, ldttResult: prev.ldttResult, cstdcsResult: prev.cstdcsResult, monthlyRatings: prev.monthlyRatings,
+    workingMonths: prev.workingMonths, hireDate: prev.hireDate, approvedInnovations: prev.approvedInnovations,
+  };
 const hasApprovedInnovation = (d?: PersonalEvaluationResponseDto | null) => Boolean(d?.cstdcsResult?.metrics?.hasApprovedInnovation);
 
 export default function PersonalEvaluationDossierPage() {
@@ -667,7 +673,7 @@ export default function PersonalEvaluationDossierPage() {
         isProxy: false,
       };
       const res = await evaluationApi.saveDraft(req);
-      setDossier(res);
+      setDossier((prev) => keepEligibility(res, prev));
       if (!silent) toast.success(DOSSIER_MESSAGES.saveDraftSuccess);
     } catch (err: unknown) {
       if (!silent) toast.error(getErrorMessage(err, DOSSIER_MESSAGES.saveDraftFailed));
@@ -724,7 +730,7 @@ export default function PersonalEvaluationDossierPage() {
         isProxy: false,
       };
       const res = await evaluationApi.submitEvaluation(req);
-      setDossier(res);
+      setDossier((prev) => keepEligibility(res, prev));
 
       // Purge local storage draft on successful submission
       try {
@@ -1525,6 +1531,7 @@ export default function PersonalEvaluationDossierPage() {
                   </h4>
                   {dossier.workingMonths !== undefined && (
                     <span className="text-sm font-medium text-slate-500">
+                      {dossier.hireDate && <>Ngày tuyển dụng: <strong className="text-slate-900">{dossier.hireDate.split("-").reverse().join("/")}</strong> · </>}
                       Thời gian công tác: <strong className="text-slate-900">{dossier.workingMonths} tháng</strong>
                     </span>
                   )}

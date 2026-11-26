@@ -532,6 +532,11 @@ function UsersWorkspace() {
         ),
       },
       {
+        header: "Ngày tuyển dụng",
+        className: "w-32 text-xs tabular-nums text-slate-700",
+        cell: (u) => (u.hireDate ? u.hireDate.split("-").reverse().join("/") : "—"),
+      },
+      {
         header: "Liên hệ",
         className: "hidden md:table-cell text-xs text-slate-600",
         cell: (u) => (

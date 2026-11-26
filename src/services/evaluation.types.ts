@@ -334,6 +334,8 @@ export interface PersonalEvaluationResponseDto {
 
   // Điều kiện bình xét thi đua & Kỷ luật
   workingMonths?: number;
+  /** yyyy-MM-dd */
+  hireDate?: string;
   /** Số tháng đã có kết quả bình xét (chỉ hiển thị, không còn chặn kê khai). */
   ratedMonths?: number;
   isUnderSixMonths?: boolean;
