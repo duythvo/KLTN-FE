@@ -14,6 +14,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useActivePeriod } from "@/features/evaluation/useActivePeriod";
 import { schoolCouncilApi, type SchoolCouncilUnit } from "@/features/evaluation/schoolCouncilApi";
 import { getErrorMessage } from "@/lib/utils";
+import { useAuth } from "@/context/AuthContext";
+import { isEmulationCouncilMember } from "@/lib/roleUtils";
 
 const day = (d?: string | null) => (d ? new Date(d).toLocaleDateString("vi-VN") : "—");
 
@@ -28,16 +30,24 @@ const RESULT: Record<SchoolCouncilUnit["result"], { label: string; cls: string }
 export default function SchoolCouncilPage() {
   const qc = useQueryClient();
   const [confirm, confirmDialog] = useConfirmDialog();
+  const { user } = useAuth();
+  // TC-HC / admin: quản lý mọi đợt; viên chức khác: lịch sử tham gia của mình (+ bỏ phiếu nếu là thành viên đợt đang ở GĐ4)
+  const manager = isEmulationCouncilMember(user);
   const { periods, activePeriod } = useActivePeriod();
   const shownPeriods = useMemo(() => periods.filter((p) => p.status === "OPEN" || p.status === "ARCHIVED" || p.status === "CLOSED"), [periods]);
-  const [periodId, setPeriodId] = useState("");
-  useEffect(() => {
-    if (!periodId && shownPeriods.length) setPeriodId(activePeriod?.id ?? shownPeriods[0].id);
-  }, [periodId, shownPeriods, activePeriod]);
-
-  const view = useQuery({ queryKey: ["school-council", periodId], queryFn: () => schoolCouncilApi.view(periodId), enabled: !!periodId });
   // lịch sử tham gia (thành viên hội đồng là tạm thời theo đợt): xem lại được cả khi đã hết giai đoạn
   const history = useQuery({ queryKey: ["school-council", "my-history"], queryFn: schoolCouncilApi.myHistory });
+  const joined = history.data ?? [];
+  const [periodId, setPeriodId] = useState("");
+  useEffect(() => {
+    if (periodId) return;
+    if (manager && shownPeriods.length) setPeriodId(activePeriod?.id ?? shownPeriods[0].id);
+    else if (!manager) { const current = joined.find((h) => h.active); if (current) setPeriodId(current.periodId); }
+  }, [periodId, shownPeriods, activePeriod, manager, joined]);
+
+  // chi tiết đợt: chỉ TC-HC / admin hoặc thành viên của chính đợt đó (backend cũng kiểm)
+  const canOpen = manager || joined.some((h) => h.periodId === periodId);
+  const view = useQuery({ queryKey: ["school-council", periodId], queryFn: () => schoolCouncilApi.view(periodId), enabled: !!periodId && canOpen });
   const data = view.data;
   const candidates = useQuery({ queryKey: ["school-council", "candidates"], queryFn: schoolCouncilApi.memberCandidates, enabled: !!data?.canCreate });
 
@@ -81,14 +91,22 @@ export default function SchoolCouncilPage() {
     <div className="mx-auto max-w-7xl space-y-6 pb-16">
       <PageHeader title="Hội đồng trường" breadcrumbs={[{ label: "Đánh giá & thi đua", href: "/evaluation/workflow" }, { label: "Hội đồng trường" }]} />
 
-      <Card>
+      {!manager && history.isSuccess && joined.length === 0 && (
+        <Card>
+          <CardContent className="p-8 text-center text-sm text-slate-600">
+            Bạn chưa tham gia Hội đồng trường nào. Khi được Phòng TC-HC chọn vào Hội đồng trường của một đợt, lịch sử bỏ phiếu sẽ hiện ở đây.
+          </CardContent>
+        </Card>
+      )}
+
+      {(manager || (canOpen && !!periodId)) && <Card>
         <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1 text-sm text-slate-700">
-            <p className="font-semibold text-slate-900">Giai đoạn Công bố</p>
+            <p className="font-semibold text-slate-900">Giai đoạn Công bố{!manager && data ? ` — ${data.periodName}` : ""}</p>
             {data && <p>Từ {day(data.phaseStart)} đến hết {day(data.phaseEnd)} · {data.phaseOpen ? "đang mở" : "không trong giai đoạn bỏ phiếu"}</p>}
             <p className="text-xs text-slate-500">Đồng ý ≥ 50% số phiếu đã bỏ: Trường đã duyệt; dưới 50% hoặc 0 phiếu: Trường từ chối. Đủ mọi thành viên bỏ phiếu thì chốt khoa ngay, còn thiếu thì chốt khi hết hạn.</p>
           </div>
-          <div className="w-full sm:w-80">
+          {manager && <div className="w-full sm:w-80">
             <Label htmlFor="sc-period" className="text-xs font-semibold text-slate-700">Đợt</Label>
             <Select value={periodId} onValueChange={setPeriodId}>
               <SelectTrigger id="sc-period" className="mt-1 text-sm"><SelectValue placeholder="Chọn đợt" /></SelectTrigger>
@@ -96,9 +114,9 @@ export default function SchoolCouncilPage() {
                 {shownPeriods.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
               </SelectContent>
             </Select>
-          </div>
+          </div>}
         </CardContent>
-      </Card>
+      </Card>}
 
       {(history.data?.length ?? 0) > 0 && (
         <Card>

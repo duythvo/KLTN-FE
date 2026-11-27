@@ -229,10 +229,13 @@ function TitlesCard({ data }: { data: EvaluationStatistics }) {
 // ─── Toàn trường ─────────────────────────────────────────────────────────────
 
 /** GĐ4 Công bố: TC-HC lập Hội đồng trường; thành viên bỏ phiếu duyệt các khoa. Ngoài GĐ4 không hiện. */
-function SchoolCouncilTasks({ period }: { period: PeriodResponseDto }) {
+function SchoolCouncilTasks({ period, manager = true }: { period: PeriodResponseDto; manager?: boolean }) {
   const navigate = useNavigate();
   const on = inStage(period, "STAGE_4_COUNCIL_APPRAISAL");
-  const q = useQuery({ queryKey: ["school-council", period.id], queryFn: () => schoolCouncilApi.view(period.id), enabled: on });
+  // viên chức: chỉ hỏi chi tiết khi mình là thành viên Hội đồng trường của đợt này
+  const history = useQuery({ queryKey: ["school-council", "my-history"], queryFn: schoolCouncilApi.myHistory, enabled: on && !manager });
+  const member = !!history.data?.some((h) => h.periodId === period.id);
+  const q = useQuery({ queryKey: ["school-council", period.id], queryFn: () => schoolCouncilApi.view(period.id), enabled: on && (manager || member) });
   if (!on || !q.data) return null;
   const toVote = q.data.units.filter((u) => u.canVote).length;
   const tasks = [
@@ -240,7 +243,8 @@ function SchoolCouncilTasks({ period }: { period: PeriodResponseDto }) {
     ...(toVote > 0 ? [{ text: `Bỏ phiếu duyệt hồ sơ ${toVote} khoa (hạn ${fmtDate(period.endDate)})`, action: "Bỏ phiếu" }] : []),
   ];
   if (tasks.length === 0) return null;
-  return <UnitTasks tasks={tasks.map((t) => ({ ...t, go: () => navigate("/evaluation/school-council") }))} />;
+  const card = <UnitTasks tasks={tasks.map((t) => ({ ...t, go: () => navigate("/evaluation/school-council") }))} />;
+  return manager ? card : <div className="mb-5">{card}</div>;
 }
 
 function SchoolView({ period }: { period: PeriodResponseDto }) {
@@ -904,6 +908,8 @@ export default function EvaluationDashboardPage() {
             </div>
           </div>
           <StageStrip key={`stage-${period.id}`} period={period} />
+          {/* thành viên Hội đồng trường (tạm thời theo đợt, không phải TC-HC): việc bỏ phiếu GĐ4 */}
+          {!school && <SchoolCouncilTasks key={`council-${period.id}`} period={period} manager={false} />}
           {school && <TabsContent value="school"><SchoolView key={period.id} period={period} /></TabsContent>}
           {unit && <TabsContent value="unit"><UnitView key={period.id} period={period} /></TabsContent>}
           {party && <TabsContent value="party"><PartyView key={period.id} period={period} /></TabsContent>}

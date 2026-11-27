@@ -4,7 +4,6 @@ import { useMyCouncils } from "@/features/councils/hooks/useCouncils";
 import { signFlowApi } from "@/features/evaluation/signFlowApi";
 import { meetingApi } from "@/features/evaluation/meeting/api";
 import { evaluationApi } from "@/features/evaluation/api";
-import { schoolCouncilApi } from "@/features/evaluation/schoolCouncilApi";
 import { currentPeriod, stageReached } from "@/features/evaluation/stages";
 import { useQuery } from "@tanstack/react-query";
 import iuhLogo from "@/assets/1. Logo chính thức/Logo chính thức.webp";
@@ -408,9 +407,6 @@ export function Sidebar({
   const period = currentPeriod(evalPeriods.data ?? []);
   const reached = (key: string) => stageReached(period, key);
   // thành viên Hội đồng trường (tạm thời theo đợt): có tên trong hội đồng nào (đang diễn ra hoặc đã qua — xem lịch sử)
-  const schoolCouncilHistory = useQuery({ queryKey: ["school-council", "my-history"], queryFn: schoolCouncilApi.myHistory,
-    enabled: canUseEvaluation(user), staleTime: 60_000 });
-  const inSchoolCouncil = (schoolCouncilHistory.data?.length ?? 0) > 0;
   const waitingToSign = (signBox.data ?? []).filter((r) => r.myPendingStepId).length;
   const openVotes = votes.data?.length ?? 0;
   // số đỏ: chỉ vòng mình chưa bỏ phiếu (bỏ phiếu xong trang bỏ phiếu làm mới "open-votes" → số mất)
@@ -753,7 +749,8 @@ export function Sidebar({
           label: "Hội đồng trường",
           to: "/evaluation/school-council",
           icon: Gavel,
-          show: (isEmulationCouncilUser && reached("STAGE_4_COUNCIL_APPRAISAL")) || inSchoolCouncil,
+          // mọi viên chức: TC-HC quản lý; thành viên bỏ phiếu / xem lịch sử; người chưa tham gia thấy "chưa có lịch sử"
+          show: true,
           isMatch: (p: string) => p === "/evaluation/school-council",
         },
         {
