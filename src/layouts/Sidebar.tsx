@@ -414,7 +414,8 @@ export function Sidebar({
   const canCreateFacultyCouncil = canCreateCouncil(user, "KHOA");
   const canCreateSchoolCouncil = canCreateCouncil(user, "TRUONG");
   // Bất kỳ người dùng hệ thống nào cũng có thể được phân công làm thành viên hội đồng sáng kiến
-  const membership = useMyCouncils({ size: 1, enabled: !!user });
+  // chỉ người vào được phân hệ Sáng kiến (API /api/councils/** chặn vai trò chỉ thuộc Đánh giá → 403, vd TC-HC)
+  const membership = useMyCouncils({ size: 1, enabled: !!user && canUseInnovation(user) });
   const isInnovationCouncilUser = membership.totalElements > 0;
   const isStaffUser = canCreateInnovation(user) || isStaff(user) || isSuperUser;
   const isSystemAdminUser = isAdmin(user) || isSuperUser;
