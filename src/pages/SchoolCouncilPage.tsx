@@ -111,6 +111,7 @@ export default function SchoolCouncilPage() {
             <fieldset className="space-y-2">
               <legend className="text-xs font-semibold text-slate-700">Thành viên (vai trò Thành viên / Chủ tịch hội đồng trường) <span className="text-red-600">*</span></legend>
               {candidates.isLoading && <p className="text-xs text-slate-500">Đang tải…</p>}
+              {candidates.isError && <p role="alert" className="text-xs text-red-600">{getErrorMessage(candidates.error, "Không tải được danh sách thành viên.")}</p>}
               {candidates.data?.length === 0 && <p className="text-xs text-slate-500">Chưa có tài khoản nào mang vai trò hội đồng trường.</p>}
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {candidates.data?.map((m) => (
@@ -130,6 +131,14 @@ export default function SchoolCouncilPage() {
             </div>
           </CardContent>
         </Card>
+      )}
+
+      {data && !data.council && !data.canCreate && (
+        <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          {!data.phaseOpen
+            ? `Chưa lập được Hội đồng trường: đợt không trong giai đoạn Công bố${data.phaseEnd ? "" : " (đợt chưa có Hạn công bố)"}.`
+            : "Chỉ Phòng TC-HC lập Hội đồng trường; hội đồng chưa được lập."}
+        </p>
       )}
 
       {data?.council && (
