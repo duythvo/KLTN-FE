@@ -8,15 +8,15 @@ import { canUseEvaluation, canUseInnovation } from "@/lib/roleUtils";
  */
 const ROUND_ADMINS = ["ADMIN", "QUAN_TRI_VIEN_QLKH_HTQT"];
 const FACULTY_ADMINS = ["ADMIN", "QUAN_TRI_VIEN_KHOA"];
-const SCHOOL_COUNCIL_ADMINS = ["ADMIN", "QUAN_TRI_VIEN_QLKH_HTQT", "CHU_TICH_HD_TRUONG"];
+// 2026-11-27: thành viên / chủ tịch hội đồng là tạm thời theo hội đồng — không còn vai trò TV_HOI_DONG*, CHU_TICH_HD_TRUONG
+const SCHOOL_COUNCIL_ADMINS = ["ADMIN", "QUAN_TRI_VIEN_QLKH_HTQT"];
 const COUNCIL_CREATORS = [...SCHOOL_COUNCIL_ADMINS, "QUAN_TRI_VIEN_KHOA"];
 // GET /api/councils
-const COUNCIL_VIEWERS = ["ADMIN", "QUAN_TRI_VIEN_KHOA", "TV_HOI_DONG", "QUAN_TRI_VIEN_QLKH_HTQT",
-  "TV_HOI_DONG_TRUONG", "CHU_TICH_HD_TRUONG", "QUAN_TRI_VIEN_KHOA"];
+const COUNCIL_VIEWERS = ["ADMIN", "QUAN_TRI_VIEN_KHOA", "QUAN_TRI_VIEN_QLKH_HTQT"];
 const EVALUATION_ADMINS = ["ADMIN", "ADMIN_TCHC"];
 const UNIT_MANAGERS = ["ADMIN", "QUAN_TRI_VIEN_KHOA"];
 // GET /api/ees/v1/council/appraisal-summary
-const SCHOOL_APPRAISERS = ["ADMIN", "ADMIN_TCHC", "CHU_TICH_HD_TRUONG", "TV_HOI_DONG_TRUONG"];
+const SCHOOL_APPRAISERS = ["ADMIN", "ADMIN_TCHC"];
 const SYSTEM_ADMINS = ["ADMIN"];
 
 export const ROUTE_ROLES: Record<string, string[]> = {
@@ -40,10 +40,9 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   "/unit/quality-evaluation": UNIT_MANAGERS,
   "/unit/emulation-proposal": UNIT_MANAGERS,
   // GET /submitted-dossiers/units: trưởng đơn vị (đơn vị mình), TC-HC (mọi đơn vị)
-  // GĐ4 Công bố: thành viên Hội đồng trường mở hồ sơ khoa từ trang Hội đồng trường
-  "/evaluation/submitted-dossiers/unit": [...EVALUATION_ADMINS, "QUAN_TRI_VIEN_KHOA", "TV_HOI_DONG_TRUONG", "CHU_TICH_HD_TRUONG"],
-  // GET /api/ees/v1/school-council/{periodId}
-  "/evaluation/school-council": SCHOOL_APPRAISERS,
+  // GĐ4 Công bố: thành viên Hội đồng trường (tạm thời theo đợt, không có vai trò riêng) mở hồ sơ khoa và trang Hội đồng trường —
+  // không chặn theo vai trò, backend kiểm tư cách thành viên
+
   "/council/appraisal-dashboard": SCHOOL_APPRAISERS,
   "/council/decision-issuance": SCHOOL_APPRAISERS,
   // phòng bỏ phiếu của HĐ TĐKT Trường — TV_HOI_DONG là hội đồng sáng kiến cấp Khoa, không thuộc HĐ này

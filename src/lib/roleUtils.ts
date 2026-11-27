@@ -29,10 +29,11 @@ export const ROLES = {
 export type RoleName = (typeof ROLES)[keyof typeof ROLES];
 
 /** Vai trò vào được từng phân hệ (khớp PredefinedRole.INNOVATION_ROLES / EVALUATION_ROLES ở BE). */
-const INNOVATION_ROLES: string[] = [ROLES.GIANG_VIEN, ROLES.QUAN_TRI_VIEN_KHOA, ROLES.QUAN_TRI_VIEN_QLKH_HTQT, ROLES.TV_HOI_DONG,
-  ROLES.THU_KY, ROLES.TV_HOI_DONG_TRUONG, ROLES.CHU_TICH_HD_TRUONG];
+// 2026-11-27: TV_HOI_DONG, TV_HOI_DONG_TRUONG, CHU_TICH_HD_TRUONG không còn là vai trò tài khoản — tư cách thành viên / chủ tịch
+// là tạm thời theo từng hội đồng (BE kiểm theo council_member / ees_school_council_members). Giữ hằng số cho trang cũ.
+const INNOVATION_ROLES: string[] = [ROLES.GIANG_VIEN, ROLES.QUAN_TRI_VIEN_KHOA, ROLES.QUAN_TRI_VIEN_QLKH_HTQT, ROLES.THU_KY];
 const EVALUATION_ROLES: string[] = [ROLES.GIANG_VIEN, ROLES.QUAN_TRI_VIEN_KHOA, ROLES.ADMIN_TCHC,
-  ROLES.BI_THU_CHI_BO, ROLES.TV_HOI_DONG_TRUONG, ROLES.CHU_TICH_HD_TRUONG];
+  ROLES.BI_THU_CHI_BO];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -117,7 +118,7 @@ const isGlobalCouncilManager = (user: UserResponse | null | undefined) =>
 export const canCreateCouncil = (user: UserResponse | null | undefined, level: "KHOA" | "TRUONG") =>
   level === "KHOA"
     ? hasRole(user, ROLES.ADMIN, ROLES.QUAN_TRI_VIEN_KHOA)
-    : hasRole(user, ROLES.ADMIN, ROLES.QUAN_TRI_VIEN_QLKH_HTQT, ROLES.CHU_TICH_HD_TRUONG);
+    : hasRole(user, ROLES.ADMIN, ROLES.QUAN_TRI_VIEN_QLKH_HTQT);
 
 /** Can create a council of at least one level. */
 export const canCreateAnyCouncil = (user: UserResponse | null | undefined) =>
@@ -129,11 +130,14 @@ export const canCreateAnyCouncil = (user: UserResponse | null | undefined) =>
  */
 export const canManageCouncil = (
   user: UserResponse | null | undefined,
-  council: { reviewCouncilLevel?: string | null; departmentName?: string | null } | null | undefined
+  council: { reviewCouncilLevel?: string | null; departmentName?: string | null; status?: string | null;
+    members?: { userId?: string; personalId?: string; role?: string | null }[] | null } | null | undefined
 ) => {
   if (!user || !council) return false;
   if (isGlobalCouncilManager(user)) return true;
-  if (council.reviewCouncilLevel === "TRUONG") return hasRole(user, ROLES.CHU_TICH_HD_TRUONG);
+  // Chủ tịch là vai trò trong hội đồng (tạm thời), còn hiệu lực khi hội đồng chưa kết thúc / huỷ
+  if (council.reviewCouncilLevel === "TRUONG") return !["COMPLETED", "CANCELLED"].includes(council.status ?? "")
+    && !!council.members?.some((m) => m.role === "CHU_TICH" && (m.userId === user.id || (!!m.personalId && m.personalId === user.personalId)));
   return hasRole(user, ROLES.QUAN_TRI_VIEN_KHOA)
     && !!user.departmentName && user.departmentName === council.departmentName;
 };
@@ -160,11 +164,12 @@ export const isPartyCellMember = (user: UserResponse | null | undefined) =>
   hasRole(user, ROLES.BI_THU_CHI_BO) || isAdmin(user);
 
 /** Hội đồng Thi đua - Khen thưởng cấp Trường (TC-HC là thường trực hội đồng) */
+/** Toàn trường bên Đánh giá (TC-HC, admin). Thành viên Hội đồng trường là tạm thời theo đợt — xem schoolCouncilApi.myHistory. */
 export const isEmulationCouncilMember = (user: UserResponse | null | undefined) =>
-  hasRole(user, ROLES.CHU_TICH_HD_TRUONG, ROLES.TV_HOI_DONG_TRUONG, ROLES.ADMIN_TCHC) || isAdmin(user);
+  hasRole(user, ROLES.ADMIN_TCHC) || isAdmin(user);
 
 const STAFF_ROLES: string[] = [ROLES.GIANG_VIEN];
-const NON_DECLARING_ROLES: string[] = [ROLES.BI_THU_CHI_BO, ROLES.ADMIN_TCHC, ROLES.TV_HOI_DONG_TRUONG, ROLES.CHU_TICH_HD_TRUONG];
+const NON_DECLARING_ROLES: string[] = [ROLES.BI_THU_CHI_BO, ROLES.ADMIN_TCHC];
 
 /**
  * Thuộc diện kê khai đánh giá (cùng luật User.isEvaluatedStaff ở BE): có cờ isEvaluationSubject; Bí thư chi bộ và người

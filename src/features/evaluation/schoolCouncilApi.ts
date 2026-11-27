@@ -35,9 +35,25 @@ export interface SchoolCouncilView {
   units: SchoolCouncilUnit[];
 }
 
+/** Một đợt mình từng là thành viên Hội đồng trường (phiếu kín: chỉ biết mình đã bỏ phiếu bao nhiêu khoa, không lưu lựa chọn). */
+export interface SchoolCouncilHistoryRow {
+  periodId: string;
+  periodName: string;
+  academicYear: string;
+  councilName: string;
+  createdAt: string;
+  phaseEnd?: string | null;
+  active: boolean;
+  unitCount: number;
+  votedCount: number;
+  approvedCount: number;
+  rejectedCount: number;
+}
+
 const base = "/api/ees/v1/school-council";
 
 export const schoolCouncilApi = {
+  myHistory: async () => (await apiClient.get<ApiResponse<SchoolCouncilHistoryRow[]>>(`${base}/my-history`)).data.result,
   view: async (periodId: string) => (await apiClient.get<ApiResponse<SchoolCouncilView>>(`${base}/${periodId}`)).data.result,
   memberCandidates: async () => (await apiClient.get<ApiResponse<SchoolCouncilMember[]>>(`${base}/member-candidates`)).data.result,
   create: async (periodId: string, body: { name: string; memberIds: string[] }) =>

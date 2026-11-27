@@ -36,6 +36,8 @@ export default function SchoolCouncilPage() {
   }, [periodId, shownPeriods, activePeriod]);
 
   const view = useQuery({ queryKey: ["school-council", periodId], queryFn: () => schoolCouncilApi.view(periodId), enabled: !!periodId });
+  // lịch sử tham gia (thành viên hội đồng là tạm thời theo đợt): xem lại được cả khi đã hết giai đoạn
+  const history = useQuery({ queryKey: ["school-council", "my-history"], queryFn: schoolCouncilApi.myHistory });
   const data = view.data;
   const candidates = useQuery({ queryKey: ["school-council", "candidates"], queryFn: schoolCouncilApi.memberCandidates, enabled: !!data?.canCreate });
 
@@ -97,6 +99,43 @@ export default function SchoolCouncilPage() {
           </div>
         </CardContent>
       </Card>
+
+      {(history.data?.length ?? 0) > 0 && (
+        <Card>
+          <CardHeader><CardTitle className="text-base">Hội đồng đã tham gia</CardTitle></CardHeader>
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Đợt</TableHead>
+                    <TableHead>Hội đồng</TableHead>
+                    <TableHead>Bạn đã bỏ phiếu</TableHead>
+                    <TableHead>Kết quả</TableHead>
+                    <TableHead className="text-right">Thao tác</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {history.data!.map((h) => (
+                    <TableRow key={h.periodId}>
+                      <TableCell className="text-sm font-medium text-slate-900">{h.periodName}{h.active && <span className="ml-2 text-xs font-medium text-[#21409A]">· đang bỏ phiếu</span>}</TableCell>
+                      <TableCell className="text-sm">{h.councilName}<p className="text-xs text-slate-500">Chốt ngày {day(h.createdAt)}</p></TableCell>
+                      <TableCell className="text-sm tabular-nums">{h.votedCount}/{h.unitCount} khoa</TableCell>
+                      <TableCell className="text-sm">{h.approvedCount} duyệt · {h.rejectedCount} từ chối{h.unitCount - h.approvedCount - h.rejectedCount > 0 ? ` · ${h.unitCount - h.approvedCount - h.rejectedCount} chưa chốt` : ""}</TableCell>
+                      <TableCell className="text-right">
+                        <Button size="sm" variant="outline" className="h-8 text-xs" disabled={h.periodId === periodId} onClick={() => setPeriodId(h.periodId)}>
+                          {h.periodId === periodId ? "Đang xem" : "Xem"}
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+            <p className="px-4 py-2 text-xs text-slate-500">Phiếu kín: hệ thống chỉ ghi nhận bạn đã bỏ phiếu, không lưu bạn chọn Đồng ý hay Không đồng ý.</p>
+          </CardContent>
+        </Card>
+      )}
 
       {view.isError && <p role="alert" className="text-sm text-red-600">{getErrorMessage(view.error, "Không tải được dữ liệu Hội đồng trường.")}</p>}
 
