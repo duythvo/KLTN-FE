@@ -766,11 +766,11 @@ function PersonalView({ period }: { period: PeriodResponseDto }) {
 function StageStrip({ period }: { period: PeriodResponseDto }) {
   const journey = useQuery({ queryKey: ["my-journey", period.id], queryFn: () => evaluationApi.getMyJourney(period.id), staleTime: 60_000 });
   const unitDone = !!journey.data?.dossierStatus && journey.data.dossierStatus !== "DRAFT" && journey.data.dossierStatus !== "RETURNED";
-  const items = evaluationStageItems(period).map((s) =>
-    unitDone && s.key === "STAGE_3_UNIT_MEETING" && s.status === "ACTIVE" ? { ...s, status: "COMPLETED" as const, finishedEarly: true } : { ...s, finishedEarly: false });
+  // giai đoạn đi theo thời gian của đợt (chung mọi khoa): khoa nộp sớm vẫn ở bình xét tới hết hạn nộp hồ sơ đơn vị
+  const items = evaluationStageItems(period).map((s) => ({ ...s, finishedEarly: unitDone && s.key === "STAGE_3_UNIT_MEETING" && s.status === "ACTIVE" }));
   return (
     <div className="mb-5 space-y-1.5">
-    <ol aria-label="Các giai đoạn của đợt" className={`grid gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4 md:gap-0 ${items.length === 3 ? "md:grid-cols-3" : "md:grid-cols-5"}`}>
+    <ol aria-label="Các giai đoạn của đợt" className={`grid gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4 md:gap-0 ${items.length === 4 ? "md:grid-cols-4" : items.length === 3 ? "md:grid-cols-3" : "md:grid-cols-5"}`}>
       {items.map((s, i) => {
         const done = s.status === "COMPLETED", active = s.status === "ACTIVE";
         return (
@@ -788,7 +788,7 @@ function StageStrip({ period }: { period: PeriodResponseDto }) {
               <p className={`text-sm font-semibold ${active ? "text-[#21409A]" : done ? "text-slate-900" : "text-slate-500"}`}>{s.title}</p>
               <p className="text-xs tabular-nums text-slate-500">{s.dateText}</p>
               {active && <p className="mt-0.5 text-xs font-medium text-[#21409A]">Đang diễn ra</p>}
-              {s.finishedEarly && <p className="mt-0.5 text-xs font-medium text-emerald-700">Đơn vị đã hoàn tất</p>}
+              {s.finishedEarly && <p className="mt-0.5 text-xs font-medium text-emerald-700">Khoa đã nộp — chờ hết hạn nộp hồ sơ đơn vị</p>}
             </div>
           </li>
         );

@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { CheckCircle2, Vote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { VoteSessionResponseDto } from "@/services/evaluation.types";
-import { mmss, ROUND_TITLES, useOpenVotes, useSecondsLeft } from "./api";
+import { COUNTDOWN_SECONDS, ROUND_TITLES, timeLeftLabel, useOpenVotes, useSecondsLeft } from "./api";
 
 /** Shows every vote that is open for the signed-in user (unit meeting rounds and the school council vote). */
 export function OpenVoteBanner() {
@@ -27,7 +27,7 @@ function OpenVoteRow({ session }: { session: VoteSessionResponseDto }) {
             Đang bỏ phiếu: {session.kind ? ROUND_TITLES[session.kind] : session.title}
           </p>
           <p className="text-xs text-slate-600">
-            {session.title}{session.expiresAt ? ` · còn ${mmss(left)}` : ""}
+            {session.title}{session.expiresAt ? ` · ${left >= COUNTDOWN_SECONDS ? "kết thúc" : "còn"} ${timeLeftLabel(left, session.expiresAt)}` : ""}
           </p>
         </div>
       </div>

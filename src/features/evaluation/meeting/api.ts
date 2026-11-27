@@ -89,6 +89,13 @@ export const mmss = (seconds: number) => {
   return `${pad(m)}:${pad(sec)}`;
 };
 
+/** Vòng còn từ 24 giờ trở lên: chỉ ghi giờ kết thúc; dưới 24 giờ: đồng hồ đếm ngược (hết giờ vòng tự đóng). */
+export const COUNTDOWN_SECONDS = 24 * 3600;
+export const timeLeftLabel = (seconds: number, expiresAt?: string | null) =>
+  seconds >= COUNTDOWN_SECONDS && expiresAt
+    ? new Date(expiresAt).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" })
+    : mmss(seconds);
+
 /** Votes open for the signed-in user right now (unit meeting rounds and the school council vote). */
 export const useOpenVotes = () =>
   // 30 giây, dừng khi tab ẩn: vòng mở / đóng do tác vụ nền (≤ 30 giây) — không cần hỏi dày

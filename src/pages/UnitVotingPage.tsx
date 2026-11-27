@@ -9,7 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { evaluationApi } from "@/features/evaluation/api";
 import { RATING_LABELS } from "@/features/evaluation/exportDossier";
-import { mmss, ROUND_TITLES, useOpenVotes, useSecondsLeft } from "@/features/evaluation/meeting/api";
+import { COUNTDOWN_SECONDS, ROUND_TITLES, timeLeftLabel, useOpenVotes, useSecondsLeft } from "@/features/evaluation/meeting/api";
 import { getErrorMessage, scrollPageToTop } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import type { VoteChoice, VoteSessionResponseDto } from "@/services/evaluation.types";
@@ -60,6 +60,12 @@ function Ballot({ session }: { session: VoteSessionResponseDto }) {
     try { sessionStorage.setItem(draftKey, JSON.stringify(choices)); } catch { /* storage bị chặn: chỉ mất bản nháp */ }
   }, [draftKey, choices]);
   const left = useSecondsLeft(session.expiresAt);
+  // hết giờ: vòng tự đóng ở máy chủ — tải lại danh sách vòng đang mở (vòng này biến mất khỏi trang)
+  useEffect(() => {
+    if (!session.expiresAt || left > 0) return;
+    const t = setTimeout(() => void cache.invalidateQueries({ queryKey: ["open-votes"] }), 1500);
+    return () => clearTimeout(t);
+  }, [left, session.expiresAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const ratingRound = session.kind === "UNIT_RATING";
   const candidates = session.candidates;
   const submit = useMutation({
@@ -90,7 +96,7 @@ function Ballot({ session }: { session: VoteSessionResponseDto }) {
     <Card className="border border-slate-200 bg-white shadow-xs">
       <CardContent className="space-y-3 p-4">
         <SectionHeader icon={Vote} title={title}
-          actions={<span className="flex items-center gap-1 text-sm text-slate-600"><Clock className="h-4 w-4" />{mmss(left)}</span>} />
+          actions={<span className="flex items-center gap-1 text-sm text-slate-600"><Clock className="h-4 w-4" />{left >= COUNTDOWN_SECONDS ? "Kết thúc " : "Còn "}{timeLeftLabel(left, session.expiresAt)}</span>} />
         <div className="overflow-x-auto rounded-lg border border-slate-200">
           <Table>
             <TableHeader><TableRow className="bg-slate-50 hover:bg-slate-50">

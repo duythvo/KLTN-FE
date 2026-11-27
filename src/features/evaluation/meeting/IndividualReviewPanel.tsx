@@ -20,7 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { exportMau0102, exportMau06, RATING_LABELS } from "@/features/evaluation/exportDossier";
 import { getErrorMessage } from "@/lib/utils";
 import type { AnnualEvaluationRating, PersonalEvaluationResponseDto, VoteSessionResponseDto } from "@/services/evaluation.types";
-import { meetingApi, mmss, ROUND_TITLES, useSecondsLeft, type CstdcsPreviewItem, type RoundKind, type UnitVoteSchedule, type UnitVoteScheduleView } from "./api";
+import { COUNTDOWN_SECONDS, meetingApi, ROUND_TITLES, timeLeftLabel, useSecondsLeft, type CstdcsPreviewItem, type RoundKind, type UnitVoteSchedule, type UnitVoteScheduleView } from "./api";
 
 const PAGE_SIZE = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -448,8 +448,11 @@ function ScheduleCard({ view, loading, error, onRetry, readOnly, periodId, depar
     const hour = 60 * 60 * 1000;
     const start = Math.max(view?.windowStart ? new Date(view.windowStart).getTime() : 0, Math.ceil(openedAt / hour) * hour);
     const iso = (t: number) => new Date(t).toISOString();
-    return { round1Start: iso(start), round1End: iso(start + DAY_MS), round2Start: iso(start + DAY_MS), round2End: iso(start + 2 * DAY_MS),
-      round3Enabled: false, round3Start: iso(start + 2 * DAY_MS), round3End: iso(start + 3 * DAY_MS) };
+    // mỗi vòng 1 ngày, giai đoạn ngắn hơn thì chia đều 3 phần để không vượt hạn nộp hồ sơ đơn vị
+    const end = view?.windowEnd ? new Date(view.windowEnd).getTime() : Infinity;
+    const step = Math.max(hour, Math.min(DAY_MS, Math.floor((end - start) / 3 / hour) * hour));
+    return { round1Start: iso(start), round1End: iso(start + step), round2Start: iso(start + step), round2End: iso(start + 2 * step),
+      round3Enabled: false, round3Start: iso(start + 2 * step), round3End: iso(start + 3 * step) };
   };
   const saved = view?.schedule ?? null;
   const [editing, setEditingState] = useState(false);
@@ -464,6 +467,10 @@ function ScheduleCard({ view, loading, error, onRetry, readOnly, periodId, depar
   const formOpen = canEdit && (editing || !saved);
   const set = (k: keyof UnitVoteSchedule, v: string | boolean) => setDraft({ ...(s as UnitVoteSchedule), [k]: v });
   const hours = (a?: string | null, b?: string | null) => (a && b ? (new Date(b).getTime() - new Date(a).getTime()) / 3600000 : 0);
+  // mọi vòng nằm trong giai đoạn bình xét: từ chốt danh sách tới hạn nộp hồ sơ đơn vị (backend kiểm lại khi lưu)
+  const minLocal = toLocal(view?.windowStart), maxLocal = toLocal(view?.windowEnd);
+  const outside = (iso?: string | null) => !!iso && ((!!view?.windowEnd && new Date(iso) > new Date(view.windowEnd))
+    || (!!view?.windowStart && new Date(iso) < new Date(view.windowStart)));
 
   const rows: { key: string; label: string; start: keyof UnitVoteSchedule; end: keyof UnitVoteSchedule; locked: boolean; optional?: boolean }[] = [
     { key: "r1", label: "Vòng 1 · Biểu quyết xếp loại", start: "round1Start", end: "round1End", locked: started.r1 },
@@ -507,6 +514,7 @@ function ScheduleCard({ view, loading, error, onRetry, readOnly, periodId, depar
             {rows.map((r) => {
               const off = r.optional && !s.round3Enabled;
               const short = !off && hours(s[r.start] as string, s[r.end] as string) <= 0;
+              const out = !off && !r.locked && (outside(s[r.start] as string) || outside(s[r.end] as string));
               return (
                 <div key={r.key} className="grid gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end">
                   <div className="text-sm font-medium text-slate-900">
@@ -519,17 +527,18 @@ function ScheduleCard({ view, loading, error, onRetry, readOnly, periodId, depar
                     ) : r.label}
                     {r.locked && <span className="ml-2 text-xs font-normal text-slate-500">(đã mở — giữ nguyên giờ)</span>}
                     {short && formOpen && !r.locked && <p className="text-xs font-normal text-rose-600">Giờ kết thúc phải sau giờ bắt đầu.</p>}
+                    {out && formOpen && <p className="text-xs font-normal text-rose-600">Phải trong giai đoạn bình xét ({when(view?.windowStart)} – {when(view?.windowEnd)}), không quá hạn nộp hồ sơ đơn vị.</p>}
                   </div>
                   {off ? <p className="text-sm text-slate-500 sm:col-span-2">Không bật — bằng phiếu thì Trưởng khoa chọn.</p> : formOpen && !r.locked ? (
                     <>
                       <div className="space-y-1">
                         <Label htmlFor={`${r.key}-start`} className="text-xs">Bắt đầu</Label>
-                        <Input id={`${r.key}-start`} type="datetime-local" className="h-9 bg-white" value={toLocal(s[r.start] as string)}
+                        <Input id={`${r.key}-start`} type="datetime-local" className="h-9 bg-white" value={toLocal(s[r.start] as string)} min={minLocal || undefined} max={maxLocal || undefined}
                           onChange={(e) => set(r.start, fromLocal(e.target.value))} />
                       </div>
                       <div className="space-y-1">
                         <Label htmlFor={`${r.key}-end`} className="text-xs">Kết thúc</Label>
-                        <Input id={`${r.key}-end`} type="datetime-local" className="h-9 bg-white" value={toLocal(s[r.end] as string)}
+                        <Input id={`${r.key}-end`} type="datetime-local" className="h-9 bg-white" value={toLocal(s[r.end] as string)} min={minLocal || undefined} max={maxLocal || undefined}
                           onChange={(e) => set(r.end, fromLocal(e.target.value))} />
                       </div>
                     </>
@@ -618,8 +627,8 @@ function RoundCard({ kind, session, query, planned, waiting, onChanged, readOnly
             <p className="mt-1 text-xs text-slate-500">{session!.candidates.length} người được xét · kết thúc {when(session!.expiresAt)}</p>
           </div>
           <div className="text-center">
-            <p className="text-xs text-slate-500">Còn lại</p>
-            <p className="text-2xl font-semibold tabular-nums text-slate-900">{mmss(left)}</p>
+            <p className="text-xs text-slate-500">{left >= COUNTDOWN_SECONDS ? "Kết thúc lúc" : "Còn lại"}</p>
+            <p className={`font-semibold tabular-nums text-slate-900 ${left >= COUNTDOWN_SECONDS ? "text-base" : "text-2xl"}`}>{timeLeftLabel(left, session?.expiresAt)}</p>
             {/* Trưởng khoa cũng là thành viên đơn vị: bỏ phiếu như mọi người */}
             <Button asChild size="sm" variant="outline" className="mt-2 bg-white"><Link to="/evaluation/unit-voting">Bỏ phiếu của tôi</Link></Button>
             {!readOnly && (

@@ -402,6 +402,8 @@ export function Sidebar({
   const votes = useQuery({ queryKey: ["open-votes"], queryFn: meetingApi.openForMe, enabled: canUseEvaluation(user), staleTime: 60_000 });
   const waitingToSign = (signBox.data ?? []).filter((r) => r.myPendingStepId).length;
   const openVotes = votes.data?.length ?? 0;
+  // số đỏ: chỉ vòng mình chưa bỏ phiếu (bỏ phiếu xong trang bỏ phiếu làm mới "open-votes" → số mất)
+  const unvotedVotes = (votes.data ?? []).filter((s) => !s.hasVoted).length;
 
   // Role-aware display name
   const roleNames = getPrimaryRoleLabel(user);
@@ -757,7 +759,7 @@ export function Sidebar({
           icon: Vote,
           // chỉ hiện khi có phiên bỏ phiếu đang mở cho mình (hoặc đang đứng ở trang này); link cũ vẫn mở được
           show: openVotes > 0 || location.pathname === "/evaluation/unit-voting",
-          badge: openVotes,
+          badge: unvotedVotes,
           isMatch: (p: string) => p === "/evaluation/unit-voting",
         },
       ].filter((i) => i.show),
