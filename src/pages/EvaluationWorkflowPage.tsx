@@ -165,7 +165,7 @@ export default function EvaluationWorkflowPage() {
   // Auto-detect current stage based on active period and today's date
   const computeCurrentStage = (period?: PeriodResponseDto | null): WorkflowStageId => {
     if (!period) return "STAGE_1_INDIVIDUAL";
-    if (period.status === "CLOSED" || period.status === "ARCHIVED") return NO_SCHOOL ? "STAGE_3_UNIT_MEETING" : "STAGE_5_DECISION_ARCHIVE";
+    if (period.status === "CLOSED" || period.status === "ARCHIVED") return NO_SCHOOL ? "STAGE_4_COUNCIL_APPRAISAL" : "STAGE_5_DECISION_ARCHIVE";
 
     if (period.activeStage) {
       return period.activeStage as WorkflowStageId;
@@ -191,7 +191,7 @@ export default function EvaluationWorkflowPage() {
       return "STAGE_3_UNIT_MEETING";
     }
 
-    return NO_SCHOOL ? "STAGE_3_UNIT_MEETING" : "STAGE_4_COUNCIL_APPRAISAL";
+    return "STAGE_4_COUNCIL_APPRAISAL";
   };
 
   const currentRealStage = computeCurrentStage(selectedPeriod);
@@ -285,7 +285,7 @@ export default function EvaluationWorkflowPage() {
           role: "STAFF",
           roleLabel: "Viên chức cá nhân",
           desc: "Tự đánh giá kết quả thực hiện nhiệm vụ công tác, chọn mức xếp loại đề xuất (Hoàn thành Xuất sắc / Tốt / Hoàn thành) và đăng ký danh hiệu thi đua.",
-          forms: ["Mẫu 01 (VC không giữ chức vụ)", "Mẫu 02 (VC quản lý)"],
+          forms: ["Mẫu 01 (viên chức)"],
           actionLabel: "Kê khai Mẫu 01/02",
           actionPath: "/evaluation/my-dossier",
           isPrimary: true,
@@ -522,9 +522,9 @@ export default function EvaluationWorkflowPage() {
       ],
     },
   ];
-  // deploy_v6: 3 giai đoạn (kê khai → chi bộ nhận xét → bình xét); bỏ trưởng đơn vị duyệt và cấp Trường
+  // deploy_v6: kê khai → chi bộ nhận xét → bình xét → Công bố (Hội đồng trường bỏ phiếu duyệt từng khoa); bỏ trưởng đơn vị duyệt
   const stages: WorkflowStageConfig[] = !NO_SCHOOL ? allStages : allStages
-    .filter((s) => s.id !== "STAGE_4_COUNCIL_APPRAISAL" && s.id !== "STAGE_5_DECISION_ARCHIVE")
+    .filter((s) => s.id !== "STAGE_5_DECISION_ARCHIVE")
     .map((s) => s.id === "STAGE_2_PARTY_REVIEW" ? {
       ...s, subtitle: "Chi bộ nhận xét",
       objective: "Chi bộ nhận xét (Mẫu 03) hồ sơ viên chức quản lý là Đảng viên; nhận xét xong hồ sơ tự vào danh sách bình xét. Hồ sơ khác vào danh sách ngay khi nộp.",
@@ -532,6 +532,15 @@ export default function EvaluationWorkflowPage() {
       tasks: s.tasks.filter((t) => t.id !== "task_2_2"),
     } : s.id === "STAGE_3_UNIT_MEETING" ? {
       ...s, tasks: s.tasks.map((t) => t.id === "task_3_3" ? { ...t, title: "Tổng hợp hồ sơ CV 882 & ký hoàn tất", actionLabel: "Tải ZIP & ký hoàn tất" } : t),
+    } : s.id === "STAGE_4_COUNCIL_APPRAISAL" ? {
+      ...s, subtitle: "Công bố",
+      objective: "Phòng TC-HC lập Hội đồng trường (chốt thành viên); thành viên bỏ phiếu Đồng ý / Không đồng ý từng khoa. Đồng ý ≥ 50% số phiếu đã bỏ: Trường đã duyệt; ngược lại hoặc 0 phiếu: Trường từ chối. Kết quả ghi Lịch sử thi đua (Cơ quan ban hành: Trường ĐHCN TPHCM).",
+      participants: "Phòng TC-HC, Thành viên Hội đồng trường",
+      tasks: [{
+        id: "task_4_1", title: "Lập Hội đồng trường & bỏ phiếu duyệt các khoa", role: "COUNCIL", roleLabel: "Phòng TC-HC / Hội đồng trường",
+        desc: "TC-HC chọn thành viên (không sửa sau khi chốt). Đủ mọi thành viên bỏ phiếu cho một khoa thì chốt khoa đó ngay; còn thiếu thì chốt khi hết hạn công bố.",
+        forms: ["Phiếu bầu điện tử"], actionLabel: "Hội đồng trường", actionPath: "/evaluation/school-council", isPrimary: true,
+      } as StageTask],
     } : s);
 
   const selectedStage = stages.find((s) => s.id === activeStageId) || stages[0];

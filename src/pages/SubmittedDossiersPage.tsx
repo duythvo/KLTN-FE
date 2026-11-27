@@ -15,7 +15,8 @@ import { downloadStoredFile } from "@/features/evaluation/exportDossier";
 const UNIT_STATUS: Record<string, string> = {
   SUBMITTED: "Đã nộp",
   PENDING_COUNCIL_EXCEPTION: "Đã nộp (chờ xét ngoại lệ)",
-  COUNCIL_APPROVED: "Nhà trường đã duyệt",
+  COUNCIL_APPROVED: "Trường đã duyệt",
+  RETURNED: "Trường từ chối",
 };
 const PERSONAL_STATUS: Record<string, string> = {
   SUBMITTED: "Đã nộp",

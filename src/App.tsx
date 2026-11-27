@@ -52,6 +52,7 @@ const EvaluationFormTemplatesPage    = lazy(() => import("@/pages/EvaluationForm
 const MonthlyRatingsImportPage       = lazy(() => import("@/pages/MonthlyRatingsImportPage"));
 const MyEmulationHistoryPage         = lazy(() => import("@/pages/MyEmulationHistoryPage"));
 const SubmittedDossiersPage          = lazy(() => import("@/pages/SubmittedDossiersPage"));
+const SchoolCouncilPage              = lazy(() => import("@/pages/SchoolCouncilPage"));
 const SignRequestsPage              = lazy(() => import("@/pages/SignRequestsPage"));
 const PersonalEvaluationDossierPage  = lazy(() => import("@/pages/PersonalEvaluationDossierPage"));
 const CvSupplementPage              = lazy(() => import("@/pages/CvSupplementPage"));
@@ -171,6 +172,14 @@ function App() {
               <Route path="/evaluation/my-eligibility" element={<Navigate to="/evaluation/my-dossier" replace />} />
               <Route path="/evaluation/my-history" element={<MyEmulationHistoryPage />} />
               <Route path="/evaluation/submitted-dossiers" element={<SubmittedDossiersPage />} />
+              <Route
+                path="/evaluation/school-council"
+                element={
+                  <RoleRoute allowedRoles={ROUTE_ROLES["/evaluation/school-council"]}>
+                    <SchoolCouncilPage />
+                  </RoleRoute>
+                }
+              />
               <Route
                 path="/evaluation/submitted-dossiers/unit"
                 element={

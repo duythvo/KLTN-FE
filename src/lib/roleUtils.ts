@@ -6,8 +6,6 @@ import type { UserResponse } from "@/services/user.types";
 export const ROLES = {
   /** Giảng viên — nộp sáng kiến, kê khai đánh giá (Mẫu 01) */
   GIANG_VIEN: "GIANG_VIEN",
-  /** Chuyên viên — viên chức không phải giảng viên, kê khai Mẫu 02; chỉ phân hệ Đánh giá */
-  CHUYEN_VIEN: "CHUYEN_VIEN",
   /** Quản trị viên Khoa (đã gộp Trưởng khoa) — mỗi khoa 1 người, là trưởng đơn vị */
   QUAN_TRI_VIEN_KHOA: "QUAN_TRI_VIEN_KHOA",
   /** Thành viên Hội đồng sáng kiến cấp Khoa */
@@ -33,7 +31,7 @@ export type RoleName = (typeof ROLES)[keyof typeof ROLES];
 /** Vai trò vào được từng phân hệ (khớp PredefinedRole.INNOVATION_ROLES / EVALUATION_ROLES ở BE). */
 const INNOVATION_ROLES: string[] = [ROLES.GIANG_VIEN, ROLES.QUAN_TRI_VIEN_KHOA, ROLES.QUAN_TRI_VIEN_QLKH_HTQT, ROLES.TV_HOI_DONG,
   ROLES.THU_KY, ROLES.TV_HOI_DONG_TRUONG, ROLES.CHU_TICH_HD_TRUONG];
-const EVALUATION_ROLES: string[] = [ROLES.GIANG_VIEN, ROLES.CHUYEN_VIEN, ROLES.QUAN_TRI_VIEN_KHOA, ROLES.ADMIN_TCHC,
+const EVALUATION_ROLES: string[] = [ROLES.GIANG_VIEN, ROLES.QUAN_TRI_VIEN_KHOA, ROLES.ADMIN_TCHC,
   ROLES.BI_THU_CHI_BO, ROLES.TV_HOI_DONG_TRUONG, ROLES.CHU_TICH_HD_TRUONG];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -165,12 +163,12 @@ export const isPartyCellMember = (user: UserResponse | null | undefined) =>
 export const isEmulationCouncilMember = (user: UserResponse | null | undefined) =>
   hasRole(user, ROLES.CHU_TICH_HD_TRUONG, ROLES.TV_HOI_DONG_TRUONG, ROLES.ADMIN_TCHC) || isAdmin(user);
 
-const STAFF_ROLES: string[] = [ROLES.GIANG_VIEN, ROLES.CHUYEN_VIEN];
+const STAFF_ROLES: string[] = [ROLES.GIANG_VIEN];
 const NON_DECLARING_ROLES: string[] = [ROLES.BI_THU_CHI_BO, ROLES.ADMIN_TCHC, ROLES.TV_HOI_DONG_TRUONG, ROLES.CHU_TICH_HD_TRUONG];
 
 /**
  * Thuộc diện kê khai đánh giá (cùng luật User.isEvaluatedStaff ở BE): có cờ isEvaluationSubject; Bí thư chi bộ và người
- * giữ vai trò cấp trường không kê khai, trừ khi kiêm Giảng viên / Chuyên viên. Tài khoản hệ thống không kê khai.
+ * giữ vai trò cấp trường không kê khai, trừ khi kiêm Giảng viên. Tài khoản hệ thống không kê khai.
  */
 export const declaresEvaluation = (user: UserResponse | null | undefined) => {
   if (!user || user.isEvaluationSubject === false) return false;
@@ -189,7 +187,6 @@ export const canManageUsers = isAdmin;
 
 export const ROLE_LABELS: Record<string, string> = {
   [ROLES.GIANG_VIEN]: "Giảng viên",
-  [ROLES.CHUYEN_VIEN]: "Chuyên viên",
   [ROLES.QUAN_TRI_VIEN_KHOA]: "Quản trị viên Khoa",
   [ROLES.TV_HOI_DONG]: "Thành viên Hội đồng",
   [ROLES.THU_KY]: "Thư ký",
@@ -208,7 +205,7 @@ export function getRoleLabel(roleName: string): string {
 // Highest role first — roles come from a Set on the backend, so their order is random.
 const ROLE_PRIORITY: string[] = [
   ROLES.ADMIN, ROLES.ADMIN_TCHC, ROLES.CHU_TICH_HD_TRUONG, ROLES.TV_HOI_DONG_TRUONG, ROLES.QUAN_TRI_VIEN_QLKH_HTQT,
-  ROLES.QUAN_TRI_VIEN_KHOA, ROLES.BI_THU_CHI_BO, ROLES.TV_HOI_DONG, ROLES.THU_KY, ROLES.GIANG_VIEN, ROLES.CHUYEN_VIEN,
+  ROLES.QUAN_TRI_VIEN_KHOA, ROLES.BI_THU_CHI_BO, ROLES.TV_HOI_DONG, ROLES.THU_KY, ROLES.GIANG_VIEN,
 ];
 
 export function getPrimaryRoleLabel(user: UserResponse | null | undefined): string {

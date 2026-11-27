@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { formTemplateApi, type FormTemplateCode } from "@/features/evaluation/formTemplates";
 
 /** Chức năng có form sinh theo mẫu (kê khai, chi bộ) — xem thêm ô nào gắn ý nghĩa nghiệp vụ. */
-const DYNAMIC = ["MAU_01", "MAU_02", "MAU_03"];
+const DYNAMIC = ["MAU_01", "MAU_03"];
 
 /**
  * Xem trước "Ô nhập sẽ hiện cho người điền" của một chức năng (mẫu đang gắn chung). Kê khai / chi bộ: toàn bộ form sinh theo mẫu —

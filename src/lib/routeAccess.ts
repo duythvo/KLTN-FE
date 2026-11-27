@@ -40,7 +40,10 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   "/unit/quality-evaluation": UNIT_MANAGERS,
   "/unit/emulation-proposal": UNIT_MANAGERS,
   // GET /submitted-dossiers/units: trưởng đơn vị (đơn vị mình), TC-HC (mọi đơn vị)
-  "/evaluation/submitted-dossiers/unit": [...EVALUATION_ADMINS, "QUAN_TRI_VIEN_KHOA"],
+  // GĐ4 Công bố: thành viên Hội đồng trường mở hồ sơ khoa từ trang Hội đồng trường
+  "/evaluation/submitted-dossiers/unit": [...EVALUATION_ADMINS, "QUAN_TRI_VIEN_KHOA", "TV_HOI_DONG_TRUONG", "CHU_TICH_HD_TRUONG"],
+  // GET /api/ees/v1/school-council/{periodId}
+  "/evaluation/school-council": SCHOOL_APPRAISERS,
   "/council/appraisal-dashboard": SCHOOL_APPRAISERS,
   "/council/decision-issuance": SCHOOL_APPRAISERS,
   // phòng bỏ phiếu của HĐ TĐKT Trường — TV_HOI_DONG là hội đồng sáng kiến cấp Khoa, không thuộc HĐ này

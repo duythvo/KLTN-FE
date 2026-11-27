@@ -97,11 +97,12 @@ export default function EvaluationPeriodsPage() {
     personalDeadline: "",
     reviewDeadline: "",
     unitDeadline: "",
+    endDate: "",
   });
 
   const pickMilestones = (d: Milestones): Milestones => ({
     ratingDeadline: d.ratingDeadline, startDate: d.startDate, personalDeadline: d.personalDeadline,
-    reviewDeadline: d.reviewDeadline, unitDeadline: d.unitDeadline,
+    reviewDeadline: d.reviewDeadline, unitDeadline: d.unitDeadline, endDate: d.endDate,
   });
   const periodName = (year: string) => `Đánh giá, phân loại viên chức và xét thi đua năm học ${year}`;
 
@@ -133,7 +134,7 @@ export default function EvaluationPeriodsPage() {
     if (p.status === "CLOSED" || p.status === "ARCHIVED") {
       return {
         label: NO_SCHOOL ? "Đã kết thúc" : "GĐ 5: Đã hoàn tất",
-        step: NO_SCHOOL ? 3 : 5,
+        step: NO_SCHOOL ? 4 : 5,
         badgeClass: "bg-slate-50 text-slate-700 border-slate-200",
         indicatorClass: "bg-slate-400",
         color: "slate",
@@ -176,7 +177,7 @@ export default function EvaluationPeriodsPage() {
         };
       case "STAGE_4_COUNCIL_APPRAISAL":
         return {
-          label: "GĐ 4: Hội đồng trường",
+          label: NO_SCHOOL ? "GĐ 4: Công bố" : "GĐ 4: Hội đồng trường",
           step: 4,
           badgeClass: "bg-blue-50 text-[#21409A] border-blue-200",
           indicatorClass: "bg-[#21409A]",
@@ -249,6 +250,7 @@ export default function EvaluationPeriodsPage() {
       personalDeadline: isoToDay(p.personalDeadline),
       reviewDeadline: isoToDay(p.reviewDeadline),
       unitDeadline: isoToDay(p.unitDeadline),
+      endDate: isoToDay(p.endDate),
     };
     setEditOriginal(saved);
     setEditPhases(defaultPhases().map((d) => ({ ...d, ...(p.phases ?? []).find((x) => x.key === d.key) })));
@@ -298,6 +300,7 @@ export default function EvaluationPeriodsPage() {
         personalDeadline: editDeadlinesData.personalDeadline ? dayToIso("personalDeadline", editDeadlinesData.personalDeadline) : undefined,
         reviewDeadline: editDeadlinesData.reviewDeadline ? dayToIso("reviewDeadline", editDeadlinesData.reviewDeadline) : undefined,
         unitDeadline: editDeadlinesData.unitDeadline ? dayToIso("unitDeadline", editDeadlinesData.unitDeadline) : undefined,
+        endDate: editDeadlinesData.endDate ? dayToIso("endDate", editDeadlinesData.endDate) : undefined,
       });
       toast.success(MSG.saveDeadlinesSuccess);
       setStageDialogOpen(false);
@@ -648,7 +651,7 @@ export default function EvaluationPeriodsPage() {
 
                     <div className="p-3.5 border border-slate-200 rounded-lg bg-white space-y-2 shadow-2xs">
                       <div className="font-semibold text-sm text-slate-900">Hội đồng trường</div>
-                      <p className="text-xs text-slate-500">Ra quyết định khen thưởng và đóng đợt đánh giá.</p>
+                      <p className="text-xs text-slate-500">Kết thúc sớm Công bố: chốt các khoa còn lại (chưa đủ phiếu theo quy tắc ≥ 50%, 0 phiếu = Trường từ chối) và đóng đợt.</p>
                       <Button
                         size="sm"
                         variant="outline"

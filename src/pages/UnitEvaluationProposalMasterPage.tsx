@@ -898,7 +898,9 @@ export default function UnitEvaluationProposalMasterPage() {
   const isDossierFinal =
     dossier?.status === "SUBMITTED" ||
     dossier?.status === "PENDING_COUNCIL_EXCEPTION" ||
-    dossier?.status === "COUNCIL_APPROVED";
+    dossier?.status === "COUNCIL_APPROVED" ||
+    // GĐ4 Công bố: Hội đồng trường từ chối là kết thúc — không sửa / nộp lại
+    (NO_SCHOOL && dossier?.status === "RETURNED");
 
   // phần tập thể / hồ sơ đơn vị: trưởng đơn vị và thư ký sửa (QTV khoa chỉ xem); quản trị hệ thống vẫn sửa được
   const canEditUnit = (user?.roles ?? []).some((r) => ["QUAN_TRI_VIEN_KHOA", "ADMIN"].includes(r.name));
@@ -1211,10 +1213,11 @@ export default function UnitEvaluationProposalMasterPage() {
       case "PENDING_COUNCIL_EXCEPTION":
         return { label: "Chờ xét đặc cách", className: "border-amber-200 bg-amber-50 text-amber-700" };
       case "COUNCIL_APPROVED":
+        return { label: "Trường đã duyệt", className: "border-emerald-200 bg-emerald-50 text-emerald-700" };
       case "APPROVED":
         return { label: "Đã duyệt", className: "border-emerald-200 bg-emerald-50 text-emerald-700" };
       case "RETURNED":
-        return { label: "Trả lại", className: "border-red-200 bg-red-50 text-red-600" };
+        return { label: NO_SCHOOL ? "Trường từ chối" : "Trả lại", className: "border-red-200 bg-red-50 text-red-600" };
       case "DRAFT":
       case undefined:
         return { label: "Bản nháp", className: "border-slate-200 bg-slate-50 text-slate-700" };

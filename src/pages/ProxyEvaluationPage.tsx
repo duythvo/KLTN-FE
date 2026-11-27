@@ -494,9 +494,6 @@ export default function ProxyEvaluationPage() {
                   <SelectItem value="MAU_01_VIEN_CHUC">
                     Mẫu 01: Phiếu đánh giá, xếp loại chất lượng Viên chức
                   </SelectItem>
-                  <SelectItem value="MAU_02_NGUOI_LAO_DONG">
-                    Mẫu 02: Phiếu đánh giá, xếp loại chất lượng Người lao động
-                  </SelectItem>
                 </SelectContent>
               </Select>
             </div>

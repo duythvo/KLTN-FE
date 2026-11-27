@@ -736,6 +736,13 @@ export function Sidebar({
           isMatch: (p: string) => p.startsWith("/evaluation/submitted-dossiers"),
         },
         {
+          label: "Hội đồng trường",
+          to: "/evaluation/school-council",
+          icon: Gavel,
+          show: isEmulationCouncilUser,
+          isMatch: (p: string) => p === "/evaluation/school-council",
+        },
+        {
           label: "Bổ sung lý lịch (09/10)",
           to: "/evaluation/cv-supplement",
           icon: UserCheck,

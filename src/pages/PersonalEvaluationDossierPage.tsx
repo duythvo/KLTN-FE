@@ -35,7 +35,7 @@ import { useEvaluationDevTools } from "@/features/evaluation/useEvaluationDevToo
 import { PageHeader } from "@/components/common/PageHeader";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { DOSSIER_MESSAGES } from "@/constants/messages-dossier";
-import { cn, getErrorMessage, scrollPageToTop } from "@/lib/utils";
+import { getErrorMessage, scrollPageToTop } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { evaluationApi } from "@/features/evaluation/api";
 import type {
@@ -47,7 +47,6 @@ import type {
 } from "@/services/evaluation.types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -143,8 +142,8 @@ export default function PersonalEvaluationDossierPage() {
   const [saving, setSaving] = useState(false);
 
   // Form states - Section II
-  /** "" = chưa chọn: người kê khai tự chọn Mẫu 01 (viên chức) / Mẫu 02 (người lao động). */
-  const [formType, setFormType] = useState<EvaluationFormType | "">("");
+  /** 2026-11-27: chỉ còn Mẫu 01 (bỏ Mẫu 02 người lao động). */
+  const [formType, setFormType] = useState<EvaluationFormType | "">("MAU_01_VIEN_CHUC");
   // "Thông tin bổ sung": ô nhập tự sinh từ biến của mẫu Mẫu 01 / 02 của đợt mà hệ thống không có dữ liệu (deploy_v6)
   const [extraValues, setExtraValues] = useState<Record<string, unknown>>({});
   // Quê quán: 34 tỉnh / thành mới (sau sáp nhập 2025) từ API công khai; lỗi mạng thì cho gõ tay
@@ -233,9 +232,7 @@ export default function PersonalEvaluationDossierPage() {
         const data = dossierRes.value;
         setDossier(data);
         setLoadError("");
-        const rawForm = data.formType;
-        setFormType(!rawForm ? "" : rawForm === "MAU_02_NGUOI_LAO_DONG" || rawForm === "MAU_06_NGUOI_LAO_DONG"
-          ? "MAU_02_NGUOI_LAO_DONG" : "MAU_01_VIEN_CHUC");
+        setFormType("MAU_01_VIEN_CHUC");
 
         let initialRating = data.selfRating || "HOAN_THANH_TOT_NHIEM_VU";
         if (data.hasActiveDiscipline && initialRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU") {
@@ -555,7 +552,7 @@ export default function PersonalEvaluationDossierPage() {
   const dynMuc1Ok = !dynIssues.some((i) => !muc2Names.has(String(i.path[0])));
   const dynMuc2Ok = !dynIssues.some((i) => muc2Names.has(String(i.path[0])));
   const declarationMissing = () => {
-    if (dynamicDeclaration) return [...(formType ? [] : ["Biểu mẫu (Mẫu 01 / Mẫu 02)"]), ...(dynCheck.success ? [] : dynCheck.error.issues.map((i) => i.message))];
+    if (dynamicDeclaration) return [...(dynCheck.success ? [] : dynCheck.error.issues.map((i) => i.message))];
     const fields: [string, string][] = [
       [position, "Chức vụ, chức danh"], [politicalIdeology, "Tư tưởng chính trị"], [ethicsLifestyle, "Phẩm chất đạo đức, lối sống"],
       [workStyle, "Tác phong, lề lối làm việc"], [disciplineSense, "Ý thức tổ chức kỷ luật"], [taskPerformance, "Kết quả thực hiện nhiệm vụ"],
@@ -564,7 +561,7 @@ export default function PersonalEvaluationDossierPage() {
         [leadershipCapacity, "Năng lực lãnh đạo, quản lý"], [solidarityCapacity, "Năng lực tập hợp, đoàn kết"]] as [string, string][] : []),
       [strengths, "Ưu điểm"], [weaknesses, "Khuyết điểm"], [remedies, "Hướng khắc phục"],
     ];
-    return [...(formType ? [] : ["Biểu mẫu (Mẫu 01 / Mẫu 02)"]), ...fields.filter(([v]) => !v.trim()).map(([, label]) => label)];
+    return [...fields.filter(([v]) => !v.trim()).map(([, label]) => label)];
   };
   const m6Values = mau06Values(cstdcsReport as unknown as Mau06Report, m6Fields);
   const m6Check = markerFormSchema(m6Fields.map((x) => x.field)).safeParse(m6Values);
@@ -911,7 +908,7 @@ export default function PersonalEvaluationDossierPage() {
   const handleSeedDepartmentData = async () => {
     if (!selectedPeriodId) return;
     try {
-      const msg = await evaluationApi.seedDeclarations("CNTT,QTKD", selectedPeriodId);
+      const msg = await evaluationApi.seedDeclarations("CNTT", selectedPeriodId);
       toast.success(msg, { duration: 15000 });
       await loadDossier(selectedPeriodId);
     } catch (err: unknown) {
@@ -1160,35 +1157,8 @@ export default function PersonalEvaluationDossierPage() {
               </div>
               <div>
                 <span className="mb-1 block text-sm text-slate-500">Biểu mẫu áp dụng</span>
-                {!isReadOnly ? (
-                  <>
-                  <Select value={formType} onValueChange={(val) => setFormType(val as EvaluationFormType)}>
-                    <SelectTrigger aria-invalid={!formType}
-                      className={cn("h-8 text-sm font-semibold", !formType && "border-2 border-amber-500 bg-amber-50 ring-2 ring-amber-200")}>
-                      <SelectValue placeholder="Chọn biểu mẫu (bắt buộc)" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="MAU_01_VIEN_CHUC">
-                        Mẫu 01 (Dành cho Viên chức / Giảng viên)
-                      </SelectItem>
-                      <SelectItem value="MAU_02_NGUOI_LAO_DONG">
-                        Mẫu 02 (Dành cho Người lao động)
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                  {!formType && (
-                    <p role="alert" className="mt-1 text-xs font-medium text-amber-800">
-                      Chọn mẫu đúng đối tượng: Viên chức → Mẫu 01; Người lao động (hợp đồng lao động) → Mẫu 02.
-                    </p>
-                  )}
-                  </>
-                ) : (
-                  <strong className="font-semibold text-slate-900">
-                    {!formType ? "Chưa chọn" : formType === "MAU_02_NGUOI_LAO_DONG" || formType === "MAU_06_NGUOI_LAO_DONG"
-                      ? "Mẫu 02 (Dành cho Người lao động)"
-                      : "Mẫu 01 (Dành cho Viên chức)"}
-                  </strong>
-                )}
+                {/* 2026-11-27: chỉ còn Mẫu 01 (bỏ Mẫu 02 người lao động) */}
+                <strong className="font-semibold text-slate-900">Mẫu 01 (Dành cho Viên chức)</strong>
               </div>
               <div>
                 <span className="block text-sm text-slate-500">Thời gian nộp</span>

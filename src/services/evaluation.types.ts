@@ -74,6 +74,8 @@ export interface UpdatePeriodRequestDto {
   personalDeadline?: string;
   reviewDeadline?: string;
   unitDeadline?: string;
+  /** GĐ4 Công bố: hạn Hội đồng trường bỏ phiếu duyệt khoa. */
+  endDate?: string;
   status?: PeriodStatus;
   activeStage?: string;
 }
@@ -94,6 +96,8 @@ export interface CreatePeriodRequest {
   /** Hạn chi bộ nhận xét & trưởng đơn vị duyệt = chốt danh sách bình xét. */
   reviewDeadline: string;
   unitDeadline: string;
+  /** GĐ4 Công bố: hạn Hội đồng trường bỏ phiếu duyệt khoa (hết hạn thì đợt kết thúc). */
+  endDate: string;
 }
 
 export interface RowErrorDto {

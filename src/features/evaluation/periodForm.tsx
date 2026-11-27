@@ -48,9 +48,12 @@ export function MilestoneFields({ value, onChange, original, sequential = true, 
 const PHASE_DATES: Record<string, { key: keyof Milestones; label: string }[]> = {
   STAGE_1_INDIVIDUAL: [{ key: "startDate", label: "Ngày bắt đầu" }, { key: "personalDeadline", label: "Ngày kết thúc (hạn nộp hồ sơ)" }],
   STAGE_2_PARTY_REVIEW: [{ key: "reviewDeadline", label: "Ngày kết thúc (chốt danh sách bình xét)" }],
-  STAGE_3_UNIT_MEETING: [{ key: "unitDeadline", label: "Ngày kết thúc (đợt tự kết thúc)" }],
+  STAGE_3_UNIT_MEETING: [{ key: "unitDeadline", label: "Ngày kết thúc (hạn nộp hồ sơ đơn vị)" }],
+  STAGE_4_COUNCIL_APPRAISAL: [{ key: "endDate", label: "Ngày kết thúc (hạn công bố — đợt tự kết thúc)" }],
 };
-const PREV_END: Record<string, keyof Milestones | undefined> = { STAGE_2_PARTY_REVIEW: "personalDeadline", STAGE_3_UNIT_MEETING: "reviewDeadline" };
+const PREV_END: Record<string, keyof Milestones | undefined> = {
+  STAGE_2_PARTY_REVIEW: "personalDeadline", STAGE_3_UNIT_MEETING: "reviewDeadline", STAGE_4_COUNCIL_APPRAISAL: "unitDeadline",
+};
 const dayText = (day: string) => (day ? new Date(`${day}T00:00`).toLocaleDateString("vi-VN") : "");
 
 /** Thẻ giai đoạn của đợt (giống tạo đợt sáng kiến): loại cố định theo thứ tự, sửa tên / mô tả / ngày. */

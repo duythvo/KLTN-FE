@@ -58,7 +58,6 @@ import { toast } from "sonner";
 
 const AVAILABLE_ROLES = [
   { value: "GIANG_VIEN", label: "Giảng viên" },
-  { value: "CHUYEN_VIEN", label: "Chuyên viên" },
   { value: "QUAN_TRI_VIEN_KHOA", label: "Quản trị viên Khoa (Trưởng khoa)" },
   { value: "THU_KY", label: "Thư ký (Sáng kiến)" },
   { value: "TV_HOI_DONG", label: "Thành viên Hội đồng Khoa" },
