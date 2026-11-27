@@ -58,7 +58,8 @@ export function CoauthorEditor({ value, onChange, authorId }: {
             {options.isError && <li role="alert" className="p-3 text-sm text-red-700">Không tải được danh sách giảng viên. Hãy thử lại.</li>}
             {choices.map((o, i) => (
               <li key={o.id} role="option" aria-selected={isPicked(o)}>
-                <label onMouseEnter={() => setActive(i)}
+                {/* mousedown giữ focus ở ô tìm kiếm: nếu không, onBlur ở trên đóng danh sách trước khi click vào dòng kịp chọn */}
+                <label onMouseEnter={() => setActive(i)} onMouseDown={e => e.preventDefault()}
                   className={`flex cursor-pointer items-center gap-3 px-3 py-2 text-sm ${i === active ? "bg-blue-50" : "hover:bg-slate-50"}`}>
                   <input type="checkbox" className="size-4 shrink-0 accent-[#21409A]" checked={isPicked(o)} onChange={() => toggle(o)}
                     aria-label={`Chọn ${o.fullName}`} />
