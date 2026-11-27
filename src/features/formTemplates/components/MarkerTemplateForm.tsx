@@ -7,7 +7,9 @@ import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow } from "@/comp
 import { prefillValues,sourceLabel,type PrefillContext } from "@/features/templateEditorV3/sources";
 import { computeValues } from "../computed";
 /** Rows come from a list (innovations of the round, a system list such as people with a title): no row is added or removed by hand. */
-const listSource = (field: FieldSchema) => field.source?.kind === "innovations" || field.source?.kind === "system" && !!field.columns;
+const listSource = (field: FieldSchema) => field.source?.kind === "innovations" || field.source?.kind === "authors" || field.source?.kind === "system" && !!field.columns;
+/** Author column without data in the system (birth date, title, share…): the person filling the form types it. */
+const emptyAuthorCell = (field: FieldSchema, value: unknown) => field.source?.kind === "author" && (value == null || value === "");
 import type { FieldSchema } from "@/services/formTemplate.types";
 import { createContext,useContext,useId,useRef,useState,type ReactNode } from "react";
 import type { MarkerFormValues } from "../markerFormValidation";
@@ -54,6 +56,7 @@ function ValueInput({ field, value, path, onChange, prefill, invalid }: FieldPro
   const TextBox = modern ? Input : "input", TextArea = modern ? Textarea : "textarea";
   const boxClass = modern ? modernFix : inputClass;
   const ariaInvalid = invalid || undefined;
+  if (emptyAuthorCell(field, value)) return <ValueInput field={{ ...field, source: undefined }} value={value} path={path} onChange={onChange} prefill={prefill} invalid={invalid} />;
   if ((field.source || field.smartType || field.compute) && !listSource(field)) return <fieldset disabled className="min-w-0" data-source-locked>
     <ValueInput field={{ ...field, source: undefined, smartType: undefined, userFieldKey: undefined }} value={field.source?.kind === "score" && typeof value === "number" ? value.toFixed(1) : value} path={path} onChange={() => {}} prefill={prefill} />
   </fieldset>;

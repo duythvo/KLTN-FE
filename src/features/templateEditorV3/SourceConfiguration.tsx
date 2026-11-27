@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/axios";
 import type { FieldSchema, FieldSource } from "@/services/formTemplate.types";
 import { INNOVATION_STATUS_OPTIONS } from "@/features/innovations/status";
-import { USER_KEYS } from "./sources";
+import { AUTHOR_KEYS, USER_KEYS } from "./sources";
 
 export const SourceRoundContext = createContext<string | undefined>(undefined);
 export const INNOVATION_SOURCE_KEYS = [
@@ -36,7 +36,7 @@ export function SourceConfiguration({ field, onChange, showTypeSelector = true }
           ...(!list ? { type: kind === "score" ? "number" : "textarea", format: undefined, options: undefined, optionKeys: undefined, pattern: undefined, signature: undefined } : {}) });
       }}>
         <option value="manual">Nhập tay / cấu hình hiện có</option>
-        {list ? <option value="innovations">Danh sách sáng kiến</option> : <>
+        {list ? <><option value="innovations">Danh sách sáng kiến</option><option value="authors">Tác giả của sáng kiến (mỗi dòng một người)</option></> : <>
           <option value="innovation">Dữ liệu sáng kiến</option><option value="user">Dữ liệu người dùng / tác giả của dòng</option>
           <option value="reference">Tham chiếu từ mẫu khác</option><option value="score">Điểm HĐ Khoa</option>
         </>}
@@ -51,6 +51,10 @@ export function SourceConfiguration({ field, onChange, showTypeSelector = true }
       const key = e.target.value; onChange({ source: { ...source, key }, type: key === "sequence" ? "number" : "textarea", format: undefined });
     }}>{INNOVATION_SOURCE_KEYS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>}
     {source?.kind === "user" && <label className="block text-sm">Thuộc tính người dùng<select aria-label="Thuộc tính người dùng" className={input} value={source.key} onChange={e => set({ key: e.target.value })}>{USER_KEYS.map(k => <option key={k.key} value={k.key}>{k.label}</option>)}</select></label>}
+    {source?.kind === "authors" && <p className="text-xs text-slate-600">Mỗi dòng là một tác giả: tác giả chính trước, rồi các đồng tác giả đã thêm khi đăng ký sáng kiến. Ở từng cột chọn "Thông tin tác giả của dòng"; cột không có dữ liệu (ngày sinh, chức danh, tỷ lệ %…) người nộp tự nhập.</p>}
+    {source?.kind === "author" && <label className="block text-sm">Thông tin tác giả<select aria-label="Thông tin tác giả" className={input} value={source.key ?? "fullName"} onChange={e => {
+      const key = e.target.value; onChange({ source: { ...source, key }, type: key === "sequence" ? "number" : "text", format: undefined });
+    }}>{AUTHOR_KEYS.map(k => <option key={k.key} value={k.key}>{k.label}</option>)}</select></label>}
     {source?.kind === "innovations" && <>
       <label className="block text-sm">Loại sáng kiến<select aria-label="Lọc loại chấm điểm" className={input} value={source.isScore === undefined ? "all" : String(source.isScore)} onChange={e => set({ isScore: e.target.value === "all" ? undefined : e.target.value === "true" })}>
         <option value="all">Tất cả</option><option value="true">Có chấm điểm</option><option value="false">Không chấm điểm</option>

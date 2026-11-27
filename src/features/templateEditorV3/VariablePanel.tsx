@@ -54,8 +54,10 @@ function Card({ title, icon, tone = "slate", field, onClose, children, ...rest }
  * "Loại field" grouped like v1 (Trường cơ bản / Trường thông minh) plus the attribute picker of a smart source.
  * Choosing a source fixes the type it needs (current date → date, user e-mail → email…).
  */
-export function TypeSourceFields({ field, onChange, types = TEXT_TYPES, pictures = false, ariaLabel = "Loại field" }: {
+export function TypeSourceFields({ field, onChange, types = TEXT_TYPES, pictures = false, ariaLabel = "Loại field", authorTable = false }: {
   field: FieldSchema; onChange: (patch: Partial<FieldSchema>) => void; types?: MarkerFieldType[]; ariaLabel?: string;
+  /** column of a table whose rows are the innovation's authors: offer "Thông tin tác giả của dòng" */
+  authorTable?: boolean;
   /** offer "Chữ ký" / "Hình ảnh": the variable is replaced by a frame at the same place */
   pictures?: boolean;
 }) {
@@ -65,9 +67,9 @@ export function TypeSourceFields({ field, onChange, types = TEXT_TYPES, pictures
     : field.smartType ? `smart:${field.smartType}` : dateTypeValue(field);
   const pick = (v: string) => {
     if (v.startsWith("source:")) {
-      const kind = v.slice(7) as "innovation" | "user" | "reference" | "score";
-      return onChange({ source: { kind, key: kind === "innovation" ? "innovationName" : kind === "user" ? "fullName" : kind === "score" ? "total" : undefined },
-        type: kind === "score" ? "number" : "textarea", smartType: undefined, userFieldKey: undefined,
+      const kind = v.slice(7) as "innovation" | "user" | "reference" | "score" | "author";
+      return onChange({ source: { kind, key: kind === "innovation" ? "innovationName" : kind === "user" || kind === "author" ? "fullName" : kind === "score" ? "total" : undefined },
+        type: kind === "score" ? "number" : kind === "author" ? "text" : "textarea", smartType: undefined, userFieldKey: undefined,
         format: undefined, pattern: undefined, options: undefined, optionKeys: undefined, signature: undefined });
     }
     if (v === ADMINISTRATIVE_DATE_TYPE) return onChange({ source: undefined, type: "date", format: ADMINISTRATIVE_DATE_FORMAT,
@@ -99,6 +101,7 @@ export function TypeSourceFields({ field, onChange, types = TEXT_TYPES, pictures
           <optgroup label="Trường thông minh">
             <option value="smart:academic_year">Năm học</option>
             <option value="smart:current_date">Ngày hiện tại</option>
+            {authorTable && <option value="source:author">Thông tin tác giả của dòng</option>}
             <option value="source:reference">Tham chiếu từ mẫu khác</option>
             <option value="source:innovation">Dữ liệu sáng kiến</option>
             <option value="source:user">Dữ liệu người dùng</option>
@@ -261,7 +264,7 @@ export function FieldEditor({ field, path = field.name, image, occurrences, text
       {/* bảng lấy danh sách hệ thống: cột nối trong phần "Hệ thống tự lấy"; bảng người điền nhập: cấu hình từng cột */}
       {field.type === "table" && field.source?.kind !== "system" && (
         <TableColumnsEditor field={field} onChange={onChange}
-          rules={(c, set) => ees ? <ManualRules field={c} onChange={set} /> : <TypeSourceFields field={c} onChange={set} types={COLUMN_TYPES} ariaLabel={`Kiểu cột ${c.name}`} />}
+          rules={(c, set) => ees ? <ManualRules field={c} onChange={set} /> : <TypeSourceFields field={c} onChange={set} types={COLUMN_TYPES} ariaLabel={`Kiểu cột ${c.name}`} authorTable={field.source?.kind === "authors"} />}
           placeholder={(c, set) => <FieldPlaceholderInput field={c} onChange={set} />} />
       )}
 

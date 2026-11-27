@@ -11,7 +11,7 @@ export interface FieldTextStyle { fontSizePt?:12|13; lineSpacing?:number }
 export interface SignatureSlotSpacing { heightPt:number; beforePt:number; afterPt:number }
 
 export interface FieldSource {
-  kind: "innovation" | "user" | "reference" | "score" | "innovations" | "system";
+  kind: "innovation" | "user" | "reference" | "score" | "innovations" | "system" | "authors" | "author";
   key?: string; templateId?: string; paths?: string[]; displayFormat?: string;
   statuses?: string[]; isScore?: boolean; roundId?: string; criterionId?: string;
   /** kind "system": parameters of the catalog entry (danh hiệu, mốc, phạm vi…). */

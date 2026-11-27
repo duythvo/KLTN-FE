@@ -23,6 +23,18 @@ export const USER_KEYS = [
   { key: "personalId", label: "Mã số cán bộ", type: "text" },
 ] as const satisfies readonly { key: string; label: string; type: MarkerFieldType }[];
 
+/** Columns of a table whose rows are the innovation's authors (source kind "authors"); mirrors KLTN-BE AUTHOR_KEYS. */
+export const AUTHOR_KEYS = [
+  { key: "sequence", label: "Số thứ tự", type: "number" },
+  { key: "fullName", label: "Họ và tên", type: "text" },
+  { key: "role", label: "Vai trò (Tác giả chính / Đồng tác giả)", type: "text" },
+  { key: "departmentName", label: "Đơn vị / Nơi công tác", type: "text" },
+  { key: "email", label: "Email", type: "text" },
+  { key: "phoneNumber", label: "Số điện thoại", type: "text" },
+  { key: "personalId", label: "Mã số cán bộ", type: "text" },
+  { key: "contactInfo", label: "Thông tin liên hệ (đồng tác giả)", type: "text" },
+] as const satisfies readonly { key: string; label: string; type: MarkerFieldType }[];
+
 export const INNOVATION_KEYS = [
   { key: "innovationName", label: "Tên sáng kiến", type: "textarea" },
 ] as const satisfies readonly { key: string; label: string; type: MarkerFieldType }[];
@@ -97,7 +109,8 @@ export function suggestSource(label: string): Pick<FieldSchema, "smartType" | "u
 
 export function sourceLabel(field: FieldSchema): string | null {
   if (field.source) return ({ innovation: "Dữ liệu sáng kiến", user: "Dữ liệu người dùng", reference: "Tham chiếu mẫu", score: "Điểm HĐ Khoa",
-    innovations: "Danh sách sáng kiến", system: "Dữ liệu hệ thống" })[field.source.kind];
+    innovations: "Danh sách sáng kiến", system: "Dữ liệu hệ thống", authors: "Tác giả của sáng kiến",
+    author: `Tác giả · ${AUTHOR_KEYS.find((k) => k.key === field.source?.key)?.label ?? ""}` })[field.source.kind];
   const smart = field.smartType as SmartType | undefined;
   if (!smart || !(smart in SOURCE_LABELS)) return null;
   const key = [...USER_KEYS, ...INNOVATION_KEYS].find((k) => k.key === field.userFieldKey);
