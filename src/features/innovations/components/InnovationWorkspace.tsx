@@ -460,11 +460,12 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
 
         {/* ── THẺ 1: TỔNG QUAN ────────────────────────────────────────────── */}
         <TabsContent value="overview" className="space-y-4 mt-0">
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+          {/* hai thẻ rộng bằng nhau, cao bằng nhau (theo thẻ cao hơn) */}
+          <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-2">
             {/* Component 1 (Số người tham gia dạng thẻ: tên, mail, khoa) */}
-            <div className="xl:col-span-8 space-y-3">
-              <Card className="border border-slate-200 bg-white shadow-xs">
-                <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
+            <div className="flex min-w-0 flex-col">
+              <Card className="flex h-full flex-col border border-slate-200 bg-white shadow-xs">
+                <CardHeader className="min-h-14 p-4 border-b border-slate-100 flex flex-row items-center justify-between gap-3 space-y-0">
                   <CardTitle className="text-sm font-semibold flex items-center gap-2">
 
                     Danh sách người tham gia sáng kiến ({coInnovators.length + 1} người)
@@ -480,7 +481,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
                     Thêm đồng tác giả
                   </Button>
                 </CardHeader>
-                <CardContent className="p-4 space-y-3">
+                <CardContent className="flex-1 p-4 space-y-3">
                   {/* Inline add form */}
                   {showAddCoModal && (
                     <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3 space-y-3">
@@ -595,15 +596,15 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
             </div>
 
             {/* Component 2 (Thống kê: số tài liệu, số đánh giá) */}
-            <div className="xl:col-span-4 space-y-4">
-              <Card className="border border-slate-200 bg-white shadow-xs">
-                <CardHeader className="p-4 border-b border-slate-100">
+            <div className="flex min-w-0 flex-col">
+              <Card className="flex h-full flex-col border border-slate-200 bg-white shadow-xs">
+                <CardHeader className="min-h-14 p-4 border-b border-slate-100 flex flex-row items-center space-y-0">
                   <CardTitle className="text-sm font-semibold flex items-center gap-2">
 
                     Thống kê hồ sơ sáng kiến
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="p-4 space-y-4">
+                <CardContent className="flex flex-1 flex-col gap-4 p-4">
                   <div className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-100">
                     <div className="flex items-center gap-2.5">
                       <FileText className="h-5 w-5 text-blue-600" />
@@ -643,7 +644,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
                     </div>
                   )}
 
-                  <div className="pt-2 border-t border-slate-100 space-y-2">
+                  <div className="mt-auto pt-2 border-t border-slate-100 space-y-2">
                     <div className="flex justify-between text-xs">
                       <span className="text-slate-500">Trạng thái hiện tại:</span>
                       {existingInnovation?.status ? <InnovationStatusBadge status={existingInnovation.status} /> : <span className="font-semibold text-slate-800">Bản nháp</span>}
