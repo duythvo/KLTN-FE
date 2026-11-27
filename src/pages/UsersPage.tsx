@@ -2,11 +2,13 @@ import { useAuth } from "@/context/AuthContext";
 import { adminError } from "@/features/systemAdmin/api";
 import { AccountActions } from "@/features/users/AccountActions";
 import { PartyCellsDialog } from "@/features/users/PartyCells";
+import { ImportUsersDialog } from "@/features/users/ImportUsersDialog";
 import { usePartyCells } from "@/features/users/hooks/usePartyCells";
 import { isAdmin } from "@/lib/roleUtils";
 import {
 Building2,
 Edit2,
+FileSpreadsheet,
 Flag,
 Loader2,
 Mail,
@@ -63,8 +65,8 @@ const AVAILABLE_ROLES = [
   { value: "QUAN_TRI_VIEN_QLKH_HTQT", label: "Quản trị viên QLKH & HTQT" },
   { value: "ADMIN_TCHC", label: "Quản trị viên Phòng TCHC" },
   { value: "BI_THU_CHI_BO", label: "Bí thư Chi bộ" },
-  { value: "ADMIN", label: "Quản trị viên hệ thống (toàn quyền)" },
 ];
+// Vai trò ADMIN (Quản trị viên hệ thống) không cấp / gỡ được trên giao diện: BE từ chối.
 
 // ─── Create User Form ─────────────────────────────────────────────────────────
 
@@ -347,6 +349,11 @@ function EditUserForm({
           <Shield className="h-4 w-4 text-[#21409A]" />
           Vai trò phân quyền
         </Label>
+        {selectedRoles.includes("ADMIN") && (
+          <p className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">
+            Tài khoản Quản trị viên hệ thống: vai trò ADMIN được giữ nguyên, không cấp hay gỡ ở đây.
+          </p>
+        )}
         <div className="grid grid-cols-2 gap-2 max-h-44 overflow-y-auto rounded-lg border border-slate-100 p-2.5 bg-slate-50/50">
           {AVAILABLE_ROLES.map((role) => {
             const isChecked = selectedRoles.includes(role.value);
@@ -472,6 +479,7 @@ function UsersWorkspace() {
   const [showCreate, setShowCreate] = useState(false);
   const [editingUser, setEditingUser] = useState<UserResponse | null>(null);
   const [showPartyCells, setShowPartyCells] = useState(false);
+  const [showImport, setShowImport] = useState(false);
 
   const { departments = [] } = useAllDepartments();
 
@@ -654,6 +662,15 @@ function UsersWorkspace() {
               Quản lý Chi bộ
             </Button>
             <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowImport(true)}
+              className="h-8 text-xs gap-1.5"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+              Nhập từ Excel
+            </Button>
+            <Button
               id="btn-create-user"
               onClick={() => setShowCreate(true)}
               className="bg-[#21409A] hover:bg-[#1b347d] text-white shadow-2xs h-8 text-xs font-medium whitespace-nowrap shrink-0 gap-1.5"
@@ -736,7 +753,7 @@ function UsersWorkspace() {
                   <SelectItem value="ALL" className="text-xs">
                     Tất cả vai trò
                   </SelectItem>
-                  {AVAILABLE_ROLES.map((r) => (
+                  {[...AVAILABLE_ROLES, { value: "ADMIN", label: "Quản trị viên hệ thống" }].map((r) => (
                     <SelectItem key={r.value} value={r.value} className="text-xs">
                       {r.label}
                     </SelectItem>
@@ -788,6 +805,7 @@ function UsersWorkspace() {
       </Dialog>
 
       <PartyCellsDialog open={showPartyCells} onOpenChange={setShowPartyCells} />
+      <ImportUsersDialog open={showImport} onOpenChange={setShowImport} />
 
       {/* ── Dialog Edit User ── */}
       {editingUser && (

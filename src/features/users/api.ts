@@ -3,7 +3,26 @@ import type { ApiResponse } from "@/services/auth.types";
 import type { PageResponse } from "@/services/innovation.types";
 import type { PartyCell, PartyCellRequest, UserResponse, UserCreationRequest, UserUpdateRequest } from "@/services/user.types";
 
+/** Kết quả nhập người dùng từ Excel (POST /admin/users/import). */
+export interface UserImportResult {
+  total: number;
+  created: number;
+  createdIds: string[];
+  errors: { row: number; personalId: string; message: string }[];
+}
+
 export const userApi = {
+  /** POST /admin/users/import — nhập nhanh tài khoản từ file Excel (.xlsx) */
+  importExcel: (file: File, defaultPassword?: string) => {
+    const form = new FormData();
+    form.append("file", file);
+    if (defaultPassword) form.append("defaultPassword", defaultPassword);
+    return apiClient.post<ApiResponse<UserImportResult>>("/admin/users/import", form, { headers: { "Content-Type": "multipart/form-data" } });
+  },
+
+  /** GET /admin/users/import/template — file Excel mẫu */
+  importTemplate: () => apiClient.get<Blob>("/admin/users/import/template", { responseType: "blob" }),
+
   /** GET /users — paginated with keyword/departmentId/roleName filters */
   getAll: (params?: {
     keyword?: string;
