@@ -9,9 +9,13 @@ import type { MarkerFormValues } from "../markerFormValidation";
 import { MarkerTemplateForm } from "./MarkerTemplateForm";
 
 export const hasDynamicSources = (fields: FieldSchema[]): boolean => fields.some(f => f.source || f.columns && hasDynamicSources(f.columns));
-export function DynamicTemplateForm({ templateId, versionId, fields, initialValues = {}, initialContext, roundId, readOnly, onSubmit, onChange }: {
+export function DynamicTemplateForm({ templateId, versionId, fields, initialValues = {}, initialContext, roundId, readOnly, onSubmit, onChange, fixedContext = false, sampleButton = false }: {
   templateId: string; versionId: string; fields: FieldSchema[]; initialValues?: MarkerFormValues; initialContext?: SourceContext;
   roundId?: string; readOnly?: boolean; onChange?: (values: MarkerFormValues) => void;
+  /** round and innovation are given by the page (đăng ký / sửa sáng kiến): no pickers, only "Cập nhật dữ liệu" */
+  fixedContext?: boolean;
+  /** show "Điền dữ liệu mẫu" (fills empty fields only) */
+  sampleButton?: boolean;
   onSubmit?: (values: MarkerFormValues, context: SourceContext) => Promise<void>;
 }) {
   const user = useOptionalAuth()?.user;
@@ -39,6 +43,7 @@ export function DynamicTemplateForm({ templateId, versionId, fields, initialValu
   const select = "w-full rounded-md border border-slate-300 bg-white p-2 text-sm";
   return <div className="space-y-4" data-dynamic-template-form>
     {!readOnly && <div className="flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-white p-3">
+      {!fixedContext && <>
       <label className="min-w-48 flex-1 text-sm">Đợt sáng kiến<select aria-label="Đợt dữ liệu" className={select} disabled={!!roundId} value={context.roundId ?? ""} onChange={e => { values.current = {}; bindings.current = undefined; setContext({ ...context, roundId: e.target.value, innovationId: undefined }); }}>
         <option value="">Chọn đợt</option>{roundId && <option value={roundId}>Đợt của biểu mẫu</option>}{rounds.data?.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
       </select></label>
@@ -48,13 +53,15 @@ export function DynamicTemplateForm({ templateId, versionId, fields, initialValu
       {needsInnovation && <label className="min-w-48 flex-1 text-sm">Sáng kiến<select aria-label="Sáng kiến dữ liệu" className={select} value={context.innovationId ?? ""} onChange={e => setContext({ ...context, innovationId: e.target.value })}>
         <option value="">Chọn sáng kiến</option>{innovations.data?.map(i => <option key={i.id} value={i.id}>{i.name}</option>)}
       </select></label>}
+      </>}
+      {fixedContext && <p className="flex-1 text-sm text-slate-600">Dữ liệu tự điền lấy từ sáng kiến đang đăng ký (tác giả, đồng tác giả…). Sửa đồng tác giả xong thì bấm "Cập nhật dữ liệu".</p>}
       <Button type="button" variant="outline" disabled={resolved.isFetching || !context.roundId} onClick={() => void resolved.refetch()}>Cập nhật dữ liệu</Button>
     </div>}
     {resolved.isFetching && <p role="status" className="text-sm text-slate-600">Đang lấy dữ liệu nguồn…</p>}
     {resolved.isError && <p role="alert" className="text-sm text-red-700">Không lấy được dữ liệu nguồn. <button type="button" onClick={() => void resolved.refetch()}>Thử lại</button></p>}
     {resolved.data?.warnings.length ? <div role="status" className="rounded border border-amber-300 p-3 text-sm text-amber-900"><ul>{resolved.data.warnings.map((w, i) => <li key={i}>{w.path}: {w.message}{w.required ? " (bắt buộc)" : ""}</li>)}</ul></div> : null}
     {submitError && <p role="alert" className="text-sm text-red-700">{submitError}</p>}
-    {resolved.data && <MarkerTemplateForm key={resolved.dataUpdatedAt} fields={fields} initialValues={resolved.data.values} readOnly={readOnly}
+    {resolved.data && <MarkerTemplateForm key={resolved.dataUpdatedAt} fields={fields} initialValues={resolved.data.values} readOnly={readOnly} sampleButton={sampleButton}
       onChange={next => { values.current = next; onChange?.(next); }}
       onSubmit={onSubmit ? async input => {
         setSubmitError("");

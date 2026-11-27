@@ -241,11 +241,12 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
         <div ref={formBox} className="[&_button[type=submit]]:hidden">
           {hasDynamicSources(setup.templates[form.type].version?.fieldsV2Json ?? []) ? <DynamicTemplateForm key={form.type}
             templateId={setup.templates[form.type].id} versionId={setup.templates[form.type].version!.id} fields={setup.templates[form.type].version!.fieldsV2Json ?? []}
-            initialValues={values[form.type] ?? {}} initialContext={{ ...contexts[form.type], innovationId: createdId, roundId: setup.roundId }} roundId={setup.roundId} onChange={v => setValues(cur => ({ ...cur, [form.type]: v }))} onSubmit={saveStep} /> : <MarkerTemplateForm
+            initialValues={values[form.type] ?? {}} initialContext={{ ...contexts[form.type], innovationId: createdId, roundId: setup.roundId }} roundId={setup.roundId} fixedContext sampleButton onChange={v => setValues(cur => ({ ...cur, [form.type]: v }))} onSubmit={saveStep} /> : <MarkerTemplateForm
             key={form.type}
             fields={setup.templates[form.type].version?.fieldsV2Json ?? []}
             initialValues={values[form.type] ?? {}}
             prefill={{ user, innovation: { innovationName: name.trim(), isScore: isScore ?? false, coInnovations } }}
+            sampleButton
             onChange={(v) => setValues((cur) => ({ ...cur, [form.type]: v }))}
             onSubmit={saveStep}
           />}

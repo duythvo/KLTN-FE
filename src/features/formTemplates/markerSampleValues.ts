@@ -35,12 +35,15 @@ export function sampleValues(fields: FieldSchema[], current: MarkerFormValues = 
   const out: MarkerFormValues = { ...current };
   for (const field of fields) {
     const existing = current[field.name];
-    if (field.type === "repeat" && Array.isArray(existing) && existing.length) {
+    // ô do hệ thống điền (nguồn dữ liệu, tự tính) giữ nguyên; riêng ô tác giả còn trống thì người nộp được nhập
+    if (field.compute || field.source && field.source.kind !== "author" && field.type !== "table" && field.type !== "repeat") continue;
+    if ((field.type === "repeat" || field.type === "table") && Array.isArray(existing) && existing.length) {
       out[field.name] = existing.map(item => sampleValues(field.columns ?? [],
         item && typeof item === "object" && !Array.isArray(item) ? item as MarkerFormValues : {}, image, today));
       continue;
     }
     if (existing != null && existing !== "" && !(Array.isArray(existing) && existing.length === 0)) continue;
+    if (field.source && field.source.kind !== "author") continue; // bảng lấy danh sách (tác giả, sáng kiến…) không tự thêm dòng
     const value = sampleValue(field, image, today);
     out[field.name] = valueIssues([field], { [field.name]: value }).length ? (field.type === "table" ? [] : "") : value;
   }
