@@ -267,6 +267,13 @@ export default function EvaluationPeriodsPage() {
 
   const handleExecuteStageAction = async (stage: string, action = "END_STAGE", note = "") => {
     if (!selectedPeriodForStage) return;
+    // GĐ4 là giai đoạn cuối: kết thúc = đóng đợt — luôn hỏi lại
+    if (stage === "STAGE_4_COUNCIL_APPRAISAL" && action === "END_STAGE" && !(await confirm({
+      title: "Kết thúc đợt ngay?",
+      description: "Chốt ngay mọi khoa còn chờ Hội đồng trường (chưa đủ phiếu theo quy tắc ≥ 50%, 0 phiếu = Trường từ chối) và kết thúc đợt. Không mở lại được.",
+      confirmText: "Kết thúc đợt",
+      destructive: true,
+    }))) return;
     setExecutingStageAction(true);
     try {
       await evaluationApi.endStageEarly(selectedPeriodForStage.id, {
@@ -657,10 +664,10 @@ export default function EvaluationPeriodsPage() {
                         variant="outline"
                         disabled={executingStageAction}
                         onClick={() => handleExecuteStageAction("STAGE_4_COUNCIL_APPRAISAL", "END_STAGE", "Hoàn tất toàn đợt")}
-                        className="w-full gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white"
+                        className="w-full gap-1.5 border-red-300 text-red-700 hover:bg-red-50"
                       >
                         <CheckCircle2 className="h-4 w-4" />
-                        Hoàn tất & đóng đợt
+                        Kết thúc đợt
                       </Button>
                     </div>
                   </div>

@@ -217,11 +217,14 @@ export default function EvaluationWorkflowPage() {
 
   const handleFastEndStage = async (stage: string, title: string) => {
     if (!selectedPeriodId) return;
+    // GĐ4 là giai đoạn cuối: kết thúc sớm = đóng đợt (khác các giai đoạn trước) — hỏi rõ, nút đỏ
+    const closesPeriod = stage === "STAGE_4_COUNCIL_APPRAISAL";
     const ok = await confirm({
       title: `${title}?`,
-      description: "Mốc thời hạn sẽ được chốt ngay và hệ thống chuyển sang giai đoạn kế tiếp.",
-      confirmText: "Xác nhận",
-      destructive: false,
+      description: closesPeriod ? "Chốt ngay mọi khoa còn chờ Hội đồng trường (chưa đủ phiếu theo quy tắc ≥ 50%, 0 phiếu = Trường từ chối) và kết thúc đợt. Không mở lại được."
+        : "Mốc thời hạn sẽ được chốt ngay và hệ thống chuyển sang giai đoạn kế tiếp.",
+      confirmText: closesPeriod ? "Kết thúc đợt" : "Xác nhận",
+      destructive: closesPeriod,
     });
     if (!ok) return;
     setStageActionLoading(true);
@@ -687,15 +690,16 @@ export default function EvaluationWorkflowPage() {
                   </Button>
                 )}
 
-                {currentRealStage === "STAGE_4_COUNCIL_APPRAISAL" && (
+                {currentRealStage === "STAGE_4_COUNCIL_APPRAISAL" && selectedPeriod?.status === "OPEN" && (
                   <Button
                     size="sm"
+                    variant="outline"
                     disabled={stageActionLoading}
-                    onClick={() => handleFastEndStage("STAGE_4_COUNCIL_APPRAISAL", "Hoàn tất thẩm định và đóng đợt")}
-                    className="bg-[#21409A] hover:bg-[#1b347d] text-white gap-1.5"
+                    onClick={() => handleFastEndStage("STAGE_4_COUNCIL_APPRAISAL", "Kết thúc đợt ngay")}
+                    className="gap-1.5 border-red-300 text-red-700 hover:bg-red-50"
                   >
                     <CheckCircle2 className="h-4 w-4" />
-                    Hoàn tất thẩm định
+                    Kết thúc đợt (chốt Hội đồng trường)
                   </Button>
                 )}
 
