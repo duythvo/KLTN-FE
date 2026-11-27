@@ -599,3 +599,9 @@ html {
 @media (prefers-reduced-motion:reduce) {
   .app-module *:not(.stage-pulse, [data-slot="skeleton"]), .app-module, body:has(.app-module) [role="dialog"] { animation:none !important; scroll-behavior:auto !important; }
 }
+
+/* Bảng: nhãn / pill (cấp hội đồng, "3 thành viên", trạng thái, ngày có icon) không bị bẻ dòng giữa chữ;
+   bảng tự cuộn ngang khi hẹp (Table bọc trong overflow-auto). */
+@layer base {
+  td :is(.inline-flex, .rounded-full) { white-space: nowrap; }
+}

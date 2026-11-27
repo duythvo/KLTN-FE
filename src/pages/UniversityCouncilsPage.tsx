@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CouncilList } from "@/features/councils/components/CouncilList";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/context/AuthContext";
+import { SchoolFinalResults } from "@/features/councils/components/SchoolFinalResults";
 import { canCreateCouncil } from "@/lib/roleUtils";
 
 export default function UniversityCouncilsPage() {
@@ -79,11 +80,7 @@ export default function UniversityCouncilsPage() {
         </TabsContent>
 
         <TabsContent value="results" className="mt-0">
-          <CouncilList
-            level="TRUONG"
-            statusFilter="COMPLETED"
-            onCouncilClick={(id) => navigate(`/councils/${id}`)}
-          />
+          <SchoolFinalResults />
         </TabsContent>
       </Tabs>
     </div>
