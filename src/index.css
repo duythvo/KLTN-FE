@@ -585,11 +585,11 @@ html {
   .app-module > [class*="max-w-"] { max-width:none; }
 }
 @media (min-width:1920px) {
-  html:has(.app-module) { font-size:17px; }
+  html:has(.app-module), html:has(.auth-page) { font-size:17px; }
   .app-module { padding:2.25rem 2.5rem; }
 }
 @media (min-width:2400px) {
-  html:has(.app-module) { font-size:19px; }
+  html:has(.app-module), html:has(.auth-page) { font-size:19px; }
   .app-module { padding:2.5rem 3.5rem; }
 }
 /* Current-stage beacon: a glow, not movement, so it stays on with reduced motion. */
