@@ -31,7 +31,8 @@ function StatusBadge({ item }: { item: HistoryItem }) {
   const s = item.status ?? "PENDING";
   return (
     <EvaluationStatusBadge status={s} title={s === "REJECTED" && item.reviewNote ? `Lý do: ${item.reviewNote}` : undefined}>
-      {item.source === "SYSTEM" ? "Khoa đã ghi nhận" : HISTORY_STATUS_LABEL[s]}
+      {/* hệ thống ghi khi Hội đồng trường chốt khoa (GĐ4 Công bố) */}
+      {item.source === "SYSTEM" ? (s === "REJECTED" ? "Trường từ chối" : "Trường đã duyệt") : HISTORY_STATUS_LABEL[s]}
     </EvaluationStatusBadge>
   );
 }
