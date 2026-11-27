@@ -1114,7 +1114,7 @@ export default function PersonalEvaluationDossierPage() {
                 variant="outline"
                 onClick={handleSeedDepartmentData}
                 className="h-8 gap-1.5 border-slate-200 bg-white text-sm text-slate-700 sm:ml-auto"
-                title="Tạo và nộp hồ sơ kê khai cho viên chức Khoa CNTT và QTKD chưa nộp (người đã nộp giữ nguyên) để kiểm thử các bước sau"
+                title="Những người còn lại của Khoa CNTT tự kê khai và nộp như khi đăng nhập từng tài khoản (mỗi người một trường hợp test; bạn và người đã nộp giữ nguyên)"
               >
                 <Users className="h-4 w-4" />
                 Tạo dữ liệu Khoa
