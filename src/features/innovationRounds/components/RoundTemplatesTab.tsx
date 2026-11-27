@@ -20,9 +20,8 @@ import { LibraryTemplatePicker, TemplateFilters, TemplateGrid } from "./LibraryT
 const primary = "bg-[#21409A] text-white hover:bg-[#1b347d]";
 type View = "library" | "round";
 const roundStatusLabels = { DRAFT: "Nháp", ACTIVE: "Đang hoạt động", COMPLETE: "Hoàn thành", DISABLED: "Đã huỷ" };
-// Temporary: allow adding templates to active rounds while the workflow is being tried out.
-const ALLOW_ACTIVE_ROUND_TEMPLATE_ADDITIONS = true;
-const acceptsTemplates = (status?: string) => status === "DRAFT" || ALLOW_ACTIVE_ROUND_TEMPLATE_ADDITIONS && status === "ACTIVE";
+/** Mẫu của đợt chỉ thêm / sửa / xóa khi đợt còn Nháp; đợt đang hoạt động giữ nguyên mẫu đã kích hoạt. */
+const acceptsTemplates = (status?: string) => status === "DRAFT";
 interface RoundTemplatesTabProps {
   selectedRoundId?: string;
   onSelectRoundId: (id: string) => void;
