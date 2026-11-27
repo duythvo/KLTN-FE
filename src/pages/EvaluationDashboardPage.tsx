@@ -16,7 +16,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { evaluationStageItems } from "@/features/evaluation/stages";
+import { evaluationStageItems, inStage, stageOpensOn, stageReached } from "@/features/evaluation/stages";
+import { schoolCouncilApi } from "@/features/evaluation/schoolCouncilApi";
 import { DonutChart } from "@/features/dashboard/components/DonutChart";
 import { useAuth } from "@/context/AuthContext";
 import { NO_SCHOOL, SIMPLE_SCHOOL } from "@/features/evaluation/schoolMode";
@@ -227,6 +228,21 @@ function TitlesCard({ data }: { data: EvaluationStatistics }) {
 
 // ─── Toàn trường ─────────────────────────────────────────────────────────────
 
+/** GĐ4 Công bố: TC-HC lập Hội đồng trường; thành viên bỏ phiếu duyệt các khoa. Ngoài GĐ4 không hiện. */
+function SchoolCouncilTasks({ period }: { period: PeriodResponseDto }) {
+  const navigate = useNavigate();
+  const on = inStage(period, "STAGE_4_COUNCIL_APPRAISAL");
+  const q = useQuery({ queryKey: ["school-council", period.id], queryFn: () => schoolCouncilApi.view(period.id), enabled: on });
+  if (!on || !q.data) return null;
+  const toVote = q.data.units.filter((u) => u.canVote).length;
+  const tasks = [
+    ...(q.data.canCreate ? [{ text: "Lập Hội đồng trường (chọn thành viên) để bỏ phiếu duyệt hồ sơ các khoa", action: "Lập hội đồng" }] : []),
+    ...(toVote > 0 ? [{ text: `Bỏ phiếu duyệt hồ sơ ${toVote} khoa (hạn ${fmtDate(period.endDate)})`, action: "Bỏ phiếu" }] : []),
+  ];
+  if (tasks.length === 0) return null;
+  return <UnitTasks tasks={tasks.map((t) => ({ ...t, go: () => navigate("/evaluation/school-council") }))} />;
+}
+
 function SchoolView({ period }: { period: PeriodResponseDto }) {
   const [departmentId, setDepartmentId] = useState("ALL");
   const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
@@ -240,6 +256,7 @@ function SchoolView({ period }: { period: PeriodResponseDto }) {
 
   return (
     <div className="space-y-5">
+      <SchoolCouncilTasks period={period} />
       <div className="flex flex-wrap items-center gap-3">
         <Select value={departmentId} onValueChange={setDepartmentId}>
           <SelectTrigger className="w-full bg-white sm:w-72" aria-label="Đơn vị"><SelectValue /></SelectTrigger>
@@ -468,12 +485,16 @@ function UnitTasks({ tasks }: { tasks: { text: string; action: string; go: () =>
 function UnitView({ period }: { period: PeriodResponseDto }) {
   const navigate = useNavigate();
   const [nonce, setNonce] = useState(0);
-  const res = useKeyedLoad(`${nonce}`, () => evaluationApi.getStatistics(period.id));
+  const res = useKeyedLoad(`${nonce}`, () => Promise.all([
+    evaluationApi.getStatistics(period.id),
+    // điểm tháng của khoa đã ban hành chưa (việc cần làm đầu tiên của Trưởng khoa); lỗi tra cứu = không nhắc
+    evaluationApi.listMonthlyRatingBatches(period.id).then((b) => b.some((x) => x.status === "PUBLISHED")).catch(() => true),
+  ]));
   const reload = () => setNonce((n) => n + 1);
   if (res.state === "error") return <ErrorBox onRetry={reload} />;
   if (res.state === "loading") return <Skeleton />;
 
-  const data = res.data;
+  const [data, ratingsPublished] = res.data;
   const unit = data.units[0];
   const { submitted, approved, reviewed } = counts(data);
   const staff = data.staff;
@@ -506,9 +527,13 @@ function UnitView({ period }: { period: PeriodResponseDto }) {
       </div>
 
       <UnitTasks tasks={[
-        ...(data.followUps.length > 0 ? [{ text: `${data.followUps.length} cán bộ cần đôn đốc (chưa nộp, bị trả về hoặc đang chờ xử lý)`, action: "Xem hồ sơ viên chức", go: () => open("/unit/staff-evaluations") }] : []),
-        ...(unit && pendingUnit(unit.unitEvaluationStatus) ? [{ text: `Đánh giá tập thể khoa (Mẫu 07): ${UNIT_STATUS[unit.unitEvaluationStatus ?? ""] ?? "chưa có"}`, action: "Mở Mẫu 07", go: () => open("/unit/quality-evaluation?tab=collective") }] : []),
-        ...(unit && pendingUnit(unit.dossierStatus) ? [{ text: `Tổng hợp & gửi TC-HC: ${DOSSIER_STATUS[unit.dossierStatus ?? ""] ?? "chưa có"}`, action: "Mở tổng hợp", go: () => open("/unit/quality-evaluation?tab=proposal") }] : []),
+        // việc theo giai đoạn: chỉ hiện việc của giai đoạn đang diễn ra
+        ...(period.status !== "ARCHIVED" && period.status !== "CLOSED" && !stageReached(period, "STAGE_3_UNIT_MEETING") && !ratingsPublished
+          ? [{ text: "Nạp và ban hành điểm xếp loại tháng của khoa (cần trước khi xét danh hiệu)", action: "Nạp điểm tháng", go: () => open("/admin/monthly-ratings") }] : []),
+        ...(stageReached(period, "STAGE_1_INDIVIDUAL") && !stageReached(period, "STAGE_3_UNIT_MEETING") && data.followUps.length > 0 ? [{ text: `${data.followUps.length} cán bộ cần đôn đốc (chưa nộp, bị trả về hoặc đang chờ xử lý)`, action: "Xem hồ sơ viên chức", go: () => open("/unit/staff-evaluations") }] : []),
+        ...(inStage(period, "STAGE_3_UNIT_MEETING") && unit && pendingUnit(unit.dossierStatus) ? [{ text: "Bình xét thi đua cá nhân: đặt lịch và theo dõi 3 vòng bỏ phiếu", action: "Mở bình xét", go: () => open("/unit/quality-evaluation?tab=meeting_individual") }] : []),
+        ...(inStage(period, "STAGE_3_UNIT_MEETING") && unit && pendingUnit(unit.unitEvaluationStatus) ? [{ text: `Đánh giá tập thể khoa (Mẫu 07): ${UNIT_STATUS[unit.unitEvaluationStatus ?? ""] ?? "chưa có"}`, action: "Mở Mẫu 07", go: () => open("/unit/quality-evaluation?tab=collective") }] : []),
+        ...(inStage(period, "STAGE_3_UNIT_MEETING") && unit && pendingUnit(unit.dossierStatus) ? [{ text: `Tổng hợp, ký & nộp lên Trường: ${DOSSIER_STATUS[unit.dossierStatus ?? ""] ?? "chưa có"}`, action: "Mở tổng hợp", go: () => open("/unit/quality-evaluation?tab=proposal") }] : []),
       ]} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -646,6 +671,22 @@ function PersonalView({ period }: { period: PeriodResponseDto }) {
 
   const { ev, journey } = res.data;
   const toDossier = () => navigate(`/evaluation/my-dossier?periodId=${period.id}`);
+  if (!ev && !stageReached(period, "STAGE_1_INDIVIDUAL")) {
+    return (
+      <Card className="border border-dashed border-slate-300 shadow-none">
+        <CardContent className="p-8 text-center text-sm text-slate-600">
+          Kê khai tự đánh giá mở từ ngày {stageOpensOn(period, "STAGE_1_INDIVIDUAL") || "bắt đầu đợt"}.
+        </CardContent>
+      </Card>
+    );
+  }
+  if (!ev && stageReached(period, "STAGE_2_PARTY_REVIEW")) {
+    return (
+      <Card className="border border-dashed border-slate-300 shadow-none">
+        <CardContent className="p-8 text-center text-sm text-slate-600">Bạn không nộp hồ sơ tự đánh giá trong đợt này (đã hết hạn kê khai).</CardContent>
+      </Card>
+    );
+  }
   if (!ev) {
     const left = daysLeft(period.personalDeadline);
     return (
@@ -661,7 +702,8 @@ function PersonalView({ period }: { period: PeriodResponseDto }) {
 
   const track = dossierSteps(ev.status, ev.history, !!ev.isManager && !!ev.isPartyMember, journey);
   const returned = ev.status === "RETURNED";
-  const editing = ev.status === "DRAFT" || returned;
+  // còn việc: nháp trong giai đoạn kê khai, hoặc bị trả về
+  const editing = (ev.status === "DRAFT" && inStage(period, "STAGE_1_INDIVIDUAL")) || returned;
   const now = track.current >= track.steps.length ? null : track.steps[track.current];
   const deadline = returned ? ev.reviewDeadline : ev.status === "DRAFT" ? period.personalDeadline : null;
   const left = daysLeft(deadline);

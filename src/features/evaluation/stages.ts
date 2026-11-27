@@ -61,3 +61,29 @@ export function evaluationStageItems(period?: PeriodResponseDto | null): PhaseIt
     status: i < current ? "COMPLETED" : i === current ? "ACTIVE" : "UPCOMING",
   }));
 }
+
+/**
+ * Giai đoạn `key` đã tới chưa (đợt đang mở và đã tới / qua giai đoạn đó, hoặc đợt đã kết thúc — chỉ xem lại).
+ * Nháp / chờ ngày bắt đầu = chưa tới giai đoạn nào. Dùng chung cho menu, trang và "Việc cần làm": chưa tới thì ẩn / báo ngày mở.
+ */
+export function stageReached(period: PeriodResponseDto | null | undefined, key: string): boolean {
+  if (!period || period.status === "DRAFT" || period.status === "PREPARING") return false;
+  const i = EVALUATION_STAGES.findIndex((s) => s.key === key);
+  return i >= 0 && evaluationStageIndex(period) >= i;
+}
+
+/** Đang ở đúng giai đoạn `key` (đợt đang mở). */
+export const inStage = (period: PeriodResponseDto | null | undefined, key: string) =>
+  !!period && period.status === "OPEN" && stageReached(period, key) && !stageReached(period, EVALUATION_STAGES[EVALUATION_STAGES.findIndex((s) => s.key === key) + 1]?.key ?? "");
+
+/** Ngày giai đoạn bắt đầu: GĐ1 ngày bắt đầu, các giai đoạn sau = hạn của giai đoạn trước. */
+export function stageOpensOn(period: PeriodResponseDto | null | undefined, key: string): string {
+  const iso = !period ? undefined : key === "STAGE_1_INDIVIDUAL" ? period.startDate : key === "STAGE_2_PARTY_REVIEW" ? period.personalDeadline
+    : key === "STAGE_3_UNIT_MEETING" ? period.reviewDeadline ?? period.personalDeadline : key === "STAGE_4_COUNCIL_APPRAISAL" ? period.unitDeadline : undefined;
+  return iso ? new Date(iso).toLocaleDateString("vi-VN") : "";
+}
+
+/** Đợt đang xét cho menu / trang tổng quan: đợt đang mở, không có thì đợt mới nhất đã phát hành. */
+export const currentPeriod = (periods: PeriodResponseDto[]) =>
+  periods.find((p) => p.status === "OPEN")
+  ?? [...periods].filter((p) => p.status !== "DRAFT").sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))[0] ?? null;

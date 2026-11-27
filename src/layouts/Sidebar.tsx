@@ -3,6 +3,8 @@ import { NO_SCHOOL, SIMPLE_SCHOOL } from "@/features/evaluation/schoolMode";
 import { useMyCouncils } from "@/features/councils/hooks/useCouncils";
 import { signFlowApi } from "@/features/evaluation/signFlowApi";
 import { meetingApi } from "@/features/evaluation/meeting/api";
+import { evaluationApi } from "@/features/evaluation/api";
+import { currentPeriod, stageReached } from "@/features/evaluation/stages";
 import { useQuery } from "@tanstack/react-query";
 import iuhLogo from "@/assets/1. Logo chính thức/Logo chính thức.webp";
 import iuhLogoMini from "@/assets/2. Logo rút gọn/Logo rút gọn.webp";
@@ -400,6 +402,10 @@ export function Sidebar({
   // số đếm trên menu: cùng khoá cache với trang Văn bản ký / Bỏ phiếu nên tự cập nhật khi ký / bỏ phiếu; lỗi thì không hiện số
   const signBox = useQuery({ queryKey: ["sign-requests", "waiting"], queryFn: () => signFlowApi.list("waiting"), enabled: canUseEvaluation(user), staleTime: 60_000 });
   const votes = useQuery({ queryKey: ["open-votes"], queryFn: meetingApi.openForMe, enabled: canUseEvaluation(user), staleTime: 60_000 });
+  // việc theo giai đoạn: mục chỉ hiện khi đợt đã tới giai đoạn có việc của mình (qua rồi vẫn hiện để xem lại)
+  const evalPeriods = useQuery({ queryKey: ["evaluation-periods"], queryFn: evaluationApi.getPeriods, enabled: canUseEvaluation(user), staleTime: 60_000 });
+  const period = currentPeriod(evalPeriods.data ?? []);
+  const reached = (key: string) => stageReached(period, key);
   const waitingToSign = (signBox.data ?? []).filter((r) => r.myPendingStepId).length;
   const openVotes = votes.data?.length ?? 0;
   // số đỏ: chỉ vòng mình chưa bỏ phiếu (bỏ phiếu xong trang bỏ phiếu làm mới "open-votes" → số mất)
@@ -721,7 +727,7 @@ export function Sidebar({
           label: "Kê khai của tôi",
           to: "/evaluation/my-dossier",
           icon: FileText,
-          show: declaresEvaluation(user), // TC-HC / Hội đồng trường (không kiêm GV) và Bí thư chi bộ không kê khai
+          show: declaresEvaluation(user) && reached("STAGE_1_INDIVIDUAL"), // TC-HC / Hội đồng trường (không kiêm GV) và Bí thư chi bộ không kê khai
           isMatch: (p: string) => p === "/evaluation/my-dossier",
         },
         {
@@ -742,7 +748,7 @@ export function Sidebar({
           label: "Hội đồng trường",
           to: "/evaluation/school-council",
           icon: Gavel,
-          show: isEmulationCouncilUser,
+          show: isEmulationCouncilUser && reached("STAGE_4_COUNCIL_APPRAISAL"),
           isMatch: (p: string) => p === "/evaluation/school-council",
         },
         {
@@ -773,7 +779,7 @@ export function Sidebar({
           label: "Duyệt hồ sơ viên chức",
           to: "/unit/staff-evaluations",
           icon: Users,
-          show: isUnitOperatorUser,
+          show: isUnitOperatorUser && reached("STAGE_1_INDIVIDUAL"),
           isMatch: (p: string) => p === "/unit/staff-evaluations" || p === "/unit/dossier" || p === "/unit/dossiers",
         },
         {
@@ -786,7 +792,7 @@ export function Sidebar({
         {
           label: "Họp & bình xét đơn vị",
           icon: Building2,
-          show: isUnitOperatorUser,
+          show: isUnitOperatorUser && reached("STAGE_3_UNIT_MEETING"),
           children: [
             {
               label: "Họp & bình xét cá nhân",
@@ -834,7 +840,7 @@ export function Sidebar({
           label: "Nhận xét Đảng viên",
           to: "/party/evaluation-reviews",
           icon: ShieldCheck,
-          show: isPartyCellUser,
+          show: isPartyCellUser && reached("STAGE_1_INDIVIDUAL"),
           isMatch: (p: string) => p === "/party/evaluation-reviews",
         },
       ].filter((i) => i.show),

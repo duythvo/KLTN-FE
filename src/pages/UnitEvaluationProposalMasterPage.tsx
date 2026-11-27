@@ -44,6 +44,7 @@ import { usePartyCells } from "@/features/users/hooks/usePartyCells";
 import type { LeaderCommentRow } from "@/features/evaluation/api";
 import { useEvaluationDevTools } from "@/features/evaluation/useEvaluationDevTools";
 import { PageHeader } from "@/components/common/PageHeader";
+import { stageOpensOn, stageReached } from "@/features/evaluation/stages";
 import { ProgressSteps, type ProgressStep } from "@/components/common/ProgressSteps";
 import { DossierTaskList, type DossierTask } from "@/features/evaluation/components/DossierTaskList";
 import { cn, getErrorMessage } from "@/lib/utils";
@@ -1241,6 +1242,18 @@ export default function UnitEvaluationProposalMasterPage() {
           <p className="rounded-lg border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">Đơn vị chưa có hồ sơ đã nộp trong đợt này.</p>
         )}
         <DocumentPreviewDialog doc={previewDoc} onClose={() => setPreviewDoc(null)} />
+      </div>
+    );
+  }
+
+  // chưa tới giai đoạn Bình xét: không thao tác được — chỉ báo ngày mở (qua rồi vẫn vào xem lại)
+  if (selectedPeriod && !stageReached(selectedPeriod, "STAGE_3_UNIT_MEETING")) {
+    return (
+      <div className="mx-auto max-w-7xl space-y-6 pb-16">
+        <PageHeader title="Đánh giá & bình xét cấp đơn vị" breadcrumbs={[{ label: "Đánh giá & thi đua", href: "/evaluation/dashboard" }, { label: "Bình xét đơn vị" }]} />
+        <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-6 text-center text-sm text-amber-800">
+          Chưa tới giai đoạn Bình xét{stageOpensOn(selectedPeriod, "STAGE_3_UNIT_MEETING") ? ` — mở sau ngày ${stageOpensOn(selectedPeriod, "STAGE_3_UNIT_MEETING")} (chốt danh sách bình xét)` : ""}.
+        </p>
       </div>
     );
   }
