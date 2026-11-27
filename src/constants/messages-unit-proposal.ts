@@ -65,7 +65,7 @@ export const UNIT_PROPOSAL_MESSAGES = {
   saveDraftFailed: "Không thể lưu hồ sơ",
   ceilingNeedsExplanation: "Vượt trần CSTĐCS: cần nhập giải trình đặc cách",
   submitExceptionSuccess: "Nộp hồ sơ kèm giải trình đặc cách thành công",
-  submitSuccess: "Đã ký và hoàn tất hồ sơ đơn vị",
+  submitSuccess: "Đã ký và nộp hồ sơ đơn vị lên Trường",
   submitFailed: "Không thể nộp hồ sơ",
   signatureSaved: "Đã áp chữ ký vào biểu mẫu",
 } as const;

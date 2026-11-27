@@ -534,7 +534,7 @@ export default function EvaluationWorkflowPage() {
       participants: "Bí thư / Chi ủy viên Chi bộ", view: s.view ? { ...s.view, UNIT: undefined } : s.view,
       tasks: s.tasks.filter((t) => t.id !== "task_2_2"),
     } : s.id === "STAGE_3_UNIT_MEETING" ? {
-      ...s, tasks: s.tasks.map((t) => t.id === "task_3_3" ? { ...t, title: "Tổng hợp hồ sơ CV 882 & ký hoàn tất", actionLabel: "Tải ZIP & ký hoàn tất" } : t),
+      ...s, tasks: s.tasks.map((t) => t.id === "task_3_3" ? { ...t, title: "Tổng hợp hồ sơ CV 882 & ký nộp lên Trường", actionLabel: "Ký & nộp lên Trường" } : t),
     } : s.id === "STAGE_4_COUNCIL_APPRAISAL" ? {
       ...s, subtitle: "Công bố",
       objective: "Phòng TC-HC lập Hội đồng trường (chốt thành viên); thành viên bỏ phiếu Đồng ý / Không đồng ý từng khoa. Đồng ý ≥ 50% số phiếu đã bỏ: Trường đã duyệt; ngược lại hoặc 0 phiếu: Trường từ chối. Kết quả ghi Lịch sử thi đua (Cơ quan ban hành: Trường ĐHCN TPHCM).",

@@ -25,12 +25,14 @@ export function dossierSteps(status: string | undefined, history: EvaluationActi
     { key: "draft", label: "Kê khai", waiting: "Hoàn thành kê khai rồi ký và nộp" },
     { key: "submit", label: "Nộp hồ sơ", at: lastAt("SUBMITTED", "RESUBMITTED") },
     ...(needsParty ? [{ key: "party", label: "Chi bộ nhận xét", at: lastAt("PARTY_REVIEWED"), waiting: "Đang chờ Bí thư Chi bộ nhận xét (Mẫu 03)" }] : []),
-    // deploy_v6: không còn bước đơn vị duyệt và cấp Trường — nộp (chi bộ nhận xét) là vào danh sách, khoa ký nộp là xong
+    // deploy_v6: không còn bước đơn vị duyệt — nộp (chi bộ nhận xét) là vào danh sách; GĐ4: Hội đồng trường duyệt hồ sơ khoa
     ...(NO_SCHOOL ? [] : [{ key: "unit", label: "Đơn vị duyệt", at: lastAt("APPROVED"), waiting: "Đang chờ Trưởng đơn vị duyệt hồ sơ" }]),
     { key: "meeting", label: "Bình xét tại đơn vị", waiting: "Đang chờ đơn vị họp bình xét và bỏ phiếu" },
-    { key: "dossier", label: NO_SCHOOL ? "Đơn vị duyệt" : "Khoa nộp lên trường", at: journey?.dossierSubmittedAt ?? undefined,
-      waiting: NO_SCHOOL ? "Đang chờ đơn vị tổng hợp, ký và hoàn tất hồ sơ" : "Đang chờ đơn vị tổng hợp, ký và nộp hồ sơ lên trường" },
-    ...(NO_SCHOOL ? [] : [
+    { key: "dossier", label: "Khoa nộp lên Trường", at: journey?.dossierSubmittedAt ?? undefined,
+      waiting: "Đang chờ đơn vị tổng hợp, ký và nộp hồ sơ lên Trường" },
+    ...(NO_SCHOOL ? [{ key: "school", label: "Hội đồng trường duyệt",
+      waiting: journey?.dossierStatus === "RETURNED" ? "Hội đồng trường không thông qua hồ sơ khoa"
+        : "Hết hạn nộp hồ sơ đơn vị thì Hội đồng trường bỏ phiếu duyệt hồ sơ khoa (giai đoạn Công bố)" }] : [
       { key: "council", label: "Trường thẩm định", waiting: "Hội đồng Thi đua – Khen thưởng trường đang thẩm định hồ sơ đơn vị" },
       { key: "decision", label: "Quyết định công nhận", at: journey?.decisionSignDate ?? undefined, waiting: "Đang chờ Hiệu trưởng ký ban hành quyết định" },
     ]),
@@ -42,7 +44,7 @@ export function dossierSteps(status: string | undefined, history: EvaluationActi
     : status === "PARTY_REVIEWED" ? idx(NO_SCHOOL ? "meeting" : "unit")
     : status === "UNIT_APPROVED" ? idx("meeting")
     : status === "UNIT_REVIEWED" ? (
-      NO_SCHOOL ? (journey?.dossierSubmittedAt ? steps.length : idx("dossier"))
+      NO_SCHOOL ? (journey?.dossierSubmittedAt ? idx("school") : idx("dossier"))
       : journey?.decisionNumber ? steps.length
       : ds === "COUNCIL_APPROVED" ? idx("decision")
       : ds === "SUBMITTED" || ds === "PENDING_COUNCIL_EXCEPTION" ? idx("council")
@@ -111,7 +113,7 @@ export function dossierEvents(
     });
   }
   if (journey.dossierSubmittedAt) {
-    events.push({ step: "dossier", label: NO_SCHOOL ? "Đơn vị đã duyệt — hoàn tất hồ sơ thi đua" : "Đơn vị đã nộp hồ sơ thi đua lên trường", at: journey.dossierSubmittedAt, tone: "success" });
+    events.push({ step: "dossier", label: "Đơn vị đã nộp hồ sơ thi đua lên Trường", at: journey.dossierSubmittedAt, tone: "success" });
   }
   if (journey.decisionNumber && journey.decisionSignDate) {
     events.push({
