@@ -15,7 +15,7 @@ export function DynamicTemplateForm({ templateId, versionId, fields, initialValu
   onSubmit?: (values: MarkerFormValues, context: SourceContext) => Promise<void>;
 }) {
   const user = useOptionalAuth()?.user;
-  const global = user?.roles?.some(r => ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "QUAN_TRI_VIEN_QLKH_HTQT"].includes(r.name));
+  const global = user?.roles?.some(r => ["ADMIN", "QUAN_TRI_VIEN_QLKH_HTQT"].includes(r.name));
   const [context, setContext] = useState<SourceContext>({ ...initialContext, roundId: initialContext?.roundId ?? roundId });
   const values = useRef(initialValues);
   const bindings = useRef(initialContext?.rowBindings);

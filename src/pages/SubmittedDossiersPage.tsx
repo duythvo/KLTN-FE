@@ -41,8 +41,8 @@ export default function SubmittedDossiersPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const roles = (user?.roles ?? []).map((r) => r.name);
-  const isSchool = roles.some((r) => ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "ADMIN_TCHC"].includes(r));
-  const canSeeUnits = isSchool || roles.some((r) => r === "TRUONG_KHOA");
+  const isSchool = roles.some((r) => ["ADMIN", "ADMIN_TCHC"].includes(r));
+  const canSeeUnits = isSchool || roles.some((r) => r === "QUAN_TRI_VIEN_KHOA");
 
   const units = useQuery({ queryKey: ["submitted-dossiers", "units"], queryFn: evaluationApi.getSubmittedUnitDossiers, enabled: canSeeUnits });
   const mine = useQuery({ queryKey: ["submitted-dossiers", "mine"], queryFn: evaluationApi.getMySubmittedDossiers });

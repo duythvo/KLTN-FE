@@ -20,7 +20,7 @@ import type { FieldSchema, ResolvedSources, SourceContext } from "@/services/for
 import { MarkerTemplateForm } from "./MarkerTemplateForm";
 
 const DocxViewer = lazy(() => import("@/features/templateEditorV3/DocxViewer"));
-const SCHOOL = ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "ADMIN_TCHC", "TV_HOI_DONG_TRUONG", "CHU_TICH_HD_TRUONG"];
+const SCHOOL = ["ADMIN", "ADMIN_TCHC", "TV_HOI_DONG_TRUONG", "CHU_TICH_HD_TRUONG"];
 const select = "mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm";
 
 const isSignInfo = (f: FieldSchema) => f.source?.kind === "system" && (f.source.key === "signStepName" || f.source.key === "signStepDate");

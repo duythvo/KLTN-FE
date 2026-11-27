@@ -7,6 +7,7 @@ import { Loader2 } from "lucide-react";
 import { Suspense,useEffect,useState } from "react";
 import { PageSkeleton } from "@/components/common/PageSkeleton";
 import { Navigate,Outlet,useLocation } from "react-router-dom";
+import { canAccessPath, isEvaluationPath, isInnovationPath, moduleHome } from "@/lib/routeAccess";
 
 /**
  * DashboardLayout
@@ -15,7 +16,7 @@ import { Navigate,Outlet,useLocation } from "react-router-dom";
  * - Sidebar (white, full-height) + Header (iuh-blue) + Outlet (gray content area)
  */
 export function DashboardLayout() {
-  const { isAuthenticated, isLoadingUser } = useAuth();
+  const { user, isAuthenticated, isLoadingUser } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isDesktopCollapsed, setIsDesktopCollapsed] = useState(false);
   const location = useLocation();
@@ -46,6 +47,13 @@ export function DashboardLayout() {
     if (location.pathname === "/") return <Navigate to="/login" replace />;
     rememberReturnPath(target);
     return <Navigate to={`/login?next=${encodeURIComponent(target)}`} replace />;
+  }
+
+  // trang của phân hệ mà vai trò không vào được (vd QLKH mở /evaluation/...) → về trang chủ phân hệ của mình
+  const home = moduleHome(user);
+  if (location.pathname !== home && !canAccessPath(user, location.pathname)
+      && (isEvaluationPath(location.pathname) || isInnovationPath(location.pathname))) {
+    return <Navigate to={home} replace />;
   }
 
   return (

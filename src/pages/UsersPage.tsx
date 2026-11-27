@@ -58,16 +58,16 @@ import { toast } from "sonner";
 
 const AVAILABLE_ROLES = [
   { value: "GIANG_VIEN", label: "Giảng viên" },
-  { value: "QUAN_TRI_VIEN_KHOA", label: "Quản trị viên Khoa" },
-  { value: "TRUONG_KHOA", label: "Trưởng Khoa" },
+  { value: "CHUYEN_VIEN", label: "Chuyên viên" },
+  { value: "QUAN_TRI_VIEN_KHOA", label: "Quản trị viên Khoa (Trưởng khoa)" },
+  { value: "THU_KY", label: "Thư ký (Sáng kiến)" },
   { value: "TV_HOI_DONG", label: "Thành viên Hội đồng Khoa" },
   { value: "QUAN_TRI_VIEN_QLKH_HTQT", label: "Quản trị viên QLKH & HTQT" },
   { value: "TV_HOI_DONG_TRUONG", label: "TV Hội đồng Trường" },
   { value: "CHU_TICH_HD_TRUONG", label: "Chủ tịch HĐ Trường" },
-  { value: "QUAN_TRI_VIEN_HE_THONG", label: "Quản trị viên Hệ thống" },
   { value: "ADMIN_TCHC", label: "Quản trị viên Phòng TCHC" },
   { value: "BI_THU_CHI_BO", label: "Bí thư Chi bộ" },
-  { value: "USER", label: "Người dùng (USER)" },
+  { value: "ADMIN", label: "Quản trị viên hệ thống (toàn quyền)" },
 ];
 
 // ─── Create User Form ─────────────────────────────────────────────────────────

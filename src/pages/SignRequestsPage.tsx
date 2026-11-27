@@ -14,7 +14,7 @@ import { SIGN_STATUS_LABEL, signFlowApi, type SignRequestView } from "@/features
 import { MarkerTemplateForm } from "@/features/formTemplates/components/MarkerTemplateForm";
 
 const DocxViewer = lazy(() => import("@/features/templateEditorV3/DocxViewer"));
-const SCHOOL = ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "ADMIN_TCHC"];
+const SCHOOL = ["ADMIN", "ADMIN_TCHC"];
 const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleString("vi-VN") : "");
 
 /** Văn bản điền từ biểu mẫu đi qua luồng ký: danh sách (chờ tôi ký / tôi gửi / tất cả) và chi tiết một văn bản. */

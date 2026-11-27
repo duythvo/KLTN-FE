@@ -75,8 +75,7 @@ export default function AdvancedAwardsPage() {
       (r) =>
         r.name === "ADMIN" ||
         r.name === "ADMIN_TCHC" ||
-        r.name === "CHU_TICH_HD_TRUONG" ||
-        r.name === "QUAN_TRI_VIEN_HE_THONG"
+        r.name === "CHU_TICH_HD_TRUONG"
     );
 
   // Load user data

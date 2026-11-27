@@ -15,7 +15,7 @@ import { toast } from "sonner";
  */
 function useRoundJump(roundId?: string) {
   const { user } = useAuth();
-  const admin = user?.roles?.some((r) => r.name === "ADMIN" || r.name === "QUAN_TRI_VIEN_HE_THONG") ?? false;
+  const admin = user?.roles?.some((r) => r.name === "ADMIN") ?? false;
   const cache = useQueryClient();
   const enabled = useQuery({
     queryKey: ["test-tools-status"],

@@ -1,4 +1,4 @@
-import { canAccessPath } from "@/lib/routeAccess";
+import { canAccessPath, isEvaluationPath } from "@/lib/routeAccess";
 import { NO_SCHOOL, SIMPLE_SCHOOL } from "@/features/evaluation/schoolMode";
 import { useMyCouncils } from "@/features/councils/hooks/useCouncils";
 import { signFlowApi } from "@/features/evaluation/signFlowApi";
@@ -14,7 +14,8 @@ canCreateInnovation,
 getPrimaryRoleLabel,
 isAdmin,
 isDeptAdmin,
-isDeptHead,
+canUseEvaluation,
+canUseInnovation,
 isEmulationCouncilMember,
 isPartyCellMember,
 isStaff,
@@ -397,8 +398,8 @@ export function Sidebar({
   const { user } = useAuth();
   const location = useLocation();
   // số đếm trên menu: cùng khoá cache với trang Văn bản ký / Bỏ phiếu nên tự cập nhật khi ký / bỏ phiếu; lỗi thì không hiện số
-  const signBox = useQuery({ queryKey: ["sign-requests", "waiting"], queryFn: () => signFlowApi.list("waiting"), enabled: !!user, staleTime: 60_000 });
-  const votes = useQuery({ queryKey: ["open-votes"], queryFn: meetingApi.openForMe, enabled: !!user, staleTime: 60_000 });
+  const signBox = useQuery({ queryKey: ["sign-requests", "waiting"], queryFn: () => signFlowApi.list("waiting"), enabled: canUseEvaluation(user), staleTime: 60_000 });
+  const votes = useQuery({ queryKey: ["open-votes"], queryFn: meetingApi.openForMe, enabled: canUseEvaluation(user), staleTime: 60_000 });
   const waitingToSign = (signBox.data ?? []).filter((r) => r.myPendingStepId).length;
   const openVotes = votes.data?.length ?? 0;
 
@@ -406,8 +407,8 @@ export function Sidebar({
   const roleNames = getPrimaryRoleLabel(user);
 
   // Check if current user is Super Admin / Full Role / System Admin
-  const isSuperUser = isAdmin(user) || user?.roles?.some(r => r.name === "ADMIN" || r.name === "QUAN_TRI_VIEN_HE_THONG");
-  const isFacultyAdminUser = isDeptAdmin(user) || isDeptHead(user) || isSuperUser;
+  const isSuperUser = isAdmin(user) || user?.roles?.some(r => r.name === "ADMIN");
+  const isFacultyAdminUser = isDeptAdmin(user) || isSuperUser;
   const isUniversityAdminUser = isUniversityAdmin(user) || isSuperUser;
   const isSchoolCouncilChair = user?.roles?.some(r => r.name === "CHU_TICH_HD_TRUONG") ?? false;
   const canCreateFacultyCouncil = canCreateCouncil(user, "KHOA");
@@ -431,22 +432,7 @@ export function Sidebar({
   };
 
   // Helper to determine evaluation domain
-  const isEvaluationPath = (pathname: string): boolean => {
-    return (
-      pathname.startsWith("/evaluation") ||
-      pathname.startsWith("/unit") ||
-      pathname.startsWith("/party") ||
-      pathname === "/admin/evaluation-periods" ||
-      pathname === "/admin/monthly-ratings" ||
-      pathname.startsWith("/admin/evaluation-templates") ||
-      pathname.startsWith("/council/appraisal-dashboard") ||
-      pathname.startsWith("/council/decision-issuance") ||
-      pathname.startsWith("/council/voting-room") ||
-      pathname.startsWith("/council/advanced-awards")
-    );
-  };
-
-  const [activeModule, setActiveModule] = useState<NavModule>(() => {
+  const [chosenModule, setActiveModule] = useState<NavModule>(() => {
     if (isEvaluationPath(location.pathname)) return "EVALUATION";
     const saved = localStorage.getItem("sidebar_active_module") as NavModule | null;
     return saved === "EVALUATION" ? "EVALUATION" : "INNOVATION";
@@ -469,6 +455,11 @@ export function Sidebar({
       setActiveModule("INNOVATION");
     }
   }, [location.pathname]);
+
+  // Phân hệ theo vai trò: chỉ vào được một bên thì luôn ở bên đó và ẩn nút chuyển; nhiều vai trò thì vào hợp các phân hệ
+  const hasInnovation = canUseInnovation(user), hasEvaluation = canUseEvaluation(user);
+  const bothModules = hasInnovation && hasEvaluation;
+  const activeModule: NavModule = !hasEvaluation ? "INNOVATION" : !hasInnovation ? "EVALUATION" : chosenModule;
 
   const handleSwitchModule = (mod: NavModule) => {
     setActiveModule(mod);
@@ -985,7 +976,7 @@ export function Sidebar({
           )}
 
           {/* Module Switcher: Toggle between Sáng kiến (INNOVATION) and Đánh giá & TĐKT (EVALUATION) */}
-          {!isDesktopCollapsed ? (
+          {!bothModules ? null : !isDesktopCollapsed ? (
             <div className="px-3 pt-2.5 pb-2 shrink-0 border-b border-slate-100 bg-slate-50/50">
               <div className="grid grid-cols-2 p-1 bg-slate-200/70 rounded-xl border border-slate-200/80 text-xs font-medium text-slate-600 shadow-inner">
                 <button

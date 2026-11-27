@@ -319,7 +319,6 @@ export default function DepartmentManagementPage() {
         department={viewingUsersDept}
         isOpen={!!viewingUsersDept}
         onClose={() => setViewingUsersDept(null)}
-        onHeadChanged={() => void refetch()}
       />
 
       {/* ── Dialog Thêm / Sửa Đơn vị ── */}

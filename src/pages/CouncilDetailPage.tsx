@@ -163,7 +163,7 @@ export default function CouncilDetailPage() {
       .filter(
         (u) =>
           !u.roles?.some(
-            (r) => r.name === "ADMIN" || r.name === "QUAN_TRI_VIEN_HE_THONG"
+            (r) => r.name === "ADMIN"
           )
       )
       .filter((u) => !members.some((m) => m.userId === u.id))

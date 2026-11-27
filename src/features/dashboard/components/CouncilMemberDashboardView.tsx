@@ -54,7 +54,7 @@ export function CouncilMemberDashboardView() {
     onError: error => toast.error(getErrorMessage(error, COMMON_UI_MESSAGES.councilCloseFailed)),
   });
   return <div className="space-y-5">
-    {import.meta.env.VITE_DEMO_MODE === "true" && hasRole(user, ROLES.QUAN_TRI_VIEN_HE_THONG) && <DemoWorkflowTools onReady={id => { setRoundId("");setLevel("");setCouncilPage(0);setCouncilId(id); setPage(0); setSelected(null); }} />}
+    {import.meta.env.VITE_DEMO_MODE === "true" && hasRole(user, "ADMIN") && <DemoWorkflowTools onReady={id => { setRoundId("");setLevel("");setCouncilPage(0);setCouncilId(id); setPage(0); setSelected(null); }} />}
     <div className="flex flex-wrap items-center gap-3">
       <Select value={roundId || "all"} onValueChange={v => {setRoundId(v === "all" ? "":v);setCouncilId("");setCouncilPage(0);setPage(0);}}><SelectTrigger className="w-full bg-white sm:w-72" aria-label="Lọc đợt sáng kiến"><SelectValue placeholder="Tất cả đợt" /></SelectTrigger><SelectContent><SelectItem value="all">Tất cả đợt</SelectItem>{rounds.map(r => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent></Select>
       <Select value={level || "all"} onValueChange={v => {setLevel(v === "all" ? "":v);setCouncilId("");setCouncilPage(0);setPage(0);}}><SelectTrigger className="w-full bg-white sm:w-44" aria-label="Lọc cấp hội đồng"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tất cả cấp</SelectItem><SelectItem value="KHOA">Cấp Khoa</SelectItem><SelectItem value="TRUONG">Cấp Trường</SelectItem></SelectContent></Select>
@@ -65,7 +65,7 @@ export function CouncilMemberDashboardView() {
       {councilPages > 1 && <div className="flex items-center gap-2"><Button variant="outline" disabled={councilPage===0} onClick={() => {setCouncilPage(p=>p-1);setCouncilId("");}}>Trước</Button><span>{councilPage+1}/{councilPages}</span><Button variant="outline" disabled={councilPage+1>=councilPages} onClick={() => {setCouncilPage(p=>p+1);setCouncilId("");}}>Sau</Button></div>}
       <Button variant="outline" onClick={() => { refreshCouncils(); query.refetch(); }}>Làm mới</Button>
       {council && <Button variant="outline" onClick={() => navigate(`/councils/${council.id}`)}>Chi tiết hội đồng</Button>}
-      {council && !school && !["COMPLETED", "CANCELLED"].includes(council.status ?? "") && hasRole(user, ROLES.QUAN_TRI_VIEN_HE_THONG, ROLES.QUAN_TRI_VIEN_QLKH_HTQT, ROLES.QUAN_TRI_VIEN_KHOA, ROLES.TRUONG_KHOA)
+      {council && !school && !["COMPLETED", "CANCELLED"].includes(council.status ?? "") && hasRole(user, ROLES.QUAN_TRI_VIEN_QLKH_HTQT, ROLES.QUAN_TRI_VIEN_KHOA)
         && <Button disabled={complete.isPending || !council.assignedInnovationsCount || !council.progress || council.progress.pending > 0} onClick={() => complete.mutate()}>Đóng hội đồng Khoa</Button>}
     </div>
     {council?.progress && <p className="text-sm text-slate-700">

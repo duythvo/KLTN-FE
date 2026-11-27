@@ -81,8 +81,8 @@ function DashboardSkeleton() {
 
 export default function DashboardStatisticsPage() {
   const { user } = useAuth();
-  const global = hasRole(user, ROLES.QUAN_TRI_VIEN_HE_THONG, ROLES.QUAN_TRI_VIEN_QLKH_HTQT);
-  const faculty = hasRole(user, ROLES.TRUONG_KHOA, ROLES.QUAN_TRI_VIEN_KHOA);
+  const global = hasRole(user, ROLES.QUAN_TRI_VIEN_QLKH_HTQT);
+  const faculty = hasRole(user, ROLES.QUAN_TRI_VIEN_KHOA);
   const membership = useMyCouncils({size:1});
   const council = membership.totalElements > 0;
   const [selectedTab, setTab] = useState<string>();

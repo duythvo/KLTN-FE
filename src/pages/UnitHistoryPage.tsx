@@ -24,8 +24,8 @@ import { getErrorMessage } from "@/lib/utils";
 
 const KIND_LABEL: Record<HistoryKind, string> = { RATING: "Xếp loại", TITLE: "Danh hiệu", AWARD: "Khen thưởng" };
 const ICONS: Record<HistoryKind, typeof Award> = { RATING: TrendingUp, TITLE: Medal, AWARD: Award };
-const ADMIN_ROLES = ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "ADMIN_TCHC"];
-const LEADER_ROLES = ["TRUONG_KHOA"];
+const ADMIN_ROLES = ["ADMIN", "ADMIN_TCHC"];
+const LEADER_ROLES = ["QUAN_TRI_VIEN_KHOA"];
 const EMPTY = { academicYear: "", content: "", decisionNumber: "", decisionDate: "", issuingAuthority: "" };
 function StatusBadge({ item }: { item: HistoryItem }) {
   const s = item.status ?? "PENDING";

@@ -221,7 +221,7 @@ export default function CreateCouncilPage() {
       .filter(
         (u) =>
           !u.roles?.some(
-            (r) => r.name === "ADMIN" || r.name === "QUAN_TRI_VIEN_HE_THONG"
+            (r) => r.name === "ADMIN"
           )
       )
       .map((u) => {

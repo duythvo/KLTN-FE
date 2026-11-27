@@ -1,39 +1,50 @@
 import type { UserResponse } from "@/services/user.types";
 
 // ─── Role name constants ───────────────────────────────────────────────────────
-// These match the exact role name strings returned by the backend API
+// Khớp tên vai trò backend trả về (thống nhất 2026-11-27: mô hình 11 vai trò, xem docs/NGHIEP-VU.md)
 
 export const ROLES = {
-  /** Giảng viên — standard staff, can create/submit innovations */
+  /** Giảng viên — nộp sáng kiến, kê khai đánh giá (Mẫu 01) */
   GIANG_VIEN: "GIANG_VIEN",
-  /** Quản trị viên Khoa — dept admin */
+  /** Chuyên viên — viên chức không phải giảng viên, kê khai Mẫu 02; chỉ phân hệ Đánh giá */
+  CHUYEN_VIEN: "CHUYEN_VIEN",
+  /** Quản trị viên Khoa (đã gộp Trưởng khoa) — mỗi khoa 1 người, là trưởng đơn vị */
   QUAN_TRI_VIEN_KHOA: "QUAN_TRI_VIEN_KHOA",
-  /** Trưởng Khoa — dept head */
-  TRUONG_KHOA: "TRUONG_KHOA",
-  /** Thành viên Hội đồng (khoa level) */
+  /** Thành viên Hội đồng sáng kiến cấp Khoa */
   TV_HOI_DONG: "TV_HOI_DONG",
-  /** Quản trị viên QLKH & HTQT — manages university-level rounds/councils */
+  /** Thư ký — phân hệ Sáng kiến */
+  THU_KY: "THU_KY",
+  /** Quản trị viên QLKH & HTQT — quản lý đợt / hội đồng sáng kiến cấp trường */
   QUAN_TRI_VIEN_QLKH_HTQT: "QUAN_TRI_VIEN_QLKH_HTQT",
+  /** Phòng TC-HC — thường trực Thi đua - Khen thưởng */
+  ADMIN_TCHC: "ADMIN_TCHC",
+  /** Bí thư Chi bộ — nhận xét Đảng viên */
+  BI_THU_CHI_BO: "BI_THU_CHI_BO",
   /** Thành viên Hội đồng Trường */
   TV_HOI_DONG_TRUONG: "TV_HOI_DONG_TRUONG",
   /** Chủ tịch Hội đồng Trường */
   CHU_TICH_HD_TRUONG: "CHU_TICH_HD_TRUONG",
-  /** Quản trị viên hệ thống — super admin */
-  QUAN_TRI_VIEN_HE_THONG: "QUAN_TRI_VIEN_HE_THONG",
+  /** Quản trị viên hệ thống — toàn quyền hai phân hệ */
+  ADMIN: "ADMIN",
 } as const;
 
 export type RoleName = (typeof ROLES)[keyof typeof ROLES];
 
+/** Vai trò vào được từng phân hệ (khớp PredefinedRole.INNOVATION_ROLES / EVALUATION_ROLES ở BE). */
+const INNOVATION_ROLES: string[] = [ROLES.GIANG_VIEN, ROLES.QUAN_TRI_VIEN_KHOA, ROLES.QUAN_TRI_VIEN_QLKH_HTQT, ROLES.TV_HOI_DONG,
+  ROLES.THU_KY, ROLES.TV_HOI_DONG_TRUONG, ROLES.CHU_TICH_HD_TRUONG];
+const EVALUATION_ROLES: string[] = [ROLES.GIANG_VIEN, ROLES.CHUYEN_VIEN, ROLES.QUAN_TRI_VIEN_KHOA, ROLES.ADMIN_TCHC,
+  ROLES.BI_THU_CHI_BO, ROLES.TV_HOI_DONG_TRUONG, ROLES.CHU_TICH_HD_TRUONG];
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-/** Mọi vai trò quản lý: ADMIN bao gồm tất cả (giống phân cấp vai trò ở BE). */
-const ALL_ROLES = ["ADMIN", ROLES.QUAN_TRI_VIEN_HE_THONG, "ADMIN_TCHC", ROLES.QUAN_TRI_VIEN_QLKH_HTQT, ROLES.QUAN_TRI_VIEN_KHOA,
-  ROLES.TRUONG_KHOA, "BI_THU_CHI_BO", ROLES.TV_HOI_DONG, ROLES.TV_HOI_DONG_TRUONG, ROLES.CHU_TICH_HD_TRUONG, ROLES.GIANG_VIEN, "USER"];
+/** Mọi vai trò: ADMIN bao gồm tất cả (giống phân cấp vai trò ở BE). */
+const ALL_ROLES: string[] = Object.values(ROLES);
 
 /** Người đăng nhập là ADMIN: bổ sung mọi vai trò vào user (một chỗ, mọi kiểm tra quyền đều thấy). */
 export function withImpliedRoles(user: UserResponse): UserResponse {
   const names = (user.roles ?? []).map((r) => r.name);
-  if (!names.includes("ADMIN")) return user;
+  if (!names.includes(ROLES.ADMIN)) return user;
   return { ...user, roles: [...(user.roles ?? []), ...ALL_ROLES.filter((n) => !names.includes(n)).map((name) => ({ name, description: "", permissions: [] }))] };
 }
 
@@ -61,19 +72,23 @@ export function hasAllRoles(
   return roles.every((r) => userRoles.includes(r));
 }
 
+// ─── Phân hệ ───────────────────────────────────────────────────────────────────
+
+/** Vào được phân hệ Sáng kiến (một người nhiều vai trò thì vào được hợp các phân hệ). */
+export const canUseInnovation = (user: UserResponse | null | undefined) => hasRole(user, ROLES.ADMIN, ...INNOVATION_ROLES);
+
+/** Vào được phân hệ Đánh giá & Thi đua. */
+export const canUseEvaluation = (user: UserResponse | null | undefined) => hasRole(user, ROLES.ADMIN, ...EVALUATION_ROLES);
+
 // ─── Convenience predicates ────────────────────────────────────────────────────
 
-export const isAdmin = (user: UserResponse | null | undefined) =>
-  hasRole(user, ROLES.QUAN_TRI_VIEN_HE_THONG, "ADMIN");
+export const isAdmin = (user: UserResponse | null | undefined) => hasRole(user, ROLES.ADMIN);
 
 export const isStaff = (user: UserResponse | null | undefined) =>
   hasRole(user, ROLES.GIANG_VIEN) || isAdmin(user);
 
 export const isDeptAdmin = (user: UserResponse | null | undefined) =>
   hasRole(user, ROLES.QUAN_TRI_VIEN_KHOA) || isAdmin(user);
-
-export const isDeptHead = (user: UserResponse | null | undefined) =>
-  hasRole(user, ROLES.TRUONG_KHOA) || isAdmin(user);
 
 export const isCouncilMember = (user: UserResponse | null | undefined) =>
   hasRole(user, ROLES.TV_HOI_DONG, ROLES.TV_HOI_DONG_TRUONG, ROLES.CHU_TICH_HD_TRUONG) || isAdmin(user);
@@ -83,44 +98,28 @@ export const isUniversityAdmin = (user: UserResponse | null | undefined) =>
 
 /** Can manage innovation rounds (create, edit) */
 export const canManageRounds = (user: UserResponse | null | undefined) =>
-  hasRole(
-    user,
-    ROLES.QUAN_TRI_VIEN_QLKH_HTQT,
-    ROLES.QUAN_TRI_VIEN_HE_THONG,
-    "ADMIN"
-  ) || isAdmin(user);
+  hasRole(user, ROLES.QUAN_TRI_VIEN_QLKH_HTQT) || isAdmin(user);
 
 /** Can manage document templates */
 export const canManageTemplates = (user: UserResponse | null | undefined) =>
-  hasRole(
-    user,
-    ROLES.QUAN_TRI_VIEN_QLKH_HTQT,
-    ROLES.QUAN_TRI_VIEN_HE_THONG,
-    "ADMIN"
-  ) || isAdmin(user);
+  hasRole(user, ROLES.QUAN_TRI_VIEN_QLKH_HTQT) || isAdmin(user);
 
 /** Can manage councils */
 export const canManageCouncils = (user: UserResponse | null | undefined) =>
-  hasRole(
-    user,
-    ROLES.QUAN_TRI_VIEN_KHOA,
-    ROLES.QUAN_TRI_VIEN_QLKH_HTQT,
-    ROLES.QUAN_TRI_VIEN_HE_THONG,
-    "ADMIN"
-  ) || isAdmin(user);
+  hasRole(user, ROLES.QUAN_TRI_VIEN_KHOA, ROLES.QUAN_TRI_VIEN_QLKH_HTQT) || isAdmin(user);
 
 /** Global council managers on the backend (manage any council). */
 const isGlobalCouncilManager = (user: UserResponse | null | undefined) =>
-  hasRole(user, ROLES.QUAN_TRI_VIEN_HE_THONG, ROLES.QUAN_TRI_VIEN_QLKH_HTQT, "ADMIN");
+  hasRole(user, ROLES.QUAN_TRI_VIEN_QLKH_HTQT) || isAdmin(user);
 
 /**
  * Who may create a council of the given level (mirrors POST /api/councils/department|university).
- * Khoa: system admin, or faculty head/admin (own department only). Trường: system admin, QLKH, school council chair.
+ * Khoa: admin, or QTV khoa (own department only). Trường: admin, QLKH, school council chair.
  */
 export const canCreateCouncil = (user: UserResponse | null | undefined, level: "KHOA" | "TRUONG") =>
   level === "KHOA"
-    ? hasRole(user, ROLES.QUAN_TRI_VIEN_HE_THONG, "ADMIN", ROLES.TRUONG_KHOA, ROLES.QUAN_TRI_VIEN_KHOA)
-    : hasRole(user, ROLES.QUAN_TRI_VIEN_HE_THONG, "ADMIN", ROLES.QUAN_TRI_VIEN_QLKH_HTQT, ROLES.CHU_TICH_HD_TRUONG);
+    ? hasRole(user, ROLES.ADMIN, ROLES.QUAN_TRI_VIEN_KHOA)
+    : hasRole(user, ROLES.ADMIN, ROLES.QUAN_TRI_VIEN_QLKH_HTQT, ROLES.CHU_TICH_HD_TRUONG);
 
 /** Can create a council of at least one level. */
 export const canCreateAnyCouncil = (user: UserResponse | null | undefined) =>
@@ -128,7 +127,7 @@ export const canCreateAnyCouncil = (user: UserResponse | null | undefined) =>
 
 /**
  * Who may manage (members, assignments, completion) a specific council — mirrors the backend's assertCanManage.
- * Khoa: global managers, or faculty head/admin of the same department. Trường: global managers or the school council chair.
+ * Khoa: global managers, or QTV khoa of the same department. Trường: global managers or the school council chair.
  */
 export const canManageCouncil = (
   user: UserResponse | null | undefined,
@@ -137,82 +136,69 @@ export const canManageCouncil = (
   if (!user || !council) return false;
   if (isGlobalCouncilManager(user)) return true;
   if (council.reviewCouncilLevel === "TRUONG") return hasRole(user, ROLES.CHU_TICH_HD_TRUONG);
-  return hasRole(user, ROLES.TRUONG_KHOA, ROLES.QUAN_TRI_VIEN_KHOA)
+  return hasRole(user, ROLES.QUAN_TRI_VIEN_KHOA)
     && !!user.departmentName && user.departmentName === council.departmentName;
 };
 
 /** Can create/submit innovations */
 export const canCreateInnovation = (user: UserResponse | null | undefined) =>
-  hasRole(
-    user,
-    ROLES.GIANG_VIEN,
-    ROLES.QUAN_TRI_VIEN_KHOA,
-    ROLES.TRUONG_KHOA,
-    ROLES.QUAN_TRI_VIEN_HE_THONG,
-    "ADMIN"
-  ) || isAdmin(user);
+  hasRole(user, ROLES.GIANG_VIEN, ROLES.QUAN_TRI_VIEN_KHOA) || isAdmin(user);
 
 /** Can score innovations in council */
 export const canScore = (user: UserResponse | null | undefined) =>
-  hasRole(
-    user,
-    ROLES.TV_HOI_DONG,
-    ROLES.TV_HOI_DONG_TRUONG,
-    ROLES.CHU_TICH_HD_TRUONG,
-    ROLES.QUAN_TRI_VIEN_HE_THONG,
-    "ADMIN"
-  ) || isAdmin(user);
+  hasRole(user, ROLES.TV_HOI_DONG, ROLES.TV_HOI_DONG_TRUONG, ROLES.CHU_TICH_HD_TRUONG) || isAdmin(user);
 
 // ─── Phân hệ Đánh giá & Thi đua (mirror @PreAuthorize của /api/ees/v1/**) ─────
 
-/** Lãnh đạo đơn vị — duyệt hồ sơ 01/02, ký nộp hồ sơ đơn vị */
+/** Lãnh đạo đơn vị (QTV khoa) — duyệt hồ sơ 01/02, ký nộp hồ sơ đơn vị */
 export const isUnitLeader = (user: UserResponse | null | undefined) =>
-  hasRole(user, ROLES.TRUONG_KHOA) || isAdmin(user);
+  hasRole(user, ROLES.QUAN_TRI_VIEN_KHOA) || isAdmin(user);
 
-/** Nghiệp vụ đơn vị — lãnh đạo + QTV Khoa (nạp điểm tháng, theo dõi) */
-export const isUnitOperator = (user: UserResponse | null | undefined) =>
-  hasRole(user, ROLES.TRUONG_KHOA, ROLES.QUAN_TRI_VIEN_KHOA) || isAdmin(user);
+/** Nghiệp vụ đơn vị (QTV khoa) — nạp điểm tháng, theo dõi */
+export const isUnitOperator = isUnitLeader;
 
 /** Bí thư chi bộ — nhận xét Đảng viên */
 export const isPartyCellMember = (user: UserResponse | null | undefined) =>
-  hasRole(user, "BI_THU_CHI_BO") || isAdmin(user);
+  hasRole(user, ROLES.BI_THU_CHI_BO) || isAdmin(user);
 
 /** Hội đồng Thi đua - Khen thưởng cấp Trường (TC-HC là thường trực hội đồng) */
 export const isEmulationCouncilMember = (user: UserResponse | null | undefined) =>
-  hasRole(user, ROLES.CHU_TICH_HD_TRUONG, ROLES.TV_HOI_DONG_TRUONG, "ADMIN_TCHC") || isAdmin(user);
+  hasRole(user, ROLES.CHU_TICH_HD_TRUONG, ROLES.TV_HOI_DONG_TRUONG, ROLES.ADMIN_TCHC) || isAdmin(user);
 
-/** Phòng TC-HC — quản lý đợt, mẫu biểu, ban hành điểm tháng, xác thực lịch sử */
+const STAFF_ROLES: string[] = [ROLES.GIANG_VIEN, ROLES.CHUYEN_VIEN];
+const NON_DECLARING_ROLES: string[] = [ROLES.BI_THU_CHI_BO, ROLES.ADMIN_TCHC, ROLES.TV_HOI_DONG_TRUONG, ROLES.CHU_TICH_HD_TRUONG];
+
 /**
- * Thuộc diện kê khai đánh giá (cùng luật User.isEvaluatedStaff ở BE): mọi viên chức có cờ isEvaluationSubject,
- * kể cả TC-HC, Ban giám hiệu, hội đồng; trừ Bí thư chi bộ (không kê khai — 2026-11-23). Tài khoản hệ thống không kê khai.
+ * Thuộc diện kê khai đánh giá (cùng luật User.isEvaluatedStaff ở BE): có cờ isEvaluationSubject; Bí thư chi bộ và người
+ * giữ vai trò cấp trường không kê khai, trừ khi kiêm Giảng viên / Chuyên viên. Tài khoản hệ thống không kê khai.
  */
 export const declaresEvaluation = (user: UserResponse | null | undefined) => {
   if (!user || user.isEvaluationSubject === false) return false;
-  return !user.roles?.some((r) => r.name === "BI_THU_CHI_BO");
+  if (hasRole(user, ...STAFF_ROLES)) return true;
+  return !hasRole(user, ...NON_DECLARING_ROLES);
 };
 
+/** Phòng TC-HC — quản lý đợt, mẫu biểu, ban hành điểm tháng, xác thực lịch sử */
 export const isTchcAdmin = (user: UserResponse | null | undefined) =>
-  hasRole(user, "ADMIN_TCHC") || isAdmin(user);
+  hasRole(user, ROLES.ADMIN_TCHC) || isAdmin(user);
 
-/** Can manage users */
-export const canManageUsers = (user: UserResponse | null | undefined) =>
-  hasRole(user, ROLES.QUAN_TRI_VIEN_HE_THONG, "ADMIN") || isAdmin(user);
+/** Can manage users / departments — chỉ ADMIN */
+export const canManageUsers = isAdmin;
 
 // ─── Role display names (tiếng Việt) ─────────────────────────────────────────
 
 export const ROLE_LABELS: Record<string, string> = {
   [ROLES.GIANG_VIEN]: "Giảng viên",
+  [ROLES.CHUYEN_VIEN]: "Chuyên viên",
   [ROLES.QUAN_TRI_VIEN_KHOA]: "Quản trị viên Khoa",
-  [ROLES.TRUONG_KHOA]: "Trưởng Khoa",
   [ROLES.TV_HOI_DONG]: "Thành viên Hội đồng",
+  [ROLES.THU_KY]: "Thư ký",
   [ROLES.QUAN_TRI_VIEN_QLKH_HTQT]: "Quản trị viên QLKH",
   [ROLES.TV_HOI_DONG_TRUONG]: "TV Hội đồng Trường",
   [ROLES.CHU_TICH_HD_TRUONG]: "Chủ tịch HĐ Trường",
-  [ROLES.QUAN_TRI_VIEN_HE_THONG]: "Quản trị viên Hệ thống",
-  ADMIN: "Quản trị viên Hệ thống",
-  ADMIN_TCHC: "Quản trị viên Phòng TCHC",
-  BI_THU_CHI_BO: "Bí thư Chi bộ",
-  USER: "Người dùng",
+  [ROLES.ADMIN]: "Quản trị viên Hệ thống",
+  [ROLES.ADMIN_TCHC]: "Quản trị viên Phòng TCHC",
+  [ROLES.BI_THU_CHI_BO]: "Bí thư Chi bộ",
 };
 
 export function getRoleLabel(roleName: string): string {
@@ -220,9 +206,9 @@ export function getRoleLabel(roleName: string): string {
 }
 
 // Highest role first — roles come from a Set on the backend, so their order is random.
-const ROLE_PRIORITY = [
-  "ADMIN", ROLES.QUAN_TRI_VIEN_HE_THONG, "ADMIN_TCHC", ROLES.CHU_TICH_HD_TRUONG, ROLES.TV_HOI_DONG_TRUONG,
-  ROLES.QUAN_TRI_VIEN_QLKH_HTQT, ROLES.TRUONG_KHOA, ROLES.QUAN_TRI_VIEN_KHOA, "BI_THU_CHI_BO", ROLES.TV_HOI_DONG, ROLES.GIANG_VIEN, "USER",
+const ROLE_PRIORITY: string[] = [
+  ROLES.ADMIN, ROLES.ADMIN_TCHC, ROLES.CHU_TICH_HD_TRUONG, ROLES.TV_HOI_DONG_TRUONG, ROLES.QUAN_TRI_VIEN_QLKH_HTQT,
+  ROLES.QUAN_TRI_VIEN_KHOA, ROLES.BI_THU_CHI_BO, ROLES.TV_HOI_DONG, ROLES.THU_KY, ROLES.GIANG_VIEN, ROLES.CHUYEN_VIEN,
 ];
 
 export function getPrimaryRoleLabel(user: UserResponse | null | undefined): string {

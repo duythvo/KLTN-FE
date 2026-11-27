@@ -22,7 +22,7 @@ export default function CouncilDecisionIssuancePage() {
   const { user } = useAuth();
   const isChair = !!user?.roles?.some((r) => r.name === "CHU_TICH_HD_TRUONG");
   // chế độ đơn giản: TC-HC ghi nhận QĐ giấy (không ký trên hệ thống)
-  const canIssue = SIMPLE_SCHOOL ? !!user?.roles?.some((r) => ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "ADMIN_TCHC", "CHU_TICH_HD_TRUONG"].includes(r.name)) : isChair;
+  const canIssue = SIMPLE_SCHOOL ? !!user?.roles?.some((r) => ["ADMIN", "ADMIN_TCHC", "CHU_TICH_HD_TRUONG"].includes(r.name)) : isChair;
   const [signerName, setSignerName] = useState("");
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
   const [periodId, setPeriodId] = useState("");

@@ -31,55 +31,22 @@ Users
 } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { toast } from "sonner";
-import { useAuth } from "@/context/AuthContext";
-import { departmentApi } from "@/features/departments/api";
-import { getErrorMessage } from "@/lib/utils";
 
 interface DepartmentUsersDialogProps {
   department: DepartmentResponse | null;
   isOpen: boolean;
   onClose: () => void;
-  /** Gọi lại sau khi đổi trưởng đơn vị để trang cha tải lại danh sách đơn vị. */
-  onHeadChanged?: () => void;
 }
-
-/** Chỉ quản trị / Phòng TC-HC gán trưởng đơn vị (khớp quyền PUT /api/departments/{id}/head). */
-const HEAD_MANAGERS = ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "ADMIN_TCHC"];
 
 export function DepartmentUsersDialog({
   department,
   isOpen,
   onClose,
-  onHeadChanged,
 }: DepartmentUsersDialogProps) {
   const navigate = useNavigate();
   const [keyword, setKeyword] = useState("");
-  const { user } = useAuth();
-  const canManageHead = !!user?.roles?.some((r) => HEAD_MANAGERS.includes(r.name));
-  const [headUserId, setHeadUserId] = useState<string | null>(department?.headUserId ?? null);
-  const [savingHead, setSavingHead] = useState(false);
-  // Đồng bộ khi mở hộp thoại cho đơn vị khác
-  const [shownDeptId, setShownDeptId] = useState(department?.id);
-  if (department?.id !== shownDeptId) {
-    setShownDeptId(department?.id);
-    setHeadUserId(department?.headUserId ?? null);
-  }
-
-  const changeHead = async (userId: string | null) => {
-    if (!department) return;
-    setSavingHead(true);
-    try {
-      const res = await departmentApi.setHead(department.id, userId);
-      setHeadUserId(res.data.result.headUserId ?? null);
-      toast.success(userId ? "Đã gán trưởng đơn vị" : "Đã bỏ trưởng đơn vị");
-      onHeadChanged?.();
-    } catch (err) {
-      toast.error(getErrorMessage(err, "Không cập nhật được trưởng đơn vị"));
-    } finally {
-      setSavingHead(false);
-    }
-  };
+  // Trưởng đơn vị = người giữ vai trò Quản trị viên khoa (mỗi khoa 1 người, admin gán ở Quản lý người dùng)
+  const headUserId = department?.headUserId ?? null;
 
   const { users = [], totalElements = 0, isLoading } = useUsers({
     departmentId: department?.id,
@@ -208,23 +175,10 @@ export function DepartmentUsersDialog({
                     </TableCell>
                     <TableCell>
                       {u.id === headUserId ? (
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <Badge className="gap-1 bg-[#21409A] text-xs text-white">
-                            <Crown className="h-3 w-3" />
-                            Trưởng đơn vị
-                          </Badge>
-                          {canManageHead && (
-                            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-slate-500" disabled={savingHead}
-                              onClick={() => void changeHead(null)}>
-                              Bỏ
-                            </Button>
-                          )}
-                        </div>
-                      ) : canManageHead && u.isActive ? (
-                        <Button variant="outline" size="sm" className="h-7 text-xs" disabled={savingHead}
-                          onClick={() => void changeHead(u.id)}>
-                          Đặt làm trưởng đơn vị
-                        </Button>
+                        <Badge className="gap-1 bg-[#21409A] text-xs text-white">
+                          <Crown className="h-3 w-3" />
+                          Trưởng đơn vị
+                        </Badge>
                       ) : (
                         <span className="text-xs text-slate-300">—</span>
                       )}

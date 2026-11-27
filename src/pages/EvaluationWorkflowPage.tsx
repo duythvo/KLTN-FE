@@ -200,7 +200,7 @@ export default function EvaluationWorkflowPage() {
   const devTools = useEvaluationDevTools();
   const canManageStages = devTools && (
     isSuper ||
-    user?.roles?.some((r) => r.name === "ADMIN_TCHC" || r.name === "QUAN_TRI_VIEN_HE_THONG"));
+    user?.roles?.some((r) => r.name === "ADMIN_TCHC"));
 
   const [stageControlModalOpen, setStageControlModalOpen] = useState(false);
   const [stageActionLoading, setStageActionLoading] = useState(false);
@@ -585,7 +585,7 @@ export default function EvaluationWorkflowPage() {
             </div>
             <h2 className="text-lg font-semibold text-slate-900">Chưa có đợt đánh giá viên chức</h2>
             <p className="text-sm text-slate-600">Quy trình sẽ hiển thị khi có đợt đánh giá đang mở.</p>
-            {(isSuper || user?.roles?.some((r) => r.name === "ADMIN_TCHC" || r.name === "QUAN_TRI_VIEN_HE_THONG")) && (
+            {(isSuper || user?.roles?.some((r) => r.name === "ADMIN_TCHC")) && (
               <Button className="mt-2 bg-[#21409A] text-white hover:bg-[#1b347d]" onClick={() => navigate("/admin/evaluation-periods")}>
                 Quản lý đợt đánh giá
               </Button>

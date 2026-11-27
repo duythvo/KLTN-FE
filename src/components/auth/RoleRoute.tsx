@@ -36,8 +36,7 @@ export function RoleRoute({
   const userRoles = getUserRoleNames(user);
   const isSuper =
     isAdmin(user) ||
-    userRoles.includes("ADMIN") ||
-    userRoles.includes("QUAN_TRI_VIEN_HE_THONG");
+    userRoles.includes("ADMIN");
 
   let hasPermission = isSuper;
   if (!hasPermission) {

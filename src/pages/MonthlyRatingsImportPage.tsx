@@ -29,7 +29,7 @@ const errorText = (err: unknown) =>
   (err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? "";
 import { EVALUATION_ADMIN_MESSAGES as MSG } from "@/constants/messages-evaluation-admin";
 
-const SCHOOL_ROLES = ["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "ADMIN_TCHC"];
+const SCHOOL_ROLES = ["ADMIN", "ADMIN_TCHC"];
 const BATCH_STATUS: Record<MonthlyRatingBatchStatus, { label: string; variant: "secondary" | "success" | "destructive" | "outline" }> = {
   DRAFT: { label: UNIT_DIRECT_RATINGS ? "Nháp – chưa xác nhận" : "Nháp – chưa gửi", variant: "outline" },
   SUBMITTED: { label: "Chờ TC-HC duyệt", variant: "secondary" },
@@ -163,7 +163,7 @@ export default function MonthlyRatingsImportPage() {
   };
 
   const draftBatch = !isSchool ? batches.find((b) => b.status === "DRAFT") : undefined;
-  const isUnitHead = (user?.roles ?? []).some((r) => r.name === "TRUONG_KHOA");
+  const isUnitHead = (user?.roles ?? []).some((r) => r.name === "QUAN_TRI_VIEN_KHOA");
   /** Lô nháp thuộc người nạp đầu tiên: người khác chỉ xem (Trưởng khoa có thể tiếp quản). */
   const ownsBatch = (b?: MonthlyRatingBatchDto | null) => !!b && b.submittedBy === user?.personalId;
   const draftLocked = !!draftBatch && !ownsBatch(draftBatch);
