@@ -14,7 +14,7 @@ export interface ListStage {
 }
 
 export const FACULTY_STAGES: ListStage[] = [
-  { key: "khoa-pending", label: "Chờ Khoa xét", statuses: ["SUBMITTED", "PENDING_KHOA_REVIEW"] },
+  { key: "khoa-pending", label: "Chờ khoa duyệt", statuses: ["SUBMITTED", "PENDING_KHOA_REVIEW"] },
   { key: "forwarded", label: "Đã chuyển Trường", statuses: ["KHOA_APPROVED", "PENDING_TRUONG_REVIEW", "TRUONG_APPROVED", "TRUONG_REJECTED", "FINAL_APPROVED"] },
   { key: "khoa-rejected", label: "Khoa từ chối", statuses: [] },
   { key: "tracking", label: "Chỉ theo dõi", statuses: [] },
@@ -22,8 +22,8 @@ export const FACULTY_STAGES: ListStage[] = [
 
 export const SCHOOL_STAGES: ListStage[] = [
   { key: "khoa-stage", label: "Đang ở cấp Khoa", statuses: ["SUBMITTED", "PENDING_KHOA_REVIEW"] },
-  { key: "truong-pending", label: "Chờ Trường xét", statuses: ["KHOA_APPROVED", "PENDING_TRUONG_REVIEW"] },
-  { key: "awaiting-publication", label: "Chờ công bố", statuses: [] },
+  { key: "truong-pending", label: "Chờ trường duyệt", statuses: ["KHOA_APPROVED", "PENDING_TRUONG_REVIEW"] },
+  { key: "awaiting-publication", label: "Trường đạt – chờ công bố", statuses: [] },
   { key: "recognized", label: "Đã công nhận", statuses: [] },
   { key: "rejected", label: "Bị từ chối", statuses: ["KHOA_REJECTED", "TRUONG_REJECTED"] },
   { key: "tracking", label: "Chỉ theo dõi", statuses: [] },
@@ -47,6 +47,7 @@ const DASHBOARD_TARGETS: Record<ListScope, Record<string, { stage: string; statu
     faculty: { stage: "khoa-pending" },
     khoa: { stage: "khoa-pending" },
     truong: { stage: "forwarded" },
+    "truong-approved": { stage: "forwarded", status: "TRUONG_APPROVED" },
     recognized: { stage: "forwarded", status: "FINAL_APPROVED" },
     "khoa-rejected": { stage: "khoa-rejected" },
     "truong-rejected": { stage: "forwarded", status: "TRUONG_REJECTED" },
@@ -55,6 +56,7 @@ const DASHBOARD_TARGETS: Record<ListScope, Record<string, { stage: string; statu
     faculty: { stage: "khoa-stage" },
     khoa: { stage: "khoa-stage" },
     truong: { stage: "truong-pending" },
+    "truong-approved": { stage: "awaiting-publication" },
     recognized: { stage: "recognized" },
     "khoa-rejected": { stage: "rejected", status: "KHOA_REJECTED" },
     "truong-rejected": { stage: "rejected", status: "TRUONG_REJECTED" },

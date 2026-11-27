@@ -17,6 +17,11 @@ import { ScoreDialog } from "@/features/councils/components/ScoreDialog";
 import { InnovationIndicators } from "@/features/innovations/components/InnovationIndicators";
 import { InnovationStatusBadge } from "@/features/innovations/components/InnovationStatusBadge";
 import type { CouncilInnovationResponse } from "@/services/council.types";
+import type { InnovationStatus } from "@/services/innovation.types";
+import { INNOVATION_STATUS_CONFIG as S } from "@/features/innovations/status";
+
+const FACULTY_STATUSES: InnovationStatus[] = ["PENDING_KHOA_REVIEW", "KHOA_APPROVED", "KHOA_REJECTED", "PENDING_TRUONG_REVIEW", "TRUONG_APPROVED", "TRUONG_REJECTED", "FINAL_APPROVED"];
+const SCHOOL_STATUSES: InnovationStatus[] = ["PENDING_TRUONG_REVIEW", "TRUONG_APPROVED", "TRUONG_REJECTED", "FINAL_APPROVED"];
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 
 export function CouncilMemberDashboardView() {
@@ -31,19 +36,22 @@ export function CouncilMemberDashboardView() {
   const [councilId, setCouncilId] = useState(params.get("councilId") ?? "");
   const [page, setPage] = useState(Math.max(0,Number(params.get("page")) || 0));
   const [keyword, setKeyword] = useState(params.get("keyword") ?? "");
+  const [status, setStatus] = useState(params.get("status") ?? "");
   useEffect(() => {
     setParams(previous => {const next=new URLSearchParams(previous);
-      for (const [key,value] of Object.entries({roundId,level,councilId,councilPage:councilPage || "",page:page || "",keyword})) {if(value)next.set(key,String(value));else next.delete(key);}
+      for (const [key,value] of Object.entries({roundId,level,councilId,councilPage:councilPage || "",page:page || "",keyword,status})) {if(value)next.set(key,String(value));else next.delete(key);}
       return next;
     },{replace:true});
-  },[roundId,level,councilId,councilPage,page,keyword,setParams]);
+  },[roundId,level,councilId,councilPage,page,keyword,status,setParams]);
   const [selected, setSelected] = useState<CouncilInnovationResponse | null>(null);
   const { councils, totalPages:councilPages, isLoading: loadingCouncils, isError: councilError, refetch: refreshCouncils } = useMyCouncils({ page: councilPage, size: 20, roundId:roundId || undefined,level:level || undefined });
   const council = councils.find(row => row.id === councilId)
     ?? councils.find(row => row.status === "IN_PROGRESS") ?? councils[0];
   const school = council?.reviewCouncilLevel === "TRUONG";
-  const query = useQuery({ queryKey: ["council-member-innovations", council?.id, page, keyword],
-    queryFn: async () => (await councilApi.getInnovations(council!.id, { page, size: 10, keyword: keyword || undefined })).data.result,
+  const statuses = school ? SCHOOL_STATUSES : FACULTY_STATUSES;
+  const statusFilter = statuses.includes(status as InnovationStatus) ? status : "";
+  const query = useQuery({ queryKey: ["council-member-innovations", council?.id, page, keyword, statusFilter],
+    queryFn: async () => (await councilApi.getInnovations(council!.id, { page, size: 10, keyword: keyword || undefined, status: statusFilter || undefined })).data.result,
     enabled: !!council });
   const open = (item: CouncilInnovationResponse) => { if (item.isScore) setSelected(item); };
   const complete = useMutation({ mutationFn: () => councilApi.completeCouncil(council!.id),
@@ -58,7 +66,7 @@ export function CouncilMemberDashboardView() {
     <div className="flex flex-wrap items-center gap-3">
       <Select value={roundId || "all"} onValueChange={v => {setRoundId(v === "all" ? "":v);setCouncilId("");setCouncilPage(0);setPage(0);}}><SelectTrigger className="w-full bg-white sm:w-72" aria-label="Lọc đợt sáng kiến"><SelectValue placeholder="Tất cả đợt" /></SelectTrigger><SelectContent><SelectItem value="all">Tất cả đợt</SelectItem>{rounds.map(r => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent></Select>
       <Select value={level || "all"} onValueChange={v => {setLevel(v === "all" ? "":v);setCouncilId("");setCouncilPage(0);setPage(0);}}><SelectTrigger className="w-full bg-white sm:w-44" aria-label="Lọc cấp hội đồng"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Tất cả cấp</SelectItem><SelectItem value="KHOA">Cấp Khoa</SelectItem><SelectItem value="TRUONG">Cấp Trường</SelectItem></SelectContent></Select>
-      <Select value={council?.id ?? ""} onValueChange={value => { setCouncilId(value); setPage(0); setSelected(null); }}>
+      <Select value={council?.id ?? ""} onValueChange={value => { setCouncilId(value); setStatus(""); setPage(0); setSelected(null); }}>
         <SelectTrigger className="w-full bg-white sm:max-w-xl" aria-label="Hội đồng được phân công"><SelectValue placeholder="Chọn hội đồng" /></SelectTrigger>
         <SelectContent>{councils.map(row => <SelectItem key={row.id} value={row.id}>{row.name}</SelectItem>)}</SelectContent>
       </Select>
@@ -69,11 +77,18 @@ export function CouncilMemberDashboardView() {
         && <Button disabled={complete.isPending || !council.assignedInnovationsCount || !council.progress || council.progress.pending > 0} onClick={() => complete.mutate()}>Đóng hội đồng Khoa</Button>}
     </div>
     {council?.progress && <p className="text-sm text-slate-700">
-      {school ? "Đã công nhận" : "Đạt"}: {council.progress.passed} · Từ chối: {council.progress.rejected} · Chờ xử lý: {council.progress.pending}
+      {school
+        ? <>{S.PENDING_TRUONG_REVIEW.label}: {council.progress.pending} · {S.TRUONG_APPROVED.label} / {S.FINAL_APPROVED.label}: {council.progress.passed} · {S.TRUONG_REJECTED.label}: {council.progress.rejected}</>
+        : <>{S.PENDING_KHOA_REVIEW.label}: {council.progress.pending} · {S.KHOA_APPROVED.label}: {council.progress.passed} · {S.KHOA_REJECTED.label}{council.status === "COMPLETED" ? "" : " (tạm tính)"}: {council.progress.rejected}</>}
       {council.progress.trackingOnly > 0 ? ` · Chỉ theo dõi: ${council.progress.trackingOnly}` : ""}
     </p>}
     <DataTableCard title={school ? "Hồ sơ biểu quyết cấp Trường" : "Hồ sơ được phân công"}>
-      <DataTableToolbar searchValue={keyword} onSearchChange={value => { setKeyword(value); setPage(0); }} searchPlaceholder="Tìm sáng kiến…" />
+      <DataTableToolbar searchValue={keyword} onSearchChange={value => { setKeyword(value); setPage(0); }} searchPlaceholder="Tìm sáng kiến…">
+        <Select value={statusFilter || "all"} onValueChange={v => { setStatus(v === "all" ? "" : v); setPage(0); }}>
+          <SelectTrigger className="w-full bg-white sm:w-60" aria-label="Lọc trạng thái sáng kiến"><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="all">Tất cả trạng thái</SelectItem>{statuses.map(value => <SelectItem key={value} value={value}>{S[value].label}</SelectItem>)}</SelectContent>
+        </Select>
+      </DataTableToolbar>
       <DataTable mobileCards data={query.data?.content ?? []} isLoading={loadingCouncils || query.isLoading} isError={query.isError || councilError}
         emptyMessage="Chưa có hồ sơ được phân công" onRowClick={item => navigate(`/innovations/${item.innovationId || item.id}`)}
         pagination={{ page, pageSize: 10, totalElements: query.data?.totalElements ?? 0, totalPages: query.data?.totalPages ?? 0, onPageChange: setPage }}

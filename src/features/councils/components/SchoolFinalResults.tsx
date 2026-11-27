@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { Award, CheckCircle2, Clock, Eye, Search, XCircle } from "lucide-react";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { Award, BadgeCheck, CheckCircle2, Eye, Search, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,13 +10,17 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Pagination } from "@/components/common/Pagination";
 import { councilApi } from "../api";
 import type { CouncilInnovationResponse } from "@/services/council.types";
+import type { InnovationStatus } from "@/services/innovation.types";
+import { INNOVATION_STATUS_CONFIG } from "@/features/innovations/status";
+import { InnovationStatusBadge } from "@/features/innovations/components/InnovationStatusBadge";
 
-
-const RESULT: Record<string, { label: string; variant: "success" | "default" | "destructive" | "secondary" }> = {
-  FINAL_APPROVED: { label: "Đã công nhận", variant: "success" },
-  TRUONG_APPROVED: { label: "Đạt — chờ công bố", variant: "default" },
-  TRUONG_REJECTED: { label: "Không đạt", variant: "destructive" },
-};
+/** Hội đồng Trường đã đóng chỉ còn 3 kết quả này (hồ sơ treo được chốt khi đóng) — ô thống kê, bộ lọc và cột Kết quả dùng chung nhãn. */
+const RESULTS = [
+  { status: "FINAL_APPROVED", icon: BadgeCheck, className: "text-emerald-800 bg-emerald-50 border-emerald-200" },
+  { status: "TRUONG_APPROVED", icon: CheckCircle2, className: "text-teal-800 bg-teal-50 border-teal-200" },
+  { status: "TRUONG_REJECTED", icon: XCircle, className: "text-rose-700 bg-rose-50 border-rose-200" },
+] as const satisfies readonly { status: InnovationStatus; icon: unknown; className: string }[];
+const ALL = "ALL";
 
 /**
  * Kết quả thẩm định chung cuộc: từng sáng kiến của hội đồng Trường đã đóng (một đợt một hội đồng Trường),
@@ -27,6 +31,7 @@ export function SchoolFinalResults() {
   const [councilId, setCouncilId] = useState<string>("");
   const [keyword, setKeyword] = useState("");
   const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<string>(ALL);
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
 
@@ -37,10 +42,21 @@ export function SchoolFinalResults() {
   const selected = councils.data?.find((c) => c.id === councilId) ?? councils.data?.[0];
 
   const innovations = useQuery({
-    queryKey: ["school-final-innovations", selected?.id, page, pageSize, search],
-    queryFn: async () => (await councilApi.getInnovations(selected!.id, { page, size: pageSize, keyword: search || undefined })).data.result,
+    queryKey: ["school-final-innovations", selected?.id, page, pageSize, search, status],
+    queryFn: async () => (await councilApi.getInnovations(selected!.id, {
+      page, size: pageSize, keyword: search || undefined, status: status === ALL ? undefined : status,
+    })).data.result,
     enabled: !!selected,
   });
+  // số hồ sơ theo từng kết quả (đếm từ server, không phụ thuộc trang/tìm kiếm đang xem)
+  const counts = useQueries({
+    queries: RESULTS.map((r) => ({
+      queryKey: ["school-final-count", selected?.id, r.status],
+      queryFn: async () => (await councilApi.getInnovations(selected!.id, { page: 0, size: 1, status: r.status })).data.result.totalElements,
+      enabled: !!selected,
+    })),
+  });
+  const filterBy = (value: string) => { setStatus(value); setPage(0); };
 
   if (councils.isPending) return <p role="status" className="rounded-xl border bg-white p-6 text-sm text-slate-500">Đang tải kết quả…</p>;
   if (councils.isError) return <div role="alert" className="rounded-xl border bg-white p-6 text-sm text-red-700">Không tải được kết quả. <Button variant="outline" size="sm" onClick={() => councils.refetch()}>Thử lại</Button></div>;
@@ -52,13 +68,7 @@ export function SchoolFinalResults() {
     </div>
   );
 
-  const progress = selected.progress;
   const rows = innovations.data?.content ?? [];
-  const stats = [
-    { label: "Đạt", value: progress?.passed ?? 0, icon: CheckCircle2, className: "text-emerald-700 bg-emerald-50 border-emerald-200" },
-    { label: "Không đạt", value: progress?.rejected ?? 0, icon: XCircle, className: "text-rose-700 bg-rose-50 border-rose-200" },
-    { label: "Chưa chốt", value: progress?.pending ?? 0, icon: Clock, className: "text-amber-800 bg-amber-50 border-amber-200" },
-  ];
 
   return (
     <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
@@ -67,7 +77,7 @@ export function SchoolFinalResults() {
           <h2 className="flex items-center gap-2 text-base font-semibold text-[#21409A]"><Award className="h-4 w-4" />Kết quả thẩm định chung cuộc</h2>
           <p className="mt-0.5 text-sm text-slate-500">Kết quả biểu quyết của hội đồng Trường cho từng sáng kiến (đạt khi ≥ 50% thành viên đồng ý).</p>
         </div>
-        <Select value={selected.id} onValueChange={(v) => { setCouncilId(v); setPage(0); }}>
+        <Select value={selected.id} onValueChange={(v) => { setCouncilId(v); setStatus(ALL); setPage(0); }}>
           <SelectTrigger className="w-full sm:w-80" aria-label="Chọn đợt sáng kiến"><SelectValue /></SelectTrigger>
           <SelectContent>
             {councils.data!.map((c) => <SelectItem key={c.id} value={c.id}>{c.roundName ? `${c.roundName} — ` : ""}{c.name}</SelectItem>)}
@@ -76,19 +86,30 @@ export function SchoolFinalResults() {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
-        {stats.map((s) => (
-          <div key={s.label} className={`flex items-center gap-3 rounded-lg border p-3 ${s.className}`}>
-            <s.icon className="h-5 w-5 shrink-0" aria-hidden />
-            <div><p className="text-xs font-medium">{s.label}</p><p className="text-xl font-bold">{s.value}</p></div>
-          </div>
-        ))}
+        {RESULTS.map((r, i) => {
+          const active = status === r.status;
+          return (
+            <button key={r.status} type="button" aria-pressed={active} onClick={() => filterBy(active ? ALL : r.status)}
+              className={`flex items-center gap-3 rounded-lg border p-3 text-left transition hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#21409A] ${r.className} ${active ? "ring-2 ring-current" : ""}`}>
+              <r.icon className="h-5 w-5 shrink-0" aria-hidden />
+              <div><p className="text-xs font-medium">{INNOVATION_STATUS_CONFIG[r.status].label}</p><p className="text-xl font-bold">{counts[i].data ?? "—"}</p></div>
+            </button>
+          );
+        })}
       </div>
 
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); setSearch(keyword.trim()); setPage(0); }}>
-        <div className="relative flex-1">
+      <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); setSearch(keyword.trim()); setPage(0); }}>
+        <div className="relative min-w-[200px] flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
           <Input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="Tìm sáng kiến, tác giả…" className="pl-9" aria-label="Tìm sáng kiến" />
         </div>
+        <Select value={status} onValueChange={filterBy}>
+          <SelectTrigger className="w-full sm:w-60" aria-label="Lọc theo kết quả"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>Tất cả kết quả</SelectItem>
+            {RESULTS.map((r) => <SelectItem key={r.status} value={r.status}>{INNOVATION_STATUS_CONFIG[r.status].label}</SelectItem>)}
+          </SelectContent>
+        </Select>
         <Button type="submit" variant="outline"><Search className="h-4 w-4" />Tìm</Button>
       </form>
 
@@ -110,7 +131,6 @@ export function SchoolFinalResults() {
           {innovations.data && rows.length === 0 && <TableRow><TableCell colSpan={7} className="py-8 text-center text-slate-500">Không có sáng kiến phù hợp.</TableCell></TableRow>}
           {rows.map((item: CouncilInnovationResponse, index) => {
             const id = item.innovationId ?? item.id;
-            const result = RESULT[item.status] ?? { label: item.isScore === false ? "Chỉ theo dõi" : "Chưa chốt", variant: "secondary" as const };
             const vote = item.schoolVote;
             return (
               <TableRow key={item.id}>
@@ -119,7 +139,7 @@ export function SchoolFinalResults() {
                 <TableCell className="whitespace-nowrap">{item.authorName ?? "—"}</TableCell>
                 <TableCell className="whitespace-nowrap text-slate-600">{item.departmentName ?? "—"}</TableCell>
                 <TableCell className="whitespace-nowrap text-center">{vote ? `${vote.yes} / ${vote.no} (của ${vote.eligibleCount})` : "—"}</TableCell>
-                <TableCell><Badge variant={result.variant}>{result.label}</Badge></TableCell>
+                <TableCell>{item.isScore === false ? <Badge variant="secondary">Chỉ theo dõi</Badge> : <InnovationStatusBadge status={item.status} />}</TableCell>
                 <TableCell className="text-right">
                   <Button variant="ghost" size="icon" aria-label={`Xem sáng kiến ${item.innovationName}`} onClick={() => navigate(`/innovations/${id}`)}><Eye className="h-4 w-4 text-[#21409A]" /></Button>
                 </TableCell>

@@ -12,6 +12,7 @@ import { hasRole, ROLES } from "@/lib/roleUtils";
 import { useDashboardStatisticsData } from "@/features/dashboard/hooks/useDashboardStatisticsData";
 import { useInnovationRounds } from "@/features/innovationRounds/hooks/useInnovationRounds";
 import { useAllDepartments } from "@/features/departments/hooks/useDepartments";
+import { INNOVATION_STATUS_CONFIG as STATUS } from "@/features/innovations/status";
 import { InnovationDashboardCharts } from "@/features/dashboard/components/InnovationDashboardCharts";
 import { LecturerDashboardView } from "@/features/dashboard/components/LecturerDashboardView";
 import { CouncilMemberDashboardView } from "@/features/dashboard/components/CouncilMemberDashboardView";
@@ -35,13 +36,13 @@ function Statistics({ global }: { global: boolean }) {
     navigate(`${global ? "/admin/innovations" : "/faculty/innovations"}?${params}`);
   };
   const submitted = statistics?.submitted ?? 0;
-  const scoredTotal = (statistics?.waitingKhoa ?? 0) + (statistics?.waitingTruong ?? 0) + (statistics?.approved ?? 0) + (statistics?.rejected ?? 0);
+  const scoredTotal = (statistics?.stages ?? []).reduce((sum, stage) => sum + stage.count, 0);
   const share = (value?: number) => (scoredTotal > 0 ? (value ?? 0) / scoredTotal : 0);
   const cards = [
     { label: "Hồ sơ đã nộp", value: submitted, icon: FileText, color: "blue" },
-    { label: "Chờ xử lý tại Khoa", value: statistics?.waitingKhoa ?? 0, icon: ClipboardCheck, color: "amber", share: share(statistics?.waitingKhoa) },
-    { label: "Chờ phiếu Trường", value: statistics?.waitingTruong ?? 0, icon: Vote, color: "cyan", share: share(statistics?.waitingTruong) },
-    { label: "Đã công nhận", value: statistics?.approved ?? 0, icon: BadgeCheck, color: "emerald", share: share(statistics?.approved) },
+    { label: STATUS.PENDING_KHOA_REVIEW.label, value: statistics?.waitingKhoa ?? 0, icon: ClipboardCheck, color: "amber", share: share(statistics?.waitingKhoa) },
+    { label: STATUS.PENDING_TRUONG_REVIEW.label, value: statistics?.waitingTruong ?? 0, icon: Vote, color: "cyan", share: share(statistics?.waitingTruong) },
+    { label: STATUS.FINAL_APPROVED.label, value: statistics?.approved ?? 0, icon: BadgeCheck, color: "emerald", share: share(statistics?.approved) },
   ] as const;
   return <div className="space-y-5">
     <div className="flex flex-wrap items-center gap-3">

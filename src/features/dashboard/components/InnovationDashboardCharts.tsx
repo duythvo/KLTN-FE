@@ -24,6 +24,7 @@ type Stage = InnovationStatisticsResult["stages"][number];
 export const STAGE_COLORS: Record<string, string> = {
   khoa: "#E0A100",
   truong: "#0284C7",
+  "truong-approved": "#7C3AED",
   recognized: "#059669",
   "khoa-rejected": "#DC2626",
   "truong-rejected": "#9F1239",

@@ -34,8 +34,8 @@ const STAGES = {
   },
 };
 const LABELS = {
-  "khoa-pending": "Chờ Khoa xét", forwarded: "Đã chuyển Trường", "khoa-rejected": "Khoa từ chối", tracking: "Chỉ theo dõi",
-  "khoa-stage": "Đang ở cấp Khoa", "truong-pending": "Chờ Trường xét", "awaiting-publication": "Chờ công bố",
+  "khoa-pending": "Chờ khoa duyệt", forwarded: "Đã chuyển Trường", "khoa-rejected": "Khoa từ chối", tracking: "Chỉ theo dõi",
+  "khoa-stage": "Đang ở cấp Khoa", "truong-pending": "Chờ trường duyệt", "awaiting-publication": "Trường đạt – chờ công bố",
   recognized: "Đã công nhận", rejected: "Bị từ chối",
 };
 const inStage = (scope, stage, row) => row.status !== "DRAFT"
