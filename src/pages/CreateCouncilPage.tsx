@@ -296,6 +296,11 @@ export default function CreateCouncilPage() {
       return;
     }
 
+    if (level === "TRUONG" && !operationWindow?.truongScoringAllowed) {
+      toast.error("Chỉ được thành lập hội đồng Trường trong giai đoạn chấm cấp Trường của đợt.");
+      return;
+    }
+
     if (level === "KHOA" && !selectedDepartmentId) {
       toast.error(COUNCIL_MESSAGES.departmentRequired);
       return;

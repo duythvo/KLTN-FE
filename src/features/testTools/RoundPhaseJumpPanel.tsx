@@ -33,12 +33,22 @@ function useRoundJump(roundId?: string) {
     },
     onError: (err) => toast.error(getErrorMessage(err, "Không chuyển được giai đoạn")),
   });
-  return { visible: admin && !!enabled.data && !!roundId, jump };
+  /** "Kết thúc đợt": ngày kết thúc thành hôm qua, chạy job hằng ngày (chốt phiếu + đóng HĐ Trường, công bố, đợt kết thúc). */
+  const finish = useMutation({
+    mutationFn: async () => (await apiClient.post(`/api/test-tools/innovation-rounds/${roundId}/finish`)).data,
+    onSuccess: (res) => {
+      toast.success(res.message ?? "Đã kết thúc đợt");
+      void cache.invalidateQueries();
+    },
+    onError: (err) => toast.error(getErrorMessage(err, "Không kết thúc được đợt")),
+  });
+  return { visible: admin && !!enabled.data && !!roundId, jump, finish };
 }
 
 export function RoundPhaseJumpPanel({ roundId, phases, active }: { roundId?: string; phases: InnovationPhaseResponse[]; active: boolean }) {
-  const { visible, jump } = useRoundJump(roundId);
+  const { visible, jump, finish } = useRoundJump(roundId);
   if (!visible || phases.length === 0) return null;
+  const busy = jump.isPending || finish.isPending;
 
   return (
     <section className="rounded-xl border border-dashed border-amber-300 bg-amber-50/70 p-4" aria-label="Công cụ kiểm thử">
@@ -48,12 +58,21 @@ export function RoundPhaseJumpPanel({ roundId, phases, active }: { roundId?: str
       </div>
       <div className="flex flex-wrap gap-2">
         {phases.map((p, i) => (
-          <Button key={p.id} size="sm" variant="outline" disabled={jump.isPending}
+          <Button key={p.id} size="sm" variant="outline" disabled={busy}
             className="border-amber-300 bg-white text-amber-900 hover:bg-amber-100"
             onClick={() => jump.mutate(p.phaseOrder ?? i + 1)}>
             {i + 1}. {p.name}
           </Button>
         ))}
+        {active && (
+          <Button size="sm" variant="outline" disabled={busy}
+            className="border-red-300 bg-white text-red-800 hover:bg-red-50"
+            onClick={() => {
+              if (window.confirm("Kết thúc đợt sáng kiến? Lịch đợt sẽ dời để ngày kết thúc là hôm qua, phiếu Trường được chốt và kết quả được công bố.")) finish.mutate();
+            }}>
+            Kết thúc đợt sáng kiến
+          </Button>
+        )}
       </div>
     </section>
   );

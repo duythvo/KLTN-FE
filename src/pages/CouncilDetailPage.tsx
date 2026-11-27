@@ -740,7 +740,7 @@ export default function CouncilDetailPage() {
                     <TableHead className="text-sm font-semibold text-slate-700">Tên sáng kiến</TableHead>
                     <TableHead className="text-sm font-semibold text-slate-700">Tác giả</TableHead>
                     <TableHead className="text-center text-sm font-semibold text-slate-700">{council.reviewCouncilLevel === "TRUONG" ? "Đã bỏ phiếu" : "Lượt chấm"}</TableHead>
-                    <TableHead className="text-center text-sm font-semibold text-slate-700">{council.reviewCouncilLevel === "TRUONG" ? <span>Đồng ý / Không / Chưa <span className="font-normal text-slate-500">(đạt khi &gt; 50%)</span></span> : `Điểm TB (Chuẩn ≥ ${passingScore}đ)`}</TableHead>
+                    <TableHead className="text-center text-sm font-semibold text-slate-700">{council.reviewCouncilLevel === "TRUONG" ? <span>Đồng ý / Không / Chưa <span className="font-normal text-slate-500">(đạt khi ≥ 50%)</span></span> : `Điểm TB (Chuẩn ≥ ${passingScore}đ)`}</TableHead>
                     <TableHead className="text-center text-sm font-semibold text-slate-700">Kết luận</TableHead>
                     <TableHead className="text-right text-sm font-semibold text-slate-700 pr-4">Hành động</TableHead>
                   </TableRow>

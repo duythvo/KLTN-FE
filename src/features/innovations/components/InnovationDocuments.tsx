@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { Eye, FilePenLine, FileText } from "lucide-react";
+import { Eye, FilePenLine, FileText, Paperclip } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { saveDownload } from "@/features/formTemplates/download";
@@ -70,6 +70,20 @@ export function InnovationDocuments({ innovationId, editable }: { innovationId: 
               <div className="min-w-0">
                 <p className="break-words text-sm font-semibold text-slate-900">{doc.fileName}</p>
                 <p className="mt-0.5 text-xs text-slate-500">Cập nhật {new Date(doc.createdAt).toLocaleString("vi-VN")}</p>
+                {!!doc.attachments?.length && (
+                  <div className="mt-2" data-document-attachments>
+                    <p className="text-xs font-medium text-slate-600">Tệp đính kèm ({doc.attachments.length}):</p>
+                    <ul className="mt-1 space-y-1">
+                      {doc.attachments.map((file) => (
+                        <li key={file.fileToken} className="flex min-w-0 items-center gap-1.5 text-sm">
+                          <Paperclip className="size-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                          <a href={`/form-attachments/${encodeURIComponent(file.fileToken)}`} target="_blank" rel="noopener noreferrer"
+                            className="break-all text-[#21409A] underline">{file.fileName}</a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
             </div>
             <div className="flex max-w-full shrink-0 flex-wrap justify-end gap-2 sm:max-w-[65%] lg:max-w-none">

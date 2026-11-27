@@ -51,7 +51,7 @@ export function SchoolVoteDialog({ councilId, innovationId, name, onClose }: {
       </dl>
       <div className="space-y-1.5">
         <div className="flex justify-between text-xs text-slate-600">
-          <span>Cần {data.requiredYes}/{data.eligibleCount} phiếu đồng ý (&gt; 50%)</span>
+          <span>Cần {data.requiredYes}/{data.eligibleCount} phiếu đồng ý (≥ 50%)</span>
           <span className="font-semibold text-emerald-700">{data.yes}/{data.requiredYes}</span>
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuemin={0} aria-valuemax={data.requiredYes} aria-valuenow={Math.min(data.yes, data.requiredYes)} aria-label="Phiếu đồng ý so với số cần đạt">

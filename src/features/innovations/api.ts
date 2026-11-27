@@ -17,6 +17,8 @@ export interface InnovationDocument {
   templateId: string | null;
   templateType: string | null;
   createdAt: string;
+  /** Files the author attached in this form; opened at /form-attachments/{fileToken}. */
+  attachments?: { fileName: string; fileToken: string }[];
 }
 
 export const innovationApi = {

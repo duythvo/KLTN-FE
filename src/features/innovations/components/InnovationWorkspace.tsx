@@ -297,14 +297,14 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
 
       {!isNew && (
         <Card className="border border-slate-200 px-2 py-4 shadow-xs">
-          <ProgressSteps {...innovationSteps(existingInnovation?.status)} />
+          <ProgressSteps {...innovationSteps(existingInnovation?.status, existingInnovation?.isScore ?? true, existingInnovation?.innovationRoundResponse?.innovationRoundStatus)} />
         </Card>
       )}
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <aside className="space-y-4 xl:sticky xl:top-20 xl:order-last">
         {editable && <DossierTaskList tasks={innovationTasks} onSelect={openInnovationTask} />}
-        {!isNew && <StepTimeline {...innovationSteps(existingInnovation?.status)} events={innovationEvents} />}
+        {!isNew && <StepTimeline {...innovationSteps(existingInnovation?.status, existingInnovation?.isScore ?? true, existingInnovation?.innovationRoundResponse?.innovationRoundStatus)} events={innovationEvents} />}
       </aside>
       <div className="min-w-0 space-y-6">
       {/* ══════════════════════════════════════════════════════════════════════ */}
@@ -536,16 +536,16 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
                   <div className="flex items-center justify-between rounded-lg border border-blue-100 bg-blue-50/30 p-3">
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#21409A] text-white font-bold text-sm">
-                        {user?.fullName?.charAt(0) || "T"}
+                        {(existingInnovation?.authorName || user?.fullName)?.charAt(0) || "T"}
                       </div>
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-sm font-bold text-slate-900">{user?.fullName || "Giảng viên chủ nhiệm"}</p>
+                          <p className="text-sm font-bold text-slate-900">{existingInnovation?.authorName || user?.fullName || "Giảng viên chủ nhiệm"}</p>
                           <Badge className="bg-[#21409A]/10 text-[#21409A] border-0 text-xs">
                             Tác giả chính
                           </Badge>
                         </div>
-                        <p className="text-xs text-slate-500">Email: {user?.email} • Khoa: {department}</p>
+                        <p className="text-xs text-slate-500">Email: {existingInnovation?.authorEmail || user?.email || "Chưa cập nhật"} • Khoa: {department}</p>
                       </div>
                     </div>
                   </div>
