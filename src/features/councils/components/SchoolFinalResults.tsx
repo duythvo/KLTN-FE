@@ -11,7 +11,6 @@ import { Pagination } from "@/components/common/Pagination";
 import { councilApi } from "../api";
 import type { CouncilInnovationResponse } from "@/services/council.types";
 
-const PAGE_SIZE = 10;
 
 const RESULT: Record<string, { label: string; variant: "success" | "default" | "destructive" | "secondary" }> = {
   FINAL_APPROVED: { label: "Đã công nhận", variant: "success" },
@@ -29,6 +28,7 @@ export function SchoolFinalResults() {
   const [keyword, setKeyword] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
 
   const councils = useQuery({
     queryKey: ["school-final-councils"],
@@ -37,8 +37,8 @@ export function SchoolFinalResults() {
   const selected = councils.data?.find((c) => c.id === councilId) ?? councils.data?.[0];
 
   const innovations = useQuery({
-    queryKey: ["school-final-innovations", selected?.id, page, search],
-    queryFn: async () => (await councilApi.getInnovations(selected!.id, { page, size: PAGE_SIZE, keyword: search || undefined })).data.result,
+    queryKey: ["school-final-innovations", selected?.id, page, pageSize, search],
+    queryFn: async () => (await councilApi.getInnovations(selected!.id, { page, size: pageSize, keyword: search || undefined })).data.result,
     enabled: !!selected,
   });
 
@@ -114,7 +114,7 @@ export function SchoolFinalResults() {
             const vote = item.schoolVote;
             return (
               <TableRow key={item.id}>
-                <TableCell className="text-center text-slate-500">{page * PAGE_SIZE + index + 1}</TableCell>
+                <TableCell className="text-center text-slate-500">{page * pageSize + index + 1}</TableCell>
                 <TableCell className="min-w-[220px] font-medium text-slate-900">{item.innovationName}</TableCell>
                 <TableCell className="whitespace-nowrap">{item.authorName ?? "—"}</TableCell>
                 <TableCell className="whitespace-nowrap text-slate-600">{item.departmentName ?? "—"}</TableCell>
@@ -129,8 +129,10 @@ export function SchoolFinalResults() {
         </TableBody>
       </Table>
 
-      {innovations.data && innovations.data.totalPages > 1 && (
-        <Pagination page={page} pageSize={PAGE_SIZE} totalElements={innovations.data.totalElements} totalPages={innovations.data.totalPages} onPageChange={setPage} />
+      {innovations.data && (
+        <Pagination page={page} pageSize={pageSize} totalElements={innovations.data.totalElements}
+          totalPages={Math.max(1, innovations.data.totalPages)} onPageChange={setPage}
+          onPageSizeChange={(size) => { setPageSize(size); setPage(0); }} />
       )}
     </section>
   );

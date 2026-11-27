@@ -7,7 +7,6 @@ import { EVALUATION_FIELDS, RATING_LABELS, readScoreContent } from "@/features/c
 import { Pagination } from "@/components/common/Pagination";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-const PAGE_SIZE = 5;
 
 const roles:Record<string,string> = {CHU_TICH:"Chủ tịch",PHO_CHU_TICH:"Phó chủ tịch",THU_KY:"Thư ký",UY_VIEN:"Ủy viên",THANH_VIEN:"Thành viên"};
 export function InnovationReviews({id,name,roundId,isScore=true}:{id:string;name:string;roundId?:string;isScore?:boolean}) {
@@ -34,12 +33,13 @@ export function InnovationReviews({id,name,roundId,isScore=true}:{id:string;name
   </div>;
 }
 
-/** Phiếu của từng thành viên một hội đồng: dạng bảng, mỗi trang PAGE_SIZE người để trang không quá dài. */
+/** Phiếu của từng thành viên một hội đồng: dạng bảng, mặc định 5 người một trang để trang không quá dài. */
 function ReviewTable({ group }: { group: ReviewGroup }) {
   const [page, setPage] = useState(0);
-  const totalPages = Math.max(1, Math.ceil(group.members.length / PAGE_SIZE));
+  const [pageSize, setPageSize] = useState(5);
+  const totalPages = Math.max(1, Math.ceil(group.members.length / pageSize));
   const current = Math.min(page, totalPages - 1);
-  const rows = group.members.slice(current * PAGE_SIZE, current * PAGE_SIZE + PAGE_SIZE);
+  const rows = group.members.slice(current * pageSize, current * pageSize + pageSize);
   const school = group.level === "TRUONG";
   return <div className="space-y-3 p-4">
     <div className="overflow-x-auto rounded-md border border-slate-200">
@@ -58,7 +58,7 @@ function ReviewTable({ group }: { group: ReviewGroup }) {
             const sheet = readScoreContent(member.content as never);
             const rating = sheet.rating ? RATING_LABELS[sheet.rating] : null;
             return <TableRow key={member.memberId} className="align-top">
-              <TableCell className="text-center text-slate-500">{current * PAGE_SIZE + index + 1}</TableCell>
+              <TableCell className="text-center text-slate-500">{current * pageSize + index + 1}</TableCell>
               <TableCell><p className="font-medium">{member.name}</p><p className="text-xs text-slate-500">{roles[member.role] ?? member.role}</p></TableCell>
               <TableCell>
                 <span className={`inline-block rounded-md px-2 py-1 text-xs ${!member.eligible ? "bg-slate-100 text-slate-600" : !member.submitted ? "bg-amber-50 text-amber-800" : school && member.approved === false ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-800"}`}>
@@ -91,6 +91,7 @@ function ReviewTable({ group }: { group: ReviewGroup }) {
         </TableBody>
       </Table>
     </div>
-    {group.members.length > PAGE_SIZE && <Pagination page={current} pageSize={PAGE_SIZE} totalElements={group.members.length} totalPages={totalPages} onPageChange={setPage} />}
+    <Pagination page={current} pageSize={pageSize} totalElements={group.members.length} totalPages={totalPages}
+      onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(0); }} pageSizeOptions={[5, 10, 20]} />
   </div>;
 }
