@@ -21,7 +21,7 @@ Domain (https://your-domain.com)
 
 ## 📦 Docker Images
 
-### BE Image: `duythvo/kltn-be:latest`
+### BE Image: `duythvo/kltn:latest`
 - **Build:** GitHub Actions (`KLTN-BE/Dockerfile`)
 - **Deployment:** Dokploy
 - **Port:** 8080 (app), 8081 (actuator/monitoring)
@@ -68,7 +68,7 @@ FE (Cloudflare)  ──HTTPS──>  https://api.rushcord.click  (BE, different 
      -e PUBLIC_APP_URL=https://api.rushcord.click \
      -e CORS_ALLOWED_ORIGINS=https://your-cloudflare-domain.com \
      -p 8080:8080 -p 8081:8081 \
-     duythvo/kltn-be:latest
+     duythvo/kltn:latest
    ```
 
 3. **CORS:** BE allows FE domain in `CORS_ALLOWED_ORIGINS`
@@ -107,7 +107,7 @@ Domain (your-domain.com)
      -p 127.0.0.1:8080:8080 \
      --network dokploy-net \
      --name kltn-be \
-     duythvo/kltn-be:latest
+     duythvo/kltn:latest
    ```
 
 2. **FE Deployment (Dokploy):**
