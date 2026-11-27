@@ -54,9 +54,10 @@ function Card({ title, icon, tone = "slate", field, onClose, children, ...rest }
  * "Loại field" grouped like v1 (Trường cơ bản / Trường thông minh) plus the attribute picker of a smart source.
  * Choosing a source fixes the type it needs (current date → date, user e-mail → email…).
  */
-export function TypeSourceFields({ field, onChange, types = TEXT_TYPES, pictures = false, ariaLabel = "Loại field", authorTable = false }: {
+export function TypeSourceFields({ field, onChange, types = TEXT_TYPES, pictures = false, ariaLabel = "Loại field", authorTable }: {
   field: FieldSchema; onChange: (patch: Partial<FieldSchema>) => void; types?: MarkerFieldType[]; ariaLabel?: string;
-  /** column of a table whose rows are the innovation's authors: offer "Thông tin tác giả của dòng" */
+  /** column of a table: true = rows are the innovation's authors ("Thông tin tác giả của dòng" usable),
+   *  false = shown greyed out with a hint (pick the table source first), undefined = not a table column */
   authorTable?: boolean;
   /** offer "Chữ ký" / "Hình ảnh": the variable is replaced by a frame at the same place */
   pictures?: boolean;
@@ -101,7 +102,9 @@ export function TypeSourceFields({ field, onChange, types = TEXT_TYPES, pictures
           <optgroup label="Trường thông minh">
             <option value="smart:academic_year">Năm học</option>
             <option value="smart:current_date">Ngày hiện tại</option>
-            {authorTable && <option value="source:author">Thông tin tác giả của dòng</option>}
+            {authorTable !== undefined && (authorTable || value === "source:author"
+              ? <option value="source:author">Thông tin tác giả của dòng</option>
+              : <option value="source:author" disabled>Thông tin tác giả của dòng (chọn nguồn bảng "Tác giả của sáng kiến" trước)</option>)}
             <option value="source:reference">Tham chiếu từ mẫu khác</option>
             <option value="source:innovation">Dữ liệu sáng kiến</option>
             <option value="source:user">Dữ liệu người dùng</option>
@@ -261,6 +264,9 @@ export function FieldEditor({ field, path = field.name, image, occurrences, text
         </label>
       )}
 
+      {/* nguồn của bảng trước: "Tác giả của sáng kiến" mở thêm kiểu cột "Thông tin tác giả của dòng" */}
+      {field.type === "table" && !ees && <SourceConfiguration field={field} onChange={onChange} />}
+
       {/* bảng lấy danh sách hệ thống: cột nối trong phần "Hệ thống tự lấy"; bảng người điền nhập: cấu hình từng cột */}
       {field.type === "table" && field.source?.kind !== "system" && (
         <TableColumnsEditor field={field} onChange={onChange}
@@ -268,7 +274,6 @@ export function FieldEditor({ field, path = field.name, image, occurrences, text
           placeholder={(c, set) => <FieldPlaceholderInput field={c} onChange={set} />} />
       )}
 
-      {field.type === "table" && !ees && <SourceConfiguration field={field} onChange={onChange} />}
       {(picture || isChoiceType(field.type)) && <TypeSourceFields field={field} onChange={onChange} types={[field.type]} />}
       {picture && image && (
         <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/40 p-2 text-xs text-slate-700">

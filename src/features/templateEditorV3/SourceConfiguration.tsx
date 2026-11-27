@@ -16,12 +16,14 @@ export function SourceConfiguration({ field, onChange, showTypeSelector = true }
   const boundRound = useContext(SourceRoundContext);
   const [referenceRound, setReferenceRound] = useState(boundRound ?? "");
   const source = field.source;
+  /** reference / score sources pick from a round's templates or criteria: only they need a round to configure */
+  const catalogSource = source?.kind === "reference" || source?.kind === "score";
   const roundId = boundRound || source?.roundId || referenceRound;
   const catalog = useQuery({ queryKey: ["template-source-catalog", roundId],
     queryFn: async () => (await apiClient.get<{ result: { templates: { id: string; name: string; fields: FieldSchema[] }[]; criteria: { id: string; name: string }[] } }>("/api/form-templates/source-catalog", { params: { roundId: roundId || undefined } })).data.result,
     enabled: source?.kind === "reference" || source?.kind === "score" });
   const rounds = useQuery({ queryKey: ["template-source-rounds"], queryFn: async () => (await apiClient.get<{ result: { content: { id: string; name: string }[] } }>("/api/innovation-rounds", { params: { size: 100 } })).data.result.content,
-    enabled: !!source && !boundRound });
+    enabled: catalogSource && !boundRound });
   const set = (patch: Partial<FieldSource>) => onChange({ source: { ...source!, ...patch } });
   const list = field.type === "table" || field.type === "repeat";
   const selected = catalog.data?.templates.find(t => t.id === source?.templateId);
@@ -42,7 +44,7 @@ export function SourceConfiguration({ field, onChange, showTypeSelector = true }
         </>}
       </select>
     </label>}
-    {source && !boundRound && <label className="block text-sm">Đợt dùng để cấu hình
+    {catalogSource && !boundRound && <label className="block text-sm">Đợt dùng để cấu hình
       <select className={input} aria-label="Đợt cấu hình nguồn" value={referenceRound} onChange={e => setReferenceRound(e.target.value)}>
         <option value="">Chọn đợt</option>{rounds.data?.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
       </select>
