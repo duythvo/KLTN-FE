@@ -38,6 +38,7 @@ export interface InnovationRoundResponse {
 export interface InnovationDecisionResponse {
   passingScore?: number;
   sourceDecisionId?: string;
+  decisionFileName?: string;
   innovation_decision_id: string;
   decisionNumber?: string;
   title?: string;

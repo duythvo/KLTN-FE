@@ -54,7 +54,7 @@ with sync_playwright() as p:
     page.get_by_role("button", name="Tiếp theo").last.click(); page.wait_for_timeout(1000)
     heads = [h.strip() for h in page.locator("h3").all_inner_texts()]
     check("step 2 has 3 uniform section headers", all(x in heads for x in ["Thông tin quyết định", "Nội dung hướng dẫn (Điều 4)", "Thang điểm của đợt"]), str(heads))
-    check("scoring section offers a library picker", page.get_by_label("Lấy bộ điểm từ thư viện").count() == 1)
+    check("scoring section offers a library picker", page.get_by_label("Chỉ lấy thang điểm từ quyết định khác").count() == 1)
     page.screenshot(path=f"{out}/b2-step2.png", full_page=True)
     page.get_by_role("button", name="Tiếp theo").last.click(); page.wait_for_timeout(800)
     page.get_by_text("Giai đoạn 1", exact=True).first.click(); page.wait_for_timeout(300)

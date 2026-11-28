@@ -651,7 +651,7 @@ export function Sidebar({
                 p === "/innovation-rounds/create" || (p === "/innovation-rounds" && s.includes("tab=create")),
             },
             {
-              label: "Thư viện bộ điểm", to: "/innovation-rounds/scoring-rules", icon: FileText,
+              label: "Quyết định & thang điểm", to: "/innovation-rounds/scoring-rules", icon: FileText,
               isMatch: (p: string) => p === "/innovation-rounds/scoring-rules",
             },
             {

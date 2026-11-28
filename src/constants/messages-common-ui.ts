@@ -66,8 +66,8 @@ export const COMMON_UI_MESSAGES = {
   facultyCouncilClosed: "Đóng hội đồng Khoa thành công",
   schoolRoundPrepared: "Chuẩn bị vòng Trường thành công",
   schoolRoundPrepareFailed: "Không thể chuẩn bị vòng Trường",
-  ruleSetSaved: "Lưu bộ quy tắc thành công",
-  ruleSetSaveFailed: "Không thể lưu bộ quy tắc",
+  ruleSetSaved: "Lưu quyết định thành công",
+  ruleSetSaveFailed: "Không thể lưu quyết định",
   changePasswordFailed: "Không thể đổi mật khẩu",
   // Generic
   serverUnreachable: "Không thể kết nối máy chủ, vui lòng thử lại sau",

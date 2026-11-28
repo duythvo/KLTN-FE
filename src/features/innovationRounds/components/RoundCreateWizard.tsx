@@ -50,7 +50,7 @@ useUpdateInnovationRound,
 } from "../hooks/useInnovationRounds";
 import { RoundPhaseEditor,defaultPhaseName,type PhaseItemState } from "./RoundPhaseEditor";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { scoringRuleApi, type ScoringRuleSet } from "../scoringRuleApi";
+import { scoringRuleApi, decisionFileApi, pdfProblem, type ScoringRuleSet } from "../scoringRuleApi";
 import { ScoringCriteriaEditor } from "./ScoringCriteriaEditor";
 import { WordMiniEditor } from "./WordMiniEditor";
 import { SectionHeader } from "@/components/common/SectionHeader";
@@ -158,6 +158,9 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
   );
   const [issuedDate, setIssuedDate] = useState<string>(() => initialDraft?.issuedDate || "");
   const [decisionFile, setDecisionFile] = useState<File | null>(null);
+  // File PDF đang gắn với quyết định (từ thư viện hoặc của đợt đang sửa) — chỉ để hiển thị / xem.
+  const [currentFile, setCurrentFile] = useState<{ decisionId: string; name: string } | null>(null);
+  const [dropFile, setDropFile] = useState(false);
   const [contentGuide, setContentGuide] = useState<string>(
     () => initialDraft?.contentGuide || ""
   );
@@ -170,6 +173,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
   const loadedDefault = useRef(false);
   const applyRule = (rule: ScoringRuleSet) => {
     setSelectedRefDecision(rule.id); setDecisionNumber(rule.decisionNumber); setDecisionTitle(rule.title);
+    setCurrentFile(rule.decisionFileName ? { decisionId: rule.id, name: rule.decisionFileName } : null); setDropFile(false);
     setIssuedDate(rule.issuedDate?.slice(0,10) ?? ""); setContentGuide(rule.contentGuide ?? ""); setPassingScore(rule.passingScore);
     setCriteriaList(rule.scoringCriteria.map((c,i) => ({...c,code:String(i+1),subCriteria:(c.subCriteria ?? []).map((child,j) => ({...child,code:`${i+1}.${j+1}`}))})));
   };
@@ -236,6 +240,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       }
       setPassingScore(decision.passingScore ?? 80);
       setSelectedRefDecision(decision.sourceDecisionId ?? "");
+      setCurrentFile(decision.decisionFileName ? { decisionId: decision.innovation_decision_id, name: decision.decisionFileName } : null);
       if (decision.contentGuide) setContentGuide(decision.contentGuide);
       if (decision.scoringCriteria && decision.scoringCriteria.length > 0) {
         setCriteriaList(
@@ -680,6 +685,17 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       })),
     };
 
+    // Round decision id only exists after the round is saved, so the PDF goes up afterwards.
+    const syncDecisionFile = async (decisionId?: string) => {
+      if (!decisionId || (!decisionFile && !dropFile)) return;
+      try {
+        if (decisionFile) await decisionFileApi.upload(decisionId, decisionFile);
+        else await decisionFileApi.remove(decisionId);
+      } catch (err) {
+        toast.error(getErrorMessage(err, "Đã lưu đợt nhưng chưa cập nhật được file PDF quyết định"));
+      }
+    };
+
     if (isEditMode && editingRoundId) {
       if (
         editDetail?.innovationRound?.innovationRoundStatus &&
@@ -691,7 +707,8 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       updateRound(
         { id: editingRoundId, body: payload },
         {
-          onSuccess: (res) => {
+          onSuccess: async (res) => {
+            await syncDecisionFile(res.data.result?.innovationDecisionResponse?.innovation_decision_id);
             toast.success(res.data.result?.innovationRound?.innovationRoundStatus === "ACTIVE"
               ? COMMON_UI_MESSAGES.roundSavedAndActivated
               : COMMON_UI_MESSAGES.roundSaved);
@@ -712,6 +729,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
           ? COMMON_UI_MESSAGES.roundCreatedAndActivated
           : COMMON_UI_MESSAGES.roundCreated);
         const roundId = res.data.result?.innovationRound?.id;
+        await syncDecisionFile(res.data.result?.innovationDecisionResponse?.innovation_decision_id);
         if (roundId && selectedTemplates.length) await attachTemplates(roundId);
         onSuccess(roundId);
       },
@@ -1036,7 +1054,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                     onValueChange={handleSelectReference}
                   >
                     <SelectTrigger className="h-9 bg-blue-50/50 text-xs border-blue-200 text-[#21409A] font-medium">
-                      <SelectValue placeholder="Chọn quyết định mẫu để tham chiếu..." />
+                      <SelectValue placeholder="Chọn quyết định từ thư viện…" />
                     </SelectTrigger>
                     <SelectContent>
                       {(library.data ?? []).map((ref) => (
@@ -1097,29 +1115,42 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                     <label className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50/60 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors">
                       <Upload className="h-4 w-4 text-[#21409A]" />
                       <span className="truncate">
-                        {decisionFile ? decisionFile.name : "Tải lên file PDF quyết định"}
+                        {decisionFile ? decisionFile.name : currentFile && !dropFile ? "Thay file PDF khác" : "Tải lên file PDF quyết định"}
                       </span>
                       <input
                         type="file"
                         accept=".pdf"
                         className="hidden"
                         onChange={(e) => {
-                          if (e.target.files?.[0]) setDecisionFile(e.target.files[0]);
+                          const file = e.target.files?.[0];
+                          e.target.value = "";
+                          if (!file) return;
+                          const problem = pdfProblem(file);
+                          if (problem) { toast.error(problem); return; }
+                          setDecisionFile(file); setDropFile(false);
                         }}
                       />
                     </label>
-                    {decisionFile && (
+                    {(decisionFile || (currentFile && !dropFile)) && (
                       <Button
                         type="button"
                         variant="ghost"
                         size="icon"
                         className="h-8 w-8 text-slate-400 hover:text-red-600"
-                        onClick={() => setDecisionFile(null)}
+                        aria-label="Gỡ file PDF"
+                        onClick={() => { if (decisionFile) setDecisionFile(null); else setDropFile(true); }}
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     )}
                   </div>
+                  {currentFile && !decisionFile && !dropFile && (
+                    <button type="button" className="inline-flex items-center gap-1 text-xs text-[#21409A] hover:underline"
+                      onClick={() => decisionFileApi.open(currentFile.decisionId).catch((err) => toast.error(getErrorMessage(err, "Không mở được file PDF")))}>
+                      <FileText className="h-3.5 w-3.5" />Đang dùng: {currentFile.name}
+                    </button>
+                  )}
+                  {dropFile && currentFile && <p className="text-xs text-amber-700">File {currentFile.name} sẽ được gỡ khỏi đợt khi lưu.</p>}
                 </div>
               </div>
 
@@ -1148,8 +1179,8 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
             <SectionHeader icon={Scale} title="Thang điểm của đợt" actions={
               <div className="w-full sm:w-80">
                 <Select value="" onValueChange={handleApplyScoring}>
-                  <SelectTrigger className="h-9 bg-blue-50/50 text-xs border-blue-200 text-[#21409A] font-medium" aria-label="Lấy bộ điểm từ thư viện">
-                    <SelectValue placeholder="Lấy bộ điểm từ thư viện…" />
+                  <SelectTrigger className="h-9 bg-blue-50/50 text-xs border-blue-200 text-[#21409A] font-medium" aria-label="Chỉ lấy thang điểm từ quyết định khác">
+                    <SelectValue placeholder="Chỉ lấy thang điểm từ quyết định…" />
                   </SelectTrigger>
                   <SelectContent>
                     {(library.data ?? []).map((ref) => (
@@ -1162,7 +1193,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
               </div>
             } />
             <p className="text-sm text-slate-600">Mỗi đợt lưu một bản sao riêng. Điều chỉnh ở đây chỉ áp dụng cho đợt này.</p>
-            {library.isError && <p role="alert" className="text-red-700">Không tải được thư viện bộ điểm. <button type="button" onClick={() => library.refetch()}>Thử lại</button></p>}
+            {library.isError && <p role="alert" className="text-red-700">Không tải được thư viện quyết định. <button type="button" onClick={() => library.refetch()}>Thử lại</button></p>}
             <ScoringCriteriaEditor passingScore={passingScore} onPassingScore={setPassingScore}
               criteria={criteriaList.map(c => ({name:c.name,maxScore:c.maxScore,scoringMode:c.scoringMode ?? "SUM",subCriteriaRequests:c.subCriteria.map(child => ({name:child.name,maxScore:child.maxScore}))}))}
               onChange={criteria => setCriteriaList(criteria.map((c,i) => ({id:`crit-${i}`,code:String(i+1),name:c.name,maxScore:c.maxScore,scoringMode:c.scoringMode,subCriteria:(c.subCriteriaRequests ?? []).map((child,j) => ({...child,id:`sub-${i}-${j}`,code:`${i+1}.${j+1}`}))})))} />
