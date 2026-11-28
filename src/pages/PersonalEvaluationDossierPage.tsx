@@ -46,7 +46,7 @@ import type {
   EvaluationFormType,
 } from "@/services/evaluation.types";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -739,11 +739,7 @@ export default function PersonalEvaluationDossierPage() {
       // Smooth scroll to top to see completion banner
       scrollPageToTop();
 
-      if (dossier?.isPartyMember) {
-        toast.success(DOSSIER_MESSAGES.submitSuccessParty);
-      } else {
-        toast.success(DOSSIER_MESSAGES.submitSuccess);
-      }
+      toast.success(DOSSIER_MESSAGES.submitSuccess);
     } catch (err: unknown) {
       const anyErr = err as { response?: { data?: { code?: number; message?: string } }; message?: string };
       const backendMessage = anyErr?.response?.data?.message || (err instanceof Error ? err.message : "");
@@ -955,8 +951,6 @@ export default function PersonalEvaluationDossierPage() {
         return <Badge variant="outline" className="border-slate-200 bg-slate-100 text-sm font-medium text-slate-700">Bản nháp</Badge>;
       case "SUBMITTED":
         return <Badge variant="outline" className="border-amber-200 bg-amber-50 text-sm font-medium text-amber-700">Đã nộp</Badge>;
-      case "PARTY_REVIEWED":
-        return <Badge variant="outline" className="border-amber-200 bg-amber-50 text-sm font-medium text-amber-700">Chi bộ đã nhận xét</Badge>;
       case "UNIT_APPROVED":
         return <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-sm font-medium text-emerald-700">Đơn vị đã duyệt</Badge>;
       case "UNIT_REVIEWED":
@@ -1023,7 +1017,6 @@ export default function PersonalEvaluationDossierPage() {
             status={dossier.status}
             history={dossier.history}
             journey={journey}
-            needsParty={!!dossier.isManager && !!dossier.isPartyMember}
             locked={isReadOnly}
             returnReason={dossier.returnReason}
             personalDeadline={selectedPeriod?.personalDeadline}
@@ -1682,31 +1675,6 @@ export default function PersonalEvaluationDossierPage() {
                 </div>
             </CardContent>
           </Card>
-
-          {/* Party Cell Review Result (If Applicable) */}
-          {dossier.partyCellReview && (
-            <Card className="border border-slate-200 shadow-xs">
-              <CardHeader className="border-b border-slate-200 pb-3">
-                <CardTitle className="text-base font-semibold">
-                  Nhận xét của Chi bộ
-                </CardTitle>
-                <CardDescription>
-                  {dossier.partyCellReview.reviewerName || "Bí thư Chi bộ"} ·{" "}
-                  {new Date(dossier.partyCellReview.reviewedAt).toLocaleString("vi-VN")}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3 pt-4 text-sm">
-                <div>
-                  <span className="block text-sm font-semibold text-slate-500">Tư tưởng chính trị, đạo đức, lối sống</span>
-                  <p className="text-slate-700">{dossier.partyCellReview.politicalMoralAssessment}</p>
-                </div>
-                <div>
-                  <span className="block text-sm font-semibold text-slate-500">Năng lực lãnh đạo, quản lý</span>
-                  <p className="text-slate-700">{dossier.partyCellReview.leadershipAssessment}</p>
-                </div>
-              </CardContent>
-            </Card>
-          )}
 
           {/* Chữ ký cá nhân xác nhận */}
           <Card id="ky-nop" className="scroll-mt-24 border border-slate-200 shadow-xs">

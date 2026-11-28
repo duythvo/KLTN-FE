@@ -1,7 +1,7 @@
 import { apiClient } from "@/lib/axios";
 import type { ApiResponse } from "@/services/auth.types";
 import type { PageResponse } from "@/services/innovation.types";
-import type { PartyCell, PartyCellRequest, UserResponse, UserCreationRequest, UserUpdateRequest } from "@/services/user.types";
+import type { UserResponse, UserCreationRequest, UserUpdateRequest } from "@/services/user.types";
 
 /** Kết quả nhập người dùng từ Excel (POST /admin/users/import). */
 export interface UserImportResult {
@@ -62,8 +62,3 @@ export const userApi = {
     apiClient.put<ApiResponse<UserResponse>>("/users/my-signature", { signatureUrl }),
 };
 
-export const partyCellApi = {
-  list: () => apiClient.get<ApiResponse<PartyCell[]>>("/api/ees/v1/party-cells"),
-  create: (body: PartyCellRequest) => apiClient.post<ApiResponse<PartyCell>>("/api/ees/v1/party-cells", body),
-  update: (id: string, body: PartyCellRequest) => apiClient.put<ApiResponse<PartyCell>>(`/api/ees/v1/party-cells/${id}`, body),
-};

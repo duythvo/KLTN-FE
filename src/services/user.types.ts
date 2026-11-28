@@ -48,7 +48,6 @@ export interface UserResponse {
   signatureUrl?: string;
   isManager?: boolean;
   isPartyMember?: boolean;
-  partyCellId?: string;
   /** Thuộc diện đánh giá viên chức (false = tài khoản hệ thống: không kê khai, không tính vào số liệu đơn vị). */
   isEvaluationSubject?: boolean;
   /** yyyy-MM-dd */
@@ -83,30 +82,13 @@ export interface UserUpdateRequest {
   phoneNumber?: string;
   /** Array of role name strings to assign to the user */
   roles?: string[];
-  /** Admin only (evaluation module). Omit to keep; partyCellId "" removes the party cell. */
+  /** Admin only (evaluation module). Omit to keep. */
   isManager?: boolean;
   isPartyMember?: boolean;
-  partyCellId?: string;
   /** Thuộc diện đánh giá viên chức (false = tài khoản hệ thống: không kê khai, không tính vào số liệu đơn vị). */
   isEvaluationSubject?: boolean;
   /** yyyy-MM-dd */
   hireDate?: string;
-}
-
-/** A party cell (Chi bộ); members are assigned on the user account. */
-export interface PartyCell {
-  id: string;
-  code: string;
-  name: string;
-  description?: string;
-  secretaryId?: string;
-}
-
-export interface PartyCellRequest {
-  code: string;
-  name: string;
-  description?: string;
-  secretaryId?: string;
 }
 
 /**

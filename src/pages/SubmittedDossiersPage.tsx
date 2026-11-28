@@ -20,13 +20,12 @@ const UNIT_STATUS: Record<string, string> = {
 };
 const PERSONAL_STATUS: Record<string, string> = {
   SUBMITTED: "Đã nộp",
-  PARTY_REVIEWED: "Chi bộ đã nhận xét",
   UNIT_APPROVED: "Đơn vị đã duyệt",
   UNIT_REVIEWED: "Đơn vị đã đánh giá",
   FINAL_APPROVED: "Trường đã phê duyệt",
 };
 const day = (d?: string | null) => (d ? new Date(d).toLocaleDateString("vi-VN") : "—");
-const FILE_LABEL: Record<string, string> = { MAU_0102: "Mẫu 01/02", MAU_03: "Mẫu 03", MAU_06: "Mẫu 6" };
+const FILE_LABEL: Record<string, string> = { MAU_0102: "Mẫu 01/02", MAU_06: "Mẫu 6" };
 
 /** Tải file đã lưu trong bộ hồ sơ (tên gốc, bỏ tiền tố uuid_ của kho). */
 async function downloadStored(key: string) {
@@ -57,7 +56,7 @@ export default function SubmittedDossiersPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 pb-16">
-      <PageHeader title="Hồ sơ đã nộp" breadcrumbs={[{ label: "Đánh giá & thi đua", href: "/evaluation/workflow" }, { label: "Hồ sơ đã nộp" }]} />
+      <PageHeader title={isSchool ? "Hồ sơ thi đua các đơn vị" : "Hồ sơ đã nộp"} breadcrumbs={[{ label: "Đánh giá & thi đua", href: "/evaluation/workflow" }, { label: isSchool ? "Hồ sơ thi đua các đơn vị" : "Hồ sơ đã nộp" }]} />
 
       {canSeeUnits && (
         <Card className="shadow-xs">

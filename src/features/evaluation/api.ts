@@ -15,8 +15,6 @@ import type {
   PersonalEvaluationRequestDto,
   PersonalEvaluationResponseDto,
   ApproveBatchResultDto,
-  PartyCellReviewRequestDto,
-  PartyCellReviewResponseDto,
   UnitEvaluationRequestDto,
   UnitEvaluationResponseDto,
   UnitPrecheckSummaryDto,
@@ -80,12 +78,6 @@ export const evaluationApi = {
     return res.data.result;
   },
 
-  /** Tổng quan Chi bộ: Đảng viên quản lý cần nhận xét (Mẫu 03). */
-  getPartyStatistics: async (periodId: string): Promise<PartyStatRow[]> => {
-    const res = await apiClient.get<ApiResponse<PartyStatRow[]>>(`/api/ees/v1/periods/${periodId}/party-statistics`);
-    return res.data.result ?? [];
-  },
-
   getActivePeriod: async (): Promise<PeriodResponseDto> => {
     const res = await apiClient.get<ApiResponse<PeriodResponseDto>>("/api/ees/v1/periods/active");
     return res.data.result;
@@ -96,7 +88,7 @@ export const evaluationApi = {
     return res.data.result;
   },
 
-  /** Cảnh báo trước khi phát hành: đơn vị chưa có trưởng đơn vị, Đảng viên quản lý chưa có người nhận xét chi bộ. */
+  /** Cảnh báo trước khi phát hành: đơn vị chưa có trưởng đơn vị. */
   getPeriodReadiness: async (): Promise<string[]> => {
     const res = await apiClient.get<ApiResponse<string[]>>("/api/ees/v1/periods/readiness");
     return res.data.result ?? [];
@@ -297,14 +289,6 @@ export const evaluationApi = {
     return res.data.result;
   },
 
-  submitPartyCellReview: async (data: PartyCellReviewRequestDto): Promise<PartyCellReviewResponseDto> => {
-    const res = await apiClient.post<ApiResponse<PartyCellReviewResponseDto>>(
-      "/api/ees/v1/personal-evaluations/party-review",
-      data
-    );
-    return res.data.result;
-  },
-
   returnEvaluation: async (id: string, reason: string): Promise<PersonalEvaluationResponseDto> => {
     const res = await apiClient.post<ApiResponse<PersonalEvaluationResponseDto>>(
       `/api/ees/v1/personal-evaluations/${id}/return?reason=${encodeURIComponent(reason)}`
@@ -334,16 +318,6 @@ export const evaluationApi = {
   ): Promise<PersonalEvaluationResponseDto[]> => {
     const res = await apiClient.get<ApiResponse<PersonalEvaluationResponseDto[]>>(
       `/api/ees/v1/personal-evaluations/department/${departmentId}?periodId=${periodId}`
-    );
-    return res.data.result;
-  },
-
-  getPartyCellEvaluations: async (
-    partyCellId: string,
-    periodId: string
-  ): Promise<PersonalEvaluationResponseDto[]> => {
-    const res = await apiClient.get<ApiResponse<PersonalEvaluationResponseDto[]>>(
-      `/api/ees/v1/personal-evaluations/party-cell/${partyCellId}?periodId=${periodId}`
     );
     return res.data.result;
   },
@@ -809,15 +783,6 @@ export const evaluationApi = {
     return res.data.result;
   },
 
-  seedPartyReviews: async (partyCellCode?: string, periodId?: string): Promise<string> => {
-    const params = new URLSearchParams();
-    if (partyCellCode) params.append("partyCellCode", partyCellCode);
-    if (periodId) params.append("periodId", periodId);
-    const qs = params.toString() ? `?${params.toString()}` : "";
-    const res = await apiClient.post<ApiResponse<string>>(`/api/ees/v1/dev/seed-party-reviews${qs}`);
-    return res.data.result;
-  },
-
   seedUnitVoting: async (departmentCode?: string, periodId?: string): Promise<string> => {
     const params = new URLSearchParams();
     if (departmentCode) params.append("departmentCode", departmentCode);
@@ -960,15 +925,6 @@ export interface EvaluationStatistics {
   submittedList: { fullName: string; personalId?: string | null; selfRating?: string | null; titles: string[]; unitRating?: string | null; schoolRating?: string | null; status: string }[];
   /** Chỉ trang đơn vị: đơn vị tự đánh giá so với Nhà trường duyệt. */
   unitResult?: { proposedRating?: string | null; titleProposed?: string | null; schoolRating?: string | null; schoolTitle?: string | null; unitEvaluationStatus?: string | null; dossierStatus?: string | null } | null;
-}
-
-export interface PartyStatRow {
-  evaluationId: string;
-  fullName: string;
-  personalId?: string | null;
-  departmentName?: string | null;
-  submitted: boolean;
-  reviewed: boolean;
 }
 
 export interface SchoolUnitProgress {

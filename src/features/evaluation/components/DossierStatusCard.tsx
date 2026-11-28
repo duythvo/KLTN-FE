@@ -14,8 +14,6 @@ interface Props {
   history?: EvaluationActionLogDto[];
   /** Giai đoạn trường: khoa đã nộp / Hội đồng đang thẩm định / chờ quyết định. */
   journey?: MyJourney | null;
-  /** Viên chức quản lý là Đảng viên: có thêm bước Chi bộ nhận xét (Mẫu 03). */
-  needsParty: boolean;
   /** Hết hạn hoặc đợt đã đóng: không sửa được nữa. */
   locked: boolean;
   returnReason?: string;
@@ -41,8 +39,8 @@ const daysLeft = (iso?: string) => {
 };
 
 /** Hồ sơ đang ở bước nào, đã xong những bước nào, và người dùng cần làm gì tiếp theo. */
-export function DossierStatusCard({ status, history, journey, needsParty, locked, returnReason, personalDeadline, reviewDeadline, titles, actions }: Props) {
-  const { steps, current } = dossierSteps(status, history, needsParty, journey);
+export function DossierStatusCard({ status, history, journey, locked, returnReason, personalDeadline, reviewDeadline, titles, actions }: Props) {
+  const { steps, current } = dossierSteps(status, history, journey);
   const editing = status === "DRAFT" || status === "RETURNED";
 
   const next: { tone: Tone; icon: typeof Clock3; title: string; body: string; toSubmit?: boolean } =
@@ -62,11 +60,7 @@ export function DossierStatusCard({ status, history, journey, needsParty, locked
       body: personalDeadline ? `Hạn nộp ${fmt(personalDeadline)}${daysLeft(personalDeadline)}. Bản nháp được lưu, bạn có thể quay lại làm tiếp.` : "Bản nháp được lưu, bạn có thể quay lại làm tiếp.",
       toSubmit: true,
     }
-    : status === "SUBMITTED" && needsParty ? {
-      tone: "neutral", icon: Clock3, title: "Đang chờ Bí thư Chi bộ nhận xét (Mẫu 03)",
-      body: "Bạn không cần làm gì thêm. Sau khi Chi bộ nhận xét, hồ sơ chuyển đến Trưởng đơn vị duyệt.",
-    }
-    : status === "SUBMITTED" || status === "PARTY_REVIEWED" ? {
+    : status === "SUBMITTED" ? {
       tone: "neutral", icon: Clock3, title: "Đang chờ Trưởng đơn vị duyệt",
       body: `Bạn không cần làm gì thêm.${reviewDeadline ? ` Hạn duyệt ${fmt(reviewDeadline)}.` : ""} Hồ sơ chưa được duyệt sẽ không vào danh sách bình xét.`,
     }

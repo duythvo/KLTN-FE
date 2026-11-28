@@ -58,8 +58,6 @@ const PersonalEvaluationDossierPage  = lazy(() => import("@/pages/PersonalEvalua
 const CvSupplementPage              = lazy(() => import("@/pages/CvSupplementPage"));
 // tạm ẩn nộp hộ (PHASE-16 E): const ProxyEvaluationPage = lazy(() => import("@/pages/ProxyEvaluationPage"));
 const UnitHistoryPage                = lazy(() => import("@/pages/UnitHistoryPage"));
-const PartyCellReviewPage            = lazy(() => import("@/pages/PartyCellReviewPage"));
-const UnitStaffEvaluationsPage      = lazy(() => import("@/pages/UnitStaffEvaluationsPage"));
 const UnitEvaluationProposalMasterPage = lazy(() => import("@/pages/UnitEvaluationProposalMasterPage"));
 const CouncilAppraisalDashboardPage  = lazy(() => import("@/pages/CouncilAppraisalDashboardPage"));
 const CouncilDecisionIssuancePage    = lazy(() => import("@/pages/CouncilDecisionIssuancePage"));
@@ -208,28 +206,14 @@ function App() {
               <Route
                 path="/unit/proxy-evaluation"
                 element={
-                  // tạm ẩn nộp hộ (PHASE-16 E): chuyển về hồ sơ đơn vị; bật lại thì đặt <ProxyEvaluationPage /> trong RoleRoute
-                  <Navigate to="/unit/staff-evaluations" replace />
+                  // tạm ẩn nộp hộ (PHASE-16 E): chuyển về Tổng quan; bật lại thì đặt <ProxyEvaluationPage /> trong RoleRoute
+                  <Navigate to="/evaluation/dashboard" replace />
                 }
               />
-              <Route
-                path="/party/evaluation-reviews"
-                element={
-                  <RoleRoute allowedRoles={ROUTE_ROLES["/party/evaluation-reviews"]}>
-                    <PartyCellReviewPage />
-                  </RoleRoute>
-                }
-              />
-              <Route
-                path="/unit/staff-evaluations"
-                element={
-                  <RoleRoute allowedRoles={ROUTE_ROLES["/unit/staff-evaluations"]}>
-                    <UnitStaffEvaluationsPage />
-                  </RoleRoute>
-                }
-              />
-              <Route path="/unit/dossier" element={<Navigate to="/unit/staff-evaluations" replace />} />
-              <Route path="/unit/dossiers" element={<Navigate to="/unit/staff-evaluations" replace />} />
+              {/* 2026-11-28: bỏ trang Duyệt hồ sơ viên chức — link cũ về Tổng quan */}
+              <Route path="/unit/staff-evaluations" element={<Navigate to="/evaluation/dashboard" replace />} />
+              <Route path="/unit/dossier" element={<Navigate to="/evaluation/dashboard" replace />} />
+              <Route path="/unit/dossiers" element={<Navigate to="/evaluation/dashboard" replace />} />
               <Route
                 path="/unit/quality-evaluation"
                 element={

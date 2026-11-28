@@ -22,11 +22,11 @@ import { DonutChart } from "@/features/dashboard/components/DonutChart";
 import { useAuth } from "@/context/AuthContext";
 import { NO_SCHOOL, SIMPLE_SCHOOL } from "@/features/evaluation/schoolMode";
 import { StatKpiCard } from "@/features/dashboard/components/StatKpiCard";
-import { evaluationApi, type EvaluationStatistics, type PartyStatRow } from "@/features/evaluation/api";
+import { evaluationApi, type EvaluationStatistics } from "@/features/evaluation/api";
 import { MonthlyRatingGrid } from "@/features/evaluation/components/MonthlyRatingGrid";
 import { DOSSIER_STATUS_LABEL, dossierSteps, type MyJourney } from "@/features/evaluation/dossierSteps";
 import { RATING_LABELS } from "@/features/evaluation/exportDossier";
-import { declaresEvaluation, isEmulationCouncilMember, isPartyCellMember, isUnitOperator } from "@/lib/roleUtils";
+import { declaresEvaluation, isEmulationCouncilMember, isUnitOperator } from "@/lib/roleUtils";
 import type { PeriodResponseDto, PersonalEvaluationResponseDto } from "@/services/evaluation.types";
 
 
@@ -42,13 +42,13 @@ const FOLLOW_UP: { keys: string[]; label: string; tone: string }[] = [
   { keys: ["RETURNED"], label: "Bị trả về, chờ sửa và nộp lại", tone: "text-rose-600" },
   { keys: ["NOT_STARTED"], label: "Chưa tạo hồ sơ", tone: "text-slate-700" },
   { keys: ["DRAFT"], label: "Đang soạn, chưa nộp", tone: "text-slate-700" },
-  { keys: ["WAITING"], label: NO_SCHOOL ? "Đã nộp, chờ chi bộ nhận xét" : "Đã nộp, chờ đơn vị duyệt", tone: "text-[#21409A]" },
+  { keys: ["WAITING"], label: "Đã nộp, chờ đơn vị duyệt", tone: "text-[#21409A]" },
 ];
 /** Quá hạn nộp: người chưa nộp thành "không nộp". */
 const OVERDUE: { keys: string[]; label: string; tone: string }[] = [
   { keys: ["NOT_STARTED", "DRAFT"], label: "Không nộp hồ sơ", tone: "text-rose-600" },
   { keys: ["RETURNED"], label: "Bị trả về, chưa nộp lại", tone: "text-rose-600" },
-  { keys: ["WAITING"], label: NO_SCHOOL ? "Đã nộp, chờ chi bộ nhận xét" : "Đã nộp, chờ đơn vị duyệt", tone: "text-[#21409A]" },
+  { keys: ["WAITING"], label: "Đã nộp, chờ đơn vị duyệt", tone: "text-[#21409A]" },
 ];
 const COLLECTIVE_TITLE: Record<string, string> = {
   NONE: "Không đề nghị", TITLE_LDTT_TT: "Tập thể Lao động tiên tiến", TITLE_LDXS_TT: "Tập thể Lao động xuất sắc",
@@ -170,7 +170,7 @@ function stageSegments(data: EvaluationStatistics): Segment[] {
     { key: "none", label: "Chưa tạo hồ sơ", value: data.notStarted, color: NEUTRAL },
     { key: "returned", label: "Bị trả về", value: s.RETURNED ?? 0, color: CRITICAL, note: "chờ cán bộ sửa và nộp lại" },
     { key: "draft", label: "Đang soạn", value: s.DRAFT ?? 0, color: STAGE_RAMP[0] },
-    { key: "waiting", label: NO_SCHOOL ? "Chờ chi bộ nhận xét" : "Chờ đơn vị duyệt", value: (s.SUBMITTED ?? 0) + (s.PARTY_REVIEWED ?? 0), color: STAGE_RAMP[1] },
+    { key: "waiting", label: "Chờ đơn vị duyệt", value: s.SUBMITTED ?? 0, color: STAGE_RAMP[1] },
     { key: "approved", label: NO_SCHOOL ? "Trong danh sách bình xét" : "Đơn vị đã duyệt", value: s.UNIT_APPROVED ?? 0, color: STAGE_RAMP[2] },
     { key: "reviewed", label: NO_SCHOOL ? "Đơn vị đã duyệt" : "Đã bình xét", value: s.UNIT_REVIEWED ?? 0, color: STAGE_RAMP[3] },
     ...(NO_SCHOOL ? [] : [{ key: "final", label: "Trường công nhận", value: s.FINAL_APPROVED ?? 0, color: STAGE_RAMP[4] }]),
@@ -179,7 +179,7 @@ function stageSegments(data: EvaluationStatistics): Segment[] {
 
 function counts(data: EvaluationStatistics) {
   const s = data.byStatus;
-  const submitted = (s.SUBMITTED ?? 0) + (s.PARTY_REVIEWED ?? 0) + (s.UNIT_APPROVED ?? 0) + (s.UNIT_REVIEWED ?? 0) + (s.FINAL_APPROVED ?? 0);
+  const submitted = (s.SUBMITTED ?? 0) + (s.UNIT_APPROVED ?? 0) + (s.UNIT_REVIEWED ?? 0) + (s.FINAL_APPROVED ?? 0);
   const approved = (s.UNIT_APPROVED ?? 0) + (s.UNIT_REVIEWED ?? 0) + (s.FINAL_APPROVED ?? 0);
   const reviewed = (s.UNIT_REVIEWED ?? 0) + (s.FINAL_APPROVED ?? 0);
   return { s, submitted, approved, reviewed };
@@ -231,7 +231,7 @@ function TitlesCard({ data }: { data: EvaluationStatistics }) {
 /** GĐ4 Công bố: TC-HC lập Hội đồng trường; thành viên bỏ phiếu duyệt các khoa. Ngoài GĐ4 không hiện. */
 function SchoolCouncilTasks({ period, manager = true }: { period: PeriodResponseDto; manager?: boolean }) {
   const navigate = useNavigate();
-  const on = inStage(period, "STAGE_4_COUNCIL_APPRAISAL");
+  const on = inStage(period, "STAGE_3_SCHOOL_PUBLISH");
   // viên chức: chỉ hỏi chi tiết khi mình là thành viên Hội đồng trường của đợt này
   const history = useQuery({ queryKey: ["school-council", "my-history"], queryFn: schoolCouncilApi.myHistory, enabled: on && !manager });
   const member = !!history.data?.some((h) => h.periodId === period.id);
@@ -376,7 +376,7 @@ function SchoolView({ period }: { period: PeriodResponseDto }) {
 
 const STATUS_FILTER: { key: string; label: string; match: (s: string) => boolean }[] = [
   { key: "ALL", label: "Tất cả", match: () => true },
-  { key: "WAITING", label: "Chờ duyệt", match: (s) => s === "SUBMITTED" || s === "PARTY_REVIEWED" },
+  { key: "WAITING", label: "Chờ duyệt", match: (s) => s === "SUBMITTED" },
   { key: "APPROVED", label: "Đã duyệt", match: (s) => s === "UNIT_APPROVED" },
   { key: "REVIEWED", label: "Đã bình xét", match: (s) => s === "UNIT_REVIEWED" },
   { key: "FINAL", label: "Trường công nhận", match: (s) => s === "FINAL_APPROVED" },
@@ -532,12 +532,11 @@ function UnitView({ period }: { period: PeriodResponseDto }) {
 
       <UnitTasks tasks={[
         // việc theo giai đoạn: chỉ hiện việc của giai đoạn đang diễn ra
-        ...(period.status !== "ARCHIVED" && period.status !== "CLOSED" && !stageReached(period, "STAGE_3_UNIT_MEETING") && !ratingsPublished
+        ...(period.status !== "ARCHIVED" && period.status !== "CLOSED" && !stageReached(period, "STAGE_2_UNIT_MEETING") && !ratingsPublished
           ? [{ text: "Nạp và ban hành điểm xếp loại tháng của khoa (cần trước khi xét danh hiệu)", action: "Nạp điểm tháng", go: () => open("/admin/monthly-ratings") }] : []),
-        ...(stageReached(period, "STAGE_1_INDIVIDUAL") && !stageReached(period, "STAGE_3_UNIT_MEETING") && data.followUps.length > 0 ? [{ text: `${data.followUps.length} cán bộ cần đôn đốc (chưa nộp, bị trả về hoặc đang chờ xử lý)`, action: "Xem hồ sơ viên chức", go: () => open("/unit/staff-evaluations") }] : []),
-        ...(inStage(period, "STAGE_3_UNIT_MEETING") && unit && pendingUnit(unit.dossierStatus) ? [{ text: "Bình xét thi đua cá nhân: đặt lịch và theo dõi 3 vòng bỏ phiếu", action: "Mở bình xét", go: () => open("/unit/quality-evaluation?tab=meeting_individual") }] : []),
-        ...(inStage(period, "STAGE_3_UNIT_MEETING") && unit && pendingUnit(unit.unitEvaluationStatus) ? [{ text: `Đánh giá tập thể khoa (Mẫu 07): ${UNIT_STATUS[unit.unitEvaluationStatus ?? ""] ?? "chưa có"}`, action: "Mở Mẫu 07", go: () => open("/unit/quality-evaluation?tab=collective") }] : []),
-        ...(inStage(period, "STAGE_3_UNIT_MEETING") && unit && pendingUnit(unit.dossierStatus) ? [{ text: `Tổng hợp, ký & nộp lên Trường: ${DOSSIER_STATUS[unit.dossierStatus ?? ""] ?? "chưa có"}`, action: "Mở tổng hợp", go: () => open("/unit/quality-evaluation?tab=proposal") }] : []),
+        ...(inStage(period, "STAGE_2_UNIT_MEETING") && unit && pendingUnit(unit.dossierStatus) ? [{ text: "Bình xét thi đua cá nhân: đặt lịch và theo dõi 3 vòng bỏ phiếu", action: "Mở bình xét", go: () => open("/unit/quality-evaluation?tab=meeting_individual") }] : []),
+        ...(inStage(period, "STAGE_2_UNIT_MEETING") && unit && pendingUnit(unit.unitEvaluationStatus) ? [{ text: `Đánh giá tập thể khoa (Mẫu 07): ${UNIT_STATUS[unit.unitEvaluationStatus ?? ""] ?? "chưa có"}`, action: "Mở Mẫu 07", go: () => open("/unit/quality-evaluation?tab=collective") }] : []),
+        ...(inStage(period, "STAGE_2_UNIT_MEETING") && unit && pendingUnit(unit.dossierStatus) ? [{ text: `Tổng hợp, ký & nộp lên Trường: ${DOSSIER_STATUS[unit.dossierStatus ?? ""] ?? "chưa có"}`, action: "Mở tổng hợp", go: () => open("/unit/quality-evaluation?tab=proposal") }] : []),
       ]} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -582,9 +581,6 @@ function UnitView({ period }: { period: PeriodResponseDto }) {
                                 <p className="text-sm font-medium text-slate-900">{p.fullName} <span className="font-normal text-slate-500">· {p.personalId}</span></p>
                                 {p.note && <p className="text-sm text-slate-500">Lý do trả về: {p.note}</p>}
                               </div>
-                              {p.evaluationId && (
-                                <Button size="sm" variant="ghost" className="shrink-0 text-[#21409A]" onClick={() => open("/unit/staff-evaluations")}>{p.category === "WAITING" ? "Duyệt" : "Xem hồ sơ"}</Button>
-                              )}
                             </li>
                           ))}
                         </ul>
@@ -604,63 +600,6 @@ function UnitView({ period }: { period: PeriodResponseDto }) {
   );
 }
 
-// ─── Chi bộ ──────────────────────────────────────────────────────────────────
-
-function PartyView({ period }: { period: PeriodResponseDto }) {
-  const navigate = useNavigate();
-  const [nonce, setNonce] = useState(0);
-  const res = useKeyedLoad(`${nonce}`, () => evaluationApi.getPartyStatistics(period.id));
-  const reload = () => setNonce((n) => n + 1);
-  if (res.state === "error") return <ErrorBox onRetry={reload} text="Không tải được danh sách Chi bộ (có thể bạn chưa được gán phụ trách chi bộ nào)." />;
-  if (res.state === "loading") return <Skeleton />;
-
-  const rows: PartyStatRow[] = res.data;
-  const done = rows.filter((r) => r.reviewed).length;
-  const waiting = rows.filter((r) => r.submitted && !r.reviewed).length;
-  return (
-    <div className="space-y-5">
-      <Card className="border border-slate-200 shadow-2xs">
-        <CardContent className="space-y-3 p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-base font-semibold text-slate-900">Đã nhận xét {done}/{rows.length} Đảng viên quản lý (Mẫu 03)</p>
-              <p className="text-sm text-slate-600">{waiting > 0 ? `${waiting} hồ sơ đã nộp đang chờ Chi bộ nhận xét.` : "Không còn hồ sơ nào chờ nhận xét."}</p>
-            </div>
-            <Button size="sm" onClick={() => navigate(`/party/evaluation-reviews?periodId=${period.id}`)} className="gap-1.5 bg-[#21409A] text-white hover:bg-[#1b347d]">
-              Đi tới nhận xét<ArrowRight className="h-4 w-4" />
-            </Button>
-          </div>
-          <div className="h-2 rounded-full bg-slate-100" role="progressbar" aria-label="Đã nhận xét" aria-valuenow={pct(done, rows.length)} aria-valuemin={0} aria-valuemax={100}>
-            <div className="h-2 rounded-full bg-emerald-500" style={{ width: `${pct(done, rows.length)}%` }} />
-          </div>
-        </CardContent>
-      </Card>
-      <Card className="border border-slate-200 shadow-2xs">
-        <CardContent className="overflow-x-auto p-0">
-          <Table>
-            <TableHeader>
-              <TableRow><TableHead>Đảng viên</TableHead><TableHead>Đơn vị</TableHead><TableHead>Trạng thái</TableHead></TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.length === 0 && <TableRow><TableCell colSpan={3} className="py-8 text-center text-sm text-slate-500">Chi bộ không có Đảng viên quản lý cần nhận xét.</TableCell></TableRow>}
-              {rows.map((r) => (
-                <TableRow key={r.evaluationId}>
-                  <TableCell className="font-medium text-slate-900">{r.fullName} <span className="font-normal text-slate-500">· {r.personalId}</span></TableCell>
-                  <TableCell className="text-slate-600">{r.departmentName ?? "—"}</TableCell>
-                  <TableCell>
-                    {r.reviewed ? <Badge variant="success" className="gap-1"><CheckCircle2 className="h-3.5 w-3.5" />Đã nhận xét</Badge>
-                      : r.submitted ? <Badge variant="default">Chờ nhận xét</Badge>
-                        : <Badge variant="outline">Chưa nộp hồ sơ</Badge>}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
 
 // ─── Cá nhân ─────────────────────────────────────────────────────────────────
 
@@ -684,7 +623,7 @@ function PersonalView({ period }: { period: PeriodResponseDto }) {
       </Card>
     );
   }
-  if (!ev && stageReached(period, "STAGE_2_PARTY_REVIEW")) {
+  if (!ev && stageReached(period, "STAGE_2_UNIT_MEETING")) {
     return (
       <Card className="border border-dashed border-slate-300 shadow-none">
         <CardContent className="p-8 text-center text-sm text-slate-600">Bạn không nộp hồ sơ tự đánh giá trong đợt này (đã hết hạn kê khai).</CardContent>
@@ -704,7 +643,7 @@ function PersonalView({ period }: { period: PeriodResponseDto }) {
     );
   }
 
-  const track = dossierSteps(ev.status, ev.history, !!ev.isManager && !!ev.isPartyMember, journey);
+  const track = dossierSteps(ev.status, ev.history, journey);
   const returned = ev.status === "RETURNED";
   // còn việc: nháp trong giai đoạn kê khai, hoặc bị trả về
   const editing = (ev.status === "DRAFT" && inStage(period, "STAGE_1_INDIVIDUAL")) || returned;
@@ -813,7 +752,7 @@ function StageStrip({ period }: { period: PeriodResponseDto }) {
   const journey = useQuery({ queryKey: ["my-journey", period.id], queryFn: () => evaluationApi.getMyJourney(period.id), staleTime: 60_000 });
   const unitDone = !!journey.data?.dossierStatus && journey.data.dossierStatus !== "DRAFT" && journey.data.dossierStatus !== "RETURNED";
   // giai đoạn đi theo thời gian của đợt (chung mọi khoa): khoa nộp sớm vẫn ở bình xét tới hết hạn nộp hồ sơ đơn vị
-  const items = evaluationStageItems(period).map((s) => ({ ...s, finishedEarly: unitDone && s.key === "STAGE_3_UNIT_MEETING" && s.status === "ACTIVE" }));
+  const items = evaluationStageItems(period).map((s) => ({ ...s, finishedEarly: unitDone && s.key === "STAGE_2_UNIT_MEETING" && s.status === "ACTIVE" }));
   return (
     <div className="mb-5 space-y-1.5">
     <ol aria-label="Các giai đoạn của đợt" className={`grid gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4 md:gap-0 ${items.length === 4 ? "md:grid-cols-4" : items.length === 3 ? "md:grid-cols-3" : "md:grid-cols-5"}`}>
@@ -855,14 +794,13 @@ export default function EvaluationDashboardPage() {
   const navigate = useNavigate();
   const school = isEmulationCouncilMember(user);
   const unit = !school && isUnitOperator(user);
-  const party = isPartyCellMember(user);
   const declares = declaresEvaluation(user);
   // xem được mọi đợt đã phát hành; mặc định đợt đang mở, không có thì đợt mới nhất
   const [periods, setPeriods] = useState<PeriodResponseDto[]>([]);
   const [period, setPeriod] = useState<PeriodResponseDto | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [selectedTab, setTab] = useState<string>();
-  const tab = selectedTab ?? (school ? "school" : unit ? "unit" : party && !declares ? "party" : "personal");
+  const tab = selectedTab ?? (school ? "school" : unit ? "unit" : "personal");
 
   useEffect(() => {
     evaluationApi
@@ -892,7 +830,6 @@ export default function EvaluationDashboardPage() {
             <TabsList>
               {school && <TabsTrigger value="school">Toàn trường</TabsTrigger>}
               {unit && <TabsTrigger value="unit">Đơn vị của tôi</TabsTrigger>}
-              {party && <TabsTrigger value="party">Chi bộ</TabsTrigger>}
               {declares && <TabsTrigger value="personal">Cá nhân</TabsTrigger>}
             </TabsList>
             <div className="flex items-center gap-2 text-sm text-slate-600">
@@ -912,7 +849,6 @@ export default function EvaluationDashboardPage() {
           {!school && <SchoolCouncilTasks key={`council-${period.id}`} period={period} manager={false} />}
           {school && <TabsContent value="school"><SchoolView key={period.id} period={period} /></TabsContent>}
           {unit && <TabsContent value="unit"><UnitView key={period.id} period={period} /></TabsContent>}
-          {party && <TabsContent value="party"><PartyView key={period.id} period={period} /></TabsContent>}
           {declares && <TabsContent value="personal"><PersonalView key={period.id} period={period} /></TabsContent>}
         </Tabs>
         </>

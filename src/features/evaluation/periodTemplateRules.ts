@@ -6,8 +6,7 @@ import { EES_AUDIENCES } from "@/features/templateEditorV3/templateMeta";
  */
 export const PERIOD_PHASES = [
   { key: "STAGE_1_INDIVIDUAL", audience: EES_AUDIENCES[0], codes: ["MAU_01", "MAU_06_CSTDCS"] },
-  { key: "STAGE_2_PARTY_REVIEW", audience: EES_AUDIENCES[1], codes: ["MAU_03"] },
-  { key: "STAGE_3_UNIT_MEETING", audience: EES_AUDIENCES[2], codes: ["MAU_1_TO_TRINH", "MAU_4_TAP_THE_LDTT", "MAU_5_TAP_THE_LDXS", "MAU_07_DON_VI"] },
+  { key: "STAGE_2_UNIT_MEETING", audience: EES_AUDIENCES[1], codes: ["MAU_1_TO_TRINH", "MAU_4_TAP_THE_LDTT", "MAU_5_TAP_THE_LDXS", "MAU_07_DON_VI"] },
 ] as const;
 
 export const REQUIRED_TEMPLATE_CODES: string[] = PERIOD_PHASES.flatMap((p) => [...p.codes]);

@@ -30,7 +30,6 @@ import {
   FileSignature,
   FolderDown,
   FlaskConical,
-  MessageSquareText,
   Clock3,
   XCircle,
   Eye,
@@ -39,8 +38,7 @@ import { Pagination } from "@/components/common/Pagination";
 import { DocumentPreviewDialog, type PreviewDoc } from "@/features/evaluation/components/DocumentPreviewDialog";
 import { useAuth } from "@/context/AuthContext";
 import { LeaderCommentsPanel } from "@/components/evaluation/LeaderCommentsPanel";
-import { exportMau0102, isWorkerForm, LEADER_PART_BLANK, mau0102Blob, mau0102Payload, mau03PartyBlob, mau03PartyPayload, part4From, type DocPayload, type Mau0102Part3 } from "@/features/evaluation/exportDossier";
-import { usePartyCells } from "@/features/users/hooks/usePartyCells";
+import { exportMau0102, isWorkerForm, LEADER_PART_BLANK, mau0102Blob, mau0102Payload, part4From, type DocPayload, type Mau0102Part3 } from "@/features/evaluation/exportDossier";
 import type { LeaderCommentRow } from "@/features/evaluation/api";
 import { useEvaluationDevTools } from "@/features/evaluation/useEvaluationDevTools";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -598,17 +596,6 @@ export default function UnitEvaluationProposalMasterPage() {
     }
   };
 
-  const handleDevSeedPartyReviews = async () => {
-    if (!selectedPeriodId) return;
-    try {
-      await evaluationApi.seedPartyReviews("CB_CNTT", selectedPeriodId);
-      toast.success(MSG.seedPartySuccess);
-      if (selectedDeptId) await loadData(selectedPeriodId, selectedDeptId);
-    } catch (err: unknown) {
-      toast.error(getErrorMessage(err, MSG.seedPartyFailed));
-    }
-  };
-
   const handleDevSeedUnitVotes = async () => {
     if (!selectedPeriodId) return;
     try {
@@ -1050,10 +1037,9 @@ export default function UnitEvaluationProposalMasterPage() {
       archiveKey: "MAU_07", make: kept("MAU_07", () => fill("MAU_07_DON_VI", mau07Data())),
       payload: () => ({ kind: "FORM", code: "MAU_07_DON_VI", values: { ...extrasOf("MAU_07_DON_VI"), ...mau07Data() }, context: unitContext() }) },
   ];
-  // hồ sơ cá nhân: Mẫu 01/02 mọi người; Mẫu 03 nếu chi bộ đã nhận xét; Mẫu 6 nếu được đề nghị CSTĐCS
-  const { data: partyCells = [] } = usePartyCells();
+  // hồ sơ cá nhân: Mẫu 01/02 mọi người; Mẫu 6 nếu được đề nghị CSTĐCS
   const isCstdcsNominee = (userId: string) => nominations.some((n) => n.userId === userId && n.isRecommended && /CSTDCS|CSTĐCS/i.test(n.awardTitle ?? ""));
-  // mẫu bổ sung của đợt (đơn vị, từng người, chi bộ) — vào bộ hồ sơ như các mẫu khác
+  // mẫu bổ sung của đợt (đơn vị, từng người) — vào bộ hồ sơ như các mẫu khác
   const { data: supplementDocs, isFetched: supplementsFetched } = useQuery({
     queryKey: ["ees-supplements-dossier", dossier?.id],
     queryFn: () => formTemplateApi.supplementsOfDossier(dossier!.id),
@@ -1077,12 +1063,6 @@ export default function UnitEvaluationProposalMasterPage() {
       make: kept(`MAU_0102:${ev.id}`, async () => (await mau0102Blob(ev, part3For(r), part4From(ev as Parameters<typeof part4From>[0], decision))).blob),
       payload: () => mau0102Payload(ev, part3For(r), part4From(ev as Parameters<typeof part4From>[0], decision)),
     }];
-    if (ev.partyCellReview) out.push({
-      folder: "Chi_bo", form: "Mẫu 03", title: r.fullName, kind: "docx", fileName: `03_Nhan_xet_chi_bo_${ev.personalId || r.fullName}.docx`,
-      archiveKey: `MAU_03:${ev.id}`,
-      make: kept(`MAU_03:${ev.id}`, async () => (await mau03PartyBlob(ev, partyCells.find((c) => c.id === ev.partyCellId)?.name))!.blob),
-      payload: () => mau03PartyPayload(ev, partyCells.find((c) => c.id === ev.partyCellId)?.name),
-    });
     if (isCstdcsNominee(ev.userId)) out.push({
       folder: "CSTDCS", form: "Mẫu 6", title: r.fullName, kind: "docx", fileName: `06_Bao_cao_CSTDCS_${ev.personalId || r.fullName}.docx`,
       archiveKey: `MAU_06:${ev.id}`,
@@ -1091,7 +1071,6 @@ export default function UnitEvaluationProposalMasterPage() {
     });
     const who = ev.personalId || r.fullName;
     for (const s of supplementDocs?.persons?.[ev.id] ?? []) out.push(supplementDoc(s, ev.id, "Ca_nhan", who, { periodId: selectedPeriodId, evaluationId: ev.id }));
-    for (const s of supplementDocs?.party?.[ev.id] ?? []) out.push(supplementDoc(s, ev.id, "Chi_bo", who, { periodId: selectedPeriodId, evaluationId: ev.id }));
     return out;
   };
   const isUnitHead = (user?.roles ?? []).some((r) => r.name === "QUAN_TRI_VIEN_KHOA");
@@ -1313,12 +1292,12 @@ export default function UnitEvaluationProposalMasterPage() {
   }
 
   // chưa tới giai đoạn Bình xét: không thao tác được — chỉ báo ngày mở (qua rồi vẫn vào xem lại)
-  if (selectedPeriod && !stageReached(selectedPeriod, "STAGE_3_UNIT_MEETING")) {
+  if (selectedPeriod && !stageReached(selectedPeriod, "STAGE_2_UNIT_MEETING")) {
     return (
       <div className="mx-auto max-w-7xl space-y-6 pb-16">
         <PageHeader title="Đánh giá & bình xét cấp đơn vị" breadcrumbs={[{ label: "Đánh giá & thi đua", href: "/evaluation/dashboard" }, { label: "Bình xét đơn vị" }]} />
         <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-6 text-center text-sm text-amber-800">
-          Chưa tới giai đoạn Bình xét{stageOpensOn(selectedPeriod, "STAGE_3_UNIT_MEETING") ? ` — mở sau ngày ${stageOpensOn(selectedPeriod, "STAGE_3_UNIT_MEETING")} (chốt danh sách bình xét)` : ""}.
+          Chưa tới giai đoạn Bình xét{stageOpensOn(selectedPeriod, "STAGE_2_UNIT_MEETING") ? ` — mở sau ngày ${stageOpensOn(selectedPeriod, "STAGE_2_UNIT_MEETING")} (chốt danh sách bình xét)` : ""}.
         </p>
       </div>
     );
@@ -2036,10 +2015,6 @@ export default function UnitEvaluationProposalMasterPage() {
             <Button type="button" size="sm" variant="outline" onClick={handleDevSeedStaff} className="h-8 bg-white text-xs">
               <Users className="h-4 w-4" />
               Tạo hồ sơ viên chức
-            </Button>
-            <Button type="button" size="sm" variant="outline" onClick={handleDevSeedPartyReviews} className="h-8 bg-white text-xs">
-              <MessageSquareText className="h-4 w-4" />
-              Điền nhận xét Chi bộ
             </Button>
             <Button type="button" size="sm" variant="outline" onClick={handleDevSeedUnitVotes} className="h-8 bg-white text-xs">
               <CheckCircle2 className="h-4 w-4" />

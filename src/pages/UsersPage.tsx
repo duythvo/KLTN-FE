@@ -1,9 +1,7 @@
 import { useAuth } from "@/context/AuthContext";
 import { adminError } from "@/features/systemAdmin/api";
 import { AccountActions } from "@/features/users/AccountActions";
-import { PartyCellsDialog } from "@/features/users/PartyCells";
 import { ImportUsersDialog } from "@/features/users/ImportUsersDialog";
-import { usePartyCells } from "@/features/users/hooks/usePartyCells";
 import { isAdmin } from "@/lib/roleUtils";
 import {
 Building2,
@@ -64,7 +62,6 @@ const AVAILABLE_ROLES = [
   { value: "THU_KY", label: "Thư ký (Sáng kiến)" },
   { value: "QUAN_TRI_VIEN_QLKH_HTQT", label: "Quản trị viên QLKH & HTQT" },
   { value: "ADMIN_TCHC", label: "Quản trị viên Phòng TCHC" },
-  { value: "BI_THU_CHI_BO", label: "Bí thư Chi bộ" },
 ];
 // Vai trò ADMIN (Quản trị viên hệ thống) không cấp / gỡ được trên giao diện: BE từ chối.
 
@@ -234,11 +231,9 @@ function EditUserForm({
   const [selectedRoles, setSelectedRoles] = useState<string[]>(
     user.roles?.map((r) => r.name) ?? [],
   );
-  const { data: partyCells = [] } = usePartyCells();
   const [staff, setStaff] = useState({
     isManager: user.isManager ?? false,
     isPartyMember: user.isPartyMember ?? false,
-    partyCellId: user.partyCellId ?? "",
     hireDate: user.hireDate ?? "",
     isEvaluationSubject: user.isEvaluationSubject ?? true,
   });
@@ -282,7 +277,6 @@ function EditUserForm({
           roles: selectedRoles,
           isManager: staff.isManager,
           isPartyMember: staff.isPartyMember,
-          partyCellId: staff.isPartyMember ? staff.partyCellId : "",
           isEvaluationSubject: staff.isEvaluationSubject,
           ...(staff.hireDate ? { hireDate: staff.hireDate } : {}),
         },
@@ -417,24 +411,6 @@ function EditUserForm({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="edit-partyCell" className="text-xs">Chi bộ</Label>
-              <Select
-                value={staff.partyCellId || "__none__"}
-                onValueChange={(v) => setStaff({ ...staff, partyCellId: v === "__none__" ? "" : v })}
-                disabled={!staff.isPartyMember}
-              >
-                <SelectTrigger id="edit-partyCell" className="h-9 text-xs bg-white">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none__" className="text-xs">Chưa chọn</SelectItem>
-                  {partyCells.map((c) => (
-                    <SelectItem key={c.id} value={c.id} className="text-xs">{c.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
               <Label htmlFor="edit-hireDate" className="text-xs">Ngày tuyển dụng</Label>
               <Input
                 id="edit-hireDate"
@@ -478,7 +454,6 @@ function UsersWorkspace() {
 
   const [showCreate, setShowCreate] = useState(false);
   const [editingUser, setEditingUser] = useState<UserResponse | null>(null);
-  const [showPartyCells, setShowPartyCells] = useState(false);
   const [showImport, setShowImport] = useState(false);
 
   const { departments = [] } = useAllDepartments();
@@ -655,15 +630,6 @@ function UsersWorkspace() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setShowPartyCells(true)}
-              className="h-8 text-xs gap-1.5"
-            >
-              <Flag className="h-3.5 w-3.5" />
-              Quản lý Chi bộ
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
               onClick={() => setShowImport(true)}
               className="h-8 text-xs gap-1.5"
             >
@@ -804,7 +770,6 @@ function UsersWorkspace() {
         </DialogContent>
       </Dialog>
 
-      <PartyCellsDialog open={showPartyCells} onOpenChange={setShowPartyCells} />
       <ImportUsersDialog open={showImport} onOpenChange={setShowImport} />
 
       {/* ── Dialog Edit User ── */}

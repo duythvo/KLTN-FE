@@ -6,7 +6,6 @@ export type MonthlyRatingGrade = "A" | "B" | "C" | "D" | "KHONG_XEP_LOAI" | "NGH
 export type PersonalEvaluationStatus =
   | "DRAFT"
   | "SUBMITTED"
-  | "PARTY_REVIEWED"
   /** Trưởng đơn vị đã duyệt — hồ sơ vào danh sách bình xét thi đua cá nhân. */
   | "UNIT_APPROVED"
   | "UNIT_REVIEWED"
@@ -34,15 +33,15 @@ export interface PeriodResponseDto {
   name: string;
   ratingDeadline: string;
   startDate: string;
+  /** Hạn nộp hồ sơ cá nhân = chốt danh sách bình xét. */
   personalDeadline: string;
-  /** Hạn chi bộ nhận xét & trưởng đơn vị duyệt = chốt danh sách bình xét. */
-  reviewDeadline: string;
   unitDeadline: string;
   /** Tên / mô tả từng giai đoạn (thẻ giai đoạn khi tạo đợt); null = tên mặc định. */
   phases?: PeriodPhase[] | null;
-  /** Không còn dùng (đợt kết thúc khi ban hành quyết định); đợt cũ / công cụ kiểm thử có thể có. */
+  /** Hạn công bố (GĐ3 Hội đồng trường duyệt và công bố); hết hạn thì đợt kết thúc. */
   endDate?: string;
   status: PeriodStatus;
+  /** STAGE_1_INDIVIDUAL | STAGE_2_UNIT_MEETING | STAGE_3_SCHOOL_PUBLISH | STAGE_DONE (backend tính theo mốc). */
   activeStage?: string;
   createdAt: string;
 }
@@ -54,7 +53,7 @@ export interface EndStageEarlyRequestDto {
   note?: string;
 }
 
-/** Thẻ giai đoạn của đợt: key STAGE_1_INDIVIDUAL | STAGE_2_PARTY_REVIEW | STAGE_3_UNIT_MEETING. */
+/** Thẻ giai đoạn của đợt: key STAGE_1_INDIVIDUAL | STAGE_2_UNIT_MEETING | STAGE_3_SCHOOL_PUBLISH. */
 export interface PeriodPhase {
   key: string;
   name: string;
@@ -72,9 +71,8 @@ export interface UpdatePeriodRequestDto {
   ratingDeadline?: string;
   startDate?: string;
   personalDeadline?: string;
-  reviewDeadline?: string;
   unitDeadline?: string;
-  /** GĐ4 Công bố: hạn Hội đồng trường bỏ phiếu duyệt khoa. */
+  /** GĐ3: hạn Hội đồng trường bỏ phiếu duyệt khoa (hạn công bố). */
   endDate?: string;
   status?: PeriodStatus;
   activeStage?: string;
@@ -93,10 +91,8 @@ export interface CreatePeriodRequest {
   templates?: Record<string, string>;
   startDate: string;
   personalDeadline: string;
-  /** Hạn chi bộ nhận xét & trưởng đơn vị duyệt = chốt danh sách bình xét. */
-  reviewDeadline: string;
   unitDeadline: string;
-  /** GĐ4 Công bố: hạn Hội đồng trường bỏ phiếu duyệt khoa (hết hạn thì đợt kết thúc). */
+  /** GĐ3: hạn Hội đồng trường bỏ phiếu duyệt khoa (hạn công bố — hết hạn thì đợt kết thúc). */
   endDate: string;
 }
 
@@ -253,43 +249,6 @@ export interface PersonalEvaluationRequestDto {
   proxySignatureScanUrl?: string;
 }
 
-export interface PartyCellReviewResponseDto {
-  id: string;
-  evaluationId: string;
-  partyCellId: string;
-  reviewerId: string;
-  reviewerName?: string;
-  /** Bản ghép 4 mục con của mục 1.1 (backend tạo). */
-  politicalMoralAssessment: string;
-  /** Mẫu 03 mục 1.1 — 4 mục con theo mẫu gốc. */
-  politicalIdeology?: string;
-  ethicsLifestyle?: string;
-  disciplineAwareness?: string;
-  workStyle?: string;
-  dutyAssessment?: string;
-  leadershipAssessment: string;
-  weaknesses?: string;
-  signatureUrl?: string;
-  reviewedAt: string;
-  /** Biến mới của mẫu Mẫu 03 (form sinh theo mẫu). */
-  extraValues?: Record<string, unknown> | null;
-}
-
-export interface PartyCellReviewRequestDto {
-  evaluationId: string;
-  /** Mẫu 03 mục 1.1 — 4 mục con theo mẫu gốc. */
-  politicalIdeology: string;
-  ethicsLifestyle: string;
-  disciplineAwareness: string;
-  workStyle: string;
-  dutyAssessment?: string;
-  leadershipAssessment: string;
-  weaknesses?: string;
-  signatureUrl?: string;
-  /** Biến mới của mẫu Mẫu 03 (form sinh theo mẫu). */
-  extraValues?: Record<string, unknown> | null;
-}
-
 export interface PersonalEvaluationResponseDto {
   id: string;
   periodId: string;
@@ -322,7 +281,6 @@ export interface PersonalEvaluationResponseDto {
   proxySignatureScanUrl?: string;
   isManager?: boolean;
   isPartyMember?: boolean;
-  partyCellId?: string;
   returnReason?: string;
   /** Rating confirmed by the unit meeting (round 1 vote or re-rating). */
   unitRating?: AnnualEvaluationRating;
@@ -334,7 +292,6 @@ export interface PersonalEvaluationResponseDto {
   submittedAt?: string;
   createdAt: string;
   updatedAt: string;
-  partyCellReview?: PartyCellReviewResponseDto;
 
   // Điều kiện bình xét thi đua & Kỷ luật
   workingMonths?: number;
@@ -373,7 +330,7 @@ export interface PersonalEvaluationResponseDto {
   history?: EvaluationActionLogDto[];
 }
 
-export type EvaluationAction = "SUBMITTED" | "RESUBMITTED" | "PARTY_REVIEWED" | "APPROVED" | "RETURNED";
+export type EvaluationAction = "SUBMITTED" | "RESUBMITTED" | "APPROVED" | "RETURNED";
 
 export interface EvaluationActionLogDto {
   action: EvaluationAction;
@@ -533,7 +490,7 @@ export interface EmulationDossierRequestDto {
 }
 
 export interface EmulationDossierResponseDto {
-  /** Bộ hồ sơ đã lưu lúc nộp: mã tài liệu (MAU_07, MAU_0102:<evaluationId>, MAU_03:…, MAU_06:…) -> object key. */
+  /** Bộ hồ sơ đã lưu lúc nộp: mã tài liệu (MAU_07, MAU_0102:<evaluationId>, MAU_06:…) -> object key. */
   archivedFiles?: Record<string, string>;
   /** Tài liệu đã chốt dữ liệu lúc Ký nộp (file tạo khi mở lần đầu qua getDossierDocument). */
   snapshotKeys?: string[];

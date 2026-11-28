@@ -87,14 +87,12 @@ export const SIGNER_KINDS: { value: SignerKind; label: string; needsRole?: boole
   { value: "UNIT_ROLE", label: "Vai trò trong đơn vị", needsRole: true },
   { value: "SCHOOL_ROLE", label: "Vai trò cấp trường", needsRole: true },
   { value: "MEETING_SECRETARY", label: "Thư ký cuộc họp (hồ sơ thi đua)" },
-  { value: "PARTY_SECRETARY", label: "Bí thư chi bộ của người được đánh giá" },
   { value: "PICK", label: "Người gửi chọn khi gửi ký" },
 ];
 
 /** Roles offered for "Vai trò…" (any role name of the roles table is accepted by the server). */
 export const SIGNER_ROLES: { value: string; label: string; scope: "unit" | "school" }[] = [
   { value: "QUAN_TRI_VIEN_KHOA", label: "Trưởng khoa (Quản trị viên khoa)", scope: "unit" },
-  { value: "BI_THU_CHI_BO", label: "Bí thư chi bộ", scope: "unit" },
   { value: "CHU_TICH_HD_TRUONG", label: "Hiệu trưởng (Chủ tịch HĐ trường)", scope: "school" },
   { value: "ADMIN_TCHC", label: "Phòng TC-HC", scope: "school" },
   { value: "TV_HOI_DONG_TRUONG", label: "Thành viên HĐ trường", scope: "school" },

@@ -34,9 +34,7 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   "/unit/proxy-evaluation": UNIT_MANAGERS,
   "/unit/voting-room": UNIT_MANAGERS,
   // /evaluation/unit-voting: mọi người đăng nhập — phòng chỉ mở bằng mã của vòng (QR chiếu tại cuộc họp)
-  "/party/evaluation-reviews": ["ADMIN", "BI_THU_CHI_BO"],
   // Duyệt hồ sơ: chỉ trưởng đơn vị (backend cũng chỉ cho trưởng đơn vị duyệt / trả về); thư ký dùng trang Nộp hộ
-  "/unit/staff-evaluations": ["ADMIN", "QUAN_TRI_VIEN_KHOA"],
   "/unit/quality-evaluation": UNIT_MANAGERS,
   "/unit/emulation-proposal": UNIT_MANAGERS,
   // GET /submitted-dossiers/units: trưởng đơn vị (đơn vị mình), TC-HC (mọi đơn vị)
@@ -73,7 +71,7 @@ const matches = (pattern: string, path: string) => {
 
 /** Trang thuộc phân hệ Đánh giá & Thi đua (cũng dùng để Sidebar tự chuyển phân hệ). */
 export const isEvaluationPath = (p: string): boolean =>
-  p.startsWith("/evaluation") || p.startsWith("/unit") || p.startsWith("/party") || p === "/admin/evaluation-periods"
+  p.startsWith("/evaluation") || p.startsWith("/unit") || p === "/admin/evaluation-periods"
   || p === "/admin/monthly-ratings" || p.startsWith("/admin/evaluation-templates") || p.startsWith("/council/appraisal-dashboard")
   || p.startsWith("/council/decision-issuance") || p.startsWith("/council/voting-room") || p.startsWith("/council/advanced-awards");
 

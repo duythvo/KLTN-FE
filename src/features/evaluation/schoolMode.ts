@@ -5,8 +5,8 @@
 export const SIMPLE_SCHOOL = true;
 
 /**
- * deploy_v6 (2026-11-25): không còn cấp Trường; bỏ bước trưởng đơn vị duyệt / trả về (nộp là vào danh sách bình xét,
- * quản lý + Đảng viên vào sau khi chi bộ nhận xét); khoa ký nộp bộ hồ sơ là hoàn tất. Đồng bộ backend
+ * deploy_v6 (2026-11-25): không còn cấp Trường; bỏ bước trưởng đơn vị duyệt / trả về (nộp là vào danh sách bình xét);
+ * khoa ký nộp bộ hồ sơ là hoàn tất. Đồng bộ backend
  * SchoolReviewService.NO_SCHOOL, PersonalEvaluationServiceImpl.AUTO_APPROVE.
  */
 export const NO_SCHOOL = true;

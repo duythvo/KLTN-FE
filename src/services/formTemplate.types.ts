@@ -23,7 +23,7 @@ export interface SourceContext {
   periodId?: string | null; userId?: string | null; evaluationId?: string | null; dossierId?: string | null;
 }
 /** Ô chữ ký: ai ký và ở bước thứ mấy của luồng ký (cùng bước = ký song song). */
-export type SignerKind = "CREATOR" | "SUBJECT" | "MEETING_SECRETARY" | "PARTY_SECRETARY" | "UNIT_ROLE" | "SCHOOL_ROLE" | "PICK";
+export type SignerKind = "CREATOR" | "SUBJECT" | "MEETING_SECRETARY" | "UNIT_ROLE" | "SCHOOL_ROLE" | "PICK";
 export interface FieldSigner { kind: SignerKind; role?: string; step: number }
 export interface SourceIssue { path: string; message: string; required: boolean }
 export interface ResolvedSources { values: Record<string, unknown>; context: SourceContext; warnings: SourceIssue[]; lockedPaths: string[] }

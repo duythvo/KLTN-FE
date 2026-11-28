@@ -1,6 +1,6 @@
 /**
  * Toast messages for unit-level review & voting screens
- * (PartyCellReviewPage, UnitStaffEvaluationsPage, UnitVotingPage, VotingRoomPage,
+ * (UnitVotingPage, VotingRoomPage,
  * components/evaluation/*). UI_RULES §4: one line, ≤ 60 chars.
  */
 export const UNIT_REVIEW_MESSAGES = {
@@ -8,23 +8,14 @@ export const UNIT_REVIEW_MESSAGES = {
   loadPeriodsFailed: "Không thể tải đợt đánh giá",
   loadDepartmentFailed: "Không thể tải thông tin đơn vị",
   loadStaffEvaluationsFailed: "Không thể tải danh sách hồ sơ cán bộ",
-  loadPartyEvaluationsFailed: "Không thể tải danh sách hồ sơ Chi bộ",
   loadUnitStaffFailed: "Không thể tải danh sách nhân sự đơn vị",
 
   // Export
-  exportMau03Success: "Xuất Mẫu 03 thành công",
-  exportMau03Failed: "Không thể xuất Mẫu 03",
   exportCstdcsSuccess: "Xuất báo cáo CSTĐCS thành công",
   exportCstdcsFailed: "Không thể xuất báo cáo CSTĐCS",
 
-  // Party cell review
-  reviewRequiredFields: "Vui lòng nhập đủ các mục nhận xét (Mẫu 03 không được để trống ô nào — không có khuyết điểm thì ghi \"Không\")",
   signatureRequired: "Vui lòng ký xác nhận trước khi gửi nhận xét",
   signatureSaved: "Đã áp chữ ký vào biểu mẫu",
-  submitReviewSuccess: "Gửi nhận xét Chi bộ thành công",
-  submitReviewFailed: "Không thể gửi nhận xét Chi bộ",
-  seedPartyReviewsSuccess: "Điền nhận xét mẫu thành công",
-  seedPartyReviewsFailed: "Không thể điền nhận xét mẫu",
   seedStaffSuccess: "Tạo hồ sơ mẫu thành công",
   seedStaffFailed: "Không thể tạo hồ sơ mẫu",
 

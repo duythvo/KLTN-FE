@@ -10,7 +10,7 @@ import { getErrorMessage } from "@/lib/utils";
 
 /**
  * Mẫu bổ sung của đợt cho một hồ sơ (deploy_v6): đối tượng của mẫu quyết định ai điền — Viên chức (PERSON, trang kê khai),
- * Chi bộ (PARTY, trang nhận xét), Đơn vị (UNIT, trang hồ sơ đơn vị). Ô nhập tự sinh từ biến của mẫu; nộp thì phải điền đủ.
+ * Đơn vị (UNIT, trang hồ sơ đơn vị). Ô nhập tự sinh từ biến của mẫu; nộp thì phải điền đủ.
  */
 export function SupplementForms({ periodId, ownerType, ownerId, readOnly }: {
   periodId: string; ownerType: SupplementOwner; ownerId: string; readOnly?: boolean;

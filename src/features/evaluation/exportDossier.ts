@@ -167,7 +167,7 @@ type Mau06Json = Record<string, string> & {
 const BLANK_DECISION = "Số ……../QĐ-ĐHCN, ngày …../…./….. của Trường ĐHCN TPHCM";
 
 /**
- * Dữ liệu điền Mẫu 6 (theo mẫu số 6 của bộ biểu mẫu TĐKT) — dùng chung cho trang Kê khai, Chi bộ và gói hồ sơ đơn vị.
+ * Dữ liệu điền Mẫu 6 (theo mẫu số 6 của bộ biểu mẫu TĐKT) — dùng chung cho trang Kê khai và gói hồ sơ đơn vị.
  * Sáng kiến chỉ in khi có (nhánh "Hoàn thành xuất sắc nhiệm vụ" không cần sáng kiến, CV 882 tr.5–6);
  * II.3 chỉ năm học liền trước; bảng III chỉ dòng đã được TC-HC xác thực (lọc khi điền form).
  */
@@ -216,34 +216,4 @@ export async function exportMau06(d: DossierForExport) {
     undefined,
     ctxOf(d),
   );
-}
-
-/** Mẫu 03 — dữ liệu (không điền file); null nếu chi bộ chưa nhận xét. */
-export function mau03PartyPayload(ev: PersonalEvaluationResponseDto, partyCellName?: string): DocPayload | null {
-  const r = ev.partyCellReview;
-  if (!r) return null;
-  const t = new Date(r.reviewedAt || Date.now());
-  const proper = (partyCellName || (ev.departmentName ? `Chi bộ ${ev.departmentName}` : "")).replace(/^chi bộ\s*/i, "").trim();
-  const split = !!(r.politicalIdeology || r.ethicsLifestyle || r.disciplineAwareness || r.workStyle);
-  let position = "";
-  try { position = (JSON.parse(ev.criteriaScoresJson || "{}") as { position?: string }).position || ""; } catch { /* để trống */ }
-  const data = {
-    ...(r.extraValues ?? {}), // biến mới của mẫu Mẫu 03 (form sinh theo mẫu)
-    partyCellDisplay: proper.toUpperCase(), partyCellProperName: proper,
-    partyCellName: `Chi bộ ${proper}`, partyCellUpper: `CHI BỘ ${proper.toUpperCase()}`,
-    fullName: (ev.fullName || "").toUpperCase(), position, departmentName: ev.departmentName || "",
-    politicalIdeology: split ? r.politicalIdeology || "" : r.politicalMoralAssessment || "",
-    ethicsLifestyle: r.ethicsLifestyle || "", disciplineAwareness: r.disciplineAwareness || "", workStyle: r.workStyle || "",
-    dutyAssessment: r.dutyAssessment || "", leadershipAssessment: r.leadershipAssessment || "", weaknesses: r.weaknesses || "",
-    signDay: String(t.getDate()).padStart(2, "0"), signMonth: String(t.getMonth() + 1).padStart(2, "0"), signYear: String(t.getFullYear()),
-    secretarySignature: r.signatureUrl || "", secretaryName: r.reviewerName || "",
-  };
-  return { kind: "FORM", code: "MAU_03", values: data, context: { evaluationId: ev.id } };
-}
-
-/** Mẫu 03: nhận xét của chi bộ đối với đảng viên (từ nhận xét đã lưu); null nếu chưa có nhận xét. */
-export async function mau03PartyBlob(ev: PersonalEvaluationResponseDto, partyCellName?: string) {
-  const p = mau03PartyPayload(ev, partyCellName);
-  if (!p) return null;
-  return { name: `03_Nhan_xet_chi_bo_${ev.personalId || "dang_vien"}.docx`, blob: await fillForm("MAU_03", p.values, undefined, p.context) };
 }
