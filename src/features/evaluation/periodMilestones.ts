@@ -1,14 +1,14 @@
 
 /**
- * Ô nhập công văn và 5 mốc thời gian của đợt đánh giá — dùng chung cho Tạo đợt và Sửa đợt (chỉ đợt nháp).
+ * Ô nhập công văn và các mốc thời gian của đợt đánh giá — dùng chung cho Tạo đợt và Sửa đợt (chỉ đợt nháp).
  * Mốc chỉ chọn ngày ("YYYY-MM-DD"): ngày bắt đầu tính từ 00:00, các hạn tính hết 23:59:59 của ngày đó.
  * Kiểm tra ngay khi nhập (backend kiểm tra lại cùng quy tắc):
  * - mốc từ hôm nay trở đi (mốc không đổi khi sửa thì bỏ qua);
- * - hạn nạp điểm < bắt đầu < hạn cá nhân < hạn duyệt < hạn đơn vị, mỗi mốc khác ngày mốc trước;
+ * - hạn nạp điểm < bắt đầu < hạn cá nhân < hạn đơn vị < hạn công bố, mỗi mốc khác ngày mốc trước;
  * - không có ngày kết thúc: đợt kết thúc khi ban hành quyết định khen thưởng;
  * - nhập xong (và đúng) mốc trước mới mở mốc sau.
  */
-export type MilestoneKey = "ratingDeadline" | "startDate" | "personalDeadline" | "reviewDeadline" | "unitDeadline" | "endDate";
+export type MilestoneKey = "ratingDeadline" | "startDate" | "personalDeadline" | "unitDeadline" | "endDate";
 export type Milestones = Record<MilestoneKey, string>;
 
 import { NO_SCHOOL } from "@/features/evaluation/schoolMode";
@@ -16,18 +16,17 @@ import { NO_SCHOOL } from "@/features/evaluation/schoolMode";
 const ALL_MILESTONES: { key: MilestoneKey; label: string; hint?: string }[] = [
   { key: "ratingDeadline", label: "Hạn nạp điểm tháng", hint: "Hạn khoa nạp và gửi danh sách xếp loại tháng cho Phòng TC-HC." },
   { key: "startDate", label: "Ngày bắt đầu" },
-  { key: "personalDeadline", label: "Hạn nộp hồ sơ cá nhân" },
-  { key: "reviewDeadline", label: "Hạn duyệt hồ sơ (chốt DS bình xét)",
-    hint: "Chi bộ nhận xét, trưởng đơn vị duyệt / trả về đến hết ngày này; sau đó bắt đầu giai đoạn bình xét." },
+  { key: "personalDeadline", label: "Hạn nộp hồ sơ cá nhân (chốt DS bình xét)",
+    hint: "Viên chức nộp / nộp lại hồ sơ bị trả về đến hết ngày này; sau đó danh sách bình xét được chốt và bắt đầu giai đoạn bình xét." },
   { key: "unitDeadline", label: "Hạn nộp hồ sơ đơn vị",
-    hint: "Sau mốc này là giai đoạn Công bố (Hội đồng trường duyệt khoa)." },
+    hint: "Sau mốc này là giai đoạn Hội đồng trường duyệt và công bố." },
   { key: "endDate", label: "Hạn công bố", hint: "Hội đồng trường bỏ phiếu duyệt khoa đến hết ngày này; sau đó đợt tự kết thúc." },
 ];
 /** deploy_v6: nạp điểm tháng không còn là giai đoạn — bỏ mốc hạn nạp điểm (backend tự đặt trước ngày bắt đầu). */
 export const MILESTONES = NO_SCHOOL ? ALL_MILESTONES.filter((m) => m.key !== "ratingDeadline") : ALL_MILESTONES;
 
 export const EMPTY_MILESTONES: Milestones = {
-  ratingDeadline: "", startDate: "", personalDeadline: "", reviewDeadline: "", unitDeadline: "", endDate: "",
+  ratingDeadline: "", startDate: "", personalDeadline: "", unitDeadline: "", endDate: "",
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");

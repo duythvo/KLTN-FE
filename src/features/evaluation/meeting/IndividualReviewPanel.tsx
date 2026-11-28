@@ -81,7 +81,7 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
 
   // Danh sách bình xét = hồ sơ đã được trưởng đơn vị duyệt; hồ sơ chờ duyệt / bị trả về bị loại khi chốt danh sách
   const declared = evaluations.filter(e => e.status === "UNIT_APPROVED" || e.status === "UNIT_REVIEWED" || e.status === "FINAL_APPROVED");
-  const notApproved = evaluations.filter(e => e.status === "SUBMITTED" || e.status === "PARTY_REVIEWED" || e.status === "RETURNED");
+  const notApproved = evaluations.filter(e => e.status === "SUBMITTED" || e.status === "RETURNED");
   const reviewDeadline = plan.data?.windowStart ?? evaluations.find(e => e.reviewDeadline)?.reviewDeadline;
   const listFrozen = !reviewDeadline || new Date() >= new Date(reviewDeadline);
   const vote1 = new Map((r1.data?.candidates ?? []).map(c => [c.evaluationId, c]));

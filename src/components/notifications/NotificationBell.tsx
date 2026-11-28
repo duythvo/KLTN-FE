@@ -23,7 +23,6 @@ const ICONS: Record<NotificationType, typeof Bell> = {
   PERIOD_OPENED: CalendarCheck2,
   MONTHLY_RATING_BATCH_SUBMITTED: CalendarCheck2,
   DOSSIER_PROXY_SUBMITTED: BadgeCheck,
-  PARTY_REVIEWED: BadgeCheck,
   DOSSIER_PENDING_REVIEW: AlarmClock,
   HISTORY_REVIEWED: BadgeCheck,
   UNIT_HEAD_ASSIGNED: BadgeCheck,

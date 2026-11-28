@@ -15,15 +15,14 @@ export const TEMPLATE_TYPES = [
 export const AUDIENCES = ["Viên chức/Người lao động", "Đơn vị/Khoa/Viện", "Phòng QLKH & HTQT"];
 
 /** Đối tượng (nhóm người điền) của mẫu đánh giá viên chức — khớp danh mục dữ liệu (ees-data-catalog.json). */
-export const EES_AUDIENCES = ["Viên chức / Người lao động", "Chi bộ (Bí thư, chi ủy)", "Đơn vị (Trưởng đơn vị, thư ký)", "Nhà trường (TC-HC, Hội đồng, Hiệu trưởng)"];
+export const EES_AUDIENCES = ["Viên chức / Người lao động", "Đơn vị (Trưởng đơn vị, thư ký)", "Nhà trường (TC-HC, Hội đồng, Hiệu trưởng)"];
 /** Đối tượng mặc định theo chức năng (EES:MAU_01 → Viên chức…). */
 export function eesAudienceOf(type?: string | null) {
   const code = (type ?? "").toUpperCase().replace(/^EES:/, "");
   if (["MAU_01", "MAU_02", "MAU_06_CSTDCS"].includes(code)) return EES_AUDIENCES[0];
-  if (code === "MAU_03") return EES_AUDIENCES[1];
   if (code === "BO_SUNG") return EES_AUDIENCES[0]; // mẫu bổ sung: mặc định viên chức, đổi được
-  if (["QD_KHEN_THUONG", "BIEN_BAN_HD_TRUONG"].includes(code)) return EES_AUDIENCES[3];
-  return EES_AUDIENCES[2];
+  if (["QD_KHEN_THUONG", "BIEN_BAN_HD_TRUONG"].includes(code)) return EES_AUDIENCES[2];
+  return EES_AUDIENCES[1];
 }
 
 export const templateTypeLabel = (value?: string | null) =>

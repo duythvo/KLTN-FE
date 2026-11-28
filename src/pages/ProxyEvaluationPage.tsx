@@ -307,7 +307,7 @@ export default function ProxyEvaluationPage() {
         <DossierTaskList tasks={proxyTasks} />
         {existingEvaluation && (
           <StepTimeline
-            {...dossierSteps(existingEvaluation.status, existingEvaluation.history, !!existingEvaluation.isManager && !!existingEvaluation.isPartyMember)}
+            {...dossierSteps(existingEvaluation.status, existingEvaluation.history)}
             error={existingEvaluation.status === "RETURNED"}
             events={dossierEvents(existingEvaluation.history, existingEvaluation.createdAt)}
           />

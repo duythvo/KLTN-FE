@@ -2,11 +2,11 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { formTemplateApi, type FormTemplateCode } from "@/features/evaluation/formTemplates";
 
-/** Chức năng có form sinh theo mẫu (kê khai, chi bộ) — xem thêm ô nào gắn ý nghĩa nghiệp vụ. */
-const DYNAMIC = ["MAU_01", "MAU_03"];
+/** Chức năng có form sinh theo mẫu (kê khai) — xem thêm ô nào gắn ý nghĩa nghiệp vụ. */
+const DYNAMIC = ["MAU_01"];
 
 /**
- * Xem trước "Ô nhập sẽ hiện cho người điền" của một chức năng (mẫu đang gắn chung). Kê khai / chi bộ: toàn bộ form sinh theo mẫu —
+ * Xem trước "Ô nhập sẽ hiện cho người điền" của một chức năng (mẫu đang gắn chung). Kê khai: toàn bộ form sinh theo mẫu —
  * ô "→ nghiệp vụ" ghi vào đúng trường hệ thống (tên biến trùng khoá / mã danh mục), ô "biến mới" vào Thông tin bổ sung.
  * Không có ô nào gắn nghiệp vụ thì trang giữ form cố định. Chức năng khác: chỉ biến mới.
  */

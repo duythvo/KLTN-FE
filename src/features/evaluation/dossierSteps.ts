@@ -18,21 +18,20 @@ export interface MyJourney {
  * Các bước của hồ sơ tự đánh giá cá nhân và bước hiện tại theo trạng thái (steps.length = đã xong hết).
  * Có `journey` thì giai đoạn trường biết đang ở bước nào (khoa nộp lên trường → Hội đồng thẩm định → quyết định).
  */
-export function dossierSteps(status: string | undefined, history: EvaluationActionLogDto[] | undefined, needsParty: boolean, journey?: MyJourney | null) {
+export function dossierSteps(status: string | undefined, history: EvaluationActionLogDto[] | undefined, journey?: MyJourney | null) {
   const lastAt = (...actions: EvaluationAction[]) =>
     [...(history ?? [])].reverse().find((h) => actions.includes(h.action))?.createdAt;
   const steps: ProgressStep[] = [
     { key: "draft", label: "Kê khai", waiting: "Hoàn thành kê khai rồi ký và nộp" },
     { key: "submit", label: "Nộp hồ sơ", at: lastAt("SUBMITTED", "RESUBMITTED") },
-    ...(needsParty ? [{ key: "party", label: "Chi bộ nhận xét", at: lastAt("PARTY_REVIEWED"), waiting: "Đang chờ Bí thư Chi bộ nhận xét (Mẫu 03)" }] : []),
-    // deploy_v6: không còn bước đơn vị duyệt — nộp (chi bộ nhận xét) là vào danh sách; GĐ4: Hội đồng trường duyệt hồ sơ khoa
+    // deploy_v6: không còn bước đơn vị duyệt — nộp là vào danh sách; GĐ3: Hội đồng trường duyệt hồ sơ khoa
     ...(NO_SCHOOL ? [] : [{ key: "unit", label: "Đơn vị duyệt", at: lastAt("APPROVED"), waiting: "Đang chờ Trưởng đơn vị duyệt hồ sơ" }]),
     { key: "meeting", label: "Bình xét tại đơn vị", waiting: "Đang chờ đơn vị họp bình xét và bỏ phiếu" },
     { key: "dossier", label: "Khoa nộp lên Trường", at: journey?.dossierSubmittedAt ?? undefined,
       waiting: "Đang chờ đơn vị tổng hợp, ký và nộp hồ sơ lên Trường" },
     ...(NO_SCHOOL ? [{ key: "school", label: "Hội đồng trường duyệt",
       waiting: journey?.dossierStatus === "RETURNED" ? "Hội đồng trường không thông qua hồ sơ khoa"
-        : "Hết hạn nộp hồ sơ đơn vị thì Hội đồng trường bỏ phiếu duyệt hồ sơ khoa (giai đoạn Công bố)" }] : [
+        : "Hết hạn nộp hồ sơ đơn vị thì Hội đồng trường bỏ phiếu duyệt hồ sơ khoa (giai đoạn Hội đồng trường duyệt và công bố)" }] : [
       { key: "council", label: "Trường thẩm định", waiting: "Hội đồng Thi đua – Khen thưởng trường đang thẩm định hồ sơ đơn vị" },
       { key: "decision", label: "Quyết định công nhận", at: journey?.decisionSignDate ?? undefined, waiting: "Đang chờ Hiệu trưởng ký ban hành quyết định" },
     ]),
@@ -40,8 +39,7 @@ export function dossierSteps(status: string | undefined, history: EvaluationActi
   const idx = (key: string) => steps.findIndex((s) => s.key === key);
   const ds = journey?.dossierStatus;
   const current =
-    status === "SUBMITTED" ? idx(needsParty ? "party" : NO_SCHOOL ? "meeting" : "unit")
-    : status === "PARTY_REVIEWED" ? idx(NO_SCHOOL ? "meeting" : "unit")
+    status === "SUBMITTED" ? idx(NO_SCHOOL ? "meeting" : "unit")
     : status === "UNIT_APPROVED" ? idx("meeting")
     : status === "UNIT_REVIEWED" ? (
       NO_SCHOOL ? (journey?.dossierSubmittedAt ? idx("school") : idx("dossier"))
@@ -58,7 +56,6 @@ export function dossierSteps(status: string | undefined, history: EvaluationActi
 export const DOSSIER_STATUS_LABEL: Record<string, string> = {
   DRAFT: "Bản nháp",
   SUBMITTED: "Đã nộp",
-  PARTY_REVIEWED: "Chi bộ đã nhận xét",
   UNIT_APPROVED: NO_SCHOOL ? "Trong danh sách bình xét" : "Đơn vị đã duyệt",
   UNIT_REVIEWED: NO_SCHOOL ? "Đơn vị đã duyệt" : "Đơn vị đã bình xét",
   FINAL_APPROVED: "Trường đã phê duyệt",
@@ -68,7 +65,6 @@ export const DOSSIER_STATUS_LABEL: Record<string, string> = {
 const EVENT: Record<string, Pick<TimelineEvent, "step" | "label" | "tone">> = {
   SUBMITTED: { step: "submit", label: "Nộp hồ sơ" },
   RESUBMITTED: { step: "submit", label: "Nộp lại sau khi sửa" },
-  PARTY_REVIEWED: { step: "party", label: "Chi bộ nhận xét (Mẫu 03)" },
   APPROVED: { step: NO_SCHOOL ? "meeting" : "unit", label: NO_SCHOOL ? "Vào danh sách bình xét" : "Đơn vị duyệt vào danh sách bình xét", tone: "success" },
   RETURNED: { step: "unit", label: "Đơn vị trả về để sửa", tone: "danger" },
 };

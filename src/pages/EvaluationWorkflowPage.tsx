@@ -1,5 +1,4 @@
 import { OpenVoteBanner } from "@/features/evaluation/meeting/OpenVoteBanner";
-import { NO_SCHOOL, SIMPLE_SCHOOL } from "@/features/evaluation/schoolMode";
 import { PhaseTimeline } from "@/components/common/PhaseTimeline";
 import { evaluationProgress, evaluationStageItems } from "@/features/evaluation/stages";
 import { useState, useEffect, useMemo } from "react";
@@ -10,8 +9,6 @@ import {
   Users,
   Award,
   ArrowRight,
-  ShieldCheck,
-  Gavel,
   Lock,
   Info,
   FastForward,
@@ -42,7 +39,6 @@ import { useAuth } from "@/context/AuthContext";
 import {
   isAdmin,
   isEmulationCouncilMember,
-  isPartyCellMember,
   isUnitOperator,
   declaresEvaluation,
 } from "@/lib/roleUtils";
@@ -51,17 +47,15 @@ import { useEvaluationDevTools } from "@/features/evaluation/useEvaluationDevToo
 
 export type WorkflowStageId =
   | "STAGE_1_INDIVIDUAL"
-  | "STAGE_2_PARTY_REVIEW"
-  | "STAGE_3_UNIT_MEETING"
-  | "STAGE_4_COUNCIL_APPRAISAL"
-  | "STAGE_5_DECISION_ARCHIVE";
+  | "STAGE_2_UNIT_MEETING"
+  | "STAGE_3_SCHOOL_PUBLISH";
 
-export type UserPerspective = "ALL" | "STAFF" | "UNIT" | "PARTY" | "COUNCIL";
+export type UserPerspective = "ALL" | "STAFF" | "UNIT" | "COUNCIL";
 
 interface StageTask {
   id: string;
   title: string;
-  role: "STAFF" | "UNIT" | "PARTY" | "COUNCIL";
+  role: "STAFF" | "UNIT" | "COUNCIL";
   roleLabel: string;
   desc: string;
   forms: string[];
@@ -79,8 +73,8 @@ interface WorkflowStageConfig {
   subtitle: string;
   objective: string;
   participants: string;
-  /** Tiêu đề / mục tiêu / người tham gia theo góc nhìn vai trò (vd GĐ 2: trưởng khoa duyệt, chi bộ nhận xét). */
-  view?: Partial<Record<"STAFF" | "UNIT" | "PARTY", { subtitle: string; objective: string; participants: string }>>;
+  /** Tiêu đề / mục tiêu / người tham gia theo góc nhìn vai trò. */
+  view?: Partial<Record<"STAFF" | "UNIT", { subtitle: string; objective: string; participants: string }>>;
   dateRange: (period?: PeriodResponseDto | null) => string;
   deadlineText: (period?: PeriodResponseDto | null) => string;
   icon: React.ComponentType<{ className?: string }>;
@@ -99,19 +93,17 @@ export default function EvaluationWorkflowPage() {
 
   // Determine user's evaluation role capabilities
   const isSuper = isAdmin(user);
-  // cùng vai trò với nhóm menu (Sidebar): Đơn vị / Chi bộ / HĐ TĐKT Trường — không lẫn vai trò phân hệ Sáng kiến
+  // cùng vai trò với nhóm menu (Sidebar): Đơn vị / HĐ TĐKT Trường — không lẫn vai trò phân hệ Sáng kiến
   const isUnitManager = isUnitOperator(user);
-  const isPartyMember = isPartyCellMember(user);
   const isCouncil = isEmulationCouncilMember(user);
 
   // Set default role perspective based on user's highest role
   const defaultPerspective: UserPerspective = useMemo(() => {
     if (isSuper) return "ALL";
     if (isUnitManager) return "UNIT";
-    if (isPartyMember) return "PARTY";
     if (isCouncil) return "COUNCIL";
     return "STAFF";
-  }, [isSuper, isUnitManager, isPartyMember, isCouncil]);
+  }, [isSuper, isUnitManager, isCouncil]);
 
   const [perspective, setPerspective] = useState<UserPerspective>(defaultPerspective);
 
@@ -162,36 +154,12 @@ export default function EvaluationWorkflowPage() {
 
   const selectedPeriod = periods.find((p) => p.id === selectedPeriodId);
 
-  // Auto-detect current stage based on active period and today's date
+  // Giai đoạn hiện tại: backend tính theo mốc (activeStage); đợt đã kết thúc → giai đoạn cuối
   const computeCurrentStage = (period?: PeriodResponseDto | null): WorkflowStageId => {
     if (!period) return "STAGE_1_INDIVIDUAL";
-    if (period.status === "CLOSED" || period.status === "ARCHIVED") return NO_SCHOOL ? "STAGE_4_COUNCIL_APPRAISAL" : "STAGE_5_DECISION_ARCHIVE";
-
-    if (period.activeStage) {
-      return period.activeStage as WorkflowStageId;
-    }
-
-    const now = new Date();
-    const personalDeadline = period.personalDeadline ? new Date(period.personalDeadline) : null;
-    const unitDeadline = period.unitDeadline ? new Date(period.unitDeadline) : null;
-
-    if (personalDeadline && now <= personalDeadline) {
-      return "STAGE_1_INDIVIDUAL";
-    }
-
-    if (personalDeadline && unitDeadline) {
-      const midPoint = new Date(personalDeadline.getTime() + (unitDeadline.getTime() - personalDeadline.getTime()) * 0.4);
-      if (now <= midPoint) {
-        return "STAGE_2_PARTY_REVIEW";
-      }
-      if (now <= unitDeadline) {
-        return "STAGE_3_UNIT_MEETING";
-      }
-    } else if (unitDeadline && now <= unitDeadline) {
-      return "STAGE_3_UNIT_MEETING";
-    }
-
-    return "STAGE_4_COUNCIL_APPRAISAL";
+    if (period.status === "CLOSED" || period.status === "ARCHIVED" || period.activeStage === "STAGE_DONE") return "STAGE_3_SCHOOL_PUBLISH";
+    const known: string[] = ["STAGE_1_INDIVIDUAL", "STAGE_2_UNIT_MEETING", "STAGE_3_SCHOOL_PUBLISH"];
+    return known.includes(period.activeStage ?? "") ? period.activeStage as WorkflowStageId : "STAGE_1_INDIVIDUAL";
   };
 
   const currentRealStage = computeCurrentStage(selectedPeriod);
@@ -217,8 +185,8 @@ export default function EvaluationWorkflowPage() {
 
   const handleFastEndStage = async (stage: string, title: string) => {
     if (!selectedPeriodId) return;
-    // GĐ4 là giai đoạn cuối: kết thúc sớm = đóng đợt (khác các giai đoạn trước) — hỏi rõ, nút đỏ
-    const closesPeriod = stage === "STAGE_4_COUNCIL_APPRAISAL";
+    // GĐ3 là giai đoạn cuối: kết thúc sớm = đóng đợt (khác các giai đoạn trước) — hỏi rõ, nút đỏ
+    const closesPeriod = stage === "STAGE_3_SCHOOL_PUBLISH";
     const ok = await confirm({
       title: `${title}?`,
       description: closesPeriod ? "Chốt ngay mọi khoa còn chờ Hội đồng trường (chưa đủ phiếu theo quy tắc ≥ 50%, 0 phiếu = Trường từ chối) và kết thúc đợt. Không mở lại được."
@@ -269,13 +237,13 @@ export default function EvaluationWorkflowPage() {
   }, [selectedPeriodId]);
 
   // Stage configurations
-  const allStages: WorkflowStageConfig[] = [
+  const stages: WorkflowStageConfig[] = [
     {
       id: "STAGE_1_INDIVIDUAL",
       step: 1,
       title: "Giai đoạn 1",
       subtitle: "Cá nhân Tự đánh giá & Kê khai",
-      objective: "Toàn bộ Viên chức, Giảng viên và Người lao động điền Phiếu tự đánh giá và đăng ký danh hiệu thi đua.",
+      objective: "Toàn bộ Viên chức, Giảng viên và Người lao động điền Phiếu tự đánh giá và đăng ký danh hiệu thi đua. Nộp xong hồ sơ vào danh sách bình xét; hết hạn nộp hồ sơ cá nhân thì danh sách được chốt.",
       participants: "Toàn thể Viên chức, Giảng viên, Người lao động trong toàn trường",
       dateRange: (p) => p?.startDate ? `Từ ${new Date(p.startDate).toLocaleDateString("vi-VN")}` : "Đầu năm học",
       deadlineText: (p) => p?.personalDeadline ? `Hạn chót: ${new Date(p.personalDeadline).toLocaleDateString("vi-VN")}` : "Hạn chót: 10/07",
@@ -294,17 +262,6 @@ export default function EvaluationWorkflowPage() {
           isPrimary: true,
         },
         {
-          id: "task_1_4",
-          optional: true,
-          title: "Theo dõi tiến độ nộp hồ sơ của đơn vị",
-          role: "UNIT",
-          roleLabel: "Trưởng khoa & Thư ký",
-          desc: "Kiểm tra danh sách nhân sự đã nộp, chưa nộp hoặc cần đôn đốc bổ sung trước hạn chót.",
-          forms: ["Bảng danh sách nhân sự đơn vị"],
-          actionLabel: "Xem hồ sơ đơn vị",
-          actionPath: "/unit/staff-evaluations",
-        },
-        {
           id: "task_1_5",
           optional: true,
           title: "Nhập hộ hồ sơ cho cán bộ không thể thao tác trực tiếp",
@@ -318,69 +275,13 @@ export default function EvaluationWorkflowPage() {
       ],
     },
     {
-      id: "STAGE_2_PARTY_REVIEW",
+      id: "STAGE_2_UNIT_MEETING",
       step: 2,
       title: "Giai đoạn 2",
-      subtitle: "Chi bộ Nhận xét & Đơn vị Rà soát",
-      objective: "Cấp ủy / Chi bộ Đảng ghi nhận xét đối với Đảng viên; Đơn vị kiểm tra tính đầy đủ, hợp lệ của hồ sơ trước phiên họp bình xét.",
-      participants: "Bí thư / Chi ủy viên Chi bộ Đảng, Ban Chủ nhiệm Khoa, Thư ký",
-      // trưởng khoa duyệt, bí thư / chi ủy viên nhận xét — mỗi vai trò chỉ thấy việc của mình
-      view: {
-        UNIT: { subtitle: "Đơn vị duyệt hồ sơ", participants: "Trưởng đơn vị",
-          objective: "Trưởng đơn vị rà soát tính đầy đủ, hợp lệ và duyệt / trả về hồ sơ của viên chức trước hạn duyệt hồ sơ (hồ sơ quản lý là Đảng viên cần có nhận xét chi bộ trước)." },
-        PARTY: { subtitle: "Chi bộ nhận xét", participants: "Bí thư / Chi ủy viên Chi bộ",
-          objective: "Nhận xét (Mẫu 03) hồ sơ viên chức quản lý là Đảng viên của chi bộ trước hạn duyệt hồ sơ." },
-        STAFF: { subtitle: "Chờ nhận xét & duyệt hồ sơ", participants: "Chi bộ (nếu là quản lý, Đảng viên), Trưởng đơn vị",
-          objective: "Hồ sơ của bạn được chi bộ nhận xét (nếu là viên chức quản lý là Đảng viên) và trưởng đơn vị duyệt; bị trả về thì sửa và nộp lại trước hạn duyệt hồ sơ." },
-      },
-      dateRange: (p) => p?.personalDeadline ? `Sau ${new Date(p.personalDeadline).toLocaleDateString("vi-VN")}` : "Giữa tháng 7",
-      deadlineText: () => "Hạn chót: Trước phiên họp đơn vị (~15/07)",
-      icon: ShieldCheck,
-      color: "amber",
-      tasks: [
-        {
-          id: "task_2_1",
-          title: "Chi bộ Đảng ghi nhận xét đối với Đảng viên",
-          role: "PARTY",
-          roleLabel: "Chi bộ Đảng",
-          desc: "Đánh giá về tư tưởng chính trị, đạo đức lối sống, ý thức tổ chức kỷ luật và thực hiện trách nhiệm nêu gương của Đảng viên.",
-          forms: ["Ý kiến nhận xét của Cấp ủy / Chi bộ"],
-          actionLabel: "Nhận xét Đảng viên",
-          actionPath: "/party/evaluation-reviews",
-          isPrimary: true,
-        },
-        {
-          id: "task_2_2",
-          title: "Trưởng đơn vị duyệt / trả về hồ sơ viên chức",
-          role: "UNIT",
-          roleLabel: "Trưởng đơn vị",
-          desc: "Rà soát điều kiện thâm niên, minh chứng sáng kiến, các chỉ tiêu giảng dạy & nghiên cứu khoa học của từng viên chức.",
-          forms: ["Bảng thẩm tra hồ sơ"],
-          actionLabel: "Duyệt hồ sơ",
-          actionPath: "/unit/staff-evaluations",
-          isPrimary: true,
-        },
-        {
-          id: "task_2_3",
-          optional: true,
-          title: "Xem lại hồ sơ tự đánh giá và phản hồi của Chi bộ / Khoa",
-          role: "STAFF",
-          roleLabel: "Viên chức cá nhân",
-          desc: "Kiểm tra phản hồi từ Khoa/Chi bộ, tải file Word đã điền sẵn để lưu trữ hoặc bổ sung tài liệu nếu có sai sót.",
-          forms: ["Hồ sơ cá nhân"],
-          actionLabel: "Xem hồ sơ",
-          actionPath: "/evaluation/my-dossier",
-        },
-      ],
-    },
-    {
-      id: "STAGE_3_UNIT_MEETING",
-      step: 3,
-      title: "Giai đoạn 3",
-      subtitle: "Họp Đơn vị & Lập Gói Hồ sơ CV 882",
+      subtitle: "Bình xét thi đua",
       objective: "Trưởng khoa chủ trì họp bình xét (biểu quyết qua mã QR hoặc phiếu giấy), chấm điểm đơn vị 100đ (Mẫu 07) và tải trọn bộ hồ sơ CV 882 (.ZIP) để ký duyệt nộp cấp Trường.",
       participants: "Trưởng đơn vị (Chủ trì), Toàn thể Viên chức trong đơn vị, Thư ký ghi biên bản",
-      dateRange: () => "Từ 15/07 đến 20/07",
+      dateRange: (p) => p?.personalDeadline ? `Sau ${new Date(p.personalDeadline).toLocaleDateString("vi-VN")}` : "Từ 15/07 đến 20/07",
       deadlineText: (p) => p?.unitDeadline ? `Hạn chót: ${new Date(p.unitDeadline).toLocaleDateString("vi-VN")} 16:00` : "Hạn chót: 20/07 16:00",
       icon: Users,
       color: "emerald",
@@ -409,12 +310,12 @@ export default function EvaluationWorkflowPage() {
         },
         {
           id: "task_3_3",
-          title: "Tổng hợp hồ sơ CV 882 & ký nộp cấp Trường",
+          title: "Tổng hợp hồ sơ CV 882 & ký nộp lên Trường",
           role: "UNIT",
           roleLabel: "Trưởng đơn vị & Thư ký",
           desc: "Tự động kết xuất trọn bộ tài liệu chuẩn CV 882 (Tờ trình số 01, Biên bản số 02, Bảng tổng hợp Mẫu 03 Excel, Mẫu 07, Mẫu 06 CSTĐCS); tải trọn gói .ZIP và ký duyệt nộp điện tử.",
           forms: ["Tờ trình số 01 Word", "Biên bản họp số 02 Word", "Mẫu 03 Excel", "Gói trọn bộ .ZIP"],
-          actionLabel: "Tải ZIP & ký nộp",
+          actionLabel: "Ký & nộp lên Trường",
           actionPath: "/unit/quality-evaluation?tab=proposal",
           isPrimary: true,
         },
@@ -431,120 +332,23 @@ export default function EvaluationWorkflowPage() {
       ],
     },
     {
-      id: "STAGE_4_COUNCIL_APPRAISAL",
-      step: 4,
-      title: "Giai đoạn 4",
-      subtitle: "Hội đồng Trường Thẩm định & Bỏ phiếu",
-      objective: "Thường trực HĐ TĐ-KT Trường (Phòng TCHC) thẩm định hồ sơ các khoa, kiểm soát trần 15% của từng đơn vị và áp dụng trần 20% CSTĐCS toàn trường; Tổ chức họp Hội đồng và bỏ phiếu tín nhiệm điện tử.",
-      participants: "Thường trực HĐ TĐ-KT Trường, Các thành viên Hội đồng Trường, Ban Giám hiệu",
-      dateRange: () => "Từ 21/07 đến 31/07",
-      deadlineText: () => "Dự kiến: 31/07",
-      icon: Award,
-      color: "purple",
-      tasks: [
-        {
-          id: "task_4_1",
-          title: SIMPLE_SCHOOL ? "Duyệt hồ sơ thi đua các khoa" : "Thẩm định hồ sơ & kiểm soát trần 20% CSTĐCS",
-          role: "COUNCIL",
-          roleLabel: "Hội đồng Trường (TCHC)",
-          desc: SIMPLE_SCHOOL ? "Duyệt hoặc không duyệt (trả về kèm lý do) từng hồ sơ khoa đã nộp; giữ nguyên kết quả đơn vị đề nghị." : "Kiểm tra tính chính xác của Mẫu 04 & Mẫu 03, đối soát điều kiện thâm niên, kiểm soát trần 15% từng đơn vị và áp dụng trần khống chế 20% CSTĐCS toàn trường.",
-          forms: ["Bảng đối soát dữ liệu toàn trường"],
-          actionLabel: SIMPLE_SCHOOL ? "Duyệt hồ sơ" : "Thẩm định hồ sơ",
-          actionPath: "/council/appraisal-dashboard",
-          isPrimary: true,
-        },
-        ...(SIMPLE_SCHOOL ? [] : [{
-          id: "task_4_2",
-          title: "Tổ chức phiên bỏ phiếu kín điện tử cho các danh hiệu thi đua",
-          role: "COUNCIL",
-          roleLabel: "Thành viên Hội đồng",
-          desc: "Bỏ phiếu tín nhiệm cho các cá nhân đạt danh hiệu Chiến sĩ thi đua cơ sở, Tập thể Lao động Xuất sắc và đề xuất Chiến sĩ thi đua cấp Bộ.",
-          forms: ["Phiếu bầu điện tử"],
-          actionLabel: "Vào phòng bỏ phiếu",
-          actionPath: "/council/voting-room",
-          isPrimary: true,
-        } as StageTask]),
-        {
-          id: "task_4_3",
-          optional: true,
-          title: "Xét duyệt các danh hiệu Cấp cao & Kỷ niệm chương",
-          role: "COUNCIL",
-          roleLabel: "Hội đồng Trường",
-          desc: "Kiểm tra điều kiện thâm niên công tác liên tục phục vụ đề xuất Bằng khen Bộ, Bằng khen Thủ tướng, Huân chương Lao động.",
-          forms: ["Hồ sơ khen thưởng cấp cao"],
-          actionLabel: "Xét danh hiệu cấp cao",
-          actionPath: "/council/advanced-awards",
-        },
-      ],
-    },
-    {
-      id: "STAGE_5_DECISION_ARCHIVE",
-      step: 5,
-      title: "Giai đoạn 5",
-      subtitle: "Ban hành Quyết định & Lưu trữ",
-      objective: "Hiệu trưởng ký ban hành Quyết định công nhận kết quả đánh giá và tặng danh hiệu thi đua; Lưu hồ sơ vào cơ sở dữ liệu nhân sự.",
-      participants: "Hiệu trưởng, Phòng TCHC, Toàn thể Cán bộ - Giảng viên",
-      dateRange: () => "Tháng 8",
-      deadlineText: () => "Hoàn tất: Trước năm học mới",
-      icon: Gavel,
-      color: "indigo",
-      tasks: [
-        {
-          id: "task_5_1",
-          title: "Soạn thảo & Ban hành Quyết định khen thưởng của Hiệu trưởng",
-          role: "COUNCIL",
-          roleLabel: "Phòng TCHC / Ban Giám hiệu",
-          desc: "Ký số và ban hành Quyết định công nhận danh hiệu Tập thể LĐTT, Tập thể LĐXS, Lao động Tiên tiến và Chiến sĩ thi đua cơ sở.",
-          forms: ["Quyết định khen thưởng chính thức"],
-          actionLabel: "Ban hành quyết định",
-          actionPath: "/council/decision-issuance",
-          isPrimary: true,
-        },
-        {
-          id: "task_5_2",
-          optional: true,
-          title: "Hoàn tất thủ tục trình Bộ Công Thương & cấp trên khen thưởng",
-          role: "COUNCIL",
-          roleLabel: "Phòng TCHC",
-          desc: "Lập hồ sơ đề nghị tặng Cờ thi đua Bộ Công Thương, Bằng khen Bộ trưởng và Chiến sĩ thi đua cấp Bộ.",
-          forms: ["Hồ sơ trình Bộ"],
-          actionLabel: "Lập hồ sơ trình Bộ",
-          actionPath: "/council/advanced-awards",
-        },
-        {
-          id: "task_5_3",
-          optional: true,
-          title: "Xem kết quả công nhận thi đua chính thức của cá nhân & đơn vị",
-          role: "STAFF",
-          roleLabel: "Toàn thể Viên chức",
-          desc: "Tra cứu kết quả xếp loại và quyết định khen thưởng được lưu vào hồ sơ nhân sự cá nhân trên hệ thống.",
-          forms: ["Quyết định & Bằng khen"],
-          actionLabel: "Xem hồ sơ",
-          actionPath: "/evaluation/my-dossier",
-        },
-      ],
-    },
-  ];
-  // deploy_v6: kê khai → chi bộ nhận xét → bình xét → Công bố (Hội đồng trường bỏ phiếu duyệt từng khoa); bỏ trưởng đơn vị duyệt
-  const stages: WorkflowStageConfig[] = !NO_SCHOOL ? allStages : allStages
-    .filter((s) => s.id !== "STAGE_5_DECISION_ARCHIVE")
-    .map((s) => s.id === "STAGE_2_PARTY_REVIEW" ? {
-      ...s, subtitle: "Chi bộ nhận xét",
-      objective: "Chi bộ nhận xét (Mẫu 03) hồ sơ viên chức quản lý là Đảng viên; nhận xét xong hồ sơ tự vào danh sách bình xét. Hồ sơ khác vào danh sách ngay khi nộp.",
-      participants: "Bí thư / Chi ủy viên Chi bộ", view: s.view ? { ...s.view, UNIT: undefined } : s.view,
-      tasks: s.tasks.filter((t) => t.id !== "task_2_2"),
-    } : s.id === "STAGE_3_UNIT_MEETING" ? {
-      ...s, tasks: s.tasks.map((t) => t.id === "task_3_3" ? { ...t, title: "Tổng hợp hồ sơ CV 882 & ký nộp lên Trường", actionLabel: "Ký & nộp lên Trường" } : t),
-    } : s.id === "STAGE_4_COUNCIL_APPRAISAL" ? {
-      ...s, subtitle: "Công bố",
+      id: "STAGE_3_SCHOOL_PUBLISH",
+      step: 3,
+      title: "Giai đoạn 3",
+      subtitle: "Hội đồng trường duyệt và công bố",
       objective: "Phòng TC-HC lập Hội đồng trường (chốt thành viên); thành viên bỏ phiếu Đồng ý / Không đồng ý từng khoa. Đồng ý ≥ 50% số phiếu đã bỏ: Trường đã duyệt; ngược lại hoặc 0 phiếu: Trường từ chối. Kết quả ghi Lịch sử thi đua (Cơ quan ban hành: Trường ĐHCN TPHCM).",
       participants: "Phòng TC-HC, Thành viên Hội đồng trường",
+      dateRange: (p) => p?.unitDeadline ? `Sau ${new Date(p.unitDeadline).toLocaleDateString("vi-VN")}` : "Sau hạn nộp hồ sơ đơn vị",
+      deadlineText: (p) => p?.endDate ? `Hạn công bố: ${new Date(p.endDate).toLocaleDateString("vi-VN")}` : "Hạn công bố",
+      icon: Award,
+      color: "purple",
       tasks: [{
         id: "task_4_1", title: "Lập Hội đồng trường & bỏ phiếu duyệt các khoa", role: "COUNCIL", roleLabel: "Phòng TC-HC / Hội đồng trường",
         desc: "TC-HC chọn thành viên (không sửa sau khi chốt). Đủ mọi thành viên bỏ phiếu cho một khoa thì chốt khoa đó ngay; còn thiếu thì chốt khi hết hạn công bố.",
         forms: ["Phiếu bầu điện tử"], actionLabel: "Hội đồng trường", actionPath: "/evaluation/school-council", isPrimary: true,
-      } as StageTask],
-    } : s);
+      }],
+    },
+  ];
 
   const selectedStage = stages.find((s) => s.id === activeStageId) || stages[0];
   const stageView = (perspective !== "ALL" && perspective !== "COUNCIL" && selectedStage.view?.[perspective]) || selectedStage;
@@ -557,7 +361,6 @@ export default function EvaluationWorkflowPage() {
     if (perspective === "ALL") return true;
     if (perspective === "STAFF") return t.role === "STAFF";
     if (perspective === "UNIT") return t.role === "UNIT";
-    if (perspective === "PARTY") return t.role === "PARTY";
     if (perspective === "COUNCIL") return t.role === "COUNCIL";
     return true;
   });
@@ -567,13 +370,7 @@ export default function EvaluationWorkflowPage() {
   const currentStepIndex = requiredTasks.findIndex((t) => !progress[t.id]);
 
   const getStageStatus = (stageId: WorkflowStageId) => {
-    const order: WorkflowStageId[] = [
-      "STAGE_1_INDIVIDUAL",
-      "STAGE_2_PARTY_REVIEW",
-      "STAGE_3_UNIT_MEETING",
-      "STAGE_4_COUNCIL_APPRAISAL",
-      "STAGE_5_DECISION_ARCHIVE",
-    ];
+    const order: WorkflowStageId[] = ["STAGE_1_INDIVIDUAL", "STAGE_2_UNIT_MEETING", "STAGE_3_SCHOOL_PUBLISH"];
     const currentIndex = order.indexOf(currentRealStage);
     const stageIndex = order.indexOf(stageId);
 
@@ -583,7 +380,7 @@ export default function EvaluationWorkflowPage() {
   };
 
   const currentStageConfig = stages.find((s) => s.id === currentRealStage);
-  const hasPerspectiveSwitch = isSuper || isUnitManager || isPartyMember || isCouncil;
+  const hasPerspectiveSwitch = isSuper || isUnitManager || isCouncil;
 
   // no open period: nothing to follow yet, so show only a notice
   if (periodsLoaded && !selectedPeriod) {
@@ -666,36 +463,24 @@ export default function EvaluationWorkflowPage() {
                   </Button>
                 )}
 
-                {currentRealStage === "STAGE_2_PARTY_REVIEW" && (
+                {currentRealStage === "STAGE_2_UNIT_MEETING" && (
                   <Button
                     size="sm"
                     disabled={stageActionLoading}
-                    onClick={() => handleFastEndStage("STAGE_2_PARTY_REVIEW", "Hoàn tất giai đoạn 2")}
+                    onClick={() => handleFastEndStage("STAGE_2_UNIT_MEETING", "Kết thúc sớm giai đoạn 2")}
                     className="bg-[#21409A] hover:bg-[#1b347d] text-white gap-1.5"
                   >
                     <FastForward className="h-4 w-4" />
-                    Hoàn tất GĐ 2
+                    Kết thúc sớm GĐ 2
                   </Button>
                 )}
 
-                {currentRealStage === "STAGE_3_UNIT_MEETING" && (
-                  <Button
-                    size="sm"
-                    disabled={stageActionLoading}
-                    onClick={() => handleFastEndStage("STAGE_3_UNIT_MEETING", "Kết thúc sớm giai đoạn 3")}
-                    className="bg-[#21409A] hover:bg-[#1b347d] text-white gap-1.5"
-                  >
-                    <FastForward className="h-4 w-4" />
-                    Kết thúc sớm GĐ 3
-                  </Button>
-                )}
-
-                {currentRealStage === "STAGE_4_COUNCIL_APPRAISAL" && selectedPeriod?.status === "OPEN" && (
+                {currentRealStage === "STAGE_3_SCHOOL_PUBLISH" && selectedPeriod?.status === "OPEN" && (
                   <Button
                     size="sm"
                     variant="outline"
                     disabled={stageActionLoading}
-                    onClick={() => handleFastEndStage("STAGE_4_COUNCIL_APPRAISAL", "Kết thúc đợt ngay")}
+                    onClick={() => handleFastEndStage("STAGE_3_SCHOOL_PUBLISH", "Kết thúc đợt ngay")}
                     className="gap-1.5 border-red-300 text-red-700 hover:bg-red-50"
                   >
                     <CheckCircle2 className="h-4 w-4" />
@@ -743,11 +528,6 @@ export default function EvaluationWorkflowPage() {
               {(isSuper || isUnitManager) && (
                 <TabsTrigger value="UNIT" className="rounded-md text-xs font-semibold">
                   Đơn vị
-                </TabsTrigger>
-              )}
-              {(isSuper || isPartyMember) && (
-                <TabsTrigger value="PARTY" className="rounded-md text-xs font-semibold">
-                  Chi bộ
                 </TabsTrigger>
               )}
               {(isSuper || isCouncil) && (
@@ -972,11 +752,11 @@ export default function EvaluationWorkflowPage() {
                   size="sm"
                   variant="outline"
                   disabled={stageActionLoading}
-                  onClick={() => handleCustomStageAction("STAGE_3_UNIT_MEETING", "REOPEN_STAGE")}
+                  onClick={() => handleCustomStageAction("STAGE_2_UNIT_MEETING", "REOPEN_STAGE")}
                   className="gap-1.5 bg-white text-slate-700"
                 >
                   <RotateCcw className="h-4 w-4" />
-                  Mở lại GĐ 3
+                  Mở lại GĐ 2
                 </Button>
               </div>
             </div>

@@ -3,7 +3,7 @@ import { apiClient } from "@/lib/axios";
 import type { SourceContext } from "@/services/formTemplate.types";
 
 /** Mẫu biểu Word cấu hình được (backend: /api/ees/v1/form-templates). */
-export type FormTemplateCode = "MAU_01" | "MAU_02" | "MAU_03" | "MAU_06_CSTDCS"
+export type FormTemplateCode = "MAU_01" | "MAU_02" | "MAU_06_CSTDCS"
   | "MAU_1_TO_TRINH" | "MAU_2_BIEN_BAN" | "MAU_4_TAP_THE_LDTT" | "MAU_5_TAP_THE_LDXS" | "MAU_07_DON_VI"
   | "QD_KHEN_THUONG" | "BIEN_BAN_HD_TRUONG";
 
@@ -22,7 +22,7 @@ export interface FormTemplateStatus {
 export interface V3Field { name: string; label?: string; type?: string; columns?: V3Field[] | null; source?: { kind: string; key?: string } | null }
 export interface V3Option { id: string; name: string; version?: number; fields: V3Field[]; /** Loại mẫu EES:MAU_01… */ type?: string | null; audience?: string | null }
 /** Mẫu bổ sung: người điền theo đối tượng của mẫu. */
-export type SupplementOwner = "PERSON" | "PARTY" | "UNIT";
+export type SupplementOwner = "PERSON" | "UNIT";
 export interface SupplementItem {
   templateId: string; versionId: string; name: string; audience?: string | null;
   fields: import("@/services/formTemplate.types").FieldSchema[]; values: Record<string, unknown>; complete: boolean;
@@ -44,7 +44,6 @@ export interface FormTemplateUploadResult {
 export const DEFAULT_TEMPLATE_URL: Record<FormTemplateCode, string> = {
   MAU_01: "/templates/01.MauVienChuc_template.docx",
   MAU_02: "/templates/02.MauNguoiLaodong_template.docx",
-  MAU_03: "/templates/03.Nhanxetcuacapuychibodoivoivienchucquanlyladangvien_template.docx",
   MAU_06_CSTDCS: "/templates/6 Bao cao thanh tich danh hieu CSTD Co So_template.docx",
   MAU_1_TO_TRINH: "/templates/1 To Trinh_template.docx",
   MAU_2_BIEN_BAN: "/templates/2 Bien ban hop thi dua don vi_template.docx",
@@ -92,9 +91,9 @@ export const formTemplateApi = {
     (await apiClient.get<{ result: SupplementItem[] }>(`${BASE}/supplements`, { params: { periodId, ownerType, ownerId } })).data.result ?? [],
   saveSupplement: async (templateId: string, periodId: string, ownerType: SupplementOwner, ownerId: string, values: Record<string, unknown>) =>
     (await apiClient.put<{ result: SupplementItem }>(`${BASE}/supplements/${templateId}`, values, { params: { periodId, ownerType, ownerId } })).data.result,
-  /** Bộ hồ sơ đơn vị: mẫu bổ sung của đơn vị, của từng người, của chi bộ (theo hồ sơ cá nhân). */
+  /** Bộ hồ sơ đơn vị: mẫu bổ sung của đơn vị và của từng người. */
   supplementsOfDossier: async (dossierId: string) =>
-    (await apiClient.get<{ result: { unit: SupplementItem[]; persons: Record<string, SupplementItem[]>; party: Record<string, SupplementItem[]> } }>(
+    (await apiClient.get<{ result: { unit: SupplementItem[]; persons: Record<string, SupplementItem[]> } }>(
       `${BASE}/supplements/dossier/${dossierId}`)).data.result,
   renderSupplement: async (templateId: string, values: Record<string, unknown>, context?: SourceContext) =>
     (await apiClient.post<Blob>(`${BASE}/supplements/${templateId}/render`, { values, context }, { responseType: "blob", timeout: 60_000 })).data,

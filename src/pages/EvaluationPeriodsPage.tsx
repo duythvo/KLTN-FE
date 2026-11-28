@@ -95,14 +95,13 @@ export default function EvaluationPeriodsPage() {
     ratingDeadline: "",
     startDate: "",
     personalDeadline: "",
-    reviewDeadline: "",
     unitDeadline: "",
     endDate: "",
   });
 
   const pickMilestones = (d: Milestones): Milestones => ({
     ratingDeadline: d.ratingDeadline, startDate: d.startDate, personalDeadline: d.personalDeadline,
-    reviewDeadline: d.reviewDeadline, unitDeadline: d.unitDeadline, endDate: d.endDate,
+    unitDeadline: d.unitDeadline, endDate: d.endDate,
   });
   const periodName = (year: string) => `Đánh giá, phân loại viên chức và xét thi đua năm học ${year}`;
 
@@ -159,34 +158,26 @@ export default function EvaluationPeriodsPage() {
           indicatorClass: "bg-[#21409A]",
           color: "blue",
         };
-      case "STAGE_2_PARTY_REVIEW":
+      case "STAGE_2_UNIT_MEETING":
         return {
-          label: "GĐ 2: Chi bộ nhận xét & duyệt hồ sơ",
+          label: "GĐ 2: Bình xét thi đua",
           step: 2,
-          badgeClass: "bg-blue-50 text-[#21409A] border-blue-200",
-          indicatorClass: "bg-[#21409A]",
-          color: "purple",
-        };
-      case "STAGE_3_UNIT_MEETING":
-        return {
-          label: "GĐ 3: Đơn vị họp bình xét",
-          step: 3,
           badgeClass: "bg-blue-50 text-[#21409A] border-blue-200",
           indicatorClass: "bg-[#21409A]",
           color: "amber",
         };
-      case "STAGE_4_COUNCIL_APPRAISAL":
+      case "STAGE_3_SCHOOL_PUBLISH":
         return {
-          label: NO_SCHOOL ? "GĐ 4: Công bố" : "GĐ 4: Hội đồng trường",
-          step: 4,
+          label: "GĐ 3: Hội đồng trường duyệt và công bố",
+          step: 3,
           badgeClass: "bg-blue-50 text-[#21409A] border-blue-200",
           indicatorClass: "bg-[#21409A]",
           color: "indigo",
         };
-      case "STAGE_5_DECISION_ARCHIVE":
+      case "STAGE_DONE":
         return {
-          label: "GĐ 5: Quyết định khen thưởng",
-          step: 5,
+          label: "Đã kết thúc",
+          step: 4,
           badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
           indicatorClass: "bg-emerald-600",
           color: "emerald",
@@ -207,7 +198,6 @@ export default function EvaluationPeriodsPage() {
     if (!p) return { label: "Chưa thiết lập", diffDays: 0, isPassed: true };
     const now = new Date();
     const personalDl = p.personalDeadline ? new Date(p.personalDeadline) : null;
-    const reviewDl = p.reviewDeadline ? new Date(p.reviewDeadline) : null;
     const unitDl = p.unitDeadline ? new Date(p.unitDeadline) : null;
 
     let targetDate: Date | null = null;
@@ -216,14 +206,11 @@ export default function EvaluationPeriodsPage() {
     if (personalDl && now <= personalDl) {
       targetDate = personalDl;
       targetLabel = "Hạn nộp Cá nhân";
-    } else if (reviewDl && now <= reviewDl) {
-      targetDate = reviewDl;
-      targetLabel = "Hạn duyệt hồ sơ (chốt DS bình xét)";
     } else if (unitDl && now <= unitDl) {
       targetDate = unitDl;
       targetLabel = "Hạn nộp Đơn vị";
     } else {
-      return { label: "Giai đoạn cấp Trường", diffDays: 0, isPassed: true, targetDate: null };
+      return { label: "Hội đồng trường duyệt và công bố", diffDays: 0, isPassed: true, targetDate: null };
     }
 
     const diffMs = targetDate.getTime() - now.getTime();
@@ -248,7 +235,6 @@ export default function EvaluationPeriodsPage() {
       ratingDeadline: isoToDay(p.ratingDeadline),
       startDate: isoToDay(p.startDate),
       personalDeadline: isoToDay(p.personalDeadline),
-      reviewDeadline: isoToDay(p.reviewDeadline),
       unitDeadline: isoToDay(p.unitDeadline),
       endDate: isoToDay(p.endDate),
     };
@@ -267,8 +253,8 @@ export default function EvaluationPeriodsPage() {
 
   const handleExecuteStageAction = async (stage: string, action = "END_STAGE", note = "") => {
     if (!selectedPeriodForStage) return;
-    // GĐ4 là giai đoạn cuối: kết thúc = đóng đợt — luôn hỏi lại
-    if (stage === "STAGE_4_COUNCIL_APPRAISAL" && action === "END_STAGE" && !(await confirm({
+    // GĐ3 là giai đoạn cuối: kết thúc = đóng đợt — luôn hỏi lại
+    if (stage === "STAGE_3_SCHOOL_PUBLISH" && action === "END_STAGE" && !(await confirm({
       title: "Kết thúc đợt ngay?",
       description: "Chốt ngay mọi khoa còn chờ Hội đồng trường (chưa đủ phiếu theo quy tắc ≥ 50%, 0 phiếu = Trường từ chối) và kết thúc đợt. Không mở lại được.",
       confirmText: "Kết thúc đợt",
@@ -305,7 +291,6 @@ export default function EvaluationPeriodsPage() {
         phases: NO_SCHOOL ? editPhases.map((p) => ({ ...p, name: p.name.trim(), description: p.description.trim() })) : undefined,
         startDate: editDeadlinesData.startDate ? dayToIso("startDate", editDeadlinesData.startDate) : undefined,
         personalDeadline: editDeadlinesData.personalDeadline ? dayToIso("personalDeadline", editDeadlinesData.personalDeadline) : undefined,
-        reviewDeadline: editDeadlinesData.reviewDeadline ? dayToIso("reviewDeadline", editDeadlinesData.reviewDeadline) : undefined,
         unitDeadline: editDeadlinesData.unitDeadline ? dayToIso("unitDeadline", editDeadlinesData.unitDeadline) : undefined,
         endDate: editDeadlinesData.endDate ? dayToIso("endDate", editDeadlinesData.endDate) : undefined,
       });
@@ -329,7 +314,7 @@ export default function EvaluationPeriodsPage() {
   const fmtDateTime = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("vi-VN") : "—");
 
   const handlePublish = async (period: PeriodResponseDto) => {
-    // cảnh báo (không chặn): đơn vị không có người duyệt, Đảng viên quản lý không có người nhận xét chi bộ
+    // cảnh báo (không chặn): đơn vị không có người duyệt
     const gaps = await evaluationApi.getPeriodReadiness().catch(() => [] as string[]);
     const ok = await confirm({
       title: "Phát hành đợt đánh giá?",
@@ -342,8 +327,8 @@ export default function EvaluationPeriodsPage() {
               ...(NO_SCHOOL ? [] : [["Hạn nạp điểm tháng", fmtDateTime(period.ratingDeadline)]] as const),
               ["Bắt đầu", fmtDateTime(period.startDate)],
               ["Hạn nộp cá nhân", fmtDateTime(period.personalDeadline)],
-              ["Hạn duyệt hồ sơ", fmtDateTime(period.reviewDeadline)],
               ["Hạn nộp hồ sơ đơn vị", fmtDateTime(period.unitDeadline)],
+              ["Hạn công bố", fmtDateTime(period.endDate)],
             ] as const).map(([label, value]) => (
               <div key={label} className="flex items-center justify-between gap-3 px-3 py-1.5">
                 <dt className="text-slate-600">{label}</dt>
@@ -393,7 +378,6 @@ export default function EvaluationPeriodsPage() {
     ) },
     { header: "Giai đoạn", cell: p => { const info = getStageInfo(p); return <Badge variant="outline" className={cn("whitespace-nowrap text-xs", info.badgeClass)}>{info.label}</Badge>; } },
     { header: "Hạn cá nhân", cell: p => <span className="whitespace-nowrap text-xs">{new Date(p.personalDeadline).toLocaleDateString("vi-VN")}</span> },
-    { header: "Hạn duyệt", cell: p => <span className="whitespace-nowrap text-xs">{p.reviewDeadline ? new Date(p.reviewDeadline).toLocaleDateString("vi-VN") : "—"}</span> },
     { header: "Hạn đơn vị", cell: p => <span className="whitespace-nowrap text-xs">{new Date(p.unitDeadline).toLocaleDateString("vi-VN")}</span> },
     { header: "Thao tác", align: "right", cell: p => (
         <TableActions>
@@ -613,7 +597,7 @@ export default function EvaluationPeriodsPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="p-3.5 border border-slate-200 rounded-lg bg-white space-y-2 shadow-2xs">
                       <div className="font-semibold text-sm text-slate-900">Cá nhân kê khai</div>
-                      <p className="text-xs text-slate-500">Chốt hạn nộp Mẫu 01/02, chuyển sang Chi bộ & đơn vị rà soát.</p>
+                      <p className="text-xs text-slate-500">Chốt hạn nộp hồ sơ cá nhân = chốt danh sách bình xét, chuyển sang bình xét thi đua.</p>
                       <Button
                         size="sm"
                         variant="outline"
@@ -627,13 +611,13 @@ export default function EvaluationPeriodsPage() {
                     </div>
 
                     <div className="p-3.5 border border-slate-200 rounded-lg bg-white space-y-2 shadow-2xs">
-                      <div className="font-semibold text-sm text-slate-900">Chi bộ nhận xét &amp; duyệt hồ sơ</div>
-                      <p className="text-xs text-slate-500">Chốt danh sách bình xét (chỉ hồ sơ đã duyệt), chuyển sang đơn vị họp bỏ phiếu.</p>
+                      <div className="font-semibold text-sm text-slate-900">Bình xét thi đua</div>
+                      <p className="text-xs text-slate-500">Chốt hạn nộp hồ sơ đơn vị, chuyển sang Hội đồng trường duyệt và công bố.</p>
                       <Button
                         size="sm"
                         variant="outline"
                         disabled={executingStageAction}
-                        onClick={() => handleExecuteStageAction("STAGE_2_PARTY_REVIEW", "END_STAGE", "Kết thúc sớm GĐ 2")}
+                        onClick={() => handleExecuteStageAction("STAGE_2_UNIT_MEETING", "END_STAGE", "Kết thúc sớm GĐ 2")}
                         className="w-full gap-1.5"
                       >
                         <FastForward className="h-4 w-4" />
@@ -642,28 +626,13 @@ export default function EvaluationPeriodsPage() {
                     </div>
 
                     <div className="p-3.5 border border-slate-200 rounded-lg bg-white space-y-2 shadow-2xs">
-                      <div className="font-semibold text-sm text-slate-900">Đơn vị bình xét</div>
-                      <p className="text-xs text-slate-500">Chốt hồ sơ cấp khoa/phòng, chuyển lên Hội đồng trường.</p>
+                      <div className="font-semibold text-sm text-slate-900">Hội đồng trường duyệt và công bố</div>
+                      <p className="text-xs text-slate-500">Kết thúc sớm: chốt các khoa còn lại (chưa đủ phiếu theo quy tắc ≥ 50%, 0 phiếu = Trường từ chối) và đóng đợt.</p>
                       <Button
                         size="sm"
                         variant="outline"
                         disabled={executingStageAction}
-                        onClick={() => handleExecuteStageAction("STAGE_3_UNIT_MEETING", "END_STAGE", "Kết thúc sớm GĐ 3")}
-                        className="w-full gap-1.5"
-                      >
-                        <FastForward className="h-4 w-4" />
-                        Chuyển sang GĐ 4
-                      </Button>
-                    </div>
-
-                    <div className="p-3.5 border border-slate-200 rounded-lg bg-white space-y-2 shadow-2xs">
-                      <div className="font-semibold text-sm text-slate-900">Hội đồng trường</div>
-                      <p className="text-xs text-slate-500">Kết thúc sớm Công bố: chốt các khoa còn lại (chưa đủ phiếu theo quy tắc ≥ 50%, 0 phiếu = Trường từ chối) và đóng đợt.</p>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={executingStageAction}
-                        onClick={() => handleExecuteStageAction("STAGE_4_COUNCIL_APPRAISAL", "END_STAGE", "Hoàn tất toàn đợt")}
+                        onClick={() => handleExecuteStageAction("STAGE_3_SCHOOL_PUBLISH", "END_STAGE", "Hoàn tất toàn đợt")}
                         className="w-full gap-1.5 border-red-300 text-red-700 hover:bg-red-50"
                       >
                         <CheckCircle2 className="h-4 w-4" />
@@ -674,7 +643,7 @@ export default function EvaluationPeriodsPage() {
 
                   <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-lg space-y-2">
                     <div className="text-sm font-semibold text-amber-700">Mở lại giai đoạn</div>
-                    <p className="text-xs text-amber-700">Mở lại sẽ gia hạn để nộp bổ sung (GĐ 1, GĐ 3: 7 ngày; GĐ 2: 5 ngày — mở lại danh sách bình xét).</p>
+                    <p className="text-xs text-amber-700">Mở lại sẽ gia hạn 7 ngày (GĐ 1: nộp bổ sung hồ sơ cá nhân, mở lại danh sách bình xét; GĐ 2: hạn nộp hồ sơ đơn vị).</p>
                     <div className="flex flex-wrap gap-2 pt-1">
                       <Button
                         size="sm"
@@ -690,21 +659,11 @@ export default function EvaluationPeriodsPage() {
                         size="sm"
                         variant="outline"
                         disabled={executingStageAction}
-                        onClick={() => handleExecuteStageAction("STAGE_2_PARTY_REVIEW", "REOPEN_STAGE", "Mở lại GĐ 2")}
+                        onClick={() => handleExecuteStageAction("STAGE_2_UNIT_MEETING", "REOPEN_STAGE", "Mở lại GĐ 2")}
                         className="gap-1.5 bg-white text-slate-700"
                       >
                         <RotateCcw className="h-4 w-4" />
                         Mở lại GĐ 2
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={executingStageAction}
-                        onClick={() => handleExecuteStageAction("STAGE_3_UNIT_MEETING", "REOPEN_STAGE", "Mở lại GĐ 3")}
-                        className="gap-1.5 bg-white text-slate-700"
-                      >
-                        <RotateCcw className="h-4 w-4" />
-                        Mở lại GĐ 3
                       </Button>
                     </div>
                   </div>

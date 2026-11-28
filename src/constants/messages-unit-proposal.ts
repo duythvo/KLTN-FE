@@ -13,8 +13,6 @@ export const UNIT_PROPOSAL_MESSAGES = {
   // Dữ liệu thử nghiệm
   seedStaffSuccess: "Tạo dữ liệu viên chức thành công",
   seedStaffFailed: "Không thể tạo dữ liệu viên chức",
-  seedPartySuccess: "Điền nhận xét Chi bộ thành công",
-  seedPartyFailed: "Không thể điền nhận xét Chi bộ",
   seedVotesSuccess: "Điền kết quả bỏ phiếu thành công",
   seedVotesFailed: "Không thể điền kết quả bỏ phiếu",
 

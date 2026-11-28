@@ -1,7 +1,5 @@
 import { canAccessPath, isEvaluationPath } from "@/lib/routeAccess";
-import { NO_SCHOOL, SIMPLE_SCHOOL } from "@/features/evaluation/schoolMode";
 import { useMyCouncils } from "@/features/councils/hooks/useCouncils";
-import { signFlowApi } from "@/features/evaluation/signFlowApi";
 import { meetingApi } from "@/features/evaluation/meeting/api";
 import { evaluationApi } from "@/features/evaluation/api";
 import { currentPeriod, stageReached } from "@/features/evaluation/stages";
@@ -9,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import iuhLogo from "@/assets/1. Logo chính thức/Logo chính thức.webp";
 import iuhLogoMini from "@/assets/2. Logo rút gọn/Logo rút gọn.webp";
 import { useAuth } from "@/context/AuthContext";
-import { History as HistoryIcon, FolderArchive, PenLine } from "lucide-react";
+import { History as HistoryIcon, FolderArchive } from "lucide-react";
 import {
 canCreateCouncil,
 canCreateInnovation,
@@ -18,13 +16,8 @@ isAdmin,
 isDeptAdmin,
 canUseEvaluation,
 canUseInnovation,
-isEmulationCouncilMember,
-isPartyCellMember,
 isStaff,
-isTchcAdmin,
 isUniversityAdmin,
-isUnitOperator,
-declaresEvaluation,
 } from "@/lib/roleUtils";
 import { cn } from "@/lib/utils";
 import {
@@ -45,8 +38,6 @@ LayoutDashboard,
 Lightbulb,
 ListOrdered,
 PlusCircle,
-ShieldCheck,
-UserCheck,
 UserCircle,
 Users,
 Vote,
@@ -400,14 +391,12 @@ export function Sidebar({
   const { user } = useAuth();
   const location = useLocation();
   // số đếm trên menu: cùng khoá cache với trang Văn bản ký / Bỏ phiếu nên tự cập nhật khi ký / bỏ phiếu; lỗi thì không hiện số
-  const signBox = useQuery({ queryKey: ["sign-requests", "waiting"], queryFn: () => signFlowApi.list("waiting"), enabled: canUseEvaluation(user), staleTime: 60_000 });
   const votes = useQuery({ queryKey: ["open-votes"], queryFn: meetingApi.openForMe, enabled: canUseEvaluation(user), staleTime: 60_000 });
   // việc theo giai đoạn: mục chỉ hiện khi đợt đã tới giai đoạn có việc của mình (qua rồi vẫn hiện để xem lại)
   const evalPeriods = useQuery({ queryKey: ["evaluation-periods"], queryFn: evaluationApi.getPeriods, enabled: canUseEvaluation(user), staleTime: 60_000 });
   const period = currentPeriod(evalPeriods.data ?? []);
   const reached = (key: string) => stageReached(period, key);
   // thành viên Hội đồng trường (tạm thời theo đợt): có tên trong hội đồng nào (đang diễn ra hoặc đã qua — xem lịch sử)
-  const waitingToSign = (signBox.data ?? []).filter((r) => r.myPendingStepId).length;
   const openVotes = votes.data?.length ?? 0;
   // số đỏ: chỉ vòng mình chưa bỏ phiếu (bỏ phiếu xong trang bỏ phiếu làm mới "open-votes" → số mất)
   const unvotedVotes = (votes.data ?? []).filter((s) => !s.hasVoted).length;
@@ -429,10 +418,6 @@ export function Sidebar({
   const isStaffUser = canCreateInnovation(user) || isStaff(user) || isSuperUser;
   const isSystemAdminUser = isAdmin(user) || isSuperUser;
   // Phân hệ Đánh giá: mỗi nhóm menu ứng với một vai trò nghiệp vụ (giống phân hệ Sáng kiến)
-  const isUnitOperatorUser = isUnitOperator(user);
-  const isPartyCellUser = isPartyCellMember(user);
-  const isEmulationCouncilUser = isEmulationCouncilMember(user);
-  const isTchcUser = isTchcAdmin(user);
   /** Ô ?tab= của trang bình xét đơn vị — cùng bảng alias với normalizeTab của trang. */
   const unitTab = (s: string) => {
     const t = new URLSearchParams(s).get("tab") ?? "";
@@ -697,6 +682,12 @@ export function Sidebar({
   ];
 
   // 2. EVALUATION & EMULATION (Đánh giá & Thi đua Khen thưởng) Module Groups
+  // 2026-11-28: menu theo đúng vai trò được cấp (ADMIN không còn thấy menu của mọi vai trò); nhiều vai trò → hợp các nhóm
+  const evalRoles = new Set((user?.roles ?? []).map((r) => r.name));
+  const evalLecturer = evalRoles.has("GIANG_VIEN") && user?.isEvaluationSubject !== false;
+  const evalUnit = evalRoles.has("QUAN_TRI_VIEN_KHOA");
+  const evalTchc = evalRoles.has("ADMIN_TCHC");
+  const evalPersonal = evalLecturer || evalUnit;
   const evaluationGroups: NavGroup[] = [
     {
       label: "Tổng quan & Tiến độ",
@@ -708,93 +699,59 @@ export function Sidebar({
           show: true,
           isMatch: (p: string) => p === "/evaluation/dashboard",
         },
-        // "Lộ trình quy trình" bỏ khỏi menu: stepper ở Tổng quan đã có, link "Xem chi tiết quy trình" dẫn tới /evaluation/workflow
-        {
-          // văn bản điền từ biểu mẫu đi qua luồng ký: chờ tôi ký / tôi gửi
-          label: "Văn bản ký",
-          to: "/evaluation/sign-requests",
-          icon: PenLine,
-          show: true,
-          badge: waitingToSign,
-          isMatch: (p: string) => p.startsWith("/evaluation/sign-requests"),
-        },
       ],
     },
     {
-      // Mọi viên chức tự kê khai (backend /personal-evaluations/my-dossier chỉ cần đăng nhập)
       label: "Đánh giá Cá nhân",
       items: [
         {
           label: "Kê khai của tôi",
           to: "/evaluation/my-dossier",
           icon: FileText,
-          show: declaresEvaluation(user) && reached("STAGE_1_INDIVIDUAL"), // TC-HC / Hội đồng trường (không kiêm GV) và Bí thư chi bộ không kê khai
+          show: evalLecturer && reached("STAGE_1_INDIVIDUAL"),
           isMatch: (p: string) => p === "/evaluation/my-dossier",
         },
         {
           label: "Lịch sử thi đua",
           to: "/evaluation/my-history",
           icon: HistoryIcon,
-          show: true,
+          show: evalPersonal,
           isMatch: (p: string) => p === "/evaluation/my-history",
         },
         {
+          // TC-HC kiêm vai trò khác: cùng trang nằm ở nhóm Quản trị TC-HC (trang đã gồm phần cá nhân)
           label: "Hồ sơ đã nộp",
           to: "/evaluation/submitted-dossiers",
           icon: FolderArchive,
-          show: true,
+          show: evalPersonal && !evalTchc,
           isMatch: (p: string) => p.startsWith("/evaluation/submitted-dossiers"),
         },
         {
-          label: "Hội đồng trường",
+          label: "Hội đồng trường của tôi",
           to: "/evaluation/school-council",
           icon: Gavel,
-          // mọi viên chức: TC-HC quản lý; thành viên bỏ phiếu / xem lịch sử; người chưa tham gia thấy "chưa có lịch sử"
-          show: true,
+          // lịch sử các Hội đồng trường mình là thành viên; đợt đang ở GĐ3 thì bỏ phiếu tại đây
+          show: evalPersonal && !evalTchc,
           isMatch: (p: string) => p === "/evaluation/school-council",
-        },
-        {
-          label: "Bổ sung lý lịch (09/10)",
-          to: "/evaluation/cv-supplement",
-          icon: UserCheck,
-          // Phiếu bổ sung lý lịch chưa dùng trong phạm vi hiện tại — ẩn khỏi menu, route giữ nguyên.
-          show: false,
-          isMatch: (p: string) => p === "/evaluation/cv-supplement",
         },
         {
           label: "Bỏ phiếu bình xét",
           to: "/evaluation/unit-voting",
           icon: Vote,
-          // chỉ hiện khi có phiên bỏ phiếu đang mở cho mình (hoặc đang đứng ở trang này); link cũ vẫn mở được
-          show: openVotes > 0 || location.pathname === "/evaluation/unit-voting",
+          // chỉ hiện khi có phiên bỏ phiếu đang mở cho mình (hoặc đang đứng ở trang này)
+          show: evalPersonal && (openVotes > 0 || location.pathname === "/evaluation/unit-voting"),
           badge: unvotedVotes,
           isMatch: (p: string) => p === "/evaluation/unit-voting",
         },
       ].filter((i) => i.show),
     },
     {
-      // Trưởng Khoa / Trưởng đơn vị / QTV Khoa / Thư ký đơn vị — từng mục còn lọc theo ROUTE_ROLES
-      // (vd. "Duyệt hồ sơ" chỉ lãnh đạo, thư ký dùng "Nhập hộ")
       label: "Quản lý cấp Đơn vị",
       items: [
         {
-          label: "Duyệt hồ sơ viên chức",
-          to: "/unit/staff-evaluations",
-          icon: Users,
-          show: isUnitOperatorUser && reached("STAGE_1_INDIVIDUAL"),
-          isMatch: (p: string) => p === "/unit/staff-evaluations" || p === "/unit/dossier" || p === "/unit/dossiers",
-        },
-        {
-          label: "Nhập hộ hồ sơ nhân sự",
-          to: "/unit/proxy-evaluation",
-          icon: UserCheck,
-          show: false, // tạm ẩn nộp hộ (PHASE-16 E) — bật lại: isUnitOperatorUser
-          isMatch: (p: string) => p === "/unit/proxy-evaluation",
-        },
-        {
-          label: "Họp & bình xét đơn vị",
+          label: "Họp bình xét đơn vị",
           icon: Building2,
-          show: isUnitOperatorUser && reached("STAGE_3_UNIT_MEETING"),
+          show: evalUnit && reached("STAGE_2_UNIT_MEETING"),
           children: [
             {
               label: "Họp & bình xét cá nhân",
@@ -810,7 +767,7 @@ export function Sidebar({
               isMatch: (p: string, s: string) => p === "/unit/quality-evaluation" && unitTab(s) === "collective",
             },
             {
-              label: "Tổng hợp & gửi TC-HC",
+              label: "Tổng hợp & nộp lên Trường",
               to: "/unit/quality-evaluation?tab=proposal",
               icon: ClipboardCheck,
               isMatch: (p: string, s: string) =>
@@ -819,60 +776,20 @@ export function Sidebar({
           ],
         },
         {
-          label: "Nạp điểm tháng của đơn vị",
+          label: "Nạp điểm tháng",
           to: "/admin/monthly-ratings",
           icon: FileSpreadsheet,
-          // TC-HC đã có mục ban hành điểm tháng ở nhóm của mình — tránh lặp link
-          show: isUnitOperatorUser && !isTchcUser,
+          show: evalUnit,
           isMatch: (p: string) => p === "/admin/monthly-ratings",
         },
         {
+          // TC-HC kiêm QTV khoa: cùng trang ở mục "Xác thực lịch sử thi đua"
           label: "Lịch sử thi đua đơn vị",
           to: "/unit/history-review",
           icon: HistoryIcon,
-          show: isUnitOperatorUser && !isTchcUser,
+          show: evalUnit && !evalTchc,
           isMatch: (p: string) => p === "/unit/history-review",
         },
-      ].filter((i) => i.show),
-    },
-    {
-      label: "Chi bộ Đảng",
-      items: [
-        {
-          label: "Nhận xét Đảng viên",
-          to: "/party/evaluation-reviews",
-          icon: ShieldCheck,
-          show: isPartyCellUser && reached("STAGE_1_INDIVIDUAL"),
-          isMatch: (p: string) => p === "/party/evaluation-reviews",
-        },
-      ].filter((i) => i.show),
-    },
-    {
-      // Chủ tịch / TV HĐ Trường + TC-HC (thường trực) — mirror SCHOOL_ROLES của CouncilAppraisalController
-      label: "Hội đồng TĐKT Trường",
-      items: [
-        {
-          label: "Thẩm định hồ sơ toàn trường",
-          to: "/council/appraisal-dashboard",
-          icon: Gavel,
-          show: isEmulationCouncilUser && !NO_SCHOOL, // deploy_v6: không còn cấp Trường
-          isMatch: (p: string) => p === "/council/appraisal-dashboard",
-        },
-        {
-          label: "Bỏ phiếu kín điện tử",
-          to: "/council/voting-room",
-          icon: Vote,
-          show: isEmulationCouncilUser && !SIMPLE_SCHOOL, // cấp Trường đơn giản: không họp Hội đồng trường
-          isMatch: (p: string) => p === "/council/voting-room",
-        },
-        {
-          label: "Quyết định khen thưởng",
-          to: "/council/decision-issuance",
-          icon: Award,
-          show: isEmulationCouncilUser && !NO_SCHOOL,
-          isMatch: (p: string) => p === "/council/decision-issuance",
-        },
-        // "Danh hiệu Cấp cao & Thâm niên" (/council/advanced-awards) ngoài phạm vi hiện tại (chỉ LĐTT, CSTĐCS, tập thể) — ẩn khỏi menu.
       ].filter((i) => i.show),
     },
     {
@@ -882,28 +799,35 @@ export function Sidebar({
           label: "Quản lý đợt thi đua",
           to: "/admin/evaluation-periods",
           icon: CalendarRange,
-          show: isTchcUser,
+          show: evalTchc,
           isMatch: (p: string) => p === "/admin/evaluation-periods",
         },
         {
-          label: "Duyệt & ban hành điểm tháng",
-          to: "/admin/monthly-ratings",
-          icon: FileSpreadsheet,
-          show: isTchcUser,
-          isMatch: (p: string) => p === "/admin/monthly-ratings",
+          label: "Hồ sơ thi đua các đơn vị",
+          to: "/evaluation/submitted-dossiers",
+          icon: FolderArchive,
+          show: evalTchc,
+          isMatch: (p: string) => p.startsWith("/evaluation/submitted-dossiers"),
+        },
+        {
+          label: "Hội đồng trường",
+          to: "/evaluation/school-council",
+          icon: Gavel,
+          show: evalTchc,
+          isMatch: (p: string) => p === "/evaluation/school-council",
         },
         {
           label: "Xác thực lịch sử thi đua",
           to: "/unit/history-review",
           icon: HistoryIcon,
-          show: isTchcUser,
+          show: evalTchc,
           isMatch: (p: string) => p === "/unit/history-review",
         },
         {
-          label: "Cấu hình mẫu biểu",
+          label: "Cấu hình biểu mẫu",
           to: "/admin/evaluation-templates",
           icon: Files,
-          show: isTchcUser,
+          show: evalTchc,
           isMatch: (p: string) => p.startsWith("/admin/evaluation-templates"),
         },
       ].filter((i) => i.show),

@@ -15,7 +15,7 @@ const TONE_CLASS: Record<StatusTone, string> = {
 
 const TONE_OF: Record<string, StatusTone> = {
   DRAFT: "draft", WAITING: "draft",
-  SUBMITTED: "progress", RESUBMITTED: "progress", PENDING: "progress", SIGNING: "progress", PARTY_REVIEWED: "progress",
+  SUBMITTED: "progress", RESUBMITTED: "progress", PENDING: "progress", SIGNING: "progress",
   UNIT_APPROVED: "progress", APPRAISED: "progress", PENDING_COUNCIL_EXCEPTION: "progress",
   // không có cấp trường: đơn vị duyệt là bước cuối
   UNIT_REVIEWED: NO_SCHOOL ? "success" : "progress",

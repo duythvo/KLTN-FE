@@ -46,13 +46,12 @@ export function MilestoneFields({ value, onChange, original, sequential = true, 
 
 /** Ngày (theo mốc) mà mỗi thẻ giai đoạn nhập: GĐ1 bắt đầu + kết thúc, GĐ2 / GĐ3 kết thúc (bắt đầu = ngày sau giai đoạn trước). */
 const PHASE_DATES: Record<string, { key: keyof Milestones; label: string }[]> = {
-  STAGE_1_INDIVIDUAL: [{ key: "startDate", label: "Ngày bắt đầu" }, { key: "personalDeadline", label: "Ngày kết thúc (hạn nộp hồ sơ)" }],
-  STAGE_2_PARTY_REVIEW: [{ key: "reviewDeadline", label: "Ngày kết thúc (chốt danh sách bình xét)" }],
-  STAGE_3_UNIT_MEETING: [{ key: "unitDeadline", label: "Ngày kết thúc (hạn nộp hồ sơ đơn vị)" }],
-  STAGE_4_COUNCIL_APPRAISAL: [{ key: "endDate", label: "Ngày kết thúc (hạn công bố — đợt tự kết thúc)" }],
+  STAGE_1_INDIVIDUAL: [{ key: "startDate", label: "Ngày bắt đầu" }, { key: "personalDeadline", label: "Ngày kết thúc (hạn nộp hồ sơ, chốt danh sách bình xét)" }],
+  STAGE_2_UNIT_MEETING: [{ key: "unitDeadline", label: "Ngày kết thúc (hạn nộp hồ sơ đơn vị)" }],
+  STAGE_3_SCHOOL_PUBLISH: [{ key: "endDate", label: "Ngày kết thúc (hạn công bố — đợt tự kết thúc)" }],
 };
 const PREV_END: Record<string, keyof Milestones | undefined> = {
-  STAGE_2_PARTY_REVIEW: "personalDeadline", STAGE_3_UNIT_MEETING: "reviewDeadline", STAGE_4_COUNCIL_APPRAISAL: "unitDeadline",
+  STAGE_2_UNIT_MEETING: "personalDeadline", STAGE_3_SCHOOL_PUBLISH: "unitDeadline",
 };
 const dayText = (day: string) => (day ? new Date(`${day}T00:00`).toLocaleDateString("vi-VN") : "");
 

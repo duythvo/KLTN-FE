@@ -89,7 +89,7 @@ export default function SchoolCouncilPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 pb-16">
-      <PageHeader title="Hội đồng trường" breadcrumbs={[{ label: "Đánh giá & thi đua", href: "/evaluation/workflow" }, { label: "Hội đồng trường" }]} />
+      <PageHeader title={manager ? "Hội đồng trường" : "Hội đồng trường của tôi"} breadcrumbs={[{ label: "Đánh giá & thi đua", href: "/evaluation/workflow" }, { label: manager ? "Hội đồng trường" : "Hội đồng trường của tôi" }]} />
 
       {!manager && history.isSuccess && joined.length === 0 && (
         <Card>
@@ -102,7 +102,7 @@ export default function SchoolCouncilPage() {
       {(manager || (canOpen && !!periodId)) && <Card>
         <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1 text-sm text-slate-700">
-            <p className="font-semibold text-slate-900">Giai đoạn Công bố{!manager && data ? ` — ${data.periodName}` : ""}</p>
+            <p className="font-semibold text-slate-900">Hội đồng trường duyệt và công bố{!manager && data ? ` — ${data.periodName}` : ""}</p>
             {data && <p>Từ {day(data.phaseStart)} đến hết {day(data.phaseEnd)} · {data.phaseOpen ? "đang mở" : "không trong giai đoạn bỏ phiếu"}</p>}
             <p className="text-xs text-slate-500">Đồng ý ≥ 50% số phiếu đã bỏ: Trường đã duyệt; dưới 50% hoặc 0 phiếu: Trường từ chối. Đủ mọi thành viên bỏ phiếu thì chốt khoa ngay, còn thiếu thì chốt khi hết hạn.</p>
           </div>

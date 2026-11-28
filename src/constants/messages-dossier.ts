@@ -31,7 +31,6 @@ export const DOSSIER_MESSAGES = {
   strengthsRequired: "Vui lòng nhập ưu điểm",
   deadlinePassed: "Đã hết hạn nộp hồ sơ tự đánh giá",
   signatureRequired: "Vui lòng ký tên trước khi nộp hồ sơ",
-  submitSuccessParty: "Nộp hồ sơ thành công, đã chuyển đến Chi bộ",
   submitSuccess: "Nộp hồ sơ thành công, hồ sơ đã vào danh sách bình xét của đơn vị",
   submitFailed: "Không thể nộp hồ sơ",
   signatureSaved: "Đã áp chữ ký vào biểu mẫu",
