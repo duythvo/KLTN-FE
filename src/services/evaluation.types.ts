@@ -462,7 +462,16 @@ export interface EmulationNominationDto {
   note?: string;
 }
 
+/** Tài liệu không chốt được khi nộp / chốt bộ hồ sơ: lý do kèm người cần xử lý. */
+export interface SnapshotFailure {
+  archiveKey: string;
+  document: string;
+  message: string;
+}
+
 export interface EmulationDossierRequestDto {
+  /** Dữ liệu chốt bộ hồ sơ gửi kèm lúc nộp — server chốt ngay trong request nộp. */
+  snapshot?: { items: import("@/features/evaluation/api").DossierSnapshotItem[]; assets: Record<string, string> };
   periodId: string;
   /** Chữ ký Trưởng đơn vị chọn khi nộp (Profile hoặc ký mới); trống = chữ ký Profile. */
   leaderSignature?: string;
@@ -494,6 +503,10 @@ export interface EmulationDossierResponseDto {
   archivedFiles?: Record<string, string>;
   /** Tài liệu đã chốt dữ liệu lúc Ký nộp (file tạo khi mở lần đầu qua getDossierDocument). */
   snapshotKeys?: string[];
+  /** Chỉ có trong kết quả nộp: tài liệu chưa có mẫu V3 (trang tự lưu file). */
+  snapshotSkipped?: string[];
+  /** Chỉ có trong kết quả nộp: tài liệu không chốt được. */
+  snapshotFailed?: SnapshotFailure[];
   /** "Thông tin bổ sung" của các mẫu đơn vị: {mã mẫu: {biến: giá trị}}. */
   extraValues?: Record<string, Record<string, unknown>>;
   id: string;

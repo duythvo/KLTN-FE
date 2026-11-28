@@ -418,9 +418,11 @@ export const evaluationApi = {
   submitEmulationDossier: async (
     data: EmulationDossierRequestDto
   ): Promise<EmulationDossierResponseDto> => {
+    // nộp + chốt bộ hồ sơ trong một request: khoa lớn có thể mất vài chục giây
     const res = await apiClient.post<ApiResponse<EmulationDossierResponseDto>>(
       "/api/ees/v1/emulation-dossiers/submit",
-      data
+      data,
+      { timeout: 180_000 }
     );
     return res.data.result;
   },
@@ -454,7 +456,7 @@ export const evaluationApi = {
 
   /** Chốt dữ liệu bộ hồ sơ đã nộp (một request; file tạo khi mở lần đầu). skipped: mã chưa có mẫu V3. */
   snapshotDossier: async (dossierId: string, body: { items: DossierSnapshotItem[]; assets: Record<string, string> }) =>
-    (await apiClient.post<ApiResponse<{ keys: string[]; skipped: string[] }>>(`/api/ees/v1/emulation-dossiers/${dossierId}/snapshot`, body, { timeout: 120_000 })).data.result,
+    (await apiClient.post<ApiResponse<{ keys: string[]; skipped: string[]; failed?: import("@/services/evaluation.types").SnapshotFailure[] }>>(`/api/ees/v1/emulation-dossiers/${dossierId}/snapshot`, body, { timeout: 180_000 })).data.result,
 
   /** File một tài liệu đã chốt (server tạo nếu chưa có); null nếu tài liệu chưa chốt. */
   getDossierDocument: async (dossierId: string, key: string): Promise<{ blob: Blob; fileName?: string } | null> => {
