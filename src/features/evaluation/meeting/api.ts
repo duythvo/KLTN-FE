@@ -55,9 +55,9 @@ export const meetingApi = {
   /** Trưởng khoa đặt lịch: mỗi vòng ≥ 1 ngày, nối tiếp nhau, trong giai đoạn bình xét; vòng 3 tuỳ chọn. */
   saveSchedule: async (periodId: string, departmentId: string, schedule: UnitVoteSchedule) =>
     (await apiClient.put<{ result: UnitVoteScheduleView }>("/api/ees/v1/voting/unit-sessions/schedule", { periodId, departmentId, schedule })).data.result,
-  /** "Hoàn thành & tiếp tục": ký Mẫu 6 (chữ ký Trưởng đơn vị) cho người được bầu CSTĐCS. */
-  complete: async (periodId: string, departmentId: string) =>
-    (await apiClient.post<{ result: string }>("/api/ees/v1/voting/unit-sessions/complete", { periodId, departmentId })).data.result,
+  /** "Hoàn thành & tiếp tục": ký Mẫu 6 (chữ ký Trưởng đơn vị) cho người được bầu CSTĐCS; không gửi chữ ký thì dùng chữ ký Profile. */
+  complete: async (periodId: string, departmentId: string, signature?: string) =>
+    (await apiClient.post<{ result: string }>("/api/ees/v1/voting/unit-sessions/complete", { periodId, departmentId, signature })).data.result,
   openForMe: async () =>
     (await apiClient.get<{ result: VoteSessionResponseDto[] }>("/api/ees/v1/voting/sessions/open-for-me")).data.result ?? [],
 };

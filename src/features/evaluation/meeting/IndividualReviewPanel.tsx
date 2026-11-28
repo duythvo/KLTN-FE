@@ -1,4 +1,5 @@
 import { PageLoading } from "@/components/common/PageLoading";
+import SignatureCaptureModal from "@/components/common/SignatureCaptureModal";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowRight, Award, CalendarClock, CheckCircle2, FileDown, Info, Lock, Users, Vote } from "lucide-react";
@@ -127,9 +128,10 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
   const download = async (fn: typeof exportMau0102, e: PersonalEvaluationResponseDto) => {
     try { await fn({ ...e, academicYear: e.academicYear }); } catch (err) { toast.error(getErrorMessage(err, "Không xuất được file Word.")); }
   };
-  // Hoàn thành: chép chữ ký Trưởng đơn vị vào Mẫu 6 của người được bầu CSTĐCS (chưa có chữ ký → backend báo + chặn)
+  // Hoàn thành: có người được bầu CSTĐCS thì Trưởng đơn vị ký Mẫu 6 tại chỗ (chữ ký Profile hoặc ký mới); không có thì xong luôn
+  const [signing, setSigning] = useState(false);
   const complete = useMutation({
-    mutationFn: () => meetingApi.complete(periodId, departmentId),
+    mutationFn: (signature?: string) => meetingApi.complete(periodId, departmentId, signature),
     onSuccess: (msg) => { toast.success(msg); onDone(); },
     onError: (e) => toast.error(getErrorMessage(e, "Chưa hoàn thành được bình xét.")),
   });
@@ -409,10 +411,13 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
       </Card>
 
       <div className="flex justify-end">
-        <Button className="bg-[#21409A] text-white hover:bg-[#1b347d]" onClick={() => complete.mutate()} disabled={!canFinish || readOnly || complete.isPending}>
+        <Button className="bg-[#21409A] text-white hover:bg-[#1b347d]" onClick={() => (elected.length > 0 ? setSigning(true) : complete.mutate(undefined))} disabled={!canFinish || readOnly || complete.isPending}>
           Hoàn thành & tiếp tục<ArrowRight className="h-4 w-4" />
         </Button>
       </div>
+      <SignatureCaptureModal open={signing} onOpenChange={setSigning} onConfirm={(sig) => { setSigning(false); complete.mutate(sig); }}
+        title="Ký Báo cáo thành tích CSTĐCS (Mẫu 6)"
+        description={`Chữ ký Trưởng đơn vị được chèn vào Mẫu 6 của ${elected.length} người được bầu CSTĐCS. Chọn chữ ký trong Profile hoặc ký mới.`} />
 
       {rerating && <RerateDialog evaluation={rerating} vote={vote1.get(rerating.id)} cast={r1.data?.attendeeCount ?? r1.data?.totalParticipatedVoters ?? 0}
         onClose={() => setRerating(null)} onSaved={() => { setRerating(null); refresh(); }} />}
