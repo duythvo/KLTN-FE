@@ -40,6 +40,9 @@ import type {
   PersonalCvDto,
 } from "@/services/evaluation.types";
 
+/** Một tài liệu gửi đi để chốt bộ hồ sơ (archiveKey như archivedFiles; chữ ký trong values dạng "asset:<id>"). */
+export type DossierSnapshotItem = import("./exportDossier").DocPayload & { archiveKey: string; fileName: string };
+
 export interface ApiResponse<T> {
   code: number;
   message?: string;
@@ -474,6 +477,24 @@ export const evaluationApi = {
   /** File đã sinh và lưu lúc nộp hồ sơ đơn vị. */
   getDossierScan: async (key: string): Promise<Blob> =>
     (await apiClient.get<Blob>("/api/ees/v1/emulation-dossiers/scans", { params: { key }, responseType: "blob" })).data,
+
+  /** Chốt dữ liệu bộ hồ sơ đã nộp (một request; file tạo khi mở lần đầu). skipped: mã chưa có mẫu V3. */
+  snapshotDossier: async (dossierId: string, body: { items: DossierSnapshotItem[]; assets: Record<string, string> }) =>
+    (await apiClient.post<ApiResponse<{ keys: string[]; skipped: string[] }>>(`/api/ees/v1/emulation-dossiers/${dossierId}/snapshot`, body, { timeout: 120_000 })).data.result,
+
+  /** File một tài liệu đã chốt (server tạo nếu chưa có); null nếu tài liệu chưa chốt. */
+  getDossierDocument: async (dossierId: string, key: string): Promise<{ blob: Blob; fileName?: string } | null> => {
+    try {
+      const res = await apiClient.get<Blob>(`/api/ees/v1/emulation-dossiers/${dossierId}/documents`, { params: { key }, responseType: "blob", timeout: 60_000 });
+      const cd = String(res.headers?.["content-disposition"] ?? "");
+      const star = /filename\*=UTF-8''([^;]+)/i.exec(cd)?.[1];
+      const plain = /filename="?([^";]+)"?/i.exec(cd)?.[1];
+      return { blob: res.data, fileName: star ? decodeURIComponent(star) : plain };
+    } catch (e) {
+      if ((e as { response?: { status?: number } })?.response?.status === 404) return null;
+      throw e;
+    }
+  },
 
   /** Ghi nhận file bộ hồ sơ đã nộp (chỉ thêm mã còn thiếu, không ghi đè); trả về toàn bộ danh sách đã lưu. */
   addArchivedFiles: async (dossierId: string, files: Record<string, string>) =>

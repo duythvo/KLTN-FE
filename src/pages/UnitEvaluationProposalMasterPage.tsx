@@ -39,7 +39,7 @@ import { Pagination } from "@/components/common/Pagination";
 import { DocumentPreviewDialog, type PreviewDoc } from "@/features/evaluation/components/DocumentPreviewDialog";
 import { useAuth } from "@/context/AuthContext";
 import { LeaderCommentsPanel } from "@/components/evaluation/LeaderCommentsPanel";
-import { exportMau0102, isWorkerForm, LEADER_PART_BLANK, mau0102Blob, mau03PartyBlob, part4From, type Mau0102Part3 } from "@/features/evaluation/exportDossier";
+import { exportMau0102, isWorkerForm, LEADER_PART_BLANK, mau0102Blob, mau0102Payload, mau03PartyBlob, mau03PartyPayload, part4From, type DocPayload, type Mau0102Part3 } from "@/features/evaluation/exportDossier";
 import { usePartyCells } from "@/features/users/hooks/usePartyCells";
 import type { LeaderCommentRow } from "@/features/evaluation/api";
 import { useEvaluationDevTools } from "@/features/evaluation/useEvaluationDevTools";
@@ -730,12 +730,9 @@ export default function UnitEvaluationProposalMasterPage() {
       };
       const submitted = await evaluationApi.submitEmulationDossier({ ...buildDossierRequestDto(), ...files, leaderSignature: signature });
       setDossier(submitted);
-      autoArchive.current = true; // lưu bộ hồ sơ sau khi tải lại (đủ chữ ký trưởng đơn vị)
-      if (submitted.status === "PENDING_COUNCIL_EXCEPTION") {
-        toast.success(MSG.submitExceptionSuccess);
-      } else {
-        toast.success(MSG.submitSuccess);
-      }
+      autoArchive.current = true; // chốt bộ hồ sơ sau khi tải lại (đủ chữ ký trưởng đơn vị)
+      pendingSubmitMsg.current = submitted.status === "PENDING_COUNCIL_EXCEPTION" ? MSG.submitExceptionSuccess : MSG.submitSuccess;
+      toast.info("Đã nộp — đang chốt bộ hồ sơ, vui lòng chờ vài giây và đừng đóng trang.");
       await loadData(selectedPeriodId, selectedDeptId);
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, MSG.submitFailed));
@@ -1018,12 +1015,25 @@ export default function UnitEvaluationProposalMasterPage() {
   const [archiving, setArchiving] = useState<{ done: number; total: number } | null>(null);
   const [signing, setSigning] = useState(false);
   const autoArchive = useRef(false);
+  /** thông báo nộp thành công: hiện sau khi chốt xong bộ hồ sơ (tránh thoát trang khi chưa chốt) */
+  const pendingSubmitMsg = useRef<string | null>(null);
+  /** mã server báo chưa có mẫu V3 — lưu file kiểu cũ */
+  const [snapSkipped, setSnapSkipped] = useState<string[]>([]);
   const [recPage, setRecPage] = useState(0);
   /** archiveKey: mã của file trong bộ hồ sơ lưu lúc nộp (Mẫu 7, từng người 01/02, 03, 6). */
-  type UnitDoc = { form: string; title: string; kind: PreviewDoc["kind"]; fileName: string; make: () => Promise<Blob>; archiveKey?: string };
-  // bộ hồ sơ đã lưu lúc nộp: tải đúng file đó (đổi mẫu / dữ liệu sau này không làm đổi hồ sơ); chưa lưu thì sinh từ dữ liệu hiện tại
+  /** payload: dữ liệu để chốt tài liệu lúc nộp (server điền khi có người mở) — cùng giá trị với make(). */
+  type UnitDoc = { form: string; title: string; kind: PreviewDoc["kind"]; fileName: string; make: () => Promise<Blob>; archiveKey?: string; payload?: () => DocPayload | null };
+  // bộ hồ sơ đã nộp: file đã lưu (kiểu cũ) → tài liệu đã chốt dữ liệu (server tạo file từ dữ liệu lúc nộp) → chưa có thì sinh từ dữ liệu hiện tại
   const archived = dossier?.archivedFiles ?? {};
-  const kept = (docKey: string, make: () => Promise<Blob>) => () => (archived[docKey] ? evaluationApi.getDossierScan(archived[docKey]) : make());
+  const snapKeys = new Set(dossier?.snapshotKeys ?? []);
+  const kept = (docKey: string, make: () => Promise<Blob>) => async () => {
+    if (archived[docKey]) return evaluationApi.getDossierScan(archived[docKey]);
+    if (dossier?.id && snapKeys.has(docKey)) {
+      const doc = await evaluationApi.getDossierDocument(dossier.id, docKey);
+      if (doc) return doc.blob;
+    }
+    return make();
+  };
   const collectiveTpl = collectiveTemplate();
   // đã nộp: dùng đúng file đã sinh và ký lúc nộp; chưa nộp: sinh bản xem trước
   const stored = (key: string, make: () => Promise<Blob>) => () => (isDossierFinal && key ? evaluationApi.getDossierScan(key) : make());
@@ -1037,7 +1047,8 @@ export default function UnitEvaluationProposalMasterPage() {
       fileName: `${collectiveTpl.name}_${fileDept}.docx`, make: stored(scannedCollectiveReportUrl, async () => fill(collectiveTpl.code, await collectiveData())),
     }] : []),
     { form: "Mẫu số 7", title: "Phiếu đánh giá, xếp loại đơn vị", kind: "docx", fileName: `07_DanhGiaXepLoaiDonVi_${fileDept}.docx`,
-      archiveKey: "MAU_07", make: kept("MAU_07", () => fill("MAU_07_DON_VI", mau07Data())) },
+      archiveKey: "MAU_07", make: kept("MAU_07", () => fill("MAU_07_DON_VI", mau07Data())),
+      payload: () => ({ kind: "FORM", code: "MAU_07_DON_VI", values: { ...extrasOf("MAU_07_DON_VI"), ...mau07Data() }, context: unitContext() }) },
   ];
   // hồ sơ cá nhân: Mẫu 01/02 mọi người; Mẫu 03 nếu chi bộ đã nhận xét; Mẫu 6 nếu được đề nghị CSTĐCS
   const { data: partyCells = [] } = usePartyCells();
@@ -1052,6 +1063,7 @@ export default function UnitEvaluationProposalMasterPage() {
     folder, form: "Mẫu bổ sung", title: `${s.name}${who ? ` — ${who}` : ""}`, kind: "docx" as const,
     fileName: `BS_${s.name.replace(/[\\/:*?"<>|]+/g, "_")}${who ? `_${who}` : ""}.docx`, archiveKey: `BS:${s.templateId}:${ownerId}`,
     make: kept(`BS:${s.templateId}:${ownerId}`, () => formTemplateApi.renderSupplement(s.templateId, s.values, context)),
+    payload: (): DocPayload => ({ kind: "SUPPLEMENT", templateId: s.templateId, values: s.values, context }),
   });
   unitDocs.push(...(supplementDocs?.unit ?? []).map((s) => supplementDoc(s, dossier!.id, "", "", { periodId: selectedPeriodId, dossierId: dossier!.id })));
   const personDocs = (r: LeaderCommentRow): (UnitDoc & { folder: string })[] => {
@@ -1063,16 +1075,19 @@ export default function UnitEvaluationProposalMasterPage() {
       folder: "Ca_nhan", form: worker ? "Mẫu 02" : "Mẫu 01", title: r.fullName, kind: "docx", fileName: `${worker ? "02" : "01"}_${ev.personalId || r.fullName}.docx`,
       archiveKey: `MAU_0102:${ev.id}`,
       make: kept(`MAU_0102:${ev.id}`, async () => (await mau0102Blob(ev, part3For(r), part4From(ev as Parameters<typeof part4From>[0], decision))).blob),
+      payload: () => mau0102Payload(ev, part3For(r), part4From(ev as Parameters<typeof part4From>[0], decision)),
     }];
     if (ev.partyCellReview) out.push({
       folder: "Chi_bo", form: "Mẫu 03", title: r.fullName, kind: "docx", fileName: `03_Nhan_xet_chi_bo_${ev.personalId || r.fullName}.docx`,
       archiveKey: `MAU_03:${ev.id}`,
       make: kept(`MAU_03:${ev.id}`, async () => (await mau03PartyBlob(ev, partyCells.find((c) => c.id === ev.partyCellId)?.name))!.blob),
+      payload: () => mau03PartyPayload(ev, partyCells.find((c) => c.id === ev.partyCellId)?.name),
     });
     if (isCstdcsNominee(ev.userId)) out.push({
       folder: "CSTDCS", form: "Mẫu 6", title: r.fullName, kind: "docx", fileName: `06_Bao_cao_CSTDCS_${ev.personalId || r.fullName}.docx`,
       archiveKey: `MAU_06:${ev.id}`,
       make: kept(`MAU_06:${ev.id}`, () => fillForm("MAU_06_CSTDCS", buildMau06Data(ev), undefined, { evaluationId: ev.id })), // theo phiếu của người này
+      payload: () => ({ kind: "FORM", code: "MAU_06_CSTDCS", values: buildMau06Data(ev), context: { evaluationId: ev.id } }),
     });
     const who = ev.personalId || r.fullName;
     for (const s of supplementDocs?.persons?.[ev.id] ?? []) out.push(supplementDoc(s, ev.id, "Ca_nhan", who, { periodId: selectedPeriodId, evaluationId: ev.id }));
@@ -1080,13 +1095,10 @@ export default function UnitEvaluationProposalMasterPage() {
     return out;
   };
   const isUnitHead = (user?.roles ?? []).some((r) => r.name === "QUAN_TRI_VIEN_KHOA");
-  const archiveTargets = () => [...unitDocs, ...(leaderComments?.rows ?? []).flatMap(personDocs)].filter((d) => d.archiveKey && !archived[d.archiveKey]);
-  /** Lưu bộ hồ sơ đã nộp thành file (tải lên kho của đơn vị), ghi nhận từng lô 10 file; lỗi giữa chừng thì lần sau lưu tiếp phần thiếu. */
-  const archiveAll = async () => {
-    const dossierId = dossier?.id;
-    const todo = archiveTargets();
-    if (!dossierId || archiving || todo.length === 0) return;
-    setArchiving({ done: 0, total: todo.length });
+  const archiveTargets = () => [...unitDocs, ...(leaderComments?.rows ?? []).flatMap(personDocs)]
+    .filter((d) => d.archiveKey && !archived[d.archiveKey] && !snapKeys.has(d.archiveKey));
+  /** Tài liệu chưa có mẫu V3 (server không chốt được): lưu file như trước — trình duyệt điền rồi tải lên. Trả về số file lỗi. */
+  const uploadFiles = async (dossierId: string, todo: UnitDoc[], doneBefore: number, total: number) => {
     let batch: Record<string, string> = {};
     let failed = 0;
     const flush = async () => {
@@ -1095,22 +1107,59 @@ export default function UnitEvaluationProposalMasterPage() {
       batch = {};
       setDossier((prev) => (prev ? { ...prev, archivedFiles: saved } : prev));
     };
-    try {
-      for (const [i, d] of todo.entries()) {
-        try {
-          batch[d.archiveKey!] = (await evaluationApi.uploadDossierScan(new File([await d.make()], d.fileName), selectedPeriodId, selectedDeptId)).objectKey;
-        } catch (e) {
-          console.warn("Không lưu được " + d.fileName, e);
-          failed++;
-        }
-        if (Object.keys(batch).length >= 10) await flush();
-        setArchiving({ done: i + 1, total: todo.length });
+    for (const [i, d] of todo.entries()) {
+      try {
+        batch[d.archiveKey!] = (await evaluationApi.uploadDossierScan(new File([await d.make()], d.fileName), selectedPeriodId, selectedDeptId)).objectKey;
+      } catch (e) {
+        console.warn("Không lưu được " + d.fileName, e);
+        failed++;
       }
-      await flush();
-      if (failed) toast.warning(`Còn ${failed} file chưa lưu được — bấm "Lưu lại bộ hồ sơ" để lưu tiếp.`);
-      else toast.success("Đã lưu bộ hồ sơ.");
+      if (Object.keys(batch).length >= 10) await flush();
+      setArchiving({ done: doneBefore + i + 1, total });
+    }
+    await flush();
+    return failed;
+  };
+  /**
+   * Chốt bộ hồ sơ đã nộp: MỘT request gửi dữ liệu của mọi tài liệu (mỗi ảnh chữ ký gửi một lần); server lưu dữ liệu đã chốt,
+   * file tạo khi có người mở lần đầu. Chỉ tài liệu chưa có mẫu V3 mới lưu file như trước.
+   */
+  const archiveAll = async () => {
+    const dossierId = dossier?.id;
+    const todo = archiveTargets();
+    const submittedMsg = pendingSubmitMsg.current;
+    pendingSubmitMsg.current = null;
+    if (!dossierId || archiving || todo.length === 0) {
+      if (submittedMsg) toast.success(submittedMsg);
+      return;
+    }
+    setArchiving({ done: 0, total: todo.length });
+    try {
+      const assets: Record<string, string> = {};
+      const ids = new Map<string, string>();
+      const asset = (url: string) => {
+        let id = ids.get(url);
+        if (id === undefined) { id = String(ids.size); ids.set(url, id); assets[id] = url; }
+        return `asset:${id}`;
+      };
+      const swap = (v: unknown): unknown => typeof v === "string" ? (v.startsWith("data:image/") ? asset(v) : v)
+        : Array.isArray(v) ? v.map(swap)
+        : v && typeof v === "object" ? Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, swap(x)])) : v;
+      const ready = todo.filter((d) => !snapSkipped.includes(d.archiveKey!))
+        .map((d) => ({ d, p: d.payload?.() ?? null }))
+        .filter((x): x is { d: UnitDoc; p: DocPayload } => !!x.p);
+      const items = ready.map(({ d, p }) => ({ ...p, values: swap(p.values) as Record<string, unknown>, archiveKey: d.archiveKey!, fileName: d.fileName }));
+      const result = items.length ? await evaluationApi.snapshotDossier(dossierId, { items, assets }) : { keys: dossier?.snapshotKeys ?? [], skipped: [] };
+      setDossier((prev) => (prev ? { ...prev, snapshotKeys: result.keys } : prev));
+      setSnapSkipped((prev) => [...new Set([...prev, ...result.skipped])]);
+      const chot = new Set(result.keys);
+      const rest = todo.filter((d) => !chot.has(d.archiveKey!));
+      setArchiving({ done: todo.length - rest.length, total: todo.length });
+      const failed = rest.length ? await uploadFiles(dossierId, rest, todo.length - rest.length, todo.length) : 0;
+      if (failed) toast.warning(`${submittedMsg ? submittedMsg + " " : ""}Còn ${failed} tài liệu chưa lưu được — bấm "Chốt bộ hồ sơ" để thử lại.`);
+      else toast.success(submittedMsg ? `${submittedMsg} Đã chốt bộ hồ sơ.` : "Đã chốt bộ hồ sơ.");
     } catch (e) {
-      toast.error(getErrorMessage(e, 'Chưa lưu xong bộ hồ sơ — bấm "Lưu lại bộ hồ sơ" để lưu tiếp.'));
+      toast.error(getErrorMessage(e, `${submittedMsg ? "Đã nộp nhưng chưa" : "Chưa"} chốt được bộ hồ sơ — bấm "Chốt bộ hồ sơ" để thử lại.`));
     } finally {
       setArchiving(null);
     }
@@ -1121,6 +1170,13 @@ export default function UnitEvaluationProposalMasterPage() {
     autoArchive.current = false;
     void archiveAll();
   }, [loadedTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  // đang nộp / đang chốt: nhắc trước khi đóng trang (chỉ vài giây)
+  useEffect(() => {
+    if (!saving && !archiving) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [saving, archiving]);
   const runDoc = async (d: UnitDoc, mode: "view" | "download") => {
     setDocBusy(`${d.form}-${mode}`);
     try {
@@ -2048,11 +2104,11 @@ function UnitPackageCard({ unitDocs, rows, busy, onDoc, onZip, missing, archivin
       </CardHeader>
       <CardContent className="space-y-4 pt-4">
         {archiving ? (
-          <p className="rounded-md bg-sky-50 px-3 py-2 text-sm text-sky-800" role="status">Đang lưu bộ hồ sơ {archiving.done}/{archiving.total}… Giữ trang này mở đến khi xong.</p>
+          <p className="rounded-md bg-sky-50 px-3 py-2 text-sm text-sky-800" role="status">Đang chốt bộ hồ sơ ({archiving.done}/{archiving.total} tài liệu)… Vui lòng chờ vài giây, đừng đóng trang.</p>
         ) : missing > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
-            <span>Còn {missing} file chưa lưu vào bộ hồ sơ — các file này đang tạo từ dữ liệu và mẫu hiện tại.</span>
-            {onArchive && <Button type="button" size="sm" variant="outline" onClick={onArchive}>Lưu lại bộ hồ sơ</Button>}
+            <span>Còn {missing} tài liệu chưa chốt vào bộ hồ sơ — các tài liệu này đang tạo từ dữ liệu và mẫu hiện tại.</span>
+            {onArchive && <Button type="button" size="sm" variant="outline" onClick={onArchive}>Chốt bộ hồ sơ</Button>}
           </div>
         )}
         <div>

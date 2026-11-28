@@ -1,10 +1,19 @@
 import { NO_SCHOOL } from "@/features/evaluation/schoolMode";
 import { saveAs } from "file-saver";
 import { evaluationApi } from "@/features/evaluation/api";
-import { exportForm, fillForm } from "@/features/evaluation/formTemplates";
+import { exportForm, fillForm, type FormTemplateCode } from "@/features/evaluation/formTemplates";
+import type { SourceContext } from "@/services/formTemplate.types";
 
 /** Tải file đã lưu trong bộ hồ sơ lúc nộp (tên gốc, bỏ tiền tố uuid_ của kho). */
 export async function downloadStoredFile(key: string) {
+  // "doc:<hồ sơ>/<mã>": tài liệu đã chốt, server tạo file khi mở lần đầu
+  if (key.startsWith("doc:")) {
+    const [dossierId, ...rest] = key.slice(4).split("/");
+    const doc = await evaluationApi.getDossierDocument(dossierId, rest.join("/"));
+    if (!doc) throw new Error("Không tìm thấy tài liệu đã chốt.");
+    saveAs(doc.blob, doc.fileName ?? "ho_so.docx");
+    return;
+  }
   saveAs(await evaluationApi.getDossierScan(key), (key.split("/").pop() ?? "ho_so.docx").replace(/^[0-9a-f-]{36}_/, ""));
 }
 import type { PersonalEvaluationResponseDto } from "@/services/evaluation.types";
@@ -87,9 +96,18 @@ export function part4From(e: { schoolComment?: string | null; schoolRating?: str
   };
 }
 
+/** Dữ liệu để chốt một tài liệu của bộ hồ sơ (server điền khi có người mở): cùng giá trị như lúc xuất file. */
+export interface DocPayload { kind: "FORM" | "SUPPLEMENT"; code?: string; templateId?: string; values: Record<string, unknown>; context?: SourceContext }
+
+/** Mẫu 01/02 — dữ liệu (không điền file), cùng giá trị với mau0102Blob. */
+export function mau0102Payload(d: DossierForExport, part3: Mau0102Part3 = {}, part4: Mau0102Part4 = {}): DocPayload {
+  return { kind: "FORM", code: isWorkerForm(d.formType) ? "MAU_02" : "MAU_01", values: { ...mau0102Values(d), ...PART3_BLANK, ...part3, ...PART4_BLANK, ...part4 }, context: ctxOf(d) };
+}
+
 /** Mẫu 01/02 đã điền (cả mục III, IV nếu có) — dùng cho gói ZIP. */
 export async function mau0102Blob(d: DossierForExport, part3: Mau0102Part3 = {}, part4: Mau0102Part4 = {}) {
-  return { name: mau0102File(d), blob: await fillForm(isWorkerForm(d.formType) ? "MAU_02" : "MAU_01", { ...mau0102Values(d), ...PART3_BLANK, ...part3, ...PART4_BLANK, ...part4 }, undefined, ctxOf(d)) };
+  const p = mau0102Payload(d, part3, part4);
+  return { name: mau0102File(d), blob: await fillForm(p.code as FormTemplateCode, p.values, undefined, p.context) };
 }
 
 /** Chưa có dữ liệu mục III: giữ dòng chấm như mẫu gốc để ghi tay. */
@@ -200,8 +218,8 @@ export async function exportMau06(d: DossierForExport) {
   );
 }
 
-/** Mẫu 03: nhận xét của chi bộ đối với đảng viên (từ nhận xét đã lưu); null nếu chưa có nhận xét. */
-export async function mau03PartyBlob(ev: PersonalEvaluationResponseDto, partyCellName?: string) {
+/** Mẫu 03 — dữ liệu (không điền file); null nếu chi bộ chưa nhận xét. */
+export function mau03PartyPayload(ev: PersonalEvaluationResponseDto, partyCellName?: string): DocPayload | null {
   const r = ev.partyCellReview;
   if (!r) return null;
   const t = new Date(r.reviewedAt || Date.now());
@@ -220,5 +238,12 @@ export async function mau03PartyBlob(ev: PersonalEvaluationResponseDto, partyCel
     signDay: String(t.getDate()).padStart(2, "0"), signMonth: String(t.getMonth() + 1).padStart(2, "0"), signYear: String(t.getFullYear()),
     secretarySignature: r.signatureUrl || "", secretaryName: r.reviewerName || "",
   };
-  return { name: `03_Nhan_xet_chi_bo_${ev.personalId || "dang_vien"}.docx`, blob: await fillForm("MAU_03", data, undefined, { evaluationId: ev.id }) };
+  return { kind: "FORM", code: "MAU_03", values: data, context: { evaluationId: ev.id } };
+}
+
+/** Mẫu 03: nhận xét của chi bộ đối với đảng viên (từ nhận xét đã lưu); null nếu chưa có nhận xét. */
+export async function mau03PartyBlob(ev: PersonalEvaluationResponseDto, partyCellName?: string) {
+  const p = mau03PartyPayload(ev, partyCellName);
+  if (!p) return null;
+  return { name: `03_Nhan_xet_chi_bo_${ev.personalId || "dang_vien"}.docx`, blob: await fillForm("MAU_03", p.values, undefined, p.context) };
 }

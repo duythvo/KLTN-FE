@@ -535,6 +535,8 @@ export interface EmulationDossierRequestDto {
 export interface EmulationDossierResponseDto {
   /** Bộ hồ sơ đã lưu lúc nộp: mã tài liệu (MAU_07, MAU_0102:<evaluationId>, MAU_03:…, MAU_06:…) -> object key. */
   archivedFiles?: Record<string, string>;
+  /** Tài liệu đã chốt dữ liệu lúc Ký nộp (file tạo khi mở lần đầu qua getDossierDocument). */
+  snapshotKeys?: string[];
   /** "Thông tin bổ sung" của các mẫu đơn vị: {mã mẫu: {biến: giá trị}}. */
   extraValues?: Record<string, Record<string, unknown>>;
   id: string;
