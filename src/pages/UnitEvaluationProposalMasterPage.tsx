@@ -1054,7 +1054,7 @@ export default function UnitEvaluationProposalMasterPage() {
   const { data: partyCells = [] } = usePartyCells();
   const isCstdcsNominee = (userId: string) => nominations.some((n) => n.userId === userId && n.isRecommended && /CSTDCS|CSTĐCS/i.test(n.awardTitle ?? ""));
   // mẫu bổ sung của đợt (đơn vị, từng người, chi bộ) — vào bộ hồ sơ như các mẫu khác
-  const { data: supplementDocs } = useQuery({
+  const { data: supplementDocs, isFetched: supplementsFetched } = useQuery({
     queryKey: ["ees-supplements-dossier", dossier?.id],
     queryFn: () => formTemplateApi.supplementsOfDossier(dossier!.id),
     enabled: !!dossier?.id,
@@ -1164,12 +1164,22 @@ export default function UnitEvaluationProposalMasterPage() {
       setArchiving(null);
     }
   };
-  // ngay sau khi ký nộp và tải lại dữ liệu (hồ sơ đã có chữ ký trưởng đơn vị)
+  /** mã đã tự chốt trong lần mở trang này — lỗi thì không tự thử lại liên tục (còn nút "Chốt bộ hồ sơ") */
+  const autoTried = useRef<Set<string>>(new Set());
+  // tự chốt: ngay sau khi ký nộp, và mỗi khi trưởng khoa mở lại hồ sơ đã nộp còn tài liệu chưa chốt
+  // (lần trước lỗi / đóng trang giữa chừng). Chờ đủ dữ liệu: danh sách người, mẫu bổ sung.
   useEffect(() => {
-    if (!autoArchive.current || !isDossierFinal) return;
+    if (!isDossierFinal || !dossier?.id || archiving || !(isUnitHead || autoArchive.current)) return;
+    if (!leaderComments || !supplementsFetched) return;
+    const fresh = archiveTargets().map((d) => d.archiveKey!).filter((k) => !autoTried.current.has(k));
+    if (!fresh.length) {
+      if (autoArchive.current) { autoArchive.current = false; void archiveAll(); } // không còn gì để chốt: vẫn báo nộp thành công
+      return;
+    }
     autoArchive.current = false;
+    fresh.forEach((k) => autoTried.current.add(k));
     void archiveAll();
-  }, [loadedTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loadedTick, leaderComments, supplementsFetched, dossier?.id, dossier?.status]); // eslint-disable-line react-hooks/exhaustive-deps
   // đang nộp / đang chốt: nhắc trước khi đóng trang (chỉ vài giây)
   useEffect(() => {
     if (!saving && !archiving) return;
