@@ -263,6 +263,8 @@ export interface PersonalEvaluationResponseDto {
   status: PersonalEvaluationStatus;
   selfRating: AnnualEvaluationRating;
   registeredTitles: string[];
+  /** Danh hiệu đơn vị đề nghị sau bình xét (khoa đã nộp); không có = khoa chưa nộp. Không được bầu CSTĐCS thì chỉ còn LĐTT. */
+  unitTitles?: string[] | null;
   strengths?: string;
   weaknesses?: string;
   remedies?: string;
@@ -698,6 +700,9 @@ export interface VoteCandidateDto {
   /** Unit meeting rounds: the evaluation voted on and (round 1) the self rating. */
   evaluationId?: string;
   rating?: AnnualEvaluationRating;
+  /** Vòng bầu CSTĐCS: Trưởng khoa đề nghị vượt trần 15% (lý do bắt buộc). */
+  overCeiling?: boolean;
+  overCeilingReason?: string | null;
 }
 
 export interface VoteSessionResponseDto {

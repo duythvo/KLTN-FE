@@ -59,7 +59,6 @@ const CvSupplementPage              = lazy(() => import("@/pages/CvSupplementPag
 // tạm ẩn nộp hộ (PHASE-16 E): const ProxyEvaluationPage = lazy(() => import("@/pages/ProxyEvaluationPage"));
 const UnitHistoryPage                = lazy(() => import("@/pages/UnitHistoryPage"));
 const UnitEvaluationProposalMasterPage = lazy(() => import("@/pages/UnitEvaluationProposalMasterPage"));
-const CouncilAppraisalDashboardPage  = lazy(() => import("@/pages/CouncilAppraisalDashboardPage"));
 const CouncilDecisionIssuancePage    = lazy(() => import("@/pages/CouncilDecisionIssuancePage"));
 const VotingRoomPage                 = lazy(() => import("@/pages/VotingRoomPage"));
 const UnitVotingPage                 = lazy(() => import("@/pages/UnitVotingPage"));
@@ -232,14 +231,8 @@ function App() {
               />
 
               {/* Council appraisal & decision pages */}
-              <Route
-                path="/council/appraisal-dashboard"
-                element={
-                  <RoleRoute allowedRoles={ROUTE_ROLES["/council/appraisal-dashboard"]}>
-                    <CouncilAppraisalDashboardPage />
-                  </RoleRoute>
-                }
-              />
+              {/* 2026-11-29: bỏ trang duyệt hồ sơ khoa — Hội đồng trường lập hội đồng và bỏ phiếu duyệt khoa; link / thông báo cũ chuyển sang đó */}
+              <Route path="/council/appraisal-dashboard" element={<Navigate to="/evaluation/school-council" replace />} />
               <Route
                 path="/council/decision-issuance"
                 element={

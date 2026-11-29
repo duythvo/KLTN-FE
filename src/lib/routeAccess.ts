@@ -41,7 +41,6 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   // GĐ4 Công bố: thành viên Hội đồng trường (tạm thời theo đợt, không có vai trò riêng) mở hồ sơ khoa và trang Hội đồng trường —
   // không chặn theo vai trò, backend kiểm tư cách thành viên
 
-  "/council/appraisal-dashboard": SCHOOL_APPRAISERS,
   "/council/decision-issuance": SCHOOL_APPRAISERS,
   // phòng bỏ phiếu của HĐ TĐKT Trường — TV_HOI_DONG là hội đồng sáng kiến cấp Khoa, không thuộc HĐ này
   "/council/voting-room": SCHOOL_APPRAISERS,
@@ -72,7 +71,7 @@ const matches = (pattern: string, path: string) => {
 /** Trang thuộc phân hệ Đánh giá & Thi đua (cũng dùng để Sidebar tự chuyển phân hệ). */
 export const isEvaluationPath = (p: string): boolean =>
   p.startsWith("/evaluation") || p.startsWith("/unit") || p === "/admin/evaluation-periods"
-  || p === "/admin/monthly-ratings" || p.startsWith("/admin/evaluation-templates") || p.startsWith("/council/appraisal-dashboard")
+  || p === "/admin/monthly-ratings" || p.startsWith("/admin/evaluation-templates")
   || p.startsWith("/council/decision-issuance") || p.startsWith("/council/voting-room") || p.startsWith("/council/advanced-awards");
 
 /** Trang thuộc phân hệ Sáng kiến. Trang còn lại (hồ sơ cá nhân, quản trị hệ thống…) dùng chung. */

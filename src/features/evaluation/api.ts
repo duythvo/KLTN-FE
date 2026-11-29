@@ -924,7 +924,8 @@ export interface EvaluationStatistics {
   /** Chỉ trang toàn trường: trần CSTĐCS (20% LĐTT). */
   quota?: { ready: boolean; ldtt: number; ceiling: number; groupA: number } | null;
   /** Chỉ trang đơn vị: từng hồ sơ đã nộp. */
-  submittedList: { fullName: string; personalId?: string | null; selfRating?: string | null; titles: string[]; unitRating?: string | null; schoolRating?: string | null; status: string }[];
+  submittedList: { fullName: string; personalId?: string | null; selfRating?: string | null; titles: string[]; unitRating?: string | null; schoolRating?: string | null; status: string;
+    /** danh hiệu đơn vị đề nghị sau bình xét (khoa đã nộp); null = chưa nộp */ unitTitles?: string[] | null }[];
   /** Chỉ trang đơn vị: đơn vị tự đánh giá so với Nhà trường duyệt. */
   unitResult?: { proposedRating?: string | null; titleProposed?: string | null; schoolRating?: string | null; schoolTitle?: string | null; unitEvaluationStatus?: string | null; dossierStatus?: string | null } | null;
 }

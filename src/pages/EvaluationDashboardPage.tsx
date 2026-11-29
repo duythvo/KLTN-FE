@@ -417,12 +417,13 @@ function SubmittedTable({ rows }: { rows: EvaluationStatistics["submittedList"] 
               <TableHead>Tự xếp loại</TableHead>
               <TableHead>Danh hiệu đăng ký</TableHead>
               <TableHead>Đơn vị xếp loại</TableHead>
+              <TableHead>Đơn vị đề nghị</TableHead>
               {!SIMPLE_SCHOOL && <TableHead>Trường xếp loại</TableHead>}
               <TableHead>Trạng thái</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {list.length === 0 && <TableRow><TableCell colSpan={SIMPLE_SCHOOL ? 5 : 6} className="py-8 text-center text-sm text-slate-500">Không có hồ sơ.</TableCell></TableRow>}
+            {list.length === 0 && <TableRow><TableCell colSpan={SIMPLE_SCHOOL ? 6 : 7} className="py-8 text-center text-sm text-slate-500">Không có hồ sơ.</TableCell></TableRow>}
             {list.map((r) => (
               <TableRow key={r.personalId ?? r.fullName}>
                 <TableCell className="font-medium text-slate-900">{r.fullName}<span className="block text-xs font-normal text-slate-500">{r.personalId}</span></TableCell>
@@ -432,6 +433,11 @@ function SubmittedTable({ rows }: { rows: EvaluationStatistics["submittedList"] 
                     : <div className="flex flex-wrap gap-1">{r.titles.map((t) => <Badge key={t} variant="outline" className="text-xs font-semibold" style={TITLE_COLOR[t] ? { color: TITLE_COLOR[t], borderColor: `${TITLE_COLOR[t]}66`, background: `${TITLE_COLOR[t]}14` } : undefined}>{SHORT_TITLE[t] ?? t}</Badge>)}</div>}
                 </TableCell>
                 <TableCell className={`text-sm ${changed(r.selfRating, r.unitRating) ? "font-medium text-amber-700" : ""}`}>{rating(r.unitRating)}</TableCell>
+                <TableCell className="text-sm">
+                  {r.unitTitles == null ? <span className="text-slate-500">Chưa nộp</span>
+                    : r.unitTitles.length === 0 ? <span className="text-slate-500">Không có</span>
+                    : <div className="flex flex-wrap gap-1">{r.unitTitles.map((t) => <Badge key={t} variant="outline" className="text-xs font-semibold">{SHORT_TITLE[t] ?? t}</Badge>)}</div>}
+                </TableCell>
                 {!SIMPLE_SCHOOL && <TableCell className={`text-sm ${changed(r.unitRating ?? r.selfRating, r.schoolRating) ? "font-medium text-amber-700" : ""}`}>{rating(r.schoolRating)}</TableCell>}
                 <TableCell><EvaluationStatusBadge status={r.status}>{DOSSIER_STATUS_LABEL[r.status] ?? r.status}</EvaluationStatusBadge></TableCell>
               </TableRow>
@@ -712,6 +718,13 @@ function PersonalView({ period }: { period: PeriodResponseDto }) {
         <Card className="border border-slate-200 shadow-2xs">
           <CardHeader className="pb-2"><CardTitle className="text-base">Điều kiện danh hiệu</CardTitle></CardHeader>
           <CardContent className="space-y-3">
+            {ev.unitTitles != null && (
+              <p className="rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-800">
+                <span className="font-semibold">Đơn vị đề nghị:</span>{" "}
+                {ev.unitTitles.length ? ev.unitTitles.map((t) => TITLE_LABEL[t] ?? t).join(", ") : "không đề nghị danh hiệu"}
+                {(ev.registeredTitles ?? []).includes("TITLE_CSTDCS") && !ev.unitTitles.includes("TITLE_CSTDCS") && " (không được bầu Chiến sĩ thi đua cơ sở)"}
+              </p>
+            )}
             {titles.map(({ key, r }) => {
               const registered = (ev.registeredTitles ?? []).includes(key);
               const reasons = r ? [...(r.failedReasons ?? []), ...(r.pendingReasons ?? [])] : [];

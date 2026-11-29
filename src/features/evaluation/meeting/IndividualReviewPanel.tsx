@@ -40,7 +40,7 @@ const fromLocal = (v: string) => (v ? new Date(v).toISOString() : "");
 
 /**
  * Bình xét cá nhân online (2026-11-25): Trưởng khoa đặt lịch 3 vòng, hệ thống tự mở / đóng; cả đơn vị bỏ phiếu trên hệ thống.
- * Vòng 1 biểu quyết mức tự xếp loại — đạt khi > 50% số người đã bỏ phiếu; người không đạt được Trưởng khoa xếp loại lại (ghi lý do),
+ * Vòng 1 biểu quyết mức tự xếp loại — đạt khi ≥ 50% số người đã bỏ phiếu; người không đạt được Trưởng khoa xếp loại lại (ghi lý do),
  * xếp xong là mở vòng 2. Vòng 2 bầu CSTĐCS (> 50%, xếp theo tỷ lệ, tối đa 15% số người đạt LĐTT); không còn ứng viên thì bỏ qua.
  * Bằng tỷ lệ ở suất cuối: vòng 3 (nếu bật) bầu lại; không bật hoặc vẫn bằng thì Trưởng khoa chọn.
  */
@@ -94,6 +94,15 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
   const previewItems: CstdcsPreviewItem[] = preview.data ?? [];
   const cstdcsReady = previewItems.filter(p => p.eligible).length;
   const elected = (r2.data?.candidates ?? []).filter(c => c.isPassed === true);
+  /** người lấy suất trong trần 15% (không tính đề nghị vượt trần) — vạch "Hết suất" đặt sau những người này */
+  const inQuota = elected.filter(c => !c.overCeiling).length;
+  const [overFor, setOverFor] = useState<{ evaluationId: string; name: string } | null>(null);
+  const [overReason, setOverReason] = useState("");
+  const overCeiling = useMutation({
+    mutationFn: (v: { evaluationId: string; add: boolean; reason?: string }) => meetingApi.overCeiling(periodId, departmentId, v.evaluationId, v.add, v.reason),
+    onSuccess: (_, v) => { toast.success(v.add ? "Đã đề nghị CSTĐCS vượt trần." : "Đã bỏ đề nghị vượt trần."); setOverFor(null); setOverReason(""); refresh(); },
+    onError: (e) => toast.error(getErrorMessage(e, "Không lưu được đề nghị vượt trần.")),
+  });
   const tied = closed(r2.data) ? (r2.data?.candidates ?? []).filter(c => c.isPassed == null) : [];
   const round3On = !!schedule?.round3Enabled;
   // Trưởng khoa chọn: bằng phiếu mà không bật vòng 3, hoặc vòng 3 đã đóng mà vẫn bằng
@@ -187,7 +196,7 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
             {shownKey === "rerate" && (
               <div className="space-y-2">
                 <p className="text-sm text-slate-600">
-                  Đơn vị không đồng ý mức tự xếp loại của những người dưới đây (không quá 50% số phiếu). Trưởng khoa xếp loại lại — giữ nguyên
+                  Đơn vị không đồng ý mức tự xếp loại của những người dưới đây (dưới 50% số phiếu). Trưởng khoa xếp loại lại — giữ nguyên
                   hoặc hạ, <strong>bắt buộc ghi lý do</strong>; người được xếp loại lại nhận thông báo. Còn <strong>{pending}</strong> người —
                   xếp xong người cuối cùng thì vòng 2 mở ngay.
                 </p>
@@ -271,7 +280,7 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
             <p className="text-sm text-slate-700">
               {r1.data?.attendeeCount ?? r1.data?.totalParticipatedVoters ?? 0} người đã bỏ phiếu ·{" "}
               <span className="text-emerald-700">{(r1.data?.candidates ?? []).filter(c => c.isPassed).length} đồng ý</span> ·{" "}
-              <span className={failedV1.length ? "text-rose-600" : ""}>{failedV1.length} không quá 50%</span> / {r1.data?.candidates.length ?? 0} người được xét
+              <span className={failedV1.length ? "text-rose-600" : ""}>{failedV1.length} dưới 50%</span> / {r1.data?.candidates.length ?? 0} người được xét
             </p>
           </CardContent>
         </Card>
@@ -287,7 +296,7 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
               <ol className="overflow-hidden rounded-lg border border-emerald-200 bg-white">
                 {ranked.map((c, i) => (
                   <li key={c.id}>
-                    {i === elected.length && elected.length > 0 && (
+                    {i === inQuota && inQuota > 0 && (
                       <div className="flex items-center gap-2 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-500">
                         <span className="h-px flex-1 bg-slate-300" />Hết suất CSTĐCS<span className="h-px flex-1 bg-slate-300" />
                       </div>
@@ -296,16 +305,45 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
                       <span className="w-6 text-right text-sm font-semibold tabular-nums">{i + 1}.</span>
                       <span className={`flex-1 text-sm ${c.isPassed ? "font-medium text-slate-900" : ""}`}>{c.nomineeName}</span>
                       <span className="text-sm tabular-nums">{c.agreeVotes ?? 0} phiếu · {c.voteRatio ?? 0}%</span>
-                      {c.isPassed === true && <Badge variant="success">CSTĐCS</Badge>}
+                      {c.isPassed === true && <Badge variant="success">{c.overCeiling ? "CSTĐCS · vượt trần" : "CSTĐCS"}</Badge>}
                       {c.isPassed == null && <Badge className="border-amber-200 bg-amber-50 text-amber-700">Bằng tỷ lệ</Badge>}
+                      {c.isPassed === false && <Badge variant="outline">LĐTT</Badge>}
+                      {!readOnly && tied.length === 0 && c.evaluationId && c.isPassed === false && Number(c.voteRatio ?? 0) > 50 && (
+                        <Button type="button" size="sm" variant="outline" className="h-7 text-xs"
+                          onClick={() => setOverFor({ evaluationId: c.evaluationId!, name: c.nomineeName })}>Đề nghị vượt trần</Button>
+                      )}
+                      {!readOnly && c.overCeiling && c.evaluationId && (
+                        <Button type="button" size="sm" variant="ghost" className="h-7 text-xs text-rose-700" disabled={overCeiling.isPending}
+                          onClick={() => overCeiling.mutate({ evaluationId: c.evaluationId!, add: false })}>Bỏ vượt trần</Button>
+                      )}
                     </div>
+                    {c.overCeiling && c.overCeilingReason && <p className="border-t border-slate-50 px-3 pb-2 pl-12 text-xs text-slate-600">Lý do vượt trần: {c.overCeilingReason}</p>}
                   </li>
                 ))}
               </ol>
             )}
+            {elected.length > inQuota && (
+              <p className="text-sm text-amber-800">Đề nghị vượt trần {elected.length - inQuota} người — khi nộp hồ sơ phải nhập giải trình; Hội đồng trường xem xét.</p>
+            )}
           </CardContent>
         </Card>
       )}
+      <Dialog open={!!overFor} onOpenChange={(open) => { if (!open) { setOverFor(null); setOverReason(""); } }}>
+        <DialogContent className="sm:max-w-lg" aria-describedby={undefined}>
+          <DialogHeader><DialogTitle>Đề nghị CSTĐCS vượt trần — {overFor?.name}</DialogTitle></DialogHeader>
+          <p className="text-sm text-slate-600">Người này được trên 50% phiếu nhưng ngoài suất 15%. Lý do sẽ ghi vào hồ sơ để Hội đồng trường xem xét.</p>
+          <div className="space-y-1.5">
+            <Label htmlFor="over-reason">Lý do vượt trần <span className="text-red-600">*</span></Label>
+            <Textarea id="over-reason" rows={3} value={overReason} onChange={e => setOverReason(e.target.value)}
+              placeholder="VD: Thành tích nổi bật (chủ trì đề tài NCKH cấp Bộ, sáng kiến được công nhận)…" />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setOverFor(null); setOverReason(""); }}>Hủy</Button>
+            <Button className="bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={!overReason.trim() || overCeiling.isPending}
+              onClick={() => overFor && overCeiling.mutate({ evaluationId: overFor.evaluationId, add: true, reason: overReason.trim() })}>Đề nghị vượt trần</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Card className="border border-slate-200 bg-white shadow-xs">
         <CardContent className="space-y-3 p-4">
@@ -433,8 +471,8 @@ function RulesHint() {
         <Info className="h-4 w-4" />Quy tắc
       </summary>
       <div className="absolute right-0 z-20 mt-1 w-80 rounded-lg border border-slate-200 bg-white p-3 text-xs leading-relaxed text-slate-600 shadow-lg">
-        Mọi viên chức của đơn vị bỏ phiếu online trong thời gian của vòng. Đạt khi phiếu đồng ý &gt; 50% số người đã bỏ phiếu
-        (ứng viên không tự bầu: mẫu số trừ 1); không ai bỏ phiếu thì không ai đạt. Vòng 2 (CSTĐCS) xếp theo tỷ lệ, tối đa 15% số người đạt LĐTT;
+        Mọi viên chức của đơn vị bỏ phiếu online trong thời gian của vòng. Đạt khi phiếu đồng ý từ 50% số người đã bỏ phiếu (vòng 1) hoặc trên 50% (vòng 2)
+        (ứng viên không tự bầu: mẫu số trừ 1); không ai bỏ phiếu thì không ai đạt. Vòng 2 (CSTĐCS) xếp theo tỷ lệ, tối đa 15% số người đạt LĐTT (Trưởng khoa có thể đề nghị vượt trần người trên 50%, kèm lý do);
         bằng tỷ lệ ở suất cuối thì bầu lại ở vòng 3 (nếu bật), không thì Trưởng khoa chọn.
       </div>
     </details>
@@ -705,7 +743,7 @@ function TiePick({ periodId, departmentId, tied, note, afterRound3, readOnly, on
   );
 }
 
-/** Vòng 1 không quá 50% đồng ý: Trưởng khoa giữ nguyên hoặc hạ mức, luôn ghi lý do (đi ngược biểu quyết của đơn vị). */
+/** Vòng 1 dưới 50% đồng ý: Trưởng khoa giữ nguyên hoặc hạ mức, luôn ghi lý do (đi ngược biểu quyết của đơn vị). */
 function RerateDialog({ evaluation, vote, cast, onClose, onSaved }: {
   evaluation: PersonalEvaluationResponseDto; vote?: { agreeVotes?: number | null; voteRatio?: number | string | null }; cast: number;
   onClose: () => void; onSaved: () => void;

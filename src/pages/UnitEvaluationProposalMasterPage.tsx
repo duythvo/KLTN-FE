@@ -557,8 +557,9 @@ export default function UnitEvaluationProposalMasterPage() {
 
   // quota = 15% of the unit's LĐTT count (rounded down, CV 882 tr.5), computed by the server
   const cstdcsQuota = precheck?.cstdcsQuota ?? dossier?.cstdcsQuota ?? 0;
-  // Giải trình chỉ khi chỉ tiêu = 0 mà vẫn bầu 1 người (S2-D1); chỉ tiêu giảm sau khi đã bầu thì giữ kết quả (PHASE-12 H10)
-  const isCeilingExceeded = cstdcsQuota === 0 && cstdcsNominatedCount > 0;
+  // Giải trình khi chỉ tiêu = 0 mà vẫn bầu 1 người (S2-D1) hoặc Trưởng khoa đề nghị vượt trần (2026-11-29);
+  // chỉ tiêu giảm sau khi đã bầu thì giữ kết quả (PHASE-12 H10)
+  const isCeilingExceeded = Boolean(dossier?.isCeilingExceeded) || (cstdcsQuota === 0 && cstdcsNominatedCount > 0);
 
 
 
@@ -1089,8 +1090,9 @@ export default function UnitEvaluationProposalMasterPage() {
   });
   unitDocs.push(...(supplementDocs?.unit ?? []).map((s) => supplementDoc(s, dossier!.id, "", "", { periodId: selectedPeriodId, dossierId: dossier!.id })));
   /** Mẫu 6 đã ký "Hoàn thành & tiếp tục": lúc nộp server thay bằng chữ ký nộp — dữ liệu chốt dùng đúng chữ ký đó. */
+  /** Mẫu 6 chỉ dựng cho người được đề nghị CSTĐCS (cả vượt trần): lúc nộp server ký Mẫu 6 của họ bằng chữ ký nộp — dữ liệu chốt dùng đúng chữ ký đó. */
   const withLeaderSign = <T extends { leaderSignatureUrl?: string | null; leaderSignerName?: string | null }>(ev: T, sign?: SubmitSign): T =>
-    sign && ev.leaderSignatureUrl ? { ...ev, leaderSignatureUrl: sign.signature, leaderSignerName: sign.name } : ev;
+    sign ? { ...ev, leaderSignatureUrl: sign.signature, leaderSignerName: sign.name } : ev;
   const personDocs = (r: LeaderCommentRow): (UnitDoc & { folder: string })[] => {
     const full = staffEvaluations.find((e) => e.id === r.evaluationId);
     if (!full) return [];

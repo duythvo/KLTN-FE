@@ -46,6 +46,10 @@ export const meetingApi = {
   rerate: async (evaluationId: string, rating: AnnualEvaluationRating, note: string) =>
     (await apiClient.put<{ result: string }>(`/api/ees/v1/voting/unit-ratings/${evaluationId}`, { rating, note })).data.result,
   /** Bằng tỷ lệ ở suất cuối (không bật vòng 3, hoặc vòng 3 vẫn bằng): Trưởng khoa chọn người lấy suất (bắt buộc lý do). */
+  /** Trưởng khoa đề nghị (add) / bỏ đề nghị CSTĐCS vượt trần 15% — người > 50% phiếu ngoài suất, bắt buộc lý do khi đề nghị. */
+  overCeiling: async (periodId: string, departmentId: string, evaluationId: string, add: boolean, reason?: string) =>
+    (await apiClient.post<{ result: VoteSessionResponseDto }>("/api/ees/v1/voting/unit-sessions/over-ceiling",
+      { periodId, departmentId, evaluationId, add, reason })).data.result,
   pickTie: async (periodId: string, departmentId: string, evaluationIds: string[], reason: string) =>
     (await apiClient.post<{ result: VoteSessionResponseDto }>("/api/ees/v1/voting/unit-sessions/tie-pick",
       { periodId, departmentId, evaluationIds, reason })).data.result,
