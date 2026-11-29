@@ -2,11 +2,12 @@ name: Build and Push FE Docker Image
 
 on:
   push:
-    branches: [main]
+    branches: [main, phase17-ees-db-refactor]
   workflow_dispatch:
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase17-ees-db-refactor'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -27,7 +28,7 @@ jobs:
           context: .
           push: true
           tags: |
-            ${{ secrets.DOCKERHUB_USERNAME }}/kltn-fe:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/kltn-fe:${{ github.ref_name == 'main' && 'latest' || 'phase17-ees-db-refactor' }}
             ${{ secrets.DOCKERHUB_USERNAME }}/kltn-fe:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
