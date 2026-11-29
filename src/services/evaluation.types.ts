@@ -450,7 +450,6 @@ export interface EmulationDossierRequestDto {
   proposalNumber?: string;
   proposalDate?: string;
   unitTitleProposed?: string;
-  meetingMinutesNumber?: string;
   meetingDate?: string;
   attendeeCount?: number;
   absentCount?: number;
@@ -460,9 +459,6 @@ export interface EmulationDossierRequestDto {
   exceptionAttachmentUrl?: string;
   scannedCollectiveReportUrl?: string;
   scannedProposalUrl?: string;
-  scannedIndividualMinutesUrl?: string;
-  scannedQualityMinutesUrl?: string;
-  scannedMinutesUrl?: string;
   scannedSummaryListUrl?: string;
   collectiveReportJson?: string;
   /** "Thông tin bổ sung" của các mẫu đơn vị: {mã mẫu: {biến: giá trị}}. */
@@ -490,7 +486,6 @@ export interface EmulationDossierResponseDto {
   proposalNumber?: string;
   proposalDate?: string;
   unitTitleProposed?: string;
-  meetingMinutesNumber?: string;
   meetingDate?: string;
   attendeeCount?: number;
   absentCount?: number;
@@ -503,9 +498,6 @@ export interface EmulationDossierResponseDto {
   exceptionAttachmentUrl?: string;
   scannedCollectiveReportUrl?: string;
   scannedProposalUrl?: string;
-  scannedIndividualMinutesUrl?: string;
-  scannedQualityMinutesUrl?: string;
-  scannedMinutesUrl?: string;
   scannedSummaryListUrl?: string;
   collectiveReportJson?: string;
   councilNote?: string;
@@ -576,7 +568,6 @@ export interface VoteSessionResponseDto {
   /** ELECTRONIC / PAPER (nhập kết quả phiếu giấy). */
   mode?: "ELECTRONIC" | "PAPER" | null;
   /** Mã phòng bỏ phiếu — chỉ người điều hành họp nhận được (để chiếu QR). */
-  joinCode?: string | null;
   hasVoted: boolean;
   votedAt?: string;
   candidates: VoteCandidateDto[];
@@ -590,7 +581,6 @@ export interface CandidateVoteItem {
 export interface SubmitBallotRequest {
   votes: CandidateVoteItem[];
   /** Mã phòng bỏ phiếu (QR tại cuộc họp) — bắt buộc với vòng họp đơn vị. */
-  joinCode?: string;
 }
 
 // --- Phase 7: Advanced Awards & Seniority Evaluation ---

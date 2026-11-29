@@ -307,7 +307,6 @@ export default function UnitEvaluationProposalMasterPage() {
   const [attendeeCount, setAttendeeCount] = useState<number>(0);
   const [absentCount, setAbsentCount] = useState<number>(0);
   const [voteRatioQuality, setVoteRatioQuality] = useState<number>(100);
-  const [scannedQualityMinutesUrl, setScannedQualityMinutesUrl] = useState("");
 
   // ── BÌNH XÉT THI ĐUA (Tờ trình 01, Bảng tổng hợp Mẫu 03) ──────────
   const [unitTitleProposed, setUnitTitleProposed] = useState("NONE");
@@ -319,14 +318,12 @@ export default function UnitEvaluationProposalMasterPage() {
   const signDay = () => (dossier?.status && dossier.status !== "DRAFT" && dossier.status !== "RETURNED" && proposalDate
     ? proposalDate : new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }));
 
-  const [meetingMinutesNumber, setMeetingMinutesNumber] = useState("");
   const [nominations, setNominations] = useState<EmulationNominationDto[]>([]);
   const devTools = useEvaluationDevTools();
 
   // ── BỘ FILE MINH CHỨNG SCAN NỘP CẤP TRƯỜNG ──
   const [scannedCollectiveReportUrl, setScannedCollectiveReportUrl] = useState("");
   const [scannedProposalUrl, setScannedProposalUrl] = useState("");
-  const [scannedIndividualMinutesUrl, setScannedIndividualMinutesUrl] = useState("");
   const [scannedSummaryListUrl, setScannedSummaryListUrl] = useState("");
 
   // ── SỐ HÓA BÁO CÁO THÀNH TÍCH TẬP THỂ (MẪU 04/05) & LỊCH SỬ THI ĐUA ──
@@ -454,8 +451,6 @@ export default function UnitEvaluationProposalMasterPage() {
       // Bộ File Scan Minh chứng
       setScannedCollectiveReportUrl(dossierData.scannedCollectiveReportUrl || "");
       setScannedProposalUrl(dossierData.scannedProposalUrl || "");
-      setScannedIndividualMinutesUrl(dossierData.scannedIndividualMinutesUrl || "");
-      setScannedQualityMinutesUrl(dossierData.scannedQualityMinutesUrl || "");
       setScannedSummaryListUrl(dossierData.scannedSummaryListUrl || "");
       evaluationApi.getLeaderComments(periodId, deptId).then(setLeaderComments).catch(() => setLeaderComments(null));
 
@@ -476,7 +471,6 @@ export default function UnitEvaluationProposalMasterPage() {
       setProposalNumber(dossierData.proposalNumber || "");
       setProposalDate(localDay(dossierData.proposalDate));
       setUnitTitleProposed(dossierData.unitTitleProposed || "NONE");
-      setMeetingMinutesNumber(dossierData.meetingMinutesNumber || "");
       // nominations (with the unit meeting's CSTĐCS votes) come from the server dossier
       setNominations(dossierData.nominations ?? []);
 
@@ -647,7 +641,6 @@ export default function UnitEvaluationProposalMasterPage() {
       extraValues: { ...(dossier?.extraValues ?? {}), ...unitExtras },
       proposalNumber,
       unitTitleProposed,
-      meetingMinutesNumber,
       meetingDate: meetingDate || undefined,
       attendeeCount,
       absentCount,
@@ -656,8 +649,6 @@ export default function UnitEvaluationProposalMasterPage() {
       exceptionAttachmentUrl: isCeilingExceeded ? exceptionAttachmentUrl : undefined,
       scannedCollectiveReportUrl,
       scannedProposalUrl,
-      scannedIndividualMinutesUrl,
-      scannedQualityMinutesUrl,
       scannedSummaryListUrl,
       collectiveReportJson: JSON.stringify(collectiveReport),
     };
