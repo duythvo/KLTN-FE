@@ -575,8 +575,13 @@ export default function UnitEvaluationProposalMasterPage() {
       const add = async (folder: string, d: UnitDoc) => {
         try { zip.file(`${folder}/${d.fileName}`, await d.make()); } catch (e) { console.warn("Không thêm được " + d.fileName, e); }
       };
-      for (const d of unitDocs) await add("Don_vi", d);
-      for (const r of leaderComments?.rows ?? []) for (const d of personDocs(r)) await add(d.folder, d);
+      const jobs: (() => Promise<void>)[] = [
+        ...unitDocs.map((d) => () => add("Don_vi", d)),
+        ...(leaderComments?.rows ?? []).flatMap((r) => personDocs(r).map((d) => () => add(d.folder, d))),
+      ];
+      // 4 file cùng lúc: lần mở đầu server điền mẫu từ dữ liệu chốt (~1s/file); nhiều hơn sẽ dồn máy chủ 2 nhân
+      let next = 0;
+      await Promise.all(Array.from({ length: Math.min(4, jobs.length) }, async () => { while (next < jobs.length) await jobs[next++](); }));
       saveAs(await zip.generateAsync({ type: "blob" }), `Ho_So_Thi_Dua_${cleanDeptName}_${selectedPeriod?.academicYear ?? ""}.zip`);
       toast.success(MSG.zipSuccess);
     } catch (error: unknown) {
