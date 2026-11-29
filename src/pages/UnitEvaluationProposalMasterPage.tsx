@@ -53,7 +53,7 @@ import { evaluationApi } from "@/features/evaluation/api";
 import { meetingApi } from "@/features/evaluation/meeting/api";
 import { achievementApi } from "@/features/evaluation/history";
 import {
-  buildMau01, buildMau0405, mau03Bytes, UNIT_TITLE_LABEL, type UnitDossierExport,
+  buildMau01, buildMau0405, buildMau03Data, mau03Bytes, UNIT_TITLE_LABEL, type UnitDossierExport,
 } from "@/features/evaluation/exportUnitDossier";
 
 import {
@@ -720,29 +720,46 @@ export default function UnitEvaluationProposalMasterPage() {
       // dữ liệu chốt của mọi tài liệu (Mẫu 07, Mẫu 01 từng người, Mẫu 6, mẫu bổ sung) — gửi cùng request nộp
       const todo = archiveTargets();
       setSubmitting({ total: todo.length + 3 });
-      // Hệ thống điền Mẫu 1, 3, 4/5 kèm chữ ký và đính vào hồ sơ — 3 file tạo song song
+      // Hệ thống điền Mẫu 1, 3, 4/5 kèm chữ ký và đính vào hồ sơ: server điền và lưu ngay trong request nộp (2026-11-29)
       // người ký là người đang nộp: tên dưới chữ ký và tên chủ trì phải khớp chữ ký
       const base = exportInput();
       const input = { ...base, leaderName: signer, leaderSignature: signature, meeting: { ...base.meeting, chairmanName: signer } };
-      const put = async (blob: Promise<Blob>, name: string) =>
-        (await evaluationApi.uploadDossierScan(new File([await blob], name), selectedPeriodId, selectedDeptId)).objectKey;
-      const [scannedProposalUrl, scannedSummaryListUrl, scannedCollectiveReportUrl] = await Promise.all([
-        put(fill("MAU_1_TO_TRINH", buildMau01(input)), `01_ToTrinh_${fileDept}.docx`),
-        put(mau03Bytes(input), `03_TongHopKhenThuong_${fileDept}.xlsx`),
-        UNIT_TITLE_LABEL[unitTitleProposed]
-          ? put(collectiveData(input).then((data) => fill(collectiveTemplate().code, data)), `${collectiveTemplate().name}_${fileDept}.docx`)
-          : Promise.resolve(undefined),
-      ]);
-      const request = { ...buildDossierRequestDto(), scannedProposalUrl, scannedSummaryListUrl, scannedCollectiveReportUrl,
-        leaderSignature: signature, snapshot: snapshotBody(todo, sign) };
+      const collective = UNIT_TITLE_LABEL[unitTitleProposed] ? collectiveTemplate() : null;
+      const summaryDocs: NonNullable<EmulationDossierRequestDto["summaryDocs"]> = [
+        { slot: "PROPOSAL", code: "MAU_1_TO_TRINH", values: { ...extrasOf("MAU_1_TO_TRINH"), ...buildMau01(input) }, context: unitContext(), fileName: `01_ToTrinh_${fileDept}.docx` },
+        { slot: "SUMMARY", code: "MAU_3", values: buildMau03Data(input) as unknown as Record<string, unknown>, fileName: `03_TongHopKhenThuong_${fileDept}.xlsx` },
+        ...(collective ? [{ slot: "COLLECTIVE" as const, code: collective.code, values: { ...extrasOf(collective.code), ...(await collectiveData(input)) },
+          context: unitContext(), fileName: `${collective.name}_${fileDept}.docx` }] : []),
+      ];
+      // chưa có mẫu V3 (server báo thiếu mẫu, chưa nộp gì): trình duyệt điền mẫu {tenBien} rồi tải lên như trước
+      const uploadSummaries = async () => {
+        const put = async (blob: Promise<Blob>, name: string) =>
+          (await evaluationApi.uploadDossierScan(new File([await blob], name), selectedPeriodId, selectedDeptId)).objectKey;
+        const [scannedProposalUrl, scannedSummaryListUrl, scannedCollectiveReportUrl] = await Promise.all([
+          put(fill("MAU_1_TO_TRINH", buildMau01(input)), `01_ToTrinh_${fileDept}.docx`),
+          put(mau03Bytes(input), `03_TongHopKhenThuong_${fileDept}.xlsx`),
+          collective ? put(collectiveData(input).then((data) => fill(collective.code, data)), `${collective.name}_${fileDept}.docx`) : Promise.resolve(undefined),
+        ]);
+        return { scannedProposalUrl, scannedSummaryListUrl, scannedCollectiveReportUrl };
+      };
+      const request: EmulationDossierRequestDto = { ...buildDossierRequestDto(), leaderSignature: signature, snapshot: snapshotBody(todo, sign), summaryDocs };
+      const send = async (req: EmulationDossierRequestDto) => {
+        try {
+          return await evaluationApi.submitEmulationDossier(req);
+        } catch (err) {
+          if (getErrorMessage(err, "").includes("SUMMARY_TEMPLATE_MISSING")) throw err;
+          // request bị cắt (mạng / proxy) nhưng server có thể đã nộp xong: xem lại trạng thái hồ sơ
+          const fresh = await evaluationApi.getEmulationDossier(selectedPeriodId, selectedDeptId).catch(() => null);
+          if (!fresh || fresh.status === "DRAFT" || fresh.status === "RETURNED") throw err;
+          return fresh;
+        }
+      };
       let submitted: EmulationDossierResponseDto;
       try {
-        submitted = await evaluationApi.submitEmulationDossier(request);
+        submitted = await send(request);
       } catch (err) {
-        // request bị cắt (mạng / proxy) nhưng server có thể đã nộp xong: xem lại trạng thái hồ sơ
-        const fresh = await evaluationApi.getEmulationDossier(selectedPeriodId, selectedDeptId).catch(() => null);
-        if (!fresh || fresh.status === "DRAFT" || fresh.status === "RETURNED") throw err;
-        submitted = fresh;
+        if (!getErrorMessage(err, "").includes("SUMMARY_TEMPLATE_MISSING")) throw err;
+        submitted = await send({ ...request, summaryDocs: undefined, ...(await uploadSummaries()) });
       }
       setDossier(submitted);
       // tài liệu chưa có mẫu V3: lưu file như trước (trình duyệt điền rồi tải lên)

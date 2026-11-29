@@ -474,6 +474,9 @@ export interface SnapshotFailure {
 export interface EmulationDossierRequestDto {
   /** Dữ liệu chốt bộ hồ sơ gửi kèm lúc nộp — server chốt ngay trong request nộp. */
   snapshot?: { items: import("@/features/evaluation/api").DossierSnapshotItem[]; assets: Record<string, string> };
+  /** 3 file tổng hợp do server điền và lưu lúc nộp (PROPOSAL Tờ trình, SUMMARY Mẫu 3, COLLECTIVE Mẫu 4/5). */
+  summaryDocs?: { slot: "PROPOSAL" | "SUMMARY" | "COLLECTIVE"; code: string; values: Record<string, unknown>;
+    context?: { periodId?: string; departmentId?: string }; fileName: string }[];
   periodId: string;
   /** Chữ ký Trưởng đơn vị chọn khi nộp (Profile hoặc ký mới); trống = chữ ký Profile. */
   leaderSignature?: string;
