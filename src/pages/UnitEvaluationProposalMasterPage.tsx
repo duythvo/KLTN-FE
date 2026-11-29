@@ -633,7 +633,6 @@ export default function UnitEvaluationProposalMasterPage() {
       workReportSummary: JSON.stringify(reportData),
       criteriaScoresJson: mau07Json(mau07),
       proposedRating,
-      meetingMinutesSummary: `Bình xét online. Trưởng đơn vị: ${meetingChairman}. Biểu quyết thống nhất xếp loại: ${voteRatioQuality}%.`,
       meetingDate: meetingDate || undefined,
       attendeeCount,
       totalStaffCount: totalStaffCount || precheck?.totalStaff || 0,
