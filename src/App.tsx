@@ -55,14 +55,10 @@ const SubmittedDossiersPage          = lazy(() => import("@/pages/SubmittedDossi
 const SchoolCouncilPage              = lazy(() => import("@/pages/SchoolCouncilPage"));
 const SignRequestsPage              = lazy(() => import("@/pages/SignRequestsPage"));
 const PersonalEvaluationDossierPage  = lazy(() => import("@/pages/PersonalEvaluationDossierPage"));
-const CvSupplementPage              = lazy(() => import("@/pages/CvSupplementPage"));
 // tạm ẩn nộp hộ (PHASE-16 E): const ProxyEvaluationPage = lazy(() => import("@/pages/ProxyEvaluationPage"));
 const UnitHistoryPage                = lazy(() => import("@/pages/UnitHistoryPage"));
 const UnitEvaluationProposalMasterPage = lazy(() => import("@/pages/UnitEvaluationProposalMasterPage"));
-const CouncilDecisionIssuancePage    = lazy(() => import("@/pages/CouncilDecisionIssuancePage"));
-const VotingRoomPage                 = lazy(() => import("@/pages/VotingRoomPage"));
 const UnitVotingPage                 = lazy(() => import("@/pages/UnitVotingPage"));
-const AdvancedAwardsPage             = lazy(() => import("@/pages/AdvancedAwardsPage"));
 
 // ─── Fallback spinner shown while a lazy chunk loads ─────────────────────────
 
@@ -188,7 +184,6 @@ function App() {
               <Route path="/evaluation/sign-requests" element={<SignRequestsPage />} />
               <Route path="/evaluation/sign-requests/:id" element={<SignRequestsPage />} />
               <Route path="/evaluation/my-dossier" element={<PersonalEvaluationDossierPage />} />
-              <Route path="/evaluation/cv-supplement" element={<CvSupplementPage />} />
               <Route path="/evaluation/unit-voting" element={<UnitVotingPage />} />
 
               {/* Unit level evaluation pages */}
@@ -233,30 +228,6 @@ function App() {
               {/* Council appraisal & decision pages */}
               {/* 2026-11-29: bỏ trang duyệt hồ sơ khoa — Hội đồng trường lập hội đồng và bỏ phiếu duyệt khoa; link / thông báo cũ chuyển sang đó */}
               <Route path="/council/appraisal-dashboard" element={<Navigate to="/evaluation/school-council" replace />} />
-              <Route
-                path="/council/decision-issuance"
-                element={
-                  <RoleRoute allowedRoles={ROUTE_ROLES["/council/decision-issuance"]}>
-                    <CouncilDecisionIssuancePage />
-                  </RoleRoute>
-                }
-              />
-              <Route
-                path="/council/voting-room"
-                element={
-                  <RoleRoute allowedRoles={ROUTE_ROLES["/council/voting-room"]}>
-                    <VotingRoomPage />
-                  </RoleRoute>
-                }
-              />
-              <Route
-                path="/council/advanced-awards"
-                element={
-                  <RoleRoute allowedRoles={ROUTE_ROLES["/council/advanced-awards"]}>
-                    <AdvancedAwardsPage />
-                  </RoleRoute>
-                }
-              />
 
               {/* Councils (General / Legacy) */}
               <Route path="/councils" element={<RoleRoute allowedRoles={ROUTE_ROLES["/councils"]}><CouncilsPage /></RoleRoute>} />

@@ -18,15 +18,7 @@ import type {
   UnitPrecheckSummaryDto,
   EmulationDossierRequestDto,
   EmulationDossierResponseDto,
-  VoteSessionResponseDto,
-  CreateVoteSessionRequest,
   SubmitBallotRequest,
-  VotingResultsSummaryDto,
-  ServicePeriodDto,
-  HistoricalAwardDto,
-  SeniorityCalculationResultDto,
-  AdvancedAwardCheckResultDto,
-  PersonalCvDto,
 } from "@/services/evaluation.types";
 
 /** Một tài liệu gửi đi để chốt bộ hồ sơ (archiveKey như archivedFiles; chữ ký trong values dạng "asset:<id>"). */
@@ -388,144 +380,9 @@ export const evaluationApi = {
   applyLeaderComment: async (body: { periodId: string; departmentId: string; evaluationIds: string[]; comment: string; extraValues?: Record<string, unknown> }): Promise<LeaderComments> =>
     (await apiClient.put<ApiResponse<LeaderComments>>("/api/ees/v1/emulation-dossiers/leader-comments", body)).data.result,
 
-  // PHASE-15 ③④
-  getFinalList: async (periodId: string): Promise<FinalList> =>
-    (await apiClient.get<ApiResponse<FinalList>>("/api/ees/v1/council/final-list", { params: { periodId }, timeout: HEAVY_TIMEOUT })).data.result,
-  getDecision: async (periodId: string): Promise<SchoolDecision | null> =>
-    (await apiClient.get<ApiResponse<SchoolDecision | null>>("/api/ees/v1/council/decision", { params: { periodId } })).data.result ?? null,
-  issueDecision: async (body: { periodId: string; decisionNumber: string; signerTitle?: string; summary?: string; signerName?: string }): Promise<SchoolDecision> =>
-    (await apiClient.post<ApiResponse<SchoolDecision>>("/api/ees/v1/council/decision", body, { timeout: HEAVY_TIMEOUT })).data.result,
-
-  // Anonymous Electronic Voting (Phase 6 - ADR-010)
-  getVoteSessions: async (periodId?: string): Promise<VoteSessionResponseDto[]> => {
-    const res = await apiClient.get<ApiResponse<VoteSessionResponseDto[]>>("/api/ees/v1/voting/sessions", {
-      params: periodId ? { periodId } : undefined,
-    });
-    return res.data.result;
-  },
-
-  getVoteSessionDetail: async (sessionId: string): Promise<VoteSessionResponseDto> => {
-    const res = await apiClient.get<ApiResponse<VoteSessionResponseDto>>(
-      `/api/ees/v1/voting/sessions/${sessionId}`
-    );
-    return res.data.result;
-  },
-
-  createVoteSession: async (data: CreateVoteSessionRequest): Promise<VoteSessionResponseDto> => {
-    const res = await apiClient.post<ApiResponse<VoteSessionResponseDto>>(
-      "/api/ees/v1/voting/sessions",
-      data
-    );
-    return res.data.result;
-  },
-
-  openVoteSession: async (sessionId: string): Promise<VoteSessionResponseDto> => {
-    const res = await apiClient.post<ApiResponse<VoteSessionResponseDto>>(
-      `/api/ees/v1/voting/sessions/${sessionId}/open`
-    );
-    return res.data.result;
-  },
-
-  closeVoteSession: async (sessionId: string): Promise<VoteSessionResponseDto> => {
-    const res = await apiClient.post<ApiResponse<VoteSessionResponseDto>>(
-      `/api/ees/v1/voting/sessions/${sessionId}/close`
-    );
-    return res.data.result;
-  },
-
-  publishVoteResults: async (sessionId: string): Promise<VoteSessionResponseDto> => {
-    const res = await apiClient.post<ApiResponse<VoteSessionResponseDto>>(
-      `/api/ees/v1/voting/sessions/${sessionId}/publish`
-    );
-    return res.data.result;
-  },
-
   submitBallot: async (sessionId: string, data: SubmitBallotRequest): Promise<string> => {
     const res = await apiClient.post<ApiResponse<string>>(
       `/api/ees/v1/voting/sessions/${sessionId}/vote`,
-      data
-    );
-    return res.data.result;
-  },
-
-  getVoteResultsSummary: async (sessionId: string): Promise<VotingResultsSummaryDto> => {
-    const res = await apiClient.get<ApiResponse<VotingResultsSummaryDto>>(
-      `/api/ees/v1/voting/sessions/${sessionId}/results`
-    );
-    return res.data.result;
-  },
-
-  simulateVoteSession: async (sessionId: string): Promise<VoteSessionResponseDto> => {
-    const res = await apiClient.post<ApiResponse<VoteSessionResponseDto>>(
-      `/api/ees/v1/voting/sessions/${sessionId}/simulate-votes`
-    );
-    return res.data.result;
-  },
-
-  getServicePeriods: async (userId: string): Promise<ServicePeriodDto[]> => {
-    const res = await apiClient.get<ApiResponse<ServicePeriodDto[]>>(
-      `/api/ees/v1/seniority/${userId}/periods`
-    );
-    return res.data.result;
-  },
-
-  addServicePeriod: async (data: ServicePeriodDto): Promise<ServicePeriodDto> => {
-    const res = await apiClient.post<ApiResponse<ServicePeriodDto>>(
-      "/api/ees/v1/seniority/periods",
-      data
-    );
-    return res.data.result;
-  },
-
-  deleteServicePeriod: async (id: string): Promise<string> => {
-    const res = await apiClient.delete<ApiResponse<string>>(
-      `/api/ees/v1/seniority/periods/${id}`
-    );
-    return res.data.result;
-  },
-
-  seedSeniority: async (userId: string): Promise<SeniorityCalculationResultDto> => {
-    const res = await apiClient.post<ApiResponse<SeniorityCalculationResultDto>>(
-      `/api/ees/v1/seniority/${userId}/seed`
-    );
-    return res.data.result;
-  },
-
-  checkAdvancedAwards: async (userId: string, academicYear?: string): Promise<AdvancedAwardCheckResultDto> => {
-    const params = academicYear ? `?academicYear=${academicYear}` : "";
-    const res = await apiClient.get<ApiResponse<AdvancedAwardCheckResultDto>>(
-      `/api/ees/v1/advanced-awards/check/${userId}${params}`
-    );
-    return res.data.result;
-  },
-
-  getHistoricalAwards: async (userId: string): Promise<HistoricalAwardDto[]> => {
-    const res = await apiClient.get<ApiResponse<HistoricalAwardDto[]>>(
-      `/api/ees/v1/advanced-awards/${userId}/history`
-    );
-    return res.data.result;
-  },
-
-  seedHistoricalAwards: async (userId: string, academicYear?: string): Promise<AdvancedAwardCheckResultDto> => {
-    const params = academicYear ? `?academicYear=${academicYear}` : "";
-    const res = await apiClient.post<ApiResponse<AdvancedAwardCheckResultDto>>(
-      `/api/ees/v1/advanced-awards/${userId}/seed${params}`
-    );
-    return res.data.result;
-  },
-
-  // Personal CV Supplementary
-  getPersonalCv: async (academicYear?: string): Promise<PersonalCvDto> => {
-    const params = academicYear ? `?academicYear=${academicYear}` : "";
-    const res = await apiClient.get<ApiResponse<PersonalCvDto>>(
-      `/api/ees/v1/personal-cv${params}`
-    );
-    return res.data.result;
-  },
-
-  savePersonalCv: async (data: PersonalCvDto): Promise<PersonalCvDto> => {
-    const res = await apiClient.post<ApiResponse<PersonalCvDto>>(
-      "/api/ees/v1/personal-cv",
       data
     );
     return res.data.result;
@@ -590,82 +447,8 @@ export interface LeaderComments {
   rows: LeaderCommentRow[];
 }
 
-/** PHASE-15: một cá nhân trong hồ sơ khoa khi Nhà trường thẩm định. */
-export interface SchoolPersonRow {
-  evaluationId: string;
-  userId: string;
-  fullName: string;
-  personalId: string;
-  formType: string;
-  unitRating: string | null;
-  ldtt: boolean;
-  /** A: khoa đề nghị (trong suất 15%); B: đạt > 50% ở khoa nhưng trượt suất. */
-  cstdcsGroup: "A" | "B" | null;
-  unitVoteRatio: number | null;
-  hasMau06: boolean;
-  ldttCheck: { eligible: boolean; reasons: string[] };
-  cstdcsCheck: { eligible: boolean; reasons: string[] };
-  schoolRating: string | null;
-  schoolComment: string | null;
-  schoolRatingNote: string | null;
-  schoolReviewed: boolean;
-}
-export interface SchoolPeople {
-  dossierId: string;
-  periodId: string;
-  departmentId: string;
-  status: string;
-  editable: boolean;
-  rows: SchoolPersonRow[];
-}
 
-/** PHASE-15 ①b: phiếu đơn vị (Mẫu 07) khi Nhà trường thẩm định. */
-export interface SchoolCollective {
-  editable: boolean;
-  unitCriteriaJson: string | null;
-  proposedRating: string | null;
-  ratingCap: string | null;
-  capReason: string | null;
-  schoolCriteriaJson: string | null;
-  schoolRating: string | null;
-  schoolRatingNote: string | null;
-  unitTitleProposed: string;
-  schoolTitle: string | null;
-  schoolTitleNote: string | null;
-  collectiveReportJson: string | null;
-}
 
-/** PHASE-15 ④: quyết định đã ký (chữ ký dùng điền QĐ, mục IV Mẫu 01/02, phần BGH Mẫu 07). */
-export interface SchoolDecision {
-  id: string;
-  periodId: string;
-  academicYear: string;
-  decisionNumber: string;
-  signDate: string;
-  signerName: string;
-  signerTitle: string;
-  signature: string;
-  summary?: string;
-  totalLdttCount: number;
-  totalCstdcsCount: number;
-  totalCollectiveCount: number;
-}
-export interface FinalPerson extends SchoolPersonRow {
-  departmentId: string;
-  departmentName: string;
-  finalRating: string | null;
-  isLdtt: boolean;
-  isCstdcs: boolean;
-}
-export interface FinalList {
-  pool: { ready: boolean; pending: string[]; ldtt: number; ceiling: number; groupA: number; slots: number };
-  voteFinished: boolean;
-  meetingDate: string | null;
-  attendeeCount: number | null;
-  candidates: { evaluationId: string; fullName: string; departmentName: string; agree: number; ratio: number; passed: boolean | null }[];
-  people: FinalPerson[];
-  collectives: { departmentId: string; departmentName: string; rating: string | null; title: string | null; titleLabel: string | null }[];
-}
 
 export interface EvaluationStatistics {
   staff: number;
@@ -685,15 +468,3 @@ export interface EvaluationStatistics {
   unitResult?: { proposedRating?: string | null; titleProposed?: string | null; schoolRating?: string | null; schoolTitle?: string | null; unitEvaluationStatus?: string | null; dossierStatus?: string | null } | null;
 }
 
-export interface SchoolUnitProgress {
-  departmentId: string;
-  departmentName: string;
-  dossierId?: string | null;
-  /** null = chưa nộp (chưa có hồ sơ hoặc còn nháp). */
-  status?: string | null;
-  people: number;
-  withComment: number;
-  groupA: number;
-  groupAReviewed: number;
-  collectiveDone: boolean;
-}

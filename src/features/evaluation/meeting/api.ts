@@ -4,7 +4,7 @@ import { apiClient } from "@/lib/axios";
 import { HEAVY_TIMEOUT } from "@/features/evaluation/api";
 import type { AnnualEvaluationRating, VoteSessionResponseDto } from "@/services/evaluation.types";
 
-export type RoundKind = "UNIT_RATING" | "UNIT_CSTDCS" | "UNIT_CSTDCS_TIE" | "SCHOOL_CSTDCS" | "SCHOOL_CSTDCS_TIE";
+export type RoundKind = "UNIT_RATING" | "UNIT_CSTDCS" | "UNIT_CSTDCS_TIE";
 
 export interface CstdcsPreviewItem {
   evaluationId: string;
@@ -70,8 +70,6 @@ export const ROUND_TITLES: Record<RoundKind, string> = {
   UNIT_RATING: "Vòng 1 · Biểu quyết xếp loại",
   UNIT_CSTDCS: "Vòng 2 · Bầu Chiến sĩ thi đua cơ sở",
   UNIT_CSTDCS_TIE: "Vòng 3 · Bầu lại những người bằng tỷ lệ ở suất cuối",
-  SCHOOL_CSTDCS: "Hội đồng trường · Bầu CSTĐCS suất thêm",
-  SCHOOL_CSTDCS_TIE: "Hội đồng trường · Bầu lại (bằng tỷ lệ)",
 };
 
 export function useSecondsLeft(expiresAt?: string) {

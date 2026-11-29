@@ -39,7 +39,7 @@ import { Pagination } from "@/components/common/Pagination";
 import { DocumentPreviewDialog, type PreviewDoc } from "@/features/evaluation/components/DocumentPreviewDialog";
 import { useAuth } from "@/context/AuthContext";
 import { LeaderCommentsPanel } from "@/components/evaluation/LeaderCommentsPanel";
-import { exportMau0102, isWorkerForm, LEADER_PART_BLANK, mau0102Blob, mau0102Payload, part4From, type DocPayload, type Mau0102Part3 } from "@/features/evaluation/exportDossier";
+import { exportMau0102, isWorkerForm, LEADER_PART_BLANK, mau0102Blob, mau0102Payload, type DocPayload, type Mau0102Part3 } from "@/features/evaluation/exportDossier";
 import type { LeaderCommentRow } from "@/features/evaluation/api";
 import { useEvaluationDevTools } from "@/features/evaluation/useEvaluationDevTools";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -268,7 +268,6 @@ export default function UnitEvaluationProposalMasterPage() {
   /** Nhận xét của lãnh đạo (Mẫu 01/02 III) — mở sau khi họp xong. */
   const [leaderComments, setLeaderComments] = useState<import("@/features/evaluation/api").LeaderComments | null>(null);
   /** PHASE-15: quyết định đã ký — điền mục IV Mẫu 01/02 và phần Nhà trường Mẫu 07. */
-  const [decision, setDecision] = useState<import("@/features/evaluation/api").SchoolDecision | null>(null);
 
   // Trạng thái cuộc họp & phiên bỏ phiếu kín của đơn vị
 
@@ -459,7 +458,6 @@ export default function UnitEvaluationProposalMasterPage() {
       setScannedQualityMinutesUrl(dossierData.scannedQualityMinutesUrl || "");
       setScannedSummaryListUrl(dossierData.scannedSummaryListUrl || "");
       evaluationApi.getLeaderComments(periodId, deptId).then(setLeaderComments).catch(() => setLeaderComments(null));
-      evaluationApi.getDecision(periodId).then(setDecision).catch(() => setDecision(null));
 
       // Số hóa Báo cáo thành tích tập thể & Lịch sử thi đua
       if (dossierData.collectiveReportJson) {
@@ -882,7 +880,7 @@ export default function UnitEvaluationProposalMasterPage() {
     const ev = evaluationOf(r);
     if (!ev) { toast.error("Không tìm thấy hồ sơ của " + r.fullName); return; }
     try { await exportMau0102({ ...ev, departmentName: ev.departmentName || currentDept?.departmentName, academicYear: ev.academicYear || selectedPeriod?.academicYear }, part3For(r),
-      part4From(ev as Parameters<typeof part4From>[0], decision)); }
+      {}); }
     catch (e) { console.error(e); toast.error("Không xuất được Mẫu 01/02."); }
   };
 
@@ -915,7 +913,6 @@ export default function UnitEvaluationProposalMasterPage() {
       rating: proposedRating, signDate: sign?.day ?? signDay(),
     }, {
       criteriaJson: unitEval?.schoolCriteriaJson, rating: unitEval?.appraisalRating,
-      signature: decision?.signature, signerName: decision?.signerName, signDate: decision?.signDate,
     }),
     // chữ ký Trưởng đơn vị: đang nộp thì chữ ký vừa chọn, không thì chữ ký đã nộp / Profile (PHASE-14)
     leaderSignature: sign?.signature ?? unitLeaderSignature,
@@ -1123,8 +1120,8 @@ export default function UnitEvaluationProposalMasterPage() {
     const out: (UnitDoc & { folder: string })[] = [{
       folder: "Ca_nhan", form: worker ? "Mẫu 02" : "Mẫu 01", title: r.fullName, kind: "docx", fileName: `${worker ? "02" : "01"}_${ev.personalId || r.fullName}.docx`,
       archiveKey: `MAU_0102:${ev.id}`,
-      make: kept(`MAU_0102:${ev.id}`, async (sign) => (await mau0102Blob(ev, part3For(r, sign), part4From(ev as Parameters<typeof part4From>[0], decision))).blob),
-      payload: (sign) => mau0102Payload(ev, part3For(r, sign), part4From(ev as Parameters<typeof part4From>[0], decision)),
+      make: kept(`MAU_0102:${ev.id}`, async (sign) => (await mau0102Blob(ev, part3For(r, sign), {})).blob),
+      payload: (sign) => mau0102Payload(ev, part3For(r, sign), {}),
     }];
     if (isCstdcsNominee(ev.userId)) out.push({
       folder: "CSTDCS", form: "Mẫu 6", title: r.fullName, kind: "docx", fileName: `06_Bao_cao_CSTDCS_${ev.personalId || r.fullName}.docx`,

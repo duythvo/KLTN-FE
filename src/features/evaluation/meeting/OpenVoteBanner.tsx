@@ -17,7 +17,7 @@ export function OpenVoteBanner() {
 
 function OpenVoteRow({ session }: { session: VoteSessionResponseDto }) {
   const left = useSecondsLeft(session.expiresAt);
-  const href = session.departmentId ? "/evaluation/unit-voting" : "/council/voting-room";
+  const href = "/evaluation/unit-voting";
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-start gap-3">

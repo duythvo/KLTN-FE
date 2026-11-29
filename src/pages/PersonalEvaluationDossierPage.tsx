@@ -1,4 +1,4 @@
-import { downloadStoredFile, exportMau0102, exportMau06, part4From, type DossierForExport } from "@/features/evaluation/exportDossier";
+import { downloadStoredFile, exportMau0102, exportMau06, type DossierForExport } from "@/features/evaluation/exportDossier";
 import { SupplementForms } from "@/features/evaluation/SupplementForms";
 import { MarkerTemplateForm } from "@/features/formTemplates/components/MarkerTemplateForm";
 import { markerFormSchema } from "@/features/formTemplates/markerFormValidation";
@@ -134,7 +134,6 @@ export default function PersonalEvaluationDossierPage() {
   const [dossier, setDossier] = useState<PersonalEvaluationResponseDto | null>(null);
   const [journey, setJourney] = useState<MyJourney | null>(null);
   /** PHASE-15: quyết định đã ký của đợt — điền mục IV khi tải Mẫu 01/02. */
-  const [decision, setDecision] = useState<import("@/features/evaluation/api").SchoolDecision | null>(null);
   // Lý do không có hồ sơ (đợt chưa mở / đã đóng, tài khoản không thuộc diện đánh giá...) — hiện thay cho form
   const [loadError, setLoadError] = useState<string>("");
   const devTools = useEvaluationDevTools();
@@ -354,7 +353,6 @@ export default function PersonalEvaluationDossierPage() {
   const selectedPeriod = periods.find((p) => p.id === selectedPeriodId);
   useEffect(() => {
     if (!selectedPeriodId) return;
-    evaluationApi.getDecision(selectedPeriodId).then(setDecision).catch(() => setDecision(null));
   }, [selectedPeriodId]);
   const isPeriodClosed = selectedPeriod?.status === "CLOSED";
 
@@ -927,7 +925,7 @@ export default function PersonalEvaluationDossierPage() {
     try {
       const key = await storedKey("MAU_0102");
       if (key) await downloadStoredFile(key);
-      else await exportMau0102(exportSource(), dossier?.leaderComment ? { leaderComment: dossier.leaderComment } : {}, part4From(dossier ?? {}, decision));
+      else await exportMau0102(exportSource(), dossier?.leaderComment ? { leaderComment: dossier.leaderComment } : {});
       toast.success(DOSSIER_MESSAGES.exportFormSuccess);
     } catch (err) {
       toast.error(getErrorMessage(err, DOSSIER_MESSAGES.exportFormFailed));

@@ -9,9 +9,6 @@ export interface MyJourney {
   rounds: { kind: string; closedAt?: string | null; passed: boolean; ratio?: number | null }[];
   dossierStatus?: string | null;
   dossierSubmittedAt?: string | null;
-  schoolReviewed: boolean;
-  decisionNumber?: string | null;
-  decisionSignDate?: string | null;
 }
 
 /**
@@ -25,28 +22,18 @@ export function dossierSteps(status: string | undefined, history: EvaluationActi
     { key: "draft", label: "Kê khai", waiting: "Hoàn thành kê khai rồi ký và nộp" },
     { key: "submit", label: "Nộp hồ sơ", at: lastAt("SUBMITTED", "RESUBMITTED") },
     // deploy_v6: không còn bước đơn vị duyệt — nộp là vào danh sách; GĐ3: Hội đồng trường duyệt hồ sơ khoa
-    ...(NO_SCHOOL ? [] : [{ key: "unit", label: "Đơn vị duyệt", at: lastAt("APPROVED"), waiting: "Đang chờ Trưởng đơn vị duyệt hồ sơ" }]),
     { key: "meeting", label: "Bình xét tại đơn vị", waiting: "Đang chờ đơn vị họp bình xét và bỏ phiếu" },
     { key: "dossier", label: "Khoa nộp lên Trường", at: journey?.dossierSubmittedAt ?? undefined,
       waiting: "Đang chờ đơn vị tổng hợp, ký và nộp hồ sơ lên Trường" },
-    ...(NO_SCHOOL ? [{ key: "school", label: "Hội đồng trường duyệt",
+    { key: "school", label: "Hội đồng trường duyệt",
       waiting: journey?.dossierStatus === "RETURNED" ? "Hội đồng trường không thông qua hồ sơ khoa"
-        : "Hết hạn nộp hồ sơ đơn vị thì Hội đồng trường bỏ phiếu duyệt hồ sơ khoa (giai đoạn Hội đồng trường duyệt và công bố)" }] : [
-      { key: "council", label: "Trường thẩm định", waiting: "Hội đồng Thi đua – Khen thưởng trường đang thẩm định hồ sơ đơn vị" },
-      { key: "decision", label: "Quyết định công nhận", at: journey?.decisionSignDate ?? undefined, waiting: "Đang chờ Hiệu trưởng ký ban hành quyết định" },
-    ]),
+        : "Hết hạn nộp hồ sơ đơn vị thì Hội đồng trường bỏ phiếu duyệt hồ sơ khoa (giai đoạn Hội đồng trường duyệt và công bố)" },
   ];
   const idx = (key: string) => steps.findIndex((s) => s.key === key);
-  const ds = journey?.dossierStatus;
   const current =
-    status === "SUBMITTED" ? idx(NO_SCHOOL ? "meeting" : "unit")
+    status === "SUBMITTED" ? idx("meeting")
     : status === "UNIT_APPROVED" ? idx("meeting")
-    : status === "UNIT_REVIEWED" ? (
-      NO_SCHOOL ? (journey?.dossierSubmittedAt ? idx("school") : idx("dossier"))
-      : journey?.decisionNumber ? steps.length
-      : ds === "COUNCIL_APPROVED" ? idx("decision")
-      : ds === "SUBMITTED" || ds === "PENDING_COUNCIL_EXCEPTION" ? idx("council")
-      : idx("dossier"))
+    : status === "UNIT_REVIEWED" ? (journey?.dossierSubmittedAt ? idx("school") : idx("dossier"))
     : status === "FINAL_APPROVED" ? steps.length
     : 0;
   return { steps, current };
@@ -73,8 +60,6 @@ const ROUND: Record<string, { step: string; label: string }> = {
   UNIT_RATING: { step: "meeting", label: "Bỏ phiếu xếp loại tại đơn vị" },
   UNIT_CSTDCS: { step: "meeting", label: "Bỏ phiếu đề nghị Chiến sĩ thi đua cơ sở" },
   UNIT_CSTDCS_TIE: { step: "meeting", label: "Bỏ phiếu lại (bằng phiếu) – CSTĐCS" },
-  SCHOOL_CSTDCS: { step: "council", label: "Hội đồng trường bỏ phiếu CSTĐCS" },
-  SCHOOL_CSTDCS_TIE: { step: "council", label: "Hội đồng trường bỏ phiếu lại (bằng phiếu) – CSTĐCS" },
 };
 
 const rating = (r?: string | null) => (r ? RATING_LABELS[r] ?? r : "");
@@ -111,14 +96,6 @@ export function dossierEvents(
   if (journey.dossierSubmittedAt) {
     events.push({ step: "dossier", label: "Đơn vị đã nộp hồ sơ thi đua lên Trường", at: journey.dossierSubmittedAt, tone: "success" });
   }
-  if (journey.decisionNumber && journey.decisionSignDate) {
-    events.push({
-      step: "decision",
-      label: `Quyết định số ${journey.decisionNumber}`,
-      at: journey.decisionSignDate,
-      tone: "success",
-      note: result?.schoolRating ? `Trường xếp loại: ${rating(result.schoolRating)}` : null,
-    });
-  }
+
   return events;
 }

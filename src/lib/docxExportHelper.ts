@@ -2,7 +2,6 @@ import PizZip from "pizzip";
 import Docxtemplater from "docxtemplater";
 // @ts-ignore
 import ImageModule from "docxtemplater-image-module-free";
-import { saveAs } from "file-saver";
 
 const TRANSPARENT_1X1_PNG =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
@@ -130,24 +129,4 @@ export async function generateDocxBlobWithData(
     mimeType:
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   });
-}
-
-/**
- * Xuất file Word (.docx) từ template có sẵn trên public folder và tự động kích hoạt tải về máy tính.
- * @param templateUrl Đường dẫn đến file template Word (ví dụ: '/templates/Mau_01_template.docx')
- * @param data Đối tượng chứa các biến { key: value } tương ứng với placeholder {key} hoặc {%key} trong Word
- * @param outputFileName Tên file Word kết xuất khi tải về máy tính (ví dụ: '01_Phieu_danh_gia_NguyenVanA.docx')
- */
-export async function exportDocxWithData(
-  templateUrl: string,
-  data: Record<string, unknown>,
-  outputFileName: string
-): Promise<void> {
-  try {
-    const outBlob = await generateDocxBlobWithData(templateUrl, data);
-    saveAs(outBlob, outputFileName);
-  } catch (err: unknown) {
-    console.error("Lỗi xuất file Word auto-fill:", err);
-    throw err;
-  }
 }

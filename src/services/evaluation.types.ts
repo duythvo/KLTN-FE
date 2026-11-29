@@ -201,20 +201,6 @@ export interface MonthlyRatingItemDto {
   provisional?: boolean;
 }
 
-export interface PersonalEvaluationSnapshotDto {
-  userId: string;
-  annualRating: string;
-  monthlyRatings: MonthlyRatingGrade[];
-  maxDisciplineSeverity?: string;
-  isFacultyMember: boolean;
-  teachingQuotaMet: boolean;
-  nckhQuotaMet: boolean;
-  hasApprovedInnovation: boolean;
-  workingMonths: number;
-  missingMonths?: number;
-  newHire?: boolean;
-}
-
 // ─── Phase 2: Personal Evaluation (Module 1) DTOs ──────────────────────────────
 
 export interface PersonalEvaluationRequestDto {
@@ -584,7 +570,7 @@ export interface VoteSessionResponseDto {
   departmentId?: string;
   expiresAt?: string;
   /** Unit meeting round; absent for the school council vote. */
-  kind?: "UNIT_RATING" | "UNIT_CSTDCS" | "UNIT_CSTDCS_TIE" | "SCHOOL_CSTDCS" | "SCHOOL_CSTDCS_TIE";
+  kind?: "UNIT_RATING" | "UNIT_CSTDCS" | "UNIT_CSTDCS_TIE";
   /** Họp đơn vị: số người dự họp (mẫu số tỷ lệ biểu quyết). */
   attendeeCount?: number | null;
   /** ELECTRONIC / PAPER (nhập kết quả phiếu giấy). */
@@ -594,16 +580,6 @@ export interface VoteSessionResponseDto {
   hasVoted: boolean;
   votedAt?: string;
   candidates: VoteCandidateDto[];
-}
-
-export interface CreateVoteSessionRequest {
-  periodId: string;
-  title: string;
-  academicYear?: string;
-  passingRatio?: number;
-  totalEligibleVoters?: number;
-  note?: string;
-  nominationIds?: string[];
 }
 
 export interface CandidateVoteItem {
@@ -617,139 +593,7 @@ export interface SubmitBallotRequest {
   joinCode?: string;
 }
 
-export interface VotingResultsSummaryDto {
-  sessionId: string;
-  periodId: string;
-  sessionTitle: string;
-  academicYear: string;
-  status: VoteSessionStatus;
-  totalEligibleVoters: number;
-  totalParticipatedVoters: number;
-  voterParticipationRate: number;
-  passingRatioThreshold: number;
-  closedAt?: string;
-  totalCandidates: number;
-  passedCandidatesCount: number;
-  failedCandidatesCount: number;
-  passedCandidates: VoteCandidateDto[];
-  failedCandidates: VoteCandidateDto[];
-}
-
 // --- Phase 7: Advanced Awards & Seniority Evaluation ---
-export type ServicePeriodType =
-  | "WORKING"
-  | "UNPAID_LEAVE"
-  | "DISCIPLINARY_SUSPENSION"
-  | "MATERNITY_LEAVE"
-  | "STUDY_ABROAD";
-
-export type AdvancedAwardType =
-  | "LAO_DONG_TIEN_TIEN"
-  | "CHIEN_SI_THI_DUA_CO_SO"
-  | "HOAN_THANH_XUAT_SAC_NHIEM_VU"
-  | "HOAN_THANH_TOT_NHIEM_VU"
-  | "CHIEN_SI_THI_DUA_BO"
-  | "CHIEN_SI_THI_DUA_TOAN_QUOC"
-  | "BANG_KHEN_BO"
-  | "BANG_KHEN_THU_TUONG"
-  | "HUAN_CHUONG_LAO_DONG"
-  | "KY_NIEM_CHUONG_CONG_THUONG"
-  | "KY_NIEM_CHUONG_GIAO_DUC";
-
-export interface ServicePeriodDto {
-  id?: string;
-  userId?: string;
-  personalId?: string;
-  organizationName: string;
-  departmentName?: string;
-  positionTitle?: string;
-  startDate: string;
-  endDate?: string;
-  periodType: ServicePeriodType;
-  isHazardous?: boolean;
-  notes?: string;
-}
-
-export interface HistoricalAwardDto {
-  id?: string;
-  userId?: string;
-  personalId?: string;
-  academicYear: string;
-  awardType: AdvancedAwardType;
-  decisionNumber?: string;
-  decisionDate?: string;
-  awardedBy?: string;
-  hasInitiative?: boolean;
-  initiativeName?: string;
-  initiativeLevel?: string;
-  notes?: string;
-}
-
-export interface SeniorityCalculationResultDto {
-  userId: string;
-  personalId?: string;
-  fullName: string;
-  departmentName?: string;
-  calculationDate: string;
-  totalWorkingDays: number;
-  totalDeductedDays: number;
-  netServiceDays: number;
-  years: number;
-  months: number;
-  days: number;
-  roundedYears: number;
-  isHazardousJob: boolean;
-  hazardousJobNote?: string;
-  eligibleKyNiemChuongCongThuong: boolean;
-  requiredYearsCongThuong: number;
-  noteKyNiemChuongCongThuong?: string;
-  eligibleKyNiemChuongGiaoDuc: boolean;
-  requiredYearsGiaoDuc: number;
-  noteKyNiemChuongGiaoDuc?: string;
-  activeIntervals?: string[];
-  deductedIntervals?: string[];
-}
-
-export interface AdvancedAwardCheckResultDto {
-  userId: string;
-  personalId?: string;
-  fullName: string;
-  departmentName?: string;
-  targetAcademicYear: string;
-  eligibleCsttBoCongThuong: boolean;
-  csttBoReason?: string;
-  consecutiveCstdcsYears?: string[];
-  hasMinistryLevelInitiative?: boolean;
-  eligibleBangKhenBo: boolean;
-  bangKhenBoReason?: string;
-  consecutiveHtxsnvYears?: string[];
-  eligibleBangKhenThuTuong: boolean;
-  bangKhenThuTuongReason?: string;
-  consecutiveGoodYearsCount?: number;
-  cstdcsCountInPeriod?: number;
-  eligibleCstdToanQuoc: boolean;
-  cstdToanQuocReason?: string;
-  seniorityResult?: SeniorityCalculationResultDto;
-}
-
-export type CvFormType = "VIEN_CHUC" | "NGUOI_LAO_DONG";
-
-export interface PersonalCvDto {
-  id?: string;
-  evaluationId?: string;
-  userId?: string;
-  academicYear?: string;
-  cvType: CvFormType;
-  currentPosition?: string;
-  currentAcademicRank?: string;
-  currentDegree?: string;
-  salaryGrade?: string;
-  familyCircumstance?: string;
-  healthStatus?: string;
-  assetsAndIncome?: string;
-  foreignRelations?: string;
-  updatedAt?: string;
-}
 
 /** Sáng kiến được công nhận cấp Trường trong năm học (module Sáng kiến). */
 export interface ApprovedInnovationDto {

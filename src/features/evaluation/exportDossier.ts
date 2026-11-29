@@ -75,27 +75,6 @@ const PART4_BLANK: Mau0102Part4 = NO_SCHOOL
     schoolSignDay: "....", schoolSignMonth: "....", schoolSignYear: "20…",
   };
 
-/** Ngày ký của quyết định → {prefix}SignDay/Month/Year. */
-export function decisionDay(signDate: string | undefined | null) {
-  const d = signDate ? new Date(signDate) : null;
-  if (!d || isNaN(d.getTime())) return { day: "", month: "", year: "" };
-  return { day: String(d.getDate()).padStart(2, "0"), month: String(d.getMonth() + 1).padStart(2, "0"), year: String(d.getFullYear()) };
-}
-
-/** Mục IV từ đánh giá của Nhà trường + quyết định đã ký; chưa ký → để dòng chấm. */
-export function part4From(e: { schoolComment?: string | null; schoolRating?: string | null; unitRating?: string | null; selfRating?: string | null },
-                          decision?: { signature?: string; signerName?: string; signDate?: string } | null): Mau0102Part4 {
-  if (!decision?.signature) return {};
-  const t = decisionDay(decision.signDate);
-  const rating = e.schoolRating || e.unitRating || e.selfRating;
-  return {
-    ...(e.schoolComment?.trim() ? { schoolComment: e.schoolComment } : {}),
-    ...(rating ? { schoolRatingText: RATING_LABELS[rating] ?? "" } : {}),
-    schoolSignature: decision.signature, schoolSignerName: decision.signerName ?? "",
-    schoolSignDay: t.day, schoolSignMonth: t.month, schoolSignYear: t.year,
-  };
-}
-
 /** Dữ liệu để chốt một tài liệu của bộ hồ sơ (server điền khi có người mở): cùng giá trị như lúc xuất file. */
 export interface DocPayload { kind: "FORM" | "SUPPLEMENT"; code?: string; templateId?: string; values: Record<string, unknown>; context?: SourceContext }
 
