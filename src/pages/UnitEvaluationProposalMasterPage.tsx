@@ -898,8 +898,6 @@ export default function UnitEvaluationProposalMasterPage() {
     ...buildMau07Data(mau07, { level: precheck?.criteriaII1Level, score: precheck?.criteriaII1Score }, {
       departmentName: currentDept?.departmentName ?? "", academicYear: selectedPeriod?.academicYear ?? "",
       rating: proposedRating, signDate: sign?.day ?? signDay(),
-    }, {
-      criteriaJson: unitEval?.schoolCriteriaJson, rating: unitEval?.appraisalRating,
     }),
     // chữ ký Trưởng đơn vị: đang nộp thì chữ ký vừa chọn, không thì chữ ký đã nộp / Profile (PHASE-14)
     leaderSignature: sign?.signature ?? unitLeaderSignature,

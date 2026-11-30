@@ -351,11 +351,6 @@ export interface UnitEvaluationResponseDto {
   attendeeCount?: number;
   totalStaffCount?: number;
   voteRatio?: number;
-  appraisalScore?: number;
-  appraisalRating?: AnnualEvaluationRating;
-  appraisalComment?: string;
-  /** PHASE-15: Mẫu 07 Nhà trường chấm (cột BGH + ghi chú). */
-  schoolCriteriaJson?: string | null;
   version: number;
   submittedAt?: string;
   submittedBy?: string;
