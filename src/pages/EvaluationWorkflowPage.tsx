@@ -261,17 +261,6 @@ export default function EvaluationWorkflowPage() {
           actionPath: "/evaluation/my-dossier",
           isPrimary: true,
         },
-        {
-          id: "task_1_5",
-          optional: true,
-          title: "Nhập hộ hồ sơ cho cán bộ không thể thao tác trực tiếp",
-          role: "UNIT",
-          roleLabel: "Thư ký / QTV Khoa",
-          desc: "Hỗ trợ nhập hồ sơ tự đánh giá cho cán bộ ốm đau, đi công tác nước ngoài hoặc người lao động không sử dụng máy tính.",
-          forms: ["Mẫu 01/02"],
-          actionLabel: "Nhập hộ hồ sơ",
-          actionPath: "/unit/proxy-evaluation",
-        },
       ],
     },
     {

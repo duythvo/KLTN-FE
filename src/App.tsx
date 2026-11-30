@@ -55,7 +55,6 @@ const SubmittedDossiersPage          = lazy(() => import("@/pages/SubmittedDossi
 const SchoolCouncilPage              = lazy(() => import("@/pages/SchoolCouncilPage"));
 const SignRequestsPage              = lazy(() => import("@/pages/SignRequestsPage"));
 const PersonalEvaluationDossierPage  = lazy(() => import("@/pages/PersonalEvaluationDossierPage"));
-// tạm ẩn nộp hộ (PHASE-16 E): const ProxyEvaluationPage = lazy(() => import("@/pages/ProxyEvaluationPage"));
 const UnitHistoryPage                = lazy(() => import("@/pages/UnitHistoryPage"));
 const UnitEvaluationProposalMasterPage = lazy(() => import("@/pages/UnitEvaluationProposalMasterPage"));
 const UnitVotingPage                 = lazy(() => import("@/pages/UnitVotingPage"));
@@ -197,13 +196,8 @@ function App() {
                   </RoleRoute>
                 }
               />
-              <Route
-                path="/unit/proxy-evaluation"
-                element={
-                  // tạm ẩn nộp hộ (PHASE-16 E): chuyển về Tổng quan; bật lại thì đặt <ProxyEvaluationPage /> trong RoleRoute
-                  <Navigate to="/evaluation/dashboard" replace />
-                }
-              />
+              {/* đã bỏ nộp hộ (PHASE-18): link cũ về Tổng quan */}
+              <Route path="/unit/proxy-evaluation" element={<Navigate to="/evaluation/dashboard" replace />} />
               {/* 2026-11-28: bỏ trang Duyệt hồ sơ viên chức — link cũ về Tổng quan */}
               <Route path="/unit/staff-evaluations" element={<Navigate to="/evaluation/dashboard" replace />} />
               <Route path="/unit/dossier" element={<Navigate to="/evaluation/dashboard" replace />} />

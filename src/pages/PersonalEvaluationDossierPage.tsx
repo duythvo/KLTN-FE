@@ -665,7 +665,6 @@ export default function PersonalEvaluationDossierPage() {
         signatureUrl: signatureUrl || undefined,
         cstdcsReportJson: JSON.stringify(cstdcsReport),
         extraValues,
-        isProxy: false,
       };
       const res = await evaluationApi.saveDraft(req);
       setDossier((prev) => keepEligibility(res, prev));
@@ -722,7 +721,6 @@ export default function PersonalEvaluationDossierPage() {
         signatureUrl: signatureUrl || undefined,
         cstdcsReportJson: JSON.stringify(cstdcsReport),
         extraValues,
-        isProxy: false,
       };
       const res = await evaluationApi.submitEvaluation(req);
       setDossier((prev) => keepEligibility(res, prev));

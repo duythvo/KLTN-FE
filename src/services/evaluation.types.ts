@@ -217,9 +217,6 @@ export interface PersonalEvaluationRequestDto {
   cstdcsReportJson?: string;
   /** "Thông tin bổ sung" (ô nhập tự sinh từ mẫu V3): tên biến → giá trị. */
   extraValues?: Record<string, unknown>;
-  isProxy?: boolean;
-  proxyTargetUserId?: string;
-  proxySignatureScanUrl?: string;
 }
 
 export interface PersonalEvaluationResponseDto {
@@ -250,10 +247,6 @@ export interface PersonalEvaluationResponseDto {
   cstdcsReportJson?: string;
   /** "Thông tin bổ sung" (ô nhập tự sinh từ mẫu V3). */
   extraValues?: Record<string, unknown> | null;
-  isProxy?: boolean;
-  proxyUserId?: string;
-  proxyUserName?: string;
-  proxySignatureScanUrl?: string;
   isManager?: boolean;
   isPartyMember?: boolean;
   /** Rating confirmed by the unit meeting (round 1 vote or re-rating). */

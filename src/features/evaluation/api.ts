@@ -187,27 +187,6 @@ export const evaluationApi = {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
 
-  /** Tải lên bản scan chữ ký khi nộp hộ (PDF/JPG/PNG ≤ 10 MB); trả về object key để gửi kèm khi lưu / nộp. */
-  uploadProxySignature: async (file: File, periodId: string): Promise<{ objectKey: string; fileName: string }> => {
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("periodId", periodId);
-    const res = await apiClient.post<ApiResponse<{ objectKey: string; fileName: string }>>(
-      "/api/ees/v1/personal-evaluations/proxy-signature",
-      formData,
-      { headers: { "Content-Type": "multipart/form-data" } }
-    );
-    return res.data.result;
-  },
-
-  /** Mở bản scan chữ ký nộp hộ đã lưu của một hồ sơ trong tab mới. */
-  openProxySignature: async (evaluationId: string): Promise<void> => {
-    const res = await apiClient.get<Blob>(`/api/ees/v1/personal-evaluations/${evaluationId}/proxy-signature`, { responseType: "blob" });
-    const url = URL.createObjectURL(res.data);
-    window.open(url, "_blank", "noopener");
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  },
-
   getMonthlyRatings: async (periodId: string, userId?: string): Promise<MonthlyRatingResponseDto[]> => {
     const params = new URLSearchParams();
     params.append("periodId", periodId);
@@ -446,9 +425,6 @@ export interface LeaderComments {
   leaderName: string;
   rows: LeaderCommentRow[];
 }
-
-
-
 
 export interface EvaluationStatistics {
   staff: number;

@@ -30,7 +30,6 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   // /achievement-history: lãnh đạo duyệt lịch sử cán bộ; lãnh đạo / thư ký / QTV Khoa nhập lịch sử tập thể
   // TC-HC xác thực mọi lịch sử cá nhân; lãnh đạo / thư ký đơn vị xem và nhập lịch sử tập thể
   "/unit/history-review": [...UNIT_MANAGERS, "ADMIN_TCHC"],
-  "/unit/proxy-evaluation": UNIT_MANAGERS,
   "/unit/voting-room": UNIT_MANAGERS,
   // /evaluation/unit-voting: mọi người đăng nhập — phòng chỉ mở bằng mã của vòng (QR chiếu tại cuộc họp)
   // Duyệt hồ sơ: chỉ trưởng đơn vị (backend cũng chỉ cho trưởng đơn vị duyệt / trả về); thư ký dùng trang Nộp hộ
