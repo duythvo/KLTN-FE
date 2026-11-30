@@ -16,7 +16,6 @@ interface Props {
   journey?: MyJourney | null;
   /** Hết hạn hoặc đợt đã đóng: không sửa được nữa. */
   locked: boolean;
-  returnReason?: string;
   personalDeadline?: string;
   reviewDeadline?: string;
   titles?: TitleCheck[] | null;
@@ -39,7 +38,7 @@ const daysLeft = (iso?: string) => {
 };
 
 /** Hồ sơ đang ở bước nào, đã xong những bước nào, và người dùng cần làm gì tiếp theo. */
-export function DossierStatusCard({ status, history, journey, locked, returnReason, personalDeadline, reviewDeadline, titles, actions }: Props) {
+export function DossierStatusCard({ status, history, journey, locked, personalDeadline, reviewDeadline, titles, actions }: Props) {
   const { steps, current } = dossierSteps(status, history, journey);
   const editing = status === "DRAFT" || status === "RETURNED";
 
@@ -52,7 +51,7 @@ export function DossierStatusCard({ status, history, journey, locked, returnReas
     }
     : status === "RETURNED" ? {
       tone: "danger", icon: ShieldAlert, title: "Hồ sơ bị trả về để sửa",
-      body: `${returnReason ? `Lý do: ${returnReason}. ` : ""}Sửa rồi ký và nộp lại trước ${fmt(reviewDeadline)}${daysLeft(reviewDeadline)}.`,
+      body: `Sửa rồi ký và nộp lại trước ${fmt(reviewDeadline)}${daysLeft(reviewDeadline)}.`,
       toSubmit: true,
     }
     : status === "DRAFT" ? {

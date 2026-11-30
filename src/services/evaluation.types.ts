@@ -256,14 +256,10 @@ export interface PersonalEvaluationResponseDto {
   proxySignatureScanUrl?: string;
   isManager?: boolean;
   isPartyMember?: boolean;
-  returnReason?: string;
   /** Rating confirmed by the unit meeting (round 1 vote or re-rating). */
   unitRating?: AnnualEvaluationRating;
   unitRatingNote?: string;
   leaderComment?: string;
-  schoolRating?: string | null;
-  schoolComment?: string | null;
-  schoolRatingNote?: string | null;
   submittedAt?: string;
   createdAt: string;
   updatedAt: string;
@@ -297,7 +293,6 @@ export interface PersonalEvaluationResponseDto {
   editLockReason?: string;
   reviewDeadline?: string;
   // Duyệt hồ sơ (trưởng đơn vị)
-  approvedAt?: string;
   approvable?: boolean;
   approveBlockReason?: string;
   returnable?: boolean;

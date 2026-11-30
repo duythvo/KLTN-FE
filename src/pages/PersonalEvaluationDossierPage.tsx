@@ -1016,7 +1016,6 @@ export default function PersonalEvaluationDossierPage() {
             history={dossier.history}
             journey={journey}
             locked={isReadOnly}
-            returnReason={dossier.returnReason}
             personalDeadline={selectedPeriod?.personalDeadline}
             reviewDeadline={dossier.reviewDeadline}
             titles={eligibilityTitles}

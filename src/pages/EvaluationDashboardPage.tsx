@@ -675,7 +675,7 @@ function PersonalView({ period }: { period: PeriodResponseDto }) {
                 </div>
                 <p className={`mt-1 text-sm ${returned ? "text-rose-700" : "text-slate-700"}`}>
                   {returned
-                    ? `Hồ sơ bị trả về${ev.returnReason ? `: ${ev.returnReason}` : ""}. Sửa rồi ký và nộp lại.`
+                    ? "Hồ sơ bị trả về. Sửa rồi ký và nộp lại."
                     : ev.status === "DRAFT" ? "Hoàn thành kê khai, sau đó ký và nộp hồ sơ."
                       : now ? `Bạn không cần làm gì thêm. Hồ sơ đang ở bước "${now.label}": ${now.waiting ?? "đang thực hiện"}.`
                         : "Đã hoàn tất: Trường đã ban hành quyết định công nhận."}
@@ -704,7 +704,6 @@ function PersonalView({ period }: { period: PeriodResponseDto }) {
           {[
             { label: "Tự xếp loại", value: ev.status === "DRAFT" ? "—" : rating(ev.selfRating) }, // nháp: BE gán sẵn HTT mặc định, chưa phải mức tự xếp loại đã nộp
             { label: "Đơn vị xếp loại", value: rating(ev.unitRating) },
-            ...(SIMPLE_SCHOOL ? [] : [{ label: "Trường xếp loại", value: rating(ev.schoolRating) }]),
           ].map((x) => (
             <Card key={x.label} className="border border-slate-200 shadow-2xs">
               <CardContent className="p-4">
