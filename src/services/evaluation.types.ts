@@ -500,7 +500,6 @@ export interface EmulationDossierResponseDto {
   scannedProposalUrl?: string;
   scannedSummaryListUrl?: string;
   collectiveReportJson?: string;
-  councilNote?: string;
   // PHASE-14: chữ ký từ Profile
   leaderName?: string;
   leaderSignature?: string;
