@@ -21,6 +21,7 @@ TableRow,
 } from "@/components/ui/table";
 import { useAuth } from "@/context/AuthContext";
 import { adminError,PAGE_SIZE,systemAdminApi } from "@/features/systemAdmin/api";
+import { StorageRestorePanel } from "@/features/systemAdmin/StorageRestorePanel";
 import { DataTableToolbar } from "@/components/common/DataTableToolbar";
 import { Pagination } from "@/components/common/Pagination";
 import { Badge } from "@/components/ui/badge";
@@ -71,6 +72,9 @@ const actions: Record<string, string> = {
   BACKUP_FAILED: "Sao lưu thất bại",
   BACKUP_DOWNLOADED: "Tải bản sao lưu",
   BACKUP_DELETED: "Xóa bản sao lưu",
+  STORAGE_RESTORE_STARTED: "Bắt đầu khôi phục kho tệp",
+  STORAGE_RESTORE_COMPLETED: "Khôi phục kho tệp hoàn tất",
+  STORAGE_RESTORE_FAILED: "Khôi phục kho tệp thất bại",
 };
 
 function BackupWorkspace() {
@@ -232,15 +236,16 @@ function BackupWorkspace() {
               Hướng dẫn khôi phục
             </summary>
             <p className="mt-2">
-              Tải và giải nén ZIP. Dùng pg_restore để nạp database.dump vào CSDL
-              mới; đưa nội dung storage/ về đúng khóa tệp trên MinIO hoặc thư
-              mục lưu trữ. Kiểm tra kết quả trước khi chuyển ứng dụng sang dữ
-              liệu đã khôi phục. Lệnh mẫu có trong README.txt của mỗi bản sao
-              lưu.
+              Kho tệp (MinIO): dùng mục "Khôi phục kho tệp từ bản sao lưu" bên
+              dưới trên máy chủ đích. CSDL: giải nén ZIP và dùng pg_restore để
+              nạp database.dump vào CSDL mới. Kiểm tra kết quả trước khi chuyển
+              ứng dụng sang dữ liệu đã khôi phục. Lệnh mẫu có trong README.txt
+              của mỗi bản sao lưu.
             </p>
           </details>
         </section>
       )}
+      {tab === "backups" && <StorageRestorePanel onDone={refresh} />}
       <section
         className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
         aria-label={

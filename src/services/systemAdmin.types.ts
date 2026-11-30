@@ -11,6 +11,25 @@ export interface SystemBackup {
   description: string | null;
   error: string | null;
 }
+export type StorageRestoreMode = "MISSING_ONLY" | "OVERWRITE" | "MIRROR";
+export interface StorageRestoreStatus {
+  mode: StorageRestoreMode;
+  dryRun: boolean;
+  state: "RUNNING" | "COMPLETED" | "FAILED";
+  startedBy: string;
+  startedAt: string;
+  finishedAt: string | null;
+  total: number;
+  processed: number;
+  added: number;
+  overwritten: number;
+  identical: number;
+  skipped: number;
+  deleted: number;
+  failed: number;
+  failedKeys: string[];
+  error: string | null;
+}
 export interface AdminAuditEvent {
   id: string;
   createdAt: string;

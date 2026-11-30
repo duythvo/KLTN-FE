@@ -5,6 +5,8 @@ import type { PageResponse } from "@/services/innovation.types";
 import type {
   AdminAuditEvent,
   BackupType,
+  StorageRestoreMode,
+  StorageRestoreStatus,
   SystemBackup,
 } from "@/services/systemAdmin.types";
 
@@ -26,6 +28,16 @@ export const systemAdminApi = {
       responseType: "blob",
       timeout: 300_000,
     }),
+  restoreChunk: (uploadId: string, offset: number, chunk: Blob) =>
+    apiClient.post<ApiResponse<number>>("/admin/storage-restore/chunks", chunk, {
+      params: { uploadId, offset },
+      headers: { "Content-Type": "application/octet-stream" },
+      timeout: 120_000,
+    }),
+  startRestore: (uploadId: string, mode: StorageRestoreMode, dryRun: boolean) =>
+    apiClient.post<ApiResponse<StorageRestoreStatus>>("/admin/storage-restore", { uploadId, mode, dryRun }),
+  restoreStatus: () =>
+    apiClient.get<ApiResponse<StorageRestoreStatus | null>>("/admin/storage-restore"),
   audit: (page: number, filters: { keyword?: string; action?: string } = {}) =>
     apiClient.get<ApiResponse<PageResponse<AdminAuditEvent>>>("/admin/audit", {
       params: { page, size: PAGE_SIZE, ...filters },
