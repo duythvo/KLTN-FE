@@ -31,7 +31,6 @@ export interface PeriodResponseDto {
   id: string;
   academicYear: string;
   name: string;
-  ratingDeadline: string;
   startDate: string;
   /** Hạn nộp hồ sơ cá nhân = chốt danh sách bình xét. */
   personalDeadline: string;
@@ -68,7 +67,6 @@ export interface UpdatePeriodRequestDto {
   guidanceDocNumber?: string;
   guidanceDocDate?: string;
   name?: string;
-  ratingDeadline?: string;
   startDate?: string;
   personalDeadline?: string;
   unitDeadline?: string;
@@ -85,7 +83,6 @@ export interface CreatePeriodRequest {
   academicYear: string;
   name: string;
   /** deploy_v6: không gửi — backend tự đặt trước ngày bắt đầu. */
-  ratingDeadline?: string;
   phases?: PeriodPhase[];
   /** Biểu mẫu của đợt: mã chức năng → id mẫu V3. */
   templates?: Record<string, string>;
@@ -114,7 +111,7 @@ export interface MonthlyRatingMissingDto {
   confirmedBy?: string | null;
   confirmedAt?: string | null;
 }
-export type MonthlyRatingBatchStatus = "DRAFT" | "SUBMITTED" | "PUBLISHED" | "REJECTED" | "WITHDRAWN";
+export type MonthlyRatingBatchStatus = "DRAFT" | "PUBLISHED" | "WITHDRAWN";
 
 export interface MonthlyRatingImportResultDto {
   totalRows: number;
@@ -146,9 +143,6 @@ export interface MonthlyRatingBatchDto {
   /** Họ tên người nạp (chủ lô nháp). */
   submittedByName?: string;
   submittedAt: string;
-  reviewedBy?: string | null;
-  reviewedAt?: string | null;
-  rejectReason?: string | null;
   items?: MonthlyRatingResponseDto[] | null;
   /** Người có tháng để trống (tháng không được đánh giá) — chỉ khi xem chi tiết. */
   missing?: MonthlyRatingMissingDto[] | null;

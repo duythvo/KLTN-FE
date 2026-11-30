@@ -86,13 +86,11 @@ export default function EvaluationPeriodsPage() {
   const [editPhases, setEditPhases] = useState<PeriodPhase[]>(defaultPhases);
   const phasesValid = (list: PeriodPhase[]) => !NO_SCHOOL || list.every((p) => p.name.trim());
   /** Hạn nạp điểm không còn nhập (NO_SCHOOL): không gửi, backend tự đặt. */
-  const ratingIso = (day: string) => (NO_SCHOOL || !day ? undefined : dayToIso("ratingDeadline", day));
   const [editDeadlinesData, setEditDeadlinesData] = useState({
     academicYear: "",
     name: "",
     guidanceDocNumber: "",
     guidanceDocDate: "",
-    ratingDeadline: "",
     startDate: "",
     personalDeadline: "",
     unitDeadline: "",
@@ -100,7 +98,7 @@ export default function EvaluationPeriodsPage() {
   });
 
   const pickMilestones = (d: Milestones): Milestones => ({
-    ratingDeadline: d.ratingDeadline, startDate: d.startDate, personalDeadline: d.personalDeadline,
+    startDate: d.startDate, personalDeadline: d.personalDeadline,
     unitDeadline: d.unitDeadline, endDate: d.endDate,
   });
   const periodName = (year: string) => `Đánh giá, phân loại viên chức và xét thi đua năm học ${year}`;
@@ -232,7 +230,6 @@ export default function EvaluationPeriodsPage() {
     };
 
     const saved: Milestones = {
-      ratingDeadline: isoToDay(p.ratingDeadline),
       startDate: isoToDay(p.startDate),
       personalDeadline: isoToDay(p.personalDeadline),
       unitDeadline: isoToDay(p.unitDeadline),
@@ -287,7 +284,6 @@ export default function EvaluationPeriodsPage() {
         name: editDeadlinesData.name.trim() || undefined,
         guidanceDocNumber: editDeadlinesData.guidanceDocNumber.trim() || undefined,
         guidanceDocDate: editDeadlinesData.guidanceDocDate ? new Date(editDeadlinesData.guidanceDocDate).toISOString() : undefined,
-        ratingDeadline: ratingIso(editDeadlinesData.ratingDeadline),
         phases: NO_SCHOOL ? editPhases.map((p) => ({ ...p, name: p.name.trim(), description: p.description.trim() })) : undefined,
         startDate: editDeadlinesData.startDate ? dayToIso("startDate", editDeadlinesData.startDate) : undefined,
         personalDeadline: editDeadlinesData.personalDeadline ? dayToIso("personalDeadline", editDeadlinesData.personalDeadline) : undefined,
@@ -324,7 +320,6 @@ export default function EvaluationPeriodsPage() {
           <dl className="divide-y divide-slate-100 rounded-lg border border-slate-200">
             {([
               // NO_SCHOOL: nạp điểm tháng không còn là giai đoạn — hạn nạp điểm do backend tự đặt, không hiển thị
-              ...(NO_SCHOOL ? [] : [["Hạn nạp điểm tháng", fmtDateTime(period.ratingDeadline)]] as const),
               ["Bắt đầu", fmtDateTime(period.startDate)],
               ["Hạn nộp cá nhân", fmtDateTime(period.personalDeadline)],
               ["Hạn nộp hồ sơ đơn vị", fmtDateTime(period.unitDeadline)],

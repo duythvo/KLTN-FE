@@ -129,19 +129,6 @@ export const evaluationApi = {
     return res.data.result;
   },
 
-  /** TC-HC ban hành lô: điểm có hiệu lực và cán bộ nhận thông báo. */
-  publishMonthlyRatingBatch: async (batchId: string, allowAfterFreeze = false): Promise<MonthlyRatingBatchDto> => {
-    const res = await apiClient.post<ApiResponse<MonthlyRatingBatchDto>>(`/api/ees/v1/monthly-ratings/batches/${batchId}/publish`,
-      undefined, { params: allowAfterFreeze ? { allowAfterFreeze: true } : undefined });
-    return res.data.result;
-  },
-
-  /** TC-HC trả lại lô kèm lý do (bắt buộc). */
-  rejectMonthlyRatingBatch: async (batchId: string, reason: string): Promise<MonthlyRatingBatchDto> => {
-    const res = await apiClient.post<ApiResponse<MonthlyRatingBatchDto>>(`/api/ees/v1/monthly-ratings/batches/${batchId}/reject`, { reason });
-    return res.data.result;
-  },
-
   /** Lô nháp: xác nhận (hoặc bỏ) "không được đánh giá" cho người có tháng trống; userIds rỗng = tất cả. */
   confirmMonthlyRatingMissing: async (batchId: string, userIds: string[], confirmed = true): Promise<MonthlyRatingBatchDto> => {
     const res = await apiClient.post<ApiResponse<MonthlyRatingBatchDto>>(`/api/ees/v1/monthly-ratings/batches/${batchId}/confirm-missing`, { userIds, confirmed });
@@ -151,22 +138,6 @@ export const evaluationApi = {
   /** Trưởng khoa tiếp quản lô nháp của đơn vị (người nạp vắng mặt). */
   takeOverMonthlyRatingBatch: async (batchId: string): Promise<MonthlyRatingBatchDto> => {
     const res = await apiClient.post<ApiResponse<MonthlyRatingBatchDto>>(`/api/ees/v1/monthly-ratings/batches/${batchId}/take-over`);
-    return res.data.result;
-  },
-
-  /** TC-HC sửa một ô (cán bộ, tháng) của lô trước khi ban hành; rating rỗng = để trống tháng. */
-  editMonthlyRatingBatchCell: async (batchId: string, cell: { userId: string; month: number; rating: string;
-    disciplineLevel?: string | null; disciplineDecision?: string | null }): Promise<MonthlyRatingBatchDto> => {
-    const res = await apiClient.put<ApiResponse<MonthlyRatingBatchDto>>(`/api/ees/v1/monthly-ratings/batches/${batchId}/cells`,
-      { ...cell, month: String(cell.month), disciplineLevel: cell.disciplineLevel ?? "", disciplineDecision: cell.disciplineDecision ?? "" });
-    return res.data.result;
-  },
-
-  /** TC-HC sửa kỷ luật của một cán bộ trong lô (gắn với tháng có xếp loại); disciplineLevel rỗng = không kỷ luật. */
-  editMonthlyRatingBatchDiscipline: async (batchId: string, d: { userId: string; month: number; disciplineLevel: string;
-    disciplineDecision?: string }): Promise<MonthlyRatingBatchDto> => {
-    const res = await apiClient.put<ApiResponse<MonthlyRatingBatchDto>>(`/api/ees/v1/monthly-ratings/batches/${batchId}/discipline`,
-      { ...d, month: String(d.month), disciplineDecision: d.disciplineDecision ?? "" });
     return res.data.result;
   },
 

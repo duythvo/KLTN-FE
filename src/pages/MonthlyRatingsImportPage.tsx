@@ -1,13 +1,12 @@
 import { PageLoading } from "@/components/common/PageLoading";
 import { useState, useEffect } from "react";
-import { UploadCloud, FileSpreadsheet, CheckCircle, AlertTriangle, AlertCircle, RefreshCw, Eye, Send, Undo2, Info } from "lucide-react";
+import { UploadCloud, FileSpreadsheet, CheckCircle, AlertTriangle, AlertCircle, RefreshCw, Eye, Send, Info } from "lucide-react";
 import { evaluationApi } from "@/features/evaluation/api";
 import type {
   MonthlyRatingImportResultDto, MonthlyRatingResponseDto, MonthlyRatingBatchDto, MonthlyRatingBatchStatus,
 } from "@/services/evaluation.types";
 import { useAuth } from "@/context/AuthContext";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,22 +31,14 @@ import { EVALUATION_ADMIN_MESSAGES as MSG } from "@/constants/messages-evaluatio
 const SCHOOL_ROLES = ["ADMIN", "ADMIN_TCHC"];
 const BATCH_STATUS: Record<MonthlyRatingBatchStatus, { label: string; variant: "secondary" | "success" | "destructive" | "outline" }> = {
   DRAFT: { label: UNIT_DIRECT_RATINGS ? "Nháp – chưa xác nhận" : "Nháp – chưa gửi", variant: "outline" },
-  SUBMITTED: { label: "Chờ TC-HC duyệt", variant: "secondary" },
   PUBLISHED: { label: "Đã ban hành", variant: "success" },
-  REJECTED: { label: "Bị trả lại", variant: "destructive" },
   WITHDRAWN: { label: "Đã thay thế", variant: "outline" },
 };
 const fmtTime = (iso?: string | null) => (iso ? new Date(iso).toLocaleString("vi-VN") : "—");
-const ACADEMIC_MONTHS = [8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7];
-/** Ô sửa của TC-HC: chỉ A–D hoặc để trống (= tháng không được đánh giá, ban hành ghi Không xếp loại). */
-const CELL_GRADES: { value: string; label: string }[] = [
-  { value: "", label: "—" }, { value: "A", label: "A" }, { value: "B", label: "B" }, { value: "C", label: "C" }, { value: "D", label: "D" },
-];
-const GRADE_SHORT: Record<string, string> = { NGHI_THAI_SAN: "TS", NGHI_OM: "Ốm", KHONG_XEP_LOAI: "KXL" };
 
 /**
  * Nạp điểm xếp loại tháng (PHASE-09 Giai đoạn 2 + 5).
- * Thư ký / QTV Khoa: nạp cho đơn vị mình → lô chờ TC-HC duyệt. Phòng TC-HC: nạp toàn trường (ban hành ngay),
+ * QTV Khoa: nạp cho đơn vị mình → xem lại rồi tự ban hành. Phòng TC-HC: nạp toàn trường (ban hành ngay),
  * xem trước và ban hành / trả lại lô của các khoa. Bảng dưới cùng chỉ gồm điểm đã ban hành.
  */
 const DISCIPLINE_LABEL: Record<string, string> = { REPRIMAND: "Khiển trách", WARNING: "Cảnh cáo", DEMOTION: "Cách chức", DISMISSAL: "Buộc thôi việc" };
@@ -59,8 +50,6 @@ export default function MonthlyRatingsImportPage() {
   const { ratingPeriod: activePeriod, loading: loadingPeriod } = useActivePeriod();
   const [batches, setBatches] = useState<MonthlyRatingBatchDto[]>([]);
   const [viewing, setViewing] = useState<MonthlyRatingBatchDto | null>(null);
-  const [rejecting, setRejecting] = useState<MonthlyRatingBatchDto | null>(null);
-  const [rejectReason, setRejectReason] = useState("");
   const [acting, setActing] = useState(false);
   const selectedPeriodId = activePeriod?.id ?? "";
   const [file, setFile] = useState<File | null>(null);
@@ -101,18 +90,13 @@ export default function MonthlyRatingsImportPage() {
   });
   const unitProgress = (departments.data ?? []).filter((d) => (d.userCount ?? 1) > 0).map((d) => {
     // đã ban hành = khoa đã có điểm chính thức (khoa tự gửi hay TC-HC nạp thay đều tính)
-    const own = batches.filter((b) => b.departmentId === d.id);
-    const state = ratings.some((r) => r.departmentId === d.id) ? "PUBLISHED"
-      : own.some((b) => b.status === "SUBMITTED") ? "SUBMITTED" : "NONE";
+    const state = ratings.some((r) => r.departmentId === d.id) ? "PUBLISHED" : "NONE";
     return { id: d.id, name: d.departmentName, state };
   });
   const notSent = unitProgress.filter((u) => u.state === "NONE");
-  const ratingDeadlinePassed = !!activePeriod?.ratingDeadline && new Date(activePeriod.ratingDeadline) <= new Date();
 
-  // TC-HC: lô "đã thay thế" chỉ là lịch sử nạp lại của khoa, không cần xử lý; lô chờ duyệt lên đầu.
-  const shownBatches = isSchool
-    ? batches.filter((b) => b.status !== "WITHDRAWN").sort((a, b) => Number(b.status === "SUBMITTED") - Number(a.status === "SUBMITTED"))
-    : batches;
+  // TC-HC: lô "đã thay thế" chỉ là lịch sử nạp lại của khoa, không cần xử lý.
+  const shownBatches = isSchool ? batches.filter((b) => b.status !== "WITHDRAWN") : batches;
 
   const refreshAll = () => {
     loadRatings(selectedPeriodId);
@@ -143,24 +127,6 @@ export default function MonthlyRatingsImportPage() {
       destructive: true,
     });
 
-  const publish = async (b: MonthlyRatingBatchDto, allowAfterFreeze = false) => {
-    setActing(true);
-    try {
-      await evaluationApi.publishMonthlyRatingBatch(b.id, allowAfterFreeze);
-      toast.success(`Đã ban hành ${b.itemCount} điểm tháng của ${b.departmentName}. Cán bộ sẽ nhận thông báo.`);
-      setViewing(null);
-      refreshAll();
-    } catch (err) {
-      if (!allowAfterFreeze && isAfterFreezeConflict(err)) {
-        setActing(false);
-        if (await confirmAfterFreeze(err)) await publish(b, true);
-        return;
-      }
-      toast.error(getErrorMessage(err, "Không ban hành được lô."));
-    } finally {
-      setActing(false);
-    }
-  };
 
   const draftBatch = !isSchool ? batches.find((b) => b.status === "DRAFT") : undefined;
   const isUnitHead = (user?.roles ?? []).some((r) => r.name === "QUAN_TRI_VIEN_KHOA");
@@ -223,60 +189,8 @@ export default function MonthlyRatingsImportPage() {
     }
   };
 
-  // TC-HC sửa tuỳ ý trước khi ban hành (lô chờ duyệt, hoặc lô nháp quá hạn); đã ban hành thì khoá
-  const cellEditable = isSchool && (viewing?.status === "SUBMITTED" || (viewing?.status === "DRAFT" && ratingDeadlinePassed));
-  const people = (() => {
-    const map = new Map<string, { userId: string; personalId: string; fullName: string }>();
-    for (const r of viewing?.items ?? []) map.set(r.userId, { userId: r.userId, personalId: r.personalId, fullName: r.fullName });
-    for (const m of viewing?.missing ?? []) map.set(m.userId, { userId: m.userId, personalId: m.personalId, fullName: m.fullName });
-    return [...map.values()].sort((a, b) => a.fullName.localeCompare(b.fullName, "vi"));
-  })();
-  const editCell = async (userId: string, month: number, rating: string) => {
-    if (!viewing) return;
-    const old = viewing.items?.find((r) => r.userId === userId && r.month === month);
-    setActing(true);
-    try {
-      setViewing(await evaluationApi.editMonthlyRatingBatchCell(viewing.id, {
-        userId, month, rating,
-        // giữ kỷ luật của tháng khi chỉ đổi xếp loại; để trống tháng thì bỏ kỷ luật
-        disciplineLevel: rating ? old?.disciplineLevel : null, disciplineDecision: rating ? old?.disciplineDecision : null,
-      }));
-    } catch (err) {
-      toast.error(getErrorMessage(err, "Không sửa được ô điểm."));
-    } finally {
-      setActing(false);
-    }
-  };
 
-  /** Kỷ luật của một cán bộ trong lô: một mức, gắn với một tháng có xếp loại. */
-  const editDiscipline = async (userId: string, month: number, disciplineLevel: string, disciplineDecision?: string) => {
-    if (!viewing) return;
-    setActing(true);
-    try {
-      setViewing(await evaluationApi.editMonthlyRatingBatchDiscipline(viewing.id, { userId, month, disciplineLevel, disciplineDecision }));
-    } catch (err) {
-      toast.error(getErrorMessage(err, "Không sửa được kỷ luật."));
-    } finally {
-      setActing(false);
-    }
-  };
 
-  const reject = async () => {
-    if (!rejecting || !rejectReason.trim()) return;
-    setActing(true);
-    try {
-      await evaluationApi.rejectMonthlyRatingBatch(rejecting.id, rejectReason.trim());
-      toast.success("Đã trả lại lô. Người nạp sẽ nhận thông báo kèm lý do.");
-      setRejecting(null);
-      setRejectReason("");
-      setViewing(null);
-      refreshAll();
-    } catch (err) {
-      toast.error(getErrorMessage(err, "Không trả lại được lô."));
-    } finally {
-      setActing(false);
-    }
-  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -568,9 +482,7 @@ export default function MonthlyRatingsImportPage() {
             <CardTitle className="text-base font-semibold">Tiến độ nạp điểm các đơn vị</CardTitle>
             <p className="text-xs text-slate-500">
               Đã ban hành <b className="text-emerald-700">{unitProgress.filter((u) => u.state === "PUBLISHED").length}/{unitProgress.length}</b> đơn vị
-              · Chờ duyệt <b>{unitProgress.filter((u) => u.state === "SUBMITTED").length}</b>
               · Chưa gửi <b className="text-amber-700">{notSent.length}</b>
-              {!UNIT_DIRECT_RATINGS && activePeriod?.ratingDeadline && <> · Hạn nạp điểm của khoa: hết ngày {new Date(activePeriod.ratingDeadline).toLocaleDateString("vi-VN")}</>}
             </p>
           </CardHeader>
           {notSent.length > 0 && (
@@ -578,11 +490,6 @@ export default function MonthlyRatingsImportPage() {
               <div className="flex flex-wrap gap-1.5">
                 {notSent.map((u) => <Badge key={u.id} variant="outline" className="text-xs">{u.name}</Badge>)}
               </div>
-              {ratingDeadlinePassed && (
-                <p role="status" className="text-xs text-amber-800">
-                  Đã quá hạn nạp điểm của khoa — các đơn vị trên không gửi được nữa. Phòng TC-HC nạp thay bằng "Nạp và ban hành".
-                </p>
-              )}
             </CardContent>
           )}
         </Card>
@@ -625,23 +532,11 @@ export default function MonthlyRatingsImportPage() {
                     <TableCell className="text-xs text-slate-600">{fmtTime(b.submittedAt)}<br />{b.submittedByName ?? b.submittedBy}</TableCell>
                     <TableCell>
                       <Badge variant={BATCH_STATUS[b.status].variant}>{BATCH_STATUS[b.status].label}</Badge>
-                      {b.status === "REJECTED" && b.rejectReason && <p className="mt-1 text-xs text-rose-700">Lý do: {b.rejectReason}</p>}
                     </TableCell>
                     <TableCell className="text-right whitespace-nowrap">
                       <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => openBatch(b)}>
                         <Eye className="h-4 w-4" />Xem
                       </Button>
-                      {isSchool && (b.status === "SUBMITTED" || (b.status === "DRAFT" && ratingDeadlinePassed)) && (
-                        <Button size="sm" className="gap-1 bg-[#21409A] text-xs text-white hover:bg-[#1b347d]" disabled={acting} onClick={() => publish(b)}>
-                          <Send className="h-4 w-4" />Ban hành
-                        </Button>
-                      )}
-                      {isSchool && b.status === "SUBMITTED" && !ratingDeadlinePassed && (
-                        <Button variant="ghost" size="sm" className="gap-1 text-xs text-rose-700 hover:bg-rose-50" disabled={acting}
-                          onClick={() => { setRejecting(b); setRejectReason(""); }}>
-                          <Undo2 className="h-4 w-4" />Trả lại
-                        </Button>
-                      )}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -705,77 +600,7 @@ export default function MonthlyRatingsImportPage() {
               </Table>
             </section>
           )}
-          {cellEditable ? (
-            <section aria-label="Sửa điểm trong lô" className="space-y-2">
-              <p className="text-xs text-slate-600">
-                Phòng TC-HC sửa được xếp loại (A–D, hoặc "—" = tháng không được đánh giá, ban hành ghi Không xếp loại) và kỷ luật trước khi ban hành.
-                <strong> Đã ban hành thì không sửa được nữa.</strong>
-              </p>
-              <Table containerClassName="max-h-96">
-                <TableHeader className="sticky top-0">
-                  <TableRow>
-                    <TableHead>Cán bộ</TableHead>
-                    {ACADEMIC_MONTHS.map((m) => <TableHead key={m} className="px-1 text-center">T{m}</TableHead>)}
-                    <TableHead className="min-w-64">Kỷ luật (mức · tháng · số QĐ)</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {people.map((p) => (
-                    <TableRow key={p.userId}>
-                      <TableCell className="whitespace-nowrap text-xs"><span className="font-mono text-[#21409A]">{p.personalId}</span> — {p.fullName}</TableCell>
-                      {ACADEMIC_MONTHS.map((m) => {
-                        const cell = viewing?.items?.find((r) => r.userId === p.userId && r.month === m);
-                        return (
-                          <TableCell key={m} className="px-1 text-center">
-                            <select aria-label={`${p.fullName} tháng ${m}`} disabled={acting} value={cell?.rating ?? ""}
-                              title={cell?.disciplineLevel ? `Kỷ luật: ${DISCIPLINE_LABEL[cell.disciplineLevel]}` : undefined}
-                              onChange={(e) => void editCell(p.userId, m, e.target.value)}
-                              className={`h-7 rounded border px-0.5 text-xs ${cell?.disciplineLevel ? "border-red-400 bg-red-50" : "border-slate-300 bg-white"}`}>
-                              {CELL_GRADES.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
-                              {cell && !CELL_GRADES.some((g) => g.value === cell.rating) && (
-                                <option value={cell.rating}>{GRADE_SHORT[cell.rating] ?? cell.rating}</option>
-                              )}
-                            </select>
-                          </TableCell>
-                        );
-                      })}
-                      {(() => {
-                        const own = (viewing?.items ?? []).filter((r) => r.userId === p.userId);
-                        const d = own.find((r) => r.disciplineLevel);
-                        const firstMonth = own[0]?.month;
-                        return (
-                          <TableCell>
-                            <div className="flex items-center gap-1">
-                              <select aria-label={`Mức kỷ luật của ${p.fullName}`} disabled={acting || own.length === 0}
-                                value={d?.disciplineLevel ?? ""}
-                                onChange={(e) => void editDiscipline(p.userId, d?.month ?? firstMonth, e.target.value, d?.disciplineDecision ?? "")}
-                                className="h-7 rounded border border-slate-300 bg-white px-0.5 text-xs">
-                                <option value="">Không</option>
-                                {Object.entries(DISCIPLINE_LABEL).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-                              </select>
-                              {d && (
-                                <>
-                                  <select aria-label={`Tháng kỷ luật của ${p.fullName}`} disabled={acting} value={d.month}
-                                    onChange={(e) => void editDiscipline(p.userId, Number(e.target.value), d.disciplineLevel!, d.disciplineDecision ?? "")}
-                                    className="h-7 rounded border border-slate-300 bg-white px-0.5 text-xs">
-                                    {own.map((r) => <option key={r.month} value={r.month}>T{r.month}</option>)}
-                                  </select>
-                                  <input aria-label={`Số quyết định kỷ luật của ${p.fullName}`} disabled={acting}
-                                    defaultValue={d.disciplineDecision ?? ""} key={`${d.month}-${d.disciplineDecision}`} placeholder="Số QĐ"
-                                    onBlur={(e) => { if (e.target.value !== (d.disciplineDecision ?? "")) void editDiscipline(p.userId, d.month, d.disciplineLevel!, e.target.value); }}
-                                    className="h-7 w-24 rounded border border-slate-300 px-1 text-xs" />
-                                </>
-                              )}
-                            </div>
-                          </TableCell>
-                        );
-                      })()}
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </section>
-          ) : (
+          {(
           <Table containerClassName="max-h-96">
             <TableHeader className="sticky top-0">
               <TableRow>
@@ -819,42 +644,9 @@ export default function MonthlyRatingsImportPage() {
               )}
             </DialogFooter>
           )}
-          {isSchool && (viewing?.status === "SUBMITTED" || (viewing?.status === "DRAFT" && ratingDeadlinePassed)) && (
-            <DialogFooter className="items-center gap-2">
-              {viewing.status === "DRAFT" && (
-                <span className="text-xs text-amber-800">Lô nháp khoa chưa gửi kịp hạn — ban hành là Phòng TC-HC xác nhận thay (tháng trống ghi "Không xếp loại").</span>
-              )}
-              {viewing.status === "SUBMITTED" && !ratingDeadlinePassed && (
-                <Button variant="ghost" className="text-rose-700 hover:bg-rose-50" disabled={acting}
-                  onClick={() => { setRejecting(viewing); setRejectReason(""); }}>
-                  <Undo2 className="h-4 w-4" />Trả lại
-                </Button>
-              )}
-              <Button className="bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={acting} onClick={() => publish(viewing)}>
-                <Send className="h-4 w-4" />Ban hành
-              </Button>
-            </DialogFooter>
-          )}
         </DialogContent>
       </Dialog>
 
-      {/* Trả lại lô (bắt buộc lý do) */}
-      <Dialog open={!!rejecting} onOpenChange={(o) => { if (!o) setRejecting(null); }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Trả lại lô điểm — {rejecting?.departmentName}</DialogTitle>
-            <DialogDescription>Người nạp sẽ nhận thông báo kèm lý do để sửa tệp và nạp lại.</DialogDescription>
-          </DialogHeader>
-          <Textarea aria-label="Lý do trả lại" placeholder="Ví dụ: Sai điểm tháng 3 của cán bộ CB012" value={rejectReason}
-            maxLength={500} onChange={(e) => setRejectReason(e.target.value)} />
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setRejecting(null)}>Hủy</Button>
-            <Button className="bg-rose-700 text-white hover:bg-rose-800" disabled={acting || !rejectReason.trim()} onClick={reject}>
-              Trả lại
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* Ratings Data Table (điểm đã ban hành) */}
       <Card className="border border-slate-200 shadow-xs">

@@ -24,12 +24,12 @@ const STEPS = ["Thông tin cơ bản", NO_SCHOOL ? "Giai đoạn & thời gian" 
 const LAST = STEPS.length;
 const periodName = (year: string) => `Đánh giá, phân loại viên chức và xét thi đua năm học ${year}`;
 const pick = (d: Milestones): Milestones => ({
-  ratingDeadline: d.ratingDeadline, startDate: d.startDate, personalDeadline: d.personalDeadline, unitDeadline: d.unitDeadline,
+  startDate: d.startDate, personalDeadline: d.personalDeadline, unitDeadline: d.unitDeadline,
   endDate: d.endDate,
 });
 
 const milestonesOf = (p: PeriodResponseDto): Milestones => ({
-  ratingDeadline: isoToDay(p.ratingDeadline), startDate: isoToDay(p.startDate), personalDeadline: isoToDay(p.personalDeadline),
+  startDate: isoToDay(p.startDate), personalDeadline: isoToDay(p.personalDeadline),
   unitDeadline: isoToDay(p.unitDeadline), endDate: isoToDay(p.endDate),
 });
 
@@ -79,7 +79,6 @@ export function PeriodCreateWizard({ onCancel, onCreated, editing }: { onCancel:
         name: form.name.trim(),
         guidanceDocNumber: form.guidanceDocNumber.trim(),
         guidanceDocDate: new Date(form.guidanceDocDate).toISOString(),
-        ratingDeadline: NO_SCHOOL || !form.ratingDeadline ? undefined : dayToIso("ratingDeadline", form.ratingDeadline),
         phases: NO_SCHOOL ? phases.map((p) => ({ ...p, name: p.name.trim(), description: p.description.trim() })) : undefined,
         templates,
         startDate: dayToIso("startDate", form.startDate),
@@ -206,7 +205,7 @@ export function PeriodCreateWizard({ onCancel, onCreated, editing }: { onCancel:
             </dl>
             <PhaseTimeline title="Các giai đoạn" progress={0} items={evaluationStageItems({
               id: "new", academicYear: form.academicYear, name: form.name, status: "DRAFT", createdAt: "",
-              ratingDeadline: form.ratingDeadline, startDate: form.startDate, personalDeadline: form.personalDeadline,
+              startDate: form.startDate, personalDeadline: form.personalDeadline,
               unitDeadline: form.unitDeadline, endDate: form.endDate, phases: NO_SCHOOL ? phases : null,
             })} />
             <p className="text-xs text-slate-500">Tạo xong đợt ở trạng thái Nháp — kiểm tra lại rồi bấm Phát hành ở danh sách đợt.</p>
