@@ -129,6 +129,8 @@ export const COMMON_UI_MESSAGES = {
   accountUpdated: "Cập nhật tài khoản thành công",
   backupRequested: "Gửi yêu cầu sao lưu thành công",
   backupDeleted: "Xóa bản sao lưu thành công",
+  storageRestoreStarted: "Gửi yêu cầu khôi phục kho tệp thành công",
+  storageDryRunStarted: "Gửi yêu cầu chạy thử thành công",
   loginFailed: "Không thể đăng nhập",
   profileUpdateFailed: "Không thể cập nhật thông tin cá nhân",
   innovationDocsLoadFailed: "Không thể tải hồ sơ",

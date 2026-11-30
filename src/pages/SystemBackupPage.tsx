@@ -1,13 +1,8 @@
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { PageHeader } from "@/components/common/PageHeader";
+import { SectionHeader } from "@/components/common/SectionHeader";
 import { Button } from "@/components/ui/button";
-import {
-Dialog,
-DialogContent,
-DialogDescription,
-DialogFooter,
-DialogHeader,
-DialogTitle,
-} from "@/components/ui/dialog";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs,TabsList,TabsTrigger } from "@/components/ui/tabs";
@@ -29,7 +24,7 @@ import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from "@/com
 import { isAdmin } from "@/lib/roleUtils";
 import type { BackupType,SystemBackup } from "@/services/systemAdmin.types";
 import { useMutation,useQuery,useQueryClient } from "@tanstack/react-query";
-import { Download,RefreshCw,Trash2 } from "lucide-react";
+import { DatabaseBackup,Download,RefreshCw,Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Navigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -83,7 +78,7 @@ function BackupWorkspace() {
   const [auditPage, setAuditPage] = useState(0);
   const [type, setType] = useState<BackupType>("DATABASE");
   const [note, setNote] = useState("");
-  const [deleting, setDeleting] = useState<SystemBackup | null>(null);
+  const [confirm, confirmDialog] = useConfirmDialog();
   const [downloading, setDownloading] = useState<string | null>(null);
   const [operationError, setOperationError] = useState("");
   const [tab, setTab] = useState<"backups" | "audit">("backups");
@@ -127,16 +122,17 @@ function BackupWorkspace() {
   const remove = useMutation({
     mutationFn: (id: string) => systemAdminApi.remove(id),
     onSuccess: () => {
-      setDeleting(null);
       setOperationError("");
       refresh();
       toast.success(COMMON_UI_MESSAGES.backupDeleted);
     },
-    onError: (e) => {
-      setOperationError(adminError(e));
-      setDeleting(null);
-    },
+    onError: (e) => setOperationError(adminError(e)),
   });
+  const askDelete = async (backup: SystemBackup) => {
+    if (await confirm({ title: "Xóa bản sao lưu?", description: <><b className="break-all">{backup.name}</b> sẽ bị xóa khỏi máy chủ.</> })) {
+      remove.mutate(backup.id);
+    }
+  };
   const download = async (backup: SystemBackup) => {
     setDownloading(backup.id);
     setOperationError("");
@@ -162,10 +158,11 @@ function BackupWorkspace() {
 
   return (
     <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-8">
-      <PageHeader title={"Sao lưu và nhật ký hệ thống"} breadcrumbs={[{ label: "Sao lưu và nhật ký hệ thống" }]} actions={<><Button variant="outline" onClick={refresh}>
+      <PageHeader title="Sao lưu và nhật ký hệ thống" breadcrumbs={[{ label: "Sao lưu và nhật ký hệ thống" }]} actions={
+        <Button variant="outline" onClick={refresh}>
           <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
           Làm mới
-        </Button></>} />
+        </Button>} />
       <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
         <TabsList aria-label="Quản trị hệ thống">
           <TabsTrigger value="backups">Bản sao lưu</TabsTrigger>
@@ -175,77 +172,51 @@ function BackupWorkspace() {
       {operationError && (
         <p
           role="alert"
-          className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+          className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
         >
           {operationError}
         </p>
       )}
       {tab === "backups" && (
-        <section
-          className="space-y-4 rounded-lg border bg-white p-5"
-          aria-labelledby="create-backup"
-        >
-          <h2 id="create-backup" className="text-lg font-semibold">
-            Tạo bản sao lưu
-          </h2>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              create.mutate();
-            }}
-            className="flex flex-wrap items-end gap-4"
-          >
-            <div className="space-y-2">
-              <Label htmlFor="backup-type">Dữ liệu cần sao lưu</Label>
-              <select
-                id="backup-type"
-                value={type}
-                onChange={(e) => setType(e.target.value as BackupType)}
-                className="h-10 rounded-md border bg-white px-3 text-sm"
+        <div className="grid items-start gap-6 lg:grid-cols-2">
+          <Card className="border border-slate-200 bg-white shadow-xs">
+            <CardContent className="space-y-4 p-5">
+              <SectionHeader icon={DatabaseBackup} title="Tạo bản sao lưu" />
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  create.mutate();
+                }}
+                className="space-y-4"
               >
-                {Object.entries(types).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="min-w-48 flex-1 space-y-2">
-              <Label htmlFor="backup-note">Ghi chú</Label>
-              <Input
-                id="backup-note"
-                maxLength={500}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </div>
-            <Button
-              type="submit"
-              disabled={busy || backups.isPending || backups.isError}
-              className="bg-[#21409A] text-white"
-            >
-              {busy ? "Đang sao lưu…" : "Tạo bản sao lưu"}
-            </Button>
-          </form>
-          <p className="text-sm text-slate-600">
-            File ZIP chứa bản dump PostgreSQL hoặc các tệp gốc. Khi sao lưu cả
-            hai, hãy tạm dừng cập nhật dữ liệu để bảo đảm chúng đồng bộ.
-          </p>
-          <details className="text-sm text-slate-700">
-            <summary className="cursor-pointer font-medium">
-              Hướng dẫn khôi phục
-            </summary>
-            <p className="mt-2">
-              Kho tệp (MinIO): dùng mục "Khôi phục kho tệp từ bản sao lưu" bên
-              dưới trên máy chủ đích. CSDL: giải nén ZIP và dùng pg_restore để
-              nạp database.dump vào CSDL mới. Kiểm tra kết quả trước khi chuyển
-              ứng dụng sang dữ liệu đã khôi phục. Lệnh mẫu có trong README.txt
-              của mỗi bản sao lưu.
-            </p>
-          </details>
-        </section>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="backup-type">Dữ liệu</Label>
+                    <Select value={type} onValueChange={(value) => setType(value as BackupType)}>
+                      <SelectTrigger id="backup-type" className="bg-white"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {Object.entries(types).map(([value, label]) => (
+                          <SelectItem key={value} value={value}>{label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="backup-note">Ghi chú</Label>
+                    <Input id="backup-note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <Button type="submit" disabled={busy || backups.isPending || backups.isError} className="bg-primary text-white">
+                    {busy ? "Đang sao lưu…" : "Tạo"}
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+          <StorageRestorePanel onDone={refresh} />
+        </div>
       )}
-      {tab === "backups" && <StorageRestorePanel onDone={refresh} />}
       <section
         className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
         aria-label={
@@ -302,33 +273,21 @@ function BackupWorkspace() {
                 backups.data.content.map((b) => (
                   <TableRow key={b.id}>
                     <TableCell className="max-w-xs">
-                      <p className="font-medium">{types[b.type]}</p>
-                      <p className="break-all text-sm text-slate-600">
+                      <p className="text-sm font-medium text-slate-900">{types[b.type]}</p>
+                      <p className="break-all font-mono text-xs text-slate-500" title={b.sha256 ? `SHA-256: ${b.sha256}` : undefined}>
                         {b.name}
                       </p>
-                      {b.description && (
-                        <p className="text-sm">{b.description}</p>
-                      )}
-                      {b.sha256 && (
-                        <details className="text-sm">
-                          <summary className="cursor-pointer">SHA-256</summary>
-                          <code className="break-all">{b.sha256}</code>
-                        </details>
-                      )}
+                      {b.description && <p className="text-xs text-slate-600">{b.description}</p>}
                     </TableCell>
-                    <TableCell>
-                      <p>{b.createdBy}</p>
-                      <time dateTime={b.createdAt}>
+                    <TableCell className="text-sm">
+                      <p className="text-slate-900">{b.createdBy}</p>
+                      <time dateTime={b.createdAt} className="text-xs text-slate-500">
                         {new Date(b.createdAt).toLocaleString("vi-VN")}
                       </time>
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className={`text-xs ${statusTone[b.status]}`}>{statuses[b.status]}</Badge>
-                      {b.error && (
-                        <p className="mt-1 max-w-xs text-sm text-red-700">
-                          {b.error}
-                        </p>
-                      )}
+                      {b.error && <p className="mt-1 max-w-xs text-xs text-red-600">{b.error}</p>}
                     </TableCell>
                     <TableCell>
                       {b.status === "COMPLETED"
@@ -355,7 +314,7 @@ function BackupWorkspace() {
                             b.status === "IN_PROGRESS" || remove.isPending
                           }
                           aria-label={`Xóa ${b.name}`}
-                          onClick={() => setDeleting(b)}
+                          onClick={() => void askDelete(b)}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -407,35 +366,7 @@ function BackupWorkspace() {
             totalPages={audit.data?.totalPages ?? 0} onPageChange={setAuditPage} disabled={audit.isFetching && !audit.data} />
         )}
       </section>
-      <Dialog
-        open={deleting !== null}
-        onOpenChange={(open) => !open && !remove.isPending && setDeleting(null)}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Xóa bản sao lưu?</DialogTitle>
-            <DialogDescription className="break-all">
-              {deleting?.name} sẽ bị xóa khỏi máy chủ.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              disabled={remove.isPending}
-              onClick={() => setDeleting(null)}
-            >
-              Hủy
-            </Button>
-            <Button
-              variant="destructive"
-              disabled={remove.isPending}
-              onClick={() => deleting && remove.mutate(deleting.id)}
-            >
-              Xóa bản sao lưu
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {confirmDialog}
     </div>
   );
 }
