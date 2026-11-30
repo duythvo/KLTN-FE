@@ -147,6 +147,8 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
   const [values, setValues] = useState<Partial<Record<FormType, MarkerFormValues>>>(setup.saved);
   const [contexts, setContexts] = useState(setup.contexts);
   const [createdId, setCreatedId] = useState(innovationId);
+  /** Mẫu đã sửa mà chưa lưu (Lưu nháp gửi lại các mẫu này). */
+  const [dirty, setDirty] = useState<Partial<Record<FormType, boolean>>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const formBox = useRef<HTMLDivElement>(null);
@@ -186,9 +188,35 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
     if (step < FORMS.length) {
       const template = setup.templates[form!.type];
       setBusy(true);
-      try { await innovationApi.generateDocument({ innovationId: createdId!, formTemplateId: template.id, templateVersionId: template.version!.id, formData: v, context }); setStep(step + 1); }
+      try { await innovationApi.generateDocument({ innovationId: createdId!, formTemplateId: template.id, templateVersionId: template.version!.id, formData: v, context }); setDirty(d => ({ ...d, [form!.type]: false })); setStep(step + 1); }
       finally { setBusy(false); }
     } else await submit(all, sourceContexts);
+  };
+
+  /** "Lưu nháp": lưu thông tin chung và phần đang điền dở của Mẫu 1 / Mẫu 2 (không bắt đủ ô bắt buộc); ở lại trang. */
+  const saveDraft = async () => {
+    if (!name.trim() || isScore === null) { setStep(0); return setError("Nhập tên sáng kiến và chọn loại sáng kiến để lưu nháp."); }
+    if (coInnovations.some(co => !co.coInnovatorFullName.trim())) { setStep(0); return setError("Vui lòng nhập họ tên đồng tác giả hoặc xóa dòng còn trống."); }
+    setError(""); setBusy(true);
+    try {
+      const body = { innovationRoundId: setup.roundId, innovationName: name.trim(), isScore: isScore!, coInnovations, action: "DRAFT" };
+      let id = createdId;
+      if (id) await innovationApi.update(id, body);
+      else { id = (await innovationApi.create(body)).data.result.id; setCreatedId(id); }
+      for (const f of FORMS) {
+        if (!dirty[f.type]) continue;
+        const t = setup.templates[f.type];
+        await innovationApi.generateDocument({ innovationId: id, formTemplateId: t.id, templateVersionId: t.version!.id,
+          formData: values[f.type] ?? {}, context: contexts[f.type], draft: true });
+      }
+      setDirty({});
+      await cache.invalidateQueries();
+      toast.success("Đã lưu bản nháp. Bạn có thể điền tiếp hoặc quay lại sau.");
+    } catch (e) {
+      setError(getErrorMessage(e, "Không lưu được bản nháp."));
+    } finally {
+      setBusy(false);
+    }
   };
 
   // the form validates on submit; its own "Tạo & tải Word" button is hidden, the wizard buttons submit it
@@ -241,13 +269,13 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
         <div ref={formBox} className="[&_button[type=submit]]:hidden">
           {hasDynamicSources(setup.templates[form.type].version?.fieldsV2Json ?? []) ? <DynamicTemplateForm key={form.type}
             templateId={setup.templates[form.type].id} versionId={setup.templates[form.type].version!.id} fields={setup.templates[form.type].version!.fieldsV2Json ?? []}
-            initialValues={values[form.type] ?? {}} initialContext={{ ...contexts[form.type], innovationId: createdId, roundId: setup.roundId }} roundId={setup.roundId} fixedContext sampleButton onChange={v => setValues(cur => ({ ...cur, [form.type]: v }))} onSubmit={saveStep} /> : <MarkerTemplateForm
+            initialValues={values[form.type] ?? {}} initialContext={{ ...contexts[form.type], innovationId: createdId, roundId: setup.roundId }} roundId={setup.roundId} fixedContext sampleButton onChange={v => { setValues(cur => ({ ...cur, [form.type]: v })); setDirty(d => ({ ...d, [form.type]: true })); }} onSubmit={saveStep} /> : <MarkerTemplateForm
             key={form.type}
             fields={setup.templates[form.type].version?.fieldsV2Json ?? []}
             initialValues={values[form.type] ?? {}}
             prefill={{ user, innovation: { innovationName: name.trim(), isScore: isScore ?? false, coInnovations } }}
             sampleButton
-            onChange={(v) => setValues((cur) => ({ ...cur, [form.type]: v }))}
+            onChange={(v) => { setValues((cur) => ({ ...cur, [form.type]: v })); setDirty((d) => ({ ...d, [form.type]: true })); }}
             onSubmit={saveStep}
           />}
         </div>
@@ -255,9 +283,12 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
 
       <div className="flex justify-between gap-2">
         <Button variant="outline" disabled={busy} onClick={() => (step === 0 ? navigate(-1) : setStep(step - 1))}>{step === 0 ? "Huỷ" : "Quay lại"}</Button>
-        <Button className="bg-[#21409A] text-white" disabled={busy} onClick={next}>
-          {busy ? "Đang nộp hồ sơ…" : step < FORMS.length ? "Tiếp" : setup.submitted ? "Lưu thay đổi" : "Nộp hồ sơ"}
-        </Button>
+        <div className="flex gap-2">
+          {!setup.submitted && <Button variant="outline" disabled={busy} onClick={saveDraft}>Lưu nháp</Button>}
+          <Button className="bg-[#21409A] text-white" disabled={busy} onClick={next}>
+            {busy ? "Đang xử lý…" : step < FORMS.length ? "Tiếp" : setup.submitted ? "Lưu thay đổi" : "Nộp hồ sơ"}
+          </Button>
+        </div>
       </div>
     </main>
   );

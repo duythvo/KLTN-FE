@@ -105,7 +105,7 @@ export const innovationApi = {
     apiClient.get<ApiResponse<{ templateId: string; version: TemplateVersionInfo; context?: import("@/services/formTemplate.types").SourceContext; values: Record<string, unknown> }>>(`/api/documents/${documentId}/input`),
 
   /** POST /api/documents/generate — fills one template for the innovation (replaces its previous file) */
-  generateDocument: (body: { innovationId: string; formTemplateId: string; templateVersionId: string; context?: import("@/services/formTemplate.types").SourceContext; formData: Record<string, unknown> }) =>
+  generateDocument: (body: { innovationId: string; formTemplateId: string; templateVersionId: string; context?: import("@/services/formTemplate.types").SourceContext; formData: Record<string, unknown>; draft?: boolean }) =>
     apiClient.post<ApiResponse<string>>("/api/documents/generate", body),
 
   downloadDocument: (documentId: string, format: "docx" | "pdf") =>
