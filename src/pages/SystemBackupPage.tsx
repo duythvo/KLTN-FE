@@ -94,6 +94,12 @@ function BackupWorkspace() {
     // poll only while a backup is still running; create/delete call refresh() themselves
     refetchInterval: (q) => (q.state.data?.content.some((b) => b.status === "IN_PROGRESS") ? 3000 : false),
   });
+  // bản gần nhất (không theo bộ lọc của bảng) — hiển thị dưới khung "Tạo bản sao lưu"
+  const latestBackup = useQuery({
+    queryKey: ["admin-backups", "latest"],
+    queryFn: async () => (await systemAdminApi.backups(0)).data.result.content[0] ?? null,
+    refetchInterval: (q) => (q.state.data?.status === "IN_PROGRESS" ? 3000 : false),
+  });
   const audit = useQuery({
     queryKey: ["admin-audit", auditPage, auditFilter],
     queryFn: async () => (await systemAdminApi.audit(auditPage, {
@@ -155,6 +161,7 @@ function BackupWorkspace() {
     create.isPending ||
     backups.data?.content.some((b) => b.status === "IN_PROGRESS");
   const data = tab === "backups" ? backups : audit;
+  const latest = latestBackup.data;
 
   return (
     <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-8">
@@ -178,9 +185,9 @@ function BackupWorkspace() {
         </p>
       )}
       {tab === "backups" && (
-        <div className="grid items-start gap-6 lg:grid-cols-2">
-          <Card className="border border-slate-200 bg-white shadow-xs">
-            <CardContent className="space-y-4 p-5">
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card className="h-full border border-slate-200 bg-white shadow-xs">
+            <CardContent className="flex h-full flex-col gap-4 p-5">
               <SectionHeader icon={DatabaseBackup} title="Tạo bản sao lưu" />
               <form
                 onSubmit={(e) => {
@@ -189,7 +196,7 @@ function BackupWorkspace() {
                 }}
                 className="space-y-4"
               >
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-4">
                   <div className="space-y-2">
                     <Label htmlFor="backup-type">Dữ liệu</Label>
                     <Select value={type} onValueChange={(value) => setType(value as BackupType)}>
@@ -212,6 +219,19 @@ function BackupWorkspace() {
                   </Button>
                 </div>
               </form>
+              {latest && (
+                <div className="mt-auto space-y-2 border-t border-slate-200 pt-3 text-sm" role="status">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline" className={`text-xs ${statusTone[latest.status]}`}>{statuses[latest.status]}</Badge>
+                    <span className="text-slate-700">
+                      {types[latest.type]}
+                      {latest.status === "COMPLETED" && ` · ${(latest.sizeBytes / 1024 / 1024).toFixed(2)} MB`}
+                    </span>
+                    <span className="text-xs text-slate-500">{new Date(latest.createdAt).toLocaleString("vi-VN")}</span>
+                  </div>
+                  <p className="break-all font-mono text-xs text-slate-500">{latest.name}</p>
+                </div>
+              )}
             </CardContent>
           </Card>
           <StorageRestorePanel onDone={refresh} />

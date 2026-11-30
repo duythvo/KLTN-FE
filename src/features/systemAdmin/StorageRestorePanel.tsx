@@ -100,8 +100,8 @@ export function StorageRestorePanel({ onDone }: { onDone: () => void }) {
   const shown = last ? counters.filter(([key]) => (last[key] as number) > 0) : [];
 
   return (
-    <Card className="border border-slate-200 bg-white shadow-xs">
-      <CardContent className="space-y-4 p-5">
+    <Card className="h-full border border-slate-200 bg-white shadow-xs">
+      <CardContent className="flex h-full flex-col gap-4 p-5">
         <SectionHeader icon={ArchiveRestore} title="Khôi phục kho tệp" />
         {error && (
           <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>
@@ -155,7 +155,7 @@ export function StorageRestorePanel({ onDone }: { onDone: () => void }) {
         )}
 
         {last && (
-          <div className="space-y-2 border-t border-slate-200 pt-3 text-sm" role="status">
+          <div className="mt-auto space-y-2 border-t border-slate-200 pt-3 text-sm" role="status">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="outline" className={`text-xs ${states[last.state].tone}`}>{states[last.state].label}</Badge>
               <span className="text-slate-700">
