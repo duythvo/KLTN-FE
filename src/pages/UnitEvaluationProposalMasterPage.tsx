@@ -439,10 +439,10 @@ export default function UnitEvaluationProposalMasterPage() {
       setProposedRating(evalData.proposedRating || undefined);
 
       // Cuộc họp chung
-      const dateCommon = round1?.closedAt || round1?.openedAt || dossierData.meetingDate || evalData.meetingDate;
+      const dateCommon = round1?.closedAt || round1?.openedAt || evalData.meetingDate;
       setMeetingDate(localDay(dateCommon));
       const staffTotal = evalData.totalStaffCount || precheckData.totalStaff || 0;
-      const attendees = round1?.attendeeCount ?? dossierData.attendeeCount ?? 0;
+      const attendees = round1?.attendeeCount ?? 0;
       setAttendeeCount(attendees);
       setTotalStaffCount(staffTotal);
       setAbsentCount(attendees ? Math.max(0, staffTotal - attendees) : 0);
@@ -641,9 +641,6 @@ export default function UnitEvaluationProposalMasterPage() {
       extraValues: { ...(dossier?.extraValues ?? {}), ...unitExtras },
       proposalNumber,
       unitTitleProposed,
-      meetingDate: meetingDate || undefined,
-      attendeeCount,
-      absentCount,
       hasExceptionExplanation: isCeilingExceeded ? hasExceptionExplanation : false,
       exceptionExplanationText: isCeilingExceeded ? exceptionExplanationText : undefined,
       exceptionAttachmentUrl: isCeilingExceeded ? exceptionAttachmentUrl : undefined,

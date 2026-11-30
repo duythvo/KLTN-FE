@@ -430,11 +430,7 @@ export interface EmulationDossierRequestDto {
   leaderSignature?: string;
   departmentId: string;
   proposalNumber?: string;
-  proposalDate?: string;
   unitTitleProposed?: string;
-  meetingDate?: string;
-  attendeeCount?: number;
-  absentCount?: number;
   nominations?: EmulationNominationDto[];
   hasExceptionExplanation?: boolean;
   exceptionExplanationText?: string;
@@ -468,9 +464,6 @@ export interface EmulationDossierResponseDto {
   proposalNumber?: string;
   proposalDate?: string;
   unitTitleProposed?: string;
-  meetingDate?: string;
-  attendeeCount?: number;
-  absentCount?: number;
   totalEligibleLdtt: number;
   cstdcsQuota: number;
   cstdcsNominatedCount: number;
