@@ -177,6 +177,12 @@ export const evaluationApi = {
     return res.data.result;
   },
 
+  /** Hồ sơ theo ID (chủ hồ sơ, lãnh đạo khoa, toàn trường; người bỏ phiếu khi vòng bình xét còn mở). */
+  getEvaluationById: async (id: string): Promise<PersonalEvaluationResponseDto> => {
+    const res = await apiClient.get<ApiResponse<PersonalEvaluationResponseDto>>(`/api/ees/v1/personal-evaluations/${id}`);
+    return res.data.result;
+  },
+
   saveDraft: async (data: PersonalEvaluationRequestDto): Promise<PersonalEvaluationResponseDto> => {
     const res = await apiClient.post<ApiResponse<PersonalEvaluationResponseDto>>(
       "/api/ees/v1/personal-evaluations/draft",
