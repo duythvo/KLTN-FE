@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Clock, Lock, Vote } from "lucide-react";
+import { CheckCircle2, Clock, Eye, Lock, Vote } from "lucide-react";
+import { DocumentPreviewDialog, type PreviewDoc } from "@/features/evaluation/components/DocumentPreviewDialog";
+import { declarationDocs } from "@/features/evaluation/previewDeclaration";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
 import { SectionHeader } from "@/components/common/SectionHeader";
@@ -68,6 +70,21 @@ function Ballot({ session }: { session: VoteSessionResponseDto }) {
   }, [left, session.expiresAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const ratingRound = session.kind === "UNIT_RATING";
   const candidates = session.candidates;
+  // "Xem hồ sơ": Mẫu 01 (+ Mẫu 6 khi đăng ký CSTĐCS) của ứng viên — máy chủ chỉ cho xem khi vòng còn mở
+  const [docs, setDocs] = useState<PreviewDoc[]>([]);
+  const [shown, setShown] = useState<PreviewDoc | null>(null);
+  const [opening, setOpening] = useState<string | null>(null);
+  const openDossier = async (evaluationId: string) => {
+    setOpening(evaluationId);
+    try {
+      const list = await declarationDocs(await evaluationApi.getEvaluationById(evaluationId));
+      setDocs(list); setShown(list[0]);
+    } catch (e) {
+      toast.error(getErrorMessage(e, "Không mở được hồ sơ."));
+    } finally {
+      setOpening(null);
+    }
+  };
   const submit = useMutation({
     mutationFn: () => evaluationApi.submitBallot(session.id, {
       votes: candidates.filter(c => !c.isRecused).map(c => ({ candidateId: c.id, voteChoice: choices[c.id] ?? "AGREE" })),
@@ -103,6 +120,7 @@ function Ballot({ session }: { session: VoteSessionResponseDto }) {
               <TableHead className="w-12 text-center">STT</TableHead>
               <TableHead>Họ và tên</TableHead>
               {ratingRound && <TableHead>Tự xếp loại</TableHead>}
+              <TableHead>Hồ sơ</TableHead>
               <TableHead className="text-right">Ý kiến</TableHead>
             </TableRow></TableHeader>
             <TableBody>{candidates.map((c, i) => (
@@ -110,6 +128,14 @@ function Ballot({ session }: { session: VoteSessionResponseDto }) {
                 <TableCell className="text-center text-slate-500">{i + 1}</TableCell>
                 <TableCell><div className="font-medium text-slate-900">{c.nomineeName}</div><div className="text-xs text-slate-500">{c.nomineeId}</div></TableCell>
                 {ratingRound && <TableCell className="text-sm">{c.rating ? RATING_LABELS[c.rating] : "—"}</TableCell>}
+                <TableCell>
+                  {c.evaluationId ? (
+                    <Button size="sm" variant="outline" className="gap-1.5" disabled={opening !== null}
+                      aria-label={`Xem hồ sơ của ${c.nomineeName}`} onClick={() => void openDossier(c.evaluationId!)}>
+                      <Eye className="h-3.5 w-3.5" aria-hidden />{opening === c.evaluationId ? "Đang mở…" : "Xem hồ sơ"}
+                    </Button>
+                  ) : "—"}
+                </TableCell>
                 <TableCell className="text-right">
                   {c.isRecused ? <span className="text-xs text-slate-500">Không tự bỏ phiếu</span> : (
                     <div className="inline-flex overflow-hidden rounded-lg border border-slate-200" role="radiogroup" aria-label={`Ý kiến cho ${c.nomineeName}`}>
@@ -131,6 +157,7 @@ function Ballot({ session }: { session: VoteSessionResponseDto }) {
             {submit.isPending ? "Đang gửi…" : "Gửi phiếu"}
           </Button>
         </div>
+        <DocumentPreviewDialog doc={shown} docs={docs} onPick={setShown} onClose={() => setShown(null)} />
       </CardContent>
     </Card>
   );

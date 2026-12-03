@@ -37,16 +37,27 @@ function XlsxTable({ blob }: { blob: Blob }) {
 }
 
 /** Xem hồ sơ ngay trên trình duyệt (Word bằng trình xem SuperDoc, Excel dạng bảng) và tải về. */
-export function DocumentPreviewDialog({ doc, onClose }: { doc: PreviewDoc | null; onClose: () => void }) {
+export function DocumentPreviewDialog({ doc, onClose, docs, onPick }: {
+  doc: PreviewDoc | null; onClose: () => void;
+  /** Nhiều tài liệu của cùng một hồ sơ (vd. Mẫu 01 + Mẫu 6): hiện nút chuyển qua lại. */
+  docs?: PreviewDoc[]; onPick?: (d: PreviewDoc) => void;
+}) {
   return (
     <Dialog open={!!doc} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[95vh] overflow-y-auto sm:max-w-6xl" aria-describedby={undefined}>
-        <DialogHeader className="flex flex-row items-center justify-between gap-3 pr-8">
+        <DialogHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pr-8">
           <DialogTitle>{doc?.title}</DialogTitle>
           {doc && (
-            <Button size="sm" variant="outline" onClick={() => saveAs(doc.blob, doc.fileName)} className="shrink-0 gap-1.5">
-              <Download className="h-4 w-4" />Tải về
-            </Button>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {docs && docs.length > 1 && onPick && docs.map((d) => (
+                <Button key={d.fileName} size="sm" variant={d === doc ? "default" : "outline"} aria-pressed={d === doc} onClick={() => onPick(d)}>
+                  {d.title.split(" · ")[0]}
+                </Button>
+              ))}
+              <Button size="sm" variant="outline" onClick={() => saveAs(doc.blob, doc.fileName)} className="gap-1.5">
+                <Download className="h-4 w-4" />Tải về
+              </Button>
+            </div>
           )}
         </DialogHeader>
         {doc?.kind === "docx" && (
