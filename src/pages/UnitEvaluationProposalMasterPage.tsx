@@ -821,7 +821,9 @@ export default function UnitEvaluationProposalMasterPage() {
     }));
     setUnitExtras((p) => ({ ...p, MAU_07_DON_VI: extras }));
   };
-  const unitDone = !!unitEval?.proposedRating && mau07Ok(parseMau07(unitEval?.criteriaScoresJson));
+  // phiếu đơn vị tự tạo khi mở trang đã có sẵn mức xếp loại mặc định của DB: chỉ tính là xong khi Trưởng khoa đã lưu (criteriaScoresJson có giá trị)
+  const unitSaved = !!unitEval?.criteriaScoresJson;
+  const unitDone = unitSaved && !!unitEval?.proposedRating && mau07Ok(parseMau07(unitEval?.criteriaScoresJson));
 
   // ── Tờ trình (Mẫu 1): số tờ trình + biến mới theo mẫu ──
   const m1Fields = m1Query.data ?? [];
@@ -1261,7 +1263,7 @@ export default function UnitEvaluationProposalMasterPage() {
     { key: "nhan-xet", label: "Nhận xét các cá nhân", level: "required", tab: "collective", href: "#don-vi-nhan-xet", done: isDossierFinal || commentsDone },
     { key: "mau07", label: "Tự đánh giá đơn vị (Mẫu 07)", level: "required", tab: "collective", href: "#don-vi-mau07",
       done: isDossierFinal || (meetingDone && !!unitEval?.criteriaScoresJson && mau07Ok(parseMau07(unitEval.criteriaScoresJson))) },
-    { key: "xep-loai", label: "Đề xuất xếp loại chất lượng đơn vị", level: "required", tab: "collective", href: "#don-vi-xep-loai", done: isDossierFinal || (meetingDone && !!unitEval?.proposedRating) },
+    { key: "xep-loai", label: "Đề xuất xếp loại chất lượng đơn vị", level: "required", tab: "collective", href: "#don-vi-xep-loai", done: isDossierFinal || (meetingDone && unitSaved && !!unitEval?.proposedRating) },
     { key: "danh-hieu", label: "Đề xuất danh hiệu tập thể", level: "optional", tab: "collective", href: "#don-vi-danh-hieu",
       done: meetingDone && !!dossier?.unitTitleProposed && dossier.unitTitleProposed !== "NONE" },
     { key: "nop", label: NO_SCHOOL ? "Ký và nộp lên Trường (tờ trình, ký)" : "Ký duyệt và nộp cấp Trường", level: "required", tab: "proposal", href: "#don-vi-to-trinh", done: isDossierFinal },
