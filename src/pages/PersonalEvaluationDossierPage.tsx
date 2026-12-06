@@ -396,7 +396,11 @@ export default function PersonalEvaluationDossierPage() {
   };
   const managerForm = !!dossier?.isManager && formType === "MAU_01_VIEN_CHUC";
   const MANAGER_BINDS = ["unitOperationResult", "leadershipCapacity", "solidarityCapacity"];
-  const dynFields = (formType ? formFieldsQuery.data ?? [] : []).filter((x) => !(x.bind && MANAGER_BINDS.includes(x.bind) && !managerForm));
+  const DECLARATION_BINDS = ["position", "politicalIdeology", "ethicsLifestyle", "workStyle", "disciplineSense", "taskPerformance",
+    "serviceAttitude", ...MANAGER_BINDS, "strengths", "weaknesses", "remedies"];
+  // mọi ô hệ thống của Mẫu 01 đều bắt buộc (quyết định kê khai), không phụ thuộc cờ "Bắt buộc" trong mẫu của đợt
+  const dynFields = (formType ? formFieldsQuery.data ?? [] : []).filter((x) => !(x.bind && MANAGER_BINDS.includes(x.bind) && !managerForm))
+    .map((x) => (x.bind && DECLARATION_BINDS.includes(x.bind) ? { ...x, field: { ...x.field, required: true } } : x));
   const dynamicDeclaration = dynFields.some((x) => x.bind);
   const isReadOnly =
     (dossier ? dossier.status !== "DRAFT" && dossier.status !== "RETURNED" : false) ||
