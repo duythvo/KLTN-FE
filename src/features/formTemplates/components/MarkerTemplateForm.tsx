@@ -3,6 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Lock } from "lucide-react";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Table,TableBody,TableCell,TableHead,TableHeader,TableRow } from "@/components/ui/table";
 import { prefillValues,sourceLabel,type PrefillContext } from "@/features/templateEditorV3/sources";
 import { computeValues } from "../computed";
@@ -66,6 +67,8 @@ function ValueInput({ field, value, path, onChange, prefill, invalid }: FieldPro
   if (field.type === "signature" || field.type === "image") return <div className="space-y-2">{hint}<ImageInput id={path} value={value} drawing={field.type === "signature"} onChange={onChange} /></div>;
   if (field.type === "file") return <div className="space-y-2">{hint}<FileAttachmentInput id={path} value={value} onChange={onChange} /></div>;
   if (field.type === "textarea") return <TextArea id={path} className={boxClass} rows={5} placeholder={field.placeholder} aria-invalid={ariaInvalid} value={text} onChange={e => onChange(e.target.value)} />;
+  // danh sách dài (vd. 34 tỉnh / thành): ô chọn có gõ để lọc
+  if (field.type === "select" && (field.options?.length ?? 0) > 10) return <SearchableSelect id={path} value={text} onChange={onChange} error={invalid} placeholder={field.placeholder || "Chọn…"} options={field.options!.map(option => ({ value: option, label: option }))} />;
   if (field.type === "select") return <select id={path} className={modern ? modernSelect : inputClass} aria-invalid={ariaInvalid} value={text} onChange={e => onChange(e.target.value)}><option value="">{field.placeholder || "Chọn…"}</option>{field.options?.map(option => <option key={option} value={option}>{option}</option>)}</select>;
   if (field.type === "radio" || field.type === "checkbox" && field.options) return <div className="space-y-2">{hint}<fieldset className="flex flex-wrap gap-4" aria-label={field.label}>{field.options?.map(option => <label key={option} className="flex items-center gap-2"><input type={field.type === "radio" ? "radio" : "checkbox"} name={path} value={option} checked={field.type === "radio" ? text === option : Array.isArray(value) && value.includes(option)} onChange={e => onChange(field.type === "radio" ? option : e.target.checked ? [...(Array.isArray(value) ? value : []), option] : (Array.isArray(value) ? value : []).filter(v => v !== option))} />{option}</label>)}</fieldset></div>;
   if (field.type === "checkbox") return <div className="space-y-2">{hint}<input id={path} type="checkbox" checked={value === true} onChange={e => onChange(e.target.checked)} /></div>;
