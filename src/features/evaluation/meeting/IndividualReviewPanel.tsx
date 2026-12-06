@@ -23,6 +23,10 @@ import { getErrorMessage } from "@/lib/utils";
 import type { AnnualEvaluationRating, PersonalEvaluationResponseDto, VoteSessionResponseDto } from "@/services/evaluation.types";
 import { COUNTDOWN_SECONDS, meetingApi, ROUND_TITLES, timeLeftLabel, useSecondsLeft, type CstdcsPreviewItem, type RoundKind, type UnitVoteSchedule, type UnitVoteScheduleView } from "./api";
 
+/** Số phiếu của riêng ứng viên (người tự rút không bỏ cho mình → ít hơn số người bỏ phiếu), cùng mẫu số với tỷ lệ máy chủ tính. */
+const ballots = (v?: { agreeVotes?: number | null; disagreeVotes?: number | null; abstainVotes?: number | null }) =>
+  (v?.agreeVotes ?? 0) + (v?.disagreeVotes ?? 0) + (v?.abstainVotes ?? 0);
+
 const PAGE_SIZE = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Cao → thấp; xếp loại lại chỉ được giữ hoặc hạ so với mức tự đánh giá (PHASE-12 H7). */
@@ -207,7 +211,7 @@ export function IndividualReviewPanel({ periodId, departmentId, evaluations, rea
                       <li key={e.id} className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center">
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium text-slate-900">{e.fullName}
-                            <span className="font-normal text-slate-500"> · {v?.agreeVotes ?? 0}/{r1.data?.attendeeCount ?? r1.data?.totalParticipatedVoters ?? 0} phiếu đồng ý ({v?.voteRatio ?? 0}%)</span>
+                            <span className="font-normal text-slate-500"> · {v?.agreeVotes ?? 0}/{ballots(v) || (r1.data?.attendeeCount ?? r1.data?.totalParticipatedVoters ?? 0)} phiếu đồng ý ({v?.voteRatio ?? 0}%)</span>
                           </p>
                           <p className="text-sm text-slate-500">
                             Tự xếp loại: {RATING_LABELS[e.selfRating]}{e.unitRating ? ` → Trưởng khoa xếp: ${RATING_LABELS[e.unitRating]}` : ""}
@@ -745,7 +749,7 @@ function TiePick({ periodId, departmentId, tied, note, afterRound3, readOnly, on
 
 /** Vòng 1 dưới 50% đồng ý: Trưởng khoa giữ nguyên hoặc hạ mức, luôn ghi lý do (đi ngược biểu quyết của đơn vị). */
 function RerateDialog({ evaluation, vote, cast, onClose, onSaved }: {
-  evaluation: PersonalEvaluationResponseDto; vote?: { agreeVotes?: number | null; voteRatio?: number | string | null }; cast: number;
+  evaluation: PersonalEvaluationResponseDto; vote?: { agreeVotes?: number | null; disagreeVotes?: number | null; abstainVotes?: number | null; voteRatio?: number | string | null }; cast: number;
   onClose: () => void; onSaved: () => void;
 }) {
   const [rating, setRating] = useState<AnnualEvaluationRating>(evaluation.unitRating ?? evaluation.selfRating);
@@ -761,7 +765,7 @@ function RerateDialog({ evaluation, vote, cast, onClose, onSaved }: {
       <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
         <DialogHeader><DialogTitle>Xếp loại lại · {evaluation.fullName}</DialogTitle></DialogHeader>
         <p className="text-sm text-slate-600">
-          Tự xếp loại <strong>{RATING_LABELS[evaluation.selfRating]}</strong> — vòng 1 có {vote?.agreeVotes ?? 0}/{cast} phiếu đồng ý ({vote?.voteRatio ?? 0}%).
+          Tự xếp loại <strong>{RATING_LABELS[evaluation.selfRating]}</strong> — vòng 1 có {vote?.agreeVotes ?? 0}/{ballots(vote) || cast} phiếu đồng ý ({vote?.voteRatio ?? 0}%).
         </p>
         <div className="space-y-3">
           <div className="space-y-1.5">

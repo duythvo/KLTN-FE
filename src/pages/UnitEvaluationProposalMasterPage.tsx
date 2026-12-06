@@ -181,6 +181,14 @@ function AttachmentUploader({ label, value, onChange, upload, disabled = false, 
  * "yyyy-MM-dd" theo giờ địa phương. Server trả ngày dạng UTC (21/11 00:00 giờ VN = "2026-11-20T17:00Z"):
  * cắt chuỗi trước "T" làm ngày lùi 1 ngày sau mỗi lần lưu (và làm chữ ký thư ký trên biên bản mất hiệu lực).
  */
+/** Mức xếp loại đơn vị, từ cao xuống thấp (thứ tự dùng để khoá mức vượt trần kỷ luật). */
+const UNIT_RATING_OPTIONS: [AnnualEvaluationRating, string][] = [
+  ["HOAN_THANH_XUAT_SAC_NHIEM_VU", "Hoàn thành xuất sắc"], ["HOAN_THANH_TOT_NHIEM_VU", "Hoàn thành tốt"],
+  ["HOAN_THANH_NHIEM_VU", "Hoàn thành nhiệm vụ"], ["KHONG_HOAN_THANH_NHIEM_VU", "Không hoàn thành"],
+];
+const DISCIPLINE_LABELS: Record<string, string> = { REPRIMAND: "Khiển trách", WARNING: "Cảnh cáo", DEMOTION: "Cách chức / Giáng chức", DISMISSAL: "Buộc thôi việc" };
+const rank = (r?: string | null) => UNIT_RATING_OPTIONS.findIndex(([v]) => v === r);
+
 const localDay = (iso?: string | null) => {
   const d = iso ? new Date(iso) : null;
   return d && !isNaN(d.getTime())
@@ -823,7 +831,9 @@ export default function UnitEvaluationProposalMasterPage() {
   };
   // phiếu đơn vị tự tạo khi mở trang đã có sẵn mức xếp loại mặc định của DB: chỉ tính là xong khi Trưởng khoa đã lưu (criteriaScoresJson có giá trị)
   const unitSaved = !!unitEval?.criteriaScoresJson;
-  const unitDone = unitSaved && !!unitEval?.proposedRating && mau07Ok(parseMau07(unitEval?.criteriaScoresJson));
+  // mức đã lưu vượt trần kỷ luật (lưu từ trước khi có kỷ luật) → chưa xong
+  const ratingOverCap = !!precheck?.isRatingCapped && !!unitEval?.proposedRating && rank(unitEval.proposedRating) < rank(precheck.ratingCap);
+  const unitDone = unitSaved && !!unitEval?.proposedRating && !ratingOverCap && mau07Ok(parseMau07(unitEval?.criteriaScoresJson));
 
   // ── Tờ trình (Mẫu 1): số tờ trình + biến mới theo mẫu ──
   const m1Fields = m1Query.data ?? [];
@@ -1536,7 +1546,7 @@ export default function UnitEvaluationProposalMasterPage() {
                 {precheck?.isRatingCapped ? (
                   <>
                     <AlertTriangle className="h-4 w-4 shrink-0 text-red-600" />
-                    <span className="text-red-600">Có kỷ luật ({precheck.maxDisciplineSeverity})</span>
+                    <span className="text-red-600">Có kỷ luật ({DISCIPLINE_LABELS[precheck.maxDisciplineSeverity ?? ""] ?? precheck.maxDisciplineSeverity})</span>
                   </>
                 ) : (
                   <>
@@ -1623,50 +1633,18 @@ export default function UnitEvaluationProposalMasterPage() {
                   <Label className="block text-xs font-semibold text-slate-900">Mức xếp loại đề xuất</Label>
                 </div>
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-                  <label className="flex cursor-pointer items-center gap-2 rounded border border-slate-200 bg-white p-2.5 transition-colors hover:border-slate-300">
-                    <input
-                      type="radio"
-                      name="proposedRating"
-                      value="HOAN_THANH_XUAT_SAC_NHIEM_VU"
-                      checked={proposedRating === "HOAN_THANH_XUAT_SAC_NHIEM_VU"}
-                      onChange={() => setProposedRating("HOAN_THANH_XUAT_SAC_NHIEM_VU")}
-                      disabled={isReadOnly}
-                    />
-                    <span className="text-xs font-semibold text-slate-900">Hoàn thành xuất sắc</span>
-                  </label>
-                  <label className="flex cursor-pointer items-center gap-2 rounded border border-slate-200 bg-white p-2.5 transition-colors hover:border-slate-300">
-                    <input
-                      type="radio"
-                      name="proposedRating"
-                      value="HOAN_THANH_TOT_NHIEM_VU"
-                      checked={proposedRating === "HOAN_THANH_TOT_NHIEM_VU"}
-                      onChange={() => setProposedRating("HOAN_THANH_TOT_NHIEM_VU")}
-                      disabled={isReadOnly}
-                    />
-                    <span className="text-xs font-semibold text-slate-900">Hoàn thành tốt</span>
-                  </label>
-                  <label className="flex cursor-pointer items-center gap-2 rounded border border-slate-200 bg-white p-2.5 transition-colors hover:border-slate-300">
-                    <input
-                      type="radio"
-                      name="proposedRating"
-                      value="HOAN_THANH_NHIEM_VU"
-                      checked={proposedRating === "HOAN_THANH_NHIEM_VU"}
-                      onChange={() => setProposedRating("HOAN_THANH_NHIEM_VU")}
-                      disabled={isReadOnly}
-                    />
-                    <span className="text-xs font-semibold text-slate-900">Hoàn thành nhiệm vụ</span>
-                  </label>
-                  <label className="flex cursor-pointer items-center gap-2 rounded border border-slate-200 bg-white p-2.5 transition-colors hover:border-slate-300">
-                    <input
-                      type="radio"
-                      name="proposedRating"
-                      value="KHONG_HOAN_THANH_NHIEM_VU"
-                      checked={proposedRating === "KHONG_HOAN_THANH_NHIEM_VU"}
-                      onChange={() => setProposedRating("KHONG_HOAN_THANH_NHIEM_VU")}
-                      disabled={isReadOnly}
-                    />
-                    <span className="text-xs font-semibold text-slate-900">Không hoàn thành</span>
-                  </label>
+                  {UNIT_RATING_OPTIONS.map(([value, label], i) => {
+                    // trần do kỷ luật: mức cao hơn trần bị khoá (nộp cũng bị chặn ở máy chủ)
+                    const capped = !!precheck?.isRatingCapped && !!precheck.ratingCap && i < rank(precheck.ratingCap);
+                    return (
+                      <label key={value} title={capped ? precheck?.capReason ?? undefined : undefined}
+                        className={`flex items-center gap-2 rounded border border-slate-200 bg-white p-2.5 transition-colors ${capped ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:border-slate-300"}`}>
+                        <input type="radio" name="proposedRating" value={value} checked={proposedRating === value}
+                          onChange={() => setProposedRating(value)} disabled={isReadOnly || capped} />
+                        <span className="text-xs font-semibold text-slate-900">{label}</span>
+                      </label>
+                    );
+                  })}
                 </div>
               </div>
 
