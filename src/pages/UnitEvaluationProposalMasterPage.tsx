@@ -1244,6 +1244,36 @@ export default function UnitEvaluationProposalMasterPage() {
       onArchive={isUnitHead || isTchcUser ? () => void archiveAll() : undefined} />
   );
 
+  // Hội đồng trường xem hồ sơ đã nộp: CSTĐCS đề nghị vượt trần (lý do lưu trong ghi chú đề cử) + giải trình của khoa
+  const OVER_PREFIX = "Vượt trần 15% — ";
+  const overNominees = (dossier?.nominations ?? []).filter((n) => n.awardTitle === "TITLE_CSTDCS" && n.isRecommended && n.note?.startsWith(OVER_PREFIX));
+  const overCeilingCard = dossier?.isCeilingExceeded ? (
+    <Card className="border-amber-200">
+      <CardHeader className="pb-2">
+        <CardTitle className="flex items-center gap-2 text-base text-amber-800">
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />CSTĐCS đề nghị vượt trần
+          <span className="font-normal text-slate-600">· chỉ tiêu {dossier.cstdcsQuota}, đề nghị {dossier.cstdcsNominatedCount ?? "—"}</span>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4 text-sm">
+        {overNominees.length > 0 && (
+          <ul className="space-y-2">
+            {overNominees.map((n) => (
+              <li key={n.id ?? n.userId} className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
+                <p className="font-medium text-slate-900">{n.userFullName}</p>
+                <p className="text-slate-700">Lý do: {n.note!.slice(OVER_PREFIX.length) || "—"}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div>
+          <p className="font-medium text-slate-900">Giải trình của khoa</p>
+          <p className="whitespace-pre-line text-slate-700">{dossier.exceptionExplanationText?.trim() || "Khoa chưa nhập giải trình."}</p>
+        </div>
+      </CardContent>
+    </Card>
+  ) : null;
+
   const explanationOk = !isCeilingExceeded || (hasExceptionExplanation && !!exceptionExplanationText.trim());
   // cùng điều kiện với handleSubmit — hiện trước để người dùng biết còn thiếu gì
   const readiness: { label: string; ok: boolean; wait?: boolean; href: string }[] = [
@@ -1342,7 +1372,7 @@ export default function UnitEvaluationProposalMasterPage() {
           actions={<Button variant="outline" onClick={() => navigate("/evaluation/submitted-dossiers")}>Quay lại danh sách</Button>}
         />
         {loadingData ? <PageLoading text="Đang tải hồ sơ..." /> : isDossierFinal ? (
-          packageCard
+          <>{overCeilingCard}{packageCard}</>
         ) : (
           <p className="rounded-lg border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">Đơn vị chưa có hồ sơ đã nộp trong đợt này.</p>
         )}
