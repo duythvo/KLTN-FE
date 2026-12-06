@@ -247,13 +247,6 @@ export default function UnitEvaluationProposalMasterPage() {
   const m07Query = useUnitFormFields("MAU_07_DON_VI", selectedPeriodId);
   const m4Query = useUnitFormFields("MAU_4_TAP_THE_LDTT", selectedPeriodId);
   const m5Query = useUnitFormFields("MAU_5_TAP_THE_LDXS", selectedPeriodId);
-  // nhận xét của lãnh đạo theo mẫu Mẫu 01: bắt buộc khi mẫu đánh dấu ô nhận xét bắt buộc (chưa có mẫu: như trước)
-  const leaderQuery = useQuery({
-    queryKey: ["ees-leader-fields", "MAU_01", selectedPeriodId],
-    queryFn: () => formTemplateApi.leaderFields("MAU_01", selectedPeriodId),
-    enabled: !!selectedPeriodId,
-    staleTime: 5 * 60_000,
-  });
 
   const currentDept = departments.find((d) => d.id === selectedDeptId);
   const selectedPeriod = periods.find((p) => p.id === selectedPeriodId);
@@ -653,6 +646,12 @@ export default function UnitEvaluationProposalMasterPage() {
 
   const handleSaveDraft = async () => {
     if (!selectedPeriodId || !selectedDeptId) return;
+    // nháp được để trống, nhưng ô đã nhập phải hợp lệ (vd. điểm I trong 0–20)
+    const m07Invalid = meetingDone ? unitFormIssues(m07Fields.map((f) => f.field), m07Values(mau07)).filter((m) => !m.endsWith("bắt buộc nhập")) : [];
+    if (m07Invalid.length) {
+      toast.error(`Mẫu 07 chưa hợp lệ: ${m07Invalid.join("; ")}`);
+      return;
+    }
     setSaving(true);
     try {
       await Promise.all([
@@ -679,6 +678,7 @@ export default function UnitEvaluationProposalMasterPage() {
     }
 
     const missing = [
+      !commentsDone && `nhận xét của lãnh đạo (${commentsLeft.map((r) => r.fullName).join(", ")})`,
       m1Issues.length > 0 && `tờ trình (${m1Issues.join("; ")})`,
       mCIssues.length > 0 && `báo cáo thành tích tập thể (${mCIssues.join("; ")})`,
     ].filter(Boolean);
@@ -798,9 +798,9 @@ export default function UnitEvaluationProposalMasterPage() {
   // Thứ tự giai đoạn bình xét: bình xét cá nhân online →
   // nhận xét của lãnh đạo + đánh giá tập thể (song song) → tổng hợp & ký nộp (cần cả hai)
   const meetingDone = !!leaderComments?.meetingFinished;
-  const leaderFieldList = leaderQuery.data ?? [];
-  const commentRequired = leaderFieldList.length === 0 || leaderFieldList.some((f) => f.bind === "leaderComment" && !!f.field.required);
-  const commentsDone = !!leaderComments?.meetingFinished && (!commentRequired || leaderComments.rows.every((r) => r.leaderSelf || !!r.leaderComment?.trim()));
+  // nhận xét của lãnh đạo luôn bắt buộc cho mọi người trừ chính trưởng đơn vị (không theo cờ "Bắt buộc" của mẫu)
+  const commentsLeft = (leaderComments?.rows ?? []).filter((r) => !r.leaderSelf && !r.leaderComment?.trim());
+  const commentsDone = !!leaderComments?.meetingFinished && commentsLeft.length === 0;
   // ── Mẫu 07: ô theo mẫu, phần tính điểm (tổng I, II, II.1 hệ thống) giữ trong code ──
   const ii2Option = (l: (typeof MAU07_II2)[number]) => `${l.level} · ${l.text} (${l.score} điểm)`;
   const m07Fields = shapeFields(m07Query.data ?? [], ({ bind }) =>
@@ -1245,6 +1245,8 @@ export default function UnitEvaluationProposalMasterPage() {
   const explanationOk = !isCeilingExceeded || (hasExceptionExplanation && !!exceptionExplanationText.trim());
   // cùng điều kiện với handleSubmit — hiện trước để người dùng biết còn thiếu gì
   const readiness: { label: string; ok: boolean; wait?: boolean; href: string }[] = [
+    { label: commentsLeft.length ? `Nhận xét các cá nhân (còn ${commentsLeft.length}: ${commentsLeft.map((r) => r.fullName).join(", ")})` : "Nhận xét các cá nhân",
+      ok: commentsDone, href: "#don-vi-nhan-xet" },
     { label: "Đánh giá đơn vị (Mẫu 07) đã lưu", ok: unitDone, href: "#unit-steps" },
     ...(isCeilingExceeded ? [{ label: "Giải trình vượt chỉ tiêu CSTĐCS", ok: explanationOk, href: "#khoi-danh-sach" }] : []),
     { label: "Tờ trình (Mẫu 1)", ok: m1Issues.length === 0, href: "#don-vi-to-trinh" },
