@@ -59,7 +59,7 @@ function ValueInput({ field, value, path, onChange, prefill, invalid }: FieldPro
   const ariaInvalid = invalid || undefined;
   if (emptyAuthorCell(field, value)) return <ValueInput field={{ ...field, source: undefined }} value={value} path={path} onChange={onChange} prefill={prefill} invalid={invalid} />;
   if ((field.source || field.smartType || field.compute) && !listSource(field)) return <fieldset disabled className="min-w-0" data-source-locked>
-    <ValueInput field={{ ...field, source: undefined, smartType: undefined, userFieldKey: undefined }} value={field.source?.kind === "score" && typeof value === "number" ? value.toFixed(1) : value} path={path} onChange={() => {}} prefill={prefill} />
+    <ValueInput field={{ ...field, source: undefined, smartType: undefined, userFieldKey: undefined, compute: undefined }} value={field.source?.kind === "score" && typeof value === "number" ? value.toFixed(1) : value} path={path} onChange={() => {}} prefill={prefill} />
   </fieldset>;
   const text = typeof value === "number" && field.source?.kind === "score" ? value.toFixed(1) : typeof value === "string" || typeof value === "number" ? String(value) : "";
   if (field.type === "repeat") return <RepeatInput field={field} value={value} path={path} onChange={onChange} prefill={prefill} />;

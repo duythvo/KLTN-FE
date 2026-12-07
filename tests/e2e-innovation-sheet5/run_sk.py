@@ -97,6 +97,7 @@ def main():
     rows = call(ADMIN, "GET", "/api/innovation-rounds?size=100")["result"]["content"]
     rid2 = next((r["id"] for r in rows if r["name"] == "[E2E] Đợt sáng kiến thứ hai"), None)
     if rid2: print("đợt thứ hai:", jump(rid2, 2))
+    rid13 = S.computed_round(); print("đợt SK-13:", jump(rid13, 2))  # chỉ mở nộp khi chạy SK-13
     with sync_playwright() as p:
         b = p.chromium.launch(); page = b.new_page(viewport={"width": 1400, "height": 1000})
 
@@ -311,6 +312,55 @@ def main():
             iid = api_innovation(TK, rid, f"[E2E] SK-28 trưởng khoa {TAG}", submit=True)
             rec("SK-28", "Pass" if q(f"select status from innovations where id='{iid}'") == "SUBMITTED" else "Fail", "tk.cntt.test tạo + điền đủ Mẫu 1/2 + nộp → SUBMITTED như giảng viên.")
         step("SK-28", sk28)
+
+        # ---------- SK-13 (ô tự tính trong Mẫu 2) ----------
+        def sk13():
+            print(jump(rid13, 1))
+            iid = api_innovation(GV6, rid13, f"[E2E] SK-13 ô tự tính {TAG}", forms=("MAU_1",))
+            login(page, GV6); page.goto(FE + f"/innovations/create?edit={iid}"); page.wait_for_selector("text=Tên sáng kiến *", timeout=60000)
+            page.get_by_role("button", name="Tiếp").click(); page.wait_for_selector("[data-dynamic-template-form] table", timeout=60000); page.wait_for_timeout(1500)
+            page.get_by_role("button", name="Tiếp").click(); page.wait_for_function("() => document.querySelector('[aria-current=step]')?.textContent.startsWith('3.')", timeout=60000)
+            page.wait_for_timeout(1500)
+            a, b_, t = [page.locator(f"[id='field-{n}']") for n, _ in S.SCORE_FIELDS]
+            a.fill("30"); b_.fill("15.5"); page.wait_for_timeout(300); first = t.input_value()
+            a.fill("20"); page.wait_for_timeout(300); second = t.input_value(); locked = t.is_disabled()
+            for name, v in MAU2.items():
+                loc = page.locator(f"[id='field-{name}']")
+                if loc.count() and not loc.input_value(): loc.fill(v)
+            page.screenshot(path=f"{OUT}/SK-13.png")
+            page.get_by_role("button", name="Nộp hồ sơ").click(); tt = toast(page, 60000)
+            saved = q(f"select input_values_json->>'{S.SCORE_FIELDS[2][0]}' from generated_documents where innovation_id='{iid}' and input_values_json ? '{S.SCORE_FIELDS[2][0]}'")
+            ok = first == "45.5" and second == "35.5" and locked and saved == "35.5" and "thành công" in tt
+            rec("SK-13", "Pass" if ok else "Fail", f"Mẫu 2 có 2 ô điểm + ô 'Tổng điểm tự đánh giá' (Tự cộng): nhập 30 + 15.5 → tổng '{first}'; sửa 30 → 20 → tổng '{second}'; "
+                f"ô tổng bị khoá (không nhập tay được): {locked}. Nộp hồ sơ: '{tt}', tổng lưu trên server = {saved}.")
+        try: step("SK-13", sk13)
+        finally: print(jump(rid13, 2))
+
+        # ---------- SK-27 (sáng kiến được công nhận → điều kiện CSTĐCS, Mẫu 6) ----------
+        def sk27():
+            import zipfile, re
+            name = f"[E2E] SK-27 được công nhận {TAG}"
+            iid = api_innovation(GV7, rid, name, submit=True)
+            # luồng hội đồng Khoa → Trường → công bố đã có ở sheet khác; ở đây chỉ dựng kết quả cuối
+            q(f"update innovations set status='FINAL_APPROVED' where id='{iid}'")
+            per = S.cstdcs_period(uid(GV7))
+            api = call(GV7, "GET", f"/api/ees/v1/personal-evaluations/my-dossier?periodId={per}")["result"]
+            listed = name in [x["name"] for x in api.get("approvedInnovations") or []]
+            login(page, GV7); page.goto(FE + "/evaluation/my-dossier"); page.wait_for_load_state("networkidle"); page.wait_for_timeout(3000)
+            radio = page.locator("input[value=TITLE_CSTDCS]"); enabled = not radio.is_disabled()
+            basis = "Có sáng kiến" in page.locator("main").first.inner_text()
+            radio.check(force=True); page.wait_for_timeout(2000)
+            no_input = page.locator("label:has-text('Tên sáng kiến'), label:has-text('Sáng kiến / đề tài')").count() == 0
+            with page.expect_download(timeout=90000) as d:
+                page.get_by_role("button", name="Xuất Mẫu 06").click()
+            path = f"{OUT}/SK-27_mau06.docx"; d.value.save_as(path)
+            in_docx = name in re.sub("<[^>]+>", "", zipfile.ZipFile(path).read("word/document.xml").decode("utf-8"))
+            page.screenshot(path=f"{OUT}/SK-27.png", full_page=True)
+            ok = listed and enabled and basis and in_docx and no_input
+            rec("SK-27", "Pass" if ok else "Fail", f"Sáng kiến của gv7 ở trạng thái Công nhận (FINAL_APPROVED), đợt ĐGVC 2027-2028 ở GĐ1, đủ 12 tháng loại A: "
+                f"hồ sơ trả về sáng kiến này: {listed}; ô CSTĐCS chọn được: {enabled}, điều kiện ghi 'Có sáng kiến': {basis}; "
+                f"Mẫu 06 không có ô nhập sáng kiến (hệ thống tự lấy): {no_input}, file Mẫu 06 xuất ra có tên sáng kiến: {in_docx}.")
+        step("SK-27", sk27)
 
         # ---------- SK-03 (hai đợt cùng nhận hồ sơ) ----------
         def sk03():
