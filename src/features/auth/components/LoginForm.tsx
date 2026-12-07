@@ -54,7 +54,7 @@ export function LoginForm() {
             required
             value={personalId}
             onChange={(e) => setPersonalId(e.target.value)}
-            placeholder="Nhập mã số nhân viên / sinh viên"
+            placeholder="Nhập mã số nhân viên"
             className="pl-9 focus-visible:ring-[#21409A]/30 focus-visible:border-[#21409A]"
           />
         </div>
