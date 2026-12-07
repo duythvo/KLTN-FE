@@ -3,6 +3,15 @@ import { formTemplateApi } from "../api";
 import { isRecord } from "../markerFormValidation";
 import { getErrorMessage } from "@/lib/utils";
 
+/** Định dạng tệp minh chứng được nhận — trùng danh sách BE (FormAttachmentServiceImpl.ALLOWED_EXTENSIONS). */
+const ALLOWED_ATTACHMENT_EXTENSIONS = ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf", "txt", "csv",
+  "png", "jpg", "jpeg", "gif", "webp", "mp4", "zip", "rar", "7z"];
+const attachmentTypeIssue = (fileName: string): string | null => {
+  const ext = fileName.includes(".") ? fileName.slice(fileName.lastIndexOf(".") + 1).toLowerCase() : "";
+  return ALLOWED_ATTACHMENT_EXTENSIONS.includes(ext) ? null
+    : `định dạng không được hỗ trợ${ext ? ` (.${ext})` : ""}. Chỉ nhận: ${ALLOWED_ATTACHMENT_EXTENSIONS.join(", ")}`;
+};
+
 export function FileAttachmentInput({ id, value, onChange }: {
   id: string; value: unknown; onChange: (value: unknown) => void;
 }) {
@@ -28,6 +37,8 @@ export function FileAttachmentInput({ id, value, onChange }: {
       const failed: string[] = [];
       for (const [index, file] of selected.entries()) {
         if (controller.signal.aborted) return;
+        const typeIssue = attachmentTypeIssue(file.name);
+        if (typeIssue) { failed.push(`${file.name}: ${typeIssue}`); continue; }
         setProgress(`Đang tải tệp ${index + 1}/${selected.length}…`);
         try {
           const result = await formTemplateApi.uploadFile(file, controller.signal);
@@ -52,7 +63,7 @@ export function FileAttachmentInput({ id, value, onChange }: {
 
   return (
     <div className="space-y-2" data-file-uploading={uploading ? "" : undefined}>
-      <input ref={input} id={id} type="file" multiple disabled={uploading} className="block max-w-full text-sm"
+      <input ref={input} id={id} type="file" multiple disabled={uploading} accept={ALLOWED_ATTACHMENT_EXTENSIONS.map(ext => `.${ext}`).join(",")} className="block max-w-full text-sm"
         onChange={(event) => { const selected = Array.from(event.target.files ?? []); if (selected.length) void upload(selected); }} />
       {uploading && <p role="status" className="text-sm text-slate-600">{progress || "Đang tải tệp…"}</p>}
       {files.length > 0 && <ul className="space-y-2">{files.map((file, index) => {

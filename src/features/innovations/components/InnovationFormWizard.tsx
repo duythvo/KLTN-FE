@@ -175,7 +175,9 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
       toast.success(setup.submitted ? COMMON_UI_MESSAGES.innovationDossierUpdated : COMMON_UI_MESSAGES.innovationDossierSubmitted);
       navigate(`/innovations/${id}`);
     } catch (e) {
-      setError(getErrorMessage(e, COMMON_UI_MESSAGES.innovationDossierSubmitFailed));
+      const message = getErrorMessage(e, COMMON_UI_MESSAGES.innovationDossierSubmitFailed);
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -269,7 +271,9 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
         <div ref={formBox} className="[&_button[type=submit]]:hidden">
           {hasDynamicSources(setup.templates[form.type].version?.fieldsV2Json ?? []) ? <DynamicTemplateForm key={form.type}
             templateId={setup.templates[form.type].id} versionId={setup.templates[form.type].version!.id} fields={setup.templates[form.type].version!.fieldsV2Json ?? []}
-            initialValues={values[form.type] ?? {}} initialContext={{ ...contexts[form.type], innovationId: createdId, roundId: setup.roundId }} roundId={setup.roundId} fixedContext sampleButton onChange={v => { setValues(cur => ({ ...cur, [form.type]: v })); setDirty(d => ({ ...d, [form.type]: true })); }} onSubmit={saveStep} /> : <MarkerTemplateForm
+            initialValues={values[form.type] ?? {}} initialContext={{ ...contexts[form.type], innovationId: createdId, roundId: setup.roundId }} roundId={setup.roundId} fixedContext sampleButton onChange={v => { setValues(cur => ({ ...cur, [form.type]: v })); setDirty(d => ({ ...d, [form.type]: true })); }}
+            // "Lưu nháp" gửi kèm ngữ cảnh này — thiếu rowBindings thì các ô nhập tay của bảng tác giả bị bỏ
+            onContextChange={c => setContexts(cur => ({ ...cur, [form.type]: c }))} onSubmit={saveStep} /> : <MarkerTemplateForm
             key={form.type}
             fields={setup.templates[form.type].version?.fieldsV2Json ?? []}
             initialValues={values[form.type] ?? {}}

@@ -24,7 +24,8 @@ export function valueIssues(fields: FieldSchema[], values: MarkerFormValues, pre
     if (empty(value)) continue;
     if (field.type === "table" || field.type === "repeat") {
       if (!Array.isArray(value) || value.some(row => !isRecord(row))) fail(field.type === "repeat" ? "dữ liệu nhóm không hợp lệ" : "bảng không hợp lệ");
-      else value.forEach((row, index) => issues.push(...valueIssues(field.columns ?? [], row as MarkerFormValues, [...path, index])));
+      else value.forEach((row, index) => issues.push(...valueIssues(field.columns ?? [], row as MarkerFormValues, [...path, index])
+        .map(issue => ({ ...issue, message: `${field.label} – dòng ${index + 1}: ${issue.message}` }))));
       if (field.type === "repeat" && Array.isArray(value) && (value.length > 100 || field.repeatable === false && value.length > 1)) fail("số mục trong nhóm không hợp lệ");
       continue;
     }

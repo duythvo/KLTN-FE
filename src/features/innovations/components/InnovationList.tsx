@@ -137,7 +137,7 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
     }
     submit(id, {
       onSuccess: () => toast.success(COMMON_UI_MESSAGES.innovationSubmitted),
-      onError: () => toast.error(COMMON_UI_MESSAGES.innovationSubmitFailed),
+      onError: (err: unknown) => toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.innovationSubmitFailed)),
     });
   };
 
@@ -184,7 +184,7 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
         className: "text-xs text-slate-600",
         cell: (item) => (
           <span className="line-clamp-1">
-            {item.innovationRoundResponse?.name || "Đợt 1 năm học 2026-2027"}
+            {item.innovationRoundResponse?.name || "—"}
           </span>
         ),
       },
@@ -193,8 +193,7 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
         className: "text-xs text-slate-500 whitespace-nowrap",
         cell: (item) => (
           <span>
-            {item.innovationRoundResponse?.academicYear ||
-              "2026 – 2027"}
+            {item.innovationRoundResponse?.academicYear || "—"}
           </span>
         ),
       },
