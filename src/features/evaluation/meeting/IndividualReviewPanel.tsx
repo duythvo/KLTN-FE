@@ -682,7 +682,7 @@ function RoundCard({ kind, session, query, planned, waiting, onChanged, readOnly
               <Button size="sm" variant="outline" className="mt-2 ml-2 border-red-200 bg-white text-red-700 hover:bg-red-50" loading={endNow.isPending}
                 onClick={async () => {
                   if (await confirm({ title: "Kết thúc sớm vòng này?", destructive: false, confirmText: "Kết thúc & kiểm phiếu",
-                    description: `Mới có ${cast} người bỏ phiếu. Kết quả tính trên ${cast} người đã bỏ phiếu${cast === 0 ? " — không ai bỏ phiếu thì không ai đạt" : ""}; vòng sau mở theo lịch.` }))
+                    description: `Mới có ${cast} người bỏ phiếu. Kết quả tính trên ${cast} người đã bỏ phiếu${cast === 0 ? " — không ai bỏ phiếu thì không ai đạt" : ""}; vòng sau (nếu có) mở ngay, kết thúc theo lịch.` }))
                     endNow.mutate();
                 }}>Kết thúc sớm</Button>
             )}
