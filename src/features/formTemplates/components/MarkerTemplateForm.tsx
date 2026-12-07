@@ -144,6 +144,7 @@ export function MarkerTemplateForm({ fields, initialValues = {}, onChange, onSub
     setValues(current => prefillValues(fields, { user, innovation }, current));
   }
   const [errors,setErrors] = useState<string[]>([]);
+  const errorBox = useRef<HTMLDivElement>(null);
   const [busy,setBusy] = useState(false);
   // ô tự tính (tổng điểm, mức đã chọn) cập nhật ngay khi nhập
   const change = (name: string, value: unknown) => { if (readOnly) return; const next=computeValues(fields,{...values,[name]:value}).values; setValues(next); onChange?.(next); };
@@ -152,7 +153,8 @@ export function MarkerTemplateForm({ fields, initialValues = {}, onChange, onSub
   const [fieldErrors,setFieldErrors] = useState<Record<string,string>>({});
   const uid = useId();
   const fail = (issues: readonly { path: readonly PropertyKey[]; message: string }[]) => {
-    if (!sectioned) { setErrors(issues.map(i => i.message)); return; }
+    // biểu mẫu một cột: danh sách lỗi ở đầu form — đưa nó vào tầm nhìn (người nộp thường đang ở cuối trang)
+    if (!sectioned) { setErrors(issues.map(i => i.message)); requestAnimationFrame(() => { errorBox.current?.scrollIntoView({ block: "center", behavior: "smooth" }); errorBox.current?.focus({ preventScroll: true }); }); return; }
     const byField: Record<string,string> = {}, general: string[] = [];
     for (const i of issues) {
       const name = String(i.path[0] ?? "");
@@ -190,7 +192,7 @@ export function MarkerTemplateForm({ fields, initialValues = {}, onChange, onSub
     setErrors([]); setFieldErrors({}); setBusy(true);
     void onSubmit(parsed.data).catch(e => setErrors([getErrorMessage(e, COMMON_UI_MESSAGES.documentGenerateFailed)])).finally(() => setBusy(false));
   };
-  const generalErrors = errors.length > 0 && <div role="alert" tabIndex={-1} className="rounded border border-red-300 p-3 text-red-700"><ul className="list-disc pl-5">{errors.map((e,i) => <li key={i}>{e}</li>)}</ul></div>;
+  const generalErrors = errors.length > 0 && <div ref={errorBox} role="alert" tabIndex={-1} className="rounded border border-red-300 p-3 text-red-700"><ul className="list-disc pl-5">{errors.map((e,i) => <li key={i}>{e}</li>)}</ul></div>;
   const lockedOnRead = readOnly ? "[&_button]:hidden [&_input[type=file]]:hidden [&_details]:hidden" : "";
 
   if (sectioned) {

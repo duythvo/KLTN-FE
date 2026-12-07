@@ -1,0 +1,10 @@
+# Test lại sheet 5_NopSangKien (local)
+
+Chạy trên máy local: BE :8080 trỏ Postgres local (`kltn-postgres`), FE :5173, `APP_TEST_TOOLS_ENABLED=true`,
+tài khoản `*.test` + `admin` dùng chung mật khẩu `SK_TEST_PASSWORD` (seed: `SEED_TEST_DATA=true`).
+
+```
+python -I -X utf8 setup.py    # Mẫu 1 có Bảng 2 lấy theo tác giả + đợt "[E2E] Đợt sáng kiến kiểm thử UI" đang nhận hồ sơ
+python -I -X utf8 run_sk.py   # chạy SK-01…SK-28 (trừ SK-13, SK-27), ghi results.json + ảnh vào shots/
+```
+Script dời lịch đợt bằng `/api/test-tools/.../jump` và tạo dữ liệu `[E2E]` — chỉ dùng trên DB local.

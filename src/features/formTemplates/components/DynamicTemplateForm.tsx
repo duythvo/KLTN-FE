@@ -9,9 +9,11 @@ import type { MarkerFormValues } from "../markerFormValidation";
 import { MarkerTemplateForm } from "./MarkerTemplateForm";
 
 export const hasDynamicSources = (fields: FieldSchema[]): boolean => fields.some(f => f.source || f.columns && hasDynamicSources(f.columns));
-export function DynamicTemplateForm({ templateId, versionId, fields, initialValues = {}, initialContext, roundId, readOnly, onSubmit, onChange, fixedContext = false, sampleButton = false }: {
+export function DynamicTemplateForm({ templateId, versionId, fields, initialValues = {}, initialContext, roundId, readOnly, onSubmit, onChange, onContextChange, fixedContext = false, sampleButton = false }: {
   templateId: string; versionId: string; fields: FieldSchema[]; initialValues?: MarkerFormValues; initialContext?: SourceContext;
   roundId?: string; readOnly?: boolean; onChange?: (values: MarkerFormValues) => void;
+  /** latest source context (which author / innovation each auto-filled row belongs to); the page saves it with a draft */
+  onContextChange?: (context: SourceContext) => void;
   /** round and innovation are given by the page (đăng ký / sửa sáng kiến): no pickers, only "Cập nhật dữ liệu" */
   fixedContext?: boolean;
   /** show "Điền dữ liệu mẫu" (fills empty fields only) */
@@ -38,7 +40,8 @@ export function DynamicTemplateForm({ templateId, versionId, fields, initialValu
   const resolved = useQuery({ queryKey: ["resolved-template-form", templateId, versionId, context.roundId, context.departmentId, context.innovationId],
     enabled: !!context.roundId && (!needsInnovation || !!context.innovationId), refetchOnWindowFocus: "always", staleTime: 0,
     queryFn: async () => {
-      const result = await resolve(values.current); bindings.current = result.context.rowBindings; values.current = result.values; return result;
+      const result = await resolve(values.current); bindings.current = result.context.rowBindings; values.current = result.values;
+      onContextChange?.(result.context); return result;
     } });
   const select = "w-full rounded-md border border-slate-300 bg-white p-2 text-sm";
   return <div className="space-y-4" data-dynamic-template-form>
@@ -65,7 +68,7 @@ export function DynamicTemplateForm({ templateId, versionId, fields, initialValu
       onChange={next => { values.current = next; onChange?.(next); }}
       onSubmit={onSubmit ? async input => {
         setSubmitError("");
-        const fresh = await resolve(input); bindings.current = fresh.context.rowBindings; values.current = fresh.values;
+        const fresh = await resolve(input); bindings.current = fresh.context.rowBindings; values.current = fresh.values; onContextChange?.(fresh.context);
         if (fresh.warnings.some(w => w.required)) { const message = fresh.warnings.filter(w => w.required).map(w => `${w.path}: ${w.message}`).join("; "); setSubmitError(message); throw new Error(message); }
         await onSubmit(fresh.values, fresh.context);
       } : undefined} />}
