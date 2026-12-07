@@ -6,7 +6,7 @@ import { RoundListTab } from "@/features/innovationRounds/components/RoundListTa
 import { RoundCreateWizard } from "@/features/innovationRounds/components/RoundCreateWizard";
 
 const mocks = vi.hoisted(() => ({ user: { roles: [{ name: "GIANG_VIEN" }] }, getAll: vi.fn(), activate: vi.fn(), create: vi.fn(), update: vi.fn(), rules:vi.fn() }));
-vi.mock("@/context/AuthContext", () => ({ useOptionalAuth: () => ({ user: mocks.user }) }));
+vi.mock("@/context/AuthContext", () => ({ useOptionalAuth: () => ({ user: mocks.user }), useAuth: () => ({ user: mocks.user }) }));
 vi.mock("@/features/innovationRounds/api", () => ({ innovationRoundApi: mocks }));
 vi.mock("@/features/innovationRounds/scoringRuleApi", () => ({scoringRuleApi:{list:mocks.rules}}));
 const draft = { id: "round", name: "Đợt 1", academicYear: "2026-2027", innovationRoundStatus: "DRAFT" };
@@ -28,7 +28,7 @@ async function renderList() {
   });
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
 }
-test.each(["GIANG_VIEN", "QUAN_TRI_VIEN_KHOA", "TV_HOI_DONG"])("%s cannot see activation or editing controls", async role => {
+test.each(["GIANG_VIEN", "QUAN_TRI_VIEN_KHOA", "TV_HOI_DONG", "QUAN_TRI_VIEN_HE_THONG"])("%s cannot see activation or editing controls", async role => {
   mocks.user = { roles: [{ name: role }] };
   await renderList();
   expect(container.textContent).toContain("Đợt 1");
@@ -44,7 +44,7 @@ test.each([
   expect(container.querySelector("tbody")!.textContent).toContain(label);
   expect(container.textContent).not.toContain("Không hoạt động");
 });
-test.each(["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "QUAN_TRI_VIEN_QLKH_HTQT"])("%s can activate a draft and the list refreshes", async role => {
+test.each(["ADMIN", "QUAN_TRI_VIEN_QLKH_HTQT"])("%s can activate a draft and the list refreshes", async role => {
   mocks.user = { roles: [{ name: role }] };
   mocks.activate.mockImplementation(async () => {
     const active = { ...draft, innovationRoundStatus: "ACTIVE" };
@@ -63,7 +63,7 @@ test.each(["ADMIN", "QUAN_TRI_VIEN_HE_THONG", "QUAN_TRI_VIEN_QLKH_HTQT"])("%s ca
 test("finishing the wizard creates a draft without a publish action", async () => {
   localStorage.setItem("kltn_innovation_round_wizard_draft", JSON.stringify({
     decisionNumber:"TEST",decisionTitle:"Test rule",passingScore:90,criteriaList:[{id:"c",code:"1",name:"Overall",maxScore:100,scoringMode:"SUM",subCriteria:[]}],
-    currentStep: 4, academicYear: "2026-2027", customName: "Test round", issuedDate: "2026-10-01", startDate: "2026-11-01", endDate: "2026-11-30",
+    currentStep: 5, academicYear: "2026-2027", customName: "Test round", issuedDate: "2026-10-01", startDate: "2026-11-01", endDate: "2026-11-30",
     phases: [
       { id: "1", name: "Tiếp nhận", phaseType: "SUBMISSION", startDate: "2026-11-01", endDate: "2026-11-10", isDeadline: true },
       { id: "2", name: "Chấm điểm", phaseType: "SCORING", reviewCouncilLevel: "KHOA", startDate: "2026-11-11", endDate: "2026-11-20" },
