@@ -838,7 +838,11 @@ export default function UnitEvaluationProposalMasterPage() {
   // ── Tờ trình (Mẫu 1): số tờ trình + biến mới theo mẫu ──
   const m1Fields = m1Query.data ?? [];
   const m1Values = unitFormValues(m1Fields, { proposalNumber }, extrasOf("MAU_1_TO_TRINH"));
-  const m1Issues = unitFormIssues(m1Fields.map((f) => f.field), m1Values);
+  // số tờ trình luôn phải có (ghi làm số văn bản trong Lịch sử thi đua), kể cả khi mẫu để ô không bắt buộc
+  const m1Issues = [
+    ...unitFormIssues(m1Fields.map((f) => f.field), m1Values),
+    ...(m1Fields.some((f) => f.bind === "proposalNumber") && !proposalNumber.trim() ? ["Chưa nhập số tờ trình"] : []),
+  ];
   const applyM1 = (v: Record<string, unknown>) => {
     const { binds, extras } = splitUnitForm(m1Fields, v);
     if ("proposalNumber" in binds) setProposalNumber(binds.proposalNumber);
