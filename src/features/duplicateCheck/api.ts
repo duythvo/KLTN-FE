@@ -82,7 +82,7 @@ export interface Scan {
   startedAt: string;
   finishedAt: string | null;
 }
-export interface SyncStatus { running: boolean; indexed?: number; failed?: number; removed?: number; error?: string | null; finishedAt?: string }
+export interface SyncStatus { running: boolean; indexed?: number; failed?: number; removed?: number; removalBlocked?: number; error?: string | null; finishedAt?: string }
 export interface Usage { month: string; costUsd: number; budgetMonthlyUsd: number; budgetDailyUsd: number }
 
 /** Trang Rà soát trùng (QLKH / ADMIN). */
@@ -90,7 +90,8 @@ export const aiAdminApi = {
   latestScan: async (roundId: string) =>
     (await apiClient.get<Api<Scan | null>>("/api/ai/scans/latest", { params: { roundId } })).data.result ?? null,
   startScan: async (roundId: string) => (await apiClient.post<Api<Scan>>("/api/ai/scans", null, { params: { roundId } })).data.result,
-  sync: async () => (await apiClient.post<Api<SyncStatus>>("/api/ai/sync")).data.result,
+  /** force: xác nhận xoá hàng loạt sau khi lượt trước bị chặn. */
+  sync: async (force = false) => (await apiClient.post<Api<SyncStatus>>("/api/ai/sync", null, { params: { force } })).data.result,
   syncStatus: async () => (await apiClient.get<Api<SyncStatus>>("/api/ai/sync")).data.result,
   usage: async () => (await apiClient.get<Api<Usage>>("/api/ai/usage")).data.result,
   compare: async (a: string, b: string) =>

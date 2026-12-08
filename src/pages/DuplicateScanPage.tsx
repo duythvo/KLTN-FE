@@ -5,6 +5,7 @@ import { format } from "date-fns";
 import { Columns2, DatabaseZap, Loader2, ScanSearch, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -19,6 +20,7 @@ const errorMessage = (e: unknown) =>
 /** Rà soát trùng cả đợt (QLKH / ADMIN): so mọi sáng kiến của đợt với nhau và với sáng kiến đã công nhận, gom thành nhóm. */
 export default function DuplicateScanPage() {
   const qc = useQueryClient();
+  const [confirm, confirmDialog] = useConfirmDialog();
   const { rounds = [] } = useInnovationRounds({ page: 0, size: 50 });
   const [picked, setRoundId] = useState("");
   const roundId = picked || rounds[0]?.id || ""; // mặc định đợt mới nhất
@@ -44,7 +46,7 @@ export default function DuplicateScanPage() {
     onError: (e) => toast.error(errorMessage(e)),
   });
   const startSync = useMutation({
-    mutationFn: aiAdminApi.sync,
+    mutationFn: (force: boolean) => aiAdminApi.sync(force),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["duplicate-sync"] }),
     onError: (e) => toast.error(errorMessage(e)),
   });
@@ -82,7 +84,7 @@ export default function DuplicateScanPage() {
             {running ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <ScanSearch className="mr-1.5 h-4 w-4" />}
             {running ? `Đang rà soát ${s?.progress ?? 0}/${s?.total ?? 0}` : "Rà soát đợt này"}
           </Button>
-          <Button variant="outline" disabled={sync.data?.running || startSync.isPending} onClick={() => startSync.mutate()}>
+          <Button variant="outline" disabled={sync.data?.running || startSync.isPending} onClick={() => startSync.mutate(false)}>
             {sync.data?.running ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <DatabaseZap className="mr-1.5 h-4 w-4" />}
             Đồng bộ kho đối chiếu
           </Button>
@@ -95,8 +97,18 @@ export default function DuplicateScanPage() {
             {sync.data?.finishedAt && !sync.data.running && (
               <p>
                 Đồng bộ lần cuối {format(new Date(sync.data.finishedAt), "HH:mm dd/MM/yyyy")}
-                {sync.data.error ? ` — lỗi: ${sync.data.error}` : ` — ${sync.data.indexed ?? 0} sáng kiến`}
+                {sync.data.error ? ` — ${sync.data.error}` : ` — ${sync.data.indexed ?? 0} sáng kiến`}
               </p>
+            )}
+            {!sync.data?.running && (sync.data?.removalBlocked ?? 0) > 0 && (
+              <Button variant="outline" size="sm" className="border-rose-300 text-rose-700" disabled={startSync.isPending}
+                onClick={async () => {
+                  if (await confirm({ title: "Xoá khỏi kho đối chiếu?",
+                    description: <>Xoá <b>{sync.data?.removalBlocked} sáng kiến</b> mà BE không còn trả về; chỉ xác nhận khi chắc dữ liệu đúng.</> }))
+                    startSync.mutate(true);
+                }}>
+                Vẫn xoá {sync.data?.removalBlocked} sáng kiến
+              </Button>
             )}
           </div>
         </CardContent>
@@ -186,6 +198,7 @@ export default function DuplicateScanPage() {
           onClose={() => setComparing(null)}
         />
       )}
+      {confirmDialog}
     </div>
   );
 }
