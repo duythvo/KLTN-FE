@@ -53,7 +53,6 @@ import { useCreateInnovation, useUpdateInnovation } from "../hooks/useInnovation
 import { InnovationDocuments } from "./InnovationDocuments";
 import { DuplicateCheckPanel } from "@/features/duplicateCheck/DuplicateCheckPanel";
 import { DuplicateAlert } from "@/features/duplicateCheck/DuplicateAlert";
-import { notifyAiCheck } from "@/features/duplicateCheck/notifyAiCheck";
 import { InnovationFormContent } from "./InnovationFormContent";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 
@@ -206,7 +205,6 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
         onSuccess: (res) => {
           const newId = res.data.result.id;
           toast.success(andSubmit ? COMMON_UI_MESSAGES.innovationSubmitted : COMMON_UI_MESSAGES.innovationDraftSaved);
-          if (andSubmit) notifyAiCheck(newId);
           navigate(`/innovations/${newId}`);
         },
         onError: () => toast.error(COMMON_UI_MESSAGES.innovationSaveFailed),
@@ -215,7 +213,6 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
       updateInnovation(payload, {
         onSuccess: () => {
           toast.success(andSubmit ? COMMON_UI_MESSAGES.innovationSubmitted : COMMON_UI_MESSAGES.innovationDraftUpdated);
-          if (andSubmit && id) notifyAiCheck(id);
         },
         onError: () => toast.error(COMMON_UI_MESSAGES.innovationSaveFailed),
       });

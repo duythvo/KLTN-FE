@@ -1,5 +1,4 @@
 import { DynamicTemplateForm, hasDynamicSources } from "@/features/formTemplates/components/DynamicTemplateForm";
-import { notifyAiCheck } from "@/features/duplicateCheck/notifyAiCheck";
 import { DraftCheckButton, DraftCheckResult } from "@/features/duplicateCheck/DraftCheck";
 import { useDraftCheck } from "@/features/duplicateCheck/useDraftCheck";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -178,7 +177,6 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
       await innovationApi.submit(id);
       await cache.invalidateQueries();
       toast.success(COMMON_UI_MESSAGES.innovationDossierSubmitted);
-      notifyAiCheck(id);
       navigate(`/innovations/${id}`);
     } catch (e) {
       const message = getErrorMessage(e, COMMON_UI_MESSAGES.innovationDossierSubmitFailed);
