@@ -52,6 +52,9 @@ const base = (id: string) => `/api/innovations/${id}/duplicate-check`;
 export const duplicateCheckApi = {
   get: async (id: string) => (await apiClient.get<Api<DuplicateCheckView>>(base(id))).data.result,
   recheck: async (id: string) => (await apiClient.post(base(id))).data,
+  /** Bản nháp: chạy ngay (1–3 giây), không lưu. */
+  checkDraft: async (id: string) =>
+    (await apiClient.post<Api<{ level: DuplicateLevel; candidates: DuplicateCandidate[] }>>(`${base(id)}/draft`)).data.result,
   compare: async (id: string, otherId: string) =>
     (await apiClient.get<Api<{ sections: CompareSection[] }>>(`${base(id)}/compare/${otherId}`)).data.result,
   explain: async (id: string, otherId: string) =>

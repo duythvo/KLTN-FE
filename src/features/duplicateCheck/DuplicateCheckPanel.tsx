@@ -8,6 +8,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CompareDialog } from "./CompareDialog";
 import { DuplicateBadge } from "./DuplicateBadge";
 import { useDuplicateCheck } from "./useDuplicateCheck";
+import { DraftCheckButton, DraftCheckResult } from "./DraftCheck";
+import { useDraftCheck } from "./useDraftCheck";
 import { duplicateCheckApi, SECTION_LABEL, type DuplicateCandidate, type Explanation } from "./api";
 
 const errorMessage = (e: unknown) =>
@@ -20,10 +22,11 @@ export function DuplicateCheckPanel({ innovationId, isDraft }: { innovationId: s
   const [explained, setExplained] = useState<Record<string, Explanation>>({});
 
   const check = useDuplicateCheck(innovationId);
+  const draftCheck = useDraftCheck(async () => innovationId);
   const recheck = useMutation({
     mutationFn: () => duplicateCheckApi.recheck(innovationId),
     onSuccess: () => {
-      toast.success("Đã đưa vào hàng chờ, kết quả có sau khoảng 1 phút.");
+      toast.success("Đã đưa vào hàng chờ, kết quả có sau vài giây.");
       qc.invalidateQueries({ queryKey: ["duplicate-check", innovationId] });
     },
     onError: (e) => toast.error(errorMessage(e)),
@@ -57,7 +60,15 @@ export function DuplicateCheckPanel({ innovationId, isDraft }: { innovationId: s
           So với sáng kiến đã được công nhận và sáng kiến nộp trước trong cùng đợt. Kết quả chỉ mang tính tham khảo, không ảnh hưởng việc xét duyệt.
         </p>
 
-        {isDraft && !view.status && <p className="text-sm text-slate-600">Sáng kiến sẽ được kiểm tra sau khi nộp.</p>}
+        {isDraft && (
+          <div className="space-y-3">
+            <p className="text-sm text-slate-600">
+              Sáng kiến đã nộp thì không sửa được nữa — nên kiểm tra trước khi nộp (tối đa 5 lần/ngày, kết quả không lưu).
+            </p>
+            <DraftCheckButton pending={draftCheck.isPending} onClick={() => draftCheck.mutate()} />
+            {draftCheck.data && <DraftCheckResult candidates={draftCheck.data.candidates} />}
+          </div>
+        )}
         {!isDraft && !view.status && <p className="text-sm text-slate-600">Chưa kiểm tra.</p>}
         {view.status === "PENDING" && (
           <p className="flex items-center gap-2 text-sm text-slate-600">

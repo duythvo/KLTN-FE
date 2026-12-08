@@ -113,7 +113,6 @@ export const COMMON_UI_MESSAGES = {
   unitEvaluationDraftSaveFailed: "Không thể lưu bản nháp đánh giá đơn vị",
   unitEvaluationSubmitted: "Nộp hồ sơ đánh giá đơn vị thành công",
   unitEvaluationSubmitFailed: "Không thể nộp hồ sơ đánh giá đơn vị",
-  innovationDossierUpdated: "Cập nhật hồ sơ sáng kiến thành công",
   innovationDossierSubmitted: "Nộp hồ sơ sáng kiến thành công",
   innovationDossierSubmitFailed: "Không thể nộp hồ sơ sáng kiến",
   coAuthorAdded: "Thêm đồng tác giả thành công",

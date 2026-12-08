@@ -1,5 +1,8 @@
 import { DynamicTemplateForm, hasDynamicSources } from "@/features/formTemplates/components/DynamicTemplateForm";
 import { notifyAiCheck } from "@/features/duplicateCheck/notifyAiCheck";
+import { DraftCheckButton, DraftCheckResult } from "@/features/duplicateCheck/DraftCheck";
+import { useDraftCheck } from "@/features/duplicateCheck/useDraftCheck";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CoauthorEditor } from "./CoauthorEditor";
 import type { InnovationCoInnovationRequest } from "@/services/innovation.types";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -77,7 +80,7 @@ async function loadSetup(innovationId?: string, roundId?: string): Promise<Setup
 /**
  * "Đăng ký sáng kiến": general information, then Mẫu 1 and Mẫu 2 filled with the round's templates (no Word preview).
  * "Nộp hồ sơ" creates the innovation, generates both files and submits it. With `innovationId` the same steps edit a
- * draft or submitted innovation; the server refuses once the round leaves its submission phase.
+ * draft; a submitted innovation is locked (Phase 19 — check duplicates with AI before submitting).
  */
 const NO_ROUND = "Hiện không có đợt sáng kiến nào đang nhận hồ sơ.";
 const blocked = (message: string) =>
@@ -134,6 +137,7 @@ export function InnovationFormWizard({ innovationId }: { innovationId?: string }
   }
   if (setup.isPending) return <p role="status" className="p-6 text-sm text-slate-600">Đang tải biểu mẫu của đợt…</p>;
   if (setup.isError) return blocked(getErrorMessage(setup.error, COMMON_UI_MESSAGES.formTemplateOpenFailed));
+  if (setup.data.submitted) return blocked("Sáng kiến đã nộp nên không chỉnh sửa được nữa.");
   return <Wizard setup={setup.data} innovationId={innovationId} />;
 }
 
@@ -171,9 +175,9 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
         const t = setup.templates[f.type];
         await innovationApi.generateDocument({ innovationId: id, formTemplateId: t.id, templateVersionId: t.version!.id, formData: all[f.type], context: sourceContexts[f.type] });
       }
-      if (!setup.submitted) await innovationApi.submit(id);
+      await innovationApi.submit(id);
       await cache.invalidateQueries();
-      toast.success(setup.submitted ? COMMON_UI_MESSAGES.innovationDossierUpdated : COMMON_UI_MESSAGES.innovationDossierSubmitted);
+      toast.success(COMMON_UI_MESSAGES.innovationDossierSubmitted);
       notifyAiCheck(id);
       navigate(`/innovations/${id}`);
     } catch (e) {
@@ -197,10 +201,11 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
     } else await submit(all, sourceContexts);
   };
 
-  /** "Lưu nháp": lưu thông tin chung và phần đang điền dở của Mẫu 1 / Mẫu 2 (không bắt đủ ô bắt buộc); ở lại trang. */
-  const saveDraft = async () => {
-    if (!name.trim() || isScore === null) { setStep(0); return setError("Nhập tên sáng kiến và chọn loại sáng kiến để lưu nháp."); }
-    if (coInnovations.some(co => !co.coInnovatorFullName.trim())) { setStep(0); return setError("Vui lòng nhập họ tên đồng tác giả hoặc xóa dòng còn trống."); }
+  /** "Lưu nháp": lưu thông tin chung và phần đang điền dở của Mẫu 1 / Mẫu 2 (không bắt đủ ô bắt buộc); ở lại trang.
+   *  Trả id sáng kiến (undefined: chưa lưu được). quiet: không báo "Đã lưu" (dùng trước khi AI kiểm tra). */
+  const saveDraft = async (quiet = false): Promise<string | undefined> => {
+    if (!name.trim() || isScore === null) { setStep(0); setError("Nhập tên sáng kiến và chọn loại sáng kiến để lưu nháp."); return; }
+    if (coInnovations.some(co => !co.coInnovatorFullName.trim())) { setStep(0); setError("Vui lòng nhập họ tên đồng tác giả hoặc xóa dòng còn trống."); return; }
     setError(""); setBusy(true);
     try {
       const body = { innovationRoundId: setup.roundId, innovationName: name.trim(), isScore: isScore!, coInnovations, action: "DRAFT" };
@@ -215,13 +220,18 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
       }
       setDirty({});
       await cache.invalidateQueries();
-      toast.success("Đã lưu bản nháp. Bạn có thể điền tiếp hoặc quay lại sau.");
+      if (!quiet) toast.success("Đã lưu bản nháp. Bạn có thể điền tiếp hoặc quay lại sau.");
+      return id;
     } catch (e) {
       setError(getErrorMessage(e, "Không lưu được bản nháp."));
     } finally {
       setBusy(false);
     }
   };
+
+  // AI kiểm tra trùng trước khi nộp: lưu nháp (kể cả mẫu đang điền) rồi kiểm tra; nộp rồi thì không sửa được nữa
+  const draftCheck = useDraftCheck(() => saveDraft(true));
+  const [showCheck, setShowCheck] = useState(false);
 
   // the form validates on submit; its own "Tạo & tải Word" button is hidden, the wizard buttons submit it
   const next = async () => {
@@ -290,12 +300,26 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
       <div className="flex justify-between gap-2">
         <Button variant="outline" disabled={busy} onClick={() => (step === 0 ? navigate(-1) : setStep(step - 1))}>{step === 0 ? "Huỷ" : "Quay lại"}</Button>
         <div className="flex gap-2">
-          {!setup.submitted && <Button variant="outline" disabled={busy} onClick={saveDraft}>Lưu nháp</Button>}
+          {step === FORMS.length && <DraftCheckButton pending={draftCheck.isPending} onClick={() => draftCheck.mutate(undefined, { onSuccess: (r) => r && setShowCheck(true) })} />}
+          <Button variant="outline" disabled={busy} onClick={() => saveDraft()}>Lưu nháp</Button>
           <Button className="bg-[#21409A] text-white" disabled={busy} onClick={next}>
-            {busy ? "Đang xử lý…" : step < FORMS.length ? "Tiếp" : setup.submitted ? "Lưu thay đổi" : "Nộp hồ sơ"}
+            {busy ? "Đang xử lý…" : step < FORMS.length ? "Tiếp" : "Nộp hồ sơ"}
           </Button>
         </div>
       </div>
+      {showCheck && draftCheck.data && (
+        <Dialog open onOpenChange={(open) => !open && setShowCheck(false)}>
+          <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>AI kiểm tra trùng trước khi nộp</DialogTitle>
+              <DialogDescription>
+                So với sáng kiến đã nộp cùng đợt và sáng kiến đã được công nhận. Kết quả chỉ mang tính tham khảo, không được lưu.
+              </DialogDescription>
+            </DialogHeader>
+            <DraftCheckResult candidates={draftCheck.data.candidates} />
+          </DialogContent>
+        </Dialog>
+      )}
     </main>
   );
 }
