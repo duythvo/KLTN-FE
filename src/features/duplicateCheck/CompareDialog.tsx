@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { duplicateCheckApi, SECTION_LABEL, type DuplicateCandidate } from "./api";
+import { SECTION_LABEL, type CompareSection } from "./api";
 
 /** Tô các đoạn giống nguyên văn (spans: vị trí ký tự [đầu, cuối)). */
 function Highlighted({ text, spans }: { text: string; spans: [number, number][] }) {
@@ -18,16 +18,19 @@ function Highlighted({ text, spans }: { text: string; spans: [number, number][] 
 }
 
 /** [So sánh]: hai sáng kiến theo từng phần, % giống, đoạn giống nguyên văn được tô đỏ. Không tốn phí AI. */
-export function CompareDialog({ innovationId, other, onClose }: { innovationId: string; other: DuplicateCandidate; onClose: () => void }) {
-  const q = useQuery({
-    queryKey: ["duplicate-compare", innovationId, other.documentId],
-    queryFn: () => duplicateCheckApi.compare(innovationId, other.documentId),
-  });
+export function CompareDialog({ pair, title, labels = ["Sáng kiến này", "Sáng kiến tương tự"], load, onClose }: {
+  pair: [string, string];
+  title: string;
+  labels?: [string, string];
+  load: () => Promise<{ sections: CompareSection[] }>;
+  onClose: () => void;
+}) {
+  const q = useQuery({ queryKey: ["duplicate-compare", ...pair], queryFn: load });
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90vh] max-w-5xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>So sánh với: {other.title}</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
           <DialogDescription>Đoạn tô đỏ là đoạn giống nguyên văn (từ 8 từ liên tiếp trở lên).</DialogDescription>
         </DialogHeader>
         {q.isPending && <p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="h-4 w-4 animate-spin" /> Đang tải…</p>}
@@ -35,8 +38,8 @@ export function CompareDialog({ innovationId, other, onClose }: { innovationId: 
         {q.data && (
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4 text-xs font-semibold uppercase text-slate-500">
-              <span>Sáng kiến này</span>
-              <span>Sáng kiến tương tự</span>
+              <span>{labels[0]}</span>
+              <span>{labels[1]}</span>
             </div>
             {q.data.sections.map((s) => (
               <section key={s.section} className="space-y-2">

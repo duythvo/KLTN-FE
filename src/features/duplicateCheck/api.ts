@@ -60,6 +60,42 @@ export const duplicateCheckApi = {
     (await apiClient.get<Api<Record<string, DuplicateLevel>>>("/api/innovations/duplicate-levels", { params: { ids: ids.join(",") } })).data.result,
 };
 
+export interface ScanMember {
+  id: string;
+  title: string;
+  departmentName?: string | null;
+  academicYear?: string | null;
+  recognized: boolean;
+  roundId?: string | null;
+}
+export interface ScanPair { a: string; b: string; score: number; level: DuplicateLevel; copiedRatio: number }
+export interface Scan {
+  id: number;
+  roundId: string;
+  status: "RUNNING" | "DONE" | "FAILED";
+  progress: number;
+  total: number;
+  groups: { members: ScanMember[]; pairs: ScanPair[] }[];
+  startedAt: string;
+  finishedAt: string | null;
+}
+export interface SyncStatus { running: boolean; indexed?: number; failed?: number; removed?: number; error?: string | null; finishedAt?: string }
+export interface Usage { month: string; costUsd: number; budgetMonthlyUsd: number; budgetDailyUsd: number }
+
+/** Trang Rà soát trùng (QLKH / ADMIN). */
+export const aiAdminApi = {
+  latestScan: async (roundId: string) =>
+    (await apiClient.get<Api<Scan | null>>("/api/ai/scans/latest", { params: { roundId } })).data.result ?? null,
+  startScan: async (roundId: string) => (await apiClient.post<Api<Scan>>("/api/ai/scans", null, { params: { roundId } })).data.result,
+  sync: async () => (await apiClient.post<Api<SyncStatus>>("/api/ai/sync")).data.result,
+  syncStatus: async () => (await apiClient.get<Api<SyncStatus>>("/api/ai/sync")).data.result,
+  usage: async () => (await apiClient.get<Api<Usage>>("/api/ai/usage")).data.result,
+  compare: async (a: string, b: string) =>
+    (await apiClient.get<Api<{ sections: CompareSection[] }>>("/api/ai/pairs/compare", { params: { a, b } })).data.result,
+  explain: async (a: string, b: string) =>
+    (await apiClient.post<Api<Explanation>>("/api/ai/pairs/explain", null, { params: { a, b } })).data.result,
+};
+
 export const LEVEL_LABEL: Record<DuplicateLevel, string> = {
   NONE: "Không trùng",
   SAME_TOPIC: "Cùng chủ đề",

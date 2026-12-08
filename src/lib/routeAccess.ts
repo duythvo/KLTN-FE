@@ -45,6 +45,7 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   "/councils/plan": COUNCIL_CREATORS,
   "/innovation-rounds": ROUND_ADMINS,
   "/innovation-rounds/scoring-rules": ["QUAN_TRI_VIEN_QLKH_HTQT"],
+  "/innovation-rounds/duplicate-scan": ROUND_ADMINS,
   "/innovation-rounds/:subpage": ROUND_ADMINS,
   "/templates/:id/visual-editor": ROUND_ADMINS,
   "/templates/new": ROUND_ADMINS,

@@ -134,7 +134,10 @@ export function DuplicateCheckPanel({ innovationId, isDraft }: { innovationId: s
           <p className="text-xs text-slate-400">Kiểm tra lúc {format(new Date(view.checkedAt), "HH:mm dd/MM/yyyy")}</p>
         )}
       </CardContent>
-      {comparing && <CompareDialog innovationId={innovationId} other={comparing} onClose={() => setComparing(null)} />}
+      {comparing && (
+        <CompareDialog pair={[innovationId, comparing.documentId]} title={`So sánh với: ${comparing.title}`}
+          load={() => duplicateCheckApi.compare(innovationId, comparing.documentId)} onClose={() => setComparing(null)} />
+      )}
     </Card>
   );
 }
