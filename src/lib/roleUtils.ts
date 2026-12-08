@@ -1,4 +1,5 @@
 import type { UserResponse } from "@/services/user.types";
+import { EVALUATION_ENABLED } from "@/lib/features";
 
 // ─── Role name constants ───────────────────────────────────────────────────────
 // Khớp tên vai trò backend trả về (thống nhất 2026-11-27: mô hình 11 vai trò, xem docs/NGHIEP-VU.md)
@@ -73,8 +74,8 @@ export function hasAllRoles(
 /** Vào được phân hệ Sáng kiến (một người nhiều vai trò thì vào được hợp các phân hệ). */
 export const canUseInnovation = (user: UserResponse | null | undefined) => hasRole(user, ROLES.ADMIN, ...INNOVATION_ROLES);
 
-/** Vào được phân hệ Đánh giá & Thi đua. */
-export const canUseEvaluation = (user: UserResponse | null | undefined) => hasRole(user, ROLES.ADMIN, ...EVALUATION_ROLES);
+/** Vào được phân hệ Đánh giá & Thi đua (tạm ngưng: luôn false kể cả ADMIN khi cờ EVALUATION_ENABLED tắt). */
+export const canUseEvaluation = (user: UserResponse | null | undefined) => EVALUATION_ENABLED && hasRole(user, ROLES.ADMIN, ...EVALUATION_ROLES);
 
 // ─── Convenience predicates ────────────────────────────────────────────────────
 

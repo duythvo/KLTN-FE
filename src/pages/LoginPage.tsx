@@ -47,12 +47,10 @@ function LoginPage() {
 
         <div className="relative z-10 text-center">
           <h2 className="text-2xl 2xl:text-3xl font-bold text-white leading-snug">
-            Hệ thống Quản lý Sáng kiến
-            <br />
-            và Đánh giá Viên chức IUH
+            Hệ thống Quản lý Sáng kiến IUH
           </h2>
           <p className="mt-3 text-sm 2xl:mt-4 2xl:text-base text-white/60 max-w-xs 2xl:max-w-md mx-auto leading-relaxed">
-            Nền tảng quản lý sáng kiến và đánh giá, xếp loại viên chức
+            Nền tảng quản lý sáng kiến
             của Đại học Công nghiệp TP. Hồ Chí Minh.
           </p>
         </div>
@@ -79,7 +77,7 @@ function LoginPage() {
               className="h-16 2xl:h-20 w-auto object-contain"
             />
             <p className="mt-3 text-center text-xs text-slate-400 leading-relaxed">
-              Hệ thống Quản lý Sáng kiến và Đánh giá Viên chức IUH
+              Hệ thống Quản lý Sáng kiến IUH
             </p>
           </div>
 

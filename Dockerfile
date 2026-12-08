@@ -7,7 +7,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
 # .env bị .dockerignore loại, nên tên app (tiêu đề tab) truyền vào lúc build
-ARG VITE_APP_NAME="HỆ THỐNG QUẢN LÝ SÁNG KIẾN VÀ ĐÁNH GIÁ VIÊN CHỨC IUH"
+ARG VITE_APP_NAME="HỆ THỐNG QUẢN LÝ SÁNG KIẾN IUH"
 ENV VITE_APP_NAME=$VITE_APP_NAME
 # Build WITHOUT VITE_API_BASE_URL → dist uses /api (default fallback)
 RUN npm run build

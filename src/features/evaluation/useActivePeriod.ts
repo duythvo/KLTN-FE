@@ -7,8 +7,8 @@ import type { PeriodResponseDto } from "@/services/evaluation.types";
  * Trang thao tác dùng đợt này, không cho chọn đợt khác; chỉ trang xem lịch sử mới chọn đợt cũ (dùng `periods`).
  * Danh sách đợt được cache 60 giây dùng chung giữa các trang.
  */
-export function useActivePeriod() {
-  const query = useQuery({ queryKey: ["evaluation-periods"], queryFn: evaluationApi.getPeriods, staleTime: 60_000 });
+export function useActivePeriod(enabled = true) {
+  const query = useQuery({ queryKey: ["evaluation-periods"], queryFn: evaluationApi.getPeriods, enabled, staleTime: 60_000 });
   const periods: PeriodResponseDto[] = query.data ?? [];
   return {
     activePeriod: periods.find((p) => p.status === "OPEN") ?? null,

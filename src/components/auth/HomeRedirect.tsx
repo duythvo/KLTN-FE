@@ -11,7 +11,7 @@ import { Navigate } from "react-router-dom";
  */
 export function HomeRedirect() {
   const { user, isLoadingUser } = useAuth();
-  const { activePeriod, loading } = useActivePeriod();
+  const { activePeriod, loading } = useActivePeriod(canUseEvaluation(user));
   if (!user) return isLoadingUser ? <PageLoading /> : <Navigate to="/dashboard" replace />; // chưa đăng nhập: trang chủ tự chuyển về đăng nhập
   if (!canUseEvaluation(user)) return <Navigate to="/dashboard" replace />;
   if (!canUseInnovation(user)) return <Navigate to="/evaluation/dashboard" replace />;

@@ -65,7 +65,7 @@ export function Header({ onMenuToggle, isSidebarOpen, isDesktopCollapsed = false
 
       {/* ── System title ─────────────────────────────────────────────── */}
       <p className="min-w-0 flex-1 text-sm font-semibold text-white md:text-base">
-        Hệ thống Quản lý Sáng kiến và Đánh giá Viên chức
+        Hệ thống Quản lý Sáng kiến
       </p>
 
       {/* ── Actions ──────────────────────────────────────────────────── */}

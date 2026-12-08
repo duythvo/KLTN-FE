@@ -8,6 +8,7 @@ import { Suspense,useEffect,useState } from "react";
 import { PageSkeleton } from "@/components/common/PageSkeleton";
 import { Navigate,Outlet,useLocation } from "react-router-dom";
 import { canAccessPath, isEvaluationPath, isInnovationPath, moduleHome } from "@/lib/routeAccess";
+import { canUseEvaluation, canUseInnovation } from "@/lib/roleUtils";
 
 /**
  * DashboardLayout
@@ -56,6 +57,10 @@ export function DashboardLayout() {
     return <Navigate to={home} replace />;
   }
 
+  // vai trò chỉ thuộc phân hệ Đánh giá (vd TC-HC) khi phân hệ này tạm ngưng: chỉ còn trang tài khoản
+  const noModule = !canUseInnovation(user) && !canUseEvaluation(user)
+    && !["/profile", "/change-password"].includes(location.pathname);
+
   return (
     // Outer wrapper fills the full viewport — flex row
     <div className="flex h-screen overflow-hidden bg-slate-50">
@@ -87,7 +92,14 @@ export function DashboardLayout() {
         )}>
           {/* lazy pages load here: sidebar and header stay, only the content area shows a skeleton */}
           <Suspense fallback={<PageSkeleton />}>
-            <Outlet context={{ isDesktopCollapsed, setIsDesktopCollapsed }} />
+            {noModule ? (
+              <div role="status" className="mx-auto mt-10 max-w-lg rounded-xl border border-amber-200 bg-amber-50 p-6 text-center">
+                <h2 className="text-lg font-semibold text-amber-900">Phân hệ Đánh giá &amp; Thi đua đã ngưng sử dụng</h2>
+                <p className="mt-2 text-sm text-amber-800">Tài khoản của bạn hiện không có chức năng nào khác. Bạn vẫn có thể xem hồ sơ cá nhân và đổi mật khẩu.</p>
+              </div>
+            ) : (
+              <Outlet context={{ isDesktopCollapsed, setIsDesktopCollapsed }} />
+            )}
           </Suspense>
         </main>
       </div>

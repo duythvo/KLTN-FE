@@ -81,10 +81,10 @@ export const moduleHome = (user: UserResponse | null | undefined): string =>
 /** Whether the user may open `path` (query string ignored). Unguarded pages are open to every signed-in user of that module. */
 export function canAccessPath(user: UserResponse | null | undefined, path: string): boolean {
   const roles = user?.roles?.map((r) => r.name) ?? [];
-  if (roles.includes("ADMIN")) return true;
   const clean = path.split("?")[0];
-  // tách phân hệ theo vai trò (BE chặn tương ứng ở SecurityConfig)
+  // tách phân hệ theo vai trò (BE chặn tương ứng ở SecurityConfig); phân hệ Đánh giá tạm ngưng thì chặn cả ADMIN
   if (isEvaluationPath(clean) && !canUseEvaluation(user)) return false;
+  if (roles.includes("ADMIN")) return true;
   if (isInnovationPath(clean) && !canUseInnovation(user)) return false;
   // an exact pattern wins over a ":param" one (e.g. /innovation-rounds/scoring-rules vs /innovation-rounds/:subpage)
   const key = clean in ROUTE_ROLES ? clean : Object.keys(ROUTE_ROLES).find((p) => matches(p, clean));
