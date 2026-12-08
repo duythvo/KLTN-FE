@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { DuplicateBadge } from "@/features/duplicateCheck/DuplicateBadge";
+import { useDuplicateLevels } from "@/features/duplicateCheck/useDuplicateLevels";
 import { apiClient } from "@/lib/axios";
 import { InnovationIndicators } from "@/features/innovations/components/InnovationIndicators";
 import { InnovationStageSelect } from "@/features/innovations/components/InnovationStageTabs";
@@ -70,6 +72,7 @@ export default function FacultyInnovationsPage() {
     keyword: keyword || undefined,
     stage: stageParam(stage),
   });
+  const duplicateLevels = useDuplicateLevels(innovations.map((i) => i.id));
   const counts = useStageCounts("FACULTY", { roundId: queryRoundId });
 
   const progress=useQuery({queryKey:["innovation-review-progress",user?.id,innovations.map(i=>i.id)],enabled:innovations.length>0,
@@ -229,7 +232,7 @@ export default function FacultyInnovationsPage() {
               header: "Trạng thái",
               align: "left",
               width: "w-36",
-              cell: (item: InnovationResponse) => <InnovationStatusBadge status={item.status} />,
+              cell: (item: InnovationResponse) => <div className="flex flex-wrap items-center gap-1"><InnovationStatusBadge status={item.status} /><DuplicateBadge level={duplicateLevels[item.id]} hideLow /></div>,
             },
             {
               header: "Thao tác",

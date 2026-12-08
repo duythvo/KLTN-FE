@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlarmClock, BadgeCheck, Bell, CalendarCheck2, CheckCheck, FileWarning, Undo2 } from "lucide-react";
+import { AlarmClock, BadgeCheck, Bell, CalendarCheck2, CheckCheck, FileWarning, ScanSearch, Undo2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,6 +29,7 @@ const ICONS: Record<NotificationType, typeof Bell> = {
   VOTE_OPENED: AlarmClock,
   RATING_IMPORT_REQUESTED: CalendarCheck2,
   DECISION_ISSUED: BadgeCheck,
+  DUPLICATE_SUSPECTED: ScanSearch,
 };
 
 /** "5 phút trước", "2 giờ trước", "3 ngày trước", hoặc ngày dd/MM/yyyy. */

@@ -16,7 +16,8 @@ export type NotificationType =
   | "HISTORY_REVIEWED"
   | "UNIT_HEAD_ASSIGNED"
   | "VOTE_OPENED"
-  | "RATING_IMPORT_REQUESTED";
+  | "RATING_IMPORT_REQUESTED"
+  | "DUPLICATE_SUSPECTED";
 
 export interface NotificationDto {
   id: string;

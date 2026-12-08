@@ -51,6 +51,7 @@ import { toast } from "sonner";
 import { innovationApi } from "../api";
 import { useCreateInnovation, useUpdateInnovation } from "../hooks/useInnovationMutations";
 import { InnovationDocuments } from "./InnovationDocuments";
+import { DuplicateCheckPanel } from "@/features/duplicateCheck/DuplicateCheckPanel";
 import { InnovationFormContent } from "./InnovationFormContent";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 
@@ -662,6 +663,9 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
               </Card>
             </div>
           </div>
+          {id && !isNew && existingInnovation && (
+            <DuplicateCheckPanel innovationId={id} isDraft={existingInnovation.status === "DRAFT"} />
+          )}
         </TabsContent>
 
         {/* ── THẺ 2: NỘI DUNG FORM (2 BIỂU MẪU DỌC A4) ─────────────────────── */}
