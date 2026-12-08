@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { Columns2, Loader2, RefreshCw, ScanSearch, Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CompareDialog } from "./CompareDialog";
 import { DuplicateBadge } from "./DuplicateBadge";
+import { useDuplicateCheck } from "./useDuplicateCheck";
 import { duplicateCheckApi, SECTION_LABEL, type DuplicateCandidate, type Explanation } from "./api";
 
 const errorMessage = (e: unknown) =>
@@ -18,18 +19,12 @@ export function DuplicateCheckPanel({ innovationId, isDraft }: { innovationId: s
   const [comparing, setComparing] = useState<DuplicateCandidate | null>(null);
   const [explained, setExplained] = useState<Record<string, Explanation>>({});
 
-  const check = useQuery({
-    queryKey: ["duplicate-check", innovationId],
-    queryFn: () => duplicateCheckApi.get(innovationId),
-    // đang chờ AI: hỏi lại mỗi 10 giây
-    refetchInterval: (q) => (q.state.data?.status === "PENDING" ? 10_000 : false),
-  });
+  const check = useDuplicateCheck(innovationId);
   const recheck = useMutation({
     mutationFn: () => duplicateCheckApi.recheck(innovationId),
     onSuccess: () => {
       toast.success("Đã đưa vào hàng chờ, kết quả có sau khoảng 1 phút.");
-      // hàng chờ ở BE chạy sau 15 giây: hỏi lại để thấy trạng thái "đang kiểm tra"
-      setTimeout(() => qc.invalidateQueries({ queryKey: ["duplicate-check", innovationId] }), 20_000);
+      qc.invalidateQueries({ queryKey: ["duplicate-check", innovationId] });
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
@@ -44,7 +39,7 @@ export function DuplicateCheckPanel({ innovationId, isDraft }: { innovationId: s
   const candidates = view.result?.candidates ?? [];
 
   return (
-    <Card className="border border-slate-200 bg-white shadow-xs">
+    <Card id="sk-ai" className="scroll-mt-24 border border-slate-200 bg-white shadow-xs">
       <CardHeader className="flex min-h-14 flex-row flex-wrap items-center justify-between gap-3 space-y-0 border-b border-slate-100 p-4">
         <CardTitle className="flex items-center gap-2 text-sm font-semibold">
           <ScanSearch className="h-4 w-4 text-[#21409A]" />

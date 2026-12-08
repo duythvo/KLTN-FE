@@ -52,6 +52,8 @@ import { innovationApi } from "../api";
 import { useCreateInnovation, useUpdateInnovation } from "../hooks/useInnovationMutations";
 import { InnovationDocuments } from "./InnovationDocuments";
 import { DuplicateCheckPanel } from "@/features/duplicateCheck/DuplicateCheckPanel";
+import { DuplicateAlert } from "@/features/duplicateCheck/DuplicateAlert";
+import { notifyAiCheck } from "@/features/duplicateCheck/notifyAiCheck";
 import { InnovationFormContent } from "./InnovationFormContent";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 
@@ -204,6 +206,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
         onSuccess: (res) => {
           const newId = res.data.result.id;
           toast.success(andSubmit ? COMMON_UI_MESSAGES.innovationSubmitted : COMMON_UI_MESSAGES.innovationDraftSaved);
+          if (andSubmit) notifyAiCheck(newId);
           navigate(`/innovations/${newId}`);
         },
         onError: () => toast.error(COMMON_UI_MESSAGES.innovationSaveFailed),
@@ -212,6 +215,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
       updateInnovation(payload, {
         onSuccess: () => {
           toast.success(andSubmit ? COMMON_UI_MESSAGES.innovationSubmitted : COMMON_UI_MESSAGES.innovationDraftUpdated);
+          if (andSubmit && id) notifyAiCheck(id);
         },
         onError: () => toast.error(COMMON_UI_MESSAGES.innovationSaveFailed),
       });
@@ -294,6 +298,14 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
         <p role="status" className="rounded-md border border-slate-200 bg-white p-3 text-sm text-slate-700">
           Đợt được chọn hiện không tiếp nhận hồ sơ. Tạo, lưu và nộp sáng kiến chỉ thực hiện trong thời gian tiếp nhận; giai đoạn chấm điểm và công bố đã khóa chỉnh sửa.
         </p>
+      )}
+
+      {id && !isNew && (
+        <DuplicateAlert innovationId={id} onOpen={() => {
+          setActiveTab("overview");
+          // chờ tab Tổng quan hiện ra rồi mới cuộn tới khối kết quả
+          setTimeout(() => document.getElementById("sk-ai")?.scrollIntoView({ behavior: "smooth" }), 50);
+        }} />
       )}
 
       {!isNew && (
