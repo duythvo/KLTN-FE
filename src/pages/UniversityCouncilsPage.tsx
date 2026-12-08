@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
-import { Plus, Clock, CheckCircle2 } from "lucide-react";
+import { Plus, Sparkles, Clock, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CouncilList } from "@/features/councils/components/CouncilList";
@@ -48,6 +48,12 @@ export default function UniversityCouncilsPage() {
         ]}
         title="Hội đồng Thẩm định Cấp Trường"
         actions={canCreate ? (
+          <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => navigate("/councils/plan?level=TRUONG")}
+            className="text-xs gap-1.5 shrink-0 cursor-pointer" title="Chia giảng viên và sáng kiến thành nhiều hội đồng có khối lượng chấm tương đương">
+            <Sparkles className="h-4 w-4 text-[#21409A]" />
+            Đề xuất chia hội đồng
+          </Button>
           <Button
             onClick={() => navigate("/councils/create?level=TRUONG")}
             className="bg-[#21409A] hover:bg-[#1b347d] text-white shadow-xs text-xs gap-1.5 shrink-0 cursor-pointer"
@@ -55,6 +61,7 @@ export default function UniversityCouncilsPage() {
             <Plus className="h-4 w-4" />
             Thành lập hội đồng Trường
           </Button>
+          </div>
         ) : undefined}
       />
 

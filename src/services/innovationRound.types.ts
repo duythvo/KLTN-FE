@@ -93,6 +93,10 @@ export interface ScoringCriteriaRequest {
 
 export interface InnovationDecisionRequest {
   passingScore?: number;
+  /** Ngưỡng chấm lệch (điểm, thang 100): |tổng − trung vị phiếu người khác| ≥ ngưỡng thì cảnh báo. Mặc định 15. */
+  deviationThreshold?: number;
+  /** Ngưỡng lệch theo tiêu chí (% điểm tối đa của tiêu chí). Mặc định 40. */
+  criterionDeviationPct?: number;
   sourceDecisionId?: string;
   decisionNumber?: string;
   yearDecision?: number;

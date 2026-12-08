@@ -118,6 +118,24 @@ export const councilApi = {
   removeMember: (councilId: string, userId: string) =>
     apiClient.delete<ApiCouncilResponse>(`/api/councils/${councilId}/members/${userId}`),
 
+  /** Phiếu chấm lệch + độ lệch hệ thống từng thành viên (người quản lý hội đồng). */
+  getDeviations: (councilId: string) =>
+    apiClient.get<ApiResponse<import("@/services/council.types").CouncilDeviationResponse>>(`/api/councils/${councilId}/deviations`),
+  requestRescore: (councilId: string, scoreId: string, reason: string) =>
+    apiClient.post<ApiCouncilScoreResponse>(`/api/councils/${councilId}/scores/${scoreId}/request-rescore`, { reason }),
+  acceptDeviation: (councilId: string, scoreId: string, reason: string) =>
+    apiClient.post<ApiCouncilScoreResponse>(`/api/councils/${councilId}/scores/${scoreId}/accept-deviation`, { reason }),
+
+  /** Đề xuất chia hội đồng (không ghi dữ liệu). */
+  plan: (body: import("@/services/council.types").CouncilPlanRequest) =>
+    apiClient.post<ApiResponse<import("@/services/council.types").CouncilPlanResponse>>("/api/councils/plan", body),
+  /** Tạo nhiều hội đồng theo phương án. */
+  createBatch: (body: import("@/services/council.types").CouncilBatchRequest) =>
+    apiClient.post<ApiResponse<import("@/services/council.types").CouncilResponse[]>>("/api/councils/batch", body),
+  /** Chia sáng kiến đang chờ đều vào các hội đồng đang hoạt động (rebalance: xếp lại cả bài chưa ai chấm). */
+  distribute: (body: { level: import("@/services/council.types").ReviewCouncilLevel; roundId: string; departmentId?: string; rebalance?: boolean }) =>
+    apiClient.post<ApiResponse<{ assigned: number; moved: number; warnings: string[] }>>("/api/councils/distribute", body),
+
   /** GET /api/councils/{councilId}/innovations/{innovationId}/scores — Danh sách phiếu chấm chi tiết */
   getInnovationScores: (councilId: string, innovationId: string) =>
     apiClient.get<any>(`/api/councils/${councilId}/innovations/${innovationId}/scores`),

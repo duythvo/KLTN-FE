@@ -25,6 +25,7 @@ const InnovationDetailPage    = lazy(() => import("@/pages/InnovationDetailPage"
 const CouncilsPage            = lazy(() => import("@/pages/CouncilsPage"));
 const CreateCouncilPage       = lazy(() => import("@/pages/CreateCouncilPage"));
 const CouncilDetailPage       = lazy(() => import("@/pages/CouncilDetailPage"));
+const CouncilPlanPage         = lazy(() => import("@/pages/CouncilPlanPage"));
 const CouncilScoreSheetsPage  = lazy(() => import("@/pages/CouncilScoreSheetsPage"));
 const ScoringRuleSetsPage = lazy(() => import("@/pages/ScoringRuleSetsPage"));
 const InnovationRoundsPage    = lazy(() => import("@/pages/InnovationRoundsPage"));
@@ -226,6 +227,7 @@ function App() {
               {/* Councils (General / Legacy) */}
               <Route path="/councils" element={<RoleRoute allowedRoles={ROUTE_ROLES["/councils"]}><CouncilsPage /></RoleRoute>} />
               <Route path="/councils/create" element={<RoleRoute allowedRoles={ROUTE_ROLES["/councils/create"]}><CreateCouncilPage /></RoleRoute>} />
+              <Route path="/councils/plan" element={<RoleRoute allowedRoles={ROUTE_ROLES["/councils/create"]}><CouncilPlanPage /></RoleRoute>} />
               <Route path="/councils/:id" element={<CouncilDetailPage />} />
               <Route path="/councils/:id/innovations/:innovationId/scores" element={<CouncilScoreSheetsPage />} />
 

@@ -39,6 +39,7 @@ import { COUNCIL_MESSAGES } from "@/constants/messages";
 import { useAuth } from "@/context/AuthContext";
 import { councilApi } from "@/features/councils/api";
 import { ScoreDialog } from "@/features/councils/components/ScoreDialog";
+import { DeviationPanel } from "@/features/councils/components/DeviationPanel";
 import {
 useAddCouncilMember,
 useCompleteCouncil,
@@ -57,8 +58,10 @@ import { useMutation,useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { vi } from "date-fns/locale";
 import {
+AlertTriangle,
 ArrowLeft,
 Award,
+Shuffle,
 Building2,
 CheckCircle2,
 Eye,
@@ -206,6 +209,9 @@ export default function CouncilDetailPage() {
 
   const isCompleted = council.status === "COMPLETED";
   const innovations: CouncilInnovationResponse[] = innovationsData?.content ?? [];
+  // Từ 2026-12-08 Hội đồng Trường chấm điểm như Khoa; chỉ hội đồng Trường đã có phiếu bầu cũ còn biểu quyết
+  const voting = council.reviewCouncilLevel === "TRUONG" && innovations.some((item) => !!item.schoolVote);
+  const pendingStatus = council.reviewCouncilLevel === "TRUONG" ? "PENDING_TRUONG_REVIEW" : "PENDING_KHOA_REVIEW";
 
   // Chair member
   const chairMember = members.find((m) => m.role === "CHU_TICH");
@@ -228,7 +234,7 @@ export default function CouncilDetailPage() {
             <div><p className="text-sm text-slate-600">Từ chối</p><p className="text-2xl font-semibold text-red-700">{progress.rejected}</p></div>
             <div><p className="text-sm text-slate-600">Chờ</p><p className="text-2xl font-semibold text-slate-900">{progress.pending}</p></div>
           </div>
-          <p className="text-sm text-slate-600">{council.reviewCouncilLevel === "TRUONG" ? "Đã chốt biểu quyết" : "Đã chấm đủ"} {scoredInnovations}/{totalToScore} sáng kiến · {progress.trackingOnly} sáng kiến chỉ theo dõi</p>
+          <p className="text-sm text-slate-600">{voting ? "Đã chốt biểu quyết" : "Đã chấm đủ"} {scoredInnovations}/{totalToScore} sáng kiến · {progress.trackingOnly} sáng kiến chỉ theo dõi</p>
           <Progress value={completionPercentage} className="h-2 bg-slate-100" />
         </> : <p role="status">Chưa có dữ liệu tiến độ.</p>}
       </CardContent>
@@ -290,6 +296,28 @@ export default function CouncilDetailPage() {
         onError: (err: unknown) =>
           toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.councilMemberRemoveFailed)),
       });
+    }
+  };
+
+  const distribute = async () => {
+    if (!council.roundId) return;
+    const ok = await confirmAction({
+      title: "Phân bổ sáng kiến đều giữa các hội đồng?",
+      description: "Sáng kiến đang chờ và các bài chưa ai chấm sẽ được xếp lại vào các hội đồng đang hoạt động cùng cấp"
+        + (council.reviewCouncilLevel === "KHOA" ? " của khoa" : "") + ": số bài mỗi hội đồng lệch nhau tối đa 1, tránh hội đồng có tác giả"
+        + (council.reviewCouncilLevel === "TRUONG" ? ", ưu tiên tránh hội đồng có người cùng khoa với tác giả." : "."),
+      confirmText: "Phân bổ",
+      destructive: false,
+    });
+    if (!ok) return;
+    try {
+      const res = await councilApi.distribute({ level: council.reviewCouncilLevel, roundId: council.roundId, departmentId: council.departmentId, rebalance: true });
+      const r = res.data.result;
+      toast.success(`Đã gán ${r.assigned} sáng kiến, chuyển ${r.moved} sáng kiến giữa các hội đồng.`);
+      r.warnings.slice(0, 3).forEach((w) => toast.warning(w));
+      cache.invalidateQueries();
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Không phân bổ được sáng kiến."));
     }
   };
 
@@ -365,6 +393,12 @@ export default function CouncilDetailPage() {
             </Button>
             {canManage && !isCompleted && (
               <>
+                {!voting && council.status !== "CANCELLED" && (
+                  <Button variant="outline" size="sm" onClick={distribute} className="h-8 gap-1 px-2.5 text-xs"
+                    title="Chia đều sáng kiến đang chờ / chưa ai chấm giữa các hội đồng cùng cấp">
+                    <Shuffle className="h-3.5 w-3.5" />Phân bổ đều
+                  </Button>
+                )}
                 <Button
                   onClick={handleCompleteCouncil}
                   disabled={isCompleting || council.status === "CANCELLED" || !progress || progress.pending > 0 || totalInnovations === 0}
@@ -386,7 +420,7 @@ export default function CouncilDetailPage() {
 
       {/* ── 4 Key Functional Tabs ── */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="bg-slate-100 p-1 border border-slate-200 w-full sm:w-auto grid grid-cols-2 sm:grid-cols-4">
+        <TabsList className="bg-slate-100 p-1 border border-slate-200 w-full sm:w-auto grid grid-cols-2 sm:grid-cols-5">
           <TabsTrigger value="overview" className="gap-1.5 text-xs font-medium">
             <Building2 className="h-3.5 w-3.5" />
             Tổng quan & Tiến độ
@@ -403,7 +437,19 @@ export default function CouncilDetailPage() {
             <Award className="h-3.5 w-3.5" />
             Kết quả thẩm định
           </TabsTrigger>
+          {canManage && !voting && (
+            <TabsTrigger value="deviations" className="gap-1.5 text-xs font-medium">
+              <AlertTriangle className="h-3.5 w-3.5" />
+              Phiếu lệch
+            </TabsTrigger>
+          )}
         </TabsList>
+
+        {canManage && !voting && (
+          <TabsContent value="deviations" className="mt-0">
+            <DeviationPanel councilId={id} canAct={!isCompleted && council.status !== "CANCELLED"} />
+          </TabsContent>
+        )}
 
         {/* ══════════════════════════════════════════════════════════════════ */}
         {/* TỔNG QUAN & TIẾN ĐỘ CHẤM ĐIỂM                                       */}
@@ -612,8 +658,8 @@ export default function CouncilDetailPage() {
                     <TableHead className="text-sm font-semibold text-slate-700">Tên sáng kiến</TableHead>
                     <TableHead className="text-sm font-semibold text-slate-700">Tác giả chính</TableHead>
                     <TableHead className="text-sm font-semibold text-slate-700">Trạng thái của sáng kiến</TableHead>
-                    <TableHead className="text-center text-sm font-semibold text-slate-700">{council.reviewCouncilLevel === "TRUONG" ? "Tiến độ biểu quyết" : "Tiến độ chấm"}</TableHead>
-                    <TableHead className="text-center text-sm font-semibold text-slate-700">{council.reviewCouncilLevel === "TRUONG" ? "Đồng ý / Không / Chưa" : "Điểm trung bình"}</TableHead>
+                    <TableHead className="text-center text-sm font-semibold text-slate-700">{voting ? "Tiến độ biểu quyết" : "Tiến độ chấm"}</TableHead>
+                    <TableHead className="text-center text-sm font-semibold text-slate-700">{voting ? "Đồng ý / Không / Chưa" : "Điểm trung bình"}</TableHead>
                     <TableHead className="text-right text-sm font-semibold text-slate-700 pr-4">Thao tác</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -654,7 +700,7 @@ export default function CouncilDetailPage() {
                             {item.isScore ? <InnovationStatusBadge status={item.status} /> : <span className="text-sm text-slate-600">Chỉ theo dõi</span>}
                           </TableCell>
                           <TableCell className="text-center text-sm">
-                            {council.reviewCouncilLevel === "TRUONG" ? item.schoolVote ? (
+                            {voting ? item.schoolVote ? (
                               <Button variant="link" className="h-auto p-0 text-sm text-[#21409A]" aria-label={`Xem phiếu biểu quyết của ${item.innovationName}`}
                                 onClick={() => setScoreModalState({ open: true, innovationId: targetInnId, innovationName: item.innovationName })}>
                                 {item.schoolVote.yes + item.schoolVote.no} / {item.schoolVote.eligibleCount} phiếu →
@@ -662,7 +708,7 @@ export default function CouncilDetailPage() {
                             ) : "—" : item.isScore ? <><span className="font-bold text-[#21409A]">{item.scoreCount ?? 0}</span> / {item.eligibleMemberCount ?? 0} thành viên đủ điều kiện</> : "—"}
                           </TableCell>
                           <TableCell className="text-center text-sm">
-                            {council.reviewCouncilLevel === "TRUONG" ? <VoteTally vote={item.schoolVote} /> : item.isScore && (item.scoreCount ?? 0) > 0 ? (
+                            {voting ? <VoteTally vote={item.schoolVote} /> : item.isScore && (item.scoreCount ?? 0) > 0 ? (
                               <span className={`font-bold ${avg >= passingScore ? "text-emerald-600" : "text-amber-600"}`}>
                                 {avg.toFixed(1)} đ
                               </span>
@@ -684,8 +730,8 @@ export default function CouncilDetailPage() {
                               {item.isScore && !isCompleted && council.status !== "CANCELLED" && isMemberOfCouncil && (
                                 <Button
                                   size="sm"
-                                  disabled={council.reviewCouncilLevel !== "TRUONG" && (!scoringAllowed || !item.canScore)}
-                                   title={council.reviewCouncilLevel === "TRUONG" ? "Xem phiếu và quyền biểu quyết" : !item.canScore ? "Tác giả và đồng tác giả không được tự chấm" : scoringAllowed ? "Chấm điểm sáng kiến" : "Ngoài thời gian chấm điểm"}
+                                  disabled={!voting && (!scoringAllowed || !item.canScore)}
+                                   title={voting ? "Xem phiếu và quyền biểu quyết" : !item.canScore ? "Tác giả và đồng tác giả không được tự chấm" : scoringAllowed ? "Chấm điểm sáng kiến" : "Ngoài thời gian chấm điểm"}
                                   onClick={() =>
                                     setScoreModalState({
                                       open: true,
@@ -696,7 +742,7 @@ export default function CouncilDetailPage() {
                                   className="h-7 text-xs bg-[#21409A] text-white hover:bg-[#21409A]/90"
                                 >
                                   <Award className="mr-1 h-3.5 w-3.5" />
-                                   {council.reviewCouncilLevel === "TRUONG" ? item.schoolVote?.canVote ? "Biểu quyết" : "Xem phiếu" : item.ownScoreId ? "Sửa phiếu" : "Chấm"}
+                                   {voting ? item.schoolVote?.canVote ? "Biểu quyết" : "Xem phiếu" : item.ownScoreId ? "Sửa phiếu" : "Chấm"}
                                 </Button>
                               )}
                             </div>
@@ -739,8 +785,8 @@ export default function CouncilDetailPage() {
                     <TableHead className="w-12 text-center text-sm font-semibold text-slate-700">STT</TableHead>
                     <TableHead className="text-sm font-semibold text-slate-700">Tên sáng kiến</TableHead>
                     <TableHead className="text-sm font-semibold text-slate-700">Tác giả</TableHead>
-                    <TableHead className="text-center text-sm font-semibold text-slate-700">{council.reviewCouncilLevel === "TRUONG" ? "Đã bỏ phiếu" : "Lượt chấm"}</TableHead>
-                    <TableHead className="text-center text-sm font-semibold text-slate-700">{council.reviewCouncilLevel === "TRUONG" ? <span>Đồng ý / Không / Chưa <span className="font-normal text-slate-500">(đạt khi ≥ 50%)</span></span> : `Điểm TB (Chuẩn ≥ ${passingScore}đ)`}</TableHead>
+                    <TableHead className="text-center text-sm font-semibold text-slate-700">{voting ? "Đã bỏ phiếu" : "Lượt chấm"}</TableHead>
+                    <TableHead className="text-center text-sm font-semibold text-slate-700">{voting ? <span>Đồng ý / Không / Chưa <span className="font-normal text-slate-500">(đạt khi ≥ 50%)</span></span> : `Điểm TB (Chuẩn ≥ ${passingScore}đ)`}</TableHead>
                     <TableHead className="text-center text-sm font-semibold text-slate-700">Kết luận</TableHead>
                     <TableHead className="text-right text-sm font-semibold text-slate-700 pr-4">Hành động</TableHead>
                   </TableRow>
@@ -768,12 +814,12 @@ export default function CouncilDetailPage() {
                           {item.authorName || "Giảng viên"}
                         </TableCell>
                         <TableCell className="text-center text-sm">
-                          {council.reviewCouncilLevel === "TRUONG"
+                          {voting
                             ? item.schoolVote ? `${item.schoolVote.yes + item.schoolVote.no} / ${item.schoolVote.eligibleCount} phiếu` : "—"
                             : item.isScore ? `${item.scoreCount ?? 0} / ${item.eligibleMemberCount ?? 0} phiếu` : "Chỉ theo dõi"}
                         </TableCell>
                         <TableCell className="text-center text-sm">
-                          {council.reviewCouncilLevel === "TRUONG" ? (
+                          {voting ? (
                             item.schoolVote ? (
                               <VoteTally vote={item.schoolVote} />
                             ) : <span className="text-slate-400">—</span>
@@ -786,14 +832,14 @@ export default function CouncilDetailPage() {
                           )}
                         </TableCell>
                         <TableCell className="text-center">
-                          {!item.isScore ? <span className="text-sm text-slate-600">Chỉ theo dõi</span> : isCompleted || council.reviewCouncilLevel === "TRUONG" || item.status !== "PENDING_KHOA_REVIEW" ? <InnovationStatusBadge status={item.status} /> : <span className="text-sm">{(item.eligibleMemberCount ?? 0) > 0 && (item.scoreCount ?? 0) >= (item.eligibleMemberCount ?? 0) ? isPassed ? "Đạt (tạm tính)" : "Từ chối (tạm tính)" : "Chờ"}</span>}
+                          {!item.isScore ? <span className="text-sm text-slate-600">Chỉ theo dõi</span> : isCompleted || voting || item.status !== pendingStatus ? <InnovationStatusBadge status={item.status} /> : <span className="text-sm">{(item.eligibleMemberCount ?? 0) > 0 && (item.scoreCount ?? 0) >= (item.eligibleMemberCount ?? 0) ? isPassed ? "Đạt (tạm tính)" : "Từ chối (tạm tính)" : "Chờ"}</span>}
                         </TableCell>
                         <TableCell className="text-right pr-4">
                           <div className="flex flex-wrap justify-end gap-2">
                           {canManage && council.reviewCouncilLevel === "KHOA" && isCompleted && ["PENDING_KHOA_REVIEW", "PENDING_TRUONG_REVIEW"].includes(item.status) && <Button size="sm" disabled={resultAction.isPending || !(item.scoreCount ?? 0)}
                             onClick={() => resultAction.mutate({ innovationId: targetInnId, approved: isPassed })}>Xác nhận kết quả</Button>}
 
-                          {council.reviewCouncilLevel === "TRUONG" ? (
+                          {voting ? (
                             <TooltipProvider delayDuration={200}>
                               <Tooltip>
                                 <TooltipTrigger asChild>
@@ -913,7 +959,7 @@ export default function CouncilDetailPage() {
       </Dialog>
 
       {/* ── Score Dialog ── */}
-      {council.reviewCouncilLevel === "TRUONG" ? scoreModalState.open && <SchoolVoteDialog councilId={id}
+      {voting ? scoreModalState.open && <SchoolVoteDialog councilId={id}
         innovationId={scoreModalState.innovationId} name={scoreModalState.innovationName}
         onClose={() => setScoreModalState(prev => ({ ...prev, open: false }))} /> : <ScoreDialog
         open={scoreModalState.open}

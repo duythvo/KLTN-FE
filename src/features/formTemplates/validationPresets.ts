@@ -16,11 +16,6 @@ export interface ValidationPreset {
   askMax?: boolean;
 }
 
-const RATINGS = ["Hoàn thành xuất sắc nhiệm vụ", "Hoàn thành tốt nhiệm vụ", "Hoàn thành nhiệm vụ", "Không hoàn thành nhiệm vụ"];
-const TITLES = ["Lao động tiên tiến", "Chiến sĩ thi đua cơ sở", "Chiến sĩ thi đua Bộ Công Thương", "Chiến sĩ thi đua toàn quốc",
-  "Tập thể Lao động tiên tiến", "Tập thể Lao động xuất sắc"];
-const AWARDS = ["Giấy khen của Hiệu trưởng", "Bằng khen của Bộ trưởng Bộ Công Thương", "Bằng khen của Thủ tướng Chính phủ", "Huân chương Lao động", "Kỷ niệm chương"];
-
 export const VALIDATION_PRESETS: ValidationPreset[] = [
   { id: "academic_year", label: "Năm học (2024-2025)", hint: "dạng 2024-2025, năm sau = năm trước + 1", types: ["text"], patch: { pattern: "^\\d{4}-\\d{4}$" } },
   { id: "year", label: "Năm (2025)", hint: "4 chữ số, vd 2025", types: ["text"], patch: { pattern: "^\\d{4}$" } },
@@ -30,10 +25,7 @@ export const VALIDATION_PRESETS: ValidationPreset[] = [
   { id: "score", label: "Điểm 0 → tối đa", hint: "từ 0 đến điểm tối đa", types: ["number"], patch: { min: 0 }, askMax: true },
   { id: "percent", label: "Phần trăm (0–100)", hint: "từ 0 đến 100", types: ["number"], patch: { min: 0, max: 100 } },
   { id: "count", label: "Số lượng (số nguyên ≥ 0)", hint: "số nguyên không âm", types: ["number"], patch: { min: 0, pattern: "^\\d+$" } },
-  { id: "rating", label: "Xếp loại chất lượng (4 mức)", types: ["select", "radio"], patch: { options: RATINGS } },
   { id: "gender", label: "Giới tính", types: ["select", "radio"], patch: { options: ["Nam", "Nữ"] } },
-  { id: "award_title", label: "Danh hiệu thi đua", types: ["select"], patch: { options: TITLES } },
-  { id: "award_form", label: "Hình thức khen thưởng", types: ["select"], patch: { options: AWARDS } },
   { id: "email", label: "Email", types: ["email"], patch: {} },
   { id: "tel", label: "Số điện thoại", types: ["tel"], patch: {} },
   { id: "id_number", label: "CCCD (12 số)", types: ["idNumber"], patch: {} },

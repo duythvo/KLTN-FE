@@ -3,6 +3,7 @@ import type { InnovationDecisionRequest, ScoringCriteriaResponse } from "@/servi
 export interface ScoringRuleSet {
   id: string; title: string; decisionNumber: string; issuedDate?: string; contentGuide?: string;
   passingScore: number; defaultRule: boolean; archived: boolean; used: boolean; scoringCriteria: ScoringCriteriaResponse[]; decisionFileName?: string;
+  deviationThreshold?: number; criterionDeviationPct?: number;
 }
 export const scoringRuleApi = {
   list: (includeArchived = false) => apiClient.get<{result: ScoringRuleSet[]}>("/api/scoring-rule-sets", {params:{includeArchived}}),
@@ -33,6 +34,6 @@ export function pdfProblem(file: File): string | null {
 }
 export function ruleRequest(rule: ScoringRuleSet): InnovationDecisionRequest {
   return { title:rule.title,decisionNumber:rule.decisionNumber,issuedDate:rule.issuedDate?.slice(0,10),contentGuide:rule.contentGuide,
-    passingScore:rule.passingScore,scoringCriteriaRequests:rule.scoringCriteria.map(c => ({name:c.name,maxScore:c.maxScore,scoringMode:c.scoringMode ?? "SUM",
+    passingScore:rule.passingScore,deviationThreshold:rule.deviationThreshold,criterionDeviationPct:rule.criterionDeviationPct,scoringCriteriaRequests:rule.scoringCriteria.map(c => ({name:c.name,maxScore:c.maxScore,scoringMode:c.scoringMode ?? "SUM",
       subCriteriaRequests:(c.subCriteria ?? []).map(s => ({name:s.name,maxScore:s.maxScore}))})) };
 }

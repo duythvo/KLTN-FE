@@ -20,16 +20,16 @@ export function InnovationReviews({id,name,roundId,isScore=true}:{id:string;name
     {query.data?.map(group => <section key={group.councilId} className="rounded-lg border border-slate-200 bg-white">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b p-4">
         <div className="space-y-1"><h3 className="font-semibold text-[#21409A]">{group.councilName}</h3>
-          <p className="text-sm text-slate-600">{group.submittedCount}/{group.eligibleCount} thành viên đã {group.level === "TRUONG" ? "bỏ phiếu":"chấm điểm"} · {group.provisional ? "Kết quả tạm tính":"Hội đồng đã đóng"}</p>
-          {group.level === "TRUONG" ? <p className="text-sm">{group.yes} đồng ý · {group.no} không đồng ý · Cần {Math.ceil(group.eligibleCount/2)} phiếu đồng ý (≥ 50%)</p>
+          <p className="text-sm text-slate-600">{group.submittedCount}/{group.eligibleCount} thành viên đã {group.voting ? "bỏ phiếu":"chấm điểm"} · {group.provisional ? "Kết quả tạm tính":"Hội đồng đã đóng"}</p>
+          {group.voting ? <p className="text-sm">{group.yes} đồng ý · {group.no} không đồng ý · Cần {Math.ceil(group.eligibleCount/2)} phiếu đồng ý (≥ 50%)</p>
             : <p className="text-sm">Trung bình: <strong>{group.averageScore?.toFixed(1) ?? "Chưa có điểm"}</strong> · Ngưỡng đạt: {group.passingScore}/100</p>}
         </div>
-        {(group.canScore || group.canVote) && <Button onClick={() => setActive(group)}>{group.level === "TRUONG" ? "Biểu quyết":"Chấm / sửa điểm của tôi"}</Button>}
+        {(group.canScore || group.canVote) && <Button onClick={() => setActive(group)}>{group.voting ? "Biểu quyết":"Chấm / sửa điểm của tôi"}</Button>}
       </div>
       <ReviewTable group={group} />
     </section>)}
-    {active && (active.level === "TRUONG" ? <SchoolVoteDialog councilId={active.councilId} innovationId={id} name={name} onClose={() => setActive(null)} />
-      : <ScoreDialog open councilId={active.councilId} innovationId={id} innovationName={name} roundId={roundId} reviewCouncilLevel="KHOA" onOpenChange={open => {if(!open)setActive(null);}} />)}
+    {active && (active.voting ? <SchoolVoteDialog councilId={active.councilId} innovationId={id} name={name} onClose={() => setActive(null)} />
+      : <ScoreDialog open councilId={active.councilId} innovationId={id} innovationName={name} roundId={roundId} reviewCouncilLevel={active.level === "TRUONG" ? "TRUONG" : "KHOA"} onOpenChange={open => {if(!open)setActive(null);}} />)}
   </div>;
 }
 
@@ -40,7 +40,7 @@ function ReviewTable({ group }: { group: ReviewGroup }) {
   const totalPages = Math.max(1, Math.ceil(group.members.length / pageSize));
   const current = Math.min(page, totalPages - 1);
   const rows = group.members.slice(current * pageSize, current * pageSize + pageSize);
-  const school = group.level === "TRUONG";
+  const school = !!group.voting;
   return <div className="space-y-3 p-4">
     <div className="overflow-x-auto rounded-md border border-slate-200">
       <Table>

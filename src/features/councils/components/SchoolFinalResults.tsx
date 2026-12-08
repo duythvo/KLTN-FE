@@ -120,7 +120,7 @@ export function SchoolFinalResults() {
             <TableHead>Tên sáng kiến</TableHead>
             <TableHead>Tác giả</TableHead>
             <TableHead>Khoa / Đơn vị</TableHead>
-            <TableHead className="text-center">Phiếu (đồng ý / không)</TableHead>
+            <TableHead className="text-center">Điểm TB / Phiếu</TableHead>
             <TableHead>Kết quả</TableHead>
             <TableHead className="text-right">Thao tác</TableHead>
           </TableRow>
@@ -138,7 +138,7 @@ export function SchoolFinalResults() {
                 <TableCell className="min-w-[220px] font-medium text-slate-900">{item.innovationName}</TableCell>
                 <TableCell className="whitespace-nowrap">{item.authorName ?? "—"}</TableCell>
                 <TableCell className="whitespace-nowrap text-slate-600">{item.departmentName ?? "—"}</TableCell>
-                <TableCell className="whitespace-nowrap text-center">{vote ? `${vote.yes} / ${vote.no} (của ${vote.eligibleCount})` : "—"}</TableCell>
+                <TableCell className="whitespace-nowrap text-center">{vote ? `${vote.yes} đồng ý / ${vote.no} không (của ${vote.eligibleCount})` : item.scoreCount ? `${(item.averageScore ?? 0).toFixed(1)} đ (${item.scoreCount} phiếu)` : "—"}</TableCell>
                 <TableCell>{item.isScore === false ? <Badge variant="secondary">Chỉ theo dõi</Badge> : <InnovationStatusBadge status={item.status} />}</TableCell>
                 <TableCell className="text-right">
                   <Button variant="ghost" size="icon" aria-label={`Xem sáng kiến ${item.innovationName}`} onClick={() => navigate(`/innovations/${id}`)}><Eye className="h-4 w-4 text-[#21409A]" /></Button>

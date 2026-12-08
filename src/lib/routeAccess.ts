@@ -42,6 +42,7 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   // phòng bỏ phiếu của HĐ TĐKT Trường — TV_HOI_DONG là hội đồng sáng kiến cấp Khoa, không thuộc HĐ này
   "/councils": COUNCIL_VIEWERS,
   "/councils/create": COUNCIL_CREATORS,
+  "/councils/plan": COUNCIL_CREATORS,
   "/innovation-rounds": ROUND_ADMINS,
   "/innovation-rounds/scoring-rules": ["QUAN_TRI_VIEN_QLKH_HTQT"],
   "/innovation-rounds/:subpage": ROUND_ADMINS,

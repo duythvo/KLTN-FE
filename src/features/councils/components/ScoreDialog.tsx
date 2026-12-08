@@ -46,8 +46,17 @@ export function ScoreDialog(props: ScoreDialogProps) {
             <p>Không thể tải phiếu chấm.</p>
             <Button variant="outline" onClick={() => context.refetch()}>Thử lại</Button>
           </div>
-        ) : props.open && context.data ? (
+        ) : props.open && context.data ? (<>
+          {context.data.ownScore?.deviationStatus === "RESCORE_REQUESTED" && (
+            <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              <p className="font-semibold">Được yêu cầu chấm lại</p>
+              <p className="mt-1">Phiếu của bạn lệch {Math.abs(context.data.ownScore.deviationValue ?? 0).toFixed(1)} điểm so với trung vị phiếu của hội đồng.
+                {context.data.ownScore.deviationReason ? <> Lý do: <span className="italic">{context.data.ownScore.deviationReason}</span></> : null}</p>
+              <p className="mt-1 text-xs">Xem lại và lưu phiếu; nếu vẫn giữ điểm, người quản lý hội đồng sẽ quyết định chấp nhận.</p>
+            </div>
+          )}
           <ScoreForm key={`${props.innovationId}:${context.dataUpdatedAt}`} {...props} context={context.data} />
+        </>
         ) : null}
       </DialogContent>
     </Dialog>

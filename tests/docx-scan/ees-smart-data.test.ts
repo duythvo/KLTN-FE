@@ -20,10 +20,11 @@ describe("validation presets", () => {
   });
 
   it("clearing a choice preset drops its options", () => {
-    const rating = { ...text, ...applyPreset(text, "rating") };
-    expect(rating.type).toBe("select");
-    expect(rating.options).toHaveLength(4);
-    const cleared = { ...rating, ...applyPreset(rating, undefined) };
+    // preset "Xếp loại" của đánh giá viên chức đã bỏ (2026-12-08): dùng preset chọn "Giới tính"
+    const gender = { ...text, ...applyPreset(text, "gender") };
+    expect(gender.type).toBe("select");
+    expect(gender.options).toHaveLength(2);
+    const cleared = { ...gender, ...applyPreset(gender, undefined) };
     expect(cleared.options).toBeUndefined();
     expect(cleared.preset).toBeUndefined();
   });

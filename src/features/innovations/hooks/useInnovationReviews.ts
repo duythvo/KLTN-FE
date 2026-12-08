@@ -9,7 +9,7 @@ interface ReviewMember {
 }
 export interface ReviewGroup {
   councilId:string; councilName:string; level:"KHOA"|"TRUONG"; status:string; passingScore:number; averageScore:number|null;
-  eligibleCount:number; submittedCount:number; provisional:boolean; yes:number; no:number; canScore:boolean; canVote:boolean;
+  eligibleCount:number; submittedCount:number; provisional:boolean; yes:number; no:number; canScore:boolean; canVote:boolean; /** Hội đồng Trường bỏ phiếu cũ; false = chấm điểm */ voting?:boolean;
   criteria:ScoringCriteriaResponse[]; members:ReviewMember[];
 }
 export function useInnovationReviews(id?:string) {

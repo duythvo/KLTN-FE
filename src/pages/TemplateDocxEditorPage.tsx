@@ -15,6 +15,7 @@ import { onBeforeSignOut } from "@/lib/sessionGuard";
 import { CreateTemplateDialog } from "@/features/templateEditorV3/CreateTemplateDialog";
 import { innovationRoundApi } from "@/features/innovationRounds/api";
 import type { FieldSchema, MarkerTemplateSaveRequest } from "@/services/formTemplate.types";
+import { EVALUATION_ENABLED } from "@/lib/features";
 import { AUDIENCES, EES_BASE, EES_TYPE_PREFIX, eesRoutes, rememberSavedTemplate, V3_BASE, v3Routes, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
 import { formTemplateApi as eesFormApi } from "@/features/evaluation/formTemplates";
 import { slotOf, useDataCatalog } from "@/features/templateEditorV3/eesCatalog";
@@ -37,7 +38,8 @@ export default function TemplateDocxEditorPage() {
   const state = (location.state ?? {}) as V3UploadState;
   const inWorkspace = location.pathname.startsWith(V3_BASE);
   // Cùng trình soạn, mở từ "Cấu hình mẫu biểu" đánh giá viên chức (PHASE-13)
-  const ees = location.pathname.startsWith(EES_BASE);
+  // phân hệ Đánh giá viên chức tạm ngưng: không bật chế độ EES (mẫu EES đã xoá khỏi CSDL, V2_83)
+  const ees = EVALUATION_ENABLED && location.pathname.startsWith(EES_BASE);
   const listPath = ees ? eesRoutes.list : inWorkspace ? v3Routes.list : "/innovation-rounds?tab=templates";
   const eesForms = useQuery({ queryKey: ["form-templates"], queryFn: eesFormApi.list, enabled: ees });
   const dataCatalog = useDataCatalog(ees).data;
@@ -340,7 +342,7 @@ export default function TemplateDocxEditorPage() {
           onDirty={() => { setDirty(true); scheduleDraft(); }}
           snapshotRef={snapshot}
           // mẫu đánh giá viên chức (loại "EES:…") dùng "Dữ liệu thông minh" dù mở từ trang nào
-          ees={ees || templateType.toUpperCase().startsWith(EES_TYPE_PREFIX) ? { slot: templateType.toUpperCase().startsWith(EES_TYPE_PREFIX) ? templateType.slice(EES_TYPE_PREFIX.length) : undefined } : undefined}
+          ees={ees || EVALUATION_ENABLED && templateType.toUpperCase().startsWith(EES_TYPE_PREFIX) ? { slot: templateType.toUpperCase().startsWith(EES_TYPE_PREFIX) ? templateType.slice(EES_TYPE_PREFIX.length) : undefined } : undefined}
         />
       )}
 

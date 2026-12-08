@@ -53,6 +53,8 @@ export function CouncilMemberDashboardView() {
   const query = useQuery({ queryKey: ["council-member-innovations", council?.id, page, keyword, statusFilter],
     queryFn: async () => (await councilApi.getInnovations(council!.id, { page, size: 10, keyword: keyword || undefined, status: statusFilter || undefined })).data.result,
     enabled: !!council });
+  // Hội đồng Trường mới chấm điểm như Khoa; chỉ hội đồng Trường đã có phiếu bầu cũ mới hiện biểu quyết
+  const voting = school && (query.data?.content ?? []).some(item => item.schoolVote);
   const open = (item: CouncilInnovationResponse) => { if (item.isScore) setSelected(item); };
   const complete = useMutation({ mutationFn: () => councilApi.completeCouncil(council!.id),
     onSuccess: () => {
@@ -82,7 +84,7 @@ export function CouncilMemberDashboardView() {
         : <>{S.PENDING_KHOA_REVIEW.label}: {council.progress.pending} · {S.KHOA_APPROVED.label}: {council.progress.passed} · {S.KHOA_REJECTED.label}{council.status === "COMPLETED" ? "" : " (tạm tính)"}: {council.progress.rejected}</>}
       {council.progress.trackingOnly > 0 ? ` · Chỉ theo dõi: ${council.progress.trackingOnly}` : ""}
     </p>}
-    <DataTableCard title={school ? "Hồ sơ biểu quyết cấp Trường" : "Hồ sơ được phân công"}>
+    <DataTableCard title={voting ? "Hồ sơ biểu quyết cấp Trường" : "Hồ sơ được phân công"}>
       <DataTableToolbar searchValue={keyword} onSearchChange={value => { setKeyword(value); setPage(0); }} searchPlaceholder="Tìm sáng kiến…">
         <Select value={statusFilter || "all"} onValueChange={v => { setStatus(v === "all" ? "" : v); setPage(0); }}>
           <SelectTrigger className="w-full bg-white sm:w-60" aria-label="Lọc trạng thái sáng kiến"><SelectValue /></SelectTrigger>
@@ -95,17 +97,17 @@ export function CouncilMemberDashboardView() {
         columns={[
           { header: "Tên sáng kiến", cell: item => <div className="space-y-1"><span>{item.innovationName}</span><InnovationIndicators isScore={item.isScore} coAuthorCount={item.coAuthorCount ?? 0} /></div> },
           { header: "Tác giả", accessorKey: "authorName" },
-          { header: school ? "Phiếu biểu quyết" : "Tiến độ chấm", cell: item => school
+          { header: voting ? "Phiếu biểu quyết" : "Tiến độ chấm", cell: item => voting
             ? item.schoolVote ? `${item.schoolVote.yes} đồng ý · ${item.schoolVote.no} không đồng ý · ${item.schoolVote.pending} chưa bỏ phiếu` : "—"
             : item.isScore ? `${item.scoreCount ?? 0}/${item.eligibleMemberCount ?? 0} thành viên` : "Chỉ theo dõi" },
-          { header: school ? "Phiếu của tôi" : "Điểm trung bình", cell: item => school
+          { header: voting ? "Phiếu của tôi" : "Điểm trung bình", cell: item => voting
             ? item.schoolVote?.ownVote === true ? "Đồng ý" : item.schoolVote?.ownVote === false ? "Không đồng ý" : "Chưa bỏ phiếu"
             : item.scoreCount ? item.averageScore?.toFixed(1) : "—" },
           { header: "Trạng thái", cell: item => <InnovationStatusBadge status={item.status} /> },
-          { header: "Thao tác", cell: item => item.isScore && (school || item.canScore || item.ownScoreId) ? <Button variant="outline" onClick={event => {event.stopPropagation();open(item);}}>{school ? item.schoolVote?.canVote ? "Biểu quyết" : "Xem phiếu" : ["COMPLETED","CANCELLED"].includes(council?.status ?? "") ? "Xem phiếu" : item.ownScoreId ? "Xem / Sửa điểm" : "Chấm điểm"}</Button> : null },
+          { header: "Thao tác", cell: item => item.isScore && (voting || item.canScore || item.ownScoreId) ? <Button variant="outline" onClick={event => {event.stopPropagation();open(item);}}>{voting ? item.schoolVote?.canVote ? "Biểu quyết" : "Xem phiếu" : ["COMPLETED","CANCELLED"].includes(council?.status ?? "") ? "Xem phiếu" : item.ownScoreId ? "Xem / Sửa điểm" : "Chấm điểm"}</Button> : null },
         ]} />
     </DataTableCard>
-    {selected && council && (school
+    {selected && council && (voting
       ? <SchoolVoteDialog councilId={council.id} innovationId={selected.innovationId || selected.id} name={selected.innovationName} onClose={() => setSelected(null)} />
       : <ScoreDialog key={selected.innovationId || selected.id} open councilId={council.id} innovationId={selected.innovationId || selected.id} innovationName={selected.innovationName}
         roundId={council.roundId} reviewCouncilLevel={council.reviewCouncilLevel} onOpenChange={open => { if (!open) setSelected(null); }} />)}
