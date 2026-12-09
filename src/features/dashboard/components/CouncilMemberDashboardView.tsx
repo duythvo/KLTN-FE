@@ -16,6 +16,8 @@ import { SchoolVoteDialog } from "@/features/councils/components/SchoolVoteDialo
 import { ScoreDialog } from "@/features/councils/components/ScoreDialog";
 import { InnovationIndicators } from "@/features/innovations/components/InnovationIndicators";
 import { InnovationStatusBadge } from "@/features/innovations/components/InnovationStatusBadge";
+import { DuplicateBadge } from "@/features/duplicateCheck/DuplicateBadge";
+import { useDuplicateLevels } from "@/features/duplicateCheck/useDuplicateLevels";
 import type { CouncilInnovationResponse } from "@/services/council.types";
 import type { InnovationStatus } from "@/services/innovation.types";
 import { INNOVATION_STATUS_CONFIG as S } from "@/features/innovations/status";
@@ -55,6 +57,7 @@ export function CouncilMemberDashboardView() {
     enabled: !!council });
   // Hội đồng Trường mới chấm điểm như Khoa; chỉ hội đồng Trường đã có phiếu bầu cũ mới hiện biểu quyết
   const voting = school && (query.data?.content ?? []).some(item => item.schoolVote);
+  const duplicateLevels = useDuplicateLevels((query.data?.content ?? []).map(item => item.innovationId || item.id));
   const open = (item: CouncilInnovationResponse) => { if (item.isScore) setSelected(item); };
   const complete = useMutation({ mutationFn: () => councilApi.completeCouncil(council!.id),
     onSuccess: () => {
@@ -103,7 +106,7 @@ export function CouncilMemberDashboardView() {
           { header: voting ? "Phiếu của tôi" : "Điểm trung bình", cell: item => voting
             ? item.schoolVote?.ownVote === true ? "Đồng ý" : item.schoolVote?.ownVote === false ? "Không đồng ý" : "Chưa bỏ phiếu"
             : item.scoreCount ? item.averageScore?.toFixed(1) : "—" },
-          { header: "Trạng thái", cell: item => <InnovationStatusBadge status={item.status} /> },
+          { header: "Trạng thái", cell: item => <div className="flex flex-wrap items-center gap-1"><InnovationStatusBadge status={item.status} /><DuplicateBadge level={duplicateLevels[item.innovationId || item.id]} hideLow /></div> },
           { header: "Thao tác", cell: item => item.isScore && (voting || item.canScore || item.ownScoreId) ? <Button variant="outline" onClick={event => {event.stopPropagation();open(item);}}>{voting ? item.schoolVote?.canVote ? "Biểu quyết" : "Xem phiếu" : ["COMPLETED","CANCELLED"].includes(council?.status ?? "") ? "Xem phiếu" : item.ownScoreId ? "Xem / Sửa điểm" : "Chấm điểm"}</Button> : null },
         ]} />
     </DataTableCard>

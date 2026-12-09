@@ -66,7 +66,7 @@ export function DuplicateCheckPanel({ innovationId, isDraft }: { innovationId: s
               Sáng kiến đã nộp thì không sửa được nữa — nên kiểm tra trước khi nộp (tối đa 5 lần/ngày, kết quả không lưu).
             </p>
             <DraftCheckButton pending={draftCheck.isPending} onClick={() => draftCheck.mutate()} />
-            {draftCheck.data && <DraftCheckResult candidates={draftCheck.data.candidates} />}
+            {draftCheck.data && <DraftCheckResult innovationId={draftCheck.data.id} candidates={draftCheck.data.candidates} />}
           </div>
         )}
         {!isDraft && !view.status && <p className="text-sm text-slate-600">Chưa kiểm tra.</p>}

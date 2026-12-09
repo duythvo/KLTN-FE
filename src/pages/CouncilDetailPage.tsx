@@ -4,6 +4,8 @@ import { memberRoleLabel, memberScoreSheets } from "@/features/councils/scoring"
 import { SchoolVoteDialog } from "@/features/councils/components/SchoolVoteDialog";
 import { InnovationIndicators } from "@/features/innovations/components/InnovationIndicators";
 import { InnovationStatusBadge } from "@/features/innovations/components/InnovationStatusBadge";
+import { DuplicateBadge } from "@/features/duplicateCheck/DuplicateBadge";
+import { useDuplicateLevels } from "@/features/duplicateCheck/useDuplicateLevels";
 import { PageHeader } from "@/components/common/PageHeader";
 import { DataTableToolbar } from "@/components/common/DataTableToolbar";
 import { Pagination } from "@/components/common/Pagination";
@@ -136,6 +138,7 @@ export default function CouncilDetailPage() {
     refetch: refetchInnovations,
   } = useCouncilInnovations(id, { page: innovationPage, size: innovationPageSize, keyword: innovationKeyword || undefined,
     status: innovationStatus === ALL_STATUSES ? undefined : innovationStatus });
+  const duplicateLevels = useDuplicateLevels((innovationsData?.content ?? []).map((i) => i.innovationId || i.id));
 
   // Mutations
   const { mutate: completeCouncil, isPending: isCompleting } = useCompleteCouncil(id);
@@ -697,7 +700,10 @@ export default function CouncilDetailPage() {
                             {item.authorName || "Giảng viên hướng dẫn"}
                           </TableCell>
                           <TableCell>
-                            {item.isScore ? <InnovationStatusBadge status={item.status} /> : <span className="text-sm text-slate-600">Chỉ theo dõi</span>}
+                            <div className="flex flex-wrap items-center gap-1">
+                              {item.isScore ? <InnovationStatusBadge status={item.status} /> : <span className="text-sm text-slate-600">Chỉ theo dõi</span>}
+                              <DuplicateBadge level={duplicateLevels[item.innovationId || item.id]} hideLow />
+                            </div>
                           </TableCell>
                           <TableCell className="text-center text-sm">
                             {voting ? item.schoolVote ? (

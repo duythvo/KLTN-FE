@@ -314,7 +314,7 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
                 So với sáng kiến đã nộp cùng đợt và sáng kiến đã được công nhận. Kết quả chỉ mang tính tham khảo, không được lưu.
               </DialogDescription>
             </DialogHeader>
-            <DraftCheckResult candidates={draftCheck.data.candidates} />
+            <DraftCheckResult innovationId={draftCheck.data.id} candidates={draftCheck.data.candidates} />
           </DialogContent>
         </Dialog>
       )}

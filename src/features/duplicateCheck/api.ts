@@ -39,6 +39,9 @@ export interface CompareSection {
   b: { text: string; spans: [number, number][] };
 }
 
+/** otherHidden: tác giả xem sáng kiến cùng đợt chưa công nhận — chỉ có phần của mình. */
+export interface CompareResult { sections: CompareSection[]; otherHidden?: boolean }
+
 export interface Explanation {
   level: DuplicateLevel;
   overlappingSections: SectionKey[];
@@ -56,9 +59,14 @@ export const duplicateCheckApi = {
   checkDraft: async (id: string) =>
     (await apiClient.post<Api<{ level: DuplicateLevel; candidates: DuplicateCandidate[] }>>(`${base(id)}/draft`)).data.result,
   compare: async (id: string, otherId: string) =>
-    (await apiClient.get<Api<{ sections: CompareSection[] }>>(`${base(id)}/compare/${otherId}`)).data.result,
+    (await apiClient.get<Api<CompareResult>>(`${base(id)}/compare/${otherId}`)).data.result,
   explain: async (id: string, otherId: string) =>
     (await apiClient.post<Api<Explanation>>(`${base(id)}/explain/${otherId}`)).data.result,
+  /** Bản nháp (nội dung đã lưu nháp): chữ bên kia chỉ có khi sáng kiến đó đã công nhận. */
+  compareDraft: async (id: string, otherId: string) =>
+    (await apiClient.post<Api<CompareResult>>(`${base(id)}/draft/compare/${otherId}`)).data.result,
+  explainDraft: async (id: string, otherId: string) =>
+    (await apiClient.post<Api<Omit<Explanation, "score">>>(`${base(id)}/draft/explain/${otherId}`)).data.result,
   levels: async (ids: string[]) =>
     (await apiClient.get<Api<Record<string, DuplicateLevel>>>("/api/innovations/duplicate-levels", { params: { ids: ids.join(",") } })).data.result,
 };

@@ -10,7 +10,7 @@ export function useDraftCheck(prepare: () => Promise<string | undefined>) {
   return useMutation({
     mutationFn: async () => {
       const id = await prepare();
-      return id ? duplicateCheckApi.checkDraft(id) : null;
+      return id ? { id, ...(await duplicateCheckApi.checkDraft(id)) } : null;
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
