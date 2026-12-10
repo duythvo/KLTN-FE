@@ -582,10 +582,10 @@ export function Sidebar({
             },
             ...(canCreateFacultyCouncil ? [{
               label: "Thành lập hội đồng",
-              to: "/faculty/councils?action=create",
+              to: "/councils/plan?level=KHOA",
               icon: PlusCircle,
               isMatch: (p: string, s: string) =>
-                p === "/faculty/councils" && s.includes("action=create"),
+                p === "/councils/plan" && s.includes("level=KHOA"),
             }] : []),
             {
               label: "Kết quả hội đồng",
@@ -666,10 +666,10 @@ export function Sidebar({
             },
             ...(canCreateSchoolCouncil ? [{
               label: "Thành lập hội đồng",
-              to: "/university/councils?action=create",
+              to: "/councils/plan?level=TRUONG",
               icon: PlusCircle,
               isMatch: (p: string, s: string) =>
-                p === "/university/councils" && s.includes("action=create"),
+                p === "/councils/plan" && s.includes("level=TRUONG"),
             }] : []),
             {
               label: "Kết quả hội đồng",

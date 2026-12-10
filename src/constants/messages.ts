@@ -96,6 +96,7 @@ export const MESSAGES = {
   COUNCIL: {
     CREATE_SUCCESS: "Thành lập hội đồng thành công",
     CREATE_FAILED: "Không thể tạo hội đồng mới",
+    PLAN_FAILED: "Không thể đề xuất phương án",
     UPDATE_SUCCESS: "Cập nhật hội đồng thành công",
     UPDATE_FAILED: "Không thể cập nhật hội đồng",
     DELETE_SUCCESS: "Xóa hội đồng thành công",

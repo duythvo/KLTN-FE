@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
-import { Plus, Sparkles, Clock, CheckCircle2 } from "lucide-react";
+import { Plus, Clock, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CouncilList } from "@/features/councils/components/CouncilList";
@@ -21,7 +21,7 @@ export default function UniversityCouncilsPage() {
 
   useEffect(() => {
     if (actionParam === "create" && canCreate) {
-      navigate("/councils/create?level=TRUONG", { replace: true });
+      navigate("/councils/plan?level=TRUONG", { replace: true });
     }
     if (tabParam === "results") {
       setActiveTab("results");
@@ -48,20 +48,13 @@ export default function UniversityCouncilsPage() {
         ]}
         title="Hội đồng Thẩm định Cấp Trường"
         actions={canCreate ? (
-          <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => navigate("/councils/plan?level=TRUONG")}
-            className="text-xs gap-1.5 shrink-0 cursor-pointer" title="Chia giảng viên và sáng kiến thành nhiều hội đồng có khối lượng chấm tương đương">
-            <Sparkles className="h-4 w-4 text-[#21409A]" />
-            Đề xuất chia hội đồng
-          </Button>
           <Button
-            onClick={() => navigate("/councils/create?level=TRUONG")}
+            onClick={() => navigate("/councils/plan?level=TRUONG")}
             className="bg-[#21409A] hover:bg-[#1b347d] text-white shadow-xs text-xs gap-1.5 shrink-0 cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             Thành lập hội đồng Trường
           </Button>
-          </div>
         ) : undefined}
       />
 
@@ -82,7 +75,7 @@ export default function UniversityCouncilsPage() {
           <CouncilList
             level="TRUONG"
             onCouncilClick={(id) => navigate(`/councils/${id}`)}
-            onCreateClick={canCreate ? () => navigate("/councils/create?level=TRUONG") : undefined}
+            onCreateClick={canCreate ? () => navigate("/councils/plan?level=TRUONG") : undefined}
           />
         </TabsContent>
 

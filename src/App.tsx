@@ -6,10 +6,16 @@ import { AuthProvider } from "@/context/AuthContext";
 import { DashboardLayout } from "@/layouts/DashboardLayout";
 import { Loader2 } from "lucide-react";
 import { lazy,Suspense } from "react";
-import { BrowserRouter,Navigate,Route,Routes } from "react-router-dom";
+import { BrowserRouter,Navigate,Route,Routes,useLocation } from "react-router-dom";
 
 // ─── Lazy-loaded pages ────────────────────────────────────────────────────────
 // Each page is code-split automatically — the bundle only loads what the user visits.
+
+/** Link cũ "Thành lập hội đồng" → trang chia nhiều hội đồng (giữ level/roundId/departmentId). */
+function RedirectToPlan() {
+  const { search } = useLocation();
+  return <Navigate to={`/councils/plan${search}`} replace />;
+}
 
 const LoginPage               = lazy(() => import("@/pages/LoginPage"));
 const FormAttachmentPage      = lazy(() => import("@/pages/FormAttachmentPage"));
@@ -23,7 +29,6 @@ const MyInnovationsPage       = lazy(() => import("@/pages/MyInnovationsPage"));
 const CreateInnovationPage    = lazy(() => import("@/pages/CreateInnovationPage"));
 const InnovationDetailPage    = lazy(() => import("@/pages/InnovationDetailPage"));
 const CouncilsPage            = lazy(() => import("@/pages/CouncilsPage"));
-const CreateCouncilPage       = lazy(() => import("@/pages/CreateCouncilPage"));
 const CouncilDetailPage       = lazy(() => import("@/pages/CouncilDetailPage"));
 const CouncilPlanPage         = lazy(() => import("@/pages/CouncilPlanPage"));
 const CouncilScoreSheetsPage  = lazy(() => import("@/pages/CouncilScoreSheetsPage"));
@@ -227,7 +232,7 @@ function App() {
 
               {/* Councils (General / Legacy) */}
               <Route path="/councils" element={<RoleRoute allowedRoles={ROUTE_ROLES["/councils"]}><CouncilsPage /></RoleRoute>} />
-              <Route path="/councils/create" element={<RoleRoute allowedRoles={ROUTE_ROLES["/councils/create"]}><CreateCouncilPage /></RoleRoute>} />
+              <Route path="/councils/create" element={<RedirectToPlan />} />
               <Route path="/councils/plan" element={<RoleRoute allowedRoles={ROUTE_ROLES["/councils/create"]}><CouncilPlanPage /></RoleRoute>} />
               <Route path="/councils/:id" element={<CouncilDetailPage />} />
               <Route path="/councils/:id/innovations/:innovationId/scores" element={<CouncilScoreSheetsPage />} />

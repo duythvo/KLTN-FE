@@ -8,7 +8,6 @@ import {
 } from "@tanstack/react-query";
 import { councilApi } from "../api";
 import type {
-  CouncilCreateRequest,
   CouncilScoreRequest,
   CouncilDecisionRequest,
 } from "@/services/council.types";
@@ -159,24 +158,6 @@ export function useCouncilResults(councilId: string) {
 }
 
 // ─── Mutations ────────────────────────────────────────────────────────────────
-
-/** 1. Create department council — POST /api/councils/department */
-export function useCreateDeptCouncil() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: CouncilCreateRequest) => councilApi.createDepartment(body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: councilKeys.all }),
-  });
-}
-
-/** 1. Create university council — POST /api/councils/university */
-export function useCreateUniversityCouncil() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: CouncilCreateRequest) => councilApi.createUniversity(body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: councilKeys.all }),
-  });
-}
 
 /** 4. Assign innovations to council — POST /api/councils/{councilId}/innovations/assign */
 export function useAssignInnovations(councilId: string) {

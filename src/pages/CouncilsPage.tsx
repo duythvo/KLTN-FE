@@ -25,7 +25,7 @@ export default function CouncilsPage() {
           canCreate ? (
             <Button
               id="btn-create-council"
-              onClick={() => navigate("/councils/create")}
+              onClick={() => navigate("/councils/plan")}
               className="bg-[#21409A] hover:bg-[#1b347d] text-white shadow-xs whitespace-nowrap shrink-0 text-xs gap-1.5 cursor-pointer"
             >
               <Plus className="h-4 w-4" />
@@ -60,7 +60,7 @@ export default function CouncilsPage() {
           <CouncilList
             activeFilter={true}
             onCouncilClick={(id) => navigate(`/councils/${id}`)}
-            onCreateClick={() => navigate("/councils/create")}
+            onCreateClick={() => navigate("/councils/plan")}
           />
         </TabsContent>
 
@@ -84,7 +84,7 @@ export default function CouncilsPage() {
         <TabsContent value="all" className="mt-0">
           <CouncilList
             onCouncilClick={(id) => navigate(`/councils/${id}`)}
-            onCreateClick={() => navigate("/councils/create")}
+            onCreateClick={() => navigate("/councils/plan")}
           />
         </TabsContent>
       </Tabs>
