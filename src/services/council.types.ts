@@ -117,13 +117,13 @@ export interface CouncilDeviationResponse {
 // ─── Chia hội đồng ────────────────────────────────────────────────────────────
 export interface CouncilPlanRequest {
   level: ReviewCouncilLevel; roundId: string; departmentId?: string;
-  userIds?: string[]; membersPerCouncil?: number; councilCount?: number; perCouncil?: number;
+  userIds?: string[]; councilCount?: number;
 }
 export interface PlannedMember { userId: string; fullName: string; personalId?: string; departmentName?: string | null; role: CouncilMemberRole; sheets: number }
 export interface PlannedInnovation { innovationId: string; innovationName: string; departmentName?: string | null; authorConflicts: number; sameDepartmentMembers: number; eligibleReviewers: number; authorIds: string[] }
 export interface PlannedCouncil { key: string; name: string; members: PlannedMember[]; innovations: PlannedInnovation[] }
 export interface CouncilPlanResponse {
-  suggestedCouncilCount: number; councilCount: number; membersPerCouncil: number; innovationCount: number;
+  suggestedCouncilCount: number; councilCount: number; innovationCount: number;
   candidates: { userId: string; fullName: string; personalId?: string; departmentName?: string | null; authored: number }[];
   councils: PlannedCouncil[];
   fairness: { minInnovations: number; maxInnovations: number; minSheets: number; maxSheets: number; authorConflicts: number; sameDepartmentConflicts: number; underReviewed: number };

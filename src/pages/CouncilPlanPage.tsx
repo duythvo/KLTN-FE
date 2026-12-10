@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, CalendarDays, Loader2, Scale, Search, SlidersHorizontal, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -57,10 +57,8 @@ export default function CouncilPlanPage() {
   const { departments = [] } = useAllDepartments();
   const [roundId, setRoundId] = useState(params.get("roundId") ?? "");
   const [pickedDepartmentId, setDepartmentId] = useState(params.get("departmentId") ?? "");
-  const [membersPerCouncil, setMembersPerCouncil] = useState(5);
   const [councilCount, setCouncilCount] = useState<number | "">("");
-  const [perCouncil, setPerCouncil] = useState(10);
-  const [excluded, setExcluded] = useState<Set<string>>(new Set());
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const [peopleFilter, setPeopleFilter] = useState("");
   const [plan, setPlan] = useState<CouncilPlanResponse | null>(null);
   const [councils, setCouncils] = useState<PlannedCouncil[]>([]);
@@ -77,12 +75,19 @@ export default function CouncilPlanPage() {
     ? departments.find((d) => d.departmentName === user.departmentName)?.id ?? "" : "";
   const departmentId = pickedDepartmentId || ownDepartmentId;
 
+  const ready = !!roundId && (level === "TRUONG" || !!departmentId);
+  // danh sách giảng viên chưa ngồi hội đồng cấp này trong đợt (gọi đề xuất với danh sách trống)
+  const pool = useQuery({
+    queryKey: ["council-candidates", level, roundId, level === "KHOA" ? departmentId : ""],
+    queryFn: async () => (await councilApi.plan({ level, roundId, departmentId: level === "KHOA" ? departmentId : undefined, userIds: [] })).data.result,
+    enabled: ready && allowed,
+  });
   const suggest = useMutation({
-    mutationFn: async (userIds?: string[]) => (await councilApi.plan({
-      level, roundId, departmentId: level === "KHOA" ? departmentId : undefined, userIds,
-      membersPerCouncil, councilCount: councilCount === "" ? undefined : councilCount, perCouncil,
+    mutationFn: async () => (await councilApi.plan({
+      level, roundId, departmentId: level === "KHOA" ? departmentId : undefined, userIds: [...picked],
+      councilCount: councilCount === "" ? undefined : councilCount,
     })).data.result,
-    onSuccess: (result) => { setPlan(result); setCouncils(result.councils); if (councilCount === "") setCouncilCount(result.councilCount); },
+    onSuccess: (result) => { setPlan(result); setCouncils(result.councils); },
     onError: (error) => toast.error(getErrorMessage(error, MESSAGES.COUNCIL.PLAN_FAILED)),
   });
 
@@ -105,9 +110,11 @@ export default function CouncilPlanPage() {
     .map((i) => [i.innovationId, new Set(i.authorIds)] as const)), [plan]);
   const fairness = fairnessOf(councils, authoredBy);
 
-  const candidates = plan?.candidates ?? [];
+  const candidates = pool.data?.candidates ?? [];
   const seated = new Set(councils.flatMap((c) => c.members.map((m) => m.userId)));
-  const unassigned = candidates.filter((c) => !excluded.has(c.userId) && !seated.has(c.userId));
+  const unassigned = candidates.filter((c) => !seated.has(c.userId));
+  const reset = () => { setPlan(null); setCouncils([]); setPicked(new Set()); };
+  const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const shownCandidates = peopleFilter ? candidates.filter((c) => plain(c.fullName).includes(plain(peopleFilter))) : candidates;
 
   const edit = (change: (next: PlannedCouncil[]) => void) => setCouncils((all) => {
@@ -134,7 +141,6 @@ export default function CouncilPlanPage() {
   });
 
   if (!allowed) return <p role="alert" className="rounded-xl border bg-white p-6 text-red-700">Bạn không có quyền thành lập hội đồng cấp này.</p>;
-  const ready = !!roundId && (level === "TRUONG" || !!departmentId);
   const sameDeptOrUnder = level === "TRUONG" ? plan?.fairness.sameDepartmentConflicts ?? 0 : plan?.fairness.underReviewed ?? 0;
 
   return (
@@ -151,7 +157,7 @@ export default function CouncilPlanPage() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <div className="space-y-1.5 lg:col-span-2">
               <Label>Đợt</Label>
-              <Select value={roundId} onValueChange={(v) => { setRoundId(v); setPlan(null); setCouncils([]); }}>
+              <Select value={roundId} onValueChange={(v) => { setRoundId(v); reset(); }}>
                 <SelectTrigger className={input}><SelectValue placeholder="Chọn đợt" /></SelectTrigger>
                 <SelectContent>{rounds.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent>
               </Select>
@@ -159,51 +165,55 @@ export default function CouncilPlanPage() {
             {level === "KHOA" && (
               <div className="space-y-1.5">
                 <Label>Khoa</Label>
-                <Select value={departmentId} onValueChange={(v) => { setDepartmentId(v); setPlan(null); setCouncils([]); setExcluded(new Set()); }} disabled={!!ownDepartmentId}>
+                <Select value={departmentId} onValueChange={(v) => { setDepartmentId(v); reset(); }} disabled={!!ownDepartmentId}>
                   <SelectTrigger className={input}><SelectValue placeholder="Chọn khoa" /></SelectTrigger>
                   <SelectContent>{departments.map((d) => <SelectItem key={d.id} value={d.id}>{d.departmentName}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
             )}
-            <div className="space-y-1.5">
-              <Label htmlFor="plan-size">Thành viên / HĐ</Label>
-              <Input id="plan-size" type="number" min={3} max={25} className={input} value={membersPerCouncil} onChange={(e) => setMembersPerCouncil(Math.max(3, Number(e.target.value) || 3))} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="plan-count">Số hội đồng</Label>
-              <Input id="plan-count" type="number" min={1} placeholder="Tự đề xuất" className={input} value={councilCount} onChange={(e) => setCouncilCount(e.target.value === "" ? "" : Math.max(1, Number(e.target.value)))} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="plan-per">Sáng kiến / HĐ</Label>
-              <Input id="plan-per" type="number" min={1} className={input} value={perCouncil} onChange={(e) => setPerCouncil(Math.max(1, Number(e.target.value) || 1))} />
-            </div>
           </div>
-          {outsideWindow && <p role="alert" className="flex items-center gap-1.5 text-sm text-amber-700"><AlertTriangle className="h-4 w-4" />Ngoài thời gian chấm cấp {levelName} của đợt.</p>}
-          <Button className="bg-[#21409A] text-white" disabled={!ready || suggest.isPending}
-            onClick={() => suggest.mutate(candidates.length ? candidates.filter((c) => !excluded.has(c.userId)).map((c) => c.userId) : undefined)}>
-            {suggest.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}{plan ? "Đề xuất lại" : "Đề xuất"}
-          </Button>
         </CardContent>
       </Card>
 
-      {plan && (
+      {ready && (
         <Card className="border border-slate-200 bg-white shadow-xs">
           <CardContent className="space-y-3 p-4">
-            <SectionHeader icon={Users} title={`Giảng viên (${candidates.length - excluded.size}/${candidates.length})`}
-              actions={<span className="text-sm text-slate-600">Chưa xếp: <b className="tabular-nums">{unassigned.length}</b></span>} />
-            <div className="relative max-w-sm">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" aria-hidden />
-              <Input aria-label="Tìm giảng viên" placeholder="Tìm giảng viên" className="h-9 pl-8" value={peopleFilter} onChange={(e) => setPeopleFilter(e.target.value)} />
+            <SectionHeader icon={Users} title={<>Giảng viên <Badge variant="outline" className="ml-1 border-slate-200 bg-slate-50 font-normal text-slate-600">Chưa ngồi hội đồng {levelName}</Badge></>}
+              actions={<>
+                <span className="text-sm text-slate-600">Đã chọn <b className="tabular-nums">{picked.size}</b>/{candidates.length}</span>
+                <Button variant="ghost" size="sm" onClick={() => setPicked(new Set(candidates.map((c) => c.userId)))}>Chọn tất cả</Button>
+                <Button variant="ghost" size="sm" onClick={() => setPicked(new Set())} disabled={picked.size === 0}>Bỏ chọn</Button>
+              </>} />
+            {pool.isLoading ? <p role="status" className="text-sm text-slate-500">Đang tải…</p> : (
+              <>
+                {(pool.data?.warnings ?? []).map((w) => <p key={w} className="flex items-center gap-1.5 text-sm text-amber-700"><AlertTriangle className="h-4 w-4" />{w}</p>)}
+                <div className="relative max-w-sm">
+                  <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" aria-hidden />
+                  <Input aria-label="Tìm giảng viên" placeholder="Tìm giảng viên" className="h-9 pl-8" value={peopleFilter} onChange={(e) => setPeopleFilter(e.target.value)} />
+                </div>
+                <div className="grid max-h-72 gap-1.5 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
+                  {shownCandidates.map((c) => (
+                    <label key={c.userId} className="flex items-center gap-2 rounded-md border border-slate-200 px-2 py-1.5 text-sm">
+                      <input type="checkbox" checked={picked.has(c.userId)} onChange={() => toggle(c.userId)} />
+                      <span className="flex-1 truncate">{c.fullName}<span className="block text-xs text-slate-500">{c.departmentName ?? "—"}</span></span>
+                      {c.authored > 0 && <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-700">{c.authored} SK</Badge>}
+                    </label>
+                  ))}
+                </div>
+              </>
+            )}
+            <div className="flex flex-wrap items-end gap-3 border-t border-slate-100 pt-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="plan-count">Số hội đồng</Label>
+                <Input id="plan-count" type="number" min={1} placeholder="Tự đề xuất" className={`${input} w-32`} value={councilCount}
+                  onChange={(e) => setCouncilCount(e.target.value === "" ? "" : Math.max(1, Number(e.target.value)))} />
+              </div>
+              <Button className="bg-[#21409A] text-white" disabled={picked.size < 3 || suggest.isPending} onClick={() => suggest.mutate()}>
+                {suggest.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}{plan ? "Đề xuất lại" : "Đề xuất"}
+              </Button>
+              {picked.size < 3 && <p className="text-sm text-slate-500">Cần ít nhất 3 giảng viên chưa ngồi hội đồng.</p>}
             </div>
-            <div className="grid max-h-72 gap-1.5 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
-              {shownCandidates.map((c) => (
-                <label key={c.userId} className="flex items-center gap-2 rounded-md border border-slate-200 px-2 py-1.5 text-sm">
-                  <input type="checkbox" checked={!excluded.has(c.userId)} onChange={() => setExcluded((s) => { const n = new Set(s); if (n.has(c.userId)) n.delete(c.userId); else n.add(c.userId); return n; })} />
-                  <span className="flex-1 truncate">{c.fullName}<span className="block text-xs text-slate-500">{c.departmentName ?? "—"}</span></span>
-                  {c.authored > 0 && <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-700">{c.authored} SK</Badge>}
-                </label>
-              ))}
-            </div>
+            {outsideWindow && <p role="alert" className="flex items-center gap-1.5 text-sm text-amber-700"><AlertTriangle className="h-4 w-4" />Ngoài thời gian chấm cấp {levelName} của đợt.</p>}
           </CardContent>
         </Card>
       )}
