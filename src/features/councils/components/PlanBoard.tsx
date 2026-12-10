@@ -1,7 +1,6 @@
-import { DndContext, KeyboardSensor, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { CSS } from "@dnd-kit/utilities";
+import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import { GripVertical, MoreHorizontal } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -44,7 +43,11 @@ interface Props {
 export function PlanBoard({ councils, authoredBy, addOptions, onRename, onMoveMember, onMoveInnovation, onSetRole, onRemoveMember, onAddMember }: Props) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(KeyboardSensor));
 
+  // thẻ đang kéo vẽ ở lớp phủ (DragOverlay) để không bị cắt khi rời cột có thanh cuộn
+  const [dragging, setDragging] = useState<string | null>(null);
+  const onDragStart = ({ active }: DragStartEvent) => setDragging(String(active.data.current?.label ?? ""));
   const onDragEnd = ({ active, over }: DragEndEvent) => {
+    setDragging(null);
     if (!over) return;
     const [kind, from, id] = String(active.id).split("|");
     const [zone, to] = String(over.id).split("|");
@@ -56,15 +59,15 @@ export function PlanBoard({ councils, authoredBy, addOptions, onRename, onMoveMe
   const others = (ci: number) => councils.map((_, i) => i).filter((i) => i !== ci);
 
   return (
-    <DndContext sensors={sensors} onDragEnd={onDragEnd}>
-      <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+    <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
+      <div className="flex h-full gap-3 overflow-x-auto pb-1">
         {councils.map((council, ci) => {
           const problem = councilProblem(council);
           return (
             <section key={council.key} aria-label={`Hội đồng ${ci + 1}`}
-              className={`flex flex-col gap-3 rounded-xl border bg-white p-3 shadow-xs ${problem ? "border-amber-300" : "border-slate-200"}`}>
+              className={`flex max-h-full min-h-0 w-[320px] shrink-0 flex-col gap-2 rounded-xl border bg-slate-50/40 p-2.5 ${councils.length <= 3 ? "lg:flex-1" : ""} ${problem ? "border-amber-300" : "border-slate-200"}`}>
               <div className="space-y-1">
-                <Input aria-label={`Tên hội đồng ${ci + 1}`} className="h-9 font-semibold" value={council.name}
+                <Input aria-label={`Tên hội đồng ${ci + 1}`} className="h-8 bg-white text-sm font-semibold" value={council.name}
                   onChange={(e) => onRename(ci, e.target.value)} />
                 <p className="text-xs text-slate-500">
                   Hội đồng {ci + 1} · {council.members.length} người · {council.innovations.length} bài
@@ -72,6 +75,7 @@ export function PlanBoard({ councils, authoredBy, addOptions, onRename, onMoveMe
                 </p>
               </div>
 
+              <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-0.5">
               <Zone id={`m|${ci}`} label="Thành viên">
                 {council.members.map((m) => (
                   <Card key={m.userId} id={`m|${ci}|${m.userId}`} label={m.fullName}>
@@ -106,10 +110,14 @@ export function PlanBoard({ councils, authoredBy, addOptions, onRename, onMoveMe
                   </Card>
                 ))}
               </Zone>
+              </div>
             </section>
           );
         })}
       </div>
+      <DragOverlay>
+        {dragging && <div className="w-64 cursor-grabbing truncate rounded-md border border-[#21409A]/40 bg-white px-2.5 py-1.5 text-sm shadow-lg">{dragging}</div>}
+      </DragOverlay>
     </DndContext>
   );
 }
@@ -117,7 +125,7 @@ export function PlanBoard({ councils, authoredBy, addOptions, onRename, onMoveMe
 function Zone({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id });
   return (
-    <div ref={setNodeRef} className={`space-y-1.5 rounded-lg p-1.5 transition-colors ${isOver ? "bg-blue-50 ring-2 ring-[#21409A]/30" : "bg-slate-50"}`}>
+    <div ref={setNodeRef} className={`space-y-1 rounded-lg p-1.5 transition-colors ${isOver ? "bg-blue-50 ring-2 ring-[#21409A]/30" : "bg-white/60"}`}>
       <p className="px-1 text-xs font-medium text-slate-500">{label}</p>
       {children}
     </div>
@@ -125,10 +133,10 @@ function Zone({ id, label, children }: { id: string; label: string; children: Re
 }
 
 function Card({ id, label, children }: { id: string; label: string; children: ReactNode }) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id });
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id, data: { label } });
   return (
-    <div ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform) }}
-      className={`flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-1.5 py-1 text-sm ${isDragging ? "relative z-20 shadow-lg" : ""}`}>
+    <div ref={setNodeRef}
+      className={`flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-sm ${isDragging ? "opacity-40" : ""}`}>
       <button type="button" aria-label={`Kéo ${label}`} className="cursor-grab touch-none text-slate-400 hover:text-slate-600 active:cursor-grabbing"
         {...listeners} {...attributes}>
         <GripVertical className="h-4 w-4" />
@@ -167,7 +175,7 @@ function MemberLine({ member }: { member: PlannedMember }) {
     <span className="flex min-w-0 flex-1 items-center gap-1.5">
       {chip && <Badge variant="outline" className={`px-1.5 text-[11px] ${chip.className}`}>{chip.label}</Badge>}
       <span className="min-w-0 flex-1 truncate" title={member.departmentName ?? undefined}>
-        {member.fullName}<span className="ml-1 text-xs text-slate-500">{member.departmentName ?? ""}</span>
+        {member.fullName}
       </span>
     </span>
   );
