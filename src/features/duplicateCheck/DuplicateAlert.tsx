@@ -16,7 +16,7 @@ export function DuplicateAlert({ innovationId, onOpen }: { innovationId: string;
     >
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
       <span>
-        <b>AI: {LEVEL_LABEL[data.level]}</b> — sáng kiến này giống {count} sáng kiến khác. Kết quả chỉ mang tính tham khảo.{" "}
+        <b>AI: {LEVEL_LABEL[data.level]}</b> — sáng kiến này có thể trùng với {count} sáng kiến khác. Kết quả chỉ mang tính tham khảo.{" "}
         <span className="underline">Xem chi tiết</span>
       </span>
     </button>

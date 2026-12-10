@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useInnovationRounds } from "@/features/innovationRounds/hooks/useInnovationRounds";
 import { CompareDialog } from "@/features/duplicateCheck/CompareDialog";
-import { DuplicateBadge } from "@/features/duplicateCheck/DuplicateBadge";
+import { CopiedNote, DuplicateBadge } from "@/features/duplicateCheck/DuplicateBadge";
 import { aiAdminApi, SECTION_LABEL, type Explanation, type ScanMember, type ScanPair } from "@/features/duplicateCheck/api";
 
 const errorMessage = (e: unknown) =>
@@ -153,9 +153,7 @@ export default function DuplicateScanPage() {
                         <div key={`${p.a}:${p.b}`} className="space-y-1.5 rounded-lg border border-slate-100 bg-slate-50 p-3">
                           <div className="flex flex-wrap items-center gap-2 text-sm">
                             <span className="min-w-0 break-words">{byId[p.a]?.title} ↔ {byId[p.b]?.title}</span>
-                            <span className="font-semibold text-slate-700">{Math.round(p.score * 100)}%</span>
                             <DuplicateBadge level={ex?.level ?? p.level} />
-                            {p.copiedRatio > 0 && <span className="text-xs text-rose-700">có đoạn giống nguyên văn</span>}
                             <div className="ml-auto flex gap-2">
                               <Button variant="outline" size="sm" onClick={() => setComparing({ pair: p, a: byId[p.a], b: byId[p.b] })}>
                                 <Columns2 className="mr-1.5 h-3.5 w-3.5" /> So sánh
@@ -170,6 +168,7 @@ export default function DuplicateScanPage() {
                               )}
                             </div>
                           </div>
+                          <CopiedNote ratio={p.copiedRatio} />
                           {ex && (
                             <p className="text-sm text-slate-700">
                               {ex.explanation}

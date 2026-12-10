@@ -1,6 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { LEVEL_LABEL, type DuplicateLevel } from "./api";
+import { COPIED_RATIO, LEVEL_HINT, LEVEL_LABEL, type DuplicateLevel } from "./api";
 
 const STYLE: Record<DuplicateLevel, string> = {
   NONE: "border-slate-200 bg-slate-50 text-slate-600",
@@ -13,8 +13,32 @@ const STYLE: Record<DuplicateLevel, string> = {
 export function DuplicateBadge({ level, hideLow, className }: { level?: DuplicateLevel | null; hideLow?: boolean; className?: string }) {
   if (!level || (hideLow && (level === "NONE" || level === "SAME_TOPIC"))) return null;
   return (
-    <Badge variant="outline" className={cn("whitespace-nowrap text-xs", STYLE[level], className)} title="AI kiểm tra trùng — chỉ mang tính tham khảo">
+    <Badge variant="outline" className={cn("whitespace-nowrap text-xs", STYLE[level], className)} title={`${LEVEL_HINT[level]} (AI, chỉ mang tính tham khảo)`}>
       AI: {LEVEL_LABEL[level]}
     </Badge>
+  );
+}
+
+/** Tỉ lệ chép nguyên văn = số từ trong các đoạn giống hệt ≥ 8 từ ÷ số từ bài ngắn hơn (tỉ lệ thật, không phải cosine). */
+export function CopiedNote({ ratio }: { ratio: number }) {
+  if (ratio <= 0) return null;
+  const pct = Math.max(1, Math.round(ratio * 100));
+  return (
+    <p className="text-xs text-rose-700">
+      {ratio >= COPIED_RATIO
+        ? <><b>Trùng cao do chép nguyên văn:</b> {pct}% nội dung bài ngắn hơn nằm trong các đoạn giống hệt (từ 8 từ liên tiếp).</>
+        : <>Có đoạn giống nguyên văn ({pct}% nội dung bài ngắn hơn).</>}
+    </p>
+  );
+}
+
+/** Chú giải 3 mức + lưu ý giới hạn của AI. */
+export function LevelLegend() {
+  const levels: DuplicateLevel[] = ["SAME_TOPIC", "SUSPECTED", "DUPLICATE"];
+  return (
+    <div className="space-y-1 text-xs text-slate-500">
+      <p>{levels.map((l) => <span key={l} className="mr-3 inline-block"><b className="font-medium text-slate-600">{LEVEL_LABEL[l]}:</b> {LEVEL_HINT[l].toLowerCase()}.</span>)}</p>
+      <p>AI chỉ phát hiện được một phần các trường hợp trùng — không thấy trùng không có nghĩa là sáng kiến mới.</p>
+    </div>
   );
 }

@@ -1,5 +1,6 @@
 import { DynamicTemplateForm, hasDynamicSources } from "@/features/formTemplates/components/DynamicTemplateForm";
 import { DraftCheckButton, DraftCheckResult } from "@/features/duplicateCheck/DraftCheck";
+import { LevelLegend } from "@/features/duplicateCheck/DuplicateBadge";
 import { useDraftCheck } from "@/features/duplicateCheck/useDraftCheck";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CoauthorEditor } from "./CoauthorEditor";
@@ -315,6 +316,7 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
               </DialogDescription>
             </DialogHeader>
             <DraftCheckResult innovationId={draftCheck.data.id} candidates={draftCheck.data.candidates} />
+            <LevelLegend />
           </DialogContent>
         </Dialog>
       )}

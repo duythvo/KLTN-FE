@@ -6,11 +6,11 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CompareDialog } from "./CompareDialog";
-import { DuplicateBadge } from "./DuplicateBadge";
+import { CopiedNote, DuplicateBadge, LevelLegend } from "./DuplicateBadge";
 import { useDuplicateCheck } from "./useDuplicateCheck";
 import { DraftCheckButton, DraftCheckResult } from "./DraftCheck";
 import { useDraftCheck } from "./useDraftCheck";
-import { duplicateCheckApi, SECTION_LABEL, type DuplicateCandidate, type Explanation } from "./api";
+import { duplicateCheckApi, LEVEL_LABEL, SECTION_LABEL, type DuplicateCandidate, type Explanation } from "./api";
 
 const errorMessage = (e: unknown) =>
   (e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? "AI tạm thời không phản hồi.";
@@ -59,6 +59,7 @@ export function DuplicateCheckPanel({ innovationId, isDraft }: { innovationId: s
         <p className="text-xs text-slate-500">
           So với sáng kiến đã được công nhận và sáng kiến nộp trước trong cùng đợt. Kết quả chỉ mang tính tham khảo, không ảnh hưởng việc xét duyệt.
         </p>
+        <LevelLegend />
 
         {isDraft && (
           <div className="space-y-3">
@@ -98,13 +99,11 @@ export function DuplicateCheckPanel({ innovationId, isDraft }: { innovationId: s
                           {[c.departmentName, c.academicYear, c.recognized ? "Đã công nhận" : "Cùng đợt"].filter(Boolean).join(" · ")}
                         </p>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-slate-700">{Math.round(c.score * 100)}%</span>
-                        <DuplicateBadge level={ex?.level ?? c.level} />
-                      </div>
+                      <DuplicateBadge level={ex?.level ?? c.level} />
                     </div>
-                    {c.copiedRatio > 0 && (
-                      <p className="text-xs text-rose-700">Có đoạn giống nguyên văn ({Math.round(c.copiedRatio * 100)}% phần ngắn hơn).</p>
+                    <CopiedNote ratio={c.copiedRatio} />
+                    {c.embedLevel && c.embedLevel !== (ex?.level ?? c.level) && (
+                      <p className="text-xs text-slate-500">AI đã đọc lại cặp này; theo điểm tương đồng: {LEVEL_LABEL[c.embedLevel]}.</p>
                     )}
                     {text && (
                       <p className="text-sm text-slate-700">

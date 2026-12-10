@@ -15,6 +15,8 @@ export interface DuplicateCandidate {
   sections: Partial<Record<SectionKey, number>>;
   copiedRatio: number;
   level: DuplicateLevel;
+  /** mức theo điểm tương đồng, trước khi LLM đọc lại (level có thể khác) */
+  embedLevel?: DuplicateLevel;
   /** LLM: đã có lời giải thích · ON_DEMAND: bấm [Giải thích] · UNAVAILABLE: hết hạn mức / lỗi */
   explanationSource?: "LLM" | "ON_DEMAND" | "UNAVAILABLE" | null;
   explanation?: string | null;
@@ -114,6 +116,17 @@ export const LEVEL_LABEL: Record<DuplicateLevel, string> = {
   SUSPECTED: "Nghi trùng",
   DUPLICATE: "Trùng cao",
 };
+
+/** Ý nghĩa từng mức (tooltip + chú giải), theo định nghĩa mức của KLTN-AI judge.py. */
+export const LEVEL_HINT: Record<DuplicateLevel, string> = {
+  NONE: "Không thấy điểm giống đáng kể",
+  SAME_TOPIC: "Cùng lĩnh vực, giải pháp khác",
+  SUSPECTED: "Giải pháp cốt lõi giống, khác chi tiết — nên đọc kỹ",
+  DUPLICATE: "Giải pháp gần như giống hệt hoặc chép lại",
+};
+
+/** = KLTN-AI search.py COPIED_RATIO: từ ngưỡng này, chép nguyên văn → Trùng cao */
+export const COPIED_RATIO = 0.3;
 
 export const SECTION_LABEL: Record<SectionKey, string> = {
   overview: "Tổng quan",

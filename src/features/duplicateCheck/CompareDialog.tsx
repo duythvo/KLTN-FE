@@ -32,7 +32,8 @@ export function CompareDialog({ pair, title, labels = ["Sáng kiến này", "Sá
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
-            Đoạn tô đỏ là đoạn giống nguyên văn (từ 8 từ liên tiếp trở lên).
+            Đoạn tô đỏ là đoạn giống nguyên văn (từ 8 từ liên tiếp trở lên). Mức trùng được đánh giá chủ yếu trên phần Giải pháp
+            (trùng là trùng giải pháp).
             {q.data?.otherHidden && " Sáng kiến kia chưa được công nhận nên chỉ hiện bài của bạn."}
           </DialogDescription>
         </DialogHeader>
@@ -48,7 +49,6 @@ export function CompareDialog({ pair, title, labels = ["Sáng kiến này", "Sá
               <section key={s.section} className="space-y-2">
                 <h3 className="text-sm font-semibold text-slate-800">
                   {SECTION_LABEL[s.section]}
-                  {s.similarity != null && <span className="ml-2 font-normal text-slate-500">giống {Math.round(s.similarity * 100)}%</span>}
                 </h3>
                 <div className={`grid grid-cols-1 gap-4 ${q.data.otherHidden ? "" : "md:grid-cols-2"}`}>
                   <p className="whitespace-pre-wrap rounded-md border border-slate-200 p-3 text-sm text-slate-700"><Highlighted {...s.a} /></p>

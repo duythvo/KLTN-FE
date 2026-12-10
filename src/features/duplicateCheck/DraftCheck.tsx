@@ -4,8 +4,8 @@ import { Columns2, Loader2, ScanSearch, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { CompareDialog } from "./CompareDialog";
-import { DuplicateBadge } from "./DuplicateBadge";
-import { SECTION_LABEL, duplicateCheckApi, type DuplicateCandidate, type Explanation, type SectionKey } from "./api";
+import { CopiedNote, DuplicateBadge } from "./DuplicateBadge";
+import { SECTION_LABEL, duplicateCheckApi, type DuplicateCandidate, type Explanation } from "./api";
 
 const errorMessage = (e: unknown) =>
   (e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? "AI tạm thời không phản hồi.";
@@ -25,7 +25,6 @@ export function DraftCheckResult({ innovationId, candidates }: { innovationId: s
     <>
       <ul className="space-y-2">
         {candidates.map((c) => {
-          const top = (Object.entries(c.sections) as [SectionKey, number][]).sort((a, b) => b[1] - a[1]).slice(0, 2);
           const ex = explained[c.documentId];
           return (
             <li key={c.documentId} className="space-y-2 rounded-lg border border-slate-100 bg-slate-50 p-3">
@@ -36,15 +35,9 @@ export function DraftCheckResult({ innovationId, candidates }: { innovationId: s
                     {[c.departmentName, c.academicYear, c.recognized ? "Đã công nhận" : "Đã nộp cùng đợt"].filter(Boolean).join(" · ")}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-slate-700">{Math.round(c.score * 100)}%</span>
-                  <DuplicateBadge level={ex?.level ?? c.level} />
-                </div>
+                <DuplicateBadge level={ex?.level ?? c.level} />
               </div>
-              <p className="text-xs text-slate-600">
-                Giống nhất ở: {top.map(([s, v]) => `${SECTION_LABEL[s]} ${Math.round(v * 100)}%`).join(", ")}
-                {c.copiedRatio > 0 && <span className="text-rose-700"> · có đoạn giống nguyên văn</span>}
-              </p>
+              <CopiedNote ratio={c.copiedRatio} />
               {ex && (
                 <p className="text-sm text-slate-700">
                   {ex.explanation}
