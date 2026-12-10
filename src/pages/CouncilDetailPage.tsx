@@ -56,7 +56,8 @@ import type { CouncilInnovationResponse,CouncilMemberResponse,CouncilScoreRespon
 import type { InnovationStatus } from "@/services/innovation.types";
 import { INNOVATION_STATUS_CONFIG } from "@/features/innovations/status";
 
-import { useMutation,useQueryClient } from "@tanstack/react-query";
+import { useMutation,useQuery,useQueryClient } from "@tanstack/react-query";
+import { councilKeys } from "@/features/councils/hooks/useCouncils";
 import { format } from "date-fns";
 import { vi } from "date-fns/locale";
 import {
@@ -122,6 +123,13 @@ export default function CouncilDetailPage() {
   // Council queries
   const { data: council, isLoading, isError, refetch: refetchCouncil } = useCouncil(id);
   const canManage = canManageCouncil(user, council);
+  // số phiếu lệch chờ xử lý (cùng query với DeviationPanel)
+  const deviations = useQuery({
+    queryKey: [...councilKeys.all, "deviations", id],
+    queryFn: async () => (await councilApi.getDeviations(id)).data.result,
+    enabled: !!council && canManage,
+  });
+  const pendingDeviationCount = deviations.data?.sheets.filter((s) => s.status === "FLAGGED" || s.status === "RESCORE_REQUESTED").length ?? 0;
   const {data:roundDetail}=useInnovationRoundDetail(council?.roundId);
   const passingScore=roundDetail?.innovationDecisionResponse?.passingScore ?? 80;
   const members: CouncilMemberResponse[] = useMemo(() => council?.members ?? [], [council?.members]);
@@ -305,11 +313,9 @@ export default function CouncilDetailPage() {
   const distribute = async () => {
     if (!council.roundId) return;
     const ok = await confirmAction({
-      title: "Phân bổ sáng kiến đều giữa các hội đồng?",
-      description: "Sáng kiến đang chờ và các bài chưa ai chấm sẽ được xếp lại vào các hội đồng đang hoạt động cùng cấp"
-        + (council.reviewCouncilLevel === "KHOA" ? " của khoa" : "") + ": số bài mỗi hội đồng lệch nhau tối đa 1, tránh hội đồng có tác giả"
-        + (council.reviewCouncilLevel === "TRUONG" ? ", ưu tiên tránh hội đồng có người cùng khoa với tác giả." : "."),
-      confirmText: "Phân bổ",
+      title: "Chia lại sáng kiến?",
+      description: `Bài chưa ai chấm sẽ được chia lại đều giữa các hội đồng cấp ${council.reviewCouncilLevel === "TRUONG" ? "Trường" : "Khoa"}, tránh hội đồng có tác giả.`,
+      confirmText: "Chia lại",
       destructive: false,
     });
     if (!ok) return;
@@ -398,8 +404,8 @@ export default function CouncilDetailPage() {
               <>
                 {!voting && council.status !== "CANCELLED" && (
                   <Button variant="outline" size="sm" onClick={distribute} className="h-8 gap-1 px-2.5 text-xs"
-                    title="Chia đều sáng kiến đang chờ / chưa ai chấm giữa các hội đồng cùng cấp">
-                    <Shuffle className="h-3.5 w-3.5" />Phân bổ đều
+                    title="Chia lại bài chưa ai chấm giữa các hội đồng cùng cấp">
+                    <Shuffle className="h-3.5 w-3.5" />Chia lại sáng kiến
                   </Button>
                 )}
                 <Button
@@ -444,6 +450,7 @@ export default function CouncilDetailPage() {
             <TabsTrigger value="deviations" className="gap-1.5 text-xs font-medium">
               <AlertTriangle className="h-3.5 w-3.5" />
               Phiếu lệch
+              {pendingDeviationCount > 0 && <Badge className="ml-1 h-5 border-amber-300 bg-amber-100 px-1.5 text-[11px] text-amber-800">{pendingDeviationCount}</Badge>}
             </TabsTrigger>
           )}
         </TabsList>
@@ -459,83 +466,18 @@ export default function CouncilDetailPage() {
         {/* ══════════════════════════════════════════════════════════════════ */}
         <TabsContent value="overview" className="space-y-6 mt-0">
           <Card className="border border-slate-200 bg-white shadow-xs">
-            <CardHeader className="p-4 border-b border-slate-100">
-              <CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
-
-                Thông tin cơ bản Hội đồng
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="rounded-lg border border-slate-100 bg-slate-50/60 p-3 space-y-1">
-                <span className="text-xs text-slate-500 font-medium">Đợt sáng kiến:</span>
-                <p className="text-sm font-bold text-slate-900 line-clamp-1">
-                  {council.roundName || "—"}
-                </p>
-              </div>
-
-              <div className="rounded-lg border border-slate-100 bg-slate-50/60 p-3 space-y-1">
-                <span className="text-xs text-slate-500 font-medium">Khoa / Đơn vị:</span>
-                <p className="text-sm font-bold text-slate-900 line-clamp-1">
-                  {council.departmentName || "—"}
-                </p>
-              </div>
-
-              <div className="rounded-lg border border-slate-100 bg-slate-50/60 p-3 space-y-1">
-                <span className="text-xs text-slate-500 font-medium">Thành viên:</span>
-                <p className="text-sm font-bold text-slate-900">
-                  {members.length} thành viên
-                </p>
-              </div>
-
-              <div className="rounded-lg border border-slate-100 bg-slate-50/60 p-3 space-y-1">
-                <span className="text-xs text-slate-500 font-medium">Sáng kiến được gán:</span>
-                <p className="text-sm font-bold text-[#21409A]">
-                  {totalInnovations} sáng kiến
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* 1.1 Thông tin chi tiết */}
-          <Card className="border border-slate-200 bg-white shadow-xs">
-            <CardHeader className="p-4 border-b border-slate-100">
-              <CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
-
-                Thông tin chi tiết quản trị
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="rounded-lg border border-slate-100 bg-slate-50/60 p-3 space-y-1">
-                <span className="text-xs text-slate-500 font-medium">Ngày tạo:</span>
-                <p className="text-sm font-semibold text-slate-900">
-                  {council.createdAt
-                    ? format(new Date(council.createdAt), "dd/MM/yyyy HH:mm", { locale: vi })
-                    : "—"}
-                </p>
-              </div>
-
-              <div className="rounded-lg border border-slate-100 bg-slate-50/60 p-3 space-y-1">
-                <span className="text-xs text-slate-500 font-medium">Chủ tịch hội đồng:</span>
-                <p className="text-sm font-bold text-[#21409A] line-clamp-1">
-                  {chairMember?.fullName || "Chưa bổ nhiệm Chủ tịch"}
-                </p>
-              </div>
-
-              <div className="rounded-lg border border-slate-100 bg-slate-50/60 p-3 space-y-1">
-                <span className="text-xs text-slate-500 font-medium">Người tạo (Tên):</span>
-                <p className="text-sm font-semibold text-slate-900 line-clamp-1">
-                  {council.createdBy || "—"}
-                </p>
-              </div>
-
-              <div className="rounded-lg border border-slate-100 bg-slate-50/60 p-3 space-y-1">
-                <span className="text-xs text-slate-500 font-medium">Lần cập nhật cuối:</span>
-                <p className="text-sm font-semibold text-slate-900">
-                  {council.updatedAt
-                    ? format(new Date(council.updatedAt), "dd/MM/yyyy HH:mm", { locale: vi })
-                    : "—"}
-                </p>
-              </div>
+            <CardContent className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                ["Đợt", council.roundName || "—"],
+                ["Khoa / Đơn vị", council.departmentName || (council.reviewCouncilLevel === "TRUONG" ? "Cấp Trường" : "—")],
+                ["Chủ tịch", chairMember?.fullName || "Chưa có"],
+                ["Hạn chấm", council.endDate ? format(new Date(council.endDate), "dd/MM/yyyy", { locale: vi }) : "Theo giai đoạn chấm"],
+              ].map(([label, value]) => (
+                <div key={label} className="space-y-1 rounded-lg border border-slate-100 bg-slate-50/60 p-3">
+                  <span className="text-xs font-medium text-slate-500">{label}</span>
+                  <p className="line-clamp-1 text-sm font-semibold text-slate-900" title={value}>{value}</p>
+                </div>
+              ))}
             </CardContent>
           </Card>
 
@@ -659,7 +601,7 @@ export default function CouncilDetailPage() {
                   <TableRow className="bg-slate-50/80 hover:bg-slate-50/80">
                     <TableHead className="w-12 text-center text-sm font-semibold text-slate-700">STT</TableHead>
                     <TableHead className="text-sm font-semibold text-slate-700">Tên sáng kiến</TableHead>
-                    <TableHead className="text-sm font-semibold text-slate-700">Tác giả chính</TableHead>
+                    <TableHead className="hidden text-sm font-semibold text-slate-700 md:table-cell">Tác giả chính</TableHead>
                     <TableHead className="text-sm font-semibold text-slate-700">Trạng thái của sáng kiến</TableHead>
                     <TableHead className="text-center text-sm font-semibold text-slate-700">{voting ? "Tiến độ biểu quyết" : "Tiến độ chấm"}</TableHead>
                     <TableHead className="text-center text-sm font-semibold text-slate-700">{voting ? "Đồng ý / Không / Chưa" : "Điểm trung bình"}</TableHead>
@@ -696,13 +638,14 @@ export default function CouncilDetailPage() {
                               <InnovationIndicators isScore={item.isScore} coAuthorCount={item.coAuthorCount ?? item.coInnovations?.length ?? 0} />
                             </div>
                           </TableCell>
-                          <TableCell className="text-sm text-slate-600">
+                          <TableCell className="hidden text-sm text-slate-600 md:table-cell">
                             {item.authorName || "Giảng viên hướng dẫn"}
                           </TableCell>
                           <TableCell>
                             <div className="flex flex-wrap items-center gap-1">
                               {item.isScore ? <InnovationStatusBadge status={item.status} /> : <span className="text-sm text-slate-600">Chỉ theo dõi</span>}
                               <ShortOfSheets item={item} />
+                              <PendingDeviations count={item.pendingDeviations} />
                               <DuplicateBadge level={duplicateLevels[item.innovationId || item.id]} hideLow />
                             </div>
                           </TableCell>
@@ -712,7 +655,7 @@ export default function CouncilDetailPage() {
                                 onClick={() => setScoreModalState({ open: true, innovationId: targetInnId, innovationName: item.innovationName })}>
                                 {item.schoolVote.yes + item.schoolVote.no} / {item.schoolVote.eligibleCount} phiếu →
                               </Button>
-                            ) : "—" : item.isScore ? <><span className="font-bold text-[#21409A]">{item.scoreCount ?? 0}</span> / {item.eligibleMemberCount ?? 0} thành viên đủ điều kiện</> : "—"}
+                            ) : "—" : item.isScore ? <><span className="font-bold text-[#21409A]">{item.scoreCount ?? 0}</span>/{item.eligibleMemberCount ?? 0} phiếu</> : "—"}
                           </TableCell>
                           <TableCell className="text-center text-sm">
                             {voting ? <VoteTally vote={item.schoolVote} /> : item.isScore && (item.scoreCount ?? 0) > 0 ? (
@@ -839,7 +782,7 @@ export default function CouncilDetailPage() {
                           )}
                         </TableCell>
                         <TableCell className="text-center">
-                          {!item.isScore ? <span className="text-sm text-slate-600">Chỉ theo dõi</span> : isCompleted || voting || item.status !== pendingStatus ? <><InnovationStatusBadge status={item.status} /><ShortOfSheets item={item} /></> : <span className="text-sm">{(item.eligibleMemberCount ?? 0) > 0 && (item.scoreCount ?? 0) >= (item.eligibleMemberCount ?? 0) ? isPassed ? "Đạt (tạm tính)" : "Từ chối (tạm tính)" : "Chờ"}</span>}
+                          {!item.isScore ? <span className="text-sm text-slate-600">Chỉ theo dõi</span> : isCompleted || voting || item.status !== pendingStatus ? <><InnovationStatusBadge status={item.status} /><ShortOfSheets item={item} /></> : (item.pendingDeviations ?? 0) > 0 ? <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800">Chờ xử lý lệch</Badge> : <span className="text-sm">{(item.eligibleMemberCount ?? 0) > 0 && (item.scoreCount ?? 0) >= (item.eligibleMemberCount ?? 0) ? isPassed ? "Đạt (tạm tính)" : "Từ chối (tạm tính)" : "Chờ"}</span>}
                         </TableCell>
                         <TableCell className="text-right pr-4">
                           <div className="flex flex-wrap justify-end gap-2">
@@ -991,4 +934,10 @@ function ShortOfSheets({ item }: { item: { isScore?: boolean; status: string; sc
   const scored = item.scoreCount ?? 0, needed = item.eligibleMemberCount ?? 0;
   if (!item.isScore || !["KHOA_REJECTED", "TRUONG_REJECTED"].includes(item.status) || scored >= needed) return null;
   return <Badge variant="outline" className="ml-1 border-amber-200 bg-amber-50 text-amber-700">Không đủ phiếu ({scored}/{needed})</Badge>;
+}
+
+/** Bài còn phiếu lệch chờ người quản lý hội đồng xử lý (chưa được duyệt sớm). */
+function PendingDeviations({ count }: { count?: number | null }) {
+  if (!count) return null;
+  return <Badge variant="outline" className="ml-1 border-amber-300 bg-amber-50 text-amber-800">{count} phiếu lệch</Badge>;
 }

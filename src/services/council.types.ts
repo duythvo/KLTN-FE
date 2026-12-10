@@ -47,6 +47,8 @@ export interface CouncilResponse {
 
 export interface CouncilInnovationResponse {
   schoolVote?: SchoolVoteSummary | null;
+  /** Số phiếu lệch đang chờ người quản lý hội đồng xử lý. */
+  pendingDeviations?: number | null;
   isScore?: boolean;
   coAuthorCount?: number;
   coInnovations?: import("./innovation.types").InnovationCoInnovationRequest[];
@@ -125,6 +127,8 @@ export interface PlannedCouncil { key: string; name: string; members: PlannedMem
 export interface CouncilPlanResponse {
   suggestedCouncilCount: number; councilCount: number; innovationCount: number;
   candidates: { userId: string; fullName: string; personalId?: string; departmentName?: string | null; authored: number }[];
+  /** Giảng viên hệ thống chọn sẵn (ưu tiên người không có sáng kiến); chỉ có khi gọi với userIds trống. */
+  suggestedUserIds?: string[];
   councils: PlannedCouncil[];
   fairness: { minInnovations: number; maxInnovations: number; minSheets: number; maxSheets: number; authorConflicts: number; sameDepartmentConflicts: number; underReviewed: number };
   warnings: string[];
