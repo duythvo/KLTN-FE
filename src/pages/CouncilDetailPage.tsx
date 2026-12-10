@@ -702,6 +702,7 @@ export default function CouncilDetailPage() {
                           <TableCell>
                             <div className="flex flex-wrap items-center gap-1">
                               {item.isScore ? <InnovationStatusBadge status={item.status} /> : <span className="text-sm text-slate-600">Chỉ theo dõi</span>}
+                              <ShortOfSheets item={item} />
                               <DuplicateBadge level={duplicateLevels[item.innovationId || item.id]} hideLow />
                             </div>
                           </TableCell>
@@ -838,7 +839,7 @@ export default function CouncilDetailPage() {
                           )}
                         </TableCell>
                         <TableCell className="text-center">
-                          {!item.isScore ? <span className="text-sm text-slate-600">Chỉ theo dõi</span> : isCompleted || voting || item.status !== pendingStatus ? <InnovationStatusBadge status={item.status} /> : <span className="text-sm">{(item.eligibleMemberCount ?? 0) > 0 && (item.scoreCount ?? 0) >= (item.eligibleMemberCount ?? 0) ? isPassed ? "Đạt (tạm tính)" : "Từ chối (tạm tính)" : "Chờ"}</span>}
+                          {!item.isScore ? <span className="text-sm text-slate-600">Chỉ theo dõi</span> : isCompleted || voting || item.status !== pendingStatus ? <><InnovationStatusBadge status={item.status} /><ShortOfSheets item={item} /></> : <span className="text-sm">{(item.eligibleMemberCount ?? 0) > 0 && (item.scoreCount ?? 0) >= (item.eligibleMemberCount ?? 0) ? isPassed ? "Đạt (tạm tính)" : "Từ chối (tạm tính)" : "Chờ"}</span>}
                         </TableCell>
                         <TableCell className="text-right pr-4">
                           <div className="flex flex-wrap justify-end gap-2">
@@ -983,4 +984,11 @@ export default function CouncilDetailPage() {
       {confirmDialog}
     </div>
   );
+}
+
+/** Bài bị kết luận không đạt vì tới hạn mà chưa đủ phiếu (chấm đủ mới thông qua). */
+function ShortOfSheets({ item }: { item: { isScore?: boolean; status: string; scoreCount?: number; eligibleMemberCount?: number } }) {
+  const scored = item.scoreCount ?? 0, needed = item.eligibleMemberCount ?? 0;
+  if (!item.isScore || !["KHOA_REJECTED", "TRUONG_REJECTED"].includes(item.status) || scored >= needed) return null;
+  return <Badge variant="outline" className="ml-1 border-amber-200 bg-amber-50 text-amber-700">Không đủ phiếu ({scored}/{needed})</Badge>;
 }
