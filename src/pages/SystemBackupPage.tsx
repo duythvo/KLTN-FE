@@ -189,6 +189,7 @@ function BackupWorkspace() {
           <Card className="h-full border border-slate-200 bg-white shadow-xs">
             <CardContent className="flex h-full flex-col gap-4 p-5">
               <SectionHeader icon={DatabaseBackup} title="Tạo bản sao lưu" />
+              <p className="text-xs text-slate-500">Chỉ gồm dữ liệu và file Sáng kiến; không gồm Đánh giá viên chức.</p>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();

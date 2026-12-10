@@ -103,6 +103,7 @@ export function StorageRestorePanel({ onDone }: { onDone: () => void }) {
     <Card className="h-full border border-slate-200 bg-white shadow-xs">
       <CardContent className="flex h-full flex-col gap-4 p-5">
         <SectionHeader icon={ArchiveRestore} title="Khôi phục kho tệp" />
+        <p className="text-xs text-slate-500">Chỉ khôi phục file Sáng kiến; file Đánh giá viên chức giữ nguyên.</p>
         {error && (
           <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>
         )}
