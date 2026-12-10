@@ -240,7 +240,7 @@ export default function CouncilPlanPage() {
                   </div>
                   <Table>
                     <TableHeader><TableRow className="bg-slate-50">
-                      <TableHead>Thành viên</TableHead><TableHead className="w-32">Vai trò</TableHead><TableHead className="w-32">Chuyển sang</TableHead><TableHead className="w-10" />
+                      <TableHead>Thành viên</TableHead><TableHead className="w-36">Vai trò</TableHead><TableHead className="w-28">Chuyển sang</TableHead><TableHead className="w-10" />
                     </TableRow></TableHeader>
                     <TableBody>{council.members.map((m) => (
                       <TableRow key={m.userId}>

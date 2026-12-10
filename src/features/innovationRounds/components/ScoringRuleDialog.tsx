@@ -50,7 +50,7 @@ export function ScoringRuleDialog({ mode, rule, initial, saving, onClose, onSave
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-3xl" onOpenAutoFocus={(e) => { if (readOnly) e.preventDefault(); }}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {!readOnly && <DialogDescription>Thay đổi không ảnh hưởng đợt đã tạo.</DialogDescription>}
@@ -66,7 +66,9 @@ export function ScoringRuleDialog({ mode, rule, initial, saving, onClose, onSave
               <div className="space-y-1"><Label htmlFor="rule-number">Số quyết định {!readOnly && <span className="text-red-500">*</span>}</Label>
                 <Input id="rule-number" required readOnly={readOnly} placeholder="VD: 142/QĐ-ĐHCN" value={value.decisionNumber ?? ""} onChange={(e) => change({ decisionNumber: e.target.value })} /></div>
               <div className="space-y-1"><Label htmlFor="rule-date">Ngày ban hành</Label>
-                <Input id="rule-date" type="date" readOnly={readOnly} value={value.issuedDate ?? ""} onChange={(e) => change({ issuedDate: e.target.value || undefined })} /></div>
+                {readOnly
+                  ? <Input id="rule-date" readOnly value={value.issuedDate ? new Date(value.issuedDate).toLocaleDateString("vi-VN") : "—"} />
+                  : <Input id="rule-date" type="date" value={value.issuedDate ?? ""} onChange={(e) => change({ issuedDate: e.target.value || undefined })} />}</div>
             </div>
             <div className="space-y-1">
               <Label htmlFor="rule-file">File PDF</Label>
