@@ -1,11 +1,15 @@
 import { apiClient } from "@/lib/axios";
 import type { InnovationDecisionRequest, ScoringCriteriaResponse } from "@/services/innovationRound.types";
+import type { PageResponse } from "@/services/innovation.types";
 export interface ScoringRuleSet {
   id: string; title: string; decisionNumber: string; issuedDate?: string; contentGuide?: string;
   passingScore: number; defaultRule: boolean; archived: boolean; used: boolean; scoringCriteria: ScoringCriteriaResponse[]; decisionFileName?: string;
   deviationThreshold?: number; criterionDeviationPct?: number;
 }
 export const scoringRuleApi = {
+  /** Thư viện có lọc + phân trang ở server. status: ACTIVE / DEFAULT / ARCHIVED; bỏ trống = tất cả. */
+  search: (params: { keyword?: string; status?: string; page: number; size: number }) =>
+    apiClient.get<{result: PageResponse<ScoringRuleSet>}>("/api/scoring-rule-sets/search", {params}),
   list: (includeArchived = false) => apiClient.get<{result: ScoringRuleSet[]}>("/api/scoring-rule-sets", {params:{includeArchived}}),
   save: (body: InnovationDecisionRequest, id?: string) => id ? apiClient.put<{result: ScoringRuleSet}>(`/api/scoring-rule-sets/${id}`, body) : apiClient.post<{result: ScoringRuleSet}>("/api/scoring-rule-sets", body),
   makeDefault: (id: string) => apiClient.patch(`/api/scoring-rule-sets/${id}/default`),

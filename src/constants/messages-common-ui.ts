@@ -68,6 +68,11 @@ export const COMMON_UI_MESSAGES = {
   schoolRoundPrepareFailed: "Không thể chuẩn bị vòng Trường",
   ruleSetSaved: "Lưu quyết định thành công",
   ruleSetSaveFailed: "Không thể lưu quyết định",
+  ruleSetUpdated: "Cập nhật quyết định thành công",
+  ruleSetLoadFailed: "Không thể tải danh sách quyết định",
+  decisionPdfAttached: "Đính kèm PDF thành công",
+  decisionPdfAttachFailed: "Không thể đính kèm PDF",
+  decisionPdfOpenFailed: "Không thể mở file PDF",
   changePasswordFailed: "Không thể đổi mật khẩu",
   // Generic
   serverUnreachable: "Không thể kết nối máy chủ, vui lòng thử lại sau",
