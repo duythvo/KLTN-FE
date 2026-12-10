@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
+import { SectionHeader } from "@/components/common/SectionHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -52,71 +53,54 @@ export function DeviationPanel({ councilId, canAct }: { councilId: string; canAc
   if (query.isError) return <div role="alert" className="space-y-2"><p>Không tải được phiếu chấm lệch.</p><Button variant="outline" onClick={() => query.refetch()}>Thử lại</Button></div>;
   const data = query.data;
   const pending = data.sheets.filter((s) => s.status === "FLAGGED" || s.status === "RESCORE_REQUESTED").length;
+  // gom phiếu theo sáng kiến (thứ tự BE: bài còn phiếu chờ xử lý lên trước)
+  const groups = [...data.sheets.reduce((map, sheet) => map.set(sheet.innovationId, [...(map.get(sheet.innovationId) ?? []), sheet]),
+    new Map<string, CouncilDeviationSheet[]>())];
 
   return (
     <div className="space-y-6">
       <Card className="border border-slate-200 bg-white shadow-xs">
-        <CardHeader className="border-b border-slate-100 p-4">
-          <CardTitle className="flex items-center gap-2 text-lg font-semibold">
-            <AlertTriangle className="h-4 w-4 text-amber-600" />Phiếu chấm lệch {pending > 0 && <Badge className="border-amber-300 bg-amber-50 text-amber-800">{pending} chờ xử lý</Badge>}
-          </CardTitle>
-          <p className="text-sm text-slate-600">
-            Một phiếu bị đánh dấu khi tổng điểm lệch từ <b>{data.threshold}</b> điểm trở lên so với <b>trung vị</b> phiếu của cả hội đồng (hai phiếu thì so với nhau),
-            hoặc một tiêu chí lệch từ <b>{data.criterionPct}%</b> điểm tối đa của tiêu chí đó. Ngưỡng lấy từ bộ quy tắc chấm điểm của đợt.
-            Sáng kiến chỉ được duyệt khi không còn phiếu lệch chờ xử lý; hết hạn hội đồng thì hệ thống chốt theo điểm hiện có.
-          </p>
-        </CardHeader>
-        <CardContent className="p-0">
-          {data.sheets.length === 0 ? <p className="p-6 text-center text-sm text-slate-500">Chưa có phiếu chấm lệch.</p> : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-slate-50">
-                    <TableHead className="min-w-[200px]">Sáng kiến</TableHead>
-                    <TableHead className="min-w-[150px]">Người chấm</TableHead>
-                    <TableHead className="text-center">Điểm</TableHead>
-                    <TableHead className="text-center">Trung vị hội đồng</TableHead>
-                    <TableHead className="text-center">Độ lệch</TableHead>
-                    <TableHead className="min-w-[200px]">Tiêu chí lệch</TableHead>
-                    <TableHead className="min-w-[180px]">Trạng thái</TableHead>
-                    <TableHead className="text-right">Xử lý</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.sheets.map((sheet) => (
-                    <TableRow key={sheet.scoreId} className="align-top">
-                      <TableCell className="font-medium">{sheet.innovationName}</TableCell>
-                      <TableCell>{sheet.memberName}{sheet.rescoreCount > 0 && <span className="block text-xs text-slate-500">Đã yêu cầu chấm lại {sheet.rescoreCount} lần</span>}</TableCell>
-                      <TableCell className="text-center tabular-nums">{sheet.actualScore}</TableCell>
-                      <TableCell className="text-center tabular-nums">{sheet.detail?.median?.toFixed(1) ?? "—"}</TableCell>
-                      <TableCell className={`text-center font-semibold tabular-nums ${(sheet.deviation ?? 0) < 0 ? "text-rose-700" : "text-[#21409A]"}`}>{signed(sheet.deviation)}</TableCell>
-                      <TableCell className="text-sm">
-                        {sheet.detail?.criteria?.length ? sheet.detail.criteria.map((c) => (
-                          <p key={c.criterionId}>{c.name}: {c.score}/{c.maxScore} <span className="text-slate-500">(trung vị {c.median.toFixed(1)}, lệch {signed(c.gap)})</span></p>
-                        )) : <span className="text-slate-400">—</span>}
-                        {sheet.detail?.flipsResult && <p className="mt-1 text-xs font-medium text-amber-700">Riêng phiếu này làm đổi kết quả Đạt / Không đạt</p>}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className={STATUS[sheet.status].className}>{STATUS[sheet.status].label}</Badge>
-                        {sheet.reason && <p className="mt-1 text-xs italic text-slate-600">{sheet.reason}</p>}
-                        {sheet.resolvedBy && sheet.status !== "FLAGGED" && <p className="text-xs text-slate-500">{sheet.resolvedBy}{sheet.resolvedAt ? ` · ${new Date(sheet.resolvedAt).toLocaleString("vi-VN")}` : ""}</p>}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {canAct && (sheet.status === "FLAGGED" || sheet.status === "RESCORE_REQUESTED") && (
-                          <div className="flex flex-col items-end gap-1.5">
-                            {sheet.status === "FLAGGED" && <Button size="sm" variant="outline" onClick={() => { setAction({ sheet, kind: "rescore" }); setReason(""); }}>
-                              <RotateCcw className="mr-1 h-3.5 w-3.5" />Yêu cầu chấm lại</Button>}
-                            <Button size="sm" className="bg-[#21409A] text-white" onClick={() => { setAction({ sheet, kind: "accept" }); setReason(""); }}>
-                              <CheckCircle2 className="mr-1 h-3.5 w-3.5" />Chấp nhận</Button>
-                          </div>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
+        <CardContent className="space-y-3 p-4">
+          <SectionHeader icon={AlertTriangle} title={<>Phiếu chấm lệch {pending > 0 && <Badge className="ml-1 border-amber-300 bg-amber-50 text-amber-800">{pending} chờ xử lý</Badge>}</>} />
+          <p className="text-xs text-slate-500">Lệch ≥ {data.threshold} điểm so với trung vị, hoặc 1 tiêu chí lệch ≥ {data.criterionPct}% điểm tối đa.</p>
+          {groups.length === 0 ? <p className="py-6 text-center text-sm text-slate-500">Chưa có phiếu chấm lệch.</p> : groups.map(([innovationId, sheets]) => (
+            <section key={innovationId} aria-label={sheets[0].innovationName} className="rounded-lg border border-slate-200">
+              <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-3 py-2">
+                <span className="font-medium text-slate-900">{sheets[0].innovationName}</span>
+                <span className="text-xs text-slate-500">Trung vị {sheets[0].detail?.median?.toFixed(1) ?? "—"}</span>
+              </header>
+              <ul className="divide-y divide-slate-100">
+                {sheets.map((sheet) => (
+                  <li key={sheet.scoreId} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-3 py-2 text-sm">
+                    <span className="min-w-40 flex-1 font-medium text-slate-800">{sheet.memberName}
+                      {sheet.rescoreCount > 0 && <span className="ml-1 text-xs font-normal text-slate-500">· chấm lại {sheet.rescoreCount} lần</span>}
+                    </span>
+                    <span className="w-16 tabular-nums">{sheet.actualScore} đ</span>
+                    <span className={`w-14 font-semibold tabular-nums ${(sheet.deviation ?? 0) < 0 ? "text-rose-700" : "text-[#21409A]"}`}>{signed(sheet.deviation)}</span>
+                    <span className="flex min-w-0 flex-[2] flex-wrap gap-1">
+                      {sheet.detail?.criteria?.map((c) => (
+                        <Badge key={c.criterionId} variant="outline" className="max-w-[16rem] truncate border-slate-200 font-normal text-slate-600"
+                          title={`${c.name}: ${c.score}/${c.maxScore}, trung vị ${c.median.toFixed(1)}`}>{c.name} {signed(c.gap)}</Badge>
+                      ))}
+                      {sheet.detail?.flipsResult && <Badge variant="outline" className="border-amber-200 bg-amber-50 font-normal text-amber-700">Đổi kết quả</Badge>}
+                    </span>
+                    <span className="flex flex-col items-start" title={sheet.reason ?? undefined}>
+                      <Badge variant="outline" className={STATUS[sheet.status].className}>{STATUS[sheet.status].label}</Badge>
+                      {sheet.resolvedBy && sheet.status !== "FLAGGED" && <span className="text-xs text-slate-500">{sheet.resolvedBy}</span>}
+                    </span>
+                    {canAct && (sheet.status === "FLAGGED" || sheet.status === "RESCORE_REQUESTED") && (
+                      <span className="flex gap-1.5">
+                        {sheet.status === "FLAGGED" && <Button size="sm" variant="outline" onClick={() => { setAction({ sheet, kind: "rescore" }); setReason(""); }}>
+                          <RotateCcw className="mr-1 h-3.5 w-3.5" />Chấm lại</Button>}
+                        <Button size="sm" className="bg-[#21409A] text-white" onClick={() => { setAction({ sheet, kind: "accept" }); setReason(""); }}>
+                          <CheckCircle2 className="mr-1 h-3.5 w-3.5" />Chấp nhận</Button>
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
         </CardContent>
       </Card>
 
@@ -124,7 +108,7 @@ export function DeviationPanel({ councilId, canAct }: { councilId: string; canAc
         <Card className="border border-slate-200 bg-white shadow-xs">
           <CardHeader className="border-b border-slate-100 p-4">
             <CardTitle className="text-base font-semibold">Xu hướng chấm của thành viên</CardTitle>
-            <p className="text-sm text-slate-600">Độ lệch trung bình so với trung vị hội đồng trên các bài đã đủ phiếu: âm là chấm chặt, dương là chấm lỏng.</p>
+            <p className="text-xs text-slate-500">Âm: chấm chặt · Dương: chấm lỏng.</p>
           </CardHeader>
           <CardContent className="p-0">
             <Table>
