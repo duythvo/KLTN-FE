@@ -81,12 +81,6 @@ export function CouncilMemberDashboardView() {
       {council && !school && !["COMPLETED", "CANCELLED"].includes(council.status ?? "") && hasRole(user, ROLES.QUAN_TRI_VIEN_QLKH_HTQT, ROLES.QUAN_TRI_VIEN_KHOA)
         && <Button disabled={complete.isPending || !council.assignedInnovationsCount || !council.progress || council.progress.pending > 0} onClick={() => complete.mutate()}>Đóng hội đồng Khoa</Button>}
     </div>
-    {council?.progress && <p className="text-sm text-slate-700">
-      {school
-        ? <>{S.PENDING_TRUONG_REVIEW.label}: {council.progress.pending} · {S.TRUONG_APPROVED.label} / {S.FINAL_APPROVED.label}: {council.progress.passed} · {S.TRUONG_REJECTED.label}: {council.progress.rejected}</>
-        : <>{S.PENDING_KHOA_REVIEW.label}: {council.progress.pending} · {S.KHOA_APPROVED.label}: {council.progress.passed} · {S.KHOA_REJECTED.label}{council.status === "COMPLETED" ? "" : " (tạm tính)"}: {council.progress.rejected}</>}
-      {council.progress.trackingOnly > 0 ? ` · Chỉ theo dõi: ${council.progress.trackingOnly}` : ""}
-    </p>}
     <DataTableCard title={voting ? "Hồ sơ biểu quyết cấp Trường" : "Hồ sơ được phân công"}>
       <DataTableToolbar searchValue={keyword} onSearchChange={value => { setKeyword(value); setPage(0); }} searchPlaceholder="Tìm sáng kiến…">
         <Select value={statusFilter || "all"} onValueChange={v => { setStatus(v === "all" ? "" : v); setPage(0); }}>
