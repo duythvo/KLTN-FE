@@ -14,8 +14,6 @@ export function ScoringRuleRow({ rule, busy, onView, onEdit, onCopy, onDefault, 
   // input file nằm ngoài menu: menu đóng sẽ huỷ phần tử bên trong trước khi kịp nhận file
   const fileInput = useRef<HTMLInputElement>(null);
   const editable = !rule.used && !rule.archived;
-  const meta = [rule.decisionNumber || "—", rule.issuedDate && new Date(rule.issuedDate).toLocaleDateString("vi-VN"),
-    `Đạt ≥ ${rule.passingScore}`, `${rule.scoringCriteria.length} tiêu chí`].filter(Boolean).join(" · ");
 
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center">
@@ -26,7 +24,14 @@ export function ScoringRuleRow({ rule, busy, onView, onEdit, onCopy, onDefault, 
           {rule.used && <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-700">Đã dùng</Badge>}
           {rule.archived && <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-700">Ngừng sử dụng</Badge>}
         </div>
-        <p className="text-xs text-slate-500">{meta}</p>
+        <ul className="flex flex-wrap gap-1.5" aria-label="Tiêu chí">
+          {rule.scoringCriteria.map((c) => (
+            <li key={c.id} title={`${c.name} · ${c.maxScore} điểm`}
+              className="inline-flex max-w-[16rem] items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-slate-700">
+              <span className="truncate">{c.name}</span><span className="shrink-0 font-semibold tabular-nums text-[#21409A]">{c.maxScore}</span>
+            </li>
+          ))}
+        </ul>
       </div>
       <div className="flex shrink-0 items-center gap-1">
         <Button variant="outline" size="sm" onClick={onView}><Eye className="h-4 w-4" />Xem</Button>

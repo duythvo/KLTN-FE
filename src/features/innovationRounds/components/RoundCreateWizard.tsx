@@ -19,6 +19,7 @@ import type {
 InnovationRoundCreationRequest,
 PhaseType,
 ReviewCouncilLevel,
+  ScoringCriteriaRequest,
 } from "@/services/innovationRound.types";
 import { format } from "date-fns";
 import {
@@ -30,6 +31,7 @@ Check,
 CheckCircle2,
 ClipboardList,
 ExternalLink,
+FileSpreadsheet,
 FileStack,
 FileText,
 Layers,
@@ -52,6 +54,7 @@ import { RoundPhaseEditor,defaultPhaseName,type PhaseItemState } from "./RoundPh
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { scoringRuleApi, decisionFileApi, pdfProblem, type ScoringRuleSet } from "../scoringRuleApi";
 import { ScoringCriteriaEditor } from "./ScoringCriteriaEditor";
+import { downloadScoringTemplate, parseScoringExcel } from "../scoringExcel";
 import { WordMiniEditor } from "./WordMiniEditor";
 import { SectionHeader } from "@/components/common/SectionHeader";
 import { LibraryTemplatePicker } from "./LibraryTemplatePicker";
@@ -67,6 +70,12 @@ interface SubCriterionState {
   name: string;
   maxScore: number;
 }
+
+/** Thang điểm dạng request (editor / file Excel) → state của wizard. */
+const criteriaState = (criteria: ScoringCriteriaRequest[]): CriterionState[] => criteria.map((c, i) => ({
+  id: `crit-${i}`, code: String(i + 1), name: c.name, maxScore: c.maxScore, scoringMode: c.scoringMode,
+  subCriteria: (c.subCriteriaRequests ?? []).map((child, j) => ({ ...child, id: `sub-${i}-${j}`, code: `${i + 1}.${j + 1}` })),
+}));
 
 interface CriterionState {
   id: string;
@@ -169,6 +178,18 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
   );
 
   const [passingScore, setPassingScore] = useState<number>(initialDraft?.passingScore ?? 80);
+  const criteriaRequests = (): ScoringCriteriaRequest[] => criteriaList.map(c => ({ name: c.name, maxScore: c.maxScore, scoringMode: c.scoringMode ?? "SUM",
+    subCriteriaRequests: c.subCriteria.map(child => ({ name: child.name, maxScore: child.maxScore })) }));
+  /** Nhập thang điểm của đợt từ file Excel (cùng mẫu với thư viện quyết định); thay toàn bộ tiêu chí, vẫn sửa được. */
+  const importScoringExcel = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const { criteria, problems } = await parseScoringExcel(file);
+      if (criteria.length) setCriteriaList(criteriaState(criteria));
+      if (problems.length) problems.slice(0, 4).forEach(p => toast.warning(p));
+      else toast.success(`Đã nhập ${criteria.length} tiêu chí từ Excel`);
+    } catch (e) { toast.error(getErrorMessage(e, "Không thể đọc file Excel")); }
+  };
   const library = useQuery({ queryKey: ["scoring-rule-sets", false], queryFn: async () => (await scoringRuleApi.list()).data.result });
   const loadedDefault = useRef(false);
   const applyRule = (rule: ScoringRuleSet) => {
@@ -1176,7 +1197,14 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
           </Card>
 
           <Card className="border-slate-200/90 shadow-2xs bg-white"><CardContent className="space-y-4 p-3.5 sm:p-4">
-            <SectionHeader icon={Scale} title="Thang điểm của đợt" actions={
+            <SectionHeader icon={Scale} title="Thang điểm của đợt" actions={<>
+              <Button type="button" variant="outline" size="sm" onClick={() => void downloadScoringTemplate(criteriaRequests())}>
+                <FileSpreadsheet className="h-4 w-4" />Tải file mẫu
+              </Button>
+              <label className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-dashed border-[#21409A] px-3 text-xs font-medium text-[#21409A] hover:bg-blue-50">
+                <Upload className="h-4 w-4" />Nhập Excel
+                <input type="file" accept=".xlsx,.xls" className="sr-only" onChange={e => { void importScoringExcel(e.target.files?.[0]); e.target.value = ""; }} />
+              </label>
               <div className="w-full sm:w-80">
                 <Select value="" onValueChange={handleApplyScoring}>
                   <SelectTrigger className="h-9 bg-blue-50/50 text-xs border-blue-200 text-[#21409A] font-medium" aria-label="Chỉ lấy thang điểm từ quyết định khác">
@@ -1191,12 +1219,12 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                   </SelectContent>
                 </Select>
               </div>
-            } />
+            </>} />
             <p className="text-sm text-slate-600">Mỗi đợt lưu một bản sao riêng. Điều chỉnh ở đây chỉ áp dụng cho đợt này.</p>
             {library.isError && <p role="alert" className="text-red-700">Không tải được thư viện quyết định. <button type="button" onClick={() => library.refetch()}>Thử lại</button></p>}
             <ScoringCriteriaEditor passingScore={passingScore} onPassingScore={setPassingScore}
               criteria={criteriaList.map(c => ({name:c.name,maxScore:c.maxScore,scoringMode:c.scoringMode ?? "SUM",subCriteriaRequests:c.subCriteria.map(child => ({name:child.name,maxScore:child.maxScore}))}))}
-              onChange={criteria => setCriteriaList(criteria.map((c,i) => ({id:`crit-${i}`,code:String(i+1),name:c.name,maxScore:c.maxScore,scoringMode:c.scoringMode,subCriteria:(c.subCriteriaRequests ?? []).map((child,j) => ({...child,id:`sub-${i}-${j}`,code:`${i+1}.${j+1}`}))})))} />
+              onChange={criteria => setCriteriaList(criteriaState(criteria))} />
               {/* ── Nút điều hướng gộp trực tiếp vào bên trong Card ── */}
               <div className="flex items-center justify-between border-t border-slate-100 pt-3.5 mt-4">
                 <Button
