@@ -4,7 +4,7 @@ import { Columns2, Loader2, ScanSearch, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { CompareDialog } from "./CompareDialog";
-import { CandidateMeta, CopiedNote, DuplicateBadge } from "./DuplicateBadge";
+import { CandidateMeta, CopiedNote, DuplicateBadge, RecognizedChip } from "./DuplicateBadge";
 import { SECTION_LABEL, duplicateCheckApi, type DuplicateCandidate, type Explanation } from "./api";
 
 const errorMessage = (e: unknown) =>
@@ -32,7 +32,8 @@ export function DraftCheckResult({ innovationId, candidates }: { innovationId: s
                 <div className="min-w-0">
                   <p className="break-words text-sm font-medium text-slate-900">{c.title}</p>
                   <p className="text-xs text-slate-500">
-                    {[c.departmentName, c.academicYear, c.recognized ? "Đã công nhận" : "Đã nộp cùng đợt"].filter(Boolean).join(" · ")}
+                    {[c.departmentName, c.academicYear, c.recognized ? null : "Đã nộp cùng đợt"].filter(Boolean).join(" · ")}
+                    {c.recognized && <RecognizedChip />}
                   </p>
                   <CandidateMeta c={c} />
                 </div>

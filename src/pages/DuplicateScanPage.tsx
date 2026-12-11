@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useInnovationRounds } from "@/features/innovationRounds/hooks/useInnovationRounds";
 import { CompareDialog } from "@/features/duplicateCheck/CompareDialog";
-import { CopiedNote, DuplicateBadge } from "@/features/duplicateCheck/DuplicateBadge";
+import { CopiedNote, DuplicateBadge, RecognizedChip } from "@/features/duplicateCheck/DuplicateBadge";
 import { aiAdminApi, LEVEL_LABEL, SECTION_LABEL, type Explanation, type ScanMember, type ScanPair } from "@/features/duplicateCheck/api";
 
 const errorMessage = (e: unknown) =>
@@ -145,7 +145,8 @@ export default function DuplicateScanPage() {
                       <li key={m.id} className="text-sm">
                         <Link to={`/innovations/${m.id}`} className="font-medium text-[#21409A] hover:underline">{m.title}</Link>
                         <span className="text-xs text-slate-500">
-                          {" — "}{[m.departmentName, m.academicYear, m.recognized ? "Đã công nhận" : m.roundId === roundId ? "Đợt này" : null].filter(Boolean).join(" · ")}
+                          {" — "}{[m.departmentName, m.academicYear, m.recognized ? null : m.roundId === roundId ? "Đợt này" : null].filter(Boolean).join(" · ")}
+                          {m.recognized && <RecognizedChip />}
                         </span>
                       </li>
                     ))}

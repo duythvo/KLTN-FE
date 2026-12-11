@@ -56,3 +56,8 @@ export function CandidateMeta({ c }: { c: { recognized: boolean; mine?: boolean;
     </span>
   );
 }
+
+/** "Đã công nhận" có màu riêng — cùng màu trạng thái FINAL_APPROVED ở các danh sách khác (status.ts). */
+export function RecognizedChip() {
+  return <span className="ml-1.5 inline-flex rounded-full bg-emerald-100 px-1.5 align-middle text-[11px] font-medium text-emerald-800">Đã công nhận</span>;
+}
