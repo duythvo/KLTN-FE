@@ -1,6 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DuplicateBadge } from "./DuplicateBadge";
+import { CandidateMeta, DuplicateBadge } from "./DuplicateBadge";
 import { SECTION_LABEL, type DuplicateCandidate, type SectionKey } from "./api";
 
 /** Phần đáng chú ý của một ứng viên: phần AI đã chỉ ra, không có thì phần giống ≥ 60% hoặc có chép nguyên văn. */
@@ -32,6 +32,7 @@ export function CandidateList({ candidates, onOpen, recognizedLabel = "Đã côn
                   {[c.departmentName, c.recognized ? recognizedLabel : otherLabel].filter(Boolean).join(" · ")}
                   {hot.slice(0, 3).map((s) => <span key={s} className="rounded-full border border-rose-200 bg-rose-50 px-1.5 text-[11px] text-rose-700">{SECTION_LABEL[s]}</span>)}
                   {copied > 0 && <span className="text-[11px] text-rose-700">chép {copied}%</span>}
+                  <CandidateMeta c={c} />
                 </span>
               </span>
               <DuplicateBadge level={c.level} />

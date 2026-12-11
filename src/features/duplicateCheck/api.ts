@@ -15,6 +15,10 @@ export interface DuplicateCandidate {
   sections: Partial<Record<SectionKey, number>>;
   copiedRatio: number;
   level: DuplicateLevel;
+  /** BE gắn theo người xem: bài kia là của người xem / hai bài chung tác giả / bài kia bị từ chối */
+  mine?: boolean;
+  sameAuthor?: boolean;
+  otherStatus?: "KHOA_REJECTED" | "TRUONG_REJECTED" | null;
   /** mức theo điểm tương đồng, trước khi LLM đọc lại (level có thể khác) */
   embedLevel?: DuplicateLevel;
   /** LLM: đã có lời giải thích · ON_DEMAND: bấm [Giải thích] · UNAVAILABLE: hết hạn mức / lỗi */

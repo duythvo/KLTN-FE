@@ -83,7 +83,7 @@ export function DuplicateCheckPanel({ innovationId, isDraft }: { innovationId: s
           </>)}
       </CardContent>
       {open && (
-        <CompareDialog pair={[innovationId, open.documentId]} title={open.title} level={open.level}
+        <CompareDialog pair={[innovationId, open.documentId]} title={open.title} level={open.level} scoreLevel={open.embedLevel}
           load={() => duplicateCheckApi.compare(innovationId, open.documentId)}
           explain={{
             initial: open.explanation ? { level: open.level, explanation: open.explanation, overlappingSections: open.overlappingSections } : null,

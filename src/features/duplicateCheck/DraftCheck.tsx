@@ -15,7 +15,7 @@ export function DraftCheckResult({ innovationId, candidates }: { innovationId: s
       {open && (
         // khoá riêng cho bản nháp: nội dung nháp còn đổi, không dùng chung cache với sau khi nộp; giải thích nháp không lưu
         <CompareDialog pair={[`draft:${innovationId}`, open.documentId]} title={open.title} level={open.level}
-          labels={["Bài của bạn", "Sáng kiến đã công nhận"]}
+          labels={["Bài của bạn", open.mine ? "Sáng kiến khác của bạn" : "Sáng kiến đã công nhận"]}
           load={() => duplicateCheckApi.compareDraft(innovationId, open.documentId)}
           explain={{ generate: () => duplicateCheckApi.explainDraft(innovationId, open.documentId) }}
           onClose={() => setOpen(null)} />

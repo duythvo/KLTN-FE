@@ -42,3 +42,17 @@ export function LevelLegend() {
     </div>
   );
 }
+
+/** Thông tin về bài kia: của người xem / cùng tác giả / đã bị từ chối — để người xem hiểu đúng kết quả trùng. */
+export function CandidateMeta({ c }: { c: { recognized: boolean; mine?: boolean; sameAuthor?: boolean; otherStatus?: string | null } }) {
+  const tags = [
+    c.mine ? "Sáng kiến của bạn" : c.sameAuthor ? "Cùng tác giả" : null,
+    c.otherStatus === "KHOA_REJECTED" ? "Khoa từ chối" : c.otherStatus === "TRUONG_REJECTED" ? "Trường từ chối" : null,
+  ].filter(Boolean);
+  if (!tags.length) return null;
+  return (
+    <span className="flex flex-wrap gap-1">
+      {tags.map((t) => <span key={t} className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-xs text-slate-600">{t}</span>)}
+    </span>
+  );
+}

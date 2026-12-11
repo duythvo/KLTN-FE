@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { DuplicateBadge } from "./DuplicateBadge";
-import { SECTION_LABEL, type CachedExplanation, type CompareResult, type CompareSection, type DuplicateLevel, type SectionKey } from "./api";
+import { LEVEL_LABEL, SECTION_LABEL, type CachedExplanation, type CompareResult, type CompareSection, type DuplicateLevel, type SectionKey } from "./api";
 
 const errorMessage = (e: unknown) =>
   (e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? "AI tạm thời không phản hồi.";
@@ -54,11 +54,15 @@ function SectionBars({ sections, overlapping }: { sections: CompareSection[]; ov
  * Chi tiết một cặp: thanh mức giống theo phần + 2 tab (Giải thích / So sánh nội dung) trong cùng một modal.
  * Giải thích: lấy bản đã lưu trước (miễn phí); chỉ khi chưa có hoặc một trong hai bài đã đổi nội dung mới hiện nút gọi AI.
  */
-export function CompareDialog({ pair, title, labels = ["Sáng kiến này", "Sáng kiến tương tự"], level, load, explain, onClose }: {
+export function CompareDialog({ pair, title, labels = ["Sáng kiến này", "Sáng kiến tương tự"], level, scoreLevel, subjectTitle, load, explain, onClose }: {
   pair: [string, string];
   title: string;
   labels?: [string, string];
   level?: DuplicateLevel | null;
+  /** Mức theo điểm tương đồng (trước khi AI đọc lại) — khác mức của lời giải thích thì ghi chú. */
+  scoreLevel?: DuplicateLevel | null;
+  /** Bài mà lời giải thích gọi là "sáng kiến này" (trang Rà soát: bài bên trái). */
+  subjectTitle?: string;
   load: () => Promise<CompareResult>;
   explain?: {
     /** Lời giải thích đã có sẵn trong kết quả kiểm tra (không cần gọi). */
@@ -114,6 +118,12 @@ export function CompareDialog({ pair, title, labels = ["Sáng kiến này", "Sá
               {shown?.explanation ? (
                 <>
                   <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{shown.explanation}</p>
+                  {(subjectTitle || (shown.level && scoreLevel && shown.level !== scoreLevel)) && (
+                    <p className="text-xs text-slate-500">
+                      {subjectTitle && <>"Sáng kiến này" là <b className="font-medium">{subjectTitle}</b>. </>}
+                      {shown.level && scoreLevel && shown.level !== scoreLevel && <>AI đã đọc lại cặp này; theo điểm tương đồng: {LEVEL_LABEL[scoreLevel]}.</>}
+                    </p>
+                  )}
                   {!!shown.overlappingSections?.length && (
                     <p className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">Phần trùng:
                       {shown.overlappingSections.map((s) => <span key={s} className="rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-rose-700">{SECTION_LABEL[s]}</span>)}
@@ -135,10 +145,13 @@ export function CompareDialog({ pair, title, labels = ["Sáng kiến này", "Sá
           )}
 
           <TabsContent value="compare" className="space-y-3 pt-2">
-            <p className="text-xs text-slate-500">
-              Đoạn tô đỏ giống nguyên văn (từ 8 từ liên tiếp). Phần có trùng mở sẵn, phần khác bấm để xem.
-              {data?.otherHidden && " Sáng kiến kia chưa được công nhận nên chỉ hiện bài của bạn."}
-            </p>
+            <p className="text-xs text-slate-500">Đoạn tô đỏ giống nguyên văn (từ 8 từ liên tiếp). Phần có trùng mở sẵn, phần khác bấm để xem.</p>
+            {data?.otherHidden && (
+              <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                Đang so với: <b>{title}</b>. Sáng kiến này chưa được công nhận nên nội dung được ẩn, chỉ hiện bài của bạn và đoạn
+                giống nguyên văn (nếu có).{explain ? <> Xem tab <b>Giải thích</b> để biết bài của bạn giống ở đâu.</> : null}
+              </p>
+            )}
             {data && !data.otherHidden && (
               <div className="grid grid-cols-2 gap-4 text-xs font-semibold text-slate-500"><span className="truncate">{labels[0]}</span><span className="truncate">{labels[1]}</span></div>
             )}

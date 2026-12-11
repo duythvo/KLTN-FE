@@ -194,6 +194,8 @@ export default function DuplicateScanPage() {
           pair={[comparing.pair.a, comparing.pair.b]}
           title="Chi tiết cặp nghi trùng"
           level={comparing.pair.level}
+          scoreLevel={comparing.pair.level}
+          subjectTitle={comparing.a?.title ?? "bài bên trái"}
           labels={[comparing.a?.title ?? "A", comparing.b?.title ?? "B"]}
           load={() => aiAdminApi.compare(comparing.pair.a, comparing.pair.b)}
           explain={{
