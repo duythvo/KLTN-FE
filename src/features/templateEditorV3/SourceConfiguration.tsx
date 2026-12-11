@@ -44,6 +44,16 @@ export function SourceConfiguration({ field, onChange, showTypeSelector = true }
         </>}
       </select>
     </label>}
+    {/* bảng tác giả / đồng tác giả là nhu cầu phổ biến (Mẫu 2): gợi ý một chạm, tô vàng khi tên bảng / cột có chữ "tác giả" */}
+    {showTypeSelector && list && source?.kind !== "authors" && (() => {
+      const plainName = (x?: string) => (x ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase();
+      const looksLikeAuthors = [field.name, field.label, ...(field.columns ?? []).flatMap(c => [c.name, c.label])].some(x => /tac.?gia/.test(plainName(x)));
+      return <div className={`flex flex-wrap items-center gap-2 rounded-md border px-2.5 py-2 text-xs ${looksLikeAuthors ? "border-amber-300 bg-amber-50 text-amber-900" : "border-slate-200 bg-white text-slate-600"}`}>
+        <span className="flex-1">Bảng danh sách tác giả? Hệ thống tự điền tác giả chính và đồng tác giả đã khai khi đăng ký.</span>
+        <button type="button" className="rounded-md border border-[#21409A]/30 bg-white px-2 py-1 font-medium text-[#21409A] hover:bg-blue-50"
+          onClick={() => onChange({ source: { kind: "authors" }, smartType: undefined, userFieldKey: undefined })}>Dùng danh sách tác giả</button>
+      </div>;
+    })()}
     {catalogSource && !boundRound && <label className="block text-sm">Đợt dùng để cấu hình
       <select className={input} aria-label="Đợt cấu hình nguồn" value={referenceRound} onChange={e => setReferenceRound(e.target.value)}>
         <option value="">Chọn đợt</option>{rounds.data?.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}

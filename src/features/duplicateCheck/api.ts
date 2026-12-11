@@ -51,6 +51,9 @@ export interface Explanation {
   score: number;
 }
 
+/** Lời giải thích đã lưu (không tốn phí): cached=false khi chưa có hoặc một trong hai bài đã đổi nội dung. */
+export type CachedExplanation = ({ cached: true } & Explanation) | { cached: false };
+
 type Api<T> = { result: T };
 const base = (id: string) => `/api/innovations/${id}/duplicate-check`;
 
@@ -64,6 +67,8 @@ export const duplicateCheckApi = {
     (await apiClient.get<Api<CompareResult>>(`${base(id)}/compare/${otherId}`)).data.result,
   explain: async (id: string, otherId: string) =>
     (await apiClient.post<Api<Explanation>>(`${base(id)}/explain/${otherId}`)).data.result,
+  cachedExplanation: async (id: string, otherId: string) =>
+    (await apiClient.get<Api<CachedExplanation>>(`${base(id)}/explain/${otherId}`)).data.result,
   /** Bản nháp (nội dung đã lưu nháp): chữ bên kia chỉ có khi sáng kiến đó đã công nhận. */
   compareDraft: async (id: string, otherId: string) =>
     (await apiClient.post<Api<CompareResult>>(`${base(id)}/draft/compare/${otherId}`)).data.result,
@@ -108,6 +113,8 @@ export const aiAdminApi = {
     (await apiClient.get<Api<{ sections: CompareSection[] }>>("/api/ai/pairs/compare", { params: { a, b } })).data.result,
   explain: async (a: string, b: string) =>
     (await apiClient.post<Api<Explanation>>("/api/ai/pairs/explain", null, { params: { a, b } })).data.result,
+  cachedExplanation: async (a: string, b: string) =>
+    (await apiClient.get<Api<CachedExplanation>>("/api/ai/pairs/explanation", { params: { a, b } })).data.result,
 };
 
 export const LEVEL_LABEL: Record<DuplicateLevel, string> = {
