@@ -92,23 +92,15 @@ export function NotificationBell() {
 
   const count = unread.data ?? 0;
 
+  // toast chuẩn của sonner (giống các chức năng khác): đỏ = cần làm ngay, vàng = cần xem, thường = để biết
   const showToast = (n: NotificationDto) => {
     const priority = priorityOf(n.type);
-    const tone = TONE[priority];
-    const Icon = ICONS[n.type] ?? Bell;
-    toast.custom((id) => (
-      <div role="status" className={cn("notify-pop flex w-[22rem] max-w-[calc(100vw-1.5rem)] items-start gap-3 rounded-lg border border-l-4 border-slate-200 bg-white p-3 shadow-lg", tone.bar)}>
-        <Icon className={cn("mt-0.5 h-5 w-5 shrink-0", tone.icon)} />
-        <div className="min-w-0 flex-1">
-          {tone.label && <p className={cn("text-xs font-semibold", tone.icon)}>{tone.label}</p>}
-          <p className="text-sm font-semibold leading-snug text-slate-900">{n.title}</p>
-          {n.content && <p className="mt-0.5 line-clamp-1 text-xs text-slate-600">{n.content}</p>}
-        </div>
-        {n.referenceLink && (
-          <Button size="sm" variant="outline" className="h-8 shrink-0" onClick={() => { toast.dismiss(id); void open(n); }}>Xem</Button>
-        )}
-      </div>
-    ), { duration: priority === "high" ? 8000 : 5000 });
+    const show = priority === "high" ? toast.error : priority === "medium" ? toast.warning : toast.info;
+    show(n.title, {
+      description: n.content ? (n.content.length > 90 ? `${n.content.slice(0, 90)}…` : n.content) : undefined,
+      duration: priority === "high" ? 8000 : 5000,
+      action: n.referenceLink ? { label: "Xem", onClick: () => void open(n) } : undefined,
+    });
   };
 
   // Thông báo mới (số chưa đọc tăng giữa hai lần hỏi): bật toast vài giây, màu theo mức ưu tiên, chuông rung nhẹ.

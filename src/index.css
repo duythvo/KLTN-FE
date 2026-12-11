@@ -592,12 +592,10 @@ html {
   html:has(.app-module), html:has(.auth-page) { font-size:19px; }
   .app-module { padding:2.5rem 3.5rem; }
 }
-/* Thông báo mới: chuông rung nhẹ, toast trượt vào. */
+/* Thông báo mới: chuông rung nhẹ. */
 .bell-ring { animation: bell-ring 1.1s ease-in-out; transform-origin: 50% 0; }
 @keyframes bell-ring { 0%,100% { transform: rotate(0); } 15% { transform: rotate(16deg); } 30% { transform: rotate(-14deg); } 45% { transform: rotate(10deg); } 60% { transform: rotate(-6deg); } 75% { transform: rotate(3deg); } }
-.notify-pop { animation: notify-pop 320ms cubic-bezier(.22,1,.36,1); }
-@keyframes notify-pop { from { opacity: 0; transform: translateY(-8px) scale(.97); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion:reduce) { .bell-ring, .notify-pop { animation: none; } }
+@media (prefers-reduced-motion:reduce) { .bell-ring { animation: none; } }
 /* Current-stage beacon: a glow, not movement, so it stays on with reduced motion. */
 .stage-pulse { animation: stage-pulse 1.6s ease-out infinite; }
 @keyframes stage-pulse { 0% { box-shadow: 0 0 0 0 rgb(33 64 154 / .55); } 70% { box-shadow: 0 0 0 12px rgb(33 64 154 / 0); } 100% { box-shadow: 0 0 0 0 rgb(33 64 154 / 0); } }
