@@ -4,7 +4,7 @@ import { Columns2, Loader2, ScanSearch, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { CompareDialog } from "./CompareDialog";
-import { CopiedNote, DuplicateBadge } from "./DuplicateBadge";
+import { CandidateMeta, CopiedNote, DuplicateBadge } from "./DuplicateBadge";
 import { SECTION_LABEL, duplicateCheckApi, type DuplicateCandidate, type Explanation } from "./api";
 
 const errorMessage = (e: unknown) =>
@@ -34,6 +34,7 @@ export function DraftCheckResult({ innovationId, candidates }: { innovationId: s
                   <p className="text-xs text-slate-500">
                     {[c.departmentName, c.academicYear, c.recognized ? "Đã công nhận" : "Đã nộp cùng đợt"].filter(Boolean).join(" · ")}
                   </p>
+                  <CandidateMeta c={c} />
                 </div>
                 <DuplicateBadge level={ex?.level ?? c.level} />
               </div>
@@ -66,7 +67,7 @@ export function DraftCheckResult({ innovationId, candidates }: { innovationId: s
       {comparing && (
         // khoá riêng cho bản nháp: nội dung nháp còn đổi, không dùng chung cache với So sánh sau khi nộp
         <CompareDialog pair={[`draft:${innovationId}`, comparing.documentId]} title={`So sánh với: ${comparing.title}`}
-          labels={["Bài của bạn", "Sáng kiến đã công nhận"]}
+          labels={["Bài của bạn", comparing.mine ? "Sáng kiến khác của bạn" : "Sáng kiến đã công nhận"]}
           load={() => duplicateCheckApi.compareDraft(innovationId, comparing.documentId)} onClose={() => setComparing(null)} />
       )}
     </>

@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CompareDialog } from "./CompareDialog";
-import { CopiedNote, DuplicateBadge, LevelLegend } from "./DuplicateBadge";
+import { CandidateMeta, CopiedNote, DuplicateBadge, LevelLegend } from "./DuplicateBadge";
 import { useDuplicateCheck } from "./useDuplicateCheck";
 import { DraftCheckButton, DraftCheckResult } from "./DraftCheck";
 import { useDraftCheck } from "./useDraftCheck";
@@ -98,6 +98,7 @@ export function DuplicateCheckPanel({ innovationId, isDraft }: { innovationId: s
                         <p className="text-xs text-slate-500">
                           {[c.departmentName, c.academicYear, c.recognized ? "Đã công nhận" : "Cùng đợt"].filter(Boolean).join(" · ")}
                         </p>
+                        <CandidateMeta c={c} />
                       </div>
                       <DuplicateBadge level={ex?.level ?? c.level} />
                     </div>

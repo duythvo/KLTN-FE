@@ -34,11 +34,16 @@ export function CompareDialog({ pair, title, labels = ["Sáng kiến này", "Sá
           <DialogDescription>
             Đoạn tô đỏ là đoạn giống nguyên văn (từ 8 từ liên tiếp trở lên). Mức trùng được đánh giá chủ yếu trên phần Giải pháp
             (trùng là trùng giải pháp).
-            {q.data?.otherHidden && " Sáng kiến kia chưa được công nhận nên chỉ hiện bài của bạn."}
           </DialogDescription>
         </DialogHeader>
         {q.isPending && <p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="h-4 w-4 animate-spin" /> Đang tải…</p>}
         {q.isError && <p className="text-sm text-rose-700">Không tải được nội dung so sánh.</p>}
+        {q.data?.otherHidden && (
+          <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            Đang so với: <b>{title.replace(/^So sánh với:\s*/, "")}</b>. Sáng kiến này chưa được công nhận nên nội dung được ẩn,
+            chỉ hiện bài của bạn và đoạn giống nguyên văn (nếu có). Bấm <b>Giải thích</b> để biết bài của bạn giống ở đâu.
+          </p>
+        )}
         {q.data && (
           <div className="space-y-4">
             {!q.data.otherHidden && <div className="grid grid-cols-2 gap-4 text-xs font-semibold uppercase text-slate-500">
