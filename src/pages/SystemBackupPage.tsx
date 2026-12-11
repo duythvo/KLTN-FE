@@ -1,3 +1,4 @@
+import { RefreshButton } from "@/components/common/RefreshButton";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { PageHeader } from "@/components/common/PageHeader";
 import { SectionHeader } from "@/components/common/SectionHeader";
@@ -24,7 +25,7 @@ import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from "@/com
 import { isAdmin } from "@/lib/roleUtils";
 import type { BackupType,SystemBackup } from "@/services/systemAdmin.types";
 import { useMutation,useQuery,useQueryClient } from "@tanstack/react-query";
-import { DatabaseBackup,Download,RefreshCw,Trash2 } from "lucide-react";
+import { DatabaseBackup,Download,Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Navigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -166,10 +167,7 @@ function BackupWorkspace() {
   return (
     <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-8">
       <PageHeader title="Sao lưu và nhật ký hệ thống" breadcrumbs={[{ label: "Sao lưu và nhật ký hệ thống" }]} actions={
-        <Button variant="outline" onClick={refresh}>
-          <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
-          Làm mới
-        </Button>} />
+        <RefreshButton onClick={refresh} />} />
       <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
         <TabsList aria-label="Quản trị hệ thống">
           <TabsTrigger value="backups">Bản sao lưu</TabsTrigger>

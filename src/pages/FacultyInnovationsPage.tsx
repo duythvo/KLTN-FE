@@ -1,3 +1,4 @@
+import { RefreshButton } from "@/components/common/RefreshButton";
 import { useQuery } from "@tanstack/react-query";
 import { DuplicateBadge } from "@/features/duplicateCheck/DuplicateBadge";
 import { useDuplicateLevels } from "@/features/duplicateCheck/useDuplicateLevels";
@@ -24,7 +25,7 @@ SelectTrigger,
 SelectValue,
 } from "@/components/ui/select";
 import { useAuth } from "@/context/AuthContext";
-import { useInnovationRounds } from "@/features/innovationRounds/hooks/useInnovationRounds";
+import { useRoundFilter } from "@/features/innovationRounds/hooks/useRoundFilter";
 import { InnovationStatusBadge } from "@/features/innovations/components/InnovationStatusBadge";
 import { useDepartmentInnovations } from "@/features/innovations/hooks/useDepartmentInnovations";
 import type { InnovationResponse } from "@/services/innovation.types";
@@ -32,7 +33,6 @@ import { format } from "date-fns";
 import { vi } from "date-fns/locale";
 import {
 FileText,
-RefreshCw,
 Shield,
 } from "lucide-react";
 import { useState } from "react";
@@ -50,9 +50,8 @@ export default function FacultyInnovationsPage() {
   const [stage, setStage] = useState(initial.stage);
   const [status, setStatus] = useState(initial.status);
   const currentStage = stageOf("FACULTY", stage);
-  const [roundId, setRoundId] = useState(searchParams.get("roundId") || "ALL");
+  const { roundId, setRoundId, reset: resetRound, isDefault: isDefaultRound, rounds } = useRoundFilter(searchParams.get("roundId"));
 
-  const { rounds = [] } = useInnovationRounds({ page: 0, size: 50 });
 
   const queryStatus = status === "ALL" ? undefined : status;
   const queryRoundId = roundId === "ALL" ? undefined : roundId;
@@ -81,7 +80,7 @@ export default function FacultyInnovationsPage() {
     setInputKeyword("");
     setKeyword("");
     setStatus("ALL");
-    setRoundId("ALL");
+    resetRound();
     setStage(ALL_STAGE);
     setPage(0);
   };
@@ -119,17 +118,7 @@ export default function FacultyInnovationsPage() {
         titleIcon={FileText}
         badgeCount={totalElements}
         headerActions={
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => { refetch(); counts.refetch(); }}
-            disabled={isFetching}
-            className="h-8 px-2.5 text-xs text-slate-600 hover:text-slate-900 border border-slate-200"
-            title="Làm mới dữ liệu"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin text-[#21409A]" : ""}`} />
-            <span className="hidden sm:inline-block ml-1">Làm mới</span>
-          </Button>
+          <RefreshButton onClick={() => { refetch(); counts.refetch(); }} refreshing={isFetching} />
         }
         toolbar={
           <DataTableToolbar
@@ -141,7 +130,7 @@ export default function FacultyInnovationsPage() {
             }}
             searchPlaceholder="Tìm theo tên sáng kiến, tác giả..."
             onReset={handleResetFilters}
-            hasActiveFilters={Boolean(keyword || status !== "ALL" || roundId !== "ALL" || stage !== ALL_STAGE)}
+            hasActiveFilters={Boolean(keyword || status !== "ALL" || !isDefaultRound || stage !== ALL_STAGE)}
             filters={
               <>
                 <InnovationStageSelect scope="FACULTY" value={stage} counts={counts.data}
@@ -254,7 +243,7 @@ export default function FacultyInnovationsPage() {
           onRowClick={(item) => navigate(`/innovations/${item.id}`)}
           emptyMessage="Chưa có sáng kiến nào phù hợp"
           emptyDescription={
-            keyword || status !== "ALL" || roundId !== "ALL" || stage !== ALL_STAGE
+            keyword || status !== "ALL" || !isDefaultRound || stage !== ALL_STAGE
               ? "Không tìm thấy sáng kiến phù hợp với bộ lọc"
               : `Chưa có sáng kiến ở mục "${currentStage.label}"`
           }

@@ -22,6 +22,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/context/AuthContext";
+import { getNavOrigin, originLabel } from "@/lib/navOrigin";
 import { useAllDepartments } from "@/features/departments/hooks/useDepartments";
 import { useInnovationOperationWindow } from "@/features/innovationRounds/hooks/useInnovationOperationWindow";
 import { useInnovationRounds } from "@/features/innovationRounds/hooks/useInnovationRounds";
@@ -246,12 +247,16 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
   if (!isNew && loadingInnovation) return <p role="status">Đang tải sáng kiến…</p>;
   if (!isNew && innovationError) return <p role="alert">Không thể xem sáng kiến này hoặc bạn không có quyền truy cập.</p>;
 
+  // quay về trang danh sách người dùng vừa rời (khoa / toàn trường / hội đồng…), không mặc định "Sáng kiến của tôi"
+  const origin = isNew ? null : getNavOrigin();
+  const backHref = origin ? origin.pathname + origin.search : "/innovations";
+
   return (
     <div className="mx-auto max-w-7xl space-y-6 pb-16">
       {/* ── Top Bar with Back & Action Buttons ── */}
       <PageHeader
         breadcrumbs={[
-          { label: "Quản lý Sáng kiến", href: "/innovations" },
+          { label: originLabel(origin), href: backHref },
           { label: isNew ? "Đăng ký Sáng kiến Mới" : (innovationName || "Hồ sơ Sáng kiến") },
         ]}
         title={isNew ? "Đăng ký Sáng kiến Mới" : (innovationName || "Hồ sơ Sáng kiến")}
@@ -262,7 +267,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
             <Button
               variant="outline"
               size="sm"
-              onClick={() => navigate("/innovations")}
+              onClick={() => navigate(backHref)}
               className="text-xs text-slate-600 gap-1 h-8"
             >
               <ArrowLeft className="h-3.5 w-3.5" />

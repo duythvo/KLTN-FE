@@ -1,3 +1,4 @@
+import { RefreshButton } from "@/components/common/RefreshButton";
 import { useState, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import {
@@ -5,7 +6,6 @@ import {
   Plus,
   Users,
   Shield,
-  RefreshCw,
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -278,16 +278,7 @@ export default function DepartmentManagementPage() {
         icon={Building2}
         totalCount={totalElements}
         headerActions={
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            className="h-8 text-xs text-slate-600 hover:text-[#21409A] gap-1.5"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin text-[#21409A]" : ""}`} />
-            Làm mới
-          </Button>
+          <RefreshButton onClick={() => refetch()} refreshing={isFetching} />
         }
       >
         <DataTableToolbar

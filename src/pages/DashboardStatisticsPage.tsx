@@ -1,8 +1,9 @@
+import { RefreshButton } from "@/components/common/RefreshButton";
 import { useMyCouncils } from "@/features/councils/hooks/useCouncils";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { BadgeCheck, ClipboardCheck, FileText, RefreshCw, Vote } from "lucide-react";
+import { BadgeCheck, ClipboardCheck, FileText, Vote } from "lucide-react";
 import { StatKpiCard } from "@/features/dashboard/components/StatKpiCard";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -10,7 +11,7 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/context/AuthContext";
 import { hasRole, ROLES } from "@/lib/roleUtils";
 import { useDashboardStatisticsData } from "@/features/dashboard/hooks/useDashboardStatisticsData";
-import { useInnovationRounds } from "@/features/innovationRounds/hooks/useInnovationRounds";
+import { useRoundFilter } from "@/features/innovationRounds/hooks/useRoundFilter";
 import { useAllDepartments } from "@/features/departments/hooks/useDepartments";
 import { INNOVATION_STATUS_CONFIG as STATUS } from "@/features/innovations/status";
 import { InnovationDashboardCharts } from "@/features/dashboard/components/InnovationDashboardCharts";
@@ -19,9 +20,8 @@ import { CouncilMemberDashboardView } from "@/features/dashboard/components/Coun
 
 function Statistics({ global }: { global: boolean }) {
   const navigate = useNavigate();
-  const [roundId, setRoundId] = useState("ALL");
+  const { roundId, setRoundId, rounds } = useRoundFilter();
   const [departmentId, setDepartmentId] = useState("ALL");
-  const { rounds } = useInnovationRounds({ page: 0, size: 100 });
   const { departments } = useAllDepartments();
   const { statistics, isLoading, isError, refetch } = useDashboardStatisticsData({
     scope: global ? "GLOBAL" : "FACULTY", roundId: roundId === "ALL" ? undefined : roundId,
@@ -50,7 +50,7 @@ function Statistics({ global }: { global: boolean }) {
         <SelectContent><SelectItem value="ALL">Tất cả đợt sáng kiến</SelectItem>{rounds.map(round => <SelectItem key={round.id} value={round.id}>{round.name}</SelectItem>)}</SelectContent></Select>
       {global && <Select value={departmentId} onValueChange={setDepartmentId}><SelectTrigger className="w-full bg-white sm:w-64" aria-label="Khoa"><SelectValue /></SelectTrigger>
         <SelectContent><SelectItem value="ALL">Tất cả khoa</SelectItem>{departments.map(department => <SelectItem key={department.id} value={department.id}>{department.departmentName}</SelectItem>)}</SelectContent></Select>}
-      <Button variant="outline" onClick={() => refetch()} disabled={isLoading}><RefreshCw className="h-4 w-4" />Làm mới</Button>
+      <RefreshButton onClick={() => refetch()} refreshing={isLoading} />
     </div>
     {isError ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
         Không thể tải thống kê. Kiểm tra kết nối rồi thử lại.

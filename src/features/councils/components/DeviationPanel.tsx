@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { getErrorMessage } from "@/lib/utils";
 import type { CouncilDeviationSheet, DeviationStatus } from "@/services/council.types";
 import { councilApi } from "../api";
@@ -58,7 +59,7 @@ export function DeviationPanel({ councilId, canAct }: { councilId: string; canAc
     new Map<string, CouncilDeviationSheet[]>())];
 
   return (
-    <div className="space-y-6">
+    <TooltipProvider><div className="space-y-6">
       <Card className="border border-slate-200 bg-white shadow-xs">
         <CardContent className="space-y-3 p-4">
           <SectionHeader icon={AlertTriangle} title={<>Phiếu chấm lệch {pending > 0 && <Badge className="ml-1 border-amber-300 bg-amber-50 text-amber-800">{pending} chờ xử lý</Badge>}</>} />
@@ -82,7 +83,15 @@ export function DeviationPanel({ councilId, canAct }: { councilId: string; canAc
                         <Badge key={c.criterionId} variant="outline" className="max-w-[16rem] truncate border-slate-200 font-normal text-slate-600"
                           title={`${c.name}: ${c.score}/${c.maxScore}, trung vị ${c.median.toFixed(1)}`}>{c.name} {signed(c.gap)}</Badge>
                       ))}
-                      {sheet.detail?.flipsResult && <Badge variant="outline" className="border-amber-200 bg-amber-50 font-normal text-amber-700">Đổi kết quả</Badge>}
+                      {sheet.detail?.flipsResult && (
+                        <Tooltip><TooltipTrigger asChild>
+                          <Badge variant="outline" className="cursor-help border-amber-200 bg-amber-50 font-normal text-amber-700">Quyết định Đạt / Không đạt</Badge>
+                        </TooltipTrigger><TooltipContent className="max-w-64">
+                          {(sheet.deviation ?? 0) < 0
+                            ? "Phiếu này kéo bài xuống Không đạt. Nếu bỏ phiếu này, bài sẽ Đạt."
+                            : "Phiếu này nâng bài lên Đạt. Nếu bỏ phiếu này, bài sẽ Không đạt."}
+                        </TooltipContent></Tooltip>
+                      )}
                     </span>
                     <span className="flex flex-col items-start" title={sheet.reason ?? undefined}>
                       <Badge variant="outline" className={STATUS[sheet.status].className}>{STATUS[sheet.status].label}</Badge>
@@ -134,14 +143,14 @@ export function DeviationPanel({ councilId, canAct }: { councilId: string; canAc
           <DialogHeader>
             <DialogTitle>{action?.kind === "rescore" ? "Yêu cầu chấm lại" : "Chấp nhận phiếu lệch"}</DialogTitle>
             <DialogDescription>
-              {action?.sheet.memberName} · {action?.sheet.innovationName} · {action?.sheet.actualScore} điểm (lệch {signed(action?.sheet.deviation)})
+              {action?.sheet.memberName} · {action?.sheet.actualScore} điểm, lệch {signed(action?.sheet.deviation)}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
             <Label htmlFor="deviation-reason">Lý do <span className="text-rose-600">*</span></Label>
             <Textarea id="deviation-reason" rows={4} maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)}
               placeholder={action?.kind === "rescore" ? "Ví dụ: Tiêu chí tính mới chấm thấp hơn hẳn các thành viên khác, đề nghị xem lại minh chứng." : "Ví dụ: Thành viên có chuyên môn sâu về lĩnh vực, nhận xét có căn cứ."} />
-            <p className="text-xs text-slate-500">{action?.kind === "rescore" ? "Thành viên nhận thông báo kèm lý do và sửa phiếu." : "Lý do được lưu cùng phiếu và ghi nhật ký quản trị."}</p>
+            <p className="text-xs text-slate-500">{action?.kind === "rescore" ? "Lý do được gửi cho thành viên." : "Lý do được lưu cùng phiếu."}</p>
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setAction(null)}>Huỷ</Button>
@@ -149,6 +158,6 @@ export function DeviationPanel({ councilId, canAct }: { councilId: string; canAc
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </div></TooltipProvider>
   );
 }

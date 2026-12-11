@@ -1,4 +1,5 @@
-import { useInnovationRounds } from "@/features/innovationRounds/hooks/useInnovationRounds";
+import { RefreshButton } from "@/components/common/RefreshButton";
+import { useRoundFilter } from "@/features/innovationRounds/hooks/useRoundFilter";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -31,10 +32,9 @@ export function CouncilMemberDashboardView() {
   const { user } = useAuth();
   const cache = useQueryClient();
   const [params,setParams]=useSearchParams();
-  const [roundId,setRoundId]=useState(params.get("roundId") ?? "");
+  const { roundId, setRoundId, rounds } = useRoundFilter(params.get("roundId"), "");
   const [level,setLevel]=useState(params.get("level") ?? "");
   const [councilPage,setCouncilPage]=useState(Math.max(0,Number(params.get("councilPage")) || 0));
-  const {rounds}=useInnovationRounds({size:100});
   const [councilId, setCouncilId] = useState(params.get("councilId") ?? "");
   const [page, setPage] = useState(Math.max(0,Number(params.get("page")) || 0));
   const [keyword, setKeyword] = useState(params.get("keyword") ?? "");
@@ -76,7 +76,7 @@ export function CouncilMemberDashboardView() {
         <SelectContent>{councils.map(row => <SelectItem key={row.id} value={row.id}>{row.name}</SelectItem>)}</SelectContent>
       </Select>
       {councilPages > 1 && <div className="flex items-center gap-2"><Button variant="outline" disabled={councilPage===0} onClick={() => {setCouncilPage(p=>p-1);setCouncilId("");}}>Trước</Button><span>{councilPage+1}/{councilPages}</span><Button variant="outline" disabled={councilPage+1>=councilPages} onClick={() => {setCouncilPage(p=>p+1);setCouncilId("");}}>Sau</Button></div>}
-      <Button variant="outline" onClick={() => { refreshCouncils(); query.refetch(); }}>Làm mới</Button>
+      <RefreshButton onClick={() => { refreshCouncils(); query.refetch(); }} />
       {council && <Button variant="outline" onClick={() => navigate(`/councils/${council.id}`)}>Chi tiết hội đồng</Button>}
       {council && !school && !["COMPLETED", "CANCELLED"].includes(council.status ?? "") && hasRole(user, ROLES.QUAN_TRI_VIEN_QLKH_HTQT, ROLES.QUAN_TRI_VIEN_KHOA)
         && <Button disabled={complete.isPending || !council.assignedInnovationsCount || !council.progress || council.progress.pending > 0} onClick={() => complete.mutate()}>Đóng hội đồng Khoa</Button>}

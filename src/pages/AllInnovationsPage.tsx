@@ -1,3 +1,4 @@
+import { RefreshButton } from "@/components/common/RefreshButton";
 import { InnovationIndicators } from "@/features/innovations/components/InnovationIndicators";
 import { DuplicateBadge } from "@/features/duplicateCheck/DuplicateBadge";
 import { useDuplicateLevels } from "@/features/duplicateCheck/useDuplicateLevels";
@@ -11,9 +12,7 @@ import { format } from "date-fns";
 import { vi } from "date-fns/locale";
 import {
   FileText,
-  RefreshCw,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
+  } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import {
   DataTableCard,
@@ -32,7 +31,7 @@ import {
 } from "@/components/ui/select";
 import { InnovationStatusBadge } from "@/features/innovations/components/InnovationStatusBadge";
 import { useAllInnovations } from "@/features/innovations/hooks/useAllInnovations";
-import { useInnovationRounds } from "@/features/innovationRounds/hooks/useInnovationRounds";
+import { useRoundFilter } from "@/features/innovationRounds/hooks/useRoundFilter";
 import { useAllDepartments } from "@/features/departments/hooks/useDepartments";
 import type { InnovationResponse } from "@/services/innovation.types";
 
@@ -46,10 +45,9 @@ export default function AllInnovationsPage() {
   const pageSize = 10;
   const [keyword, setKeyword] = useState("");
   const [status, setStatus] = useState(initial.status);
-  const [roundId, setRoundId] = useState(searchParams.get("roundId") || "ALL");
+  const { roundId, setRoundId, reset: resetRound, isDefault: isDefaultRound, rounds } = useRoundFilter(searchParams.get("roundId"));
   const [departmentId, setDepartmentId] = useState(searchParams.get("departmentId") || "ALL");
 
-  const { rounds = [] } = useInnovationRounds({ page: 0, size: 50 });
   const { departments = [] } = useAllDepartments();
 
   const queryStatus = status === "ALL" ? undefined : status;
@@ -83,14 +81,14 @@ export default function AllInnovationsPage() {
   const handleResetFilters = () => {
     setKeyword("");
     setStatus("ALL");
-    setRoundId("ALL");
+    resetRound();
     setDepartmentId("ALL");
     setStage(ALL_STAGE);
     setPage(0);
   };
 
   const hasActiveFilters = Boolean(
-    keyword || status !== "ALL" || roundId !== "ALL" || departmentId !== "ALL" || stage !== ALL_STAGE
+    keyword || status !== "ALL" || !isDefaultRound || departmentId !== "ALL" || stage !== ALL_STAGE
   );
 
   const columns: ColumnDef<InnovationResponse>[] = useMemo(
@@ -184,16 +182,7 @@ export default function AllInnovationsPage() {
         icon={FileText}
         totalCount={totalElements}
         headerActions={
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => { refetch(); counts.refetch(); }}
-            disabled={isFetching}
-            className="h-8 text-xs text-slate-600 hover:text-[#21409A] gap-1.5"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin text-[#21409A]" : ""}`} />
-            Làm mới
-          </Button>
+          <RefreshButton onClick={() => { refetch(); counts.refetch(); }} refreshing={isFetching} />
         }
       >
         <DataTableToolbar

@@ -45,6 +45,7 @@ X,
 } from "lucide-react";
 import { useEffect,useState } from "react";
 import { NavLink,useLocation } from "react-router-dom";
+import { useNavLocation } from "@/lib/navOrigin";
 
 export type NavModule = "INNOVATION" | "EVALUATION";
 
@@ -94,7 +95,7 @@ function NavItemLink({
   onItemClick,
   isCollapsed = false,
 }: NavItem & { onItemClick?: () => void; isCollapsed?: boolean }) {
-  const location = useLocation();
+  const location = useNavLocation();
   const active = isMatch ? isMatch(location.pathname) : location.pathname === to;
 
   if (isCollapsed) {
@@ -138,7 +139,7 @@ function NavItemLink({
       id={`nav-${to?.replace(/\//g, "-").replace(/^-/, "")}`}
       onClick={onItemClick}
       className={({ isActive }) => {
-        const isCurrentActive = isMatch ? isMatch(window.location.pathname) : isActive;
+        const isCurrentActive = isMatch ? isMatch(location.pathname) : isActive;
         return cn(
           "group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium overflow-hidden whitespace-nowrap select-none",
           "transition-colors duration-150 ease-out",
@@ -149,7 +150,7 @@ function NavItemLink({
       }}
     >
       {({ isActive }) => {
-        const isCurrentActive = isMatch ? isMatch(window.location.pathname) : isActive;
+        const isCurrentActive = isMatch ? isMatch(location.pathname) : isActive;
         return (
           <>
             {isCurrentActive && (
@@ -185,7 +186,7 @@ function NavDropdownItem({
   onItemClick?: () => void;
   isCollapsed?: boolean;
 }) {
-  const location = useLocation();
+  const location = useNavLocation();
 
   // Check if any child item is active
   const isAnyChildActive = children.some((c) =>

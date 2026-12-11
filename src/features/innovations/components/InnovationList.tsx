@@ -1,3 +1,4 @@
+import { RefreshButton } from "@/components/common/RefreshButton";
 import { InnovationIndicators } from "@/features/innovations/components/InnovationIndicators";
 import { INNOVATION_STATUS_OPTIONS } from "@/features/innovations/status";
 import {
@@ -20,14 +21,13 @@ SelectTrigger,
 SelectValue,
 } from "@/components/ui/select";
 import { innovationRoundApi } from "@/features/innovationRounds/api";
-import { useInnovationRounds } from "@/features/innovationRounds/hooks/useInnovationRounds";
+import { useRoundFilter } from "@/features/innovationRounds/hooks/useRoundFilter";
 import type { InnovationResponse } from "@/services/innovation.types";
 import { format } from "date-fns";
 import { vi } from "date-fns/locale";
 import {
 FileText,
 Plus,
-RefreshCw,
 } from "lucide-react";
 import { useMemo,useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -61,11 +61,9 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
   const [pageSize, setPageSize] = useState(10);
   const [keyword, setKeyword] = useState("");
   const [status, setStatus] = useState("ALL");
-  const [roundFilter, setRoundFilter] = useState("ALL");
+  const { roundId: roundFilter, setRoundId: setRoundFilter, reset: resetRound, isDefault: isDefaultRound, rounds } = useRoundFilter();
   const [scoreTypeFilter, setScoreTypeFilter] = useState("ALL");
 
-  // Fetch rounds for the round filter dropdown
-  const { rounds = [] } = useInnovationRounds({ page: 0, size: 50 });
 
   const queryStatus = status === "ALL" ? undefined : status;
 
@@ -97,13 +95,13 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
   const handleResetFilters = () => {
     setKeyword("");
     setStatus("ALL");
-    setRoundFilter("ALL");
+    resetRound();
     setScoreTypeFilter("ALL");
     setPage(0);
   };
 
   const hasActiveFilters = Boolean(
-    keyword || status !== "ALL" || roundFilter !== "ALL" || scoreTypeFilter !== "ALL"
+    keyword || status !== "ALL" || !isDefaultRound || scoreTypeFilter !== "ALL"
   );
 
   // Client-side filtering for Round and Score Type if backend endpoint doesn't support them directly
@@ -261,16 +259,7 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
       totalCount={totalElements}
       headerActions={
         <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            className="h-8 w-8 text-slate-400 hover:text-[#21409A]"
-            title="Làm mới"
-          >
-            <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin text-[#21409A]" : ""}`} />
-          </Button>
+          <RefreshButton onClick={() => refetch()} refreshing={isFetching} />
           {onCreateClick && (
             <Button
               id="btn-create-innovation"

@@ -1,3 +1,4 @@
+import { RefreshButton } from "@/components/common/RefreshButton";
 import { useAuth } from "@/context/AuthContext";
 import { adminError } from "@/features/systemAdmin/api";
 import { AccountActions } from "@/features/users/AccountActions";
@@ -12,7 +13,6 @@ Loader2,
 Mail,
 Phone,
 Plus,
-RefreshCw,
 Shield,
 Users2,
 } from "lucide-react";
@@ -612,21 +612,7 @@ function UsersWorkspace() {
         title="Quản lý Người dùng"
         actions={
           <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => refetch()}
-              disabled={isFetching}
-              className="text-slate-600 hover:text-slate-900 h-8 text-xs gap-1.5"
-              title="Làm mới dữ liệu"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${
-                  isFetching ? "animate-spin text-[#21409A]" : ""
-                }`}
-              />
-              Làm mới
-            </Button>
+            <RefreshButton onClick={() => refetch()} refreshing={isFetching} />
             <Button
               variant="outline"
               size="sm"

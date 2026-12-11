@@ -1,3 +1,4 @@
+import { RefreshButton } from "@/components/common/RefreshButton";
 import {
 DataTable,
 DataTableCard,
@@ -36,7 +37,6 @@ CalendarRange,
 CheckCircle2,
 Loader2,
 Plus,
-RefreshCw,
 XCircle,
 } from "lucide-react";
 import { useCallback,useMemo,useState } from "react";
@@ -296,21 +296,7 @@ export function RoundListTab({
         totalCount={totalElements}
         headerActions={
           <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => refetch()}
-              disabled={isFetching}
-              className="h-8 text-xs text-slate-600 hover:text-[#21409A] gap-1.5"
-              title="Làm mới dữ liệu"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${
-                  isFetching ? "animate-spin text-[#21409A]" : ""
-                }`}
-              />
-              <span className="hidden sm:inline-block">Làm mới</span>
-            </Button>
+            <RefreshButton onClick={() => refetch()} refreshing={isFetching} />
 
             {canManage && <Button
               size="sm"

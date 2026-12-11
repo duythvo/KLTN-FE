@@ -1,6 +1,6 @@
+import { RefreshButton } from "@/components/common/RefreshButton";
 import { Pagination } from "@/components/common/Pagination";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card,CardContent } from "@/components/ui/card";
 import type { InnovationRoundStatus } from "@/services/innovationRound.types";
 import { format } from "date-fns";
@@ -10,7 +10,6 @@ AlertCircle,
 CalendarRange,
 CheckCircle2,
 Loader2,
-RefreshCw,
 XCircle,
 } from "lucide-react";
 import { useState } from "react";
@@ -77,16 +76,7 @@ export function RoundList({ onRoundClick, createButton }: RoundListProps) {
           )}
         </div>
         <div className="flex gap-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            className="h-8 w-8"
-            title="Làm mới"
-          >
-            <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
-          </Button>
+          <RefreshButton onClick={() => refetch()} refreshing={isFetching} />
           {createButton}
         </div>
       </div>

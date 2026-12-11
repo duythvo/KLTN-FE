@@ -1,3 +1,4 @@
+import { RefreshButton } from "@/components/common/RefreshButton";
 import { useState, useMemo } from "react";
 import { format } from "date-fns";
 import { vi } from "date-fns/locale";
@@ -6,7 +7,6 @@ import {
   Shield,
   Building2,
   CalendarCheck,
-  RefreshCw,
   Plus,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -27,7 +27,7 @@ import {
   type ColumnDef,
 } from "@/components/common";
 import { useCouncils, useMyCouncils } from "../hooks/useCouncils";
-import { useInnovationRounds } from "@/features/innovationRounds/hooks/useInnovationRounds";
+import { useRoundFilter } from "@/features/innovationRounds/hooks/useRoundFilter";
 import type { CouncilResponse, ReviewCouncilLevel } from "@/services/council.types";
 
 const LEVEL_OPTIONS = [
@@ -73,12 +73,7 @@ export function CouncilList({
   const [pageSize, setPageSize] = useState(10);
   const [keyword, setKeyword] = useState("");
   const [level, setLevel] = useState(initialLevel || "ALL");
-  const [roundId, setRoundId] = useState("ALL");
-  const { rounds, isLoading: isLoadingRounds } = useInnovationRounds({
-    page: 0,
-    size: 100,
-    enabled: !isMyCouncils,
-  });
+  const { roundId, setRoundId, reset: resetRound, isDefault: isDefaultRound, rounds, isLoading: isLoadingRounds } = useRoundFilter();
 
   const queryLevel = level === "ALL" ? undefined : level;
 
@@ -111,12 +106,12 @@ export function CouncilList({
   const handleResetFilters = () => {
     setKeyword("");
     setLevel(initialLevel || "ALL");
-    setRoundId("ALL");
+    resetRound();
     setPage(0);
   };
 
   const hasActiveFilters = Boolean(
-    keyword || roundId !== "ALL" || (level !== "ALL" && (!initialLevel || level !== initialLevel))
+    keyword || !isDefaultRound || (level !== "ALL" && (!initialLevel || level !== initialLevel))
   );
 
   const cardTitle =
@@ -249,16 +244,7 @@ export function CouncilList({
       totalCount={totalElements}
       headerActions={
         <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => refetch()}
-            className="h-8 text-xs text-slate-600 hover:text-[#21409A] gap-1.5"
-            title="Làm mới dữ liệu"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline-block">Làm mới</span>
-          </Button>
+          <RefreshButton onClick={() => refetch()} />
           {createButton}
           {!createButton && onCreateClick && (
             <Button

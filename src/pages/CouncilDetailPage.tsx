@@ -62,7 +62,6 @@ import { format } from "date-fns";
 import { vi } from "date-fns/locale";
 import {
 AlertTriangle,
-ArrowLeft,
 Award,
 Shuffle,
 Building2,
@@ -389,42 +388,25 @@ export default function CouncilDetailPage() {
             )}
           </div>
         }
-        actions={
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => navigate("/councils")}
-              className="h-8 px-2.5 text-xs text-slate-600 gap-1"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Quay lại
+        actions={canManage && !isCompleted ? (() => {
+          // nút chính duy nhất ở header; bị khoá thì tooltip nói lý do
+          const lockReason = council.status === "CANCELLED" ? "Hội đồng đã huỷ"
+            : totalInnovations === 0 ? "Chưa có sáng kiến"
+            : !progress || progress.pending > 0 ? `Còn ${progress?.pending ?? "?"} sáng kiến chưa chấm xong` : null;
+          const button = (
+            <Button onClick={handleCompleteCouncil} disabled={isCompleting || !!lockReason} size="sm"
+              className="h-9 bg-[#21409A] text-white hover:bg-[#21409A]/90">
+              {isCompleting ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Lock className="mr-1.5 h-4 w-4" />}
+              Đóng hội đồng
             </Button>
-            {canManage && !isCompleted && (
-              <>
-                {!voting && council.status !== "CANCELLED" && (
-                  <Button variant="outline" size="sm" onClick={distribute} className="h-8 gap-1 px-2.5 text-xs"
-                    title="Chia lại bài chưa ai chấm giữa các hội đồng cùng cấp">
-                    <Shuffle className="h-3.5 w-3.5" />Chia lại sáng kiến
-                  </Button>
-                )}
-                <Button
-                  onClick={handleCompleteCouncil}
-                  disabled={isCompleting || council.status === "CANCELLED" || !progress || progress.pending > 0 || totalInnovations === 0}
-                  size="sm"
-                  className="bg-[#21409A] hover:bg-[#21409A]/90 text-white text-xs h-8"
-                >
-                  {isCompleting ? (
-                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Lock className="mr-1.5 h-3.5 w-3.5" />
-                  )}
-                  Đóng Hội đồng
-                </Button>
-              </>
-            )}
-          </div>
-        }
+          );
+          return lockReason ? (
+            <TooltipProvider delayDuration={150}><Tooltip>
+              <TooltipTrigger asChild><span tabIndex={0}>{button}</span></TooltipTrigger>
+              <TooltipContent>{lockReason}</TooltipContent>
+            </Tooltip></TooltipProvider>
+          ) : button;
+        })() : undefined}
       />
 
       {/* ── 4 Key Functional Tabs ── */}
@@ -495,9 +477,6 @@ export default function CouncilDetailPage() {
 
                   Danh sách thành viên
                 </CardTitle>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Tối thiểu 3 thành viên: 1 Chủ tịch, 1 Thư ký, 1 Ủy viên
-                </p>
               </div>
 
               {canManage && !isCompleted && (
@@ -590,7 +569,12 @@ export default function CouncilDetailPage() {
                   Sáng kiến cần thẩm định
                 </CardTitle>
               </div>
-
+              {canManage && !isCompleted && !voting && council.status !== "CANCELLED" && (
+                <Button variant="outline" size="sm" onClick={distribute} className="h-9 gap-1.5"
+                  title="Chia lại bài chưa ai chấm giữa các hội đồng cùng cấp">
+                  <Shuffle className="h-4 w-4" />Chia lại sáng kiến
+                </Button>
+              )}
             </CardHeader>
 
             <CardContent className="space-y-3 p-4">

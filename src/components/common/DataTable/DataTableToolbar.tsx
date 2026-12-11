@@ -1,5 +1,6 @@
 import React from "react";
-import { Search, X, RefreshCw } from "lucide-react";
+import { Search, X } from "lucide-react";
+import { RefreshButton } from "@/components/common/RefreshButton";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -97,21 +98,7 @@ export function DataTableToolbar({
           </Button>
         )}
 
-        {onRefresh && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onRefresh}
-            disabled={isRefreshing}
-            className="h-9 text-xs text-slate-600 gap-1.5 px-2.5"
-            title="Làm mới dữ liệu"
-          >
-            <RefreshCw
-              className={cn("h-3.5 w-3.5", isRefreshing && "animate-spin text-[#21409A]")}
-            />
-            <span className="hidden sm:inline">Làm mới</span>
-          </Button>
-        )}
+        {onRefresh && <RefreshButton onClick={onRefresh} refreshing={isRefreshing} />}
       </div>
 
       {/* ── Right side: Action buttons ── */}
