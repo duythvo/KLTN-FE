@@ -87,7 +87,7 @@ export default function UnitHistoryPage() {
         !departments.isPending && <p className="text-sm text-slate-500">Tài khoản chưa được gán đơn vị.</p>
       ) : (
         <Tabs defaultValue={canSeeStaffHistory ? "review" : "unit"}>
-          <TabsList>
+          <TabsList className={canSeeStaffHistory ? undefined : "hidden"}>
             {canSeeStaffHistory && <TabsTrigger value="review">{isAdmin ? "Duyệt lịch sử cán bộ" : "Lịch sử cán bộ (TC-HC xác thực)"}</TabsTrigger>}
             <TabsTrigger value="unit">Lịch sử tập thể</TabsTrigger>
           </TabsList>

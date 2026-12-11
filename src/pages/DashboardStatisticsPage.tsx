@@ -88,10 +88,17 @@ export default function DashboardStatisticsPage() {
   const council = membership.totalElements > 0;
   const [selectedTab, setTab] = useState<string>();
   const tab = selectedTab ?? (global || faculty ? "statistics" : council ? "council" : "personal");
+  // chỉ có một tab (giảng viên thường) thì không vẽ thanh tab
+  const tabCount = 1 + Number(global || faculty) + Number(council);
+  const navigate = useNavigate();
+  const personalActions = tab === "personal" && <>
+    <Button variant="outline" onClick={() => navigate("/innovations")}>Sáng kiến của tôi</Button>
+    <Button onClick={() => navigate("/innovations/create")}>Đăng ký sáng kiến</Button>
+  </>;
   return <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-5 pb-12">
-    <PageHeader title="Dashboard sáng kiến" breadcrumbs={[{ label: "Tổng quan" }]} />
+    <PageHeader title="Dashboard sáng kiến" breadcrumbs={[{ label: "Tổng quan" }]} actions={personalActions || undefined} />
     <Tabs value={tab} onValueChange={setTab}>
-      <TabsList className="mb-5">
+      <TabsList className={tabCount > 1 ? "mb-5" : "hidden"}>
         {(global || faculty) && <TabsTrigger value="statistics">{global ? "Toàn trường" : "Khoa của tôi"}</TabsTrigger>}
         <TabsTrigger value="personal">Cá nhân</TabsTrigger>
         {council && <TabsTrigger value="council">Hội đồng của tôi</TabsTrigger>}

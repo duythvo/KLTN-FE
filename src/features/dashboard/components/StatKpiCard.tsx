@@ -76,7 +76,7 @@ export function StatKpiCard({
     >
       <Card
         className={cn(
-          "relative h-full min-h-[150px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs transition-shadow duration-200 hover:shadow-sm",
+          "relative h-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs transition-shadow duration-200 hover:shadow-sm",
           alert && "border-red-300 bg-red-50/60",
           onClick && "cursor-pointer",
           selected && "ring-2 ring-[#21409A]/30 border-[#21409A]",

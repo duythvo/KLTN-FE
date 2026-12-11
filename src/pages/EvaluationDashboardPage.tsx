@@ -839,7 +839,7 @@ export default function EvaluationDashboardPage() {
         <>
         <Tabs value={tab} onValueChange={setTab}>
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <TabsList>
+            <TabsList className={[school, unit, declares].filter(Boolean).length > 1 ? undefined : "hidden"}>
               {school && <TabsTrigger value="school">Toàn trường</TabsTrigger>}
               {unit && <TabsTrigger value="unit">Đơn vị của tôi</TabsTrigger>}
               {declares && <TabsTrigger value="personal">Cá nhân</TabsTrigger>}

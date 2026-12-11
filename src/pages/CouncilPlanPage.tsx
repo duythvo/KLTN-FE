@@ -188,7 +188,8 @@ export default function CouncilPlanPage() {
         actions={<Button variant="outline" size="sm" onClick={() => navigate(-1)} className="h-8 gap-1 text-xs"><ArrowLeft className="h-4 w-4" />Quay lại</Button>}
       />
 
-      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-2">
+      {/* đã chia: thu hẹp cột chọn người để bảng phương án rộng hơn */}
+      <div className={`grid min-h-0 flex-1 gap-3 ${plan ? "lg:grid-cols-[340px_minmax(0,1fr)]" : "lg:grid-cols-2"}`}>
         {/* ── Trái: đợt, khoa, giảng viên ── */}
         <aside aria-label="Chọn giảng viên" className="flex min-h-0 flex-col gap-2.5 rounded-xl border border-slate-200 bg-white p-3 shadow-xs">
           <p className="flex items-center gap-1.5 text-sm font-semibold text-[#21409A]"><Users className="h-4 w-4" />Giảng viên</p>
@@ -241,7 +242,7 @@ export default function CouncilPlanPage() {
             </div>
             <div className="min-h-24 flex-1 overflow-y-auto pr-1 max-lg:max-h-72">
               {pickedPeople.length === 0 ? <p className="py-6 text-center text-sm text-slate-500">Chưa chọn ai.</p> : (
-                <ul className="grid gap-1 sm:grid-cols-2">
+                <ul className={`grid gap-1 ${plan ? "" : "sm:grid-cols-2"}`}>
                   {pickedPeople.map((c) => (
                     <li key={c.userId} className="flex items-center gap-2 rounded-md border border-slate-200 px-2 py-1 text-sm">
                       <span className="min-w-0 flex-1 truncate" title={c.departmentName ?? undefined}>{c.fullName}</span>
@@ -314,7 +315,7 @@ export default function CouncilPlanPage() {
               </div>
             </div>
             <p className="text-xs text-slate-500">
-              Kéo thẻ sang hội đồng khác để chuyển · nút ⋯ để đổi vai trò
+              Chọn hội đồng bên trái để xem · kéo thẻ thả lên hội đồng khác để chuyển · nút ⋯ để đổi vai trò
             </p>
             <div className="min-h-0 flex-1">
               <PlanBoard councils={councils} authoredBy={authoredBy}

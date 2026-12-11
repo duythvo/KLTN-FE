@@ -29,7 +29,13 @@ export function CandidateList({ candidates, onOpen, recognizedLabel = "Đã côn
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-slate-900" title={c.title}>{c.title}</span>
                 <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-                  {[c.departmentName, c.recognized ? recognizedLabel : otherLabel].filter(Boolean).join(" · ")}
+                  {c.recognized ? (
+                    <>
+                      {c.departmentName}
+                      {/* cùng màu với trạng thái "Đã công nhận" ở các danh sách khác (status.ts FINAL_APPROVED) */}
+                      <span className="rounded-full bg-emerald-100 px-1.5 text-[11px] font-medium text-emerald-800">{recognizedLabel}</span>
+                    </>
+                  ) : [c.departmentName, otherLabel].filter(Boolean).join(" · ")}
                   {hot.slice(0, 3).map((s) => <span key={s} className="rounded-full border border-rose-200 bg-rose-50 px-1.5 text-[11px] text-rose-700">{SECTION_LABEL[s]}</span>)}
                   {copied > 0 && <span className="text-[11px] text-rose-700">chép {copied}%</span>}
                   <CandidateMeta c={c} />

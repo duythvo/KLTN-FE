@@ -177,12 +177,12 @@ export function RoundOverviewTab({
 
       {/* ── Số liệu của đợt ── */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatKpiCard className="min-h-[150px]" index={0} title="Đã nộp" value={totalSubmissions} unit="hồ sơ" icon={FileText} colorTheme="blue" />
-        <StatKpiCard className="min-h-[150px]" index={1} title={INNOVATION_STATUS_CONFIG.PENDING_KHOA_REVIEW.label} value={waitingKhoa} unit="hồ sơ" icon={Clock} colorTheme="amber"
+        <StatKpiCard index={0} title="Đã nộp" value={totalSubmissions} unit="hồ sơ" icon={FileText} colorTheme="blue" />
+        <StatKpiCard index={1} title={INNOVATION_STATUS_CONFIG.PENDING_KHOA_REVIEW.label} value={waitingKhoa} unit="hồ sơ" icon={Clock} colorTheme="amber"
           share={shareOf(waitingKhoa)} shareLabel="tổng hồ sơ" />
-        <StatKpiCard className="min-h-[150px]" index={2} title={INNOVATION_STATUS_CONFIG.PENDING_TRUONG_REVIEW.label} value={waitingTruong} unit="hồ sơ" icon={FileCheck2} colorTheme="cyan"
+        <StatKpiCard index={2} title={INNOVATION_STATUS_CONFIG.PENDING_TRUONG_REVIEW.label} value={waitingTruong} unit="hồ sơ" icon={FileCheck2} colorTheme="cyan"
           share={shareOf(waitingTruong)} shareLabel="tổng hồ sơ" />
-        <StatKpiCard className="min-h-[150px]" index={3} title={INNOVATION_STATUS_CONFIG.FINAL_APPROVED.label} value={recognizedCount} unit="sáng kiến" icon={Award} colorTheme="emerald"
+        <StatKpiCard index={3} title={INNOVATION_STATUS_CONFIG.FINAL_APPROVED.label} value={recognizedCount} unit="sáng kiến" icon={Award} colorTheme="emerald"
           share={shareOf(recognizedCount)} shareLabel="tổng hồ sơ" />
       </div>
 

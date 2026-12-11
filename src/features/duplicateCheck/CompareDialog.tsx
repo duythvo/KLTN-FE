@@ -108,7 +108,7 @@ export function CompareDialog({ pair, title, labels = ["Sáng kiến này", "Sá
         {data && <SectionBars sections={data.sections} overlapping={overlapping} />}
 
         <Tabs defaultValue={explain ? "explain" : "compare"} className="mt-2">
-          <TabsList>
+          <TabsList className={explain ? undefined : "hidden"}>
             {explain && <TabsTrigger value="explain">Giải thích</TabsTrigger>}
             <TabsTrigger value="compare">So sánh nội dung</TabsTrigger>
           </TabsList>
