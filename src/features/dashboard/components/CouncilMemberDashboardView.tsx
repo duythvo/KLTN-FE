@@ -10,6 +10,8 @@ import { useAuth } from "@/context/AuthContext";
 import { hasRole, ROLES } from "@/lib/roleUtils";
 import { DataTable, DataTableCard, DataTableToolbar } from "@/components/common";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { RotateCcw } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { councilApi } from "@/features/councils/api";
 import { useMyCouncils } from "@/features/councils/hooks/useCouncils";
@@ -26,6 +28,8 @@ import { INNOVATION_STATUS_CONFIG as S } from "@/features/innovations/status";
 const FACULTY_STATUSES: InnovationStatus[] = ["PENDING_KHOA_REVIEW", "KHOA_APPROVED", "KHOA_REJECTED", "PENDING_TRUONG_REVIEW", "TRUONG_APPROVED", "TRUONG_REJECTED", "FINAL_APPROVED"];
 const SCHOOL_STATUSES: InnovationStatus[] = ["PENDING_TRUONG_REVIEW", "TRUONG_APPROVED", "TRUONG_REJECTED", "FINAL_APPROVED"];
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
+
+const needsRescore = (item: CouncilInnovationResponse) => item.ownDeviationStatus === "RESCORE_REQUESTED";
 
 export function CouncilMemberDashboardView() {
   const navigate = useNavigate();
@@ -100,13 +104,16 @@ export function CouncilMemberDashboardView() {
           { header: voting ? "Phiếu của tôi" : "Điểm trung bình", cell: item => voting
             ? item.schoolVote?.ownVote === true ? "Đồng ý" : item.schoolVote?.ownVote === false ? "Không đồng ý" : "Chưa bỏ phiếu"
             : item.scoreCount ? item.averageScore?.toFixed(1) : "—" },
-          { header: "Trạng thái", cell: item => <div className="flex flex-wrap items-center gap-1"><InnovationStatusBadge status={item.status} /><DuplicateBadge level={duplicateLevels[item.innovationId || item.id]} hideLow /></div> },
-          { header: "Thao tác", cell: item => item.isScore && (voting || item.canScore || item.ownScoreId) ? <Button variant="outline" onClick={event => {event.stopPropagation();open(item);}}>{voting ? item.schoolVote?.canVote ? "Biểu quyết" : "Xem phiếu" : ["COMPLETED","CANCELLED"].includes(council?.status ?? "") ? "Xem phiếu" : item.ownScoreId ? "Xem / Sửa điểm" : "Chấm điểm"}</Button> : null },
+          { header: "Trạng thái", cell: item => <div className="flex flex-wrap items-center gap-1"><InnovationStatusBadge status={item.status} />{needsRescore(item) && <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800">Cần chấm lại</Badge>}<DuplicateBadge level={duplicateLevels[item.innovationId || item.id]} hideLow /></div> },
+          { header: "Thao tác", cell: item => item.isScore && (voting || item.canScore || item.ownScoreId) ? needsRescore(item) && !["COMPLETED","CANCELLED"].includes(council?.status ?? "")
+            ? <Button variant="outline" title={item.ownRescoreReason ?? undefined} className="gap-1.5 border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100" onClick={event => {event.stopPropagation();open(item);}}><RotateCcw className="h-4 w-4" />Chấm lại</Button>
+            : <Button variant="outline" onClick={event => {event.stopPropagation();open(item);}}>{voting ? item.schoolVote?.canVote ? "Biểu quyết" : "Xem phiếu" : ["COMPLETED","CANCELLED"].includes(council?.status ?? "") ? "Xem phiếu" : item.ownScoreId ? "Xem / Sửa điểm" : "Chấm điểm"}</Button> : null },
         ]} />
     </DataTableCard>
     {selected && council && (voting
       ? <SchoolVoteDialog councilId={council.id} innovationId={selected.innovationId || selected.id} name={selected.innovationName} onClose={() => setSelected(null)} />
       : <ScoreDialog key={selected.innovationId || selected.id} open councilId={council.id} innovationId={selected.innovationId || selected.id} innovationName={selected.innovationName}
+        rescoreReason={needsRescore(selected) ? selected.ownRescoreReason : null}
         roundId={council.roundId} reviewCouncilLevel={council.reviewCouncilLevel} onOpenChange={open => { if (!open) setSelected(null); }} />)}
   </div>;
 }

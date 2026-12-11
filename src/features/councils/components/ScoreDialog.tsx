@@ -1,3 +1,4 @@
+import { RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -24,6 +25,8 @@ interface ScoreDialogProps {
   innovationId: string;
   innovationName: string;
   onSuccess?: () => void;
+  /** Có khi chủ tịch yêu cầu chấm lại phiếu này. */
+  rescoreReason?: string | null;
 }
 
 export function ScoreDialog(props: ScoreDialogProps) {
@@ -42,6 +45,12 @@ export function ScoreDialog(props: ScoreDialogProps) {
           <DialogTitle>{context.data?.ownScore ? "Phiếu chấm đã lưu" : "Chấm điểm"}</DialogTitle>
           <DialogDescription className="text-sm text-slate-700">{props.innovationName}</DialogDescription>
         </DialogHeader>
+        {props.rescoreReason && (
+          <div role="note" className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            <RotateCcw className="mt-0.5 h-4 w-4 shrink-0" />
+            <span><span className="font-semibold">Được yêu cầu chấm lại:</span> {props.rescoreReason}</span>
+          </div>
+        )}
         {context.isFetching ? <p role="status">Đang tải phiếu chấm…</p> : context.isError ? (
           <div role="alert" className="space-y-3">
             <p>Không thể tải phiếu chấm.</p>

@@ -64,6 +64,7 @@ import {
 AlertTriangle,
 Award,
 Shuffle,
+RotateCcw,
 Building2,
 CheckCircle2,
 Eye,
@@ -162,6 +163,7 @@ export default function CouncilDetailPage() {
     open: boolean;
     innovationId: string;
     innovationName: string;
+    rescoreReason?: string | null;
   }>({ open: false, innovationId: "", innovationName: "" });
 
   // Member scores listed under the result row ("Xem chi tiết"); full sheets live on their own page
@@ -671,12 +673,16 @@ export default function CouncilDetailPage() {
                                       open: true,
                                       innovationId: targetInnId,
                                       innovationName: item.innovationName,
+                                      rescoreReason: item.ownDeviationStatus === "RESCORE_REQUESTED" ? item.ownRescoreReason : null,
                                     })
                                   }
-                                  className="h-7 text-xs bg-[#21409A] text-white hover:bg-[#21409A]/90"
+                                  className={item.ownDeviationStatus === "RESCORE_REQUESTED" && !voting
+                                    ? "h-7 text-xs border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                                    : "h-7 text-xs bg-[#21409A] text-white hover:bg-[#21409A]/90"}
                                 >
-                                  <Award className="mr-1 h-3.5 w-3.5" />
-                                   {voting ? item.schoolVote?.canVote ? "Biểu quyết" : "Xem phiếu" : item.ownScoreId ? "Sửa phiếu" : "Chấm"}
+                                  {item.ownDeviationStatus === "RESCORE_REQUESTED" && !voting
+                                    ? <><RotateCcw className="mr-1 h-3.5 w-3.5" />Chấm lại</>
+                                    : <><Award className="mr-1 h-3.5 w-3.5" />{voting ? item.schoolVote?.canVote ? "Biểu quyết" : "Xem phiếu" : item.ownScoreId ? "Sửa phiếu" : "Chấm"}</>}
                                 </Button>
                               )}
                             </div>
@@ -903,6 +909,7 @@ export default function CouncilDetailPage() {
         reviewCouncilLevel={council.reviewCouncilLevel}
         innovationId={scoreModalState.innovationId}
         innovationName={scoreModalState.innovationName}
+        rescoreReason={scoreModalState.rescoreReason}
         onSuccess={() => {
           refetchInnovations();
           refetchCouncil();

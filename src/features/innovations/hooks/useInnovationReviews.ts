@@ -6,6 +6,8 @@ import type {ScoringCriteriaResponse} from "@/services/innovationRound.types";
 interface ReviewMember {
   memberId:string; name:string; role:string; eligible:boolean; submitted:boolean; score:number|null; approved:boolean|null;
   comment:string|null; content:{criteriaScores?:CouncilCriterionScore[]}|null; updatedAt:string|null;
+  /** Yêu cầu chấm lại / chấp nhận phiếu lệch (cũ → mới); rỗng với tác giả. */
+  deviationEvents?:{action:"RESCORE_REQUESTED"|"DEVIATION_ACCEPTED"; at:string; reason:string|null}[];
 }
 export interface ReviewGroup {
   councilId:string; councilName:string; level:"KHOA"|"TRUONG"; status:string; passingScore:number; averageScore:number|null;

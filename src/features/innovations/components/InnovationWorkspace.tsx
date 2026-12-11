@@ -234,9 +234,20 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
     ...(existingInnovation?.createdAt ? [{ step: "draft", label: "Tạo sáng kiến", at: existingInnovation.createdAt }] : []),
     ...(existingInnovation?.updatedAt && existingInnovation.updatedAt !== existingInnovation.createdAt
       ? [{ step: "draft", label: "Cập nhật sáng kiến", at: existingInnovation.updatedAt }] : []),
+    ...(reviewsQuery.data ?? []).flatMap((g) => g.members.flatMap((m) => (m.deviationEvents ?? []).map((e) => ({
+      step: g.level === "KHOA" ? "khoa" : "truong",
+      label: e.action === "RESCORE_REQUESTED" ? "Yêu cầu chấm lại" : "Chấp nhận phiếu lệch",
+      actor: m.name,
+      note: e.reason,
+      at: e.at,
+      tone: e.action === "RESCORE_REQUESTED" ? "danger" as const : "success" as const,
+    })))),
     ...(reviewsQuery.data ?? []).flatMap((g) => g.members.filter((m) => m.submitted && m.updatedAt).map((m) => ({
       step: g.level === "KHOA" ? "khoa" : "truong",
-      label: g.level === "KHOA" ? `Chấm điểm${m.score != null ? `: ${m.score}đ` : ""}` : m.approved ? "Biểu quyết đồng ý" : "Biểu quyết không đồng ý",
+      // đã chấm sau một lần bị yêu cầu chấm lại → ghi "Chấm lại"
+      label: g.level === "KHOA" || g.voting === false
+        ? `${(m.deviationEvents ?? []).some((e) => e.action === "RESCORE_REQUESTED" && new Date(e.at) < new Date(m.updatedAt!)) ? "Chấm lại" : "Chấm điểm"}${m.score != null ? `: ${m.score}đ` : ""}`
+        : m.approved ? "Biểu quyết đồng ý" : "Biểu quyết không đồng ý",
       actor: m.name,
       note: m.comment,
       at: m.updatedAt!,

@@ -49,6 +49,9 @@ export interface CouncilInnovationResponse {
   schoolVote?: SchoolVoteSummary | null;
   /** Số phiếu lệch đang chờ người quản lý hội đồng xử lý. */
   pendingDeviations?: number | null;
+  /** Phiếu của chính mình: RESCORE_REQUESTED = được yêu cầu chấm lại. */
+  ownDeviationStatus?: string | null;
+  ownRescoreReason?: string | null;
   isScore?: boolean;
   coAuthorCount?: number;
   coInnovations?: import("./innovation.types").InnovationCoInnovationRequest[];
