@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useInnovationRounds } from "@/features/innovationRounds/hooks/useInnovationRounds";
 import { CompareDialog } from "@/features/duplicateCheck/CompareDialog";
 import { CopiedNote, DuplicateBadge } from "@/features/duplicateCheck/DuplicateBadge";
-import { aiAdminApi, SECTION_LABEL, type Explanation, type ScanMember, type ScanPair } from "@/features/duplicateCheck/api";
+import { aiAdminApi, LEVEL_LABEL, SECTION_LABEL, type Explanation, type ScanMember, type ScanPair } from "@/features/duplicateCheck/api";
 
 const errorMessage = (e: unknown) =>
   (e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? "AI tạm thời không phản hồi.";
@@ -170,12 +170,19 @@ export default function DuplicateScanPage() {
                           </div>
                           <CopiedNote ratio={p.copiedRatio} />
                           {ex && (
-                            <p className="text-sm text-slate-700">
-                              {ex.explanation}
-                              {ex.overlappingSections.length > 0 && (
-                                <span className="text-xs text-slate-500"> — Phần trùng: {ex.overlappingSections.map((x) => SECTION_LABEL[x]).join(", ")}</span>
-                              )}
-                            </p>
+                            <div className="space-y-1">
+                              <p className="text-sm text-slate-700">
+                                {ex.explanation}
+                                {ex.overlappingSections.length > 0 && (
+                                  <span className="text-xs text-slate-500"> — Phần trùng: {ex.overlappingSections.map((x) => SECTION_LABEL[x]).join(", ")}</span>
+                                )}
+                              </p>
+                              {/* lời giải thích viết theo bài bên trái (a) */}
+                              <p className="text-xs text-slate-500">
+                                "Sáng kiến này" là <b className="font-medium">{byId[p.a]?.title ?? "bài bên trái"}</b>.
+                                {ex.level !== p.level && <> AI đã đọc lại cặp này; theo điểm tương đồng: {LEVEL_LABEL[p.level]}.</>}
+                              </p>
+                            </div>
                           )}
                         </div>
                       );
