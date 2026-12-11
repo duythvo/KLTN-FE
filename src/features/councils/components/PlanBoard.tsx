@@ -1,5 +1,5 @@
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
-import { AlertTriangle, CheckCircle2, GripVertical, MoreHorizontal } from "lucide-react";
+import { AlertTriangle, CheckCircle2, FileText, GripVertical, MoreHorizontal, Users } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -35,6 +35,8 @@ interface Props {
   onSetRole: (ci: number, userId: string, role: CouncilMemberRole) => void;
   onRemoveMember: (ci: number, userId: string) => void;
   onAddMember: (ci: number, userId: string) => void;
+  /** Nút đặt bên phải thanh tab (kiểm tra, lịch, tạo) — như vùng nút cạnh tab của Chrome. */
+  actions?: ReactNode;
 }
 
 /** Số bài nằm trong hội đồng có tác giả / đồng tác giả của chính bài đó. */
@@ -47,7 +49,7 @@ function conflictsOf(c: PlannedCouncil, authoredBy: Map<string, Set<string>>) {
  * phải là hội đồng đang chọn với thành viên và sáng kiến đủ rộng. Chuyển người / bài: kéo thẻ thả lên tên hội đồng
  * bên trái, hoặc nút ⋯ → Chuyển sang (dùng được bằng bàn phím). Có bao nhiêu hội đồng cũng không phải cuộn ngang.
  */
-export function PlanBoard({ councils, authoredBy, addOptions, onRename, onMoveMember, onMoveInnovation, onSetRole, onRemoveMember, onAddMember }: Props) {
+export function PlanBoard({ councils, authoredBy, addOptions, onRename, onMoveMember, onMoveInnovation, onSetRole, onRemoveMember, onAddMember, actions }: Props) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(KeyboardSensor));
   const [picked, setPicked] = useState(0);
   const ci = Math.min(picked, Math.max(0, councils.length - 1));
@@ -72,23 +74,25 @@ export function PlanBoard({ councils, authoredBy, addOptions, onRename, onMoveMe
 
   return (
     <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
-      <div className="grid h-full min-h-0 gap-3 md:grid-cols-[220px_minmax(0,1fr)]">
-        <nav aria-label="Danh sách hội đồng" className="min-h-0 space-y-1 overflow-y-auto pr-0.5 max-md:max-h-56">
-          {councils.map((c, i) => (
-            <CouncilRow key={c.key} index={i} council={c} active={i === ci} dragging={!!dragging}
-              conflicts={conflictsOf(c, authoredBy)} onSelect={() => setPicked(i)} />
-          ))}
-        </nav>
+      {/* tab kiểu Chrome: mỗi hội đồng một tab, tab đang mở liền với khung nội dung bên dưới */}
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="flex shrink-0 flex-wrap items-end gap-x-2 bg-slate-100 px-1.5 pt-1.5">
+          <div role="tablist" aria-label="Các hội đồng" title="Kéo thẻ thả lên tab hội đồng khác để chuyển"
+            className="flex min-w-0 flex-1 items-end gap-0.5 overflow-x-auto [scrollbar-width:thin]">
+            {councils.map((c, i) => (
+              <CouncilTab key={c.key} index={i} council={c} active={i === ci} dragging={!!dragging}
+                conflicts={conflictsOf(c, authoredBy)} onSelect={() => setPicked(i)} />
+            ))}
+          </div>
+          {actions && <div className="flex shrink-0 items-center gap-2 pb-1.5">{actions}</div>}
+        </div>
 
-        <section aria-label={`Hội đồng ${ci + 1}`}
-          className={`flex min-h-0 flex-col gap-2.5 rounded-xl border bg-slate-50/40 p-3 ${problem ? "border-amber-300" : "border-slate-200"}`}>
-          <div className="space-y-1">
-            <Input aria-label={`Tên hội đồng ${ci + 1}`} className="h-9 bg-white text-sm font-semibold" value={council.name}
+        <section role="tabpanel" aria-label={`Hội đồng ${ci + 1}`}
+          className="flex min-h-0 flex-1 flex-col gap-2.5 bg-white p-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Input aria-label={`Tên hội đồng ${ci + 1}`} className="h-9 min-w-0 flex-1 basis-72 bg-white text-sm font-semibold" value={council.name}
               onChange={(e) => onRename(ci, e.target.value)} />
-            <p className="text-xs text-slate-500">
-              Hội đồng {ci + 1} · {council.members.length} người · {council.innovations.length} bài
-              {problem && <span className="ml-1 font-medium text-amber-700">· {problem}</span>}
-            </p>
+            {problem && <span className="flex items-center gap-1 text-xs font-medium text-amber-700"><AlertTriangle className="h-3.5 w-3.5" />{problem}</span>}
           </div>
 
           <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto lg:grid-cols-2 lg:overflow-visible">
@@ -136,27 +140,27 @@ export function PlanBoard({ councils, authoredBy, addOptions, onRename, onMoveMe
   );
 }
 
-/** Một dòng trong danh sách hội đồng; cũng là chỗ thả thẻ người / bài để chuyển sang hội đồng này. */
-function CouncilRow({ index, council, active, dragging, conflicts, onSelect }: {
+/** Một tab hội đồng (kiểu Chrome); cũng là chỗ thả thẻ người / bài để chuyển sang hội đồng này. */
+function CouncilTab({ index, council, active, dragging, conflicts, onSelect }: {
   index: number; council: PlannedCouncil; active: boolean; dragging: boolean; conflicts: number; onSelect: () => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: `c|${index}` });
   const problem = councilProblem(council) ?? (conflicts ? `${conflicts} bài có tác giả` : null);
   return (
-    <button ref={setNodeRef} type="button" onClick={onSelect} aria-current={active ? "true" : undefined}
-      className={cn("flex w-full items-start gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors",
-        active ? "border-[#21409A] bg-blue-50/70" : "border-slate-200 bg-white hover:bg-slate-50",
-        dragging && !active && "border-dashed",
-        isOver && "ring-2 ring-[#21409A]/40 bg-blue-50")}>
+    <button ref={setNodeRef} type="button" role="tab" aria-selected={active} onClick={onSelect}
+      title={`${council.name} — ${council.members.length} người, ${council.innovations.length} bài${problem ? ` · ${problem}` : ""}`}
+      className={cn("group relative flex h-10 min-w-[170px] max-w-[240px] shrink-0 items-center gap-2 rounded-t-lg px-3 text-left text-sm transition-colors",
+        active ? "z-10 bg-white font-semibold text-[#21409A] shadow-[0_-1px_0_0_var(--color-slate-200),1px_0_0_0_var(--color-slate-200),-1px_0_0_0_var(--color-slate-200)]"
+          : "text-slate-600 hover:bg-white/60",
+        dragging && !active && "border border-dashed border-[#21409A]/40",
+        isOver && "bg-blue-50 text-[#21409A] ring-2 ring-[#21409A]/50")}>
       {problem
-        ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-label={problem} />
-        : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-label="Hợp lệ" />}
-      <span className="min-w-0 flex-1">
-        <span className={cn("block truncate text-sm", active ? "font-semibold text-[#21409A]" : "font-medium text-slate-800")} title={council.name}>
-          Hội đồng {index + 1}
-        </span>
-        <span className="block text-xs text-slate-500 tabular-nums">{council.members.length} người · {council.innovations.length} bài</span>
-        {problem && <span className="block truncate text-xs text-amber-700">{problem}</span>}
+        ? <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-label={problem} />
+        : <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-label="Hợp lệ" />}
+      <span className="min-w-0 flex-1 truncate">Hội đồng {index + 1}</span>
+      <span className={cn("flex shrink-0 items-center gap-1.5 text-xs font-normal tabular-nums", active ? "text-slate-600" : "text-slate-500")}>
+        <span className="flex items-center gap-0.5"><Users className="h-3.5 w-3.5" aria-label="người" />{council.members.length}</span>
+        <span className="flex items-center gap-0.5"><FileText className="h-3.5 w-3.5" aria-label="bài" />{council.innovations.length}</span>
       </span>
     </button>
   );
@@ -174,12 +178,10 @@ function Zone({ label, children }: { label: string; children: ReactNode }) {
 function Card({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id, data: { label } });
   return (
-    <div ref={setNodeRef}
-      className={`flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-sm ${isDragging ? "opacity-40" : ""}`}>
-      <button type="button" aria-label={`Kéo ${label}`} className="cursor-grab touch-none text-slate-400 hover:text-slate-600 active:cursor-grabbing"
-        {...listeners} {...attributes}>
-        <GripVertical className="h-4 w-4" />
-      </button>
+    // cả thẻ là chỗ kéo (không chỉ biểu tượng ⋮⋮); kéo ≥ 5px mới bắt đầu nên bấm nút ⋯ vẫn bình thường
+    <div ref={setNodeRef} {...listeners} {...attributes} aria-label={`Kéo ${label}`}
+      className={`flex cursor-grab touch-none select-none items-center gap-1.5 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-sm hover:border-slate-300 hover:bg-slate-50 active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#21409A]/40 ${isDragging ? "opacity-40" : ""}`}>
+      <GripVertical className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
       {children}
     </div>
   );
@@ -189,7 +191,9 @@ function CardMenu({ label, children }: { label: string; children: ReactNode }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 text-slate-500" aria-label={label}>
+        {/* chặn sự kiện lên thẻ: bấm / Enter vào ⋯ không bắt đầu kéo */}
+        <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 cursor-pointer text-slate-500" aria-label={label}
+          onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           <MoreHorizontal className="h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>

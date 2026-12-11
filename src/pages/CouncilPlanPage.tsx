@@ -177,6 +177,7 @@ export default function CouncilPlanPage() {
     : picked.size > maxPeople ? { tone: "text-amber-700", text: `Quá ${picked.size - maxPeople} người — nên lập thêm hội đồng` }
     : { tone: "text-emerald-700", text: "Đủ người" };
   const poolNotes = (pool.data?.warnings ?? []).filter((w) => !w.startsWith("Đề xuất "));
+  const problems = checks.filter((c) => !c.ok).length + (plan?.warnings.length ?? 0);
   const canCreate = !create.isPending && councils.length > 0 && fairness.invalid === 0 && !councils.some((c) => !c.name.trim());
 
   return (
@@ -270,58 +271,52 @@ export default function CouncilPlanPage() {
         </aside>
 
         {/* ── Phải: phương án, lịch, tạo ── */}
-        <section aria-label="Phương án" className="flex min-h-0 flex-col gap-2.5 rounded-xl border border-slate-200 bg-white p-3 shadow-xs">
+        <section aria-label="Phương án" className={`flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs ${plan ? "" : "p-3"}`}>
           {!plan ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 py-16 text-center text-sm text-slate-500">
               <LayoutGrid className="h-8 w-8 text-slate-300" />
               Chọn giảng viên rồi bấm <b className="text-slate-700">Chia hội đồng</b>.
             </div>
           ) : <>
-            <div className="flex flex-wrap items-center gap-2">
-              {checks.map((c) => (
-                <span key={c.label} title={c.title}
-                  className={`flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs ${c.ok ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-amber-300 bg-amber-50 text-amber-800"}`}>
-                  {c.ok ? <Check className="h-3.5 w-3.5" /> : <AlertTriangle className="h-3.5 w-3.5" />}{c.label}
-                </span>
-              ))}
-              {plan.warnings.length > 0 && (
-                <details className="relative">
-                  <summary className="flex cursor-pointer list-none items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs text-amber-800">
-                    <AlertTriangle className="h-3.5 w-3.5" />{plan.warnings.length} lưu ý
-                  </summary>
-                  <ul className="absolute left-0 z-30 mt-1 w-96 max-w-[80vw] space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 shadow-lg">
-                    {plan.warnings.map((w) => <li key={w}>• {w}</li>)}
-                  </ul>
-                </details>
-              )}
-              <div className="ml-auto flex flex-wrap items-center gap-2">
-                <details className="relative">
-                  <summary className="flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700"
-                    aria-label="Lịch làm việc">
-                    <CalendarDays className="h-4 w-4 text-slate-500" />
-                    {startDate || endDate ? `${shortDay(startDate) || "…"} – ${shortDay(endDate) || "…"}` : phase?.startDate ? `${day(phase.startDate)} – ${day(phase.endDate)}` : "Lịch"}
-                  </summary>
-                  <div className="absolute right-0 z-30 mt-1 flex w-72 flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
-                    <Label htmlFor="plan-start" className="text-xs">Từ ngày</Label>
-                    <Input id="plan-start" type="date" className={input} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-                    <Label htmlFor="plan-end" className="text-xs">Đến ngày</Label>
-                    <Input id="plan-end" type="date" className={input} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
-                    {phase?.startDate && <p className="text-xs text-slate-500">Để trống: theo giai đoạn chấm.</p>}
-                  </div>
-                </details>
-                <Button className="bg-[#21409A] text-white" disabled={!canCreate} onClick={() => create.mutate()}>
-                  {create.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}Tạo {councils.length} hội đồng
-                </Button>
-              </div>
-            </div>
-            <p className="text-xs text-slate-500">
-              Chọn hội đồng bên trái để xem · kéo thẻ thả lên hội đồng khác để chuyển · nút ⋯ để đổi vai trò
-            </p>
             <div className="min-h-0 flex-1">
               <PlanBoard councils={councils} authoredBy={authoredBy}
                 addOptions={unassigned.map((c) => ({ value: c.userId, label: c.fullName, sublabel: c.departmentName ?? undefined }))}
                 onRename={rename} onMoveMember={moveMember} onMoveInnovation={moveInnovation} onSetRole={setRole}
-                onRemoveMember={removeMember} onAddMember={addMember} />
+                onRemoveMember={removeMember} onAddMember={addMember} actions={<>
+                  {/* gộp 3 kiểm tra + lưu ý thành một nút; bấm để xem chi tiết */}
+                  <details className="relative">
+                    <summary className={`flex h-8 cursor-pointer list-none items-center gap-1 whitespace-nowrap rounded-md border px-2.5 text-xs font-medium ${problems ? "border-amber-300 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}>
+                      {problems ? <AlertTriangle className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
+                      {problems ? `${problems} cần xem` : "Hợp lệ"}
+                    </summary>
+                    <div className="absolute right-0 z-30 mt-1 w-96 max-w-[80vw] space-y-1.5 rounded-lg border border-slate-200 bg-white p-3 text-xs shadow-lg">
+                      {checks.map((c) => (
+                        <p key={c.label} className={`flex gap-1.5 ${c.ok ? "text-emerald-700" : "text-amber-800"}`}>
+                          {c.ok ? <Check className="h-3.5 w-3.5 shrink-0" /> : <AlertTriangle className="h-3.5 w-3.5 shrink-0" />}
+                          <span><b className="font-medium">{c.label}</b> — {c.title}</span>
+                        </p>
+                      ))}
+                      {plan.warnings.map((w) => <p key={w} className="flex gap-1.5 text-amber-800"><AlertTriangle className="h-3.5 w-3.5 shrink-0" />{w}</p>)}
+                    </div>
+                  </details>
+                  <details className="relative">
+                    <summary className="flex h-8 cursor-pointer list-none items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-700"
+                      aria-label="Lịch làm việc">
+                      <CalendarDays className="h-3.5 w-3.5 text-slate-500" />
+                      {startDate || endDate ? `${shortDay(startDate) || "…"} – ${shortDay(endDate) || "…"}` : phase?.startDate ? `${day(phase.startDate)} – ${day(phase.endDate)}` : "Lịch"}
+                    </summary>
+                    <div className="absolute right-0 z-30 mt-1 flex w-72 flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
+                      <Label htmlFor="plan-start" className="text-xs">Từ ngày</Label>
+                      <Input id="plan-start" type="date" className={input} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+                      <Label htmlFor="plan-end" className="text-xs">Đến ngày</Label>
+                      <Input id="plan-end" type="date" className={input} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+                      {phase?.startDate && <p className="text-xs text-slate-500">Để trống: theo giai đoạn chấm.</p>}
+                    </div>
+                  </details>
+                  <Button size="sm" className="h-8 bg-[#21409A] text-white" disabled={!canCreate} onClick={() => create.mutate()}>
+                    {create.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}Tạo {councils.length} hội đồng
+                  </Button>
+                </>} />
             </div>
           </>}
         </section>
