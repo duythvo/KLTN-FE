@@ -1,6 +1,6 @@
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
-import { AlertTriangle, CheckCircle2, FileText, GripVertical, MoreHorizontal, Users } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { AlertTriangle, FileText, GripVertical, MoreHorizontal, Users } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -53,6 +53,11 @@ export function PlanBoard({ councils, authoredBy, addOptions, onRename, onMoveMe
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(KeyboardSensor));
   const [picked, setPicked] = useState(0);
   const ci = Math.min(picked, Math.max(0, councils.length - 1));
+  const strip = useRef<HTMLDivElement>(null);
+  // tab đang mở luôn nằm trong vùng nhìn thấy
+  useEffect(() => {
+    strip.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [ci]);
   const council = councils[ci];
 
   // thẻ đang kéo vẽ ở lớp phủ (DragOverlay) để không bị cắt khi rời vùng có thanh cuộn
@@ -76,9 +81,11 @@ export function PlanBoard({ councils, authoredBy, addOptions, onRename, onMoveMe
     <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
       {/* tab kiểu Chrome: mỗi hội đồng một tab, tab đang mở liền với khung nội dung bên dưới */}
       <div className="flex h-full min-h-0 flex-col">
-        <div className="flex shrink-0 flex-wrap items-end gap-x-2 bg-slate-100 px-1.5 pt-1.5">
-          <div role="tablist" aria-label="Các hội đồng" title="Kéo thẻ thả lên tab hội đồng khác để chuyển"
-            className="flex min-w-0 flex-1 items-end gap-0.5 overflow-x-auto [scrollbar-width:thin]">
+        <div className="flex shrink-0 items-end gap-x-2 bg-slate-100 px-1.5 pt-1.5 max-sm:flex-wrap">
+          {/* một hàng ngang, nhiều hội đồng thì cuộn ngang (lăn chuột cũng cuộn); !flex-nowrap: index.css cho tablist xuống dòng */}
+          <div ref={strip} role="tablist" aria-label="Các hội đồng" title="Kéo thẻ thả lên tab hội đồng khác để chuyển"
+            onWheel={(e) => { if (e.deltaY && strip.current) strip.current.scrollLeft += e.deltaY; }}
+            className="flex min-w-0 flex-1 !flex-nowrap items-end gap-0.5 overflow-x-auto overflow-y-hidden [scrollbar-width:thin]">
             {councils.map((c, i) => (
               <CouncilTab key={c.key} index={i} council={c} active={i === ci} dragging={!!dragging}
                 conflicts={conflictsOf(c, authoredBy)} onSelect={() => setPicked(i)} />
@@ -149,19 +156,18 @@ function CouncilTab({ index, council, active, dragging, conflicts, onSelect }: {
   return (
     <button ref={setNodeRef} type="button" role="tab" aria-selected={active} onClick={onSelect}
       title={`${council.name} — ${council.members.length} người, ${council.innovations.length} bài${problem ? ` · ${problem}` : ""}`}
-      className={cn("group relative flex h-10 min-w-[170px] max-w-[240px] shrink-0 items-center gap-2 rounded-t-lg px-3 text-left text-sm transition-colors",
+      className={cn("group relative flex h-10 min-w-[150px] max-w-[220px] shrink-0 items-center gap-2 !whitespace-nowrap rounded-t-lg px-3 text-left text-sm transition-colors",
         active ? "z-10 bg-white font-semibold text-[#21409A] shadow-[0_-1px_0_0_var(--color-slate-200),1px_0_0_0_var(--color-slate-200),-1px_0_0_0_var(--color-slate-200)]"
           : "text-slate-600 hover:bg-white/60",
         dragging && !active && "border border-dashed border-[#21409A]/40",
         isOver && "bg-blue-50 text-[#21409A] ring-2 ring-[#21409A]/50")}>
-      {problem
-        ? <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-label={problem} />
-        : <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-label="Hợp lệ" />}
       <span className="min-w-0 flex-1 truncate">Hội đồng {index + 1}</span>
       <span className={cn("flex shrink-0 items-center gap-1.5 text-xs font-normal tabular-nums", active ? "text-slate-600" : "text-slate-500")}>
         <span className="flex items-center gap-0.5"><Users className="h-3.5 w-3.5" aria-label="người" />{council.members.length}</span>
         <span className="flex items-center gap-0.5"><FileText className="h-3.5 w-3.5" aria-label="bài" />{council.innovations.length}</span>
       </span>
+      {/* chỉ hội đồng còn thiếu mới có dấu (vàng); hợp lệ thì để trống cho gọn */}
+      {problem && <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-label={problem} />}
     </button>
   );
 }
