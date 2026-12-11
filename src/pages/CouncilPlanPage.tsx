@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, CalendarDays, Check, LayoutGrid, Loader2, Users, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, CalendarDays, Check, Loader2, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
@@ -37,7 +37,7 @@ function fairnessOf(councils: PlannedCouncil[], authoredBy: Map<string, Set<stri
 }
 
 /**
- * Thành lập hội đồng — 3 bước: (1) chọn giảng viên: hệ thống đề xuất số hội đồng theo tổng sáng kiến (≤ 10 bài / hội đồng)
+ * Thành lập hội đồng — 2 tab: "Chọn giảng viên" và "Tinh chỉnh hội đồng" (mở sau khi chia). Các bước: (1) chọn giảng viên: hệ thống đề xuất số hội đồng theo tổng sáng kiến (≤ 10 bài / hội đồng)
  * và chọn sẵn người, ưu tiên người không có sáng kiến; (2) sắp xếp: hệ thống chia đều người và bài, tránh hội đồng có tác giả
  * (CouncilPlanner ở backend), người dùng kéo thả để chỉnh; (3) đặt lịch rồi tạo tất cả cùng lúc.
  */
@@ -60,6 +60,7 @@ export default function CouncilPlanPage() {
   const [peopleDept, setPeopleDept] = useState("ALL");
   const [peopleKind, setPeopleKind] = useState<"ALL" | "FREE" | "AUTHOR">("ALL");
   const [plan, setPlan] = useState<CouncilPlanResponse | null>(null);
+  const [step, setStep] = useState<"people" | "plan">("people");
   const [councils, setCouncils] = useState<PlannedCouncil[]>([]);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -94,7 +95,7 @@ export default function CouncilPlanPage() {
       level, roundId, departmentId: level === "KHOA" ? departmentId : undefined, userIds: [...picked],
       councilCount: councilCount === "" ? undefined : councilCount,
     })).data.result,
-    onSuccess: (result) => { setPlan(result); setCouncils(result.councils); },
+    onSuccess: (result) => { setPlan(result); setCouncils(result.councils); setStep("plan"); },
     onError: (error) => toast.error(getErrorMessage(error, MESSAGES.COUNCIL.PLAN_FAILED)),
   });
 
@@ -180,8 +181,22 @@ export default function CouncilPlanPage() {
   const problems = checks.filter((c) => !c.ok).length + (plan?.warnings.length ?? 0);
   const canCreate = !create.isPending && councils.length > 0 && fairness.invalid === 0 && !councils.some((c) => !c.name.trim());
 
+  // 2 bước, mỗi bước một tab dùng hết chiều ngang; chưa chia thì chưa mở được bước 2
+  const current = plan ? step : "people";
+  const stepTab = (key: "people" | "plan", n: number, label: string, disabled = false) => (
+    <button type="button" role="tab" aria-selected={current === key} disabled={disabled} onClick={() => setStep(key)}
+      className={`flex h-10 items-center gap-2 rounded-t-lg px-4 text-sm !whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${current === key
+        ? "bg-white font-semibold text-[#21409A] shadow-[0_-1px_0_0_var(--color-slate-200),1px_0_0_0_var(--color-slate-200),-1px_0_0_0_var(--color-slate-200)]"
+        : "text-slate-600 hover:bg-white/60"}`}>
+      <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold ${current === key ? "bg-[#21409A] text-white" : key === "people" && plan ? "bg-emerald-600 text-white" : "bg-slate-300 text-white"}`}>
+        {key === "people" && plan ? <Check className="h-3 w-3" /> : n}
+      </span>
+      {label}
+    </button>
+  );
+
   return (
-    // vừa một màn hình: cột trái chọn người, cột phải sắp xếp; danh sách và bảng tự cuộn bên trong
+    // vừa một màn hình; danh sách và bảng tự cuộn bên trong
     <div className="mx-auto flex max-w-[1760px] flex-col gap-3 lg:h-[calc(100vh-7.5rem)]">
       <PageHeader
         breadcrumbs={[{ label: "Hội đồng Thẩm định", href: level === "TRUONG" ? "/university/councils" : "/faculty/councils" }, { label: "Thành lập hội đồng" }]}
@@ -189,138 +204,148 @@ export default function CouncilPlanPage() {
         actions={<Button variant="outline" size="sm" onClick={() => navigate(-1)} className="h-8 gap-1 text-xs"><ArrowLeft className="h-4 w-4" />Quay lại</Button>}
       />
 
-      {/* đã chia: thu hẹp cột chọn người để bảng phương án rộng hơn */}
-      <div className={`grid min-h-0 flex-1 gap-3 ${plan ? "lg:grid-cols-[340px_minmax(0,1fr)]" : "lg:grid-cols-2"}`}>
-        {/* ── Trái: đợt, khoa, giảng viên ── */}
-        <aside aria-label="Chọn giảng viên" className="flex min-h-0 flex-col gap-2.5 rounded-xl border border-slate-200 bg-white p-3 shadow-xs">
-          <p className="flex items-center gap-1.5 text-sm font-semibold text-[#21409A]"><Users className="h-4 w-4" />Giảng viên</p>
-          <div className="grid grid-cols-2 gap-2">
-            <Select value={roundId} onValueChange={(v) => { setRoundId(v); reset(); }}>
-              <SelectTrigger aria-label="Đợt" className={`${input} ${level === "KHOA" ? "" : "col-span-2"}`}><SelectValue placeholder="Chọn đợt" /></SelectTrigger>
-              <SelectContent>{rounds.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent>
-            </Select>
-            {level === "KHOA" && (
-              <Select value={departmentId} onValueChange={(v) => { setDepartmentId(v); reset(); }} disabled={!!ownDepartmentId}>
-                <SelectTrigger aria-label="Khoa" className={input}><SelectValue placeholder="Chọn khoa" /></SelectTrigger>
-                <SelectContent>{departments.map((d) => <SelectItem key={d.id} value={d.id}>{d.departmentName}</SelectItem>)}</SelectContent>
-              </Select>
-            )}
-          </div>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+        <div role="tablist" aria-label="Các bước" className="flex shrink-0 !flex-nowrap items-end gap-0.5 overflow-x-auto bg-slate-100 px-1.5 pt-1.5 [scrollbar-width:none]">
+          {stepTab("people", 1, "Chọn giảng viên")}
+          {stepTab("plan", 2, councils.length ? `Tinh chỉnh ${councils.length} hội đồng` : "Tinh chỉnh hội đồng", !plan)}
+        </div>
 
-          {!ready ? <p className="py-6 text-center text-sm text-slate-500">Chọn đợt{level === "KHOA" ? " và khoa" : ""}.</p>
-            : pool.isLoading ? <p role="status" className="py-6 text-center text-sm text-slate-500">Đang tải…</p> : <>
-            <p className="rounded-md bg-blue-50 px-2.5 py-1.5 text-sm text-slate-700">
-              <b className="tabular-nums">{innovationCount}</b> sáng kiến → đề xuất <b className="tabular-nums">{pool.data?.suggestedCouncilCount ?? 1}</b> hội đồng
-            </p>
-            {poolNotes.map((w) => <p key={w} className="flex gap-1.5 text-xs text-amber-700"><AlertTriangle className="h-3.5 w-3.5 shrink-0" />{w}</p>)}
-            <div className="grid grid-cols-2 gap-2">
-              {level === "TRUONG" && (
-                <Select value={peopleDept} onValueChange={setPeopleDept}>
-                  <SelectTrigger aria-label="Lọc theo khoa" className={input}><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="ALL">Tất cả khoa</SelectItem>{departmentsInPool.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
-                </Select>
-              )}
-              <Select value={peopleKind} onValueChange={(v) => setPeopleKind(v as typeof peopleKind)}>
-                <SelectTrigger aria-label="Lọc theo sáng kiến" className={`${input} ${level === "TRUONG" ? "" : "col-span-2"}`}><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">Tất cả giảng viên</SelectItem>
-                  <SelectItem value="FREE">Không có sáng kiến</SelectItem>
-                  <SelectItem value="AUTHOR">Có sáng kiến</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <MultiSelect label="Chọn giảng viên" placeholder="Chọn giảng viên" searchPlaceholder="Tìm giảng viên"
-              value={picked} onChange={setPicked} options={peopleOptions} />
-            <div className="space-y-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-600">Đã chọn <b className="tabular-nums text-slate-900">{picked.size}</b> · cần {minPeople}–{maxPeople} người cho {plannedCount} hội đồng</span>
-                <span className={`font-medium ${capacity.tone}`}>{capacity.text}</span>
+        {current === "people" ? (
+          <section role="tabpanel" aria-label="Chọn giảng viên" className="flex min-h-0 flex-1 flex-col">
+            <div className="grid min-h-0 flex-1 gap-4 p-4 lg:grid-cols-[360px_minmax(0,1fr)]">
+              {/* ── Trái: đợt, khoa, lọc, chọn ── */}
+              <div className="flex min-h-0 flex-col gap-2.5">
+                <div className="grid grid-cols-2 gap-2">
+                  <Select value={roundId} onValueChange={(v) => { setRoundId(v); reset(); }}>
+                    <SelectTrigger aria-label="Đợt" className={`${input} ${level === "KHOA" ? "" : "col-span-2"}`}><SelectValue placeholder="Chọn đợt" /></SelectTrigger>
+                    <SelectContent>{rounds.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                  {level === "KHOA" && (
+                    <Select value={departmentId} onValueChange={(v) => { setDepartmentId(v); reset(); }} disabled={!!ownDepartmentId}>
+                      <SelectTrigger aria-label="Khoa" className={input}><SelectValue placeholder="Chọn khoa" /></SelectTrigger>
+                      <SelectContent>{departments.map((d) => <SelectItem key={d.id} value={d.id}>{d.departmentName}</SelectItem>)}</SelectContent>
+                    </Select>
+                  )}
+                </div>
+                {ready && pool.data && <>
+                  <p className="rounded-md bg-blue-50 px-2.5 py-1.5 text-sm text-slate-700">
+                    <b className="tabular-nums">{innovationCount}</b> sáng kiến → đề xuất <b className="tabular-nums">{pool.data.suggestedCouncilCount ?? 1}</b> hội đồng
+                  </p>
+                  {poolNotes.map((w) => <p key={w} className="flex gap-1.5 text-xs text-amber-700"><AlertTriangle className="h-3.5 w-3.5 shrink-0" />{w}</p>)}
+                  <div className="grid grid-cols-2 gap-2">
+                    {level === "TRUONG" && (
+                      <Select value={peopleDept} onValueChange={setPeopleDept}>
+                        <SelectTrigger aria-label="Lọc theo khoa" className={input}><SelectValue /></SelectTrigger>
+                        <SelectContent><SelectItem value="ALL">Tất cả khoa</SelectItem>{departmentsInPool.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
+                      </Select>
+                    )}
+                    <Select value={peopleKind} onValueChange={(v) => setPeopleKind(v as typeof peopleKind)}>
+                      <SelectTrigger aria-label="Lọc theo sáng kiến" className={`${input} ${level === "TRUONG" ? "" : "col-span-2"}`}><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="ALL">Tất cả giảng viên</SelectItem>
+                        <SelectItem value="FREE">Không có sáng kiến</SelectItem>
+                        <SelectItem value="AUTHOR">Có sáng kiến</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <MultiSelect label="Chọn giảng viên" placeholder="Chọn giảng viên" searchPlaceholder="Tìm giảng viên"
+                    value={picked} onChange={setPicked} options={peopleOptions} />
+                </>}
               </div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-slate-200" aria-hidden>
-                <div className={`h-full rounded-full ${picked.size < minPeople || picked.size > maxPeople ? "bg-amber-400" : "bg-emerald-500"}`}
-                  style={{ width: `${Math.min(100, (picked.size / Math.max(1, maxPeople)) * 100)}%` }} />
+
+              {/* ── Phải: người đã chọn, dùng hết chiều ngang ── */}
+              <div className="flex min-h-0 flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50/60 p-3">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="flex items-center gap-1.5 text-sm font-semibold text-[#21409A]"><Users className="h-4 w-4" />Đã chọn <span className="tabular-nums">{picked.size}</span></p>
+                  {ready && pool.data && <span className={`text-xs font-medium ${capacity.tone}`}>{capacity.text}</span>}
+                </div>
+                {ready && pool.data && (
+                  <div className="h-1.5 overflow-hidden rounded-full bg-slate-200" aria-hidden>
+                    <div className={`h-full rounded-full ${picked.size < minPeople || picked.size > maxPeople ? "bg-amber-400" : "bg-emerald-500"}`}
+                      style={{ width: `${Math.min(100, (picked.size / Math.max(1, maxPeople)) * 100)}%` }} />
+                  </div>
+                )}
+                <div className="min-h-24 flex-1 overflow-y-auto pr-1 max-lg:max-h-80">
+                  {!ready ? <p className="py-10 text-center text-sm text-slate-500">Chọn đợt{level === "KHOA" ? " và khoa" : ""}.</p>
+                    : pool.isLoading ? <p role="status" className="py-10 text-center text-sm text-slate-500">Đang tải…</p>
+                    : pickedPeople.length === 0 ? <p className="py-10 text-center text-sm text-slate-500">Chưa chọn ai.</p> : (
+                    <ul className="grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                      {pickedPeople.map((c) => (
+                        <li key={c.userId} className="flex items-center gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-sm">
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate">{c.fullName}</span>
+                            {c.departmentName && <span className="block truncate text-xs text-slate-400">{c.departmentName}</span>}
+                          </span>
+                          {c.authored > 0 && <Badge variant="outline" className="shrink-0 border-amber-200 bg-amber-50 px-1.5 text-[11px] text-amber-700" title={`${c.authored} sáng kiến trong đợt`}>Có SK</Badge>}
+                          <button type="button" aria-label={`Bỏ ${c.fullName}`} onClick={() => toggle(c.userId)} className="text-slate-400 hover:text-rose-600"><X className="h-3.5 w-3.5" /></button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               </div>
             </div>
-            <div className="min-h-24 flex-1 overflow-y-auto pr-1 max-lg:max-h-72">
-              {pickedPeople.length === 0 ? <p className="py-6 text-center text-sm text-slate-500">Chưa chọn ai.</p> : (
-                <ul className={`grid gap-1 ${plan ? "" : "sm:grid-cols-2"}`}>
-                  {pickedPeople.map((c) => (
-                    <li key={c.userId} className="flex items-center gap-2 rounded-md border border-slate-200 px-2 py-1 text-sm">
-                      <span className="min-w-0 flex-1 truncate" title={c.departmentName ?? undefined}>{c.fullName}</span>
-                      {c.authored > 0 && <Badge variant="outline" className="shrink-0 border-amber-200 bg-amber-50 px-1.5 text-[11px] text-amber-700" title={`${c.authored} sáng kiến trong đợt`}>Có SK</Badge>}
-                      <button type="button" aria-label={`Bỏ ${c.fullName}`} onClick={() => toggle(c.userId)} className="text-slate-400 hover:text-rose-600"><X className="h-3.5 w-3.5" /></button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            <div className="flex items-end gap-2 border-t border-slate-100 pt-2.5">
-              <div className="space-y-1">
-                <Label htmlFor="plan-count" className="text-xs">Số hội đồng</Label>
+
+            {/* ── Thanh dưới: số hội đồng + chia ── */}
+            {ready && pool.data && (
+              <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-slate-200 bg-slate-50/60 px-4 py-3">
+                <Label htmlFor="plan-count" className="text-sm text-slate-600">Số hội đồng</Label>
                 <Input id="plan-count" type="number" min={1} max={maxCouncils} placeholder="Tự đề xuất" className={`${input} w-24`} value={councilCount}
                   title={`Tối đa ${maxCouncils} hội đồng với ${picked.size} người đã chọn (mỗi hội đồng ≥ 3 người)`}
                   onChange={(e) => setCouncilCount(e.target.value === "" ? "" : Math.max(1, Number(e.target.value)))} />
+                <span className="text-xs text-slate-500">cần {minPeople}–{maxPeople} người</span>
+                {outsideWindow && <span role="alert" className="flex items-center gap-1.5 text-xs text-amber-700"><AlertTriangle className="h-3.5 w-3.5 shrink-0" />Ngoài thời gian chấm cấp {levelName}.</span>}
+                <Button className="ml-auto gap-1.5 bg-[#21409A] text-white" disabled={picked.size < minPeople || suggest.isPending} onClick={() => suggest.mutate()}
+                  title={picked.size < minPeople ? capacity.text : undefined}>
+                  {suggest.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  {plan ? "Chia lại" : "Chia hội đồng"}<ArrowRight className="h-4 w-4" />
+                </Button>
               </div>
-              <Button className="flex-1 bg-[#21409A] text-white" disabled={picked.size < minPeople || suggest.isPending} onClick={() => suggest.mutate()}
-                title={picked.size < minPeople ? capacity.text : undefined}>
-                {suggest.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}{plan ? "Chia lại" : "Chia hội đồng"}
-              </Button>
-            </div>
-            {outsideWindow && <p role="alert" className="flex gap-1.5 text-xs text-amber-700"><AlertTriangle className="h-3.5 w-3.5 shrink-0" />Ngoài thời gian chấm cấp {levelName}.</p>}
-          </>}
-        </aside>
-
-        {/* ── Phải: phương án, lịch, tạo ── */}
-        <section aria-label="Phương án" className={`flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs ${plan ? "" : "p-3"}`}>
-          {!plan ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 py-16 text-center text-sm text-slate-500">
-              <LayoutGrid className="h-8 w-8 text-slate-300" />
-              Chọn giảng viên rồi bấm <b className="text-slate-700">Chia hội đồng</b>.
-            </div>
-          ) : <>
-            <div className="min-h-0 flex-1">
-              <PlanBoard councils={councils} authoredBy={authoredBy}
-                addOptions={unassigned.map((c) => ({ value: c.userId, label: c.fullName, sublabel: c.departmentName ?? undefined }))}
-                onRename={rename} onMoveMember={moveMember} onMoveInnovation={moveInnovation} onSetRole={setRole}
-                onRemoveMember={removeMember} onAddMember={addMember} toolbar={<>
-                  {/* gộp 3 kiểm tra + lưu ý thành một nút; bấm để xem chi tiết */}
-                  <details className="relative">
-                    <summary className={`flex h-8 cursor-pointer list-none items-center gap-1 whitespace-nowrap rounded-md border px-2.5 text-xs font-medium ${problems ? "border-amber-300 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}>
-                      {problems ? <AlertTriangle className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
-                      {problems ? `${problems} cần xem` : "Hợp lệ"}
-                    </summary>
-                    <div className="absolute right-0 z-30 mt-1 w-96 max-w-[80vw] space-y-1.5 rounded-lg border border-slate-200 bg-white p-3 text-xs shadow-lg">
-                      {checks.map((c) => (
-                        <p key={c.label} className={`flex gap-1.5 ${c.ok ? "text-emerald-700" : "text-amber-800"}`}>
-                          {c.ok ? <Check className="h-3.5 w-3.5 shrink-0" /> : <AlertTriangle className="h-3.5 w-3.5 shrink-0" />}
-                          <span><b className="font-medium">{c.label}</b> — {c.title}</span>
-                        </p>
-                      ))}
-                      {plan.warnings.map((w) => <p key={w} className="flex gap-1.5 text-amber-800"><AlertTriangle className="h-3.5 w-3.5 shrink-0" />{w}</p>)}
-                    </div>
-                  </details>
-                  <details className="relative">
-                    <summary className="flex h-8 cursor-pointer list-none items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-700"
-                      aria-label="Lịch làm việc">
-                      <CalendarDays className="h-3.5 w-3.5 text-slate-500" />
-                      {startDate || endDate ? `${shortDay(startDate) || "…"} – ${shortDay(endDate) || "…"}` : phase?.startDate ? `${day(phase.startDate)} – ${day(phase.endDate)}` : "Lịch"}
-                    </summary>
-                    <div className="absolute right-0 z-30 mt-1 flex w-72 flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
-                      <Label htmlFor="plan-start" className="text-xs">Từ ngày</Label>
-                      <Input id="plan-start" type="date" className={input} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-                      <Label htmlFor="plan-end" className="text-xs">Đến ngày</Label>
-                      <Input id="plan-end" type="date" className={input} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
-                      {phase?.startDate && <p className="text-xs text-slate-500">Để trống: theo giai đoạn chấm.</p>}
-                    </div>
-                  </details>
-                </>} actions={<>
-                  <Button size="sm" className="h-8 bg-[#21409A] text-white" disabled={!canCreate} onClick={() => create.mutate()}>
-                    {create.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}Tạo {councils.length} hội đồng
-                  </Button>
-                </>} />
-            </div>
-          </>}
-        </section>
+            )}
+          </section>
+        ) : plan && (
+          <section aria-label="Tinh chỉnh hội đồng" className="flex min-h-0 flex-1 flex-col">
+            <PlanBoard councils={councils} authoredBy={authoredBy}
+              addOptions={unassigned.map((c) => ({ value: c.userId, label: c.fullName, sublabel: c.departmentName ?? undefined }))}
+              onRename={rename} onMoveMember={moveMember} onMoveInnovation={moveInnovation} onSetRole={setRole}
+              onRemoveMember={removeMember} onAddMember={addMember} toolbar={<>
+                {/* gộp 3 kiểm tra + lưu ý thành một nút; bấm để xem chi tiết */}
+                <details className="relative">
+                  <summary className={`flex h-8 cursor-pointer list-none items-center gap-1 whitespace-nowrap rounded-md border px-2.5 text-xs font-medium ${problems ? "border-amber-300 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}>
+                    {problems ? <AlertTriangle className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
+                    {problems ? `${problems} cần xem` : "Hợp lệ"}
+                  </summary>
+                  <div className="absolute right-0 z-30 mt-1 w-96 max-w-[80vw] space-y-1.5 rounded-lg border border-slate-200 bg-white p-3 text-xs shadow-lg">
+                    {checks.map((c) => (
+                      <p key={c.label} className={`flex gap-1.5 ${c.ok ? "text-emerald-700" : "text-amber-800"}`}>
+                        {c.ok ? <Check className="h-3.5 w-3.5 shrink-0" /> : <AlertTriangle className="h-3.5 w-3.5 shrink-0" />}
+                        <span><b className="font-medium">{c.label}</b> — {c.title}</span>
+                      </p>
+                    ))}
+                    {plan.warnings.map((w) => <p key={w} className="flex gap-1.5 text-amber-800"><AlertTriangle className="h-3.5 w-3.5 shrink-0" />{w}</p>)}
+                  </div>
+                </details>
+                <details className="relative">
+                  <summary className="flex h-8 cursor-pointer list-none items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-700"
+                    aria-label="Lịch làm việc">
+                    <CalendarDays className="h-3.5 w-3.5 text-slate-500" />
+                    {startDate || endDate ? `${shortDay(startDate) || "…"} – ${shortDay(endDate) || "…"}` : phase?.startDate ? `${day(phase.startDate)} – ${day(phase.endDate)}` : "Lịch"}
+                  </summary>
+                  <div className="absolute right-0 z-30 mt-1 flex w-72 flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
+                    <Label htmlFor="plan-start" className="text-xs">Từ ngày</Label>
+                    <Input id="plan-start" type="date" className={input} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+                    <Label htmlFor="plan-end" className="text-xs">Đến ngày</Label>
+                    <Input id="plan-end" type="date" className={input} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+                    {phase?.startDate && <p className="text-xs text-slate-500">Để trống: theo giai đoạn chấm.</p>}
+                  </div>
+                </details>
+              </>} actions={
+                <Button size="sm" className="h-8 bg-[#21409A] text-white" disabled={!canCreate} onClick={() => create.mutate()}>
+                  {create.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}Tạo {councils.length} hội đồng
+                </Button>
+              } />
+          </section>
+        )}
       </div>
     </div>
   );

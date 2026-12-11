@@ -83,7 +83,7 @@ export function PlanBoard({ councils, authoredBy, addOptions, onRename, onMoveMe
     <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
       {/* tab kiểu Chrome: mỗi hội đồng một tab, tab đang mở liền với khung nội dung bên dưới */}
       <div className="flex h-full min-h-0 flex-col">
-        <div className="flex shrink-0 items-end gap-x-2 bg-slate-100 px-1.5 pt-1.5 max-sm:flex-wrap">
+        <div className="flex shrink-0 items-end gap-x-2 bg-slate-50 px-3 pt-2 max-sm:flex-wrap">
           {/* một hàng ngang, nhiều hội đồng thì cuộn ngang (lăn chuột cũng cuộn); !flex-nowrap: index.css cho tablist xuống dòng */}
           <div ref={strip} role="tablist" aria-label="Các hội đồng" title="Kéo thẻ thả lên tab hội đồng khác để chuyển"
             onWheel={(e) => { if (e.deltaY && strip.current) strip.current.scrollLeft += e.deltaY; }}
