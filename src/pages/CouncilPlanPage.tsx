@@ -282,7 +282,7 @@ export default function CouncilPlanPage() {
               <PlanBoard councils={councils} authoredBy={authoredBy}
                 addOptions={unassigned.map((c) => ({ value: c.userId, label: c.fullName, sublabel: c.departmentName ?? undefined }))}
                 onRename={rename} onMoveMember={moveMember} onMoveInnovation={moveInnovation} onSetRole={setRole}
-                onRemoveMember={removeMember} onAddMember={addMember} actions={<>
+                onRemoveMember={removeMember} onAddMember={addMember} toolbar={<>
                   {/* gộp 3 kiểm tra + lưu ý thành một nút; bấm để xem chi tiết */}
                   <details className="relative">
                     <summary className={`flex h-8 cursor-pointer list-none items-center gap-1 whitespace-nowrap rounded-md border px-2.5 text-xs font-medium ${problems ? "border-amber-300 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}>
@@ -313,6 +313,7 @@ export default function CouncilPlanPage() {
                       {phase?.startDate && <p className="text-xs text-slate-500">Để trống: theo giai đoạn chấm.</p>}
                     </div>
                   </details>
+                </>} actions={<>
                   <Button size="sm" className="h-8 bg-[#21409A] text-white" disabled={!canCreate} onClick={() => create.mutate()}>
                     {create.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}Tạo {councils.length} hội đồng
                   </Button>

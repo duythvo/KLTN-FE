@@ -37,6 +37,8 @@ interface Props {
   onAddMember: (ci: number, userId: string) => void;
   /** Nút đặt bên phải thanh tab (kiểm tra, lịch, tạo) — như vùng nút cạnh tab của Chrome. */
   actions?: ReactNode;
+  /** Đặt dưới thanh tab, cùng hàng với tên hội đồng (trạng thái, lịch). */
+  toolbar?: ReactNode;
 }
 
 /** Số bài nằm trong hội đồng có tác giả / đồng tác giả của chính bài đó. */
@@ -49,7 +51,7 @@ function conflictsOf(c: PlannedCouncil, authoredBy: Map<string, Set<string>>) {
  * phải là hội đồng đang chọn với thành viên và sáng kiến đủ rộng. Chuyển người / bài: kéo thẻ thả lên tên hội đồng
  * bên trái, hoặc nút ⋯ → Chuyển sang (dùng được bằng bàn phím). Có bao nhiêu hội đồng cũng không phải cuộn ngang.
  */
-export function PlanBoard({ councils, authoredBy, addOptions, onRename, onMoveMember, onMoveInnovation, onSetRole, onRemoveMember, onAddMember, actions }: Props) {
+export function PlanBoard({ councils, authoredBy, addOptions, onRename, onMoveMember, onMoveInnovation, onSetRole, onRemoveMember, onAddMember, actions, toolbar }: Props) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(KeyboardSensor));
   const [picked, setPicked] = useState(0);
   const ci = Math.min(picked, Math.max(0, councils.length - 1));
@@ -85,7 +87,7 @@ export function PlanBoard({ councils, authoredBy, addOptions, onRename, onMoveMe
           {/* một hàng ngang, nhiều hội đồng thì cuộn ngang (lăn chuột cũng cuộn); !flex-nowrap: index.css cho tablist xuống dòng */}
           <div ref={strip} role="tablist" aria-label="Các hội đồng" title="Kéo thẻ thả lên tab hội đồng khác để chuyển"
             onWheel={(e) => { if (e.deltaY && strip.current) strip.current.scrollLeft += e.deltaY; }}
-            className="flex min-w-0 flex-1 !flex-nowrap items-end gap-0.5 overflow-x-auto overflow-y-hidden [scrollbar-width:thin]">
+            className="flex min-w-0 flex-1 !flex-nowrap items-end gap-0.5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {councils.map((c, i) => (
               <CouncilTab key={c.key} index={i} council={c} active={i === ci} dragging={!!dragging}
                 conflicts={conflictsOf(c, authoredBy)} onSelect={() => setPicked(i)} />
@@ -100,6 +102,7 @@ export function PlanBoard({ councils, authoredBy, addOptions, onRename, onMoveMe
             <Input aria-label={`Tên hội đồng ${ci + 1}`} className="h-9 min-w-0 flex-1 basis-72 bg-white text-sm font-semibold" value={council.name}
               onChange={(e) => onRename(ci, e.target.value)} />
             {problem && <span className="flex items-center gap-1 text-xs font-medium text-amber-700"><AlertTriangle className="h-3.5 w-3.5" />{problem}</span>}
+            {toolbar && <div className="ml-auto flex shrink-0 items-center gap-2">{toolbar}</div>}
           </div>
 
           <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto lg:grid-cols-2 lg:overflow-visible">
