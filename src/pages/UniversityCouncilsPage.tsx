@@ -1,3 +1,4 @@
+import { CouncilResultsView } from "@/features/councils/components/CouncilResultsView";
 import { useState, useEffect } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { Plus, Clock, CheckCircle2 } from "lucide-react";
@@ -6,7 +7,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CouncilList } from "@/features/councils/components/CouncilList";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/context/AuthContext";
-import { SchoolFinalResults } from "@/features/councils/components/SchoolFinalResults";
 import { canCreateCouncil } from "@/lib/roleUtils";
 
 export default function UniversityCouncilsPage() {
@@ -80,7 +80,7 @@ export default function UniversityCouncilsPage() {
         </TabsContent>
 
         <TabsContent value="results" className="mt-0">
-          <SchoolFinalResults />
+          <CouncilResultsView level="TRUONG" />
         </TabsContent>
       </Tabs>
     </div>

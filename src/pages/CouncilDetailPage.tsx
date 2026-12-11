@@ -64,6 +64,7 @@ import {
 AlertTriangle,
 Award,
 Shuffle,
+ArrowRightLeft,
 RotateCcw,
 Building2,
 CheckCircle2,
@@ -80,6 +81,7 @@ import { Link,useNavigate,useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 import { getErrorMessage } from "@/lib/utils";
 
@@ -128,6 +130,19 @@ export default function CouncilDetailPage() {
     queryKey: [...councilKeys.all, "deviations", id],
     queryFn: async () => (await councilApi.getDeviations(id)).data.result,
     enabled: !!council && canManage,
+  });
+  // hội đồng khác cùng cấp / đợt (/ khoa) còn hoạt động — đích để chuyển tay từng bài
+  const siblings = useQuery({
+    queryKey: [...councilKeys.all, "siblings", id],
+    queryFn: async () => (await councilApi.getAll({ level: council!.reviewCouncilLevel, roundId: council!.roundId,
+      departmentId: council!.reviewCouncilLevel === "KHOA" ? council!.departmentId : undefined, page: 0, size: 100 })).data.result.content
+      .filter((c) => c.id !== id && (c.status === "NEW" || c.status === "IN_PROGRESS")),
+    enabled: !!council && canManage && !!council.roundId,
+  });
+  const moveInnovation = useMutation({
+    mutationFn: ({ innovationId, targetId }: { innovationId: string; targetId: string }) => councilApi.moveInnovation(id, innovationId, targetId),
+    onSuccess: () => { toast.success("Đã chuyển sáng kiến"); cache.invalidateQueries(); },
+    onError: (error) => toast.error(getErrorMessage(error, "Không thể chuyển sáng kiến")),
   });
   const pendingDeviationCount = deviations.data?.sheets.filter((s) => s.status === "FLAGGED" || s.status === "RESCORE_REQUESTED").length ?? 0;
   const {data:roundDetail}=useInnovationRoundDetail(council?.roundId);
@@ -654,6 +669,25 @@ export default function CouncilDetailPage() {
                           </TableCell>
                           <TableCell className="text-right pr-4">
                             <div className="flex items-center justify-end gap-1.5">
+                              {canManage && !isCompleted && !voting && (item.scoreCount ?? 0) === 0 && (siblings.data?.length ?? 0) > 0 && (
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger asChild>
+                                    <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs text-slate-600" disabled={moveInnovation.isPending}
+                                      aria-label={`Chuyển ${item.innovationName} sang hội đồng khác`}>
+                                      <ArrowRightLeft className="h-3.5 w-3.5" />Chuyển
+                                    </Button>
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent align="end" className="w-72">
+                                    <DropdownMenuLabel className="text-xs text-slate-500">Chuyển sang hội đồng</DropdownMenuLabel>
+                                    {siblings.data!.map((c) => (
+                                      <DropdownMenuItem key={c.id} onSelect={() => moveInnovation.mutate({ innovationId: targetInnId, targetId: c.id })}>
+                                        <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                                        <span className="shrink-0 text-xs tabular-nums text-slate-500">{c.assignedInnovationsCount ?? 0} bài</span>
+                                      </DropdownMenuItem>
+                                    ))}
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
+                              )}
                               <Button
                                 size="sm"
                                 variant="ghost"

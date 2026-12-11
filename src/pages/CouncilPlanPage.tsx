@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, CalendarDays, Check, LayoutGrid, Loader2, Search, Users } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CalendarDays, Check, LayoutGrid, Loader2, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MultiSelect } from "@/components/ui/multi-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PlanBoard } from "@/features/councils/components/PlanBoard";
 import { MESSAGES } from "@/constants/messages";
@@ -20,7 +21,6 @@ import { getErrorMessage } from "@/lib/utils";
 import type { CouncilMemberRole, CouncilPlanResponse, PlannedCouncil, ReviewCouncilLevel } from "@/services/council.types";
 
 const input = "h-9 bg-white";
-const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase();
 const shortDay = (ymd: string) => (ymd ? ymd.split("-").reverse().join("/") : "");
 const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("vi-VN") : "…");
 
@@ -57,7 +57,6 @@ export default function CouncilPlanPage() {
   const [pickedDepartmentId, setDepartmentId] = useState(params.get("departmentId") ?? "");
   const [councilCount, setCouncilCount] = useState<number | "">("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [peopleFilter, setPeopleFilter] = useState("");
   const [plan, setPlan] = useState<CouncilPlanResponse | null>(null);
   const [councils, setCouncils] = useState<PlannedCouncil[]>([]);
   const [startDate, setStartDate] = useState("");
@@ -122,7 +121,12 @@ export default function CouncilPlanPage() {
   const unassigned = candidates.filter((c) => !seated.has(c.userId));
   const reset = () => { setPlan(null); setCouncils([]); setPicked(new Set()); };
   const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const shownCandidates = peopleFilter ? candidates.filter((c) => plain(c.fullName).includes(plain(peopleFilter))) : candidates;
+  // người đã ngồi hội đồng khác: vẫn hiện trong ô chọn nhưng mờ, ghi rõ hội đồng nào
+  const peopleOptions = [
+    ...candidates.map((c) => ({ value: c.userId, label: c.fullName, sublabel: c.departmentName ?? undefined, badge: c.authored > 0 ? "Có sáng kiến" : undefined })),
+    ...(pool.data?.seated ?? []).map((s) => ({ value: s.userId, label: s.fullName, sublabel: `Đã ngồi: ${s.councilName}`, disabled: true })),
+  ];
+  const pickedPeople = candidates.filter((c) => picked.has(c.userId));
 
   const edit = (change: (next: PlannedCouncil[]) => void) => setCouncils((all) => {
     const next = all.map((c) => ({ ...c, members: [...c.members], innovations: [...c.innovations] }));
@@ -155,6 +159,14 @@ export default function CouncilPlanPage() {
     { label: "Đủ CT, TK, ≥ 3 người", ok: fairness.invalid === 0, title: `${fairness.invalid} hội đồng chưa hợp lệ` },
   ];
   const innovationCount = pool.data?.innovationCount ?? 0;
+  // ràng buộc số người theo số hội đồng: mỗi hội đồng 3–7 người
+  const maxCouncils = pool.data?.maxCouncils ?? 1;
+  const plannedCount = councilCount === "" ? Math.min(pool.data?.suggestedCouncilCount || 1, maxCouncils) : councilCount;
+  const minPeople = plannedCount * (pool.data?.minPerCouncil ?? 3);
+  const maxPeople = plannedCount * (pool.data?.maxPerCouncil ?? 7);
+  const capacity = picked.size < minPeople ? { tone: "text-amber-700", text: `Cần thêm ${minPeople - picked.size} người` }
+    : picked.size > maxPeople ? { tone: "text-amber-700", text: `Quá ${picked.size - maxPeople} người — nên lập thêm hội đồng` }
+    : { tone: "text-emerald-700", text: "Đủ người" };
   const poolNotes = (pool.data?.warnings ?? []).filter((w) => !w.startsWith("Đề xuất "));
   const canCreate = !create.isPending && councils.length > 0 && fairness.invalid === 0 && !councils.some((c) => !c.name.trim());
 
@@ -167,7 +179,7 @@ export default function CouncilPlanPage() {
         actions={<Button variant="outline" size="sm" onClick={() => navigate(-1)} className="h-8 gap-1 text-xs"><ArrowLeft className="h-4 w-4" />Quay lại</Button>}
       />
 
-      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[340px_minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-2">
         {/* ── Trái: đợt, khoa, giảng viên ── */}
         <aside aria-label="Chọn giảng viên" className="flex min-h-0 flex-col gap-2.5 rounded-xl border border-slate-200 bg-white p-3 shadow-xs">
           <p className="flex items-center gap-1.5 text-sm font-semibold text-[#21409A]"><Users className="h-4 w-4" />Giảng viên</p>
@@ -190,34 +202,40 @@ export default function CouncilPlanPage() {
               <b className="tabular-nums">{innovationCount}</b> sáng kiến → đề xuất <b className="tabular-nums">{pool.data?.suggestedCouncilCount ?? 1}</b> hội đồng
             </p>
             {poolNotes.map((w) => <p key={w} className="flex gap-1.5 text-xs text-amber-700"><AlertTriangle className="h-3.5 w-3.5 shrink-0" />{w}</p>)}
-            <div className="relative">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" aria-hidden />
-              <Input aria-label="Tìm giảng viên" placeholder="Tìm giảng viên" className="h-9 pl-8" value={peopleFilter} onChange={(e) => setPeopleFilter(e.target.value)} />
+            <MultiSelect label="Chọn giảng viên" placeholder="Chọn giảng viên" searchPlaceholder="Tìm giảng viên"
+              value={picked} onChange={setPicked} options={peopleOptions} />
+            <div className="space-y-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-600">Đã chọn <b className="tabular-nums text-slate-900">{picked.size}</b> · cần {minPeople}–{maxPeople} người cho {plannedCount} hội đồng</span>
+                <span className={`font-medium ${capacity.tone}`}>{capacity.text}</span>
+              </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-slate-200" aria-hidden>
+                <div className={`h-full rounded-full ${picked.size < minPeople || picked.size > maxPeople ? "bg-amber-400" : "bg-emerald-500"}`}
+                  style={{ width: `${Math.min(100, (picked.size / Math.max(1, maxPeople)) * 100)}%` }} />
+              </div>
             </div>
-            <div className="flex items-center justify-between text-xs text-slate-600">
-              <span>Đã chọn <b className="tabular-nums">{picked.size}</b>/{candidates.length}</span>
-              <span className="flex gap-1">
-                <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => setPicked(new Set(candidates.map((c) => c.userId)))}>Chọn tất cả</Button>
-                <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => setPicked(new Set())} disabled={picked.size === 0}>Bỏ chọn</Button>
-              </span>
-            </div>
-            <div className="min-h-40 flex-1 space-y-1 overflow-y-auto pr-1 max-lg:max-h-72">
-              {shownCandidates.map((c) => (
-                <label key={c.userId} className={`flex cursor-pointer items-center gap-2 rounded-md border px-2 py-1 text-sm ${picked.has(c.userId) ? "border-[#21409A]/30 bg-blue-50/50" : "border-slate-200"}`}>
-                  <input type="checkbox" checked={picked.has(c.userId)} onChange={() => toggle(c.userId)} />
-                  <span className="min-w-0 flex-1 truncate" title={c.departmentName ?? undefined}>{c.fullName}</span>
-                  {c.authored > 0 && <Badge variant="outline" className="shrink-0 border-amber-200 bg-amber-50 px-1.5 text-[11px] text-amber-700" title={`${c.authored} sáng kiến trong đợt`}>Có sáng kiến</Badge>}
-                </label>
-              ))}
+            <div className="min-h-24 flex-1 overflow-y-auto pr-1 max-lg:max-h-72">
+              {pickedPeople.length === 0 ? <p className="py-6 text-center text-sm text-slate-500">Chưa chọn ai.</p> : (
+                <ul className="grid gap-1 sm:grid-cols-2">
+                  {pickedPeople.map((c) => (
+                    <li key={c.userId} className="flex items-center gap-2 rounded-md border border-slate-200 px-2 py-1 text-sm">
+                      <span className="min-w-0 flex-1 truncate" title={c.departmentName ?? undefined}>{c.fullName}</span>
+                      {c.authored > 0 && <Badge variant="outline" className="shrink-0 border-amber-200 bg-amber-50 px-1.5 text-[11px] text-amber-700" title={`${c.authored} sáng kiến trong đợt`}>Có SK</Badge>}
+                      <button type="button" aria-label={`Bỏ ${c.fullName}`} onClick={() => toggle(c.userId)} className="text-slate-400 hover:text-rose-600"><X className="h-3.5 w-3.5" /></button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
             <div className="flex items-end gap-2 border-t border-slate-100 pt-2.5">
               <div className="space-y-1">
                 <Label htmlFor="plan-count" className="text-xs">Số hội đồng</Label>
-                <Input id="plan-count" type="number" min={1} placeholder="Tự đề xuất" className={`${input} w-24`} value={councilCount}
-                  onChange={(e) => setCouncilCount(e.target.value === "" ? "" : Math.max(1, Number(e.target.value)))} />
+                <Input id="plan-count" type="number" min={1} max={maxCouncils} placeholder="Tự đề xuất" className={`${input} w-24`} value={councilCount}
+                  title={`Tối đa ${maxCouncils} hội đồng (mỗi hội đồng phải có bài để chấm)`}
+                  onChange={(e) => setCouncilCount(e.target.value === "" ? "" : Math.min(maxCouncils, Math.max(1, Number(e.target.value))))} />
               </div>
-              <Button className="flex-1 bg-[#21409A] text-white" disabled={picked.size < 3 || suggest.isPending} onClick={() => suggest.mutate()}
-                title={picked.size < 3 ? "Chọn ít nhất 3 giảng viên" : undefined}>
+              <Button className="flex-1 bg-[#21409A] text-white" disabled={picked.size < minPeople || suggest.isPending} onClick={() => suggest.mutate()}
+                title={picked.size < minPeople ? capacity.text : undefined}>
                 {suggest.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}{plan ? "Chia lại" : "Chia hội đồng"}
               </Button>
             </div>

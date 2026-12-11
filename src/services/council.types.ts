@@ -135,6 +135,16 @@ export interface CouncilPlanResponse {
   councils: PlannedCouncil[];
   fairness: { minInnovations: number; maxInnovations: number; minSheets: number; maxSheets: number; authorConflicts: number; sameDepartmentConflicts: number; underReviewed: number };
   warnings: string[];
+  /** Người đã ngồi hội đồng khác cùng cấp trong đợt — hiện mờ, không chọn được. */
+  seated?: { userId: string; fullName: string; departmentName?: string | null; councilName: string }[];
+  /** Số hội đồng mới tối đa (mỗi hội đồng phải có bài); số người mỗi hội đồng tối thiểu / tối đa. */
+  maxCouncils?: number; minPerCouncil?: number; maxPerCouncil?: number;
+}
+export interface CouncilResultsSummary {
+  councils: { id: string; name: string; departmentName?: string | null; innovations: number; passed: number; failed: number; averageScore: number | null }[];
+  /** passed: true đạt, false không đạt, null chỉ theo dõi / chưa có kết quả. Đã sắp điểm cao trước. */
+  items: { innovationId: string; innovationName: string; authorName?: string | null; departmentName?: string | null; councilId: string; councilName: string;
+    averageScore: number | null; scoreCount: number; status: string | null; passed: boolean | null }[];
 }
 export interface CouncilBatchRequest {
   level: ReviewCouncilLevel; roundId: string; departmentId?: string; startDate?: string; endDate?: string;

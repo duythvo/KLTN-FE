@@ -11,7 +11,9 @@ import { hasRole, ROLES } from "@/lib/roleUtils";
 import { DataTable, DataTableCard, DataTableToolbar } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { RotateCcw } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { DonutChart } from "./DonutChart";
+import { ClipboardCheck, ClipboardList, Hourglass, RotateCcw } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { councilApi } from "@/features/councils/api";
 import { useMyCouncils } from "@/features/councils/hooks/useCouncils";
@@ -59,6 +61,17 @@ export function CouncilMemberDashboardView() {
   const query = useQuery({ queryKey: ["council-member-innovations", council?.id, page, keyword, statusFilter],
     queryFn: async () => (await councilApi.getInnovations(council!.id, { page, size: 10, keyword: keyword || undefined, status: statusFilter || undefined })).data.result,
     enabled: !!council });
+  // số liệu cá nhân trong hội đồng đang chọn: đếm trên toàn bộ bài (không theo bộ lọc / trang của bảng)
+  const mine = useQuery({ queryKey: ["council-member-innovations", council?.id, "stats"],
+    queryFn: async () => (await councilApi.getInnovations(council!.id, { page: 0, size: 100 })).data.result.content,
+    enabled: !!council });
+  const scorable = (mine.data ?? []).filter(item => item.isScore && (item.canScore || item.ownScoreId));
+  const stats = {
+    assigned: scorable.length,
+    rescore: scorable.filter(needsRescore).length,
+    done: scorable.filter(item => item.ownScoreId && !needsRescore(item)).length,
+  };
+  const remaining = stats.assigned - stats.done - stats.rescore;
   // Hội đồng Trường mới chấm điểm như Khoa; chỉ hội đồng Trường đã có phiếu bầu cũ mới hiện biểu quyết
   const voting = school && (query.data?.content ?? []).some(item => item.schoolVote);
   const duplicateLevels = useDuplicateLevels((query.data?.content ?? []).map(item => item.innovationId || item.id));
@@ -85,6 +98,32 @@ export function CouncilMemberDashboardView() {
       {council && !school && !["COMPLETED", "CANCELLED"].includes(council.status ?? "") && hasRole(user, ROLES.QUAN_TRI_VIEN_QLKH_HTQT, ROLES.QUAN_TRI_VIEN_KHOA)
         && <Button disabled={complete.isPending || !council.assignedInnovationsCount || !council.progress || council.progress.pending > 0} onClick={() => complete.mutate()}>Đóng hội đồng Khoa</Button>}
     </div>
+    {council && !voting && stats.assigned > 0 && (
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {[
+            { label: "Được giao", value: stats.assigned, icon: ClipboardList, tone: "text-[#21409A] bg-blue-50" },
+            { label: "Đã chấm", value: stats.done, icon: ClipboardCheck, tone: "text-emerald-700 bg-emerald-50" },
+            { label: "Còn lại", value: remaining, icon: Hourglass, tone: "text-slate-700 bg-slate-100" },
+            { label: "Cần chấm lại", value: stats.rescore, icon: RotateCcw, tone: stats.rescore ? "text-amber-700 bg-amber-50" : "text-slate-500 bg-slate-100" },
+          ].map(t => (
+            <Card key={t.label} className="border-slate-200 shadow-xs">
+              <CardContent className="flex items-center gap-3 p-4">
+                <span className={`flex h-10 w-10 items-center justify-center rounded-lg ${t.tone}`}><t.icon className="h-5 w-5" /></span>
+                <span><span className="block text-2xl font-semibold tabular-nums text-slate-900">{t.value}</span><span className="text-xs text-slate-500">{t.label}</span></span>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+        <Card className="border-slate-200 shadow-xs"><CardContent className="p-3">
+          <DonutChart centerLabel="phiếu của tôi" items={[
+            { key: "done", label: "Đã chấm", count: stats.done, color: "#10b981" },
+            { key: "rescore", label: "Cần chấm lại", count: stats.rescore, color: "#f59e0b" },
+            { key: "left", label: "Còn lại", count: remaining, color: "#cbd5e1" },
+          ]} />
+        </CardContent></Card>
+      </div>
+    )}
     <DataTableCard title={voting ? "Hồ sơ biểu quyết cấp Trường" : "Hồ sơ được phân công"}>
       <DataTableToolbar searchValue={keyword} onSearchChange={value => { setKeyword(value); setPage(0); }} searchPlaceholder="Tìm sáng kiến…">
         <Select value={statusFilter || "all"} onValueChange={v => { setStatus(v === "all" ? "" : v); setPage(0); }}>

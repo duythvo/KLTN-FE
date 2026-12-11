@@ -132,6 +132,12 @@ export const councilApi = {
   /** Tạo nhiều hội đồng theo phương án. */
   createBatch: (body: import("@/services/council.types").CouncilBatchRequest) =>
     apiClient.post<ApiResponse<import("@/services/council.types").CouncilResponse[]>>("/api/councils/batch", body),
+  /** Chuyển tay một bài chưa ai chấm sang hội đồng khác cùng cấp / đợt (/ khoa). */
+  moveInnovation: (councilId: string, innovationId: string, targetCouncilId: string) =>
+    apiClient.post<ApiResponse<import("@/services/council.types").CouncilResponse>>(`/api/councils/${councilId}/innovations/${innovationId}/move`, { targetCouncilId }),
+  /** Kết quả các hội đồng đã đóng: số liệu từng hội đồng + bảng xếp hạng (lọc ở server). */
+  resultsSummary: (params: { level: import("@/services/council.types").ReviewCouncilLevel; roundId?: string; departmentId?: string; keyword?: string; result?: "PASSED" | "FAILED" }) =>
+    apiClient.get<ApiResponse<import("@/services/council.types").CouncilResultsSummary>>("/api/councils/results-summary", { params }),
   /** Chia sáng kiến đang chờ đều vào các hội đồng đang hoạt động (rebalance: xếp lại cả bài chưa ai chấm). */
   distribute: (body: { level: import("@/services/council.types").ReviewCouncilLevel; roundId: string; departmentId?: string; rebalance?: boolean }) =>
     apiClient.post<ApiResponse<{ assigned: number; moved: number; warnings: string[] }>>("/api/councils/distribute", body),

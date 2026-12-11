@@ -1,3 +1,4 @@
+import { CouncilResultsView } from "@/features/councils/components/CouncilResultsView";
 import { useState, useEffect } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { Plus, Clock, CheckCircle2 } from "lucide-react";
@@ -79,11 +80,7 @@ export default function FacultyCouncilsPage() {
         </TabsContent>
 
         <TabsContent value="results" className="mt-0">
-          <CouncilList
-            level="KHOA"
-            statusFilter="COMPLETED"
-            onCouncilClick={(id) => navigate(`/councils/${id}`)}
-          />
+          <CouncilResultsView level="KHOA" />
         </TabsContent>
       </Tabs>
     </div>
