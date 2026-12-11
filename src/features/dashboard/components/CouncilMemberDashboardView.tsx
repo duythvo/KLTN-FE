@@ -11,8 +11,7 @@ import { hasRole, ROLES } from "@/lib/roleUtils";
 import { DataTable, DataTableCard, DataTableToolbar } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
-import { DonutChart } from "./DonutChart";
+import { StatKpiCard } from "./StatKpiCard";
 import { ClipboardCheck, ClipboardList, Hourglass, RotateCcw } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { councilApi } from "@/features/councils/api";
@@ -99,29 +98,13 @@ export function CouncilMemberDashboardView() {
         && <Button disabled={complete.isPending || !council.assignedInnovationsCount || !council.progress || council.progress.pending > 0} onClick={() => complete.mutate()}>Đóng hội đồng Khoa</Button>}
     </div>
     {council && !voting && stats.assigned > 0 && (
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {[
-            { label: "Được giao", value: stats.assigned, icon: ClipboardList, tone: "text-[#21409A] bg-blue-50" },
-            { label: "Đã chấm", value: stats.done, icon: ClipboardCheck, tone: "text-emerald-700 bg-emerald-50" },
-            { label: "Còn lại", value: remaining, icon: Hourglass, tone: "text-slate-700 bg-slate-100" },
-            { label: "Cần chấm lại", value: stats.rescore, icon: RotateCcw, tone: stats.rescore ? "text-amber-700 bg-amber-50" : "text-slate-500 bg-slate-100" },
-          ].map(t => (
-            <Card key={t.label} className="border-slate-200 shadow-xs">
-              <CardContent className="flex items-center gap-3 p-4">
-                <span className={`flex h-10 w-10 items-center justify-center rounded-lg ${t.tone}`}><t.icon className="h-5 w-5" /></span>
-                <span><span className="block text-2xl font-semibold tabular-nums text-slate-900">{t.value}</span><span className="text-xs text-slate-500">{t.label}</span></span>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-        <Card className="border-slate-200 shadow-xs"><CardContent className="p-3">
-          <DonutChart centerLabel="phiếu của tôi" items={[
-            { key: "done", label: "Đã chấm", count: stats.done, color: "#10b981" },
-            { key: "rescore", label: "Cần chấm lại", count: stats.rescore, color: "#f59e0b" },
-            { key: "left", label: "Còn lại", count: remaining, color: "#cbd5e1" },
-          ]} />
-        </CardContent></Card>
+      // cùng kiểu thẻ số với trang Dashboard (StatKpiCard): một hàng 4 thẻ, cao vừa nội dung
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatKpiCard index={0} title="Được giao" value={stats.assigned} unit="phiếu" icon={ClipboardList} colorTheme="blue" />
+        <StatKpiCard index={1} title="Đã chấm" value={stats.done} unit="phiếu" icon={ClipboardCheck} colorTheme="emerald"
+          share={stats.assigned ? stats.done / stats.assigned : 0} shareLabel="phiếu được giao" />
+        <StatKpiCard index={2} title="Còn lại" value={remaining} unit="phiếu" icon={Hourglass} colorTheme="slate" />
+        <StatKpiCard index={3} title="Cần chấm lại" value={stats.rescore} unit="phiếu" icon={RotateCcw} colorTheme={stats.rescore ? "amber" : "slate"} />
       </div>
     )}
     <DataTableCard title={voting ? "Hồ sơ biểu quyết cấp Trường" : "Hồ sơ được phân công"}>

@@ -37,6 +37,15 @@ export function ScoreDialog(props: ScoreDialogProps) {
     staleTime: 0,
     refetchOnWindowFocus: false,
   });
+  // Mỗi lần mở: ghi lại mốc dữ liệu đang có trong cache, chờ bản mới hơn rồi dựng form một lần.
+  // Các lần tải lại sau đó (làm mới cache sau khi lưu phiếu khác…) không dựng lại form → không mất điểm/nhận xét đang nhập.
+  const [wasOpen, setWasOpen] = useState(false);
+  const [openedFrom, setOpenedFrom] = useState(0);
+  if (props.open !== wasOpen) {
+    setWasOpen(props.open);
+    if (props.open) setOpenedFrom(context.dataUpdatedAt);
+  }
+  const waiting = !context.data || (context.isFetching && context.dataUpdatedAt <= openedFrom);
 
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
@@ -45,18 +54,20 @@ export function ScoreDialog(props: ScoreDialogProps) {
           <DialogTitle>{context.data?.ownScore ? "Phiếu chấm đã lưu" : "Chấm điểm"}</DialogTitle>
           <DialogDescription className="text-sm text-slate-700">{props.innovationName}</DialogDescription>
         </DialogHeader>
-        {props.rescoreReason && (
+        {/* lý do chấm lại đã nằm trong khối "Được yêu cầu chấm lại" bên dưới khi phiếu có trạng thái đó */}
+        {props.rescoreReason && context.data?.ownScore?.deviationStatus !== "RESCORE_REQUESTED" && (
           <div role="note" className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
             <RotateCcw className="mt-0.5 h-4 w-4 shrink-0" />
             <span><span className="font-semibold">Được yêu cầu chấm lại:</span> {props.rescoreReason}</span>
           </div>
         )}
-        {context.isFetching ? <p role="status">Đang tải phiếu chấm…</p> : context.isError ? (
+        {/* chỉ chặn khi chưa có dữ liệu: tải lại ngầm (quay lại tab, làm mới cache) không được thay form đang nhập */}
+        {waiting && !context.isError ? <p role="status">Đang tải phiếu chấm…</p> : context.isError ? (
           <div role="alert" className="space-y-3">
             <p>Không thể tải phiếu chấm.</p>
             <Button variant="outline" onClick={() => context.refetch()}>Thử lại</Button>
           </div>
-        ) : props.open && context.data ? (<>
+        ) : props.open && context.data && !waiting ? (<>
           {/* AI kiểm tra trùng (tham khảo, hỗ trợ chấm "Tính mới"): mở trang chi tiết ở thẻ mới để không mất phiếu đang nhập */}
           <DuplicateAlert innovationId={props.innovationId} onOpen={() => window.open(`/innovations/${props.innovationId}`, "_blank", "noopener")} />
           {context.data.ownScore?.deviationStatus === "RESCORE_REQUESTED" && (
@@ -67,7 +78,8 @@ export function ScoreDialog(props: ScoreDialogProps) {
               <p className="mt-1 text-xs">Xem lại và lưu phiếu; nếu vẫn giữ điểm, người quản lý hội đồng sẽ quyết định chấp nhận.</p>
             </div>
           )}
-          <ScoreForm key={`${props.innovationId}:${context.dataUpdatedAt}`} {...props} context={context.data} />
+          {/* key theo bài, không theo dataUpdatedAt: tải lại ngầm mà dựng lại form thì mất điểm + nhận xét đang nhập */}
+          <ScoreForm key={`${props.innovationId}:${openedFrom}`} {...props} context={context.data} />
         </>
         ) : null}
       </DialogContent>

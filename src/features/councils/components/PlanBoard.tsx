@@ -1,4 +1,4 @@
-import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
+import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import { AlertTriangle, FileText, GripVertical, MoreHorizontal, Users } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +17,9 @@ const ROLE_CHIP: Partial<Record<CouncilMemberRole, { label: string; className: s
 };
 
 /** Lý do hội đồng chưa hợp lệ (dưới 3 người / thiếu Chủ tịch / thiếu Thư ký), hoặc null. */
+/** Thả theo vị trí con trỏ (tab nhỏ, thẻ rộng: so diện tích giao nhau thì thẻ luôn "trúng" tab đang mở); bàn phím không có con trỏ thì dùng giao nhau. */
+const dropAtPointer: CollisionDetection = (args) => (args.pointerCoordinates ? pointerWithin(args) : rectIntersection(args));
+
 function councilProblem(c: PlannedCouncil): string | null {
   if (c.members.length < 3) return "Cần ≥ 3 người";
   if (!c.members.some((m) => m.role === "CHU_TICH")) return "Thiếu Chủ tịch";
@@ -80,7 +83,7 @@ export function PlanBoard({ councils, authoredBy, addOptions, onRename, onMoveMe
   const problem = councilProblem(council);
 
   return (
-    <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
+    <DndContext sensors={sensors} collisionDetection={dropAtPointer} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
       {/* tab kiểu Chrome: mỗi hội đồng một tab, tab đang mở liền với khung nội dung bên dưới */}
       <div className="flex h-full min-h-0 flex-col">
         <div className="flex shrink-0 items-center gap-x-2 border-b border-slate-200 bg-slate-50 px-3 py-2 max-sm:flex-wrap">

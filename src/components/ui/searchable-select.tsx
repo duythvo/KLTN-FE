@@ -46,6 +46,8 @@ interface DropdownCoordinates {
   left: number;
   width: number;
   maxHeight: number;
+  /** Hộp thoại chứa ô chọn: danh sách được vẽ vào đó (toạ độ đã đổi theo nó). */
+  host?: HTMLElement | null;
 }
 
 export function SearchableSelect({
@@ -104,6 +106,9 @@ export function SearchableSelect({
     });
   }, [safeOptions, searchQuery]);
 
+  /** Hộp thoại đang chứa ô chọn (nếu có) — nơi vẽ danh sách thay cho document.body. */
+  const portalHost = () => (containerRef.current?.closest('[role="dialog"]') as HTMLElement | null) ?? null;
+
   // Dynamic position calculation based on viewport boundaries (never clipped / covered)
   const updatePosition = useCallback(() => {
     if (!buttonRef.current) return;
@@ -131,13 +136,22 @@ export function SearchableSelect({
     // Clamp horizontal placement within viewport margins
     const left = Math.max(8, Math.min(rect.left, viewportWidth - rect.width - 8));
 
+    // Trong hộp thoại (Radix Dialog khoá focus + chặn click ra ngoài): vẽ danh sách vào chính hộp thoại.
+    // Hộp thoại có transform nên "fixed" tính theo hộp thoại → đổi toạ độ màn hình sang toạ độ của nó.
+    const host = portalHost();
+    const box = host?.getBoundingClientRect();
+    const dx = host && box ? box.left + host.clientLeft : 0;
+    const dy = host && box ? box.top + host.clientTop : 0;
+    const hostBottom = host && box ? box.top + host.clientTop + host.clientHeight : viewportHeight;
+
     setCoords({
       openUpwards,
-      left,
+      left: left - dx,
       width: rect.width,
-      top: openUpwards ? undefined : rect.bottom + 4,
-      bottom: openUpwards ? viewportHeight - rect.top + 4 : undefined,
+      top: openUpwards ? undefined : rect.bottom + 4 - dy,
+      bottom: openUpwards ? hostBottom - rect.top + 4 : undefined,
       maxHeight: availableHeight,
+      host,
     });
   }, []);
 
@@ -411,7 +425,7 @@ export function SearchableSelect({
               )}
             </div>
           </div>,
-          document.body
+          coords.host ?? document.body
         )}
     </div>
   );
