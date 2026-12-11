@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { AlarmClock, AlertTriangle, BadgeCheck, Bell, CalendarCheck2, CheckCheck, FilePen, FileWarning, Flag, RotateCcw, ScanSearch, Undo2 } from "lucide-react";
+import { AlarmClock, AlertTriangle, BadgeCheck, Bell, CalendarCheck2, CheckCheck, FilePen, FileWarning, Flag, RotateCcw, ScanSearch, Shuffle, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -42,6 +42,7 @@ const ICONS: Record<NotificationType, typeof Bell> = {
   RESCORE_REQUESTED: RotateCcw,
   SCORE_DEVIATION_FLAGGED: AlertTriangle,
   SCORING_DEADLINE_SOON: AlarmClock,
+  INNOVATION_REASSIGNED: Shuffle,
 };
 
 /** Màu theo mức ưu tiên: viền trái + icon (đỏ = làm ngay, vàng = cần xem, xám/xanh = để biết). */
