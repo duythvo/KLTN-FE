@@ -57,6 +57,8 @@ export default function CouncilPlanPage() {
   const [pickedDepartmentId, setDepartmentId] = useState(params.get("departmentId") ?? "");
   const [councilCount, setCouncilCount] = useState<number | "">("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [peopleDept, setPeopleDept] = useState("ALL");
+  const [peopleKind, setPeopleKind] = useState<"ALL" | "FREE" | "AUTHOR">("ALL");
   const [plan, setPlan] = useState<CouncilPlanResponse | null>(null);
   const [councils, setCouncils] = useState<PlannedCouncil[]>([]);
   const [startDate, setStartDate] = useState("");
@@ -121,10 +123,16 @@ export default function CouncilPlanPage() {
   const unassigned = candidates.filter((c) => !seated.has(c.userId));
   const reset = () => { setPlan(null); setCouncils([]); setPicked(new Set()); };
   const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  // lọc trước khi chọn (cấp Trường: danh sách cả trường rất dài) — "Chọn tất cả" trong ô chọn chỉ lấy người đang lọc
+  const departmentsInPool = [...new Set(candidates.map((c) => c.departmentName).filter((d): d is string => !!d))].sort((a, b) => a.localeCompare(b, "vi"));
+  const passes = (dept?: string | null, authored = 0) => (peopleDept === "ALL" || dept === peopleDept)
+    && (peopleKind === "ALL" || (peopleKind === "FREE" ? authored === 0 : authored > 0));
   // người đã ngồi hội đồng khác: vẫn hiện trong ô chọn nhưng mờ, ghi rõ hội đồng nào
   const peopleOptions = [
-    ...candidates.map((c) => ({ value: c.userId, label: c.fullName, sublabel: c.departmentName ?? undefined, badge: c.authored > 0 ? "Có sáng kiến" : undefined })),
-    ...(pool.data?.seated ?? []).map((s) => ({ value: s.userId, label: s.fullName, sublabel: `Đã ngồi: ${s.councilName}`, disabled: true })),
+    ...candidates.filter((c) => passes(c.departmentName, c.authored))
+      .map((c) => ({ value: c.userId, label: c.fullName, sublabel: c.departmentName ?? undefined, badge: c.authored > 0 ? "Có sáng kiến" : undefined })),
+    ...(peopleKind === "ALL" ? (pool.data?.seated ?? []).filter((s) => peopleDept === "ALL" || s.departmentName === peopleDept)
+      .map((s) => ({ value: s.userId, label: s.fullName, sublabel: `Đã ngồi: ${s.councilName}`, disabled: true })) : []),
   ];
   const pickedPeople = candidates.filter((c) => picked.has(c.userId));
 
@@ -160,7 +168,8 @@ export default function CouncilPlanPage() {
   ];
   const innovationCount = pool.data?.innovationCount ?? 0;
   // ràng buộc số người theo số hội đồng: mỗi hội đồng 3–7 người
-  const maxCouncils = pool.data?.maxCouncils ?? 1;
+  // số hội đồng tối đa theo số người đã chọn (mỗi hội đồng ≥ 3 người); nhiều hơn số bài chỉ cảnh báo (hội đồng nhận bài khi có)
+  const maxCouncils = Math.max(1, Math.floor(picked.size / (pool.data?.minPerCouncil ?? 3)));
   const plannedCount = councilCount === "" ? Math.min(pool.data?.suggestedCouncilCount || 1, maxCouncils) : councilCount;
   const minPeople = plannedCount * (pool.data?.minPerCouncil ?? 3);
   const maxPeople = plannedCount * (pool.data?.maxPerCouncil ?? 7);
@@ -202,6 +211,22 @@ export default function CouncilPlanPage() {
               <b className="tabular-nums">{innovationCount}</b> sáng kiến → đề xuất <b className="tabular-nums">{pool.data?.suggestedCouncilCount ?? 1}</b> hội đồng
             </p>
             {poolNotes.map((w) => <p key={w} className="flex gap-1.5 text-xs text-amber-700"><AlertTriangle className="h-3.5 w-3.5 shrink-0" />{w}</p>)}
+            <div className="grid grid-cols-2 gap-2">
+              {level === "TRUONG" && (
+                <Select value={peopleDept} onValueChange={setPeopleDept}>
+                  <SelectTrigger aria-label="Lọc theo khoa" className={input}><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="ALL">Tất cả khoa</SelectItem>{departmentsInPool.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
+                </Select>
+              )}
+              <Select value={peopleKind} onValueChange={(v) => setPeopleKind(v as typeof peopleKind)}>
+                <SelectTrigger aria-label="Lọc theo sáng kiến" className={`${input} ${level === "TRUONG" ? "" : "col-span-2"}`}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">Tất cả giảng viên</SelectItem>
+                  <SelectItem value="FREE">Không có sáng kiến</SelectItem>
+                  <SelectItem value="AUTHOR">Có sáng kiến</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
             <MultiSelect label="Chọn giảng viên" placeholder="Chọn giảng viên" searchPlaceholder="Tìm giảng viên"
               value={picked} onChange={setPicked} options={peopleOptions} />
             <div className="space-y-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs">
@@ -231,8 +256,8 @@ export default function CouncilPlanPage() {
               <div className="space-y-1">
                 <Label htmlFor="plan-count" className="text-xs">Số hội đồng</Label>
                 <Input id="plan-count" type="number" min={1} max={maxCouncils} placeholder="Tự đề xuất" className={`${input} w-24`} value={councilCount}
-                  title={`Tối đa ${maxCouncils} hội đồng (mỗi hội đồng phải có bài để chấm)`}
-                  onChange={(e) => setCouncilCount(e.target.value === "" ? "" : Math.min(maxCouncils, Math.max(1, Number(e.target.value))))} />
+                  title={`Tối đa ${maxCouncils} hội đồng với ${picked.size} người đã chọn (mỗi hội đồng ≥ 3 người)`}
+                  onChange={(e) => setCouncilCount(e.target.value === "" ? "" : Math.max(1, Number(e.target.value)))} />
               </div>
               <Button className="flex-1 bg-[#21409A] text-white" disabled={picked.size < minPeople || suggest.isPending} onClick={() => suggest.mutate()}
                 title={picked.size < minPeople ? capacity.text : undefined}>
