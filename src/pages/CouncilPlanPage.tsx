@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { MultiSelect } from "@/components/ui/multi-select";
+import { MultiSelectList } from "@/components/ui/multi-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PlanBoard } from "@/features/councils/components/PlanBoard";
 import { MESSAGES } from "@/constants/messages";
@@ -248,7 +248,8 @@ export default function CouncilPlanPage() {
                       </SelectContent>
                     </Select>
                   </div>
-                  <MultiSelect label="Chọn giảng viên" placeholder="Chọn giảng viên" searchPlaceholder="Tìm giảng viên"
+                  {/* danh sách nằm sẵn, giãn hết phần còn lại của cột (không bật popup) */}
+                  <MultiSelectList label="Chọn giảng viên" searchPlaceholder="Tìm giảng viên" className="flex-1 max-lg:max-h-96"
                     value={picked} onChange={setPicked} options={peopleOptions} />
                 </>}
               </div>
