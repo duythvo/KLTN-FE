@@ -119,10 +119,6 @@ export const councilApi = {
   assignable: (councilId: string) =>
     apiClient.get<ApiResponse<import("@/services/council.types").AssignableInnovation[]>>(`/api/councils/${councilId}/assignable-innovations`),
 
-  /** Luân chuyển thành viên chưa chấm sang hội đồng khác cùng cấp, cùng đợt. */
-  moveMember: (councilId: string, userId: string, body: { targetCouncilId: string; role?: string }) =>
-    apiClient.post<ApiCouncilResponse>(`/api/councils/${councilId}/members/${userId}/move`, body),
-
   removeMember: (councilId: string, userId: string) =>
     apiClient.delete<ApiCouncilResponse>(`/api/councils/${councilId}/members/${userId}`),
 

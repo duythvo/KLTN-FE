@@ -171,16 +171,6 @@ export function useAssignInnovations(councilId: string) {
   });
 }
 
-/** Luân chuyển thành viên sang hội đồng khác — POST /api/councils/{id}/members/{userId}/move */
-export function useMoveMember(councilId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (v: { userId: string; targetCouncilId: string; role?: string }) =>
-      councilApi.moveMember(councilId, v.userId, { targetCouncilId: v.targetCouncilId, role: v.role }),
-    onSuccess: () => qc.invalidateQueries(),
-  });
-}
-
 /** 5. Score an innovation in a council — POST /api/councils/{councilId}/innovations/{innovationId}/scores */
 export function useScoreInnovation(councilId: string, innovationId: string) {
   const qc = useQueryClient();
