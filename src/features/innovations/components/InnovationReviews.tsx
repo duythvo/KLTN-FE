@@ -62,7 +62,7 @@ function ReviewTable({ group }: { group: ReviewGroup }) {
               <TableCell><p className="font-medium">{member.name}</p><p className="text-xs text-slate-500">{roles[member.role] ?? member.role}</p></TableCell>
               <TableCell>
                 <span className={`inline-block rounded-md px-2 py-1 text-xs ${!member.eligible ? "bg-slate-100 text-slate-600" : !member.submitted ? "bg-amber-50 text-amber-800" : school && member.approved === false ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-800"}`}>
-                  {!member.eligible ? "Tác giả / đồng tác giả — không tham gia" : !member.submitted ? "Chưa gửi phiếu" : school ? member.approved ? "Đồng ý" : "Không đồng ý" : `${member.score ?? 0}/100 điểm`}
+                  {!member.eligible ? "Không tham gia" : !member.submitted ? "Chưa gửi phiếu" : school ? member.approved ? "Đồng ý" : "Không đồng ý" : `${member.score ?? 0}/100 điểm`}
                 </span>
                 {!school && member.submitted && rating && <span className={`mt-1 block w-fit rounded border px-1.5 py-0.5 text-xs font-medium ${rating.className}`}>{rating.label}</span>}
               </TableCell>

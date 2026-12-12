@@ -163,6 +163,7 @@ function ScoreForm({ context, councilId, innovationId, onOpenChange, onSuccess }
       } });
     }}>
       {!context.canScore && <p role="status" className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm">{context.blockedReason}</p>}
+      {context.canScore && context.warning && <p role="status" className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{context.warning}</p>}
       {context.ownScore && !saved.criteriaScores && <p role="status" className="text-sm text-slate-700">
         Phiếu cũ: {context.ownScore.actualScore}/100 điểm. Nhập lại điểm theo tiêu chí để cập nhật.
       </p>}

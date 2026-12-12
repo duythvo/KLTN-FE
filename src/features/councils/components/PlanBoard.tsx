@@ -137,7 +137,7 @@ export function PlanBoard({ councils, authoredBy, addOptions, onRename, onMoveMe
                   <InnovationLine item={i} hasAuthor={council.members.some((m) => authoredBy.get(i.innovationId)?.has(m.userId))} />
                   {councils.length > 1 && (
                     <CardMenu label={`Chuyển ${i.innovationName}`}>
-                      <MoveItems targets={others} councils={councils} onMove={(to) => onMoveInnovation(ci, i.innovationId, to)} />
+                      <MoveItems targets={others} councils={councils} authors={authoredBy.get(i.innovationId)} onMove={(to) => onMoveInnovation(ci, i.innovationId, to)} />
                     </CardMenu>
                   )}
                 </Card>
@@ -215,13 +215,18 @@ function CardMenu({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function MoveItems({ targets, councils, onMove }: { targets: number[]; councils: PlannedCouncil[]; onMove: (to: number) => void }) {
+/** Chuyển người / bài sang hội đồng khác; với bài: hội đồng có tác giả được đánh dấu (chỉ cảnh báo, vẫn chuyển được). */
+function MoveItems({ targets, councils, onMove, authors }: { targets: number[]; councils: PlannedCouncil[]; onMove: (to: number) => void; authors?: Set<string> }) {
   if (targets.length === 0) return null;
   return (
     <>
       <DropdownMenuLabel className="text-xs font-normal text-slate-500">Chuyển sang</DropdownMenuLabel>
       {targets.map((t) => <DropdownMenuItem key={t} onSelect={() => onMove(t)}>
-        Hội đồng {t + 1}<span className="ml-auto pl-3 text-xs text-slate-400 tabular-nums">{councils[t].members.length} người · {councils[t].innovations.length} bài</span>
+        Hội đồng {t + 1}
+        {authors && councils[t].members.some((m) => authors.has(m.userId)) && (
+          <span className="ml-2 rounded border border-amber-200 bg-amber-50 px-1 text-[11px] text-amber-700" title="Tác giả của bài là thành viên hội đồng này — vẫn chuyển được">Có tác giả</span>
+        )}
+        <span className="ml-auto pl-3 text-xs text-slate-400 tabular-nums">{councils[t].members.length} người · {councils[t].innovations.length} bài</span>
       </DropdownMenuItem>)}
     </>
   );

@@ -42,6 +42,7 @@ import { useAuth } from "@/context/AuthContext";
 import { councilApi } from "@/features/councils/api";
 import { ScoreDialog } from "@/features/councils/components/ScoreDialog";
 import { DeviationPanel } from "@/features/councils/components/DeviationPanel";
+import { AssignInnovationsDialog } from "@/features/councils/components/AssignInnovationsDialog";
 import {
 useAddCouncilMember,
 useCompleteCouncil,
@@ -104,6 +105,9 @@ function VoteTally({ vote }: { vote?: SchoolVoteSummary | null }) {
   );
 }
 
+/** Vai trò quản trị: không ngồi hội đồng (khớp CouncilEligibility ở backend). */
+const COUNCIL_ADMIN_ROLES = ["ADMIN", "QUAN_TRI_VIEN_KHOA", "QUAN_TRI_VIEN_QLKH_HTQT", "ADMIN_TCHC"];
+
 export default function CouncilDetailPage() {
   const { id = "" } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -139,9 +143,19 @@ export default function CouncilDetailPage() {
       .filter((c) => c.id !== id && (c.status === "NEW" || c.status === "IN_PROGRESS")),
     enabled: !!council && canManage && !!council.roundId,
   });
+  const [showAssign, setShowAssign] = useState(false);
+  const moveMember = useMutation({
+    mutationFn: ({ userId, targetId }: { userId: string; targetId: string }) => councilApi.moveMember(id, userId, { targetCouncilId: targetId }),
+    onSuccess: () => { toast.success("Đã chuyển thành viên"); cache.invalidateQueries(); },
+    onError: (error) => toast.error(getErrorMessage(error, "Không thể chuyển thành viên")),
+  });
   const moveInnovation = useMutation({
-    mutationFn: ({ innovationId, targetId }: { innovationId: string; targetId: string }) => councilApi.moveInnovation(id, innovationId, targetId),
-    onSuccess: () => { toast.success("Đã chuyển sáng kiến"); cache.invalidateQueries(); },
+    mutationFn: ({ innovationId, targetId }: { innovationId: string; targetId: string; authorInTarget?: boolean }) => councilApi.moveInnovation(id, innovationId, targetId),
+    onSuccess: (_res, v) => {
+      if (v.authorInTarget) toast.warning("Đã chuyển — hội đồng nhận có tác giả của bài (tác giả vẫn được chấm)");
+      else toast.success("Đã chuyển sáng kiến");
+      cache.invalidateQueries();
+    },
     onError: (error) => toast.error(getErrorMessage(error, "Không thể chuyển sáng kiến")),
   });
   const pendingDeviationCount = deviations.data?.sheets.filter((s) => s.status === "FLAGGED" || s.status === "RESCORE_REQUESTED").length ?? 0;
@@ -190,12 +204,10 @@ export default function CouncilDetailPage() {
   const userOptions = useMemo(() => {
     return (users || [])
       .filter((u) => u.isActive !== false)
-      .filter(
-        (u) =>
-          !u.roles?.some(
-            (r) => r.name === "ADMIN"
-          )
-      )
+      // chỉ giảng viên; không tài khoản quản trị (hệ thống, khoa, QLKH, TCHC), không người tạo hội đồng (backend kiểm tra lại)
+      .filter((u) => u.roles?.some((r) => r.name === "GIANG_VIEN")
+        && !u.roles?.some((r) => COUNCIL_ADMIN_ROLES.includes(r.name))
+        && u.personalId !== council?.createdBy)
       .filter((u) => !members.some((m) => m.userId === u.id))
       // HĐ cấp Khoa chỉ nhận thành viên cùng khoa (backend kiểm tra COUNCIL_MEMBER_DEPARTMENT_MISMATCH)
       .filter(
@@ -554,6 +566,25 @@ export default function CouncilDetailPage() {
                       </TableCell>
                       {canManage && !isCompleted && (
                         <TableCell className="text-right pr-4">
+                          {(siblings.data?.length ?? 0) > 0 && (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button size="icon" variant="ghost" disabled={moveMember.isPending} className="h-8 w-8 text-slate-400 hover:text-[#21409A] hover:bg-blue-50"
+                                  title="Chuyển sang hội đồng khác" aria-label={`Chuyển ${m.fullName} sang hội đồng khác`}>
+                                  <ArrowRightLeft className="h-4 w-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="w-72">
+                                <DropdownMenuLabel className="text-xs text-slate-500">Chuyển {m.fullName} sang</DropdownMenuLabel>
+                                {siblings.data!.map((c) => (
+                                  <DropdownMenuItem key={c.id} onSelect={() => moveMember.mutate({ userId: m.userId, targetId: c.id })}>
+                                    <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                                    <span className="shrink-0 text-xs tabular-nums text-slate-500">{c.members?.length ?? 0} người</span>
+                                  </DropdownMenuItem>
+                                ))}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          )}
                           <Button
                             size="icon"
                             variant="ghost"
@@ -587,10 +618,15 @@ export default function CouncilDetailPage() {
                 </CardTitle>
               </div>
               {canManage && !isCompleted && !voting && council.status !== "CANCELLED" && (
-                <Button variant="outline" size="sm" onClick={distribute} className="h-9 gap-1.5"
-                  title="Chia lại bài chưa ai chấm giữa các hội đồng cùng cấp">
-                  <Shuffle className="h-4 w-4" />Chia lại sáng kiến
-                </Button>
+                <div className="flex gap-2">
+                  <Button variant="outline" size="sm" onClick={() => setShowAssign(true)} className="h-9 gap-1.5">
+                    <FileText className="h-4 w-4" />Thêm sáng kiến
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={distribute} className="h-9 gap-1.5"
+                    title="Chia lại bài chưa ai chấm giữa các hội đồng cùng cấp">
+                    <Shuffle className="h-4 w-4" />Chia lại sáng kiến
+                  </Button>
+                </div>
               )}
             </CardHeader>
 
@@ -648,6 +684,12 @@ export default function CouncilDetailPage() {
                               <ShortOfSheets item={item} />
                               <PendingDeviations count={item.pendingDeviations} />
                               <DuplicateBadge level={duplicateLevels[item.innovationId || item.id]} hideLow />
+                              {(item.authorMembers ?? 0) > 0 && (
+                                <Badge variant="outline" className="gap-1 border-amber-200 bg-amber-50 text-amber-700"
+                                  title={item.viewerIsAuthor ? "Bạn là tác giả / đồng tác giả — vẫn chấm được" : "Có tác giả / đồng tác giả trong hội đồng — vẫn chấm được"}>
+                                  <AlertTriangle className="h-3 w-3" />{item.viewerIsAuthor ? "Bài của bạn" : "Tác giả trong HĐ"}
+                                </Badge>
+                              )}
                             </div>
                           </TableCell>
                           <TableCell className="text-center text-sm">
@@ -679,12 +721,19 @@ export default function CouncilDetailPage() {
                                   </DropdownMenuTrigger>
                                   <DropdownMenuContent align="end" className="w-72">
                                     <DropdownMenuLabel className="text-xs text-slate-500">Chuyển sang hội đồng</DropdownMenuLabel>
-                                    {siblings.data!.map((c) => (
-                                      <DropdownMenuItem key={c.id} onSelect={() => moveInnovation.mutate({ innovationId: targetInnId, targetId: c.id })}>
+                                    {siblings.data!.map((c) => {
+                                      const authorInTarget = (c.members ?? []).some((m) => item.authorUserIds?.includes(m.userId));
+                                      return (
+                                      <DropdownMenuItem key={c.id} onSelect={() => moveInnovation.mutate({ innovationId: targetInnId, targetId: c.id, authorInTarget })}>
                                         <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                                        {authorInTarget && (
+                                          <span className="shrink-0 rounded border border-amber-200 bg-amber-50 px-1 text-[11px] text-amber-700"
+                                            title="Tác giả của bài là thành viên hội đồng này — vẫn chuyển được">Có tác giả</span>
+                                        )}
                                         <span className="shrink-0 text-xs tabular-nums text-slate-500">{c.assignedInnovationsCount ?? 0} bài</span>
                                       </DropdownMenuItem>
-                                    ))}
+                                      );
+                                    })}
                                   </DropdownMenuContent>
                                 </DropdownMenu>
                               )}
@@ -701,7 +750,7 @@ export default function CouncilDetailPage() {
                                 <Button
                                   size="sm"
                                   disabled={!voting && (!scoringAllowed || !item.canScore)}
-                                   title={voting ? "Xem phiếu và quyền biểu quyết" : !item.canScore ? "Tác giả và đồng tác giả không được tự chấm" : scoringAllowed ? "Chấm điểm sáng kiến" : "Ngoài thời gian chấm điểm"}
+                                   title={voting ? "Xem phiếu và quyền biểu quyết" : !item.canScore ? "Không chấm được sáng kiến này" : scoringAllowed ? "Chấm điểm sáng kiến" : "Ngoài thời gian chấm điểm"}
                                   onClick={() =>
                                     setScoreModalState({
                                       open: true,
@@ -950,6 +999,7 @@ export default function CouncilDetailPage() {
         }}
       />}
       {confirmDialog}
+      <AssignInnovationsDialog councilId={id} open={showAssign} onOpenChange={setShowAssign} />
     </div>
   );
 }
