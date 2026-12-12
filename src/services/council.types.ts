@@ -69,6 +69,12 @@ export interface CouncilInnovationResponse {
   eligibleMemberCount?: number;
   canScore?: boolean;
   ownScoreId?: string | null;
+  /** Người xem là tác giả / đồng tác giả — chỉ cảnh báo, vẫn chấm được. */
+  viewerIsAuthor?: boolean | null;
+  /** Số thành viên hội đồng là tác giả / đồng tác giả của bài. */
+  authorMembers?: number | null;
+  /** Id tác giả + đồng tác giả — để cảnh báo khi chuyển sang hội đồng có tác giả. */
+  authorUserIds?: string[] | null;
   createdBy?: string;
   createdAt?: string;
 }
@@ -175,12 +181,26 @@ export interface CouncilCriterionScore {
   note?: string;
 }
 
+/** Sáng kiến chọn được vào hội đồng (GET /api/councils/{id}/assignable-innovations). */
+export interface AssignableInnovation {
+  innovationId: string;
+  innovationName: string;
+  authorName?: string | null;
+  departmentName?: string | null;
+  isScore: boolean;
+  /** Số thành viên hội đồng là tác giả / đồng tác giả — chỉ cảnh báo. */
+  authorMembers: number;
+  sameDepartmentMembers: number;
+}
+
 export interface CouncilScoringContext {
   passingScore?: number;
   criteria: CouncilCriterion[];
   ownScore: CouncilScoreResponse | null;
   canScore: boolean;
   blockedReason: string | null;
+  /** Cảnh báo không chặn (vd. người chấm là tác giả của bài). */
+  warning?: string | null;
 }
 
 // ─── Request shapes ───────────────────────────────────────────────────────────

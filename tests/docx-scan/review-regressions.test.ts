@@ -17,6 +17,8 @@ vi.mock("@/features/innovations/hooks/useInnovationMutations", () => ({
   useDeleteInnovation: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/features/innovationRounds/hooks/useInnovationRounds", () => ({ useInnovationRounds: () => ({ rounds: [] }) }));
+// mức trùng AI lấy qua TanStack Query; danh sách ở đây không kiểm tra phần này nên trả rỗng (không cần QueryClientProvider)
+vi.mock("@/features/duplicateCheck/useDuplicateLevels", () => ({ useDuplicateLevels: () => ({}) }));
 vi.mock("react-router-dom", () => ({ useNavigate: () => mocks.navigate }));
 vi.mock("sonner", () => ({ toast: { error: mocks.error, success: vi.fn() } }));
 

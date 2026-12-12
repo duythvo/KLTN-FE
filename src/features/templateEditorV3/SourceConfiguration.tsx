@@ -8,7 +8,7 @@ import { AUTHOR_KEYS, USER_KEYS } from "./sources";
 export const SourceRoundContext = createContext<string | undefined>(undefined);
 export const INNOVATION_SOURCE_KEYS = [
   ["innovationName", "Tên sáng kiến"], ["isScore", "Loại chấm điểm"], ["basicText", "Căn cứ"],
-  ["status", "Trạng thái"], ["result", "Kết luận"], ["authors", "Tất cả tác giả"], ["authorName", "Tác giả chính"],
+  ["status", "Trạng thái"], ["result", "Kết luận"], ["authors", "Tất cả tác giả"], ["authorsWithUnit", "Tác giả – đơn vị"], ["authorName", "Tác giả chính"],
   ["departmentName", "Đơn vị tác giả chính"], ["academicYear", "Năm học của đợt"], ["sequence", "Số thứ tự"],
 ];
 const input = "mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm";

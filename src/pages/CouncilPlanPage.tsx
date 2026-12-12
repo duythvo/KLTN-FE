@@ -164,7 +164,7 @@ export default function CouncilPlanPage() {
   if (!allowed) return <p role="alert" className="rounded-xl border bg-white p-6 text-red-700">Bạn không có quyền thành lập hội đồng cấp này.</p>;
   const checks = [
     { label: "Chia đều bài", ok: fairness.maxLoad - fairness.minLoad <= 1, title: `Số bài các hội đồng lệch nhau tối đa 1: mỗi hội đồng ${fairness.minLoad}–${fairness.maxLoad} bài; mỗi người ${fairness.minSheets}–${fairness.maxSheets} phiếu` },
-    { label: "Không tự chấm bài mình", ok: fairness.conflicts === 0, title: `${fairness.conflicts} bài nằm trong hội đồng có tác giả (tác giả không chấm bài mình)` },
+    { label: "Tránh tác giả trong HĐ", ok: fairness.conflicts === 0, title: `${fairness.conflicts} bài nằm trong hội đồng có tác giả — chỉ cảnh báo, tác giả vẫn được chấm` },
     { label: "Đủ Chủ tịch, Thư ký", ok: fairness.invalid === 0, title: `Mỗi hội đồng cần 1 Chủ tịch, 1 Thư ký, ≥ 3 người — ${fairness.invalid} hội đồng chưa đủ` },
   ];
   const innovationCount = pool.data?.innovationCount ?? 0;

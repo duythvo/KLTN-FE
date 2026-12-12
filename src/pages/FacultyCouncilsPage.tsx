@@ -1,7 +1,10 @@
 import { CouncilResultsView } from "@/features/councils/components/CouncilResultsView";
 import { useState, useEffect } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
-import { Plus, Clock, CheckCircle2 } from "lucide-react";
+import { Plus, Clock, CheckCircle2, CalendarClock } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useInnovationRounds } from "@/features/innovationRounds/hooks/useInnovationRounds";
+import { DepartmentSchedulesCard } from "@/features/innovationRounds/components/DepartmentSchedulesCard";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CouncilList } from "@/features/councils/components/CouncilList";
@@ -14,7 +17,9 @@ export default function FacultyCouncilsPage() {
   const { user } = useAuth();
   const canCreate = canCreateCouncil(user, "KHOA");
   const [searchParams, setSearchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState("list");
+  const { rounds: activeRounds } = useInnovationRounds({ status: "ACTIVE", size: 50, enabled: canCreate });
+  const [roundId, setRoundId] = useState<string>();
+  const scheduleRound = roundId ?? activeRounds[0]?.id;
 
   const actionParam = searchParams.get("action");
   const tabParam = searchParams.get("tab");
@@ -23,15 +28,10 @@ export default function FacultyCouncilsPage() {
     if (actionParam === "create" && canCreate) {
       navigate("/councils/plan?level=KHOA", { replace: true });
     }
-    if (tabParam === "results") {
-      setActiveTab("results");
-    } else {
-      setActiveTab("list");
-    }
-  }, [actionParam, tabParam, navigate, canCreate]);
+  }, [actionParam, navigate, canCreate]);
+  const activeTab = tabParam === "results" || tabParam === "schedule" ? tabParam : "list";
 
   const handleTabChange = (val: string) => {
-    setActiveTab(val);
     const q = new URLSearchParams(searchParams);
     q.set("tab", val);
     q.delete("action");
@@ -69,6 +69,12 @@ export default function FacultyCouncilsPage() {
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
             Kết quả Hội đồng (Đã hoàn thành)
           </TabsTrigger>
+          {canCreate && (
+            <TabsTrigger value="schedule" className="rounded-lg text-xs font-semibold gap-1.5">
+              <CalendarClock className="h-3.5 w-3.5 text-[#21409A]" />
+              Lịch khoa
+            </TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="list" className="mt-0">
@@ -82,6 +88,24 @@ export default function FacultyCouncilsPage() {
         <TabsContent value="results" className="mt-0">
           <CouncilResultsView level="KHOA" />
         </TabsContent>
+
+        {canCreate && (
+          <TabsContent value="schedule" className="mt-0 space-y-3">
+            {activeRounds.length === 0 ? (
+              <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500">Chưa có đợt sáng kiến đang hoạt động.</p>
+            ) : (
+              <>
+                <Select value={scheduleRound} onValueChange={setRoundId}>
+                  <SelectTrigger className="w-full max-w-md bg-white" aria-label="Đợt sáng kiến"><SelectValue placeholder="Chọn đợt" /></SelectTrigger>
+                  <SelectContent>
+                    {activeRounds.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <DepartmentSchedulesCard roundId={scheduleRound} active />
+              </>
+            )}
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   );
