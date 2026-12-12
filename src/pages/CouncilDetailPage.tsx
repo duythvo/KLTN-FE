@@ -144,11 +144,13 @@ export default function CouncilDetailPage() {
     enabled: !!council && canManage && !!council.roundId,
   });
   const [showAssign, setShowAssign] = useState(false);
-  const moveMember = useMutation({
-    mutationFn: ({ userId, targetId }: { userId: string; targetId: string }) => councilApi.moveMember(id, userId, { targetCouncilId: targetId }),
-    onSuccess: () => { toast.success("Đã chuyển thành viên"); cache.invalidateQueries(); },
-    onError: (error) => toast.error(getErrorMessage(error, "Không thể chuyển thành viên")),
+  // bài đã nộp chưa có hội đồng cùng cấp (vd. nộp trễ sau khi lập hội đồng) — đưa vào bằng "Thêm sáng kiến"
+  const waiting = useQuery({
+    queryKey: ["councils", "assignable", id],
+    queryFn: async () => (await councilApi.assignable(id)).data.result ?? [],
+    enabled: !!council && canManage && council.status !== "COMPLETED" && council.status !== "CANCELLED",
   });
+  const waitingCount = waiting.data?.length ?? 0;
   const moveInnovation = useMutation({
     mutationFn: ({ innovationId, targetId }: { innovationId: string; targetId: string; authorInTarget?: boolean }) => councilApi.moveInnovation(id, innovationId, targetId),
     onSuccess: (_res, v) => {
@@ -566,25 +568,6 @@ export default function CouncilDetailPage() {
                       </TableCell>
                       {canManage && !isCompleted && (
                         <TableCell className="text-right pr-4">
-                          {(siblings.data?.length ?? 0) > 0 && (
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button size="icon" variant="ghost" disabled={moveMember.isPending} className="h-8 w-8 text-slate-400 hover:text-[#21409A] hover:bg-blue-50"
-                                  title="Chuyển sang hội đồng khác" aria-label={`Chuyển ${m.fullName} sang hội đồng khác`}>
-                                  <ArrowRightLeft className="h-4 w-4" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end" className="w-72">
-                                <DropdownMenuLabel className="text-xs text-slate-500">Chuyển {m.fullName} sang</DropdownMenuLabel>
-                                {siblings.data!.map((c) => (
-                                  <DropdownMenuItem key={c.id} onSelect={() => moveMember.mutate({ userId: m.userId, targetId: c.id })}>
-                                    <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                                    <span className="shrink-0 text-xs tabular-nums text-slate-500">{c.members?.length ?? 0} người</span>
-                                  </DropdownMenuItem>
-                                ))}
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          )}
                           <Button
                             size="icon"
                             variant="ghost"
@@ -619,8 +602,10 @@ export default function CouncilDetailPage() {
               </div>
               {canManage && !isCompleted && !voting && council.status !== "CANCELLED" && (
                 <div className="flex gap-2">
-                  <Button variant="outline" size="sm" onClick={() => setShowAssign(true)} className="h-9 gap-1.5">
-                    <FileText className="h-4 w-4" />Thêm sáng kiến
+                  <Button variant="outline" size="sm" onClick={() => setShowAssign(true)}
+                    className={`h-9 gap-1.5 ${waitingCount > 0 ? "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100" : ""}`}
+                    title={waitingCount > 0 ? `${waitingCount} sáng kiến đã nộp chưa có hội đồng (vd. nộp trễ)` : "Chọn sáng kiến chưa có hội đồng"}>
+                    <FileText className="h-4 w-4" />Thêm sáng kiến{waitingCount > 0 && <span className="rounded-full bg-amber-500 px-1.5 text-xs font-semibold text-white tabular-nums">{waitingCount}</span>}
                   </Button>
                   <Button variant="outline" size="sm" onClick={distribute} className="h-9 gap-1.5"
                     title="Chia lại bài chưa ai chấm giữa các hội đồng cùng cấp">
