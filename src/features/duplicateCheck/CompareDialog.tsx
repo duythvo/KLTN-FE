@@ -17,7 +17,7 @@ function Highlighted({ text, spans }: { text: string; spans: [number, number][] 
   return <>{parts}</>;
 }
 
-/** [So sánh]: hai sáng kiến theo từng phần, % giống, đoạn giống nguyên văn được tô đỏ. Không tốn phí AI. */
+/** [So sánh]: hai sáng kiến theo từng phần, đoạn giống nguyên văn được tô đỏ. Không tốn phí AI. */
 export function CompareDialog({ pair, title, labels = ["Sáng kiến này", "Sáng kiến tương tự"], load, onClose }: {
   pair: [string, string];
   title: string;
@@ -32,8 +32,7 @@ export function CompareDialog({ pair, title, labels = ["Sáng kiến này", "Sá
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
-            Đoạn tô đỏ là đoạn giống nguyên văn (từ 8 từ liên tiếp trở lên). Mức trùng được đánh giá chủ yếu trên phần Giải pháp
-            (trùng là trùng giải pháp).
+            Đoạn tô đỏ là đoạn giống nguyên văn (từ 8 từ liên tiếp trở lên). Người xem tự đánh giá hai sáng kiến có trùng giải pháp hay không.
           </DialogDescription>
         </DialogHeader>
         {q.isPending && <p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="h-4 w-4 animate-spin" /> Đang tải…</p>}
@@ -41,7 +40,7 @@ export function CompareDialog({ pair, title, labels = ["Sáng kiến này", "Sá
         {q.data?.otherHidden && (
           <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
             Đang so với: <b>{title.replace(/^So sánh với:\s*/, "")}</b>. Sáng kiến này chưa được công nhận nên nội dung được ẩn,
-            chỉ hiện bài của bạn và đoạn giống nguyên văn (nếu có). Bấm <b>Giải thích</b> để biết bài của bạn giống ở đâu.
+            chỉ hiện bài của bạn và đoạn giống nguyên văn (nếu có).
           </p>
         )}
         {q.data && (

@@ -4,8 +4,6 @@ import { memberRoleLabel, memberScoreSheets } from "@/features/councils/scoring"
 import { SchoolVoteDialog } from "@/features/councils/components/SchoolVoteDialog";
 import { InnovationIndicators } from "@/features/innovations/components/InnovationIndicators";
 import { InnovationStatusBadge } from "@/features/innovations/components/InnovationStatusBadge";
-import { DuplicateBadge } from "@/features/duplicateCheck/DuplicateBadge";
-import { useDuplicateLevels } from "@/features/duplicateCheck/useDuplicateLevels";
 import { PageHeader } from "@/components/common/PageHeader";
 import { DataTableToolbar } from "@/components/common/DataTableToolbar";
 import { Pagination } from "@/components/common/Pagination";
@@ -177,7 +175,6 @@ export default function CouncilDetailPage() {
     refetch: refetchInnovations,
   } = useCouncilInnovations(id, { page: innovationPage, size: innovationPageSize, keyword: innovationKeyword || undefined,
     status: innovationStatus === ALL_STATUSES ? undefined : innovationStatus });
-  const duplicateLevels = useDuplicateLevels((innovationsData?.content ?? []).map((i) => i.innovationId || i.id));
 
   // Mutations
   const { mutate: completeCouncil, isPending: isCompleting } = useCompleteCouncil(id);
@@ -668,7 +665,6 @@ export default function CouncilDetailPage() {
                               {item.isScore ? <InnovationStatusBadge status={item.status} /> : <span className="text-sm text-slate-600">Chỉ theo dõi</span>}
                               <ShortOfSheets item={item} />
                               <PendingDeviations count={item.pendingDeviations} />
-                              <DuplicateBadge level={duplicateLevels[item.innovationId || item.id]} hideLow />
                               {(item.authorMembers ?? 0) > 0 && (
                                 <Badge variant="outline" className="gap-1 border-amber-200 bg-amber-50 text-amber-700"
                                   title={item.viewerIsAuthor ? "Bạn là tác giả / đồng tác giả — vẫn chấm được" : "Có tác giả / đồng tác giả trong hội đồng — vẫn chấm được"}>

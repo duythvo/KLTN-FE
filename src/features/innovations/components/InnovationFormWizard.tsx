@@ -1,6 +1,5 @@
 import { DynamicTemplateForm, hasDynamicSources } from "@/features/formTemplates/components/DynamicTemplateForm";
 import { DraftCheckButton, DraftCheckResult } from "@/features/duplicateCheck/DraftCheck";
-import { LevelLegend } from "@/features/duplicateCheck/DuplicateBadge";
 import { useDraftCheck } from "@/features/duplicateCheck/useDraftCheck";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CoauthorEditor } from "./CoauthorEditor";
@@ -310,13 +309,12 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
         <Dialog open onOpenChange={(open) => !open && setShowCheck(false)}>
           <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>AI kiểm tra trùng trước khi nộp</DialogTitle>
+              <DialogTitle>Sáng kiến tương tự (AI)</DialogTitle>
               <DialogDescription>
-                So với sáng kiến đã nộp cùng đợt và sáng kiến đã được công nhận. Kết quả chỉ mang tính tham khảo, không được lưu.
+                3 sáng kiến gần nhất trong số sáng kiến đã nộp cùng đợt và sáng kiến đã được công nhận. AI không kết luận trùng — bấm So sánh để tự đối chiếu. Kết quả không được lưu.
               </DialogDescription>
             </DialogHeader>
             <DraftCheckResult innovationId={draftCheck.data.id} candidates={draftCheck.data.candidates} />
-            <LevelLegend />
           </DialogContent>
         </Dialog>
       )}

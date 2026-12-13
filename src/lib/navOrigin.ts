@@ -25,7 +25,7 @@ const LABELS: [string, string][] = [
   ["/innovations", "Sáng kiến của tôi"],
   ["/faculty/innovations", "Danh sách sáng kiến"],
   ["/admin/innovations", "Sáng kiến toàn trường"],
-  ["/innovation-rounds/duplicate-scan", "Rà soát trùng"],
+  ["/innovation-rounds/duplicate-scan", "Đồng bộ AI"],
   ["/council/scoring", "Hội đồng của tôi"],
   ["/councils", "Hội đồng"],
   ["/faculty/councils", "Hội đồng"],

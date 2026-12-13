@@ -637,7 +637,7 @@ export function Sidebar({
                 p === "/innovation-rounds/create" || (p === "/innovation-rounds" && s.includes("tab=create")),
             },
             {
-              label: "Rà soát trùng (AI)", to: "/innovation-rounds/duplicate-scan", icon: ScanSearch,
+              label: "Đồng bộ AI", to: "/innovation-rounds/duplicate-scan", icon: ScanSearch,
               isMatch: (p: string) => p === "/innovation-rounds/duplicate-scan",
             },
             {
