@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, ArrowRight, CalendarDays, Check, Loader2, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -43,6 +43,7 @@ function fairnessOf(councils: PlannedCouncil[], authoredBy: Map<string, Set<stri
  */
 export default function CouncilPlanPage() {
   const navigate = useNavigate();
+  const cache = useQueryClient();
   const [params] = useSearchParams();
   const { user } = useAuth();
   const allowedLevels = (["KHOA", "TRUONG"] as const).filter((l) => canCreateCouncil(user, l));
@@ -106,7 +107,9 @@ export default function CouncilPlanPage() {
       endDate: endDate ? new Date(`${endDate}T23:59:59.999Z`).toISOString() : phase?.endDate,
       councils: councils.map((c) => ({ name: c.name.trim(), members: c.members.map((m) => ({ userId: m.userId, role: m.role })), innovationIds: c.innovations.map((i) => i.innovationId) })),
     })).data.result,
-    onSuccess: () => {
+    onSuccess: async () => {
+      // danh sách hội đồng (Khoa / Trường) phải thấy ngay hội đồng vừa tạo
+      await cache.invalidateQueries({ queryKey: ["councils"] });
       toast.success(MESSAGES.COUNCIL.CREATE_SUCCESS);
       navigate(level === "TRUONG" ? "/university/councils" : "/faculty/councils");
     },

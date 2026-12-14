@@ -1,0 +1,5 @@
+to_my_council(page); time.sleep(1)
+score_ui(page, "Chatbot tư vấn tuyển sinh dựa trên mô hình ngôn ngữ lớn", "good", exact=True)
+score_ui(page, "Ngân hàng đề thi trắc nghiệm thích ứng cho học phần Lập trình cơ bản", "mid", exact=True)
+score_ui(page, "Ứng dụng điểm danh lớp học bằng khuôn mặt và đồng bộ chuyên cần lên LMS", "mid", exact=True)
+time.sleep(1); shot(page, "G4-all-scored"); log(text(page)[300:1500].replace("\n"," | "))

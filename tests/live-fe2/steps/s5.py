@@ -1,0 +1,8 @@
+login(page, "tk.cntt.test"); time.sleep(2)
+page.locator("#notification-bell").click(); time.sleep(2); shot(page, "s5-bell")
+log("Chuông: " + page.get_by_role("menu").inner_text()[:900].replace("\n"," | ") if page.get_by_role("menu").count() else "không mở được menu")
+page.keyboard.press("Escape")
+page.goto(BASE + "/faculty/councils"); page.wait_for_load_state("networkidle"); time.sleep(2)
+visible_text(page, "Hội đồng 2").click(); page.wait_for_load_state("networkidle"); time.sleep(2.5)
+shot(page, "s5-council2"); log("URL " + page.url); log("HĐ2: " + text(page)[:2200].replace("\n"," | "))
+log("Lỗi: " + str(page.errors[-5:]))

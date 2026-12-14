@@ -1,0 +1,6 @@
+page.get_by_role("button", name="Chuyển Phòng thí nghiệm ảo cho môn Mạng máy tính").click(); time.sleep(0.6)
+shot(page, "s3-move-menu")
+page.get_by_role("menuitem").filter(has_text="Hội đồng 2").click(); time.sleep(1)
+log("Tabs: " + str([x.inner_text().replace("\n"," ") for x in page.get_by_role("tab").all()]))
+page.get_by_role("tab", name="Hội đồng 2").click(); time.sleep(1); shot(page, "s3-hd2")
+log("HĐ2: " + text(page)[text(page).find("Thành viên"):][:900].replace("\n"," | "))

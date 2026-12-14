@@ -1,0 +1,10 @@
+login(page, "gv1.cntt.test")
+page.locator("header button").filter(has=page.locator("svg.lucide-bell")).first.click(); time.sleep(1.5)
+log("K3 chuông gv1: " + str(page.locator("[data-radix-popper-content-wrapper]").all_inner_texts())[:700]); page.keyboard.press("Escape")
+page.goto(BASE + "/dashboard"); page.wait_for_load_state("networkidle"); time.sleep(2)
+shot(page, "K2-dashboard-gv"); log("K2 GV: " + text(page)[:500].replace("\n"," | "))
+for u, path in [("gv1.cntt.test", "/users"), ("gv1.cntt.test", "/innovation-rounds"), ("gv1.cntt.test", "/system-backup")]:
+    page.goto(BASE + path); page.wait_for_load_state("networkidle"); time.sleep(1.2)
+    log(f"K1 {u} mở {path} → {page.url} | {text(page)[:80]!r}")
+login(page, "qlkh.test"); page.goto(BASE + "/dashboard"); page.wait_for_load_state("networkidle"); time.sleep(2.5)
+shot(page, "K2-dashboard-qlkh"); log("K2 QLKH: " + text(page)[:700].replace("\n"," | "))

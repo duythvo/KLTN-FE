@@ -31,3 +31,7 @@ dist-ssr
 
 # Phase 7 acceptance run output (screenshots, generated docx, report)
 tests/acceptance/out/
+
+# hồ sơ trình duyệt của script test live (cookie/phiên)
+tests/live-fe2/.profile/
+.vitest/

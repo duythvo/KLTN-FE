@@ -1,0 +1,7 @@
+page.get_by_role("button", name="Chuyển Phòng thí nghiệm ảo cho môn Mạng máy tính").click(); time.sleep(0.5)
+page.get_by_role("menuitem").filter(has_text="Hội đồng 1").click(); time.sleep(1)
+log("Tabs: " + str([x.inner_text().replace("\n"," ") for x in page.get_by_role("tab").all()]))
+page.get_by_role("button", name="Tạo 2 hội đồng").click()
+page.wait_for_load_state("networkidle"); time.sleep(3)
+shot(page, "s3-created"); log("URL: " + page.url); log("Sau tạo: " + text(page)[:1200].replace("\n"," | "))
+log("Lỗi: " + str(page.errors[-5:]))

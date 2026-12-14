@@ -1,0 +1,5 @@
+page.get_by_label("Đợt").first.click(); time.sleep(0.5)
+opts = [o.inner_text() for o in page.get_by_role("option").all()]; log("Đợt trong danh sách: " + str(opts))
+page.get_by_role("option", name="[Test AI case 9] Đợt thử kiểm tra bản nháp 11/12").click()
+page.wait_for_load_state("networkidle"); time.sleep(2.5)
+shot(page, "s3-people"); log("Chọn người: " + text(page)[:1500].replace("\n", " | "))

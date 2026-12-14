@@ -1,0 +1,17 @@
+import os
+page.get_by_role("button", name="Điền dữ liệu mẫu").click(); time.sleep(1.5)
+def lab(l, v):
+    f = page.get_by_label(l, exact=False)
+    if f.count(): f.first.fill(v)
+lab("Tình trạng giải pháp đã biết", "Hiện nay giảng viên điểm danh thủ công bằng giấy hoặc gọi tên, mất 5–10 phút mỗi buổi, dễ bị điểm danh hộ và phải nhập lại lên LMS.")
+lab("Mục đích của giải pháp", "Tự động điểm danh sinh viên bằng camera lớp học và nhận diện khuôn mặt, đồng bộ kết quả chuyên cần lên hệ thống LMS của Trường.")
+lab("Nội dung giải pháp", "Camera IP chụp ảnh lớp đầu giờ; mô hình nhận diện khuôn mặt (ArcFace) so khớp với ảnh thẻ sinh viên; kết quả hiển thị cho giảng viên xác nhận và đẩy lên LMS qua API. Giảng viên có thể chỉnh tay trường hợp nhận diện sai.")
+lab("Khả năng áp dụng giải pháp", "Đã thử nghiệm tại 12 lớp học phần của Khoa CNTT học kỳ 1 năm học 2026-2027; có thể nhân rộng cho toàn trường.")
+lab("Hiệu quả, lợi ích thu được", "Tiết kiệm khoảng 8 phút mỗi buổi học; độ chính xác nhận diện 97,5%; dữ liệu chuyên cần cập nhật theo thời gian thực.")
+lab("Các điều kiện cần thiết để áp dụng sáng kiến", "Phòng học có camera, máy chủ GPU, kết nối LMS.")
+fi = page.locator("main input[type=file]")
+log("ô tải file: " + str(fi.count()))
+if fi.count(): fi.first.set_input_files(os.path.abspath("data/QD-215-QD-DHCN.pdf")); time.sleep(2)
+shot(page, "E1-mau2-filled")
+page.get_by_role("button", name="Tìm sáng kiến tương tự").click(); time.sleep(8)
+shot(page, "E2-draft-check"); log("E2: " + text(page)[-700:].replace("\n"," | "))
