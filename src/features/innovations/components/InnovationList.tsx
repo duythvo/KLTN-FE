@@ -38,8 +38,6 @@ import { getErrorMessage } from "@/lib/utils";
 import { useDeleteInnovation,useSubmitInnovation } from "../hooks/useInnovationMutations";
 import { useMyInnovations } from "../hooks/useMyInnovations";
 import { InnovationStatusBadge } from "./InnovationStatusBadge";
-import { DuplicateBadge } from "@/features/duplicateCheck/DuplicateBadge";
-import { useDuplicateLevels } from "@/features/duplicateCheck/useDuplicateLevels";
 
 const STATUS_OPTIONS = INNOVATION_STATUS_OPTIONS;
 
@@ -116,7 +114,6 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
       return true;
     });
   }, [rawInnovations, roundFilter, scoreTypeFilter]);
-  const duplicateLevels = useDuplicateLevels(innovations.map((i) => i.id));
 
   const handleSubmit = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -214,7 +211,6 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
         cell: (item) => (
           <div className="flex flex-wrap items-center gap-1">
             <InnovationStatusBadge status={item.status} />
-            <DuplicateBadge level={duplicateLevels[item.id]} hideLow />
           </div>
         ),
       },

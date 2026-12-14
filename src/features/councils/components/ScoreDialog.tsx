@@ -14,7 +14,6 @@ import { councilKeys } from "../hooks/useCouncils";
 import { CRITERION_NOTE_MAX, EVALUATION_FIELDS, EVALUATION_MAX, RATING_LABELS, readScoreContent, scoreRating, type EvaluationKey } from "../scoring";
 import type { CouncilCriterionScore, CouncilScoreRequest, CouncilScoringContext } from "@/services/council.types";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
-import { DuplicateAlert } from "@/features/duplicateCheck/DuplicateAlert";
 
 interface ScoreDialogProps {
   open: boolean;
@@ -68,8 +67,6 @@ export function ScoreDialog(props: ScoreDialogProps) {
             <Button variant="outline" onClick={() => context.refetch()}>Thử lại</Button>
           </div>
         ) : props.open && context.data && !waiting ? (<>
-          {/* AI kiểm tra trùng (tham khảo, hỗ trợ chấm "Tính mới"): mở trang chi tiết ở thẻ mới để không mất phiếu đang nhập */}
-          <DuplicateAlert innovationId={props.innovationId} onOpen={() => window.open(`/innovations/${props.innovationId}`, "_blank", "noopener")} />
           {context.data.ownScore?.deviationStatus === "RESCORE_REQUESTED" && (
             <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
               <p className="font-semibold">Được yêu cầu chấm lại</p>

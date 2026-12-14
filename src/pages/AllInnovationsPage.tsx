@@ -1,7 +1,5 @@
 import { RefreshButton } from "@/components/common/RefreshButton";
 import { InnovationIndicators } from "@/features/innovations/components/InnovationIndicators";
-import { DuplicateBadge } from "@/features/duplicateCheck/DuplicateBadge";
-import { useDuplicateLevels } from "@/features/duplicateCheck/useDuplicateLevels";
 import { InnovationStageSelect } from "@/features/innovations/components/InnovationStageTabs";
 import { useStageCounts } from "@/features/innovations/hooks/useStageCounts";
 import { ALL_STAGE, initialStage, stageOf, stageParam } from "@/features/innovations/listStages";
@@ -70,7 +68,6 @@ export default function AllInnovationsPage() {
     keyword: keyword || undefined,
     stage: stageParam(stage),
   });
-  const duplicateLevels = useDuplicateLevels(innovations.map((i) => i.id));
   const counts = useStageCounts("SCHOOL", { roundId: queryRoundId, departmentId: queryDepartmentId });
 
   const handleSearch = (term: string) => {
@@ -146,7 +143,7 @@ export default function AllInnovationsPage() {
       {
         header: "Trạng thái",
         className: "w-36 text-left",
-        cell: (item) => <div className="flex flex-wrap items-center gap-1"><InnovationStatusBadge status={item.status} /><DuplicateBadge level={duplicateLevels[item.id]} hideLow /></div>,
+        cell: (item) => <div className="flex flex-wrap items-center gap-1"><InnovationStatusBadge status={item.status} /></div>,
       },
       {
         header: "Thao tác",
@@ -162,7 +159,7 @@ export default function AllInnovationsPage() {
         ),
       },
     ],
-    [page, pageSize, navigate, duplicateLevels]
+    [page, pageSize, navigate]
   );
 
   return (
