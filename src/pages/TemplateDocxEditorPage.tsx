@@ -15,10 +15,7 @@ import { onBeforeSignOut } from "@/lib/sessionGuard";
 import { CreateTemplateDialog } from "@/features/templateEditorV3/CreateTemplateDialog";
 import { innovationRoundApi } from "@/features/innovationRounds/api";
 import type { FieldSchema, MarkerTemplateSaveRequest } from "@/services/formTemplate.types";
-import { EVALUATION_ENABLED } from "@/lib/features";
-import { AUDIENCES, EES_BASE, EES_TYPE_PREFIX, eesRoutes, rememberSavedTemplate, V3_BASE, v3Routes, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
-import { formTemplateApi as eesFormApi } from "@/features/evaluation/formTemplates";
-import { slotOf, useDataCatalog } from "@/features/templateEditorV3/eesCatalog";
+import { AUDIENCES, rememberSavedTemplate, V3_BASE, v3Routes, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
 import { TemplateTypeSelect } from "@/features/templateEditorV3/TemplateTypeSelect";
 import { TEMPLATE_MESSAGES } from "@/constants/messages";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
@@ -37,12 +34,7 @@ export default function TemplateDocxEditorPage() {
   const cache = useQueryClient();
   const state = (location.state ?? {}) as V3UploadState;
   const inWorkspace = location.pathname.startsWith(V3_BASE);
-  // Cùng trình soạn, mở từ "Cấu hình mẫu biểu" đánh giá viên chức (PHASE-13)
-  // phân hệ Đánh giá viên chức tạm ngưng: không bật chế độ EES (mẫu EES đã xoá khỏi CSDL, V2_83)
-  const ees = EVALUATION_ENABLED && location.pathname.startsWith(EES_BASE);
-  const listPath = ees ? eesRoutes.list : inWorkspace ? v3Routes.list : "/innovation-rounds?tab=templates";
-  const eesForms = useQuery({ queryKey: ["form-templates"], queryFn: eesFormApi.list, enabled: ees });
-  const dataCatalog = useDataCatalog(ees).data;
+  const listPath = inWorkspace ? v3Routes.list : "/innovation-rounds?tab=templates";
 
   const [original, setOriginal] = useState<File | null>(state.file ?? null);
   const [working, setWorking] = useState<File | null>(state.file ?? null);
@@ -211,8 +203,7 @@ export default function TemplateDocxEditorPage() {
     try {
       const metadata: MarkerTemplateSaveRequest = {
         name: name.trim(), engineVersion: "v3", schemaVersion: 2, fields: schema,
-        // đánh giá viên chức: đối tượng theo chức năng của mẫu (giai đoạn / nhóm người dùng), không chọn tay
-        innovationRoundId: round || null, templateType: templateType.trim(), targetAudience: slotOf(dataCatalog, templateType)?.audience ?? audience,
+        innovationRoundId: round || null, templateType: templateType.trim(), targetAudience: audience,
         ...(reuse ? { originalSha256: storedOriginalSha! } : {}),
       };
       const addVersion = async () => {
@@ -234,14 +225,6 @@ export default function TemplateDocxEditorPage() {
       await draftStore.remove(key).catch((e) => console.warn("draft", e));
       toast.success(COMMON_UI_MESSAGES.formTemplateSaved);
       rememberSavedTemplate(response.data.result.id);
-      // chức năng chưa dùng mẫu nào: mẫu vừa lưu được dùng luôn (đổi mẫu khác ở trang Cấu hình mẫu biểu)
-      const code = templateType.startsWith(EES_TYPE_PREFIX) ? templateType.slice(EES_TYPE_PREFIX.length) : null;
-      const form = code ? eesForms.data?.find((f) => f.code === code) : undefined;
-      if (form && !form.v3TemplateId) {
-        await eesFormApi.bindV3(form.code, response.data.result.id)
-          .then(() => toast.success(`Đã dùng mẫu này cho “${form.name}”.`))
-          .catch((e) => toast.warning(getErrorMessage(e, "Chưa gắn được mẫu vào chức năng — gắn ở trang Cấu hình mẫu biểu.")));
-      }
       // Back to the page the editor was opened from (workspace list, "Cấu hình biểu mẫu" tab…); it reloads its list.
       if ((window.history.state?.idx ?? 0) > 0) navigate(-1);
       else navigate(listPath, { replace: true });
@@ -264,23 +247,10 @@ export default function TemplateDocxEditorPage() {
             value={name}
             onChange={(e) => { setName(e.target.value); setDirty(true); }}
           />
-          {ees && slotOf(dataCatalog, templateType) && (
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700" title="Đối tượng tự theo chức năng của mẫu">
-              {slotOf(dataCatalog, templateType)!.audience} · {slotOf(dataCatalog, templateType)!.stage}
-            </span>
-          )}
-          {ees ? (
-            <select aria-label="Biểu mẫu đánh giá viên chức" className="rounded border border-slate-300 p-2 text-sm" value={templateType}
-              onChange={(e) => { setTemplateType(e.target.value); setDirty(true); }}>
-              {!templateType.startsWith(EES_TYPE_PREFIX) && <option value={templateType}>— Chọn biểu mẫu —</option>}
-              {(eesForms.data ?? []).map((f) => <option key={f.code} value={EES_TYPE_PREFIX + f.code}>{f.name}</option>)}
-            </select>
-          ) : <>
           <TemplateTypeSelect value={templateType} onChange={value => { setTemplateType(value); setDirty(true); }} />
           <select aria-label="Đối tượng" className="rounded border border-slate-300 p-2 text-sm" value={audience} onChange={(e) => { setAudience(e.target.value); setDirty(true); }}>
             {AUDIENCES.map((a) => <option key={a}>{a}</option>)}
           </select>
-          </>}
           {dirty && <span className="rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs text-amber-800">Chưa lưu</span>}
           {dirty && draftSavedAt && (
             <span className="text-xs text-slate-500" data-draft-saved title="Bản nháp được giữ trong trình duyệt này đến khi lưu mẫu">
@@ -289,7 +259,7 @@ export default function TemplateDocxEditorPage() {
           )}
           <div className="ml-auto flex gap-2">
             {id && <DeleteMarkerTemplate id={id} name={name} disabled={saving} onDeleted={() => navigate(listPath)} />}
-            {id && <Button size="sm" variant="outline" onClick={() => navigate(ees ? eesRoutes.fill(id) : inWorkspace ? v3Routes.fill(id) : `/templates/${id}/test-form`)}>Điền thử</Button>}
+            {id && <Button size="sm" variant="outline" onClick={() => navigate(inWorkspace ? v3Routes.fill(id) : `/templates/${id}/test-form`)}>Điền thử</Button>}
             <Button size="sm" variant="outline" onClick={() => navigate(listPath)}><X className="size-4 text-rose-600" />Đóng</Button>
           </div>
         </div>
@@ -317,8 +287,6 @@ export default function TemplateDocxEditorPage() {
         <CreateTemplateDialog
           initial={{ name: state.name, innovationRoundId: round, templateType: state.templateType, targetAudience: state.targetAudience }}
           rounds={rounds.data ?? []}
-          eesForms={ees ? [...(eesForms.data ?? []).map((f) => ({ code: f.code, name: f.name })),
-            { code: "BO_SUNG", name: "Mẫu bổ sung (tự chọn đối tượng, gắn vào đợt khi tạo đợt)" }] : undefined}
           onClose={() => navigate(listPath)}
           onStart={(start) => {
             pickFile(start.file);
@@ -341,8 +309,6 @@ export default function TemplateDocxEditorPage() {
           onSave={save}
           onDirty={() => { setDirty(true); scheduleDraft(); }}
           snapshotRef={snapshot}
-          // mẫu đánh giá viên chức (loại "EES:…") dùng "Dữ liệu thông minh" dù mở từ trang nào
-          ees={ees || EVALUATION_ENABLED && templateType.toUpperCase().startsWith(EES_TYPE_PREFIX) ? { slot: templateType.toUpperCase().startsWith(EES_TYPE_PREFIX) ? templateType.slice(EES_TYPE_PREFIX.length) : undefined } : undefined}
         />
       )}
 

@@ -4,7 +4,7 @@ import { InnovationIndicators } from "./InnovationIndicators";
 import { InnovationStatusBadge } from "./InnovationStatusBadge";
 import { PageHeader } from "@/components/common/PageHeader";
 import { ProgressSteps } from "@/components/common/ProgressSteps";
-import { DossierTaskList, type DossierTask } from "@/features/evaluation/components/DossierTaskList";
+import { DossierTaskList, type DossierTask } from "./DossierTaskList";
 import { StepTimeline, type TimelineEvent } from "@/components/common/StepTimeline";
 import { innovationSteps } from "../innovationSteps";
 import { Badge } from "@/components/ui/badge";

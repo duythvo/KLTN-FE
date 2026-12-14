@@ -46,12 +46,6 @@ export interface UserResponse {
   /** Department the user belongs to */
   departmentName?: string;
   signatureUrl?: string;
-  isManager?: boolean;
-  isPartyMember?: boolean;
-  /** Thuộc diện đánh giá viên chức (false = tài khoản hệ thống: không kê khai, không tính vào số liệu đơn vị). */
-  isEvaluationSubject?: boolean;
-  /** yyyy-MM-dd */
-  hireDate?: string;
   isActive: boolean;
   /** Set semantics — unique role entries */
   roles: RoleResponse[];
@@ -82,13 +76,6 @@ export interface UserUpdateRequest {
   phoneNumber?: string;
   /** Array of role name strings to assign to the user */
   roles?: string[];
-  /** Admin only (evaluation module). Omit to keep. */
-  isManager?: boolean;
-  isPartyMember?: boolean;
-  /** Thuộc diện đánh giá viên chức (false = tài khoản hệ thống: không kê khai, không tính vào số liệu đơn vị). */
-  isEvaluationSubject?: boolean;
-  /** yyyy-MM-dd */
-  hireDate?: string;
 }
 
 /**

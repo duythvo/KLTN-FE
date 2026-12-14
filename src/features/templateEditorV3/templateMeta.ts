@@ -14,17 +14,6 @@ export const TEMPLATE_TYPES = [
 /** Đối tượng of a template (shared with the "Cấu hình biểu mẫu" tab of the innovation rounds). */
 export const AUDIENCES = ["Viên chức/Người lao động", "Đơn vị/Khoa/Viện", "Phòng QLKH & HTQT"];
 
-/** Đối tượng (nhóm người điền) của mẫu đánh giá viên chức — khớp danh mục dữ liệu (ees-data-catalog.json). */
-export const EES_AUDIENCES = ["Viên chức / Người lao động", "Đơn vị (Trưởng đơn vị, thư ký)", "Nhà trường (TC-HC, Hội đồng, Hiệu trưởng)"];
-/** Đối tượng mặc định theo chức năng (EES:MAU_01 → Viên chức…). */
-export function eesAudienceOf(type?: string | null) {
-  const code = (type ?? "").toUpperCase().replace(/^EES:/, "");
-  if (["MAU_01", "MAU_02", "MAU_06_CSTDCS"].includes(code)) return EES_AUDIENCES[0];
-  if (code === "BO_SUNG") return EES_AUDIENCES[0]; // mẫu bổ sung: mặc định viên chức, đổi được
-  if (["QD_KHEN_THUONG", "BIEN_BAN_HD_TRUONG"].includes(code)) return EES_AUDIENCES[2];
-  return EES_AUDIENCES[1];
-}
-
 export const templateTypeLabel = (value?: string | null) =>
   TEMPLATE_TYPES.find((t) => t.value === (value ?? "").toUpperCase())?.label ?? value ?? "—";
 
@@ -35,16 +24,6 @@ export const v3Routes = {
   create: `${V3_BASE}/new`,
   edit: (id: string) => `${V3_BASE}/${id}`,
   fill: (id: string) => `${V3_BASE}/${id}/fill`,
-};
-
-/** Cùng trình soạn V3, dùng cho biểu mẫu đánh giá viên chức (PHASE-13): loại mẫu "EES:<mã biểu mẫu>", phạm vi Thư viện. */
-export const EES_BASE = "/admin/evaluation-templates";
-export const EES_TYPE_PREFIX = "EES:";
-export const eesRoutes = {
-  list: EES_BASE,
-  create: `${EES_BASE}/new`,
-  edit: (id: string) => `${EES_BASE}/${id}`,
-  fill: (id: string) => `${EES_BASE}/${id}/fill`,
 };
 
 /** State handed from the "Tạo biểu mẫu mới" dialog to the editor page. */

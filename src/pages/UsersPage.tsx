@@ -8,7 +8,6 @@ import {
 Building2,
 Edit2,
 FileSpreadsheet,
-Flag,
 Loader2,
 Mail,
 Phone,
@@ -61,7 +60,6 @@ const AVAILABLE_ROLES = [
   { value: "QUAN_TRI_VIEN_KHOA", label: "Quản trị viên Khoa (Trưởng khoa)" },
   { value: "THU_KY", label: "Thư ký (Sáng kiến)" },
   { value: "QUAN_TRI_VIEN_QLKH_HTQT", label: "Quản trị viên QLKH & HTQT" },
-  { value: "ADMIN_TCHC", label: "Quản trị viên Phòng TCHC" },
 ];
 // Vai trò ADMIN (Quản trị viên hệ thống) không cấp / gỡ được trên giao diện: BE từ chối.
 
@@ -231,12 +229,6 @@ function EditUserForm({
   const [selectedRoles, setSelectedRoles] = useState<string[]>(
     user.roles?.map((r) => r.name) ?? [],
   );
-  const [staff, setStaff] = useState({
-    isManager: user.isManager ?? false,
-    isPartyMember: user.isPartyMember ?? false,
-    hireDate: user.hireDate ?? "",
-    isEvaluationSubject: user.isEvaluationSubject ?? true,
-  });
 
   const {
     register,
@@ -275,10 +267,6 @@ function EditUserForm({
           email: data.email,
           phoneNumber: data.phoneNumber,
           roles: selectedRoles,
-          isManager: staff.isManager,
-          isPartyMember: staff.isPartyMember,
-          isEvaluationSubject: staff.isEvaluationSubject,
-          ...(staff.hireDate ? { hireDate: staff.hireDate } : {}),
         },
       },
       {
@@ -373,57 +361,6 @@ function EditUserForm({
         </div>
       </div>
 
-      {/* Evaluation module: manager / party member / hire date */}
-      <div className="space-y-2">
-        <Label className="text-sm font-medium flex items-center gap-1.5">
-          <Flag className="h-4 w-4 text-[#21409A]" />
-          Thông tin thi đua – khen thưởng
-        </Label>
-        <div className="space-y-3 rounded-lg border border-slate-100 p-2.5 bg-slate-50/50">
-          <div className="flex flex-wrap gap-4 text-xs font-medium text-slate-700">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={staff.isManager}
-                onChange={(e) => setStaff({ ...staff, isManager: e.target.checked })}
-                className="rounded border-slate-300 text-[#21409A] focus:ring-[#21409A]"
-              />
-              Cán bộ quản lý
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={staff.isPartyMember}
-                onChange={(e) => setStaff({ ...staff, isPartyMember: e.target.checked })}
-                className="rounded border-slate-300 text-[#21409A] focus:ring-[#21409A]"
-              />
-              Đảng viên
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer" title="Bỏ chọn cho tài khoản hệ thống hoặc người không thuộc diện đánh giá năm nay: không kê khai, không tính vào số liệu đơn vị">
-              <input
-                type="checkbox"
-                checked={staff.isEvaluationSubject}
-                onChange={(e) => setStaff({ ...staff, isEvaluationSubject: e.target.checked })}
-                className="rounded border-slate-300 text-[#21409A] focus:ring-[#21409A]"
-              />
-              Thuộc diện đánh giá
-            </label>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-hireDate" className="text-xs">Ngày tuyển dụng</Label>
-              <Input
-                id="edit-hireDate"
-                type="date"
-                className="h-9 text-xs bg-white"
-                value={staff.hireDate}
-                onChange={(e) => setStaff({ ...staff, hireDate: e.target.value })}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-
       <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
         <Button type="button" variant="outline" onClick={onCancel}>
           Hủy
@@ -506,11 +443,6 @@ function UsersWorkspace() {
             {u.fullName || "—"}
           </span>
         ),
-      },
-      {
-        header: "Ngày tuyển dụng",
-        className: "w-32 text-xs tabular-nums text-slate-700",
-        cell: (u) => (u.hireDate ? u.hireDate.split("-").reverse().join("/") : "—"),
       },
       {
         header: "Liên hệ",

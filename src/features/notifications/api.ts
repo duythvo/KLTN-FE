@@ -1,30 +1,8 @@
 import { apiClient } from "@/lib/axios";
 
-/** Thông báo trong ứng dụng (backend: /api/ees/v1/notifications). */
+/** Thông báo trong ứng dụng (backend: /api/notifications). */
 export type NotificationType =
-  | "REMINDER_DEADLINE"
-  | "DOSSIER_RETURNED"
-  | "DECISION_ISSUED"
-  | "DOSSIER_APPROVED"
-  | "MONTHLY_RATING_PUBLISHED"
-  | "MONTHLY_RATING_BATCH_REJECTED"
-  | "REMINDER_REVIEW_DEADLINE"
-  | "PERIOD_OPENED"
-  | "MONTHLY_RATING_BATCH_SUBMITTED"
-  | "DOSSIER_PROXY_SUBMITTED"
-  | "DOSSIER_PENDING_REVIEW"
-  | "HISTORY_REVIEWED"
-  | "UNIT_HEAD_ASSIGNED"
-  | "VOTE_OPENED"
-  | "RATING_IMPORT_REQUESTED"
   | "DUPLICATE_SUSPECTED"
-  | "MINUTES_SIGN_REQUESTED"
-  | "MINUTES_SIGNED"
-  | "MINUTES_REJECTED"
-  | "STAGE_STARTED"
-  | "MEETING_RESULT"
-  | "RERATE_NEEDED"
-  | "UNIT_RERATED"
   | "RESCORE_REQUESTED"
   | "SCORE_DEVIATION_FLAGGED"
   | "SCORING_DEADLINE_SOON"
@@ -33,10 +11,8 @@ export type NotificationType =
 
 /** Mức ưu tiên: high = việc phải làm ngay (đỏ), medium = cần xem (vàng), low = để biết (xám). */
 export type NotificationPriority = "high" | "medium" | "low";
-const HIGH = new Set<NotificationType>(["RESCORE_REQUESTED", "SCORING_DEADLINE_SOON", "REMINDER_DEADLINE", "REMINDER_REVIEW_DEADLINE",
-  "DOSSIER_RETURNED", "MINUTES_REJECTED", "MONTHLY_RATING_BATCH_REJECTED", "RERATE_NEEDED"]);
-const MEDIUM = new Set<NotificationType>(["SCORE_DEVIATION_FLAGGED", "DUPLICATE_SUSPECTED", "MINUTES_SIGN_REQUESTED", "VOTE_OPENED",
-  "DOSSIER_PENDING_REVIEW", "STAGE_STARTED", "RATING_IMPORT_REQUESTED", "INNOVATION_REASSIGNED"]);
+const HIGH = new Set<NotificationType>(["RESCORE_REQUESTED", "SCORING_DEADLINE_SOON"]);
+const MEDIUM = new Set<NotificationType>(["SCORE_DEVIATION_FLAGGED", "DUPLICATE_SUSPECTED", "INNOVATION_REASSIGNED"]);
 export const priorityOf = (type: NotificationType): NotificationPriority =>
   HIGH.has(type) ? "high" : MEDIUM.has(type) ? "medium" : "low";
 
@@ -59,7 +35,7 @@ export interface NotificationPage {
 }
 
 type Api<T> = { result: T };
-const BASE = "/api/ees/v1/notifications";
+const BASE = "/api/notifications";
 
 export const notificationApi = {
   list: async (page = 0, size = 10) =>
