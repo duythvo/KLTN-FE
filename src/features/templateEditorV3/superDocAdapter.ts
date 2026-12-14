@@ -194,7 +194,7 @@ export class SuperDocAdapter implements DocxEditorAdapter {
   }
 
   async dateParagraphs(): Promise<ParagraphText[]> {
-    const found = await this.doc.find({ select: { type: "text", pattern: "ngày|tháng|năm|(19|20)[ \u00a0]*[.…_]|[.…_]{2,}[ \u00a0]*[-–]", mode: "regex", caseSensitive: false }, limit: 1000 } as Parameters<DocApi["find"]>[0]);
+    const found = await this.doc.find({ select: { type: "text", pattern: "ngày|tháng|năm|[.…_]/|(19|20)[ \u00a0]*[.…_]|[.…_]{2,}[ \u00a0]*[-–]", mode: "regex", caseSensitive: false }, limit: 1000 } as Parameters<DocApi["find"]>[0]);
     const ids = [...new Set((found.items ?? []).map((i) => (i.address as { nodeId?: string }).nodeId).filter((id): id is string => !!id))];
     const out: ParagraphText[] = [];
     for (const blockId of ids) {
@@ -219,8 +219,11 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     for (const slot of [...match.slots].sort((a, b) => b.start - a.start)) {
       // "ngày ....tháng" → "ngày 05 tháng": the blank touched the words, the value must not
       let { start, end } = slot;
-      if (end < paragraph.text.length && !/\s/u.test(paragraph.text[end])) ensure(await space(end), "Không chèn được khoảng trắng");
-      if (start > 0 && !/\s/u.test(paragraph.text[start - 1])) { ensure(await space(start), "Không chèn được khoảng trắng"); start += 1; end += 1; }
+      // ("…/…/…" stays "05/03/2026": a space only next to a letter / digit)
+      if (end < paragraph.text.length && /[\p{L}\p{N}]/u.test(paragraph.text[end])) ensure(await space(end), "Không chèn được khoảng trắng");
+      if (start > 0 && /[\p{L}\p{N}]/u.test(paragraph.text[start - 1])) { ensure(await space(start), "Không chèn được khoảng trắng"); start += 1; end += 1; }
+      // "… năm" at the line end: nothing to wrap, so a "…" is written first and becomes the year ("năm 2026" when filled)
+      if (start === end) { ensure(await this.doc.insert({ target: range(start, start), value: "…" } as Parameters<DocApi["insert"]>[0]), "Không chèn được chỗ điền năm"); end += 1; }
       const created = ensure(await this.doc.create.contentControl({
         kind: "inline", controlType: "date", tag: TAG_PREFIX + key, alias: `${label} (${shown[slot.part]})`, at: range(start, end), content: `[${shown[slot.part]}]`,
       } as CreateControlInput), `Không tạo được phần ${shown[slot.part]} của biến ngày`);

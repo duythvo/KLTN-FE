@@ -15,6 +15,21 @@ describe("findDatePatterns", () => {
     expect(parts("ngày … tháng … năm …")).toEqual(["dd=… MM=… yyyy=…"]);
   });
 
+  it("finds blanks left as spaces or tabs", () => {
+    expect(parts("TP. Hồ Chí Minh, ngày     tháng     năm     ")).toEqual(["dd=      MM=      yyyy=     "]);
+    expect(parts("ngày\ttháng\tnăm 2025")).toEqual(["dd=\t MM=\t yyyy=2025*"]);
+    expect(parts("Hà Nội, ngày   tháng   năm")).toEqual(["dd=    MM=    yyyy="]);
+    expect(parts("TP.HCM, ngày tháng năm 2025")).toEqual(["dd=  MM=  yyyy=2025*"]);
+    expect(parts("ngày  tháng  năm 20…")).toEqual(["dd=   MM=   yyyy=20…"]);
+    expect(parts("Báo cáo tháng    năm 2026")).toEqual(["MM=     yyyy=2026*"]);
+  });
+
+  it("finds '…/…/…' dates", () => {
+    expect(parts("Ngày …/…/……")).toEqual(["dd=… MM=… yyyy=……"]);
+    expect(parts("TP.HCM, …../…../20…")).toEqual(["dd=….. MM=….. yyyy=20…"]);
+    expect(parts("Ngày:   /   /     ")).toEqual(["dd=   MM=    yyyy=     "]);
+  });
+
   it("finds 'tháng … năm …' alone", () => {
     expect(parts("Báo cáo tháng ..... năm 2026")).toEqual(["MM=..... yyyy=2026*"]);
   });
@@ -29,6 +44,12 @@ describe("findDatePatterns", () => {
     expect(parts("ngày 05 tháng 03 năm 2026")).toEqual([]);
     expect(parts("Họ và tên: ................")).toEqual([]);
     expect(parts("Năm sinh")).toEqual([]);
+    expect(parts("Ngày tháng năm sinh: ……")).toEqual([]);
+    expect(parts("Ngày tháng năm")).toEqual([]);
+    expect(parts("Trong tháng năm nay")).toEqual([]);
+    expect(parts("Ngày   tháng   năm sinh")).toEqual([]);
+    expect(parts("Ngày tháng / năm học")).toEqual([]);
+    expect(parts("05/03/2026")).toEqual([]);
     expect(parts("Điểm: ...... - ......")).toEqual([]);
   });
 

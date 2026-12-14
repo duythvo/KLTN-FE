@@ -163,7 +163,7 @@ export function DateScanCard({ candidates, busy, onCreate, onClose }: {
   return (
     <Card title="Ngày tháng / năm học trong văn bản" icon={<CalendarDays className="size-4 text-[#21409A]" />} tone="blue" onClose={onClose} data-date-scan>
       {candidates.length === 0 ? (
-        <p className="text-xs text-slate-600">Không còn dòng “ngày … tháng … năm …” hay “năm học 20… - 20…” nào chưa thành biến.</p>
+        <p className="text-xs text-slate-600">Không còn dòng “ngày … tháng … năm …” (kể cả để trống), “…/…/…” hay “năm học 20… - 20…” nào chưa thành biến.</p>
       ) : (
         <>
           <p className="text-xs text-slate-600">
