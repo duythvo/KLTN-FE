@@ -1,0 +1,7 @@
+page.keyboard.press("Escape"); time.sleep(0.3)
+page.get_by_label("Tên hội đồng 1").fill("Hội đồng sáng kiến cấp Khoa CNTT – Đợt 1 năm học 2026-2027")
+shot(page, "G1-plan-roles"); log("Thành viên: " + page.locator("section[aria-label='Hội đồng 1']").inner_text()[:420].replace("\n"," | "))
+page.get_by_role("button", name="Tạo 1 hội đồng").click(); time.sleep(4)
+d = page.locator("[role=alertdialog], [role=dialog]")
+if d.count(): log("xác nhận: " + d.first.inner_text()[:300].replace("\n"," | ")); d.first.get_by_role("button").filter(has_text="Tạo").last.click(); time.sleep(4)
+log("Tạo: " + page.url + " | " + str(page.locator("[data-sonner-toast]").all_inner_texts())); shot(page, "G1-created")

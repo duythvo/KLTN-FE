@@ -1,0 +1,12 @@
+page.locator("summary", has_text="cần xem").click(); time.sleep(1)
+shot(page, "s3-checks"); t = text(page); i = t.find("Chia đều"); log("Kiểm tra: " + t[i-50:i+900].replace("\n"," | "))
+page.locator("summary", has_text="cần xem").click(); time.sleep(0.5)
+card = page.get_by_label("Kéo Phòng thí nghiệm ảo cho môn Mạng máy tính")
+tab2 = page.get_by_role("tab", name="Hội đồng 2")
+cb = card.bounding_box(); tb = tab2.bounding_box()
+page.mouse.move(cb["x"] + cb["width"]/2, cb["y"] + cb["height"]/2); page.mouse.down()
+for k in range(1, 16):
+    page.mouse.move(cb["x"] + cb["width"]/2 + (tb["x"] + tb["width"]/2 - cb["x"] - cb["width"]/2)*k/15, cb["y"] + cb["height"]/2 + (tb["y"] + tb["height"]/2 - cb["y"] - cb["height"]/2)*k/15); time.sleep(0.05)
+shot(page, "s3-dragging"); page.mouse.up(); time.sleep(1)
+log("Tabs sau kéo: " + str([x.inner_text().replace("\n"," ") for x in page.get_by_role("tab").all()]))
+shot(page, "s3-after-drag")

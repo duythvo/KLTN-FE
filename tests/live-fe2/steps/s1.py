@@ -1,0 +1,8 @@
+login(page, "gv1.cntt.test")
+shot(page, "s1-dashboard"); log("Dashboard: " + text(page)[:300].replace("\n", " | "))
+page.goto(BASE + "/innovations"); page.wait_for_load_state("networkidle"); time.sleep(1.5)
+shot(page, "s1-my-innovations"); log("Danh sách: " + text(page)[:700].replace("\n", " | "))
+visible_text(page, "Ứng dụng chatbot AI").click()
+page.wait_for_load_state("networkidle"); time.sleep(2)
+shot(page, "s1-detail"); log("URL: " + page.url); log("Chi tiết: " + text(page)[:1200].replace("\n", " | "))
+log("Lỗi console/5xx: " + str(page.errors[-8:]))

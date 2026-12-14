@@ -42,6 +42,7 @@ import {
   Plus,
   Save,
   Send,
+  Pencil,
   Trash2,
   User,
   Users
@@ -146,6 +147,12 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
   }, [existingInnovation]);
 
   const editable = isNew || existingInnovation?.status === "DRAFT" && existingInnovation?.authorId === user?.id;
+  // đã nộp mà còn trong hạn nộp: tác giả mở lại trình sửa hồ sơ (lưu xong vẫn là đã nộp)
+  const submittedEditable = useQuery({
+    queryKey: ["innovation-editable", id],
+    queryFn: async () => (await innovationApi.canEdit(id!)).data.result,
+    enabled: !!id && existingInnovation?.status === "SUBMITTED" && existingInnovation?.authorId === user?.id,
+  }).data === true;
 
   // Mutations
   const { mutate: createInnovation, isPending: isCreating } = useCreateInnovation();
@@ -304,6 +311,11 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
               <Send className="h-3.5 w-3.5" />
               Nộp sáng kiến
             </Button></>}
+            {submittedEditable && <Button size="sm" onClick={() => navigate(`/innovations/create?edit=${id}`)}
+              className="text-xs gap-1.5 bg-[#21409A] hover:bg-[#21409A]/90 text-white font-medium shadow-2xs h-8">
+              <Pencil className="h-3.5 w-3.5" />
+              Sửa hồ sơ đã nộp
+            </Button>}
           </div>
         }
       />

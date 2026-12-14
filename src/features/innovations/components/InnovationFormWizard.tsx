@@ -35,6 +35,8 @@ interface Setup {
   isScore: boolean | null;
   coInnovations: InnovationCoInnovationRequest[];
   submitted: boolean;
+  /** Đã nộp mà còn trong hạn nộp: sửa được, lưu xong vẫn là đã nộp. */
+  editableSubmitted: boolean;
   templates: Record<FormType, FormTemplateDetailResponse>;
   saved: Partial<Record<FormType, MarkerFormValues>>;
   contexts: Partial<Record<FormType, SourceContext>>;
@@ -73,14 +75,15 @@ async function loadSetup(innovationId?: string, roundId?: string): Promise<Setup
   return {
     roundId: round.id, roundName: round.name, name: innovation?.innovationName ?? "",
     isScore: innovation?.isScore ?? null, coInnovations: innovation?.coInnovations ?? [],
-    submitted: innovation?.status === "SUBMITTED", templates, saved, contexts,
+    submitted: !!innovation && innovation.status !== "DRAFT", templates, saved, contexts,
+    editableSubmitted: innovation?.status === "SUBMITTED" && !!innovationId && (await innovationApi.canEdit(innovationId)).data.result,
   };
 }
 
 /**
  * "Đăng ký sáng kiến": general information, then Mẫu 1 and Mẫu 2 filled with the round's templates (no Word preview).
  * "Nộp hồ sơ" creates the innovation, generates both files and submits it. With `innovationId` the same steps edit a
- * draft; a submitted innovation is locked (Phase 19 — check duplicates with AI before submitting).
+ * draft, or a submitted one while the submission deadline has not passed (it stays submitted); after that it is locked.
  */
 const NO_ROUND = "Hiện không có đợt sáng kiến nào đang nhận hồ sơ.";
 const blocked = (message: string) =>
@@ -137,7 +140,7 @@ export function InnovationFormWizard({ innovationId }: { innovationId?: string }
   }
   if (setup.isPending) return <p role="status" className="p-6 text-sm text-slate-600">Đang tải biểu mẫu của đợt…</p>;
   if (setup.isError) return blocked(getErrorMessage(setup.error, COMMON_UI_MESSAGES.formTemplateOpenFailed));
-  if (setup.data.submitted) return blocked("Sáng kiến đã nộp nên không chỉnh sửa được nữa.");
+  if (setup.data.submitted && !setup.data.editableSubmitted) return blocked("Sáng kiến đã nộp và đã quá hạn nộp (hoặc đã vào hội đồng) nên không chỉnh sửa được nữa.");
   return <Wizard setup={setup.data} innovationId={innovationId} />;
 }
 
@@ -175,9 +178,9 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
         const t = setup.templates[f.type];
         await innovationApi.generateDocument({ innovationId: id, formTemplateId: t.id, templateVersionId: t.version!.id, formData: all[f.type], context: sourceContexts[f.type] });
       }
-      await innovationApi.submit(id);
+      if (!setup.submitted) await innovationApi.submit(id);
       await cache.invalidateQueries();
-      toast.success(COMMON_UI_MESSAGES.innovationDossierSubmitted);
+      toast.success(setup.submitted ? "Đã lưu thay đổi hồ sơ đã nộp" : COMMON_UI_MESSAGES.innovationDossierSubmitted);
       navigate(`/innovations/${id}`);
     } catch (e) {
       const message = getErrorMessage(e, COMMON_UI_MESSAGES.innovationDossierSubmitFailed);
@@ -299,10 +302,10 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
       <div className="flex justify-between gap-2">
         <Button variant="outline" disabled={busy} onClick={() => (step === 0 ? navigate(-1) : setStep(step - 1))}>{step === 0 ? "Huỷ" : "Quay lại"}</Button>
         <div className="flex gap-2">
-          {step === FORMS.length && <DraftCheckButton pending={draftCheck.isPending} onClick={() => draftCheck.mutate(undefined, { onSuccess: (r) => r && setShowCheck(true) })} />}
-          <Button variant="outline" disabled={busy} onClick={() => saveDraft()}>Lưu nháp</Button>
+          {step === FORMS.length && !setup.submitted && <DraftCheckButton pending={draftCheck.isPending} onClick={() => draftCheck.mutate(undefined, { onSuccess: (r) => r && setShowCheck(true) })} />}
+          {!setup.submitted && <Button variant="outline" disabled={busy} onClick={() => saveDraft()}>Lưu nháp</Button>}
           <Button className="bg-[#21409A] text-white" disabled={busy} onClick={next}>
-            {busy ? "Đang xử lý…" : step < FORMS.length ? "Tiếp" : "Nộp hồ sơ"}
+            {busy ? "Đang xử lý…" : step < FORMS.length ? "Tiếp" : setup.submitted ? "Lưu thay đổi" : "Nộp hồ sơ"}
           </Button>
         </div>
       </div>

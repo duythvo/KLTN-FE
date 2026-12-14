@@ -3,7 +3,7 @@ import { useMyCouncils } from "@/features/councils/hooks/useCouncils";
 import iuhLogo from "@/assets/1. Logo chính thức/Logo chính thức.webp";
 import iuhLogoMini from "@/assets/2. Logo rút gọn/Logo rút gọn.webp";
 import { useAuth } from "@/context/AuthContext";
-import { ScanSearch, FileCheck2 } from "lucide-react";
+import { ScanSearch, FileCheck2, CalendarClock } from "lucide-react";
 import {
 canCreateCouncil,
 canCreateInnovation,
@@ -329,8 +329,10 @@ function NavDropdownItem({
       <div
         className={cn(
           "overflow-hidden transition-[max-height,opacity] duration-200 ease-out",
-          isOpen ? "max-h-64 opacity-100" : "max-h-0 opacity-0 pointer-events-none"
+          isOpen ? "opacity-100" : "opacity-0 pointer-events-none"
         )}
+        // chiều cao theo số mục con (mỗi mục ~36px): max-h cố định làm mục cuối bị cắt, đè lên nhóm dưới
+        style={{ maxHeight: isOpen ? children.length * 40 + 24 : 0 }}
       >
         <div className="relative ml-4 pl-3.5 space-y-0.5 border-l-2 border-blue-100/80 py-1 my-0.5">
           {children.map((subItem) => {
@@ -513,6 +515,13 @@ export function Sidebar({
           isMatch: (p: string) => p.startsWith("/innovations/unit-minutes"),
         },
         {
+          label: "Giai đoạn khoa",
+          to: "/faculty/schedule",
+          icon: CalendarClock,
+          show: isFacultyAdminUser,
+          isMatch: (p: string) => p === "/faculty/schedule",
+        },
+        {
           label: "Hội đồng Khoa",
           icon: Gavel,
           show: isFacultyAdminUser,
@@ -556,7 +565,7 @@ export function Sidebar({
           label: "Biên bản họp đơn vị",
           to: "/innovations/unit-minutes",
           icon: FileText,
-          show: isUniversityAdminUser,
+          show: isUniversityAdminUser && !isFacultyAdminUser, // ADMIN đã có mục này ở nhóm Khoa
           isMatch: (p: string) => p.startsWith("/innovations/unit-minutes"),
         },
         {
@@ -586,6 +595,10 @@ export function Sidebar({
               isMatch: (p: string, s: string) =>
                 p === "/innovation-rounds/create" || (p === "/innovation-rounds" && s.includes("tab=create")),
             },
+            ...(!isFacultyAdminUser ? [{
+              label: "Giai đoạn khoa", to: "/faculty/schedule", icon: CalendarClock,
+              isMatch: (p: string) => p === "/faculty/schedule",
+            }] : []),
             {
               label: "Đồng bộ AI", to: "/innovation-rounds/duplicate-scan", icon: ScanSearch,
               isMatch: (p: string) => p === "/innovation-rounds/duplicate-scan",

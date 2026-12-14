@@ -1,0 +1,8 @@
+login(page, "tk.cntt.test")
+shot(page, "s2-dashboard"); log("Dashboard: " + text(page)[:500].replace("\n", " | "))
+page.goto(BASE + "/faculty/innovations"); page.wait_for_load_state("networkidle"); time.sleep(2)
+shot(page, "s2-faculty-list"); log("DS khoa: " + text(page)[:900].replace("\n", " | "))
+visible_text(page, "Ứng dụng chatbot AI").click(); page.wait_for_load_state("networkidle"); time.sleep(3)
+shot(page, "s2-detail"); log("URL " + page.url)
+t = text(page); i = t.find("trùng"); log("AI: " + (t[max(0,i-300):i+900].replace("\n", " | ") if i >= 0 else "KHÔNG thấy phần kiểm tra trùng"))
+log("Lỗi console/5xx: " + str(page.errors[-8:]))

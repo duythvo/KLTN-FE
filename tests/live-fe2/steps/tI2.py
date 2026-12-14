@@ -1,0 +1,5 @@
+login(page, "cthd.test")
+to_my_council(page); time.sleep(1)
+log("HĐ của tôi: " + text(page)[300:800].replace("\n"," | "))
+score_ui(page, "Bộ thí nghiệm PLC kết nối IoT cho học phần Tự động hoá", "high", exact=True)
+shot(page, "I2-scored")

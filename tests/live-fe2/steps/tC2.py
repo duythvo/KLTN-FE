@@ -1,0 +1,10 @@
+import re
+exec(open("steps/wiz.py", encoding="utf-8").read())
+page.keyboard.press("Escape"); time.sleep(0.3); pick("#round-number", "Đợt 1")
+page.locator("#round-name").fill("Đợt 1 - Năm học 2026-2027")
+page.locator("#round-start").fill("2026-12-14"); page.locator("#round-end").fill("2027-01-10")
+page.locator("#round-description").fill("Đợt xét công nhận sáng kiến cấp cơ sở năm học 2026-2027 dành cho giảng viên, viên chức toàn trường.")
+next_btn().click(); time.sleep(1.5); shot(page, "C6-step2-summary")
+log("C6 bước 2: " + text(page)[300:1100].replace("\n", " | "))
+b = page.get_by_role("button", name=re.compile("Tuỳ chỉnh|Tùy chỉnh"))
+if b.count(): b.first.click(); time.sleep(1); shot(page, "C6-step2-customize"); log("Tuỳ chỉnh: " + text(page)[300:900].replace("\n", " | "))

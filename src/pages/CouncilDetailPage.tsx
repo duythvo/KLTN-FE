@@ -18,7 +18,7 @@ DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
-import { SearchableSelect } from "@/components/ui/searchable-select";
+import { MultiSelectList } from "@/components/ui/multi-select";
 import {
 Select,
 SelectContent,
@@ -175,13 +175,13 @@ export default function CouncilDetailPage() {
 
   // Mutations
   const { mutate: completeCouncil, isPending: isCompleting } = useCompleteCouncil(id);
-  const { mutate: addMember, isPending: isAddingMember } = useAddCouncilMember(id);
+  const { mutateAsync: addMemberAsync, isPending: isAddingMember } = useAddCouncilMember(id);
   const { mutate: removeMember, isPending: isRemovingMember } = useRemoveCouncilMember(id);
 
   // Modals state
 
   const [showAddMemberModal, setShowAddMemberModal] = useState(false);
-  const [selectedUserId, setSelectedUserId] = useState("");
+  const [selectedUserIds, setSelectedUserIds] = useState<Set<string>>(new Set());
   const [selectedRole, setSelectedRole] = useState("UY_VIEN");
 
   const [scoreModalState, setScoreModalState] = useState<{
@@ -293,24 +293,23 @@ export default function CouncilDetailPage() {
     onPageChange={setInnovationPage} disabled={isInnovationsLoading} />;
 
   // Handlers
-  const handleAddMember = () => {
-    if (!selectedUserId) {
+  // thêm nhiều người một lần; chọn 1 người thì dùng vai trò đã chọn, nhiều người thì đều là Ủy viên (đổi vai trò sau)
+  const handleAddMember = async () => {
+    const ids = [...selectedUserIds];
+    if (!ids.length) {
       toast.error("Vui lòng chọn nhân sự để thêm vào hội đồng");
       return;
     }
-    addMember(
-      { userId: selectedUserId, role: selectedRole },
-      {
-        onSuccess: () => {
-          toast.success(COMMON_UI_MESSAGES.councilMemberAdded);
-          setSelectedUserId("");
-          setShowAddMemberModal(false);
-          refetchCouncil();
-        },
-        onError: (err: unknown) =>
-          toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.councilMemberAddFailed)),
-      }
-    );
+    const failed: string[] = [];
+    for (const userId of ids) {
+      try { await addMemberAsync({ userId, role: ids.length === 1 ? selectedRole : "UY_VIEN" }); }
+      catch (err) { failed.push(`${userOptions.find((o) => o.value === userId)?.label ?? userId}: ${getErrorMessage(err, COMMON_UI_MESSAGES.councilMemberAddFailed)}`); }
+    }
+    if (failed.length < ids.length) toast.success(`${COMMON_UI_MESSAGES.councilMemberAdded} (${ids.length - failed.length})`);
+    if (failed.length) toast.error(failed.join("; "), { duration: 10000 });
+    setSelectedUserIds(new Set());
+    if (!failed.length) setShowAddMemberModal(false);
+    refetchCouncil();
   };
 
   const handleRemoveMember = async (userId: string, fullName: string) => {
@@ -906,26 +905,20 @@ export default function CouncilDetailPage() {
 
       {/* ── Modal Thêm Thành viên ── */}
       <Dialog open={showAddMemberModal} onOpenChange={setShowAddMemberModal}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-xl">
           <DialogHeader>
             <DialogTitle className="text-[#21409A]">Thêm Thành viên vào Hội đồng</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 pt-2">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">Chọn giảng viên / nhân sự</Label>
-              <SearchableSelect
-                value={selectedUserId}
-                onChange={setSelectedUserId}
-                options={userOptions}
-                placeholder="-- Tìm và chọn nhân sự --"
-                searchPlaceholder="Tìm theo họ tên, email, mã số..."
-                emptyMessage="Không tìm thấy nhân sự phù hợp"
-                clearable={true}
-                isLoading={isLoadingUsers}
-              />
+              {isLoadingUsers ? <p className="py-6 text-center text-sm text-slate-500">Đang tải…</p> : (
+                <MultiSelectList label="Chọn giảng viên" searchPlaceholder="Tìm theo họ tên, email, mã số..." className="h-80"
+                  value={selectedUserIds} onChange={setSelectedUserIds} options={userOptions} />
+              )}
             </div>
 
-            <div className="space-y-1.5">
+            {selectedUserIds.size <= 1 ? <div className="space-y-1.5">
               <Label className="text-xs font-semibold">Vai trò trong hội đồng</Label>
               <Select value={selectedRole} onValueChange={setSelectedRole}>
                 <SelectTrigger className="text-xs">
@@ -937,7 +930,7 @@ export default function CouncilDetailPage() {
                   <SelectItem value="CHU_TICH" className="text-xs">Chủ tịch hội đồng</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
+            </div> : <p className="text-xs text-slate-600">Thêm {selectedUserIds.size} người với vai trò Ủy viên; đổi Chủ tịch / Thư ký sau trong bảng thành viên.</p>}
 
             <div className="flex justify-end gap-2 pt-2 border-t">
               <Button size="sm" variant="outline" onClick={() => setShowAddMemberModal(false)}>
@@ -950,7 +943,7 @@ export default function CouncilDetailPage() {
                 className="bg-[#21409A] text-white"
               >
                 {isAddingMember && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-                Xác nhận thêm
+                {selectedUserIds.size > 1 ? `Thêm ${selectedUserIds.size} người` : "Xác nhận thêm"}
               </Button>
             </div>
           </div>

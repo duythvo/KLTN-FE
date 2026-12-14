@@ -217,9 +217,9 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
               title="Xem chi tiết sáng kiến"
               onClick={() => navigate(`/innovations/${item.id}`)}
             />
-            {item.status === "DRAFT" && (
+            {(item.status === "DRAFT" || item.status === "SUBMITTED") && (
               <TableEditButton
-                title="Chỉnh sửa nội dung sáng kiến"
+                title={item.status === "DRAFT" ? "Chỉnh sửa nội dung sáng kiến" : "Sửa hồ sơ đã nộp (còn trong hạn nộp)"}
                 onClick={() => navigate(`/innovations/create?edit=${item.id}`)}
               />
             )}

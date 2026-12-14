@@ -1,0 +1,7 @@
+page.get_by_text("1 cần xem").click(); time.sleep(0.6)
+log("cần xem: " + str(page.locator("[data-radix-popper-content-wrapper]").all_inner_texts())[:300]); page.mouse.click(700, 760); time.sleep(0.3)
+page.get_by_label("Tên hội đồng 1").fill("Hội đồng sáng kiến cấp Trường – Đợt 1 năm học 2026-2027")
+page.get_by_role("button", name="Tạo 1 hội đồng").click(); time.sleep(4)
+d = page.locator("[role=alertdialog], [role=dialog]")
+if d.count(): log("xác nhận: " + d.first.inner_text()[:200]); d.first.get_by_role("button").filter(has_text="Tạo").last.click(); time.sleep(4)
+log("Tạo: " + page.url + " | " + text(page)[:300].replace("\n"," | ")); shot(page, "I1-created")

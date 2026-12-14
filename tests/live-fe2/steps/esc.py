@@ -1,0 +1,1 @@
+page.keyboard.press("Escape")

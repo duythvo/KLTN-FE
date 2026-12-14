@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import DOMPurify from "dompurify";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -47,7 +47,11 @@ export function GuideHelpButton({ html, title = "Nội dung hướng dẫn" }: {
 }
 
 /** Quyết định, nội dung hướng dẫn và thang điểm — chỉ đọc. {@code collapseGuide}: hướng dẫn mở bằng nút "?" (bước tạo đợt). */
-export function DecisionOverview({ data, collapseGuide = false }: { data: DecisionOverviewData; collapseGuide?: boolean }) {
+export function DecisionOverview({ data, collapseGuide = false, fileSlot }: {
+  data: DecisionOverviewData; collapseGuide?: boolean;
+  /** Thay ô "File PDF" (vd. nút tải lên / thay file ở bước tạo đợt). */
+  fileSlot?: ReactNode;
+}) {
   const openPdf = (id: string) => decisionFileApi.open(id).catch((e) => toast.error(getErrorMessage(e, "Không mở được file PDF")));
   return (
     <div className="space-y-5">
@@ -58,9 +62,9 @@ export function DecisionOverview({ data, collapseGuide = false }: { data: Decisi
           <dt className="text-slate-500">Tên</dt><dd className="text-slate-900">{data.title || "—"}</dd>
           <dt className="text-slate-500">Ngày ban hành</dt><dd className="text-slate-900">{data.issuedDate ? new Date(data.issuedDate).toLocaleDateString("vi-VN") : "—"}</dd>
           <dt className="text-slate-500">File PDF</dt>
-          <dd>{data.file
+          <dd>{fileSlot ?? (data.file
             ? <button type="button" className="inline-flex items-center gap-1 text-[#21409A] hover:underline" onClick={() => openPdf(data.file!.decisionId)}><FileText className="h-3.5 w-3.5" />{data.file.name}</button>
-            : <span className="text-slate-500">Chưa có file</span>}</dd>
+            : <span className="text-slate-500">Chưa có file</span>)}</dd>
         </dl>
       </section>
 

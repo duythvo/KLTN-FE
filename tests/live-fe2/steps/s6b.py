@@ -1,0 +1,17 @@
+import traceback
+try:
+    login(page, "tk.cntt.test")
+    page.goto(BASE + "/faculty/councils"); page.wait_for_load_state("networkidle"); time.sleep(2)
+    visible_text(page, "Hội đồng 1").click(); page.wait_for_load_state("networkidle"); time.sleep(2)
+    page.get_by_role("tab", name="Phiếu lệch").click(); time.sleep(1.5)
+    page.get_by_role("button", name="Chấp nhận").first.click(); time.sleep(1.2)
+    d = page.get_by_role("dialog"); log("Dialog: " + d.inner_text()[:400].replace("\n"," | ")); shot(page, "s6-accept-dialog")
+    if d.locator("textarea").count(): d.locator("textarea").first.fill("Thành viên có cơ sở riêng về tính hiệu quả; hội đồng chấp nhận.")
+    d.get_by_role("button", name="Xác nhận").click(); time.sleep(2)
+    t = text(page); i = t.find("Phiếu chấm lệch"); log("Sau chấp nhận: " + t[i:i+500].replace("\n"," | "))
+    page.get_by_role("tab", name="Tổng quan & Tiến độ").click(); time.sleep(1.5)
+    t = text(page); i = t.find("Tiến độ đánh giá"); log("Tiến độ HĐ1: " + t[i:i+250].replace("\n"," | ")); shot(page, "s6-hd1-overview")
+    page.get_by_role("tab", name="Kết quả thẩm định").click(); time.sleep(1.5)
+    t = text(page); i = t.find("Trợ lý"); log("Kết quả: " + t[max(0,i-200):i+300].replace("\n"," | ")); shot(page, "s6-hd1-results")
+except Exception: print(traceback.format_exc()[-1500:])
+log("Lỗi: " + str(page.errors[-5:]))

@@ -6,7 +6,8 @@ import { useLocation } from "react-router-dom";
  * nút Quay lại, breadcrumb và mục menu đang sáng đều trỏ về đúng trang đó thay vì luôn là "Sáng kiến của tôi".
  */
 const KEY = "nav_origin";
-const DETAIL = /^\/innovations\/(?!create$)[^/]+$/;
+// unit-minutes là trang riêng (Biên bản họp đơn vị), không phải chi tiết sáng kiến
+const DETAIL = /^\/innovations\/(?!(?:create|unit-minutes)$)[^/]+$/;
 
 export type NavOrigin = { pathname: string; search: string };
 
@@ -29,6 +30,7 @@ const LABELS: [string, string][] = [
   ["/council/scoring", "Hội đồng của tôi"],
   ["/councils", "Hội đồng"],
   ["/faculty/councils", "Hội đồng"],
+  ["/faculty/schedule", "Giai đoạn khoa"],
   ["/university/councils", "Hội đồng"],
   ["/dashboard", "Trang chủ"],
 ];

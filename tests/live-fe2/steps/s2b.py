@@ -1,0 +1,5 @@
+visible_text(page, "Ứng dụng blockchain xác thực văn bằng").click(); page.wait_for_load_state("networkidle"); time.sleep(3)
+shot(page, "s2-detail"); log("URL " + page.url)
+t = text(page); i = t.find("trùng"); log("AI: " + (t[max(0,i-300):i+900].replace("\n", " | ") if i >= 0 else "KHÔNG thấy phần kiểm tra trùng"))
+log("Tabs: " + str([x.inner_text() for x in page.get_by_role("tab").all()]))
+log("Lỗi console/5xx: " + str(page.errors[-8:]))

@@ -1,0 +1,10 @@
+login(page, "gv1.cntt.test")
+page.goto(BASE + "/innovations"); page.wait_for_load_state("networkidle"); time.sleep(2)
+shot(page, "E7-my-innovations"); log("E7: " + text(page)[:700].replace("\n"," | "))
+page.goto(BASE + "/innovations/7a9f38a3-a037-4f92-9a8a-0aeff2a5a081"); page.wait_for_load_state("networkidle"); time.sleep(2)
+page.get_by_role("tab", name="Tài liệu").click(); time.sleep(2)
+links = [a.get_attribute("href") for a in page.locator("main a[href]").all()]
+log("Tài liệu: " + text(page)[-600:].replace("\n"," | ")); log("links: " + str([l for l in links if l and ("attach" in l or "http" in l)][:6])); shot(page, "E1-docs-tab")
+login(page, "gv2.cntt.test")
+page.goto(BASE + "/innovations"); page.wait_for_load_state("networkidle"); time.sleep(2)
+shot(page, "E8-coauthor"); log("E8 (gv2 đồng tác giả): " + text(page)[:700].replace("\n"," | "))
