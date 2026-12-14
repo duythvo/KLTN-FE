@@ -106,6 +106,8 @@ export default function CouncilPlanPage() {
       startDate: startDate ? new Date(`${startDate}T00:00:00.000Z`).toISOString() : phase?.startDate,
       endDate: endDate ? new Date(`${endDate}T23:59:59.999Z`).toISOString() : phase?.endDate,
       councils: councils.map((c) => ({ name: c.name.trim(), members: c.members.map((m) => ({ userId: m.userId, role: m.role })), innovationIds: c.innovations.map((i) => i.innovationId) })),
+      // bài đã gỡ khỏi phương án: máy chủ không tự chia khi tạo (thêm sau ở trang hội đồng)
+      heldInnovationIds: unassignedInnovations.map((i) => i.innovationId),
     })).data.result,
     onSuccess: async () => {
       // danh sách hội đồng (Khoa / Trường) phải thấy ngay hội đồng vừa tạo
@@ -181,7 +183,7 @@ export default function CouncilPlanPage() {
   const checks = [
     { label: "Chia đều bài", ok: fairness.maxLoad - fairness.minLoad <= 1, title: `Số bài các hội đồng lệch nhau tối đa 1: mỗi hội đồng ${fairness.minLoad}–${fairness.maxLoad} bài; mỗi người ${fairness.minSheets}–${fairness.maxSheets} phiếu` },
     { label: "Tránh tác giả trong HĐ", ok: fairness.conflicts === 0, title: `${fairness.conflicts} bài nằm trong hội đồng có tác giả — chỉ cảnh báo, tác giả vẫn được chấm` },
-    { label: "Xếp hết sáng kiến", ok: unassignedInnovations.length === 0, title: `${unassignedInnovations.length} sáng kiến chưa có hội đồng — vẫn tạo được, thêm sau ở trang hội đồng` },
+    { label: "Xếp hết sáng kiến", ok: unassignedInnovations.length === 0, title: `${unassignedInnovations.length} sáng kiến chưa có hội đồng — tạo xong vẫn chờ; thêm sau ở trang hội đồng (bài nộp trễ khi khoa đang chấm có thể kéo bài chờ vào hội đồng)` },
     { label: "Đủ Chủ tịch, Thư ký", ok: fairness.invalid === 0, title: `Mỗi hội đồng cần 1 Chủ tịch, 1 Thư ký, ≥ 3 người — ${fairness.invalid} hội đồng chưa đủ` },
   ];
   const innovationCount = pool.data?.innovationCount ?? 0;

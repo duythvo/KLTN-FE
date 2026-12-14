@@ -155,6 +155,8 @@ export interface CouncilResultsSummary {
 export interface CouncilBatchRequest {
   level: ReviewCouncilLevel; roundId: string; departmentId?: string; startDate?: string; endDate?: string;
   councils: { name: string; members: { userId: string; role: CouncilMemberRole }[]; innovationIds: string[] }[];
+  /** Bài gỡ khỏi phương án: không tự chia khi tạo. */
+  heldInnovationIds?: string[];
 }
 
 export interface CouncilDecisionResponse {
