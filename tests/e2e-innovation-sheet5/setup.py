@@ -123,30 +123,6 @@ def computed_round():
     return rid
 
 
-# ---------- SK-27: đợt đánh giá viên chức cùng năm học (2027-2028) ở GĐ1 Kê khai, gv7 đủ 12 tháng loại A ----------
-EES_FORMS = ["MAU_01", "MAU_06_CSTDCS", "MAU_1_TO_TRINH", "MAU_4_TAP_THE_LDTT", "MAU_5_TAP_THE_LDXS", "MAU_07_DON_VI"]
-
-
-def cstdcs_period(user_id, year="2027-2028"):
-    import subprocess
-    A = "/api/ees/v1"
-    p = next((x for x in call(ADMIN, "GET", f"{A}/periods")["result"] or [] if x["academicYear"] == year), None)
-    if not p:
-        tpl = {c: call(ADMIN, "POST", f"{A}/form-templates/{c}/v3/default", {})["result"]["templateId"] for c in EES_FORMS}
-        p = call(ADMIN, "POST", f"{A}/periods", {"academicYear": year, "name": f"[E2E] Đánh giá viên chức {year}",
-            "startDate": day(2), "ratingDeadline": day(1), "personalDeadline": day(60), "reviewDeadline": day(70),
-            "unitDeadline": day(80), "endDate": day(120), "guidanceDocNumber": "882/HD-ĐHCN", "guidanceDocDate": day(0),
-            "templates": tpl})["result"]
-        call(ADMIN, "PATCH", f"{A}/periods/{p['id']}/status?status=PREPARING")
-        call(ADMIN, "POST", f"{A}/periods/{p['id']}/end-stage-early", {"stage": "STAGE_1_INDIVIDUAL", "action": "REOPEN_STAGE"})
-    y1 = int(year[:4])
-    subprocess.check_call(["docker", "exec", "kltn-postgres", "psql", "-U", "kltn", "-d", "kltn", "-qc",
-        "insert into ees_monthly_ratings(id,created_at,month,rating,user_id,year,period_id,note) "
-        f"select gen_random_uuid()::text, now(), m, 'A', '{user_id}', case when m>=8 then {y1} else {y1 + 1} end, '{p['id']}', '[E2E] SK-27' "
-        "from generate_series(1,12) m on conflict do nothing"])
-    return p["id"]
-
-
 if __name__ == "__main__":
     print("Mẫu 1 version", authors_version().get("versionNumber"))
     rid = round_id() or create_round()

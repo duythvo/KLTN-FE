@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { AlarmClock, AlertTriangle, BadgeCheck, Bell, CalendarCheck2, CheckCheck, FilePen, FileWarning, Flag, RotateCcw, ScanSearch, Shuffle, Undo2 } from "lucide-react";
+import { AlarmClock, AlertTriangle, BadgeCheck, Bell, CheckCheck, RotateCcw, ScanSearch, Shuffle } from "lucide-react";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -16,29 +16,7 @@ import { notificationApi, priorityOf, type NotificationDto, type NotificationPri
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<NotificationType, typeof Bell> = {
-  REMINDER_DEADLINE: AlarmClock,
-  DOSSIER_RETURNED: Undo2,
-  DOSSIER_APPROVED: BadgeCheck,
-  MONTHLY_RATING_PUBLISHED: CalendarCheck2,
-  MONTHLY_RATING_BATCH_REJECTED: FileWarning,
-  REMINDER_REVIEW_DEADLINE: AlarmClock,
-  PERIOD_OPENED: CalendarCheck2,
-  MONTHLY_RATING_BATCH_SUBMITTED: CalendarCheck2,
-  DOSSIER_PROXY_SUBMITTED: BadgeCheck,
-  DOSSIER_PENDING_REVIEW: AlarmClock,
-  HISTORY_REVIEWED: BadgeCheck,
-  UNIT_HEAD_ASSIGNED: BadgeCheck,
-  VOTE_OPENED: AlarmClock,
-  RATING_IMPORT_REQUESTED: CalendarCheck2,
-  DECISION_ISSUED: BadgeCheck,
   DUPLICATE_SUSPECTED: ScanSearch,
-  MINUTES_SIGN_REQUESTED: FilePen,
-  MINUTES_SIGNED: BadgeCheck,
-  MINUTES_REJECTED: FileWarning,
-  STAGE_STARTED: Flag,
-  MEETING_RESULT: BadgeCheck,
-  RERATE_NEEDED: RotateCcw,
-  UNIT_RERATED: BadgeCheck,
   RESCORE_REQUESTED: RotateCcw,
   SCORE_DEVIATION_FLAGGED: AlertTriangle,
   SCORING_DEADLINE_SOON: AlarmClock,

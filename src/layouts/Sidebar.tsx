@@ -1,20 +1,15 @@
-import { canAccessPath, isEvaluationPath } from "@/lib/routeAccess";
+import { canAccessPath } from "@/lib/routeAccess";
 import { useMyCouncils } from "@/features/councils/hooks/useCouncils";
-import { meetingApi } from "@/features/evaluation/meeting/api";
-import { evaluationApi } from "@/features/evaluation/api";
-import { currentPeriod, stageReached } from "@/features/evaluation/stages";
-import { useQuery } from "@tanstack/react-query";
 import iuhLogo from "@/assets/1. Logo chính thức/Logo chính thức.webp";
 import iuhLogoMini from "@/assets/2. Logo rút gọn/Logo rút gọn.webp";
 import { useAuth } from "@/context/AuthContext";
-import { History as HistoryIcon, FolderArchive, ScanSearch, FileCheck2 } from "lucide-react";
+import { ScanSearch, FileCheck2 } from "lucide-react";
 import {
 canCreateCouncil,
 canCreateInnovation,
 getPrimaryRoleLabel,
 isAdmin,
 isDeptAdmin,
-canUseEvaluation,
 canUseInnovation,
 isStaff,
 isUniversityAdmin,
@@ -40,14 +35,11 @@ ListOrdered,
 PlusCircle,
 UserCircle,
 Users,
-Vote,
 X,
 } from "lucide-react";
 import { useEffect,useState } from "react";
-import { NavLink,useLocation } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 import { useNavLocation } from "@/lib/navOrigin";
-
-export type NavModule = "INNOVATION" | "EVALUATION";
 
 // ─── Navigation config ────────────────────────────────────────────────────────
 
@@ -390,18 +382,6 @@ export function Sidebar({
   onToggleDesktop,
 }: SidebarProps) {
   const { user } = useAuth();
-  const location = useLocation();
-  // số đếm trên menu: cùng khoá cache với trang Văn bản ký / Bỏ phiếu nên tự cập nhật khi ký / bỏ phiếu; lỗi thì không hiện số
-  const votes = useQuery({ queryKey: ["open-votes"], queryFn: meetingApi.openForMe, enabled: canUseEvaluation(user), staleTime: 60_000 });
-  // việc theo giai đoạn: mục chỉ hiện khi đợt đã tới giai đoạn có việc của mình (qua rồi vẫn hiện để xem lại)
-  const evalPeriods = useQuery({ queryKey: ["evaluation-periods"], queryFn: evaluationApi.getPeriods, enabled: canUseEvaluation(user), staleTime: 60_000 });
-  const period = currentPeriod(evalPeriods.data ?? []);
-  const reached = (key: string) => stageReached(period, key);
-  // thành viên Hội đồng trường (tạm thời theo đợt): có tên trong hội đồng nào (đang diễn ra hoặc đã qua — xem lịch sử)
-  const openVotes = votes.data?.length ?? 0;
-  // số đỏ: chỉ vòng mình chưa bỏ phiếu (bỏ phiếu xong trang bỏ phiếu làm mới "open-votes" → số mất)
-  const unvotedVotes = (votes.data ?? []).filter((s) => !s.hasVoted).length;
-
   // Role-aware display name
   const roleNames = getPrimaryRoleLabel(user);
 
@@ -418,50 +398,6 @@ export function Sidebar({
   const isInnovationCouncilUser = membership.totalElements > 0;
   const isStaffUser = canCreateInnovation(user) || isStaff(user) || isSuperUser;
   const isSystemAdminUser = isAdmin(user) || isSuperUser;
-  // Phân hệ Đánh giá: mỗi nhóm menu ứng với một vai trò nghiệp vụ (giống phân hệ Sáng kiến)
-  /** Ô ?tab= của trang bình xét đơn vị — cùng bảng alias với normalizeTab của trang. */
-  const unitTab = (s: string) => {
-    const t = new URLSearchParams(s).get("tab") ?? "";
-    if (["unit", "collective", "step4"].includes(t)) return "collective";
-    if (["emulation", "proposal", "submit", "dossier", "step5"].includes(t)) return "proposal";
-    return "meeting_individual";
-  };
-
-  // Helper to determine evaluation domain
-  const [chosenModule, setActiveModule] = useState<NavModule>(() => {
-    if (isEvaluationPath(location.pathname)) return "EVALUATION";
-    const saved = localStorage.getItem("sidebar_active_module") as NavModule | null;
-    return saved === "EVALUATION" ? "EVALUATION" : "INNOVATION";
-  });
-
-  // Keep active module in sync if the user navigates directly
-  useEffect(() => {
-    if (isEvaluationPath(location.pathname)) {
-      setActiveModule("EVALUATION");
-    } else if (
-      location.pathname === "/dashboard" ||
-      location.pathname.startsWith("/innovations") ||
-      location.pathname.startsWith("/faculty/") ||
-      location.pathname.startsWith("/innovation-rounds") ||
-      location.pathname.startsWith("/templates") ||
-      location.pathname.startsWith("/university/") ||
-      location.pathname === "/council/scoring" ||
-      location.pathname === "/council/evaluations"
-    ) {
-      setActiveModule("INNOVATION");
-    }
-  }, [location.pathname]);
-
-  // Phân hệ theo vai trò: chỉ vào được một bên thì luôn ở bên đó và ẩn nút chuyển; nhiều vai trò thì vào hợp các phân hệ
-  const hasInnovation = canUseInnovation(user), hasEvaluation = canUseEvaluation(user);
-  const bothModules = hasInnovation && hasEvaluation;
-  const activeModule: NavModule = !hasEvaluation ? "INNOVATION" : !hasInnovation ? "EVALUATION" : chosenModule;
-
-  const handleSwitchModule = (mod: NavModule) => {
-    setActiveModule(mod);
-    localStorage.setItem("sidebar_active_module", mod);
-  };
-
   // Shared System and Account Groups
   const commonSystemGroups: NavGroup[] = [
     {
@@ -704,163 +640,8 @@ export function Sidebar({
     ...commonSystemGroups,
   ];
 
-  // 2. EVALUATION & EMULATION (Đánh giá & Thi đua Khen thưởng) Module Groups
-  // 2026-11-28: menu theo đúng vai trò được cấp (ADMIN không còn thấy menu của mọi vai trò); nhiều vai trò → hợp các nhóm
-  const evalRoles = new Set((user?.roles ?? []).map((r) => r.name));
-  const evalLecturer = evalRoles.has("GIANG_VIEN") && user?.isEvaluationSubject !== false;
-  const evalUnit = evalRoles.has("QUAN_TRI_VIEN_KHOA");
-  const evalTchc = evalRoles.has("ADMIN_TCHC");
-  const evalPersonal = evalLecturer || evalUnit;
-  const evaluationGroups: NavGroup[] = [
-    {
-      label: "Tổng quan & Tiến độ",
-      items: [
-        {
-          label: "Tổng quan",
-          to: "/evaluation/dashboard",
-          icon: LayoutDashboard,
-          show: true,
-          isMatch: (p: string) => p === "/evaluation/dashboard",
-        },
-      ],
-    },
-    {
-      label: "Đánh giá Cá nhân",
-      items: [
-        {
-          label: "Kê khai của tôi",
-          to: "/evaluation/my-dossier",
-          icon: FileText,
-          show: evalLecturer && reached("STAGE_1_INDIVIDUAL"),
-          isMatch: (p: string) => p === "/evaluation/my-dossier",
-        },
-        {
-          label: "Lịch sử thi đua",
-          to: "/evaluation/my-history",
-          icon: HistoryIcon,
-          show: evalPersonal,
-          isMatch: (p: string) => p === "/evaluation/my-history",
-        },
-        {
-          // TC-HC kiêm vai trò khác: cùng trang nằm ở nhóm Quản trị TC-HC (trang đã gồm phần cá nhân)
-          label: "Hồ sơ đã nộp",
-          to: "/evaluation/submitted-dossiers",
-          icon: FolderArchive,
-          show: evalPersonal && !evalTchc,
-          isMatch: (p: string) => p.startsWith("/evaluation/submitted-dossiers"),
-        },
-        {
-          label: "Hội đồng trường của tôi",
-          to: "/evaluation/school-council",
-          icon: Gavel,
-          // lịch sử các Hội đồng trường mình là thành viên; đợt đang ở GĐ3 thì bỏ phiếu tại đây
-          show: evalPersonal && !evalTchc,
-          isMatch: (p: string) => p === "/evaluation/school-council",
-        },
-        {
-          label: "Bỏ phiếu bình xét",
-          to: "/evaluation/unit-voting",
-          icon: Vote,
-          // chỉ hiện khi có phiên bỏ phiếu đang mở cho mình (hoặc đang đứng ở trang này)
-          show: evalPersonal && (openVotes > 0 || location.pathname === "/evaluation/unit-voting"),
-          badge: unvotedVotes,
-          isMatch: (p: string) => p === "/evaluation/unit-voting",
-        },
-      ].filter((i) => i.show),
-    },
-    {
-      label: "Quản lý cấp Đơn vị",
-      items: [
-        {
-          label: "Họp bình xét đơn vị",
-          icon: Building2,
-          show: evalUnit && reached("STAGE_2_UNIT_MEETING"),
-          children: [
-            {
-              label: "Họp & bình xét cá nhân",
-              to: "/unit/quality-evaluation?tab=meeting_individual",
-              icon: Vote,
-              isMatch: (p: string, s: string) =>
-                p === "/unit/voting-room" || (p === "/unit/quality-evaluation" && unitTab(s) === "meeting_individual"),
-            },
-            {
-              label: "Đánh giá tập thể khoa",
-              to: "/unit/quality-evaluation?tab=collective",
-              icon: Award,
-              isMatch: (p: string, s: string) => p === "/unit/quality-evaluation" && unitTab(s) === "collective",
-            },
-            {
-              label: "Tổng hợp & nộp lên Trường",
-              to: "/unit/quality-evaluation?tab=proposal",
-              icon: ClipboardCheck,
-              isMatch: (p: string, s: string) =>
-                p === "/unit/emulation-proposal" || (p === "/unit/quality-evaluation" && unitTab(s) === "proposal"),
-            },
-          ],
-        },
-        {
-          label: "Nạp điểm tháng",
-          to: "/admin/monthly-ratings",
-          icon: FileSpreadsheet,
-          show: evalUnit,
-          isMatch: (p: string) => p === "/admin/monthly-ratings",
-        },
-        {
-          // TC-HC kiêm QTV khoa: cùng trang ở mục "Xác thực lịch sử thi đua"
-          label: "Lịch sử thi đua đơn vị",
-          to: "/unit/history-review",
-          icon: HistoryIcon,
-          show: evalUnit && !evalTchc,
-          isMatch: (p: string) => p === "/unit/history-review",
-        },
-      ].filter((i) => i.show),
-    },
-    {
-      label: "Quản trị TC-HC",
-      items: [
-        {
-          label: "Quản lý đợt thi đua",
-          to: "/admin/evaluation-periods",
-          icon: CalendarRange,
-          show: evalTchc,
-          isMatch: (p: string) => p === "/admin/evaluation-periods",
-        },
-        {
-          label: "Hồ sơ thi đua các đơn vị",
-          to: "/evaluation/submitted-dossiers",
-          icon: FolderArchive,
-          show: evalTchc,
-          isMatch: (p: string) => p.startsWith("/evaluation/submitted-dossiers"),
-        },
-        {
-          label: "Hội đồng trường",
-          to: "/evaluation/school-council",
-          icon: Gavel,
-          show: evalTchc,
-          isMatch: (p: string) => p === "/evaluation/school-council",
-        },
-        {
-          label: "Xác thực lịch sử thi đua",
-          to: "/unit/history-review",
-          icon: HistoryIcon,
-          show: evalTchc,
-          isMatch: (p: string) => p === "/unit/history-review",
-        },
-        {
-          label: "Cấu hình biểu mẫu",
-          to: "/admin/evaluation-templates",
-          icon: Files,
-          show: evalTchc,
-          isMatch: (p: string) => p.startsWith("/admin/evaluation-templates"),
-        },
-      ].filter((i) => i.show),
-    },
-    ...commonSystemGroups,
-  ];
-
-  // Select groups based on active module and filter out empty groups
   // hide links the user's roles can't open (same table as the route guards), then drop emptied items/groups
-  const navGroups: NavGroup[] = (activeModule === "INNOVATION" ? innovationGroups : evaluationGroups)
+  const navGroups: NavGroup[] = innovationGroups
     .map((g) => ({
       ...g,
       items: g.items
@@ -937,73 +718,6 @@ export function Sidebar({
                 <span className="h-1.5 w-1.5 rounded-full bg-[#21409A] shrink-0" />
                 <span className="truncate">{roleNames}</span>
               </span>
-            </div>
-          )}
-
-          {/* Module Switcher: Toggle between Sáng kiến (INNOVATION) and Đánh giá & TĐKT (EVALUATION) */}
-          {!bothModules ? null : !isDesktopCollapsed ? (
-            <div className="px-3 pt-2.5 pb-2 shrink-0 border-b border-slate-100 bg-slate-50/50">
-              <div className="grid grid-cols-2 p-1 bg-slate-200/70 rounded-xl border border-slate-200/80 text-xs font-medium text-slate-600 shadow-inner">
-                <button
-                  type="button"
-                  id="tab-module-innovation"
-                  onClick={() => handleSwitchModule("INNOVATION")}
-                  className={cn(
-                    "flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg transition-all duration-200 cursor-pointer select-none",
-                    activeModule === "INNOVATION"
-                      ? "bg-white text-[#21409A] shadow-xs font-bold ring-1 ring-black/5"
-                      : "text-slate-500 hover:text-slate-900 hover:bg-slate-100/60"
-                  )}
-                >
-                  <Lightbulb className={cn("h-3.5 w-3.5 shrink-0", activeModule === "INNOVATION" ? "text-amber-500" : "text-slate-400")} />
-                  <span className="truncate">Sáng kiến</span>
-                </button>
-                <button
-                  type="button"
-                  id="tab-module-evaluation"
-                  onClick={() => handleSwitchModule("EVALUATION")}
-                  className={cn(
-                    "flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg transition-all duration-200 cursor-pointer select-none",
-                    activeModule === "EVALUATION"
-                      ? "bg-white text-[#21409A] shadow-xs font-bold ring-1 ring-black/5"
-                      : "text-slate-500 hover:text-slate-900 hover:bg-slate-100/60"
-                  )}
-                >
-                  <Award className={cn("h-3.5 w-3.5 shrink-0", activeModule === "EVALUATION" ? "text-[#21409A]" : "text-slate-400")} />
-                  <span className="truncate">Đánh giá</span>
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="px-2 pt-2.5 pb-2 shrink-0 border-b border-slate-100 flex flex-col items-center gap-1.5 bg-slate-50/50">
-              <button
-                type="button"
-                id="tab-module-innovation-mini"
-                title="Phân hệ Sáng kiến"
-                onClick={() => handleSwitchModule("INNOVATION")}
-                className={cn(
-                  "flex h-9 w-9 items-center justify-center rounded-xl transition-all duration-150 cursor-pointer",
-                  activeModule === "INNOVATION"
-                    ? "bg-[#21409A] text-white shadow-xs font-bold"
-                    : "text-slate-400 hover:bg-slate-200/60 hover:text-slate-700"
-                )}
-              >
-                <Lightbulb className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                id="tab-module-evaluation-mini"
-                title="Phân hệ Đánh giá & Thi đua"
-                onClick={() => handleSwitchModule("EVALUATION")}
-                className={cn(
-                  "flex h-9 w-9 items-center justify-center rounded-xl transition-all duration-150 cursor-pointer",
-                  activeModule === "EVALUATION"
-                    ? "bg-[#21409A] text-white shadow-xs font-bold"
-                    : "text-slate-400 hover:bg-slate-200/60 hover:text-slate-700"
-                )}
-              >
-                <Award className="h-4 w-4" />
-              </button>
             </div>
           )}
 

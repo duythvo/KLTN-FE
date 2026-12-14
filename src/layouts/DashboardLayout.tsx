@@ -7,8 +7,8 @@ import { Loader2 } from "lucide-react";
 import { Suspense,useEffect,useState } from "react";
 import { PageSkeleton } from "@/components/common/PageSkeleton";
 import { Navigate,Outlet,useLocation } from "react-router-dom";
-import { canAccessPath, isEvaluationPath, isInnovationPath, moduleHome } from "@/lib/routeAccess";
-import { canUseEvaluation, canUseInnovation } from "@/lib/roleUtils";
+import { canAccessPath, isInnovationPath, moduleHome } from "@/lib/routeAccess";
+import { canUseInnovation } from "@/lib/roleUtils";
 
 /**
  * DashboardLayout
@@ -50,15 +50,14 @@ export function DashboardLayout() {
     return <Navigate to={`/login?next=${encodeURIComponent(target)}`} replace />;
   }
 
-  // trang của phân hệ mà vai trò không vào được (vd QLKH mở /evaluation/...) → về trang chủ phân hệ của mình
-  const home = moduleHome(user);
-  if (location.pathname !== home && !canAccessPath(user, location.pathname)
-      && (isEvaluationPath(location.pathname) || isInnovationPath(location.pathname))) {
+  // trang mà vai trò không vào được → về trang chủ
+  const home = moduleHome();
+  if (location.pathname !== home && !canAccessPath(user, location.pathname) && isInnovationPath(location.pathname)) {
     return <Navigate to={home} replace />;
   }
 
-  // vai trò chỉ thuộc phân hệ Đánh giá (vd TC-HC) khi phân hệ này tạm ngưng: chỉ còn trang tài khoản
-  const noModule = !canUseInnovation(user) && !canUseEvaluation(user)
+  // tài khoản không có vai trò của phân hệ Sáng kiến: chỉ còn trang tài khoản
+  const noModule = !canUseInnovation(user)
     && !["/profile", "/change-password"].includes(location.pathname);
 
   return (
@@ -94,8 +93,8 @@ export function DashboardLayout() {
           <Suspense fallback={<PageSkeleton />}>
             {noModule ? (
               <div role="status" className="mx-auto mt-10 max-w-lg rounded-xl border border-amber-200 bg-amber-50 p-6 text-center">
-                <h2 className="text-lg font-semibold text-amber-900">Phân hệ Đánh giá &amp; Thi đua đã ngưng sử dụng</h2>
-                <p className="mt-2 text-sm text-amber-800">Tài khoản của bạn hiện không có chức năng nào khác. Bạn vẫn có thể xem hồ sơ cá nhân và đổi mật khẩu.</p>
+                <h2 className="text-lg font-semibold text-amber-900">Tài khoản chưa được cấp vai trò</h2>
+                <p className="mt-2 text-sm text-amber-800">Liên hệ quản trị viên để được cấp vai trò. Bạn vẫn có thể xem hồ sơ cá nhân và đổi mật khẩu.</p>
               </div>
             ) : (
               <Outlet context={{ isDesktopCollapsed, setIsDesktopCollapsed }} />

@@ -1,11 +1,10 @@
 import type { UserResponse } from "@/services/user.types";
-import { EVALUATION_ENABLED } from "@/lib/features";
 
 // ─── Role name constants ───────────────────────────────────────────────────────
 // Khớp tên vai trò backend trả về (thống nhất 2026-11-27: mô hình 11 vai trò, xem docs/NGHIEP-VU.md)
 
 export const ROLES = {
-  /** Giảng viên — nộp sáng kiến, kê khai đánh giá (Mẫu 01) */
+  /** Giảng viên — nộp sáng kiến */
   GIANG_VIEN: "GIANG_VIEN",
   /** Quản trị viên Khoa (đã gộp Trưởng khoa) — mỗi khoa 1 người, là trưởng đơn vị */
   QUAN_TRI_VIEN_KHOA: "QUAN_TRI_VIEN_KHOA",
@@ -15,23 +14,15 @@ export const ROLES = {
   THU_KY: "THU_KY",
   /** Quản trị viên QLKH & HTQT — quản lý đợt / hội đồng sáng kiến cấp trường */
   QUAN_TRI_VIEN_QLKH_HTQT: "QUAN_TRI_VIEN_QLKH_HTQT",
-  /** Phòng TC-HC — thường trực Thi đua - Khen thưởng */
-  ADMIN_TCHC: "ADMIN_TCHC",
-  /** Thành viên Hội đồng Trường */
-  TV_HOI_DONG_TRUONG: "TV_HOI_DONG_TRUONG",
-  /** Chủ tịch Hội đồng Trường */
-  CHU_TICH_HD_TRUONG: "CHU_TICH_HD_TRUONG",
-  /** Quản trị viên hệ thống — toàn quyền hai phân hệ */
+  /** Quản trị viên hệ thống — toàn quyền */
   ADMIN: "ADMIN",
 } as const;
 
 export type RoleName = (typeof ROLES)[keyof typeof ROLES];
 
-/** Vai trò vào được từng phân hệ (khớp PredefinedRole.INNOVATION_ROLES / EVALUATION_ROLES ở BE). */
-// 2026-11-27: TV_HOI_DONG, TV_HOI_DONG_TRUONG, CHU_TICH_HD_TRUONG không còn là vai trò tài khoản — tư cách thành viên / chủ tịch
-// là tạm thời theo từng hội đồng (BE kiểm theo council_member / ees_school_council_members). Giữ hằng số cho trang cũ.
+/** Vai trò vào được phân hệ Sáng kiến (khớp PredefinedRole.INNOVATION_ROLES ở BE). */
+// 2026-11-27: TV_HOI_DONG không còn là vai trò tài khoản — thành viên / chủ tịch là tạm thời theo từng hội đồng (council_member).
 const INNOVATION_ROLES: string[] = [ROLES.GIANG_VIEN, ROLES.QUAN_TRI_VIEN_KHOA, ROLES.QUAN_TRI_VIEN_QLKH_HTQT, ROLES.THU_KY];
-const EVALUATION_ROLES: string[] = [ROLES.GIANG_VIEN, ROLES.QUAN_TRI_VIEN_KHOA, ROLES.ADMIN_TCHC];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -71,11 +62,8 @@ export function hasAllRoles(
 
 // ─── Phân hệ ───────────────────────────────────────────────────────────────────
 
-/** Vào được phân hệ Sáng kiến (một người nhiều vai trò thì vào được hợp các phân hệ). */
+/** Vào được phân hệ Sáng kiến. */
 export const canUseInnovation = (user: UserResponse | null | undefined) => hasRole(user, ROLES.ADMIN, ...INNOVATION_ROLES);
-
-/** Vào được phân hệ Đánh giá & Thi đua (tạm ngưng: luôn false kể cả ADMIN khi cờ EVALUATION_ENABLED tắt). */
-export const canUseEvaluation = (user: UserResponse | null | undefined) => EVALUATION_ENABLED && hasRole(user, ROLES.ADMIN, ...EVALUATION_ROLES);
 
 // ─── Convenience predicates ────────────────────────────────────────────────────
 
@@ -88,7 +76,7 @@ export const isDeptAdmin = (user: UserResponse | null | undefined) =>
   hasRole(user, ROLES.QUAN_TRI_VIEN_KHOA) || isAdmin(user);
 
 export const isCouncilMember = (user: UserResponse | null | undefined) =>
-  hasRole(user, ROLES.TV_HOI_DONG, ROLES.TV_HOI_DONG_TRUONG, ROLES.CHU_TICH_HD_TRUONG) || isAdmin(user);
+  hasRole(user, ROLES.TV_HOI_DONG) || isAdmin(user);
 
 export const isUniversityAdmin = (user: UserResponse | null | undefined) =>
   hasRole(user, ROLES.QUAN_TRI_VIEN_QLKH_HTQT) || isAdmin(user);
@@ -146,38 +134,7 @@ export const canCreateInnovation = (user: UserResponse | null | undefined) =>
 
 /** Can score innovations in council */
 export const canScore = (user: UserResponse | null | undefined) =>
-  hasRole(user, ROLES.TV_HOI_DONG, ROLES.TV_HOI_DONG_TRUONG, ROLES.CHU_TICH_HD_TRUONG) || isAdmin(user);
-
-// ─── Phân hệ Đánh giá & Thi đua (mirror @PreAuthorize của /api/ees/v1/**) ─────
-
-/** Lãnh đạo đơn vị (QTV khoa) — duyệt hồ sơ 01/02, ký nộp hồ sơ đơn vị */
-export const isUnitLeader = (user: UserResponse | null | undefined) =>
-  hasRole(user, ROLES.QUAN_TRI_VIEN_KHOA) || isAdmin(user);
-
-/** Nghiệp vụ đơn vị (QTV khoa) — nạp điểm tháng, theo dõi */
-export const isUnitOperator = isUnitLeader;
-
-/** Hội đồng Thi đua - Khen thưởng cấp Trường (TC-HC là thường trực hội đồng) */
-/** Toàn trường bên Đánh giá (TC-HC, admin). Thành viên Hội đồng trường là tạm thời theo đợt — xem schoolCouncilApi.myHistory. */
-export const isEmulationCouncilMember = (user: UserResponse | null | undefined) =>
-  hasRole(user, ROLES.ADMIN_TCHC) || isAdmin(user);
-
-const STAFF_ROLES: string[] = [ROLES.GIANG_VIEN];
-const NON_DECLARING_ROLES: string[] = [ROLES.ADMIN_TCHC];
-
-/**
- * Thuộc diện kê khai đánh giá (cùng luật User.isEvaluatedStaff ở BE): có cờ isEvaluationSubject; người
- * giữ vai trò cấp trường không kê khai, trừ khi kiêm Giảng viên. Tài khoản hệ thống không kê khai.
- */
-export const declaresEvaluation = (user: UserResponse | null | undefined) => {
-  if (!user || user.isEvaluationSubject === false) return false;
-  if (hasRole(user, ...STAFF_ROLES)) return true;
-  return !hasRole(user, ...NON_DECLARING_ROLES);
-};
-
-/** Phòng TC-HC — quản lý đợt, mẫu biểu, ban hành điểm tháng, xác thực lịch sử */
-export const isTchcAdmin = (user: UserResponse | null | undefined) =>
-  hasRole(user, ROLES.ADMIN_TCHC) || isAdmin(user);
+  hasRole(user, ROLES.TV_HOI_DONG) || isAdmin(user);
 
 /** Can manage users / departments — chỉ ADMIN */
 export const canManageUsers = isAdmin;
@@ -190,10 +147,7 @@ export const ROLE_LABELS: Record<string, string> = {
   [ROLES.TV_HOI_DONG]: "Thành viên Hội đồng",
   [ROLES.THU_KY]: "Thư ký",
   [ROLES.QUAN_TRI_VIEN_QLKH_HTQT]: "Quản trị viên QLKH",
-  [ROLES.TV_HOI_DONG_TRUONG]: "TV Hội đồng Trường",
-  [ROLES.CHU_TICH_HD_TRUONG]: "Chủ tịch HĐ Trường",
   [ROLES.ADMIN]: "Quản trị viên Hệ thống",
-  [ROLES.ADMIN_TCHC]: "Quản trị viên Phòng TCHC",
 };
 
 export function getRoleLabel(roleName: string): string {
@@ -202,7 +156,7 @@ export function getRoleLabel(roleName: string): string {
 
 // Highest role first — roles come from a Set on the backend, so their order is random.
 const ROLE_PRIORITY: string[] = [
-  ROLES.ADMIN, ROLES.ADMIN_TCHC, ROLES.CHU_TICH_HD_TRUONG, ROLES.TV_HOI_DONG_TRUONG, ROLES.QUAN_TRI_VIEN_QLKH_HTQT,
+  ROLES.ADMIN, ROLES.QUAN_TRI_VIEN_QLKH_HTQT,
   ROLES.QUAN_TRI_VIEN_KHOA, ROLES.TV_HOI_DONG, ROLES.THU_KY, ROLES.GIANG_VIEN,
 ];
 

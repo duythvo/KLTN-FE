@@ -53,20 +53,6 @@ const UniversityCouncilsPage   = lazy(() => import("@/pages/UniversityCouncilsPa
 const CouncilScoringPage       = lazy(() => import("@/pages/CouncilScoringPage"));
 const CouncilEvaluationsPage   = lazy(() => import("@/pages/CouncilEvaluationsPage"));
 
-// Evaluation & Emulation (EES Phase 1, 2, 3, 4, 5) feature pages
-const EvaluationWorkflowPage         = lazy(() => import("@/pages/EvaluationWorkflowPage"));
-const EvaluationDashboardPage        = lazy(() => import("@/pages/EvaluationDashboardPage"));
-const EvaluationPeriodsPage          = lazy(() => import("@/pages/EvaluationPeriodsPage"));
-const EvaluationFormTemplatesPage    = lazy(() => import("@/pages/EvaluationFormTemplatesPage"));
-const MonthlyRatingsImportPage       = lazy(() => import("@/pages/MonthlyRatingsImportPage"));
-const MyEmulationHistoryPage         = lazy(() => import("@/pages/MyEmulationHistoryPage"));
-const SubmittedDossiersPage          = lazy(() => import("@/pages/SubmittedDossiersPage"));
-const SchoolCouncilPage              = lazy(() => import("@/pages/SchoolCouncilPage"));
-const SignRequestsPage              = lazy(() => import("@/pages/SignRequestsPage"));
-const PersonalEvaluationDossierPage  = lazy(() => import("@/pages/PersonalEvaluationDossierPage"));
-const UnitHistoryPage                = lazy(() => import("@/pages/UnitHistoryPage"));
-const UnitEvaluationProposalMasterPage = lazy(() => import("@/pages/UnitEvaluationProposalMasterPage"));
-const UnitVotingPage                 = lazy(() => import("@/pages/UnitVotingPage"));
 
 // ─── Fallback spinner shown while a lazy chunk loads ─────────────────────────
 
@@ -131,108 +117,6 @@ function App() {
                 }
               />
               <Route path="/university/councils" element={<RoleRoute allowedRoles={ROUTE_ROLES["/university/councils"]}><UniversityCouncilsPage /></RoleRoute>} />
-
-              {/* Evaluation & Emulation (EES Phase 1, 2, 3, 4, 5) */}
-              <Route
-                path="/admin/evaluation-templates"
-                element={
-                  <RoleRoute allowedRoles={ROUTE_ROLES["/admin/evaluation-templates"]}>
-                    <EvaluationFormTemplatesPage />
-                  </RoleRoute>
-                }
-              />
-              {/* Trình soạn V3 dùng chung với sáng kiến — chế độ đánh giá viên chức theo đường dẫn (PHASE-13) */}
-              <Route path="/admin/evaluation-templates/new" element={<RoleRoute allowedRoles={ROUTE_ROLES["/admin/evaluation-templates"]}><TemplateDocxEditorPage /></RoleRoute>} />
-              <Route path="/admin/evaluation-templates/:id" element={<RoleRoute allowedRoles={ROUTE_ROLES["/admin/evaluation-templates"]}><TemplateDocxEditorPage /></RoleRoute>} />
-              <Route path="/admin/evaluation-templates/:id/fill" element={<RoleRoute allowedRoles={ROUTE_ROLES["/admin/evaluation-templates"]}><TemplateTestFormPage /></RoleRoute>} />
-              <Route
-                path="/admin/evaluation-periods"
-                element={
-                  <RoleRoute allowedRoles={ROUTE_ROLES["/admin/evaluation-periods"]}>
-                    <EvaluationPeriodsPage />
-                  </RoleRoute>
-                }
-              />
-              <Route
-                path="/admin/monthly-ratings"
-                element={
-                  <RoleRoute allowedRoles={ROUTE_ROLES["/admin/monthly-ratings"]}>
-                    <MonthlyRatingsImportPage />
-                  </RoleRoute>
-                }
-              />
-
-              {/* Friendly aliases for URL direct entry according to Manual Test */}
-              <Route path="/admin/periods" element={<Navigate to="/admin/evaluation-periods" replace />} />
-
-              {/* Evaluation workflow hub & stages */}
-              <Route path="/evaluation/dashboard" element={<EvaluationDashboardPage />} />
-              <Route path="/evaluation/workflow" element={<EvaluationWorkflowPage />} />
-              <Route path="/evaluation/stages" element={<Navigate to="/evaluation/workflow" replace />} />
-              <Route path="/evaluation/process" element={<Navigate to="/evaluation/workflow" replace />} />
-
-              {/* Staff evaluation pages */}
-              <Route path="/evaluation/my-eligibility" element={<Navigate to="/evaluation/my-dossier" replace />} />
-              <Route path="/evaluation/my-history" element={<MyEmulationHistoryPage />} />
-              <Route path="/evaluation/submitted-dossiers" element={<SubmittedDossiersPage />} />
-              <Route
-                path="/evaluation/school-council"
-                element={
-                  <RoleRoute allowedRoles={ROUTE_ROLES["/evaluation/school-council"]}>
-                    <SchoolCouncilPage />
-                  </RoleRoute>
-                }
-              />
-              <Route
-                path="/evaluation/submitted-dossiers/unit"
-                element={
-                  <RoleRoute allowedRoles={ROUTE_ROLES["/evaluation/submitted-dossiers/unit"]}>
-                    <UnitEvaluationProposalMasterPage />
-                  </RoleRoute>
-                }
-              />
-              <Route path="/evaluation/sign-requests" element={<SignRequestsPage />} />
-              <Route path="/evaluation/sign-requests/:id" element={<SignRequestsPage />} />
-              <Route path="/evaluation/my-dossier" element={<PersonalEvaluationDossierPage />} />
-              <Route path="/evaluation/unit-voting" element={<UnitVotingPage />} />
-
-              {/* Unit level evaluation pages */}
-              {/* unit managers run the meeting rounds from "Họp & bình xét cá nhân" */}
-              <Route path="/unit/voting-room" element={<Navigate to="/unit/quality-evaluation?tab=meeting_individual" replace />} />
-              <Route
-                path="/unit/history-review"
-                element={
-                  <RoleRoute allowedRoles={ROUTE_ROLES["/unit/history-review"]}>
-                    <UnitHistoryPage />
-                  </RoleRoute>
-                }
-              />
-              {/* đã bỏ nộp hộ (PHASE-18): link cũ về Tổng quan */}
-              <Route path="/unit/proxy-evaluation" element={<Navigate to="/evaluation/dashboard" replace />} />
-              {/* 2026-11-28: bỏ trang Duyệt hồ sơ viên chức — link cũ về Tổng quan */}
-              <Route path="/unit/staff-evaluations" element={<Navigate to="/evaluation/dashboard" replace />} />
-              <Route path="/unit/dossier" element={<Navigate to="/evaluation/dashboard" replace />} />
-              <Route path="/unit/dossiers" element={<Navigate to="/evaluation/dashboard" replace />} />
-              <Route
-                path="/unit/quality-evaluation"
-                element={
-                  <RoleRoute allowedRoles={ROUTE_ROLES["/unit/quality-evaluation"]}>
-                    <UnitEvaluationProposalMasterPage />
-                  </RoleRoute>
-                }
-              />
-              <Route
-                path="/unit/emulation-proposal"
-                element={
-                  <RoleRoute allowedRoles={ROUTE_ROLES["/unit/emulation-proposal"]}>
-                    <UnitEvaluationProposalMasterPage />
-                  </RoleRoute>
-                }
-              />
-
-              {/* Council appraisal & decision pages */}
-              {/* 2026-11-29: bỏ trang duyệt hồ sơ khoa — Hội đồng trường lập hội đồng và bỏ phiếu duyệt khoa; link / thông báo cũ chuyển sang đó */}
-              <Route path="/council/appraisal-dashboard" element={<Navigate to="/evaluation/school-council" replace />} />
 
               {/* Councils (General / Legacy) */}
               <Route path="/councils" element={<RoleRoute allowedRoles={ROUTE_ROLES["/councils"]}><CouncilsPage /></RoleRoute>} />
