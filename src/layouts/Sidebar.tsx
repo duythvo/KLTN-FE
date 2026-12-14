@@ -529,7 +529,7 @@ export function Sidebar({
           to: "/innovations",
           icon: Lightbulb,
           show: isStaffUser,
-          isMatch: (p: string) => p === "/innovations" || (p.startsWith("/innovations/") && p !== "/innovations/create"),
+          isMatch: (p: string) => p === "/innovations" || (p.startsWith("/innovations/") && p !== "/innovations/create" && !p.startsWith("/innovations/unit-minutes")),
         },
         {
           label: "Tạo sáng kiến mới",
@@ -570,6 +570,13 @@ export function Sidebar({
           isMatch: (p: string) => p === "/faculty/innovations",
         },
         {
+          label: "Biên bản họp đơn vị",
+          to: "/innovations/unit-minutes",
+          icon: FileText,
+          show: isFacultyAdminUser,
+          isMatch: (p: string) => p.startsWith("/innovations/unit-minutes"),
+        },
+        {
           label: "Hội đồng Khoa",
           icon: Gavel,
           show: isFacultyAdminUser,
@@ -608,6 +615,13 @@ export function Sidebar({
           icon: Files,
           show: isUniversityAdminUser,
           isMatch: (p: string) => p === "/admin/innovations",
+        },
+        {
+          label: "Biên bản họp đơn vị",
+          to: "/innovations/unit-minutes",
+          icon: FileText,
+          show: isUniversityAdminUser,
+          isMatch: (p: string) => p.startsWith("/innovations/unit-minutes"),
         },
         {
           label: "Quản lý đợt sáng kiến",

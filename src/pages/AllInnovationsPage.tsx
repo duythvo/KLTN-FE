@@ -1,4 +1,7 @@
 import { RefreshButton } from "@/components/common/RefreshButton";
+import { InnovationSelectionBar } from "@/features/unitMinutes/InnovationSelection";
+import { useInnovationSelection } from "@/features/unitMinutes/useInnovationSelection";
+import { innovationApi } from "@/features/innovations/api";
 import { InnovationIndicators } from "@/features/innovations/components/InnovationIndicators";
 import { InnovationStageSelect } from "@/features/innovations/components/InnovationStageTabs";
 import { useStageCounts } from "@/features/innovations/hooks/useStageCounts";
@@ -88,6 +91,16 @@ export default function AllInnovationsPage() {
     keyword || status !== "ALL" || !isDefaultRound || departmentId !== "ALL" || stage !== ALL_STAGE
   );
 
+  const selection = useInnovationSelection();
+  /** toàn bộ sáng kiến khớp bộ lọc (mọi trang) — "Chọn tất cả", xuất Excel */
+  const fetchAll = async () => {
+    const size = Math.min(Math.max(totalElements, 1), 1000);
+    const params = { page: 0, size, departmentId: queryDepartmentId, roundId: queryRoundId, keyword: keyword || undefined };
+    const res = stageParam(stage) ? await innovationApi.getAllInnovations({ ...params, status: queryStatus, stage: stageParam(stage) })
+      : queryStatus?.startsWith("STAGE_") ? await innovationApi.getStatisticsRecords({ scope: "GLOBAL", stage: queryStatus.slice(6), ...params })
+      : await innovationApi.getAllInnovations({ ...params, status: queryStatus });
+    return res.data.result?.content ?? [];
+  };
   const columns: ColumnDef<InnovationResponse>[] = useMemo(
     () => [
       {
@@ -161,6 +174,7 @@ export default function AllInnovationsPage() {
     ],
     [page, pageSize, navigate]
   );
+  const tableColumns = [selection.column(innovations), ...columns];
 
   return (
     <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
@@ -179,7 +193,10 @@ export default function AllInnovationsPage() {
         icon={FileText}
         totalCount={totalElements}
         headerActions={
-          <RefreshButton onClick={() => { refetch(); counts.refetch(); }} refreshing={isFetching} />
+          <div className="flex flex-wrap items-center gap-2">
+            <InnovationSelectionBar selection={selection} total={totalElements} fetchAll={fetchAll} fileName="Danh_sach_sang_kien" />
+            <RefreshButton onClick={() => { refetch(); counts.refetch(); }} refreshing={isFetching} />
+          </div>
         }
       >
         <DataTableToolbar
@@ -262,7 +279,7 @@ export default function AllInnovationsPage() {
         />
 
         <DataTable mobileCards
-          columns={columns}
+          columns={tableColumns}
           data={innovations}
           keyExtractor={(item) => item.id}
           isLoading={isLoading}

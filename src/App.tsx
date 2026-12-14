@@ -47,6 +47,7 @@ const SystemBackupPage        = lazy(() => import("@/pages/SystemBackupPage"));
 // Role-specific feature pages
 const FacultyInnovationsPage   = lazy(() => import("@/pages/FacultyInnovationsPage"));
 const AllInnovationsPage       = lazy(() => import("@/pages/AllInnovationsPage"));
+const UnitMinutesPage = lazy(() => import("@/pages/UnitMinutesPage"));
 const FacultyCouncilsPage      = lazy(() => import("@/pages/FacultyCouncilsPage"));
 const UniversityCouncilsPage   = lazy(() => import("@/pages/UniversityCouncilsPage"));
 const CouncilScoringPage       = lazy(() => import("@/pages/CouncilScoringPage"));
@@ -116,6 +117,8 @@ function App() {
 
               {/* Faculty Admin Specific */}
               <Route path="/faculty/innovations" element={<RoleRoute allowedRoles={ROUTE_ROLES["/faculty/innovations"]}><FacultyInnovationsPage /></RoleRoute>} />
+              <Route path="/innovations/unit-minutes" element={<RoleRoute allowedRoles={ROUTE_ROLES["/innovations/unit-minutes"]}><UnitMinutesPage /></RoleRoute>} />
+              <Route path="/innovations/unit-minutes/new" element={<RoleRoute allowedRoles={ROUTE_ROLES["/innovations/unit-minutes/new"]}><UnitMinutesPage /></RoleRoute>} />
               <Route path="/faculty/councils" element={<RoleRoute allowedRoles={ROUTE_ROLES["/faculty/councils"]}><FacultyCouncilsPage /></RoleRoute>} />
 
               {/* University Admin Specific */}
