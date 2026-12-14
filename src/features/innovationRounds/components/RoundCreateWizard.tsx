@@ -448,14 +448,11 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     if (startDate && endDate && endDate < addDays(startDate, 2)) {
       errors.push("Đợt cần ít nhất 3 ngày để bố trí đủ các giai đoạn không chồng ngày");
     }
-    // Không cho trùng đợt: cùng tên trong năm học, hoặc chồng thời gian với đợt khác (BE kiểm tra lại).
+    // Không cho trùng đợt: cùng tên trong cùng năm học (BE kiểm tra lại). Đợt khác / năm học khác được chồng thời gian.
     const others = existingRounds.filter((r) => r.id !== editingRoundId && r.innovationRoundStatus !== "DISABLED");
     const name = effectiveName.trim().toLowerCase();
     const sameName = others.find((r) => r.name?.trim().toLowerCase() === name && (r.academicYear ?? "") === academicYear);
     if (sameName) errors.push(`Đã có "${sameName.name}" trong năm học này`);
-    const overlap = startDate && endDate && others.find((r) =>
-      r.startDate && r.endDate && r.startDate.slice(0, 10) <= endDate && r.endDate.slice(0, 10) >= startDate);
-    if (overlap) errors.push(`Thời gian trùng với "${overlap.name}"`);
     return errors;
   }, [customName, roundNumber, academicYear, startDate, endDate, existingRounds, editingRoundId, effectiveName]);
 

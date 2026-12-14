@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Award, ChevronDown, FileCheck2, FileText, Loader2, Upload, X } from "lucide-react";
 import { DataTableCard } from "@/components/common/DataTableCard";
@@ -13,6 +14,7 @@ import { innovationRoundApi } from "@/features/innovationRounds/api";
 import { pdfProblem } from "@/features/innovationRounds/scoringRuleApi";
 import { recognitionApi, type PendingRecognition, type RecognitionDecision } from "@/features/recognition/api";
 import { getErrorMessage } from "@/lib/utils";
+import { apiClient } from "@/lib/axios";
 
 const ALL = "ALL";
 const today = () => new Date().toLocaleDateString("en-CA"); // yyyy-MM-dd theo giờ máy
@@ -28,6 +30,14 @@ export default function RecognitionDecisionsPage() {
   const [publishing, setPublishing] = useState(false);
   const cache = useQueryClient();
   const filter = roundId === ALL ? undefined : roundId;
+  const navigate = useNavigate();
+  // Mẫu 4 / Mẫu 5 (danh sách đề nghị công nhận) của đợt đang lọc: lấy mẫu của đợt (chưa có thì chép từ thư viện) rồi mở trang điền
+  const announcement = useMutation({
+    mutationFn: async (type: "MAU_4" | "MAU_5") =>
+      (await apiClient.post<{ result: string }>(`/api/innovation-rounds/${filter}/announcement-templates/${type}`)).data.result,
+    onSuccess: (templateId) => navigate(`/templates-v3/${templateId}/fill`),
+    onError: (e) => toast.error(getErrorMessage(e, "Không mở được mẫu danh sách công bố")),
+  });
 
   const rounds = useQuery({
     queryKey: ["innovation-rounds", "recognition-filter"],
@@ -48,7 +58,13 @@ export default function RecognitionDecisionsPage() {
     <div className="mx-auto w-full max-w-7xl 2xl:max-w-[1760px] space-y-5 pb-10">
       <PageHeader title="Công bố sáng kiến"
         breadcrumbs={[{ label: "Quản lý đợt sáng kiến", href: "/innovation-rounds" }, { label: "Công bố sáng kiến" }]}
-        actions={
+        actions={<div className="flex flex-wrap items-center gap-2">
+          {filter && (["MAU_4", "MAU_5"] as const).map((type) => (
+            <Button key={type} variant="outline" size="sm" disabled={announcement.isPending} onClick={() => announcement.mutate(type)} className="gap-1.5"
+              title={type === "MAU_4" ? "Danh sách sáng kiến không chấm điểm" : "Danh sách sáng kiến có chấm điểm"}>
+              <FileText className="h-4 w-4" />{type === "MAU_4" ? "Mẫu 4" : "Mẫu 5"}
+            </Button>
+          ))}
           <Select value={roundId} onValueChange={(v) => { setRoundId(v); setPicked([]); }}>
             <SelectTrigger className="w-full bg-white sm:w-72" aria-label="Lọc theo đợt"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -56,7 +72,7 @@ export default function RecognitionDecisionsPage() {
               {(rounds.data ?? []).map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
             </SelectContent>
           </Select>
-        } />
+        </div>} />
 
       <DataTableCard title="Chờ công bố" icon={Award} totalCount={rows.length}
         headerActions={

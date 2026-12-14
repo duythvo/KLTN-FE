@@ -176,7 +176,6 @@ export default function InnovationRoundsPage() {
           <RoundOverviewTab
             selectedRoundId={selectedRoundId}
             onSelectRoundId={handleSelectRoundId}
-            onNavigateToTemplates={handleConfigureTemplates}
             onNavigateToCreate={() => {
               setEditingRoundId(null);
               handleTabChange("create");
