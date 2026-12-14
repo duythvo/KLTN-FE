@@ -103,9 +103,6 @@ function VoteTally({ vote }: { vote?: SchoolVoteSummary | null }) {
   );
 }
 
-/** Vai trò quản trị: không ngồi hội đồng (khớp CouncilEligibility ở backend). */
-const COUNCIL_ADMIN_ROLES = ["ADMIN", "QUAN_TRI_VIEN_KHOA", "QUAN_TRI_VIEN_QLKH_HTQT", "ADMIN_TCHC"];
-
 export default function CouncilDetailPage() {
   const { id = "" } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -203,10 +200,8 @@ export default function CouncilDetailPage() {
   const userOptions = useMemo(() => {
     return (users || [])
       .filter((u) => u.isActive !== false)
-      // chỉ giảng viên; không tài khoản quản trị (hệ thống, khoa, QLKH, TCHC), không người tạo hội đồng (backend kiểm tra lại)
-      .filter((u) => u.roles?.some((r) => r.name === "GIANG_VIEN")
-        && !u.roles?.some((r) => COUNCIL_ADMIN_ROLES.includes(r.name))
-        && u.personalId !== council?.createdBy)
+      // mọi giảng viên, kể cả kiêm chức vụ quản trị và người lập hội đồng (2026-12-14; backend kiểm tra lại)
+      .filter((u) => u.roles?.some((r) => r.name === "GIANG_VIEN"))
       .filter((u) => !members.some((m) => m.userId === u.id))
       // HĐ cấp Khoa chỉ nhận thành viên cùng khoa (backend kiểm tra COUNCIL_MEMBER_DEPARTMENT_MISMATCH)
       .filter(
@@ -214,7 +209,7 @@ export default function CouncilDetailPage() {
           council?.reviewCouncilLevel !== "KHOA" ||
           !council?.departmentName ||
           !u.departmentName ||
-          u.departmentName === council.departmentName
+          u.departmentName === council?.departmentName
       )
       .map((u) => ({
         value: u.id,
