@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import iuhLogo from "@/assets/1. Logo chính thức/Logo chính thức.webp";
 import iuhLogoMini from "@/assets/2. Logo rút gọn/Logo rút gọn.webp";
 import { useAuth } from "@/context/AuthContext";
-import { History as HistoryIcon, FolderArchive, ScanSearch } from "lucide-react";
+import { History as HistoryIcon, FolderArchive, ScanSearch, FileCheck2 } from "lucide-react";
 import {
 canCreateCouncil,
 canCreateInnovation,
@@ -643,6 +643,10 @@ export function Sidebar({
             {
               label: "Quyết định & thang điểm", to: "/innovation-rounds/scoring-rules", icon: FileText,
               isMatch: (p: string) => p === "/innovation-rounds/scoring-rules",
+            },
+            {
+              label: "Công bố sáng kiến", to: "/innovation-rounds/recognition", icon: FileCheck2,
+              isMatch: (p: string) => p === "/innovation-rounds/recognition",
             },
             {
               label: "Cấu hình biểu mẫu",

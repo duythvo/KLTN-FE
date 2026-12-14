@@ -37,6 +37,7 @@ FileText,
 Layers,
 Scale,
 Loader2,
+Pencil,
 RotateCcw,
 Save,
 Trash2,
@@ -56,6 +57,7 @@ import { scoringRuleApi, decisionFileApi, pdfProblem, type ScoringRuleSet } from
 import { ScoringCriteriaEditor } from "./ScoringCriteriaEditor";
 import { downloadScoringTemplate, parseScoringExcel } from "../scoringExcel";
 import { WordMiniEditor } from "./WordMiniEditor";
+import { DecisionOverview } from "./DecisionOverview";
 import { SectionHeader } from "@/components/common/SectionHeader";
 import { LibraryTemplatePicker } from "./LibraryTemplatePicker";
 import { phaseTypeLabel } from "../roundDisplay";
@@ -178,6 +180,8 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
   );
 
   const [passingScore, setPassingScore] = useState<number>(initialDraft?.passingScore ?? 80);
+  /** Bước 2: mặc định chỉ xem quyết định lấy từ thư viện; bấm "Tuỳ chỉnh" mới mở form sửa riêng cho đợt. */
+  const [customizing, setCustomizing] = useState(false);
   const criteriaRequests = (): ScoringCriteriaRequest[] => criteriaList.map(c => ({ name: c.name, maxScore: c.maxScore, scoringMode: c.scoringMode ?? "SUM",
     subCriteriaRequests: c.subCriteria.map(child => ({ name: child.name, maxScore: child.maxScore })) }));
   /** Nhập thang điểm của đợt từ file Excel (cùng mẫu với thư viện quyết định); thay toàn bộ tiêu chí, vẫn sửa được. */
@@ -647,6 +651,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
   // ── Handle Reference Decision Selection ──
   const handleSelectReference = (refId: string) => {
     setSelectedRefDecision(refId);
+    setCustomizing(false);
     const found = library.data?.find(d => d.id === refId);
     if (found) applyRule(found);
   };
@@ -1071,7 +1076,55 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       {/* ─────────────────────────────────────────────────────────────────────────── */}
       {/* ── STEP 2: QUYẾT ĐỊNH & TIÊU CHÍ (100 ĐIỂM) ──────────────────────────── */}
       {/* ─────────────────────────────────────────────────────────────────────────── */}
-      {currentStep === 2 && (
+      {currentStep === 2 && !customizing && !!selectedRefDecision && (
+        <Card className="border-slate-200/90 shadow-2xs bg-white">
+          <CardContent className="space-y-4 p-3.5 sm:p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-slate-600">Lấy từ thư viện <span className="font-medium text-slate-900">Quyết định &amp; thang điểm</span>. Sửa riêng cho đợt này thì bấm Tuỳ chỉnh.</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="w-full sm:w-72">
+                  <Select value={selectedRefDecision} onValueChange={handleSelectReference}>
+                    <SelectTrigger className="h-9 bg-blue-50/50 text-xs border-blue-200 text-[#21409A] font-medium" aria-label="Chọn quyết định từ thư viện">
+                      <SelectValue placeholder="Chọn quyết định từ thư viện…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(library.data ?? []).map((ref) => (
+                        <SelectItem key={ref.id} value={ref.id}>{ref.decisionNumber} - {ref.title.slice(0, 32)}...</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button type="button" variant="outline" size="sm" className="h-9 gap-1.5 text-xs" onClick={() => setCustomizing(true)}>
+                  <Pencil className="h-3.5 w-3.5" />Tuỳ chỉnh
+                </Button>
+              </div>
+            </div>
+            <DecisionOverview collapseGuide data={{
+              decisionNumber, title: decisionTitle, issuedDate,
+              file: dropFile ? null : currentFile, contentGuide, passingScore,
+              criteria: criteriaList.map(c => ({ name: c.name, maxScore: c.maxScore, scoringMode: c.scoringMode ?? "SUM", subCriteriaRequests: c.subCriteria.map(child => ({ name: child.name, maxScore: child.maxScore })) })),
+            }} />
+            <div className="flex items-center justify-between border-t border-slate-100 pt-3.5">
+              <Button type="button" variant="outline" size="sm" onClick={handlePrevStep} className="h-8 gap-1.5 text-xs font-medium">
+                <ArrowLeft className="h-3.5 w-3.5" />Quay lại bước 1
+              </Button>
+              <div className="flex items-center gap-3">
+                {!isStep2Valid && (
+                  <span className="text-xs text-amber-600 font-medium flex items-center gap-1">
+                    <AlertCircle className="h-3.5 w-3.5 text-amber-500 shrink-0" />{step2Errors[0]}
+                  </span>
+                )}
+                <Button type="button" size="sm" onClick={handleNextStep} disabled={!isStep2Valid}
+                  className="h-8 bg-[#21409A] hover:bg-[#21409A]/90 text-white font-semibold text-xs gap-1.5 shadow-2xs px-4 disabled:opacity-50 disabled:cursor-not-allowed">
+                  Tiếp theo<ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {currentStep === 2 && (customizing || !selectedRefDecision) && (
         <div className="space-y-3">
           {/* Section A: Quyết định ban hành */}
           <Card className="border-slate-200/90 shadow-2xs bg-white">
