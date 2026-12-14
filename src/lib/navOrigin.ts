@@ -29,6 +29,7 @@ const LABELS: [string, string][] = [
   ["/council/scoring", "Hội đồng của tôi"],
   ["/councils", "Hội đồng"],
   ["/faculty/councils", "Hội đồng"],
+  ["/faculty/schedule", "Giai đoạn khoa"],
   ["/university/councils", "Hội đồng"],
   ["/dashboard", "Trang chủ"],
 ];

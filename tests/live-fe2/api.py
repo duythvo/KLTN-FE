@@ -1,7 +1,7 @@
 """Gọi API fe2 trực tiếp (dữ liệu hàng loạt, ca lỗi) — ít băng thông hơn giao diện."""
 import json, os, urllib.request
 B = 'https://api.rushcord.click'
-PW = os.environ.get("LIVE_TEST_PASSWORD", "Password123!")
+PW = os.environ["LIVE_TEST_PASSWORD"]  # đặt biến môi trường, không ghi mật khẩu vào repo
 _tok = {}
 def req(p, body=None, who='admin', method=None, raw=False, files=None):
     if who not in _tok and who is not None:

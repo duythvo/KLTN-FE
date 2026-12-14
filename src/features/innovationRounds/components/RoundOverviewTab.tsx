@@ -29,7 +29,6 @@ import { toast } from "sonner";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { getErrorMessage } from "@/lib/utils";
 import { departmentScheduleApi, useDepartmentScheduleAction } from "../departmentSchedule";
-import { DepartmentSchedulesCard } from "./DepartmentSchedulesCard";
 import {
 useInnovationRoundDetail,
 useInnovationRounds,
@@ -213,7 +212,6 @@ export function RoundOverviewTab({
         }
       />
 
-      {isActive && <DepartmentSchedulesCard roundId={selectedRound?.id} active />}
       {advanceDialog}
 
       <RoundPhaseJumpPanel roundId={selectedRound?.id} phases={phases} active={selectedRound?.innovationRoundStatus === "ACTIVE"} />

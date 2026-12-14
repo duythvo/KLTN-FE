@@ -3,7 +3,7 @@ import { useMyCouncils } from "@/features/councils/hooks/useCouncils";
 import iuhLogo from "@/assets/1. Logo chính thức/Logo chính thức.webp";
 import iuhLogoMini from "@/assets/2. Logo rút gọn/Logo rút gọn.webp";
 import { useAuth } from "@/context/AuthContext";
-import { ScanSearch, FileCheck2 } from "lucide-react";
+import { ScanSearch, FileCheck2, CalendarClock } from "lucide-react";
 import {
 canCreateCouncil,
 canCreateInnovation,
@@ -513,6 +513,13 @@ export function Sidebar({
           isMatch: (p: string) => p.startsWith("/innovations/unit-minutes"),
         },
         {
+          label: "Giai đoạn khoa",
+          to: "/faculty/schedule",
+          icon: CalendarClock,
+          show: isFacultyAdminUser,
+          isMatch: (p: string) => p === "/faculty/schedule",
+        },
+        {
           label: "Hội đồng Khoa",
           icon: Gavel,
           show: isFacultyAdminUser,
@@ -586,6 +593,10 @@ export function Sidebar({
               isMatch: (p: string, s: string) =>
                 p === "/innovation-rounds/create" || (p === "/innovation-rounds" && s.includes("tab=create")),
             },
+            ...(!isFacultyAdminUser ? [{
+              label: "Giai đoạn khoa", to: "/faculty/schedule", icon: CalendarClock,
+              isMatch: (p: string) => p === "/faculty/schedule",
+            }] : []),
             {
               label: "Đồng bộ AI", to: "/innovation-rounds/duplicate-scan", icon: ScanSearch,
               isMatch: (p: string) => p === "/innovation-rounds/duplicate-scan",

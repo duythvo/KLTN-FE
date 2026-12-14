@@ -20,6 +20,8 @@ export const ROUTE_ROLES: Record<string, string[]> = {
   "/innovations/unit-minutes": ["ADMIN", "QUAN_TRI_VIEN_KHOA", "QUAN_TRI_VIEN_QLKH_HTQT"],
   "/innovations/unit-minutes/new": ["ADMIN", "QUAN_TRI_VIEN_KHOA", "QUAN_TRI_VIEN_QLKH_HTQT"],
   "/faculty/councils": FACULTY_ADMINS,
+  // API department-schedules: ADMIN, QLKH, QTV khoa
+  "/faculty/schedule": ["ADMIN", "QUAN_TRI_VIEN_KHOA", "QUAN_TRI_VIEN_QLKH_HTQT"],
   "/admin/innovations": ROUND_ADMINS,
   "/university/councils": SCHOOL_COUNCIL_ADMINS,
   "/councils": COUNCIL_VIEWERS,
