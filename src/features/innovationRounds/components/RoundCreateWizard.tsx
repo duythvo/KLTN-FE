@@ -526,6 +526,12 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       if (!phases.some(p => p.phaseType === type)) errors.push(`Thiếu giai đoạn bắt buộc: ${PHASE_NAMES[type]}`);
     }
     if (phases.filter(p => p.isDeadline).length > 1) errors.push("Chỉ được đặt một hạn chót ràng buộc");
+    const seen = new Set<string>();
+    phases.forEach((p, i) => {
+      const key = p.phaseType === "SCORING" ? `SCORING_${p.reviewCouncilLevel}` : p.phaseType;
+      if (seen.has(key)) errors.push(`GĐ ${i + 1} ("${p.name || "Chưa đặt tên"}"): Trùng loại với giai đoạn khác, mỗi loại chỉ một giai đoạn`);
+      seen.add(key);
+    });
     const rStart = startDate ? new Date(startDate) : null;
     const rEnd = endDate ? new Date(endDate) : null;
 
@@ -581,10 +587,11 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
   const handlePhasesChange = (next: PhaseItemState[]) => setPhases(chainPhases(next));
 
   const handleAddPhase = () => {
-    const defaultType: PhaseType = (["SUBMISSION", "SCORING", "ANNOUNCEMENT"] as const)
-      .find(type => !phases.some(p => p.phaseType === type)) || "SCORING";
-    const newLevel: ReviewCouncilLevel =
-      phases.some(p => p.phaseType === "SCORING" && p.reviewCouncilLevel === "KHOA") ? "TRUONG" : "KHOA";
+    // mỗi đợt có đúng một Nộp, Chấm Khoa, Chấm Trường, Công bố: thêm loại còn thiếu, đủ rồi thì không thêm
+    const slot = ([["SUBMISSION", "KHOA"], ["SCORING", "KHOA"], ["SCORING", "TRUONG"], ["ANNOUNCEMENT", "KHOA"]] as const)
+      .find(([type, level]) => !phases.some(p => p.phaseType === type && (type !== "SCORING" || p.reviewCouncilLevel === level)));
+    if (!slot) { toast.info("Đợt đã đủ 4 giai đoạn: Nộp hồ sơ, Chấm cấp Khoa, Chấm cấp Trường, Công bố"); return; }
+    const [defaultType, newLevel] = slot as [PhaseType, ReviewCouncilLevel];
     const nextIndex = phases.findIndex(p => phaseOrder(p.phaseType, p.reviewCouncilLevel) > phaseOrder(defaultType, newLevel));
     const insertAt = nextIndex < 0 ? phases.length : nextIndex;
     // a new phase starts with empty dates: pre-filled dates would have to be corrected one by one
@@ -652,6 +659,29 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     const found = library.data?.find(d => d.id === refId);
     if (found) applyRule(found);
   };
+
+  const pickDecisionPdf = (file?: File) => {
+    if (!file) return;
+    const problem = pdfProblem(file);
+    if (problem) { toast.error(problem); return; }
+    setDecisionFile(file); setDropFile(false);
+  };
+  /** File PDF quyết định: hiện file đang dùng (lấy từ thư viện), chưa có thì cho tải lên, có rồi thì cho thay. */
+  const shownFile = dropFile ? null : currentFile;
+  const decisionFileSlot = (
+    <div className="flex flex-wrap items-center gap-2">
+      {decisionFile ? <span className="inline-flex items-center gap-1 text-slate-900"><FileText className="h-3.5 w-3.5 text-[#21409A]" />{decisionFile.name}<span className="text-xs text-slate-500">(lưu khi tạo đợt)</span></span>
+        : shownFile ? <button type="button" className="inline-flex items-center gap-1 text-[#21409A] hover:underline"
+            onClick={() => decisionFileApi.open(shownFile.decisionId).catch((err) => toast.error(getErrorMessage(err, "Không mở được file PDF")))}>
+            <FileText className="h-3.5 w-3.5" />{shownFile.name}</button>
+        : <span className="text-slate-500">Chưa có file</span>}
+      <label className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-dashed border-[#21409A] px-2.5 text-xs font-medium text-[#21409A] hover:bg-blue-50">
+        <Upload className="h-3.5 w-3.5" />{decisionFile || shownFile ? "Thay file" : "Tải lên PDF"}
+        <input type="file" accept=".pdf" className="sr-only" onChange={(e) => { pickDecisionPdf(e.target.files?.[0]); e.target.value = ""; }} />
+      </label>
+      {decisionFile && <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setDecisionFile(null)}>Bỏ file mới</Button>}
+    </div>
+  );
 
   const attachTemplates = async (roundId: string) => {
     const failed: string[] = [];
@@ -1096,7 +1126,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                 </Button>
               </div>
             </div>
-            <DecisionOverview collapseGuide data={{
+            <DecisionOverview collapseGuide fileSlot={decisionFileSlot} data={{
               decisionNumber, title: decisionTitle, issuedDate,
               file: dropFile ? null : currentFile, contentGuide, passingScore,
               criteria: criteriaList.map(c => ({ name: c.name, maxScore: c.maxScore, scoringMode: c.scoringMode ?? "SUM", subCriteriaRequests: c.subCriteria.map(child => ({ name: child.name, maxScore: child.maxScore })) })),

@@ -1,13 +1,14 @@
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
-import { AlertTriangle, FileText, GripVertical, MoreHorizontal, Users } from "lucide-react";
+import { AlertTriangle, FileText, GripVertical, MoreHorizontal, Plus, Users } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { SearchableSelect, type SearchableSelectOption } from "@/components/ui/searchable-select";
+import { MultiSelectList, type MultiSelectOption } from "@/components/ui/multi-select";
 import { cn } from "@/lib/utils";
 import type { CouncilMemberRole, PlannedCouncil, PlannedInnovation, PlannedMember } from "@/services/council.types";
 
@@ -31,13 +32,18 @@ interface Props {
   councils: PlannedCouncil[];
   /** innovationId → tác giả + đồng tác giả (để báo "Có tác giả" theo phương án hiện tại, kể cả sau khi kéo thả). */
   authoredBy: Map<string, Set<string>>;
-  addOptions: SearchableSelectOption[];
+  /** Giảng viên chưa ngồi hội đồng nào trong phương án (thêm nhiều người một lần). */
+  memberOptions: MultiSelectOption[];
+  /** Sáng kiến chưa xếp vào hội đồng nào (gỡ ra hoặc chưa chia). */
+  unassigned: PlannedInnovation[];
   onRename: (ci: number, name: string) => void;
   onMoveMember: (from: number, userId: string, to: number) => void;
   onMoveInnovation: (from: number, innovationId: string, to: number) => void;
   onSetRole: (ci: number, userId: string, role: CouncilMemberRole) => void;
   onRemoveMember: (ci: number, userId: string) => void;
-  onAddMember: (ci: number, userId: string) => void;
+  onAddMembers: (ci: number, userIds: string[]) => void;
+  onAddInnovations: (ci: number, innovationIds: string[]) => void;
+  onRemoveInnovation: (ci: number, innovationId: string) => void;
   /** Nút đặt bên phải thanh tab (kiểm tra, lịch, tạo) — như vùng nút cạnh tab của Chrome. */
   actions?: ReactNode;
   /** Đặt dưới thanh tab, cùng hàng với tên hội đồng (trạng thái, lịch). */
@@ -54,7 +60,9 @@ function conflictsOf(c: PlannedCouncil, authoredBy: Map<string, Set<string>>) {
  * phải là hội đồng đang chọn với thành viên và sáng kiến đủ rộng. Chuyển người / bài: kéo thẻ thả lên tên hội đồng
  * bên trái, hoặc nút ⋯ → Chuyển sang (dùng được bằng bàn phím). Có bao nhiêu hội đồng cũng không phải cuộn ngang.
  */
-export function PlanBoard({ councils, authoredBy, addOptions, onRename, onMoveMember, onMoveInnovation, onSetRole, onRemoveMember, onAddMember, actions, toolbar }: Props) {
+export function PlanBoard({ councils, authoredBy, memberOptions, unassigned, onRename, onMoveMember, onMoveInnovation, onSetRole, onRemoveMember,
+  onAddMembers, onAddInnovations, onRemoveInnovation, actions, toolbar }: Props) {
+  const [adding, setAdding] = useState<"members" | "innovations" | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(KeyboardSensor));
   const [picked, setPicked] = useState(0);
   const ci = Math.min(picked, Math.max(0, councils.length - 1));
@@ -109,7 +117,11 @@ export function PlanBoard({ councils, authoredBy, addOptions, onRename, onMoveMe
           </div>
 
           <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto lg:grid-cols-2 lg:overflow-visible">
-            <Zone label={`Thành viên (${council.members.length})`}>
+            <Zone label={`Thành viên (${council.members.length})`} action={
+              <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs text-[#21409A]" disabled={!memberOptions.length}
+                onClick={() => setAdding("members")} title={memberOptions.length ? undefined : "Đã xếp hết giảng viên đã chọn"}>
+                <Plus className="h-3.5 w-3.5" />Thêm giảng viên
+              </Button>}>
               {council.members.map((m) => (
                 <Card key={m.userId} id={`m|${ci}|${m.userId}`} label={m.fullName}>
                   <MemberLine member={m} />
@@ -125,27 +137,39 @@ export function PlanBoard({ councils, authoredBy, addOptions, onRename, onMoveMe
                   </CardMenu>
                 </Card>
               ))}
-              <SearchableSelect value="" onChange={(v) => v && onAddMember(ci, v)} disabled={addOptions.length === 0}
-                placeholder={addOptions.length ? "Thêm giảng viên" : "Đã xếp hết giảng viên"} searchPlaceholder="Tìm giảng viên"
-                options={addOptions} />
             </Zone>
 
-            <Zone label={`Sáng kiến (${council.innovations.length})`}>
+            <Zone label={`Sáng kiến (${council.innovations.length})`} note={unassigned.length ? `${unassigned.length} bài chưa xếp` : undefined} action={
+              <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs text-[#21409A]" disabled={!unassigned.length}
+                onClick={() => setAdding("innovations")} title={unassigned.length ? undefined : "Mọi sáng kiến đã có hội đồng"}>
+                <Plus className="h-3.5 w-3.5" />Thêm sáng kiến
+              </Button>}>
               {council.innovations.length === 0 && <p className="py-2 text-center text-xs text-slate-400">Chưa có sáng kiến</p>}
               {council.innovations.map((i) => (
                 <Card key={i.innovationId} id={`i|${ci}|${i.innovationId}`} label={i.innovationName}>
                   <InnovationLine item={i} hasAuthor={council.members.some((m) => authoredBy.get(i.innovationId)?.has(m.userId))} />
-                  {councils.length > 1 && (
-                    <CardMenu label={`Chuyển ${i.innovationName}`}>
-                      <MoveItems targets={others} councils={councils} authors={authoredBy.get(i.innovationId)} onMove={(to) => onMoveInnovation(ci, i.innovationId, to)} />
-                    </CardMenu>
-                  )}
+                  <CardMenu label={`Thao tác với ${i.innovationName}`}>
+                    <MoveItems targets={others} councils={councils} authors={authoredBy.get(i.innovationId)} onMove={(to) => onMoveInnovation(ci, i.innovationId, to)} />
+                    {others.length > 0 && <DropdownMenuSeparator />}
+                    <DropdownMenuItem className="text-red-600" onSelect={() => onRemoveInnovation(ci, i.innovationId)}>Gỡ khỏi hội đồng</DropdownMenuItem>
+                  </CardMenu>
                 </Card>
               ))}
             </Zone>
           </div>
         </section>
       </div>
+      {adding && (
+        <PickDialog key={`${ci}-${adding}`} title={adding === "members" ? `Thêm giảng viên vào ${council.name}` : `Thêm sáng kiến vào ${council.name}`}
+          searchPlaceholder={adding === "members" ? "Tìm giảng viên" : "Tìm sáng kiến"}
+          options={adding === "members" ? memberOptions : unassigned.map((i) => ({
+            value: i.innovationId, label: i.innovationName, sublabel: i.departmentName ?? undefined,
+            // tác giả / đồng tác giả đang ngồi hội đồng này: chỉ cảnh báo, vẫn chọn được
+            badge: council.members.some((m) => authoredBy.get(i.innovationId)?.has(m.userId)) ? "Có tác giả" : undefined,
+          }))}
+          onClose={() => setAdding(null)}
+          onConfirm={(ids) => { if (adding === "members") onAddMembers(ci, ids); else onAddInnovations(ci, ids); setAdding(null); }} />
+      )}
       <DragOverlay>
         {dragging && <div className="w-64 cursor-grabbing truncate rounded-md border border-[#21409A]/40 bg-white px-2.5 py-1.5 text-sm shadow-lg">{dragging}</div>}
       </DragOverlay>
@@ -179,12 +203,37 @@ function CouncilTab({ index, council, active, dragging, conflicts, onSelect }: {
   );
 }
 
-function Zone({ label, children }: { label: string; children: ReactNode }) {
+function Zone({ label, note, action, children }: { label: string; note?: string; action?: ReactNode; children: ReactNode }) {
   return (
     <div className="min-h-0 space-y-1 rounded-lg bg-white/60 p-1.5 lg:overflow-y-auto">
-      <p className="px-1 text-xs font-medium text-slate-500">{label}</p>
+      <div className="flex items-center gap-2 px-1">
+        <p className="text-xs font-medium text-slate-500">{label}</p>
+        {note && <span className="text-xs font-medium text-amber-700">· {note}</span>}
+        {action && <div className="ml-auto">{action}</div>}
+      </div>
       {children}
     </div>
+  );
+}
+
+/** Chọn nhiều giảng viên / sáng kiến một lần (có tìm kiếm, chọn tất cả). */
+function PickDialog({ title, searchPlaceholder, options, onClose, onConfirm }: {
+  title: string; searchPlaceholder: string; options: MultiSelectOption[]; onClose: () => void; onConfirm: (ids: string[]) => void;
+}) {
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="flex max-h-[85dvh] flex-col sm:max-w-xl">
+        <DialogHeader><DialogTitle className="text-[#21409A]">{title}</DialogTitle></DialogHeader>
+        <MultiSelectList label={title} searchPlaceholder={searchPlaceholder} className="min-h-64 flex-1" value={picked} onChange={setPicked} options={options} />
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Đóng</Button>
+          <Button className="bg-[#21409A] text-white hover:bg-[#21409A]/90" disabled={!picked.size} onClick={() => onConfirm([...picked])}>
+            Thêm {picked.size || ""}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

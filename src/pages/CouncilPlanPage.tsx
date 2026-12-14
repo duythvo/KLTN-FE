@@ -150,11 +150,24 @@ export default function CouncilPlanPage() {
     next[to].members.push({ ...member, role: "UY_VIEN" });
   });
   const removeMember = (ci: number, userId: string) => edit((next) => { next[ci].members = next[ci].members.filter((m) => m.userId !== userId); });
-  const addMember = (ci: number, userId: string) => edit((next) => {
-    const c = candidates.find((x) => x.userId === userId);
-    if (c && !next.some((k) => k.members.some((m) => m.userId === userId)))
-      next[ci].members.push({ userId: c.userId, fullName: c.fullName, personalId: c.personalId, departmentName: c.departmentName, role: "UY_VIEN", sheets: 0 });
+  const addMembers = (ci: number, userIds: string[]) => edit((next) => {
+    for (const userId of userIds) {
+      const c = candidates.find((x) => x.userId === userId);
+      if (c && !next.some((k) => k.members.some((m) => m.userId === userId)))
+        next[ci].members.push({ userId: c.userId, fullName: c.fullName, personalId: c.personalId, departmentName: c.departmentName, role: "UY_VIEN", sheets: 0 });
+    }
   });
+  // mọi sáng kiến của phương án (lúc chia); bài gỡ khỏi hội đồng nằm ở "chưa xếp" để thêm lại vào hội đồng khác
+  const allInnovations = useMemo(() => (plan?.councils ?? []).flatMap((c) => c.innovations), [plan]);
+  const placed = new Set(councils.flatMap((c) => c.innovations.map((i) => i.innovationId)));
+  const unassignedInnovations = allInnovations.filter((i) => !placed.has(i.innovationId));
+  const addInnovations = (ci: number, ids: string[]) => edit((next) => {
+    for (const id of ids) {
+      const item = allInnovations.find((i) => i.innovationId === id);
+      if (item && !next.some((k) => k.innovations.some((i) => i.innovationId === id))) next[ci].innovations.push(item);
+    }
+  });
+  const removeInnovation = (ci: number, id: string) => edit((next) => { next[ci].innovations = next[ci].innovations.filter((i) => i.innovationId !== id); });
   const rename = (ci: number, name: string) => setCouncils((all) => all.map((c, i) => i === ci ? { ...c, name } : c));
   const setRole = (ci: number, userId: string, role: CouncilMemberRole) => setCouncils((all) => all.map((c, i) => i !== ci ? c : {
     ...c, members: c.members.map((m) => m.userId === userId ? { ...m, role } : role !== "UY_VIEN" && m.role === role ? { ...m, role: "UY_VIEN" } : m),
@@ -168,6 +181,7 @@ export default function CouncilPlanPage() {
   const checks = [
     { label: "Chia đều bài", ok: fairness.maxLoad - fairness.minLoad <= 1, title: `Số bài các hội đồng lệch nhau tối đa 1: mỗi hội đồng ${fairness.minLoad}–${fairness.maxLoad} bài; mỗi người ${fairness.minSheets}–${fairness.maxSheets} phiếu` },
     { label: "Tránh tác giả trong HĐ", ok: fairness.conflicts === 0, title: `${fairness.conflicts} bài nằm trong hội đồng có tác giả — chỉ cảnh báo, tác giả vẫn được chấm` },
+    { label: "Xếp hết sáng kiến", ok: unassignedInnovations.length === 0, title: `${unassignedInnovations.length} sáng kiến chưa có hội đồng — vẫn tạo được, thêm sau ở trang hội đồng` },
     { label: "Đủ Chủ tịch, Thư ký", ok: fairness.invalid === 0, title: `Mỗi hội đồng cần 1 Chủ tịch, 1 Thư ký, ≥ 3 người — ${fairness.invalid} hội đồng chưa đủ` },
   ];
   const innovationCount = pool.data?.innovationCount ?? 0;
@@ -218,9 +232,9 @@ export default function CouncilPlanPage() {
             <div className="grid min-h-0 flex-1 gap-4 p-4 lg:grid-cols-[360px_minmax(0,1fr)]">
               {/* ── Trái: đợt, khoa, lọc, chọn ── */}
               <div className="flex min-h-0 flex-col gap-2.5">
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid gap-2">
                   <Select value={roundId} onValueChange={(v) => { setRoundId(v); reset(); }}>
-                    <SelectTrigger aria-label="Đợt" className={`${input} ${level === "KHOA" ? "" : "col-span-2"}`}><SelectValue placeholder="Chọn đợt" /></SelectTrigger>
+                    <SelectTrigger aria-label="Đợt" className={input}><SelectValue placeholder="Chọn đợt" /></SelectTrigger>
                     <SelectContent>{rounds.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent>
                   </Select>
                   {level === "KHOA" && (
@@ -310,9 +324,10 @@ export default function CouncilPlanPage() {
         ) : plan && (
           <section aria-label="Tinh chỉnh hội đồng" className="flex min-h-0 flex-1 flex-col">
             <PlanBoard councils={councils} authoredBy={authoredBy}
-              addOptions={unassigned.map((c) => ({ value: c.userId, label: c.fullName, sublabel: c.departmentName ?? undefined }))}
+              memberOptions={unassigned.map((c) => ({ value: c.userId, label: c.fullName, sublabel: c.departmentName ?? undefined, badge: c.authored > 0 ? "Có sáng kiến" : undefined }))}
+              unassigned={unassignedInnovations}
               onRename={rename} onMoveMember={moveMember} onMoveInnovation={moveInnovation} onSetRole={setRole}
-              onRemoveMember={removeMember} onAddMember={addMember} toolbar={<>
+              onRemoveMember={removeMember} onAddMembers={addMembers} onAddInnovations={addInnovations} onRemoveInnovation={removeInnovation} toolbar={<>
                 {/* gộp 3 kiểm tra + lưu ý thành một nút; bấm để xem chi tiết */}
                 <details className="relative">
                   <summary className={`flex h-8 cursor-pointer list-none items-center gap-1 whitespace-nowrap rounded-md border px-2.5 text-xs font-medium ${problems ? "border-amber-300 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}>

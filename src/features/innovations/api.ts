@@ -69,6 +69,9 @@ export const innovationApi = {
   getSchoolStageCounts: (params?: { roundId?: string; departmentId?: string }) =>
     apiClient.get<{ result: Record<string, number> }>("/api/innovations/all/stage-counts", { params }),
 
+  /** GET /api/innovations/{innovationId}/editable — tác giả còn sửa được (bản nháp, hoặc đã nộp mà còn trong hạn nộp) */
+  canEdit: (id: string) => apiClient.get<{ result: boolean }>(`/api/innovations/${id}/editable`),
+
   /** GET /api/innovations/{innovationId} */
   getById: (id: string) =>
     apiClient.get<ApiInnovationResponse>(`/api/innovations/${id}`),
