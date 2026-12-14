@@ -20,13 +20,15 @@ const STATUS_LABEL: Record<PhaseState, string> = { COMPLETED: "Hoàn thành", AC
  * Phases of a process: full-width progress bar, then one card per phase stacked vertically
  * (innovation rounds and evaluation periods). Pass onSelect to make the cards selectable.
  */
-export function PhaseTimeline({ items, progress, title = "Giai đoạn", loading, emptyText = "Chưa có giai đoạn", emptyAction, selectedKey, onSelect }: {
+export function PhaseTimeline({ items, progress, title = "Giai đoạn", loading, emptyText = "Chưa có giai đoạn", emptyAction, actions, selectedKey, onSelect }: {
   items: PhaseItem[];
   progress: number;
   title?: string;
   loading?: boolean;
   emptyText?: string;
   emptyAction?: ReactNode;
+  /** Thao tác ở đầu khung (vd. Chuyển giai đoạn). */
+  actions?: ReactNode;
   selectedKey?: string;
   onSelect?: (key: string) => void;
 }) {
@@ -38,7 +40,10 @@ export function PhaseTimeline({ items, progress, title = "Giai đoạn", loading
             <Layers className="h-4 w-4 text-[#21409A]" aria-hidden />
             {title}
           </h3>
-          {items.length > 0 && <span className="text-sm font-semibold tabular-nums text-[#21409A]">{progress}%</span>}
+          <div className="flex items-center gap-3">
+            {actions}
+            {items.length > 0 && <span className="text-sm font-semibold tabular-nums text-[#21409A]">{progress}%</span>}
+          </div>
         </div>
         {items.length > 0 && (
           <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Tiến độ"

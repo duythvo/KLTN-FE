@@ -19,7 +19,6 @@ Calendar,
 Clock,
 Edit,
 FileCheck2,
-FileCode,
 FileText,
 Loader2,
 Plus,
@@ -30,7 +29,6 @@ import { toast } from "sonner";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { getErrorMessage } from "@/lib/utils";
 import { departmentScheduleApi, useDepartmentScheduleAction } from "../departmentSchedule";
-import { useNavigate } from "react-router-dom";
 import { DepartmentSchedulesCard } from "./DepartmentSchedulesCard";
 import {
 useInnovationRoundDetail,
@@ -59,7 +57,6 @@ interface RoundStatistics {
 interface RoundOverviewTabProps {
   selectedRoundId?: string;
   onSelectRoundId: (id: string) => void;
-  onNavigateToTemplates: (roundId: string) => void;
   onNavigateToCreate: () => void;
   onEditRound?: (round: InnovationRoundResponse) => void;
 }
@@ -67,7 +64,6 @@ interface RoundOverviewTabProps {
 export function RoundOverviewTab({
   selectedRoundId,
   onSelectRoundId,
-  onNavigateToTemplates,
   onNavigateToCreate,
   onEditRound,
 }: RoundOverviewTabProps) {
@@ -115,14 +111,6 @@ export function RoundOverviewTab({
   const isDraft = selectedRound?.innovationRoundStatus === "DRAFT";
   const isActive = selectedRound?.innovationRoundStatus === "ACTIVE";
   const academicYear = selectedRound?.academicYear;
-  const navigate = useNavigate();
-  // Mẫu 4 / Mẫu 5: danh sách sáng kiến được Trường công nhận — lấy mẫu của đợt (chưa có thì sao chép từ thư viện) rồi mở trang điền
-  const announcement = useDepartmentScheduleAction(async (type: "MAU_4" | "MAU_5") =>
-    (await apiClient.post<{ result: string }>(`/api/innovation-rounds/${selectedRound!.id}/announcement-templates/${type}`)).data.result);
-  const openAnnouncement = (type: "MAU_4" | "MAU_5") => announcement.mutate(type, {
-    onSuccess: (templateId) => navigate(`/templates-v3/${templateId}/fill`),
-    onError: (e) => toast.error(getErrorMessage(e, "Không mở được mẫu danh sách công bố")),
-  });
   const [confirmAdvance, advanceDialog] = useConfirmDialog();
   const advanceRound = useDepartmentScheduleAction((id: string) => departmentScheduleApi.advanceRound(id));
   const onAdvance = async () => {
@@ -186,35 +174,6 @@ export function RoundOverviewTab({
                 Chỉnh sửa
               </Button>
             )}
-            {selectedRound && (isActive || selectedRound.innovationRoundStatus === "COMPLETE") && (
-              <>
-                <Button variant="outline" size="sm" disabled={announcement.isPending} onClick={() => openAnnouncement("MAU_4")} className="gap-1.5"
-                  title="Danh sách công bố — sáng kiến không chấm điểm">
-                  <FileCheck2 className="h-4 w-4" aria-hidden />Mẫu 4
-                </Button>
-                <Button variant="outline" size="sm" disabled={announcement.isPending} onClick={() => openAnnouncement("MAU_5")} className="gap-1.5"
-                  title="Danh sách công bố — sáng kiến có chấm điểm">
-                  <FileCheck2 className="h-4 w-4" aria-hidden />Mẫu 5
-                </Button>
-              </>
-            )}
-            {selectedRound && isActive && (
-              <Button variant="outline" size="sm" onClick={onAdvance} disabled={advanceRound.isPending} className="gap-1.5">
-                {advanceRound.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <SkipForward className="h-4 w-4" aria-hidden />}
-                Chuyển giai đoạn
-              </Button>
-            )}
-            {selectedRound && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onNavigateToTemplates(selectedRound.id)}
-                className="gap-1.5 text-[#21409A]"
-              >
-                <FileCode className="h-4 w-4" aria-hidden />
-                Biểu mẫu
-              </Button>
-            )}
             <Button size="sm" onClick={onNavigateToCreate} className="gap-1.5 bg-[#21409A] text-white hover:bg-[#1b347d]">
               <Plus className="h-4 w-4" aria-hidden />
               Tạo đợt mới
@@ -238,6 +197,12 @@ export function RoundOverviewTab({
       <RoundPhaseList
         phases={phases}
         loading={loadingDetail}
+        actions={selectedRound && isActive ? (
+          <Button variant="outline" size="sm" onClick={onAdvance} disabled={advanceRound.isPending} className="h-8 gap-1.5 text-xs">
+            {advanceRound.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <SkipForward className="h-3.5 w-3.5" aria-hidden />}
+            Chuyển giai đoạn
+          </Button>
+        ) : undefined}
         emptyAction={
           selectedRound && onEditRound ? (
             <Button variant="outline" size="sm" className="gap-1.5 text-[#21409A]" onClick={() => onEditRound(selectedRound)}>
