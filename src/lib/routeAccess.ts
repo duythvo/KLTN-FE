@@ -20,6 +20,8 @@ const SYSTEM_ADMINS = ["ADMIN"];
 
 export const ROUTE_ROLES: Record<string, string[]> = {
   "/faculty/innovations": FACULTY_ADMINS,
+  "/innovations/unit-minutes": ["ADMIN", "QUAN_TRI_VIEN_KHOA", "QUAN_TRI_VIEN_QLKH_HTQT"],
+  "/innovations/unit-minutes/new": ["ADMIN", "QUAN_TRI_VIEN_KHOA", "QUAN_TRI_VIEN_QLKH_HTQT"],
   "/faculty/councils": FACULTY_ADMINS,
   "/admin/innovations": ROUND_ADMINS,
   "/university/councils": SCHOOL_COUNCIL_ADMINS,

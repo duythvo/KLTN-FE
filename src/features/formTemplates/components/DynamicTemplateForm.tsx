@@ -9,13 +9,15 @@ import type { MarkerFormValues } from "../markerFormValidation";
 import { MarkerTemplateForm } from "./MarkerTemplateForm";
 
 export const hasDynamicSources = (fields: FieldSchema[]): boolean => fields.some(f => f.source || f.columns && hasDynamicSources(f.columns));
-export function DynamicTemplateForm({ templateId, versionId, fields, initialValues = {}, initialContext, roundId, readOnly, onSubmit, onChange, onContextChange, fixedContext = false, sampleButton = false }: {
+export function DynamicTemplateForm({ templateId, versionId, fields, initialValues = {}, initialContext, roundId, readOnly, onSubmit, onChange, onContextChange, fixedContext = false, contextNote, sampleButton = false }: {
   templateId: string; versionId: string; fields: FieldSchema[]; initialValues?: MarkerFormValues; initialContext?: SourceContext;
   roundId?: string; readOnly?: boolean; onChange?: (values: MarkerFormValues) => void;
   /** latest source context (which author / innovation each auto-filled row belongs to); the page saves it with a draft */
   onContextChange?: (context: SourceContext) => void;
   /** round and innovation are given by the page (đăng ký / sửa sáng kiến): no pickers, only "Cập nhật dữ liệu" */
   fixedContext?: boolean;
+  /** dòng giải thích thay cho câu mặc định khi fixedContext */
+  contextNote?: string;
   /** show "Điền dữ liệu mẫu" (fills empty fields only) */
   sampleButton?: boolean;
   onSubmit?: (values: MarkerFormValues, context: SourceContext) => Promise<void>;
@@ -57,7 +59,7 @@ export function DynamicTemplateForm({ templateId, versionId, fields, initialValu
         <option value="">Chọn sáng kiến</option>{innovations.data?.map(i => <option key={i.id} value={i.id}>{i.name}</option>)}
       </select></label>}
       </>}
-      {fixedContext && <p className="flex-1 text-sm text-slate-600">Dữ liệu tự điền lấy từ sáng kiến đang đăng ký (tác giả, đồng tác giả…). Sửa đồng tác giả xong thì bấm "Cập nhật dữ liệu".</p>}
+      {fixedContext && <p className="flex-1 text-sm text-slate-600">{contextNote ?? "Dữ liệu tự điền lấy từ sáng kiến đang đăng ký (tác giả, đồng tác giả…). Sửa đồng tác giả xong thì bấm \"Cập nhật dữ liệu\"."}</p>}
       <Button type="button" variant="outline" disabled={resolved.isFetching || !context.roundId} onClick={() => void resolved.refetch()}>Cập nhật dữ liệu</Button>
     </div>}
     {resolved.isFetching && <p role="status" className="text-sm text-slate-600">Đang lấy dữ liệu nguồn…</p>}

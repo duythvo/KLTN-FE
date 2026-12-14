@@ -21,6 +21,8 @@ export interface SourceContext {
   innovationId?: string | null; roundId?: string | null; departmentId?: string | null; rowBindings?: Record<string, string[]>;
   /** Biểu mẫu đánh giá viên chức / thi đua: đợt, người (hoặc phiếu), hồ sơ thi đua đơn vị. */
   periodId?: string | null; userId?: string | null; evaluationId?: string | null; dossierId?: string | null;
+  /** Chỉ lấy các sáng kiến này vào danh sách sáng kiến (vd. Mẫu 3 lập từ các sáng kiến đã chọn). */
+  innovationIds?: string[] | null;
 }
 /** Ô chữ ký: ai ký và ở bước thứ mấy của luồng ký (cùng bước = ký song song). */
 export type SignerKind = "CREATOR" | "SUBJECT" | "MEETING_SECRETARY" | "UNIT_ROLE" | "SCHOOL_ROLE" | "PICK";
