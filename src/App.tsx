@@ -33,6 +33,7 @@ const CouncilDetailPage       = lazy(() => import("@/pages/CouncilDetailPage"));
 const CouncilPlanPage         = lazy(() => import("@/pages/CouncilPlanPage"));
 const CouncilScoreSheetsPage  = lazy(() => import("@/pages/CouncilScoreSheetsPage"));
 const ScoringRuleSetsPage = lazy(() => import("@/pages/ScoringRuleSetsPage"));
+const RecognitionDecisionsPage = lazy(() => import("@/pages/RecognitionDecisionsPage"));
 const InnovationRoundsPage    = lazy(() => import("@/pages/InnovationRoundsPage"));
 const DuplicateScanPage       = lazy(() => import("@/pages/DuplicateScanPage"));
 const TemplateFieldEditor     = lazy(() => import("@/pages/TemplateEditorPage"));
@@ -241,6 +242,7 @@ function App() {
               <Route path="/innovation-rounds" element={<RoleRoute allowedRoles={ROUTE_ROLES["/innovation-rounds"]}><InnovationRoundsPage /></RoleRoute>} />
               <Route path="/innovation-rounds/duplicate-scan" element={<RoleRoute allowedRoles={ROUTE_ROLES["/innovation-rounds/duplicate-scan"]}><DuplicateScanPage /></RoleRoute>} />
               <Route path="/innovation-rounds/scoring-rules" element={<RoleRoute allowedRoles={ROUTE_ROLES["/innovation-rounds/scoring-rules"]}><ScoringRuleSetsPage /></RoleRoute>} />
+              <Route path="/innovation-rounds/recognition" element={<RoleRoute allowedRoles={ROUTE_ROLES["/innovation-rounds/recognition"]}><RecognitionDecisionsPage /></RoleRoute>} />
               <Route path="/innovation-rounds/:subpage" element={<RoleRoute allowedRoles={ROUTE_ROLES["/innovation-rounds/:subpage"]}><InnovationRoundsPage /></RoleRoute>} />
               <Route path="/templates" element={<Navigate to="/innovation-rounds?tab=templates" replace />} />
               <Route path="/templates/:id/visual-editor" element={<RoleRoute allowedRoles={ROUTE_ROLES["/templates/:id/visual-editor"]}><TemplateFieldEditor /></RoleRoute>} />

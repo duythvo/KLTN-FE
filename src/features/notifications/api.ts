@@ -28,7 +28,8 @@ export type NotificationType =
   | "RESCORE_REQUESTED"
   | "SCORE_DEVIATION_FLAGGED"
   | "SCORING_DEADLINE_SOON"
-  | "INNOVATION_REASSIGNED";
+  | "INNOVATION_REASSIGNED"
+  | "INNOVATION_RECOGNIZED";
 
 /** Mức ưu tiên: high = việc phải làm ngay (đỏ), medium = cần xem (vàng), low = để biết (xám). */
 export type NotificationPriority = "high" | "medium" | "low";

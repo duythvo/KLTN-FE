@@ -20,6 +20,8 @@ export interface InnovationResponse {
   innovationName: string;
   basicText?: string;
   authorId?: string; authorName?: string; authorEmail?: string; departmentName?: string;
+  /** Quyết định công bố (chưa công bố: trống). */
+  recognitionDecisionId?: string; recognitionDecisionNumber?: string; recognitionIssuedDate?: string;
   status: InnovationStatus;
   isScore?: boolean;
   coInnovations?: InnovationCoInnovationRequest[];

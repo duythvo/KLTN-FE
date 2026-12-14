@@ -43,6 +43,7 @@ const ICONS: Record<NotificationType, typeof Bell> = {
   SCORE_DEVIATION_FLAGGED: AlertTriangle,
   SCORING_DEADLINE_SOON: AlarmClock,
   INNOVATION_REASSIGNED: Shuffle,
+  INNOVATION_RECOGNIZED: BadgeCheck,
 };
 
 /** Màu theo mức ưu tiên: viền trái + icon (đỏ = làm ngay, vàng = cần xem, xám/xanh = để biết). */

@@ -56,6 +56,8 @@ import { DuplicateCheckPanel } from "@/features/duplicateCheck/DuplicateCheckPan
 import { DuplicateAlert } from "@/features/duplicateCheck/DuplicateAlert";
 import { InnovationFormContent } from "./InnovationFormContent";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
+import { recognitionApi } from "@/features/recognition/api";
+import { getErrorMessage } from "@/lib/utils";
 
 const DEFAULT_DEPARTMENTS = [
   "Khoa Công nghệ thông tin",
@@ -675,6 +677,16 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
                       <span className="text-slate-500">Trạng thái hiện tại:</span>
                       {existingInnovation?.status ? <InnovationStatusBadge status={existingInnovation.status} /> : <span className="font-semibold text-slate-800">Bản nháp</span>}
                     </div>
+                    {existingInnovation?.recognitionDecisionId && (
+                      <div className="flex justify-between gap-2 text-xs">
+                        <span className="text-slate-500">Quyết định công bố:</span>
+                        <button type="button" className="text-right font-medium text-[#21409A] hover:underline"
+                          onClick={() => recognitionApi.openFile(existingInnovation.recognitionDecisionId!).catch((e) => toast.error(getErrorMessage(e, "Không mở được file PDF")))}>
+                          {existingInnovation.recognitionDecisionNumber}
+                          {existingInnovation.recognitionIssuedDate ? ` · ${format(new Date(existingInnovation.recognitionIssuedDate), "dd/MM/yyyy")}` : ""}
+                        </button>
+                      </div>
+                    )}
                     <div className="flex justify-between text-xs">
                       <span className="text-slate-500">Thời gian tạo:</span>
                       <span className="text-slate-700">

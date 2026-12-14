@@ -22,6 +22,7 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { innovationApi } from "../api";
 import { innovationRoundApi } from "@/features/innovationRounds/api";
+import { RoundGuideButton } from "@/features/innovationRounds/components/DecisionOverview";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 import { getErrorMessage } from "@/lib/utils";
 
@@ -253,7 +254,7 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
 
   return (
     <main className="w-full min-w-0 space-y-5 p-4" data-innovation-wizard>
-      <PageHeader title={innovationId ? "Chỉnh sửa hồ sơ sáng kiến" : "Đăng ký sáng kiến mới"} breadcrumbs={[{ label: innovationId ? "Chỉnh sửa hồ sơ sáng kiến" : "Đăng ký sáng kiến mới" }]} actions={<><p className="text-sm text-slate-600">Đợt: {setup.roundName}</p></>} />
+      <PageHeader title={innovationId ? "Chỉnh sửa hồ sơ sáng kiến" : "Đăng ký sáng kiến mới"} breadcrumbs={[{ label: innovationId ? "Chỉnh sửa hồ sơ sáng kiến" : "Đăng ký sáng kiến mới" }]} actions={<><p className="text-sm text-slate-600">Đợt: {setup.roundName}</p><RoundGuideButton roundId={setup.roundId} /></>} />
       <ol className="flex flex-wrap gap-2" aria-label="Các bước">
         {steps.map((label, i) => (
           <li key={i} aria-current={i === step ? "step" : undefined}
