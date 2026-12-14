@@ -182,8 +182,7 @@ export default function FacultyInnovationsPage() {
         }
       >
         <DataTable mobileCards
-          columns={[
-            selection.column(innovations),
+          columns={selection.columns(innovations, [
             {
               header: "STT",
               align: "center",
@@ -242,6 +241,7 @@ export default function FacultyInnovationsPage() {
               header: "Thao tác",
               align: "right",
               width: "w-24",
+              headerClassName: "pr-4",
               className: "pr-4",
               cell: (item: InnovationResponse) => (
                 <TableActions>
@@ -252,10 +252,10 @@ export default function FacultyInnovationsPage() {
                 </TableActions>
               ),
             },
-          ]}
+          ])}
           data={innovations}
           isLoading={isLoading}
-          onRowClick={(item) => navigate(`/innovations/${item.id}`)}
+          onRowClick={selection.rowClick((item) => navigate(`/innovations/${item.id}`))}
           emptyMessage="Chưa có sáng kiến nào phù hợp"
           emptyDescription={
             keyword || status !== "ALL" || !isDefaultRound || stage !== ALL_STAGE

@@ -2,7 +2,7 @@ import { useState } from "react";
 import DOMPurify from "dompurify";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { BookOpen, ChevronDown, FileText, ListChecks } from "lucide-react";
+import { BookOpen, CircleHelp, FileText, ListChecks } from "lucide-react";
 import { SectionHeader } from "@/components/common/SectionHeader";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -22,9 +22,32 @@ const criteriaOf = (decision?: InnovationDecisionResponse): ScoringCriteriaReque
   (decision?.scoringCriteria ?? []).map((c) => ({ name: c.name, maxScore: c.maxScore, scoringMode: c.scoringMode ?? "SUM",
     subCriteriaRequests: (c.subCriteria ?? []).map((s) => ({ name: s.name, maxScore: s.maxScore })) }));
 
-/** Quyết định, nội dung hướng dẫn và thang điểm — chỉ đọc. {@code collapseGuide}: hướng dẫn thu gọn (bước tạo đợt). */
+/** Nội dung hướng dẫn (HTML soạn ở "Quyết định & thang điểm"), đã lọc an toàn. */
+function GuideContent({ html }: { html: string }) {
+  return <div className="prose prose-sm max-w-none text-slate-700" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(html) }} />;
+}
+
+/** Nút "?" mở cửa sổ đọc nội dung hướng dẫn. */
+export function GuideHelpButton({ html, title = "Nội dung hướng dẫn" }: { html?: string; title?: string }) {
+  const [open, setOpen] = useState(false);
+  if (!html) return null;
+  return (
+    <>
+      <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5 text-xs text-[#21409A]" onClick={() => setOpen(true)} aria-label={`Xem ${title.toLowerCase()}`}>
+        <CircleHelp className="h-4 w-4" />Xem hướng dẫn
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
+          <DialogHeader><DialogTitle className="flex items-center gap-2 text-[#21409A]"><CircleHelp className="h-5 w-5" />{title}</DialogTitle></DialogHeader>
+          <GuideContent html={html} />
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+/** Quyết định, nội dung hướng dẫn và thang điểm — chỉ đọc. {@code collapseGuide}: hướng dẫn mở bằng nút "?" (bước tạo đợt). */
 export function DecisionOverview({ data, collapseGuide = false }: { data: DecisionOverviewData; collapseGuide?: boolean }) {
-  const [guideOpen, setGuideOpen] = useState(!collapseGuide);
   const openPdf = (id: string) => decisionFileApi.open(id).catch((e) => toast.error(getErrorMessage(e, "Không mở được file PDF")));
   return (
     <div className="space-y-5">
@@ -42,13 +65,10 @@ export function DecisionOverview({ data, collapseGuide = false }: { data: Decisi
       </section>
 
       <section className="space-y-2">
-        <SectionHeader icon={BookOpen} title="Nội dung hướng dẫn" actions={collapseGuide && data.contentGuide ? (
-          <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 text-xs" aria-expanded={guideOpen} onClick={() => setGuideOpen((o) => !o)}>
-            {guideOpen ? "Thu gọn" : "Xem nội dung"}<ChevronDown className={`h-3.5 w-3.5 transition-transform ${guideOpen ? "rotate-180" : ""}`} />
-          </Button>
-        ) : undefined} />
+        <SectionHeader icon={BookOpen} title="Nội dung hướng dẫn" actions={collapseGuide ? <GuideHelpButton html={data.contentGuide} /> : undefined} />
         {!data.contentGuide ? <p className="text-sm text-slate-500">Chưa có nội dung.</p>
-          : guideOpen && <div className="prose prose-sm max-w-none text-slate-700" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(data.contentGuide) }} />}
+          : collapseGuide ? <p className="text-sm text-slate-500">Bấm "Xem hướng dẫn" để đọc tiêu chuẩn công nhận, cách đánh giá sáng kiến.</p>
+          : <GuideContent html={data.contentGuide} />}
       </section>
 
       <section className="space-y-2">
@@ -73,7 +93,7 @@ export function RoundGuideButton({ roundId }: { roundId: string }) {
   return (
     <>
       <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setOpen(true)}>
-        <BookOpen className="h-4 w-4" />Hướng dẫn
+        <CircleHelp className="h-4 w-4" />Hướng dẫn
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">

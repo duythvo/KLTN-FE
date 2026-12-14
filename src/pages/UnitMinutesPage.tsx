@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Download, Eye, FileText, Loader2, Plus } from "lucide-react";
+import { Eye, FileText, Loader2, Plus } from "lucide-react";
 import { DataTableCard } from "@/components/common/DataTableCard";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,7 @@ const today = () => new Date().toLocaleDateString("en-CA");
 const viDateTime = (iso: string) => new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" });
 
 /** Xem PDF (tab mới, như hồ sơ sáng kiến), tải Word / PDF — cho biên bản vừa lập và các biên bản đã lưu. */
-function DocumentActions({ id, name, compact = false }: { id: string; name: string; compact?: boolean }) {
+function DocumentActions({ id, name }: { id: string; name: string }) {
   const [busy, setBusy] = useState<"view" | "docx" | "pdf" | null>(null);
   const view = async () => {
     const tab = window.open("", "_blank"); // mở trước khi tải, nếu không trình duyệt chặn cửa sổ bật lên
@@ -40,17 +40,17 @@ function DocumentActions({ id, name, compact = false }: { id: string; name: stri
     try { saveDownload(await documentBlob(id, kind), `${name}.${kind}`); }
     catch (e) { toast.error(getErrorMessage(e, "Không tải được file")); } finally { setBusy(null); }
   };
-  const size = compact ? "h-8 text-xs" : "";
+  // cùng kiểu nút với "Hồ sơ sáng kiến": Xem PDF / Tải về (logo Word) / Tải PDF (logo PDF)
   return (
-    <div className="flex flex-wrap gap-2">
-      <Button type="button" variant={compact ? "ghost" : "default"} size="sm" className={`gap-1.5 ${size}`} disabled={!!busy} onClick={() => void run("view")}>
-        {busy === "view" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Eye className="h-4 w-4" />}Xem PDF
+    <div className="flex max-w-full shrink-0 flex-wrap justify-end gap-2">
+      <Button type="button" size="sm" variant="outline" className="bg-white" disabled={!!busy} onClick={() => void run("view")} aria-label={`Xem PDF ${name} trong tab mới`}>
+        {busy === "view" ? <Loader2 className="size-4 animate-spin" /> : <Eye className="size-4" />}Xem PDF
       </Button>
-      <Button type="button" variant={compact ? "ghost" : "outline"} size="sm" className={`gap-1.5 ${size}`} disabled={!!busy} onClick={() => void run("docx")}>
-        {busy === "docx" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}Word
+      <Button type="button" size="sm" variant="outline" className="bg-white" disabled={!!busy} onClick={() => void run("docx")} aria-label={`Tải file Word ${name}`}>
+        {busy === "docx" ? <Loader2 className="size-4 animate-spin" /> : <img src="/icons/file-word.svg" alt="" aria-hidden="true" className="size-5 shrink-0" />}Tải về
       </Button>
-      <Button type="button" variant={compact ? "ghost" : "outline"} size="sm" className={`gap-1.5 ${size}`} disabled={!!busy} onClick={() => void run("pdf")}>
-        {busy === "pdf" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}PDF
+      <Button type="button" size="sm" variant="outline" className="bg-white" disabled={!!busy} onClick={() => void run("pdf")} aria-label={`Tải file PDF ${name}`}>
+        {busy === "pdf" ? <Loader2 className="size-4 animate-spin" /> : <img src="/icons/file-pdf.svg" alt="" aria-hidden="true" className="size-5 shrink-0" />}Tải PDF
       </Button>
     </div>
   );
@@ -121,17 +121,20 @@ export default function UnitMinutesPage() {
                 <p className="flex items-center gap-1"><Plus className="h-4 w-4" />Chọn sáng kiến trên danh sách sáng kiến để lập biên bản.</p>
               </div>
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <div className="grid gap-3">
                 {rows.map((m) => (
-                  <li key={m.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 text-sm">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium text-slate-900">{m.departmentName ?? "Tất cả đơn vị"} · {m.innovationCount} sáng kiến</p>
-                      <p className="text-xs text-slate-500">{[m.roundName, m.generatedBy, viDateTime(m.createdAt)].filter(Boolean).join(" · ")}</p>
+                  <div key={m.id} className="flex min-w-0 flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50/60 p-4 sm:flex-row sm:items-center">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-[#21409A]"><FileText className="size-5" /></div>
+                      <div className="min-w-0">
+                        <p className="break-words text-sm font-semibold text-slate-900">{m.departmentName ?? "Tất cả đơn vị"} · {m.innovationCount} sáng kiến</p>
+                        <p className="mt-0.5 text-xs text-slate-500">{[m.roundName, m.generatedBy, viDateTime(m.createdAt)].filter(Boolean).join(" · ")}</p>
+                      </div>
                     </div>
-                    <DocumentActions id={m.id} name={`Bien ban hop don vi - ${m.departmentName ?? "QLKH"}`} compact />
-                  </li>
+                    <DocumentActions id={m.id} name={`Bien ban hop don vi - ${m.departmentName ?? "QLKH"}`} />
+                  </div>
                 ))}
-              </ul>
+              </div>
             )}
         </DataTableCard>
       )}

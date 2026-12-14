@@ -29,7 +29,7 @@ import {
 FileText,
 Plus,
 } from "lucide-react";
-import { useMemo,useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -80,6 +80,8 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
     size: pageSize,
     keyword: keyword || undefined,
     status: queryStatus,
+    roundId: roundFilter === "ALL" ? undefined : roundFilter,
+    scoreType: scoreTypeFilter === "ALL" ? undefined : scoreTypeFilter,
   });
 
   const { mutate: submit, isPending: isSubmitting } = useSubmitInnovation();
@@ -102,18 +104,8 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
     keyword || status !== "ALL" || !isDefaultRound || scoreTypeFilter !== "ALL"
   );
 
-  // Client-side filtering for Round and Score Type if backend endpoint doesn't support them directly
-  const innovations = useMemo(() => {
-    return rawInnovations.filter((item) => {
-      if (roundFilter !== "ALL") {
-        const itemRoundId = item.innovationRoundResponse?.id;
-        if (itemRoundId !== roundFilter) return false;
-      }
-      if (scoreTypeFilter === "SCORE" && !item.isScore) return false;
-      if (scoreTypeFilter === "NO_SCORE" && item.isScore) return false;
-      return true;
-    });
-  }, [rawInnovations, roundFilter, scoreTypeFilter]);
+  // đợt / loại lọc ở server: số đếm, phân trang và dữ liệu luôn khớp nhau
+  const innovations = rawInnovations;
 
   const handleSubmit = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -216,6 +208,8 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
       },
       {
         header: "Thao tác",
+        align: "right",
+        headerClassName: "pr-4",
         className: "text-right pr-4 min-w-[140px]",
         cell: (item) => (
           <TableActions>

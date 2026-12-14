@@ -32,6 +32,16 @@ export function ScoringRuleRow({ rule, busy, onView, onEdit, onCopy, onDefault, 
             </li>
           ))}
         </ul>
+        {/* file PDF quyết định: tạo đợt từ quyết định này thì đợt dùng luôn file, không phải tải lại */}
+        {rule.decisionFileName
+          ? <button type="button" onClick={onOpenPdf} title="Mở file PDF quyết định"
+              className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-red-100 bg-red-50/60 px-2 py-1 text-xs text-slate-700 hover:border-red-200 hover:bg-red-50">
+              <img src="/icons/file-pdf.svg" alt="" aria-hidden="true" className="size-4 shrink-0" /><span className="truncate">{rule.decisionFileName}</span>
+            </button>
+          : <button type="button" onClick={() => fileInput.current?.click()} disabled={busy}
+              className="inline-flex items-center gap-1.5 rounded-md border border-dashed border-slate-300 px-2 py-1 text-xs text-slate-500 hover:border-[#21409A] hover:text-[#21409A]">
+              <img src="/icons/file-pdf.svg" alt="" aria-hidden="true" className="size-4 shrink-0 opacity-60" />Chưa có file PDF · Đính kèm
+            </button>}
       </div>
       <div className="flex shrink-0 items-center gap-1">
         <Button variant="outline" size="sm" onClick={onView}><Eye className="h-4 w-4" />Xem</Button>

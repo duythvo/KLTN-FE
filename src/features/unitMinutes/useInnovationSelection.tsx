@@ -2,13 +2,20 @@ import { useState } from "react";
 import type { ColumnDef } from "@/components/common/DataTable";
 import type { InnovationResponse } from "@/services/innovation.types";
 
-/** Chọn nhiều sáng kiến trên danh sách (giữ khi đổi trang), dùng cho Mẫu 3 và xuất Excel. */
+export type SelectionMode = "excel" | "minutes";
+
+/**
+ * Chọn nhiều sáng kiến trên danh sách (giữ khi đổi trang). Ô chọn chỉ hiện khi đang ở chế độ chọn
+ * (bấm "Xuất Excel" hoặc "Biên bản họp (Mẫu 3)").
+ */
 export function useInnovationSelection() {
+  const [mode, setMode] = useState<SelectionMode | null>(null);
   const [picked, setPicked] = useState<Map<string, InnovationResponse>>(new Map());
   const toggle = (row: InnovationResponse) => setPicked((m) => { const n = new Map(m); if (n.has(row.id)) n.delete(row.id); else n.set(row.id, row); return n; });
   const setMany = (rows: InnovationResponse[], on: boolean) => setPicked((m) => { const n = new Map(m); rows.forEach((r) => (on ? n.set(r.id, r) : n.delete(r.id))); return n; });
   const clear = () => setPicked(new Map());
-  /** Cột ô chọn đặt đầu bảng: tiêu đề chọn / bỏ cả trang. */
+  const start = (next: SelectionMode) => { setMode(next); clear(); };
+  const stop = () => { setMode(null); clear(); };
   const column = (pageRows: InnovationResponse[]): ColumnDef<InnovationResponse> => {
     const all = pageRows.length > 0 && pageRows.every((r) => picked.has(r.id));
     return {
@@ -18,6 +25,9 @@ export function useInnovationSelection() {
         onChange={() => toggle(row)} onClick={(e) => e.stopPropagation()} />,
     };
   };
-  return { picked: [...picked.values()], count: picked.size, column, setMany, clear };
+  /** Cột của bảng: thêm cột ô chọn ở đầu khi đang chọn. */
+  const columns = (pageRows: InnovationResponse[], base: ColumnDef<InnovationResponse>[]) => (mode ? [column(pageRows), ...base] : base);
+  /** Đang chọn: bấm dòng thì chọn / bỏ chọn thay vì mở chi tiết. */
+  const rowClick = (open: (row: InnovationResponse) => void) => (row: InnovationResponse) => (mode ? toggle(row) : open(row));
+  return { mode, picked: [...picked.values()], count: picked.size, columns, rowClick, setMany, clear, start, stop };
 }
-

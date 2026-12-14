@@ -16,6 +16,9 @@ interface UseMyInnovationsOptions {
   size?: number;
   status?: string;
   keyword?: string;
+  roundId?: string;
+  /** SCORE / NO_SCORE */
+  scoreType?: string;
   enabled?: boolean;
 }
 
@@ -28,14 +31,16 @@ export function useMyInnovations({
   size = 10,
   status,
   keyword,
+  roundId,
+  scoreType,
   enabled = true,
 }: UseMyInnovationsOptions = {}) {
   const qc = useQueryClient();
 
   const { data, isLoading, isFetching, isPlaceholderData, isError, error, refetch } = useQuery({
-    queryKey: innovationKeys.list({ page, size, status, keyword }),
+    queryKey: innovationKeys.list({ page, size, status, keyword, roundId, scoreType }),
     queryFn: async () => {
-      const res = await innovationApi.getMyInnovations({ page, size, status, keyword });
+      const res = await innovationApi.getMyInnovations({ page, size, status, keyword, roundId, scoreType });
       return res.data.result;
     },
     enabled,
@@ -48,9 +53,9 @@ export function useMyInnovations({
   useEffect(() => {
     if (data && data.hasNext) {
       qc.prefetchQuery({
-        queryKey: innovationKeys.list({ page: page + 1, size, status, keyword }),
+        queryKey: innovationKeys.list({ page: page + 1, size, status, keyword, roundId, scoreType }),
         queryFn: async () => {
-          const res = await innovationApi.getMyInnovations({ page: page + 1, size, status, keyword });
+          const res = await innovationApi.getMyInnovations({ page: page + 1, size, status, keyword, roundId, scoreType });
           return res.data.result;
         },
         staleTime: 5 * 60 * 1000,
@@ -58,15 +63,15 @@ export function useMyInnovations({
     }
     if (page > 0) {
       qc.prefetchQuery({
-        queryKey: innovationKeys.list({ page: page - 1, size, status, keyword }),
+        queryKey: innovationKeys.list({ page: page - 1, size, status, keyword, roundId, scoreType }),
         queryFn: async () => {
-          const res = await innovationApi.getMyInnovations({ page: page - 1, size, status, keyword });
+          const res = await innovationApi.getMyInnovations({ page: page - 1, size, status, keyword, roundId, scoreType });
           return res.data.result;
         },
         staleTime: 5 * 60 * 1000,
       });
     }
-  }, [data, page, size, status, keyword, qc]);
+  }, [data, page, size, status, keyword, roundId, scoreType, qc]);
 
   return {
     innovations: data?.content ?? [],
