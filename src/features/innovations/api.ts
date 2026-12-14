@@ -32,6 +32,9 @@ export const innovationApi = {
     size?: number;
     status?: string;
     keyword?: string;
+    roundId?: string;
+    /** SCORE / NO_SCORE */
+    scoreType?: string;
   }) =>
     apiClient.get<ApiInnovationPageResponse>("/api/innovations", { params }),
 

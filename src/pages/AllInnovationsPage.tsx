@@ -160,7 +160,9 @@ export default function AllInnovationsPage() {
       },
       {
         header: "Thao tác",
-        className: "min-w-[220px] text-right pr-5",
+        align: "right",
+        headerClassName: "pr-7",
+        className: "w-32 text-right pr-5",
         cell: (item) => (
           <TableActions className="pr-2">
             <TableViewButton
@@ -174,7 +176,7 @@ export default function AllInnovationsPage() {
     ],
     [page, pageSize, navigate]
   );
-  const tableColumns = [selection.column(innovations), ...columns];
+  const tableColumns = selection.columns(innovations, columns);
 
   return (
     <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
@@ -283,7 +285,7 @@ export default function AllInnovationsPage() {
           data={innovations}
           keyExtractor={(item) => item.id}
           isLoading={isLoading}
-          onRowClick={(item) => navigate(`/innovations/${item.id}`)}
+          onRowClick={selection.rowClick((item) => navigate(`/innovations/${item.id}`))}
           emptyMessage={hasActiveFilters ? "Không tìm thấy sáng kiến phù hợp" : `Chưa có sáng kiến ở mục "${currentStage.label}"`}
           pagination={{
             page,
