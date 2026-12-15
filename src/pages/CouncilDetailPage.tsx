@@ -395,11 +395,6 @@ export default function CouncilDetailPage() {
         title={council.name}
         badge={
           <div className="flex items-center gap-2">
-            {council.code && (
-              <Badge variant="outline" className="text-xs bg-slate-50">
-                {council.code}
-              </Badge>
-            )}
             <Badge className={`border-transparent ${councilStatusOf(council.status).className}`}>
               {councilStatusOf(council.status).label}
             </Badge>

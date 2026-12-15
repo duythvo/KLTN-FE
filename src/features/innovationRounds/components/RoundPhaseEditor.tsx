@@ -98,7 +98,6 @@ export function RoundPhaseEditor({ phases, selectedIndex, startDate, endDate, er
                     <p className="mt-1 break-words text-base text-slate-700">{p.name || "Chưa đặt tên"}</p>
                     <p className="mt-2 text-[13px] text-slate-600">{p.startDate ? format(new Date(p.startDate), "dd/MM/yyyy") : "Chưa chọn ngày"} đến {p.endDate ? format(new Date(p.endDate), "dd/MM/yyyy") : "chưa chọn ngày"}</p>
                     {p.description && <p className="mt-2 line-clamp-2 break-words text-sm text-slate-600">{p.description}</p>}
-                    {p.isDeadline && <p className="mt-2 text-sm font-medium text-[#21409A]">Hạn chót ràng buộc</p>}
                     {p.allowLateSubmission && <p className="mt-2 text-sm text-slate-700">Nộp trễ đến {p.lateSubmissionUntil ? format(new Date(p.lateSubmissionUntil), "dd/MM/yyyy") : "…"}</p>}
                   </button>
                   {phases.length > 1 && <Button type="button" variant="ghost" size="icon" className="shrink-0 text-slate-600 hover:text-red-700"
@@ -155,13 +154,6 @@ export function RoundPhaseEditor({ phases, selectedIndex, startDate, endDate, er
           {phase.phaseType === "SUBMISSION" && <fieldset className="space-y-4 border-t border-slate-200 pt-5">
             <legend className="sr-only">Quy định hạn nộp hồ sơ</legend>
             <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-slate-700">
-              <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[#21409A]" checked={phase.isDeadline}
-                onChange={e => onChange(phases.map((p, i) => i === selectedIndex
-                  ? { ...p, isDeadline: e.target.checked }
-                  : e.target.checked ? { ...p, isDeadline: false } : p))} />
-              Sử dụng ngày kết thúc làm hạn chót ràng buộc cho các Khoa.
-            </label>
-            <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-slate-700">
               <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[#21409A]" checked={phase.allowLateSubmission}
                 onChange={e => update({ allowLateSubmission: e.target.checked, lateSubmissionUntil: e.target.checked ? phase.lateSubmissionUntil : "" })} />
               Cho phép nộp hồ sơ khi quá hạn giai đoạn
@@ -171,7 +163,7 @@ export function RoundPhaseEditor({ phases, selectedIndex, startDate, endDate, er
               <Input id="phase-late-until" type="date" className="sm:w-56" required min={phase.endDate ? nextDay(phase.endDate) : undefined}
                 max={lateMax(phases, endDate) || undefined} value={phase.lateSubmissionUntil ?? ""} onChange={e => update({ lateSubmissionUntil: e.target.value })} />
             </div>}
-            <p className="text-[13px] leading-relaxed text-slate-600">Hạn chót tính đến hết ngày kết thúc; nếu bật nộp trễ thì hạn chót là ngày "Nộp trễ đến". Nộp trễ được chồng lên giai đoạn Chấm cấp Khoa (bài nộp trễ tự vào hội đồng khoa đang chấm, gắn nhãn Nộp trễ) nhưng phải kết thúc trước Chấm cấp Trường.</p>
+            <p className="text-[13px] leading-relaxed text-slate-600">Hạn nộp tính đến hết ngày kết thúc (hoặc ngày "Nộp trễ đến" nếu bật nộp trễ). Khoa được tự gia hạn Nộp và Chấm của khoa, miễn nằm trong khung của đợt (đến hết Chấm cấp Khoa). Bài nộp trễ tự vào hội đồng khoa đang chấm và gắn nhãn Nộp trễ.</p>
           </fieldset>}
         </section>}
       </div>

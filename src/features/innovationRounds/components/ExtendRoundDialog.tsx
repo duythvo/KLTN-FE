@@ -17,6 +17,8 @@ import { useInnovationRoundDetail, useUpdateInnovationRound } from "../hooks/use
 
 const day = (value?: string) => (value ? format(new Date(value), "yyyy-MM-dd") : "");
 
+const shiftDay = (d: string, days: number) => { const x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + days); return x.toISOString().slice(0, 10); };
+
 interface PhaseDates { start: string; end: string; oldStart: string; oldEnd: string; source: InnovationPhaseResponse }
 
 /**
@@ -50,8 +52,20 @@ function ExtendForm({ roundId, detail, onClose }: { roundId: string; detail: Inn
     .map(p => ({ start: day(p.startDate), end: day(p.endDate), oldStart: day(p.startDate), oldEnd: day(p.endDate), source: p })));
   const [error, setError] = useState("");
 
-  const setPhase = (index: number, patch: Partial<PhaseDates>) =>
-    setPhases(current => current.map((p, i) => (i === index ? { ...p, ...patch } : p)));
+  // Kéo dài một giai đoạn làm chồng lên giai đoạn sau chưa bắt đầu: dời các giai đoạn sau lùi theo (giữ độ dài), đợt kéo dài theo.
+  // Server làm cùng luật (InnovationRoundServiceImpl.cascadeNotStarted).
+  const setPhase = (index: number, patch: Partial<PhaseDates>) => {
+    const next = phases.map((p, i) => (i === index ? { ...p, ...patch } : p));
+    for (let i = 1; i < next.length; i++) {
+      const prev = next[i - 1], p = next[i];
+      if (!prev.end || !p.start || p.start > prev.end || p.oldStart <= today) continue;
+      const days = Math.round((Date.parse(prev.end) - Date.parse(p.start)) / 86_400_000) + 1;
+      next[i] = { ...p, start: shiftDay(p.start, days), end: shiftDay(p.end, days) };
+    }
+    setPhases(next);
+    const last = next[next.length - 1]?.end;
+    if (last && last > roundEnd) setRoundEnd(last);
+  };
 
   const validate = () => {
     if (!roundEnd || roundEnd < oldRoundEnd) return "Ngày kết thúc đợt chỉ được lùi về sau.";
@@ -96,7 +110,7 @@ function ExtendForm({ roundId, detail, onClose }: { roundId: string; detail: Inn
   return (
     <>
       <div className="space-y-4">
-        <p className="text-sm text-slate-600">Chỉ được lùi ngày kết thúc; ngày bắt đầu chỉ đổi được với giai đoạn chưa bắt đầu.</p>
+        <p className="text-sm text-slate-600">Chỉ được lùi ngày kết thúc; ngày bắt đầu chỉ đổi được với giai đoạn chưa bắt đầu. Kéo dài một giai đoạn thì các giai đoạn sau chưa bắt đầu tự lùi theo. Hội đồng đang mở và lịch các khoa đang kết thúc cùng ngày với Chấm cấp Khoa sẽ dời theo.</p>
         <div className="max-w-xs space-y-1.5">
           <Label htmlFor="extend-round-end">Kết thúc đợt</Label>
           <Input id="extend-round-end" type="date" min={oldRoundEnd} value={roundEnd} onChange={e => setRoundEnd(e.target.value)} />
