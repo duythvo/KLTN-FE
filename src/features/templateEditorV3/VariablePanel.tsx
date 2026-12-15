@@ -20,7 +20,7 @@ SquareCheck,Table2,Trash2,X
 import { useId,useMemo,useState,type ReactNode } from "react";
 import type { PlacedImage,PlacedVariable } from "./adapter";
 import type { V3TableAnalysis } from "./api";
-import { COLUMN_TYPES,isChoiceType,isPictureType,TEXT_TYPES,TYPE_LABELS } from "./fields";
+import { COLUMN_TYPES,isChoiceType,isPictureType,isUnitSignature,TEXT_TYPES,TYPE_LABELS } from "./fields";
 import { fieldBadge,TEXT_WRAP_OPTIONS,WRAP_OPTIONS } from "./panelOptions";
 import { INNOVATION_KEYS,typeForSource,USER_KEYS,type SmartType } from "./sources";
 import { WrapPicker } from "./WrapPicker";
@@ -112,6 +112,17 @@ export function TypeSourceFields({ field, onChange, types = TEXT_TYPES, pictures
         </select>
       </label>
       <SourceConfiguration field={field} onChange={onChange} showTypeSelector={false} />
+      {field.type === "signature" && (
+        <label className={label}>Người ký
+          <select aria-label="Người ký" className={input} value={isUnitSignature(field) ? "unit" : "author"}
+            onChange={(e) => onChange(e.target.value === "unit"
+              ? { signer: { kind: "UNIT_ROLE", role: "QUAN_TRI_VIEN_KHOA", step: 2 }, fillStep: 2 }
+              : { signer: undefined, fillStep: undefined })}>
+            <option value="author">Người điền mẫu (tác giả)</option>
+            <option value="unit">Trưởng đơn vị — ký sau khi Khoa duyệt</option>
+          </select>
+        </label>
+      )}
       {keys && (
         <label className={label}>{field.smartType === "user_data" ? "Lấy thông tin nào của người dùng?" : "Lấy thông tin nào của sáng kiến?"}
           <select aria-label="Thông tin lấy tự động" className={input} value={field.userFieldKey ?? keys[0].key}

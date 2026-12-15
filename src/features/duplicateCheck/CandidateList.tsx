@@ -37,8 +37,8 @@ export function CandidateList({ candidates, compareKey, labels, load }: {
     <>
       <ol className="space-y-2">
         {candidates.map((c, i) => (
-          <li key={c.documentId} className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 p-3">
-            <div className="min-w-0">
+          <li key={c.documentId} className="flex items-start justify-between gap-3 rounded-lg border border-slate-100 bg-slate-50 p-3">
+            <div className="min-w-0 flex-1">
               <p className="break-words text-sm font-medium text-slate-900">{i + 1}. {c.title}</p>
               <p className="text-xs text-slate-500">
                 {[c.departmentName, c.academicYear, c.recognized ? null : "Cùng đợt"].filter(Boolean).join(" · ")}
@@ -46,7 +46,7 @@ export function CandidateList({ candidates, compareKey, labels, load }: {
               </p>
               <CandidateMeta c={c} />
             </div>
-            <Button variant="outline" size="sm" onClick={() => setComparing(c)}>
+            <Button variant="outline" size="sm" className="shrink-0" onClick={() => setComparing(c)}>
               <Columns2 className="mr-1.5 h-3.5 w-3.5" /> So sánh
             </Button>
           </li>

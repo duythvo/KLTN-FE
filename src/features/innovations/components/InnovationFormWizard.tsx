@@ -1,4 +1,5 @@
 import { DynamicTemplateForm, hasDynamicSources } from "@/features/formTemplates/components/DynamicTemplateForm";
+import { isUnitSignature } from "@/features/templateEditorV3/fields";
 import { DraftCheckButton, DraftCheckResult } from "@/features/duplicateCheck/DraftCheck";
 import { useDraftCheck } from "@/features/duplicateCheck/useDraftCheck";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -203,7 +204,7 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
     } else await submit(all, sourceContexts);
   };
 
-  /** "Lưu nháp": lưu thông tin chung và phần đang điền dở của Mẫu 1 / Mẫu 2 (không bắt đủ ô bắt buộc); ở lại trang.
+  /** "Lưu nháp": lưu thông tin chung và phần đang điền dở của Mẫu 1 / Mẫu 2 (không bắt đủ ô bắt buộc); nút "Lưu nháp" xong thì về "Sáng kiến của tôi".
    *  Trả id sáng kiến (undefined: chưa lưu được). quiet: không báo "Đã lưu" (dùng trước khi AI kiểm tra). */
   const saveDraft = async (quiet = false): Promise<string | undefined> => {
     if (!name.trim() || isScore === null) { setStep(0); setError("Nhập tên sáng kiến và chọn loại sáng kiến để lưu nháp."); return; }
@@ -222,7 +223,7 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
       }
       setDirty({});
       await cache.invalidateQueries();
-      if (!quiet) toast.success("Đã lưu bản nháp. Bạn có thể điền tiếp hoặc quay lại sau.");
+      if (!quiet) toast.success("Đã lưu bản nháp. Bạn có thể điền tiếp sau ở Sáng kiến của tôi.");
       return id;
     } catch (e) {
       setError(getErrorMessage(e, "Không lưu được bản nháp."));
@@ -284,12 +285,12 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
       {form && (
         <div ref={formBox} className="[&_button[type=submit]]:hidden">
           {hasDynamicSources(setup.templates[form.type].version?.fieldsV2Json ?? []) ? <DynamicTemplateForm key={form.type}
-            templateId={setup.templates[form.type].id} versionId={setup.templates[form.type].version!.id} fields={setup.templates[form.type].version!.fieldsV2Json ?? []}
+            templateId={setup.templates[form.type].id} versionId={setup.templates[form.type].version!.id} fields={(setup.templates[form.type].version!.fieldsV2Json ?? []).filter(f => !isUnitSignature(f))}
             initialValues={values[form.type] ?? {}} initialContext={{ ...contexts[form.type], innovationId: createdId, roundId: setup.roundId }} roundId={setup.roundId} fixedContext sampleButton onChange={v => { setValues(cur => ({ ...cur, [form.type]: v })); setDirty(d => ({ ...d, [form.type]: true })); }}
             // "Lưu nháp" gửi kèm ngữ cảnh này — thiếu rowBindings thì các ô nhập tay của bảng tác giả bị bỏ
             onContextChange={c => setContexts(cur => ({ ...cur, [form.type]: c }))} onSubmit={saveStep} /> : <MarkerTemplateForm
             key={form.type}
-            fields={setup.templates[form.type].version?.fieldsV2Json ?? []}
+            fields={(setup.templates[form.type].version?.fieldsV2Json ?? []).filter(f => !isUnitSignature(f))}
             initialValues={values[form.type] ?? {}}
             prefill={{ user, innovation: { innovationName: name.trim(), isScore: isScore ?? false, coInnovations } }}
             sampleButton
@@ -303,7 +304,7 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
         <Button variant="outline" disabled={busy} onClick={() => (step === 0 ? navigate(-1) : setStep(step - 1))}>{step === 0 ? "Huỷ" : "Quay lại"}</Button>
         <div className="flex gap-2">
           {step === FORMS.length && !setup.submitted && <DraftCheckButton pending={draftCheck.isPending} onClick={() => draftCheck.mutate(undefined, { onSuccess: (r) => r && setShowCheck(true) })} />}
-          {!setup.submitted && <Button variant="outline" disabled={busy} onClick={() => saveDraft()}>Lưu nháp</Button>}
+          {!setup.submitted && <Button variant="outline" disabled={busy} onClick={async () => { if (await saveDraft()) navigate("/innovations"); }}>Lưu nháp</Button>}
           <Button className="bg-[#21409A] text-white" disabled={busy} onClick={next}>
             {busy ? "Đang xử lý…" : step < FORMS.length ? "Tiếp" : setup.submitted ? "Lưu thay đổi" : "Nộp hồ sơ"}
           </Button>

@@ -129,7 +129,7 @@ const PHASE_NAMES: Record<PhaseType, string> = {
 };
 const createInitialPhases = (): PhaseItemState[] => (["SUBMISSION", "SCORING", "ANNOUNCEMENT"] as const).map((type, index) => ({
   id: `phase-${index + 1}`, name: defaultPhaseName(type, "KHOA"), phaseType: type, reviewCouncilLevel: "KHOA",
-  startDate: "", endDate: "", description: "", isDeadline: type === "SUBMISSION", allowLateSubmission: false,
+  startDate: "", endDate: "", description: "", isDeadline: type === "SUBMISSION", allowLateSubmission: false, lateSubmissionUntil: "",
 }));
 
 export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: RoundCreateWizardProps) {
@@ -310,6 +310,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
           description: p.description || "",
           isDeadline: p.deadline !== undefined ? !!p.deadline : !!p.isDeadline,
           allowLateSubmission: !!p.allowLateSubmission,
+          lateSubmissionUntil: p.lateSubmissionUntil ? format(new Date(p.lateSubmissionUntil), "yyyy-MM-dd") : "",
         }))
       );
     }
@@ -547,7 +548,11 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       if (!p.phaseType) errors.push(`${prefix}: Chưa chọn loại giai đoạn`);
       if (p.phaseType === "SCORING" && !p.reviewCouncilLevel) errors.push(`${prefix}: Chưa chọn cấp hội đồng`);
       if ((p.isDeadline || p.allowLateSubmission) && p.phaseType !== "SUBMISSION") errors.push(`${prefix}: Hạn chót và nộp trễ chỉ áp dụng cho giai đoạn nộp hồ sơ`);
-      if (p.isDeadline && p.allowLateSubmission) errors.push(`${prefix}: Hạn chót ràng buộc không cho phép nộp quá hạn`);
+      if (p.allowLateSubmission && !p.lateSubmissionUntil) errors.push(`${prefix}: Chưa chọn ngày "Nộp trễ đến"`);
+      if (p.allowLateSubmission && p.lateSubmissionUntil && p.endDate && p.lateSubmissionUntil <= p.endDate) errors.push(`${prefix}: Ngày "Nộp trễ đến" phải sau ngày kết thúc giai đoạn`);
+      if (p.allowLateSubmission && p.lateSubmissionUntil && endDate && p.lateSubmissionUntil > endDate) errors.push(`${prefix}: Ngày "Nộp trễ đến" không được sau ngày kết thúc đợt`);
+      if (p.allowLateSubmission && p.lateSubmissionUntil && phases.some(o => (o.phaseType === "ANNOUNCEMENT" || (o.phaseType === "SCORING" && o.reviewCouncilLevel === "TRUONG")) && o.startDate && o.startDate <= p.lateSubmissionUntil))
+        errors.push(`${prefix}: Ngày "Nộp trễ đến" phải trước khi bắt đầu Chấm cấp Trường và Công bố`);
       if (!p.name.trim()) errors.push(`${prefix}: Chưa nhập tên giai đoạn`);
       if (i > 0 && phaseOrder(p.phaseType, p.reviewCouncilLevel) < phaseOrder(phases[i - 1].phaseType, phases[i - 1].reviewCouncilLevel)) {
         errors.push(`${prefix}: Thứ tự phải là nộp hồ sơ, chấm điểm, sau đó công bố`);
@@ -611,6 +616,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
         description: "",
         isDeadline: false,
         allowLateSubmission: false,
+        lateSubmissionUntil: "",
     };
     setPhases([...phases.slice(0, insertAt), newPhase, ...phases.slice(insertAt)]);
     setSelectedPhaseIndex(insertAt);
@@ -749,6 +755,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
         phaseOrer: idx + 1,
         isDeadline: p.isDeadline,
         allowLateSubmission: p.allowLateSubmission,
+        lateSubmissionUntil: p.allowLateSubmission && p.lateSubmissionUntil ? p.lateSubmissionUntil : undefined,
       })),
     };
 
@@ -1464,6 +1471,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                   error={libraryTemplates.isError}
                   selected={selectedTemplateIds}
                   onToggle={id => setSelectedTemplateIds(ids => ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id])}
+                  onSelectAll={(ids, checked) => setSelectedTemplateIds(cur => checked ? [...new Set([...cur, ...ids])] : cur.filter(x => !ids.includes(x)))}
                   empty={
                     <div className="space-y-3">
                       <p>Thư viện chưa có biểu mẫu nào.</p>

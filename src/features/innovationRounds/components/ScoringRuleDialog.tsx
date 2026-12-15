@@ -123,7 +123,8 @@ export function ScoringRuleDialog({ mode, rule, initial, saving, onClose, onSave
             </div>
           </section>
 
-          <div className="sticky bottom-0 flex justify-end gap-2 border-t bg-white py-3">
+          {/* DialogContent có p-6: kéo footer ra sát mép để che kín phần nội dung cuộn bên dưới */}
+          <div className="sticky -bottom-6 z-10 -mx-6 -mb-6 flex justify-end gap-2 border-t bg-white px-6 pb-6 pt-3">
             {readOnly ? (
               <>
                 <Button type="button" variant="ghost" onClick={onClose}>Đóng</Button>

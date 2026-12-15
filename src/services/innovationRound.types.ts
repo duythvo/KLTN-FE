@@ -72,6 +72,8 @@ export interface InnovationPhaseResponse {
   description?: string;
   phaseOrder?: number;
   allowLateSubmission?: boolean;
+  /** Nộp trễ đến hết ngày này (khi allowLateSubmission). */
+  lateSubmissionUntil?: string;
   deadline?: boolean;
   isDeadline?: boolean;
 }
@@ -116,6 +118,7 @@ export interface InnovationPhaseRequest {
   phaseOrer?: number;
   isDeadline?: boolean;
   allowLateSubmission?: boolean;
+  lateSubmissionUntil?: string;
 }
 
 export interface InnovationRoundCreationRequest {

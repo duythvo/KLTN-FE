@@ -197,7 +197,7 @@ export default function FacultyInnovationsPage() {
               cell: (item: InnovationResponse) => (
                 <div className="flex flex-col gap-1 max-w-sm">
                   <span className="line-clamp-2 text-sm leading-snug">{item.innovationName}</span>
-                  <InnovationIndicators isScore={item.isScore} coAuthorCount={item.coAuthorCount ?? item.coInnovations?.length ?? 0} />
+                  <InnovationIndicators isScore={item.isScore} coAuthorCount={item.coAuthorCount ?? item.coInnovations?.length ?? 0} lateSubmitted={item.lateSubmitted} />
                 </div>
               ),
             },

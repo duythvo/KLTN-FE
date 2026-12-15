@@ -84,6 +84,7 @@ function ExtendForm({ roundId, detail, onClose }: { roundId: string; detail: Inn
         phaseOrer: index + 1,
         isDeadline: p.source.isDeadline ?? p.source.deadline ?? false,
         allowLateSubmission: p.source.allowLateSubmission ?? false,
+        lateSubmissionUntil: p.source.allowLateSubmission && p.source.lateSubmissionUntil ? day(p.source.lateSubmissionUntil) : undefined,
       })),
     };
     update.mutate({ id: roundId, body }, {

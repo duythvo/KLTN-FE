@@ -1,5 +1,5 @@
 import { PageLoading } from "@/components/common/PageLoading";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DataTableToolbar } from "@/components/common/DataTableToolbar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FormTemplateCard } from "@/features/formTemplates/components/FormTemplateCard";
@@ -31,17 +31,22 @@ export function TemplateGrid({ templates, loading, error, empty, actions }: {
 }
 
 /** Library templates with search, audience filter and a checkbox per template (several can be picked at once). */
-export function LibraryTemplatePicker({ templates, loading, error, selected, onToggle, disabled, empty, audiences }: {
+export function LibraryTemplatePicker({ templates, loading, error, selected, onToggle, onSelectAll, disabled, empty, audiences }: {
   templates: FormTemplateListResponse[]; loading?: boolean; error?: boolean;
   selected: string[]; onToggle: (id: string) => void; disabled?: boolean; empty?: ReactNode;
+  /** chọn / bỏ chọn cùng lúc các mẫu đang hiện (theo bộ lọc) */
+  onSelectAll?: (ids: string[], checked: boolean) => void;
   /** đối tượng để lọc (mặc định: đối tượng của sáng kiến) */
   audiences?: readonly string[];
 }) {
   const [keyword, setKeyword] = useState("");
   const [audience, setAudience] = useState("ALL");
+  const visible = filterTemplates(templates, keyword, audience);
   return <div className="space-y-3">
     <TemplateFilters keyword={keyword} onKeyword={setKeyword} audience={audience} onAudience={setAudience} audiences={audiences} />
-    <TemplateGrid templates={filterTemplates(templates, keyword, audience)} loading={loading} error={error}
+    {onSelectAll && !loading && !error && visible.length > 0 &&
+      <SelectAllBox ids={visible.map(t => t.id)} selected={selected} disabled={disabled} onChange={onSelectAll} />}
+    <TemplateGrid templates={visible} loading={loading} error={error}
       empty={templates.length ? M.noMatches : (empty ?? M.emptyLibrary)}
       actions={template => {
         const checked = selected.includes(template.id);
@@ -53,4 +58,19 @@ export function LibraryTemplatePicker({ templates, loading, error, selected, onT
         </label>;
       }} />
   </div>;
+}
+
+/** Ô "Chọn tất cả" cho các mẫu đang hiện; chọn một phần thì ở trạng thái gạch ngang. */
+function SelectAllBox({ ids, selected, disabled, onChange }: {
+  ids: string[]; selected: string[]; disabled?: boolean; onChange: (ids: string[], checked: boolean) => void;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  const count = ids.filter(id => selected.includes(id)).length;
+  const all = count === ids.length;
+  useEffect(() => { if (ref.current) ref.current.indeterminate = count > 0 && !all; }, [count, all]);
+  return <label className="flex w-fit cursor-pointer items-center gap-2 px-1 text-sm font-medium text-slate-700">
+    <input ref={ref} type="checkbox" className="size-4 accent-[#21409A]" checked={all} disabled={disabled}
+      onChange={() => onChange(ids, !all)} aria-label="Chọn tất cả mẫu đang hiện" />
+    Chọn tất cả ({ids.length})
+  </label>;
 }

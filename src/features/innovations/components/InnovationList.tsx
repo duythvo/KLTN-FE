@@ -172,7 +172,7 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
             <span className="line-clamp-2 text-sm leading-snug font-medium text-slate-900">
               {item.innovationName}
             </span>
-            <InnovationIndicators isScore={item.isScore} coAuthorCount={item.coAuthorCount ?? item.coInnovations?.length ?? 0} />
+            <InnovationIndicators isScore={item.isScore} coAuthorCount={item.coAuthorCount ?? item.coInnovations?.length ?? 0} lateSubmitted={item.lateSubmitted} />
           </div>
         ),
       },

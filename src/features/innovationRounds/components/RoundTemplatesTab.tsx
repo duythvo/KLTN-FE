@@ -209,7 +209,8 @@ export function RoundTemplatesTab({ selectedRoundId, onSelectRoundId }: RoundTem
         <DialogHeader><DialogTitle>Chọn mẫu thư viện</DialogTitle></DialogHeader>
         <div className="min-h-0 overflow-y-auto">
           <LibraryTemplatePicker templates={libraryTemplates} loading={library.isLoading} error={library.isError} disabled={busy || !canAddToRound}
-            selected={picked} onToggle={id => setPicked(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id])} />
+            selected={picked} onToggle={id => setPicked(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id])}
+            onSelectAll={(ids, checked) => setPicked(p => checked ? [...new Set([...p, ...ids])] : p.filter(x => !ids.includes(x)))} />
         </div>
         <DialogFooter><Button variant="outline" disabled={busy} onClick={() => setShowLibrary(false)}>Đóng</Button>
           <Button className={primary} disabled={busy || !canAddToRound || picked.length === 0} onClick={() => void addPicked()}>

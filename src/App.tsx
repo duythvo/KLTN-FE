@@ -50,6 +50,7 @@ const AllInnovationsPage       = lazy(() => import("@/pages/AllInnovationsPage")
 const UnitMinutesPage = lazy(() => import("@/pages/UnitMinutesPage"));
 const FacultyCouncilsPage      = lazy(() => import("@/pages/FacultyCouncilsPage"));
 const FacultySchedulePage      = lazy(() => import("@/pages/FacultySchedulePage"));
+const UnitSignaturesPage       = lazy(() => import("@/pages/UnitSignaturesPage"));
 const UniversityCouncilsPage   = lazy(() => import("@/pages/UniversityCouncilsPage"));
 const CouncilScoringPage       = lazy(() => import("@/pages/CouncilScoringPage"));
 const CouncilEvaluationsPage   = lazy(() => import("@/pages/CouncilEvaluationsPage"));
@@ -108,6 +109,7 @@ function App() {
               <Route path="/innovations/unit-minutes/new" element={<RoleRoute allowedRoles={ROUTE_ROLES["/innovations/unit-minutes/new"]}><UnitMinutesPage /></RoleRoute>} />
               <Route path="/faculty/councils" element={<RoleRoute allowedRoles={ROUTE_ROLES["/faculty/councils"]}><FacultyCouncilsPage /></RoleRoute>} />
               <Route path="/faculty/schedule" element={<RoleRoute allowedRoles={ROUTE_ROLES["/faculty/schedule"]}><FacultySchedulePage /></RoleRoute>} />
+              <Route path="/faculty/signatures" element={<RoleRoute allowedRoles={ROUTE_ROLES["/faculty/signatures"]}><UnitSignaturesPage /></RoleRoute>} />
 
               {/* University Admin Specific */}
               <Route

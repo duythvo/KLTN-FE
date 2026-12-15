@@ -17,6 +17,17 @@ export interface PhaseItemState {
   description: string;
   isDeadline: boolean;
   allowLateSubmission: boolean;
+  /** yyyy-MM-dd: nộp trễ được đến hết ngày này */
+  lateSubmissionUntil: string;
+}
+
+const nextDay = (d: string) => { const x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); };
+const prevDay = (d: string) => { const x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); };
+/** Ngày "Nộp trễ đến" muộn nhất: trước Chấm cấp Trường / Công bố và không sau hết đợt. */
+function lateMax(phases: PhaseItemState[], roundEnd?: string) {
+  const school = phases.filter(p => (p.phaseType === "ANNOUNCEMENT" || (p.phaseType === "SCORING" && p.reviewCouncilLevel === "TRUONG")) && p.startDate)
+    .map(p => prevDay(p.startDate)).sort()[0];
+  return [school, roundEnd].filter(Boolean).sort()[0] as string | undefined;
 }
 
 const phaseLabels: Record<PhaseType, string> = {
@@ -88,7 +99,7 @@ export function RoundPhaseEditor({ phases, selectedIndex, startDate, endDate, er
                     <p className="mt-2 text-[13px] text-slate-600">{p.startDate ? format(new Date(p.startDate), "dd/MM/yyyy") : "Chưa chọn ngày"} đến {p.endDate ? format(new Date(p.endDate), "dd/MM/yyyy") : "chưa chọn ngày"}</p>
                     {p.description && <p className="mt-2 line-clamp-2 break-words text-sm text-slate-600">{p.description}</p>}
                     {p.isDeadline && <p className="mt-2 text-sm font-medium text-[#21409A]">Hạn chót ràng buộc</p>}
-                    {p.allowLateSubmission && <p className="mt-2 text-sm text-slate-700">Cho phép nộp quá hạn</p>}
+                    {p.allowLateSubmission && <p className="mt-2 text-sm text-slate-700">Nộp trễ đến {p.lateSubmissionUntil ? format(new Date(p.lateSubmissionUntil), "dd/MM/yyyy") : "…"}</p>}
                   </button>
                   {phases.length > 1 && <Button type="button" variant="ghost" size="icon" className="shrink-0 text-slate-600 hover:text-red-700"
                     aria-label={`Xóa giai đoạn ${index + 1}`} onClick={() => {
@@ -146,16 +157,21 @@ export function RoundPhaseEditor({ phases, selectedIndex, startDate, endDate, er
             <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-slate-700">
               <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[#21409A]" checked={phase.isDeadline}
                 onChange={e => onChange(phases.map((p, i) => i === selectedIndex
-                  ? { ...p, isDeadline: e.target.checked, allowLateSubmission: e.target.checked ? false : p.allowLateSubmission }
+                  ? { ...p, isDeadline: e.target.checked }
                   : e.target.checked ? { ...p, isDeadline: false } : p))} />
               Sử dụng ngày kết thúc làm hạn chót ràng buộc cho các Khoa.
             </label>
             <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-slate-700">
-              <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[#21409A]" checked={phase.allowLateSubmission} disabled={phase.isDeadline}
-                onChange={e => update({ allowLateSubmission: e.target.checked })} />
+              <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[#21409A]" checked={phase.allowLateSubmission}
+                onChange={e => update({ allowLateSubmission: e.target.checked, lateSubmissionUntil: e.target.checked ? phase.lateSubmissionUntil : "" })} />
               Cho phép nộp hồ sơ khi quá hạn giai đoạn
             </label>
-            <p className="text-[13px] leading-relaxed text-slate-600">Chỉ chọn một hạn chót ràng buộc, tính đến hết ngày kết thúc. Nộp quá hạn vẫn nằm trong thời gian của đợt, không vượt hạn chót và dừng khi bắt đầu chấm điểm hoặc công bố.</p>
+            {phase.allowLateSubmission && <div className="space-y-2 pl-7">
+              <Label htmlFor="phase-late-until" className="text-sm">Nộp trễ đến ngày <span className="text-red-600">*</span></Label>
+              <Input id="phase-late-until" type="date" className="sm:w-56" required min={phase.endDate ? nextDay(phase.endDate) : undefined}
+                max={lateMax(phases, endDate) || undefined} value={phase.lateSubmissionUntil ?? ""} onChange={e => update({ lateSubmissionUntil: e.target.value })} />
+            </div>}
+            <p className="text-[13px] leading-relaxed text-slate-600">Hạn chót tính đến hết ngày kết thúc; nếu bật nộp trễ thì hạn chót là ngày "Nộp trễ đến". Nộp trễ được chồng lên giai đoạn Chấm cấp Khoa (bài nộp trễ tự vào hội đồng khoa đang chấm, gắn nhãn Nộp trễ) nhưng phải kết thúc trước Chấm cấp Trường.</p>
           </fieldset>}
         </section>}
       </div>

@@ -120,7 +120,7 @@ export default function AllInnovationsPage() {
             <span className="text-xs font-semibold text-slate-900 line-clamp-2 hover:text-[#21409A]">
               {item.innovationName}
             </span>
-            <InnovationIndicators isScore={item.isScore} coAuthorCount={item.coAuthorCount ?? item.coInnovations?.length ?? 0} />
+            <InnovationIndicators isScore={item.isScore} coAuthorCount={item.coAuthorCount ?? item.coInnovations?.length ?? 0} lateSubmitted={item.lateSubmitted} />
           </div>
         ),
       },

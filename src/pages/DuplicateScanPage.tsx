@@ -11,7 +11,7 @@ import { aiAdminApi } from "@/features/duplicateCheck/api";
 const errorMessage = (e: unknown) =>
   (e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? "AI tạm thời không phản hồi.";
 
-/** Đồng bộ AI (QLKH / ADMIN): kéo lại kho đối chiếu từ BE (tự chạy 2 giờ sáng) và xem chi phí AI tháng này. */
+/** Kho đối chiếu AI (QLKH / ADMIN): kéo lại kho đối chiếu từ BE (tự chạy 2 giờ sáng) và xem chi phí AI tháng này. */
 export default function DuplicateScanPage() {
   const qc = useQueryClient();
   const [confirm, confirmDialog] = useConfirmDialog();
@@ -30,8 +30,8 @@ export default function DuplicateScanPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        breadcrumbs={[{ label: "Đợt sáng kiến", href: "/innovation-rounds" }, { label: "Đồng bộ AI" }]}
-        title="Đồng bộ AI tìm sáng kiến tương tự"
+        breadcrumbs={[{ label: "Đợt sáng kiến", href: "/innovation-rounds" }, { label: "Kho đối chiếu AI" }]}
+        title="Kho đối chiếu AI"
       />
       <Card className="border border-slate-200 shadow-xs">
         <CardContent className="space-y-3 p-4">

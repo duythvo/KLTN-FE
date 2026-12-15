@@ -2,8 +2,10 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Award, ChevronDown, FileCheck2, FileText, Loader2, Upload, X } from "lucide-react";
+import { Award, FileCheck2, FileText, Loader2, Upload, X } from "lucide-react";
+import { DataTable, type ColumnDef } from "@/components/common/DataTable";
 import { DataTableCard } from "@/components/common/DataTableCard";
+import { DataTableToolbar } from "@/components/common/DataTableToolbar";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -28,6 +30,9 @@ export default function RecognitionDecisionsPage() {
   const [roundId, setRoundId] = useState(ALL);
   const [picked, setPicked] = useState<string[]>([]);
   const [publishing, setPublishing] = useState(false);
+  const [pendingQ, setPendingQ] = useState("");
+  const [decisionQ, setDecisionQ] = useState("");
+  const [viewing, setViewing] = useState<RecognitionDecision | null>(null);
   const cache = useQueryClient();
   const filter = roundId === ALL ? undefined : roundId;
   const navigate = useNavigate();
@@ -43,8 +48,8 @@ export default function RecognitionDecisionsPage() {
     queryKey: ["innovation-rounds", "recognition-filter"],
     queryFn: async () => (await innovationRoundApi.getAll({ size: 100 })).data.result?.content ?? [],
   });
-  const pending = useQuery({ queryKey: ["recognition", "pending", filter], queryFn: () => recognitionApi.pending(filter) });
-  const decisions = useQuery({ queryKey: ["recognition", "decisions", filter], queryFn: () => recognitionApi.list(filter) });
+  const pending = useQuery({ queryKey: ["recognition", "pending", filter, pendingQ], queryFn: () => recognitionApi.pending(filter, pendingQ) });
+  const decisions = useQuery({ queryKey: ["recognition", "decisions", filter, decisionQ], queryFn: () => recognitionApi.list(filter, decisionQ) });
 
   const rows = useMemo(() => pending.data ?? [], [pending.data]);
   const selected = rows.filter((r) => picked.includes(r.innovationId));
@@ -53,6 +58,37 @@ export default function RecognitionDecisionsPage() {
   const allPicked = rows.length > 0 && rows.every((r) => picked.includes(r.innovationId));
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const toggleAll = () => setPicked(allPicked ? [] : rows.map((r) => r.innovationId));
+
+  const pendingColumns: ColumnDef<PendingRecognition>[] = [
+    {
+      header: <input type="checkbox" className="h-4 w-4 accent-[#21409A]" checked={allPicked} onChange={toggleAll} aria-label="Chọn tất cả" />,
+      width: "w-10",
+      cell: (r) => <input type="checkbox" className="h-4 w-4 accent-[#21409A]" checked={picked.includes(r.innovationId)}
+        onChange={() => toggle(r.innovationId)} onClick={(e) => e.stopPropagation()} aria-label={r.innovationName} />,
+    },
+    { header: "Tên sáng kiến", cell: (r) => <span className="font-medium text-slate-900">{r.innovationName}</span> },
+    { header: "Tác giả", cell: (r) => r.authorName ?? "—" },
+    { header: "Khoa", cell: (r) => r.departmentName ?? "—" },
+    { header: "Đợt", accessorKey: "roundName" },
+  ];
+  const decisionColumns: ColumnDef<RecognitionDecision>[] = [
+    { header: "Số quyết định", cell: (d) => <span className="font-semibold text-slate-900">{d.decisionNumber}</span> },
+    { header: "Ngày ký", cell: (d) => viDate(d.issuedDate), width: "w-28" },
+    { header: "Đợt", accessorKey: "roundName" },
+    {
+      header: "File quyết định",
+      cell: (d) => (
+        <button type="button" className="inline-flex max-w-xs items-center gap-1 text-[#21409A] hover:underline"
+          onClick={() => recognitionApi.openFile(d.id).catch((e) => toast.error(getErrorMessage(e, "Không mở được file PDF")))}>
+          <FileText className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{d.fileName}</span>
+        </button>
+      ),
+    },
+    {
+      header: "Sáng kiến", align: "right", width: "w-32",
+      cell: (d) => <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setViewing(d)}>{d.innovations.length} sáng kiến</Button>,
+    },
+  ];
 
   return (
     <div className="mx-auto w-full max-w-7xl 2xl:max-w-[1760px] space-y-5 pb-10">
@@ -83,44 +119,23 @@ export default function RecognitionDecisionsPage() {
             </Button>
           </div>
         }>
-        {pending.isLoading ? <p role="status" className="py-6 text-center text-sm text-slate-500">Đang tải…</p>
-          : pending.isError ? <p role="alert" className="py-6 text-center text-sm text-red-700">{getErrorMessage(pending.error, "Không tải được danh sách")}</p>
-          : !rows.length ? <p className="py-6 text-center text-sm text-slate-500">Không có sáng kiến chờ công bố</p>
-          : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
-                    <th className="w-10 px-3 py-2"><input type="checkbox" className="h-4 w-4 accent-[#21409A]" checked={allPicked} onChange={toggleAll} aria-label="Chọn tất cả" /></th>
-                    <th className="px-3 py-2 font-medium">Tên sáng kiến</th>
-                    <th className="px-3 py-2 font-medium">Tác giả</th>
-                    <th className="px-3 py-2 font-medium">Khoa</th>
-                    <th className="px-3 py-2 font-medium">Đợt</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {rows.map((r) => (
-                    <tr key={r.innovationId} className="cursor-pointer hover:bg-slate-50" onClick={() => toggle(r.innovationId)}>
-                      <td className="px-3 py-2.5"><input type="checkbox" className="h-4 w-4 accent-[#21409A]" checked={picked.includes(r.innovationId)}
-                        onChange={() => toggle(r.innovationId)} onClick={(e) => e.stopPropagation()} aria-label={r.innovationName} /></td>
-                      <td className="px-3 py-2.5 font-medium text-slate-900">{r.innovationName}</td>
-                      <td className="px-3 py-2.5 text-slate-700">{r.authorName ?? "—"}</td>
-                      <td className="px-3 py-2.5 text-slate-700">{r.departmentName ?? "—"}</td>
-                      <td className="px-3 py-2.5 text-slate-700">{r.roundName}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+        <DataTableToolbar searchPlaceholder="Tìm theo tên sáng kiến, tác giả, khoa…" searchValue={pendingQ}
+          onSearch={(q: string) => { setPendingQ(q); setPicked([]); }} onReset={() => setPendingQ("")} hasActiveFilters={!!pendingQ} />
+        <DataTable columns={pendingColumns} data={rows} keyExtractor={(r) => r.innovationId}
+          isLoading={pending.isLoading} isError={pending.isError} errorMessage={getErrorMessage(pending.error, "Không tải được danh sách")}
+          emptyMessage={pendingQ ? "Không có sáng kiến phù hợp" : "Không có sáng kiến chờ công bố"} emptyIcon={Award}
+          onRowClick={(r) => toggle(r.innovationId)} />
       </DataTableCard>
 
       <DataTableCard title="Đã công bố" icon={FileText} totalCount={decisions.data?.length ?? 0}>
-        {decisions.isLoading ? <p role="status" className="py-6 text-center text-sm text-slate-500">Đang tải…</p>
-          : decisions.isError ? <p role="alert" className="py-6 text-center text-sm text-red-700">{getErrorMessage(decisions.error, "Không tải được quyết định")}</p>
-          : !decisions.data?.length ? <p className="py-6 text-center text-sm text-slate-500">Chưa có quyết định công bố</p>
-          : <div className="space-y-2">{decisions.data.map((d) => <DecisionRow key={d.id} decision={d} />)}</div>}
+        <DataTableToolbar searchPlaceholder="Tìm theo số quyết định hoặc sáng kiến…" searchValue={decisionQ}
+          onSearch={(q: string) => setDecisionQ(q)} onReset={() => setDecisionQ("")} hasActiveFilters={!!decisionQ} />
+        <DataTable columns={decisionColumns} data={decisions.data ?? []} keyExtractor={(d) => d.id}
+          isLoading={decisions.isLoading} isError={decisions.isError} errorMessage={getErrorMessage(decisions.error, "Không tải được quyết định")}
+          emptyMessage={decisionQ ? "Không có quyết định phù hợp" : "Chưa có quyết định công bố"} />
       </DataTableCard>
+
+      {viewing && <DecisionInnovationsDialog decision={viewing} onClose={() => setViewing(null)} />}
 
       {publishing && selected.length > 0 && !mixed && (
         <PublishDialog items={selected} onClose={() => setPublishing(false)}
@@ -130,24 +145,16 @@ export default function RecognitionDecisionsPage() {
   );
 }
 
-function DecisionRow({ decision: d }: { decision: RecognitionDecision }) {
-  const [open, setOpen] = useState(false);
-  const openPdf = () => recognitionApi.openFile(d.id).catch((e) => toast.error(getErrorMessage(e, "Không mở được file PDF")));
+/** Danh sách sáng kiến được công nhận theo một quyết định. */
+function DecisionInnovationsDialog({ decision: d, onClose }: { decision: RecognitionDecision; onClose: () => void }) {
   return (
-    <div className="rounded-lg border border-slate-200">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2.5 text-sm">
-        <span className="font-semibold text-slate-900">QĐ {d.decisionNumber}</span>
-        <span className="text-slate-600">{viDate(d.issuedDate)}</span>
-        <span className="text-slate-600">{d.roundName}</span>
-        <button type="button" className="inline-flex items-center gap-1 text-[#21409A] hover:underline" onClick={openPdf}>
-          <FileText className="h-3.5 w-3.5" />{d.fileName}
-        </button>
-        <Button type="button" variant="ghost" size="sm" className="ml-auto h-7 gap-1 text-xs" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          {d.innovations.length} sáng kiến<ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
-        </Button>
-      </div>
-      {open && (
-        <ul className="divide-y divide-slate-100 border-t border-slate-100">
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle className="text-[#21409A]">QĐ {d.decisionNumber}</DialogTitle>
+          <DialogDescription>{viDate(d.issuedDate)} · {d.roundName} · {d.innovations.length} sáng kiến</DialogDescription>
+        </DialogHeader>
+        <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
           {d.innovations.map((i) => (
             <li key={i.innovationId} className="flex flex-wrap gap-x-3 px-3 py-2 text-sm">
               <a href={`/innovations/${i.innovationId}`} className="font-medium text-slate-900 hover:text-[#21409A] hover:underline">{i.innovationName}</a>
@@ -155,8 +162,8 @@ function DecisionRow({ decision: d }: { decision: RecognitionDecision }) {
             </li>
           ))}
         </ul>
-      )}
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

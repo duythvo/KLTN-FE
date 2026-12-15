@@ -12,10 +12,10 @@ export interface PublishRequest { roundId: string; decisionNumber: string; issue
 
 /** Quyết định công bố: QLKH chọn sáng kiến Trường đã duyệt, nhập số quyết định + ngày ký + PDF thì mới công nhận. */
 export const recognitionApi = {
-  pending: async (roundId?: string) =>
-    (await apiClient.get<{ result: PendingRecognition[] }>("/api/recognition-decisions/pending", { params: { roundId } })).data.result ?? [],
-  list: async (roundId?: string) =>
-    (await apiClient.get<{ result: RecognitionDecision[] }>("/api/recognition-decisions", { params: { roundId } })).data.result ?? [],
+  pending: async (roundId?: string, q?: string) =>
+    (await apiClient.get<{ result: PendingRecognition[] }>("/api/recognition-decisions/pending", { params: { roundId, q: q || undefined } })).data.result ?? [],
+  list: async (roundId?: string, q?: string) =>
+    (await apiClient.get<{ result: RecognitionDecision[] }>("/api/recognition-decisions", { params: { roundId, q: q || undefined } })).data.result ?? [],
   publish: async (req: PublishRequest) => {
     const body = new FormData();
     body.append("roundId", req.roundId);

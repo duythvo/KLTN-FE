@@ -53,7 +53,7 @@ export const duplicateCheckApi = {
 export interface SyncStatus { running: boolean; indexed?: number; failed?: number; removed?: number; removalBlocked?: number; error?: string | null; finishedAt?: string }
 export interface Usage { month: string; costUsd: number; budgetMonthlyUsd: number; budgetDailyUsd: number }
 
-/** Trang Đồng bộ AI (QLKH / ADMIN). */
+/** Trang Kho đối chiếu AI (QLKH / ADMIN). */
 export const aiAdminApi = {
   /** force: xác nhận xoá hàng loạt sau khi lượt trước bị chặn. */
   sync: async (force = false) => (await apiClient.post<Api<SyncStatus>>("/api/ai/sync", null, { params: { force } })).data.result,

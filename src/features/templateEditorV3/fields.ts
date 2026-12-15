@@ -178,3 +178,8 @@ export function badgeCss(fields: FieldSchema[], selected?: string | null): strin
   });
   return [base, ...rules].join("\n");
 }
+
+/** Ô chữ ký của trưởng đơn vị (ký sau khi Khoa duyệt, ở trang "Ký văn bản") — tác giả không điền. Cùng luật với BE UnitSignatureService. */
+export function isUnitSignature(f: { type: string; signer?: { kind: string }; fillStep?: number }): boolean {
+  return f.type === "signature" && (f.signer?.kind === "UNIT_ROLE" || (f.fillStep ?? 1) >= 2);
+}

@@ -28,6 +28,7 @@ import { useInnovationOperationWindow } from "@/features/innovationRounds/hooks/
 import { useInnovationRounds } from "@/features/innovationRounds/hooks/useInnovationRounds";
 import type { InnovationCoInnovationRequest, InnovationCreateRequest } from "@/services/innovation.types";
 import { useQuery } from "@tanstack/react-query";
+import { unitSignatureApi } from "@/features/unitSignatures/api";
 import { format } from "date-fns";
 import {
   ArrowLeft,
@@ -108,6 +109,8 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
   const [showAddCoModal, setShowAddCoModal] = useState(false);
 
   const reviewsQuery = useInnovationReviews(isNew ? undefined : id);
+  const signaturesQuery = useQuery({ queryKey: ["unit-signatures", "history", id], enabled: !isNew && !!id,
+    queryFn: () => unitSignatureApi.history(id!) });
   // Fetch rounds
   const { rounds = [] } = useInnovationRounds({ page: 0, size: 20 });
 
@@ -261,6 +264,14 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
       at: m.updatedAt!,
       tone: g.level === "TRUONG" && m.approved === false ? "danger" as const : "default" as const,
     }))),
+    ...(signaturesQuery.data ?? []).map((s) => ({
+      step: "khoa",
+      label: `Đơn vị ký xác nhận ${s.documentName ?? "văn bản"}`,
+      actor: s.signerName,
+      note: s.method === "DRAWN" ? "Ký tay trên web" : "Chữ ký hệ thống",
+      at: s.signedAt,
+      tone: "success" as const,
+    })),
   ];
 
   if (!isNew && loadingInnovation) return <p role="status">Đang tải sáng kiến…</p>;
@@ -279,7 +290,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
           { label: isNew ? "Đăng ký Sáng kiến Mới" : (innovationName || "Hồ sơ Sáng kiến") },
         ]}
         title={isNew ? "Đăng ký Sáng kiến Mới" : (innovationName || "Hồ sơ Sáng kiến")}
-        badge={!isNew ? <InnovationIndicators isScore={existingInnovation?.isScore} coAuthorCount={existingInnovation?.coAuthorCount ?? existingInnovation?.coInnovations?.length ?? 0} /> : undefined}
+        badge={!isNew ? <InnovationIndicators isScore={existingInnovation?.isScore} coAuthorCount={existingInnovation?.coAuthorCount ?? existingInnovation?.coInnovations?.length ?? 0} lateSubmitted={existingInnovation?.lateSubmitted} /> : undefined}
         className="mb-0"
         actions={
           <div className="flex flex-wrap items-center gap-2">
