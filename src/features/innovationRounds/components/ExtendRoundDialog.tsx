@@ -19,7 +19,8 @@ const day = (value?: string) => (value ? format(new Date(value), "yyyy-MM-dd") :
 
 const shiftDay = (d: string, days: number) => { const x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + days); return x.toISOString().slice(0, 10); };
 
-interface PhaseDates { start: string; end: string; oldStart: string; oldEnd: string; source: InnovationPhaseResponse }
+/** late / oldLate: ngày "Nộp trễ đến" (chỉ giai đoạn Nộp có bật nộp trễ). */
+interface PhaseDates { start: string; end: string; oldStart: string; oldEnd: string; late: string; oldLate: string; source: InnovationPhaseResponse }
 
 /**
  * "Gia hạn" for an ACTIVE round: only end dates move later; a phase's start may move later only before it starts.
@@ -49,7 +50,10 @@ function ExtendForm({ roundId, detail, onClose }: { roundId: string; detail: Inn
   const [roundEnd, setRoundEnd] = useState(oldRoundEnd);
   const [phases, setPhases] = useState<PhaseDates[]>(() => [...(detail.innovationPhases ?? [])]
     .sort((a, b) => (a.phaseOrder ?? 0) - (b.phaseOrder ?? 0))
-    .map(p => ({ start: day(p.startDate), end: day(p.endDate), oldStart: day(p.startDate), oldEnd: day(p.endDate), source: p })));
+    .map(p => {
+      const late = p.allowLateSubmission ? day(p.lateSubmissionUntil) : "";
+      return { start: day(p.startDate), end: day(p.endDate), oldStart: day(p.startDate), oldEnd: day(p.endDate), late, oldLate: late, source: p };
+    }));
   const [error, setError] = useState("");
 
   // Kéo dài một giai đoạn làm chồng lên giai đoạn sau chưa bắt đầu: dời các giai đoạn sau lùi theo (giữ độ dài), đợt kéo dài theo.
@@ -77,6 +81,15 @@ function ExtendForm({ roundId, detail, onClose }: { roundId: string; detail: Inn
     }
     for (let i = 1; i < phases.length; i++)
       if (phases[i].start <= phases[i - 1].end) return `"${phases[i].source.name}" phải bắt đầu sau khi "${phases[i - 1].source.name}" kết thúc.`;
+    for (const p of phases) {
+      if (!p.source.allowLateSubmission) continue;
+      if (!p.late) return `Chọn ngày "Nộp trễ đến" của "${p.source.name}".`;
+      if (p.oldLate && p.late < p.oldLate) return `Ngày "Nộp trễ đến" chỉ được lùi về sau.`;
+      if (p.late <= p.end) return `Ngày "Nộp trễ đến" phải sau ngày kết thúc "${p.source.name}".`;
+      if (p.late > roundEnd) return `Ngày "Nộp trễ đến" không được sau ngày kết thúc đợt.`;
+      const school = phases.find(o => o.source.phaseType === "ANNOUNCEMENT" || (o.source.phaseType === "SCORING" && o.source.reviewCouncilLevel === "TRUONG"));
+      if (school && p.late >= school.start) return `Ngày "Nộp trễ đến" phải trước khi bắt đầu "${school.source.name}".`;
+    }
     return "";
   };
 
@@ -98,7 +111,7 @@ function ExtendForm({ roundId, detail, onClose }: { roundId: string; detail: Inn
         phaseOrer: index + 1,
         isDeadline: p.source.isDeadline ?? p.source.deadline ?? false,
         allowLateSubmission: p.source.allowLateSubmission ?? false,
-        lateSubmissionUntil: p.source.allowLateSubmission && p.source.lateSubmissionUntil ? day(p.source.lateSubmissionUntil) : undefined,
+        lateSubmissionUntil: p.source.allowLateSubmission && p.late ? p.late : undefined,
       })),
     };
     update.mutate({ id: roundId, body }, {
@@ -134,6 +147,12 @@ function ExtendForm({ roundId, detail, onClose }: { roundId: string; detail: Inn
                 <TableCell>
                   <Input type="date" aria-label={`Kết thúc ${p.source.name}`} value={p.end} min={p.oldEnd}
                     onChange={e => setPhase(index, { end: e.target.value })} />
+                  {p.source.allowLateSubmission && (
+                    <label className="mt-2 block text-xs text-slate-600">Nộp trễ đến
+                      <Input type="date" aria-label={`Nộp trễ đến ${p.source.name}`} className="mt-1" value={p.late}
+                        min={p.oldLate || undefined} onChange={e => setPhase(index, { late: e.target.value })} />
+                    </label>
+                  )}
                 </TableCell>
               </TableRow>
             ))}

@@ -18,7 +18,7 @@ export const FACULTY_STAGES: ListStage[] = [
   { key: "khoa-pending", label: "Chờ Khoa duyệt", statuses: ["SUBMITTED", "PENDING_KHOA_REVIEW"] },
   { key: "forwarded", label: "Đã chuyển Trường", statuses: ["KHOA_APPROVED", "PENDING_TRUONG_REVIEW", "TRUONG_APPROVED", "TRUONG_REJECTED", "FINAL_APPROVED"] },
   { key: "khoa-rejected", label: "Khoa từ chối", statuses: [] },
-  { key: "tracking", label: "Chỉ theo dõi", statuses: [] },
+  { key: "tracking", label: "Không chấm điểm", statuses: [] },
 ];
 
 export const SCHOOL_STAGES: ListStage[] = [
@@ -27,7 +27,7 @@ export const SCHOOL_STAGES: ListStage[] = [
   { key: "awaiting-publication", label: "Chờ công nhận", statuses: [] },
   { key: "recognized", label: "Đã công nhận", statuses: [] },
   { key: "rejected", label: "Bị từ chối", statuses: ["KHOA_REJECTED", "TRUONG_REJECTED"] },
-  { key: "tracking", label: "Chỉ theo dõi", statuses: [] },
+  { key: "tracking", label: "Không chấm điểm", statuses: [] },
 ];
 
 export const stagesOf = (scope: ListScope) => (scope === "FACULTY" ? FACULTY_STAGES : SCHOOL_STAGES);

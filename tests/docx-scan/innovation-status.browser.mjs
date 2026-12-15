@@ -13,7 +13,7 @@ const rows = states.map(([status], index) => ({
   createdAt: "2026-11-01T00:00:00Z", authorName: "Test Author", createdBy: "author",
   innovationRoundResponse: { id: "round", name: "Test round" },
 }));
-// one tracking-only innovation, listed only in the "Chỉ theo dõi" tabs
+// one tracking-only innovation, listed only in the "Không chấm điểm" tabs
 rows.push({ ...rows[1], id: "idea-tracking", innovationName: "Innovation TRACKING", isScore: false });
 
 // mirror of InnovationListStage (server): the tabs of each page
@@ -34,7 +34,7 @@ const STAGES = {
   },
 };
 const LABELS = {
-  "khoa-pending": "Chờ khoa duyệt", forwarded: "Đã chuyển Trường", "khoa-rejected": "Khoa từ chối", tracking: "Chỉ theo dõi",
+  "khoa-pending": "Chờ khoa duyệt", forwarded: "Đã chuyển Trường", "khoa-rejected": "Khoa từ chối", tracking: "Không chấm điểm",
   "khoa-stage": "Đang ở cấp Khoa", "truong-pending": "Chờ trường duyệt", "awaiting-publication": "Trường đạt – chờ công bố",
   recognized: "Đã công nhận", rejected: "Bị từ chối",
 };

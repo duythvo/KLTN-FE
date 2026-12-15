@@ -54,6 +54,21 @@ export default function UnitSignaturesPage() {
     },
     onError: (e) => toast.error(getErrorMessage(e, "Không ký được văn bản")),
   });
+  // "Chọn tất cả N": lấy mọi văn bản khớp bộ lọc (qua nhiều trang), không chỉ trang đang xem
+  const total = list.data?.totalElements ?? 0;
+  const pickAll = useMutation({
+    mutationFn: async () => {
+      const all: UnitSignatureRow[] = [];
+      for (let p = 0; ; p++) {
+        const res = await unitSignatureApi.list(false, filter, q, p, 100);
+        all.push(...res.content);
+        if (p + 1 >= res.totalPages) break;
+      }
+      return all;
+    },
+    onSuccess: (all) => setPicked(all),
+    onError: (e) => toast.error(getErrorMessage(e, "Không tải được danh sách")),
+  });
   const openPdf = (id: string) => unitSignatureApi.openPdf(id).catch((e) => toast.error(getErrorMessage(e, "Không mở được file PDF")));
 
   const columns: ColumnDef<UnitSignatureRow>[] = [
@@ -100,6 +115,14 @@ export default function UnitSignaturesPage() {
           onSearch={(v: string) => { setQ(v); setPage(0); }}
           onReset={() => { setQ(""); resetRound(); setPage(0); }} hasActiveFilters={!!q || !isDefaultRound}
           filters={<RoundFilterSelect value={roundId} rounds={rounds} allValue={ALL} onChange={(v) => { setRoundId(v); setPage(0); }} />} />
+        {!signed && selected.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-md bg-blue-50 px-3 py-2 text-sm text-slate-700">
+            <span>Đã chọn <b>{selected.length}</b> văn bản.</span>
+            {selected.length < total && <Button type="button" variant="link" className="h-auto p-0" disabled={pickAll.isPending}
+              onClick={() => pickAll.mutate()}>{pickAll.isPending ? "Đang chọn…" : `Chọn tất cả ${total} văn bản`}</Button>}
+            <Button type="button" variant="link" className="h-auto p-0 text-slate-600" onClick={() => setPicked([])}>Bỏ chọn</Button>
+          </div>
+        )}
         <DataTable columns={columns} data={rows} keyExtractor={(r) => r.documentId}
           isLoading={list.isLoading} isError={list.isError} errorMessage={getErrorMessage(list.error, "Không tải được danh sách")}
           emptyIcon={Signature}

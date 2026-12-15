@@ -8,24 +8,24 @@ const STEPS: ProgressStep[] = [
   { key: "done", label: "Đã công nhận" },
 ];
 
-/** Sáng kiến không chấm điểm: chỉ nộp để lưu theo dõi, không qua Hội đồng Khoa / Trường. */
-const TRACKING_STEPS: ProgressStep[] = [
+/** Sáng kiến không chấm điểm (2026-12-15): Khoa duyệt thẳng, không qua hội đồng → ký Mẫu 2 → QLKH công bố. */
+const DIRECT_STEPS: ProgressStep[] = [
   { key: "draft", label: "Soạn hồ sơ" },
-  { key: "submitted", label: "Nộp hồ sơ" },
-  { key: "tracking", label: "Lưu theo dõi (không chấm điểm)" },
-  { key: "closed", label: "Kết thúc đợt" },
+  { key: "khoa", label: "Khoa duyệt" },
+  { key: "done", label: "Đã công nhận" },
 ];
 
 /**
  * Bước hiện tại của sáng kiến; bị từ chối thì dừng ở bước đó và báo lỗi (viền đỏ).
- * Không chấm điểm (isScore = false): nộp xong là lưu theo dõi tới khi đợt kết thúc.
+ * Không chấm điểm (isScore = false): Khoa duyệt thẳng rồi chờ QLKH công bố.
  */
-export function innovationSteps(status?: InnovationStatus, isScore = true, roundStatus?: string) {
+export function innovationSteps(status?: InnovationStatus, isScore = true) {
   if (!isScore) {
-    const current = !status || status === "DRAFT" ? 0
-      : roundStatus === "COMPLETE" ? TRACKING_STEPS.length
-      : 2;
-    return { steps: TRACKING_STEPS, current, error: false };
+    const current = status === "SUBMITTED" || status === "KHOA_REJECTED" ? 1
+      : status === "KHOA_APPROVED" ? 2
+      : status === "FINAL_APPROVED" ? DIRECT_STEPS.length
+      : 0;
+    return { steps: DIRECT_STEPS, current, error: status === "KHOA_REJECTED" };
   }
   const current =
     status === "SUBMITTED" || status === "PENDING_KHOA_REVIEW" || status === "KHOA_REJECTED" ? 1

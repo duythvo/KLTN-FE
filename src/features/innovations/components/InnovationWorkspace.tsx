@@ -343,14 +343,14 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
 
       {!isNew && (
         <Card className="border border-slate-200 px-2 py-4 shadow-xs">
-          <ProgressSteps {...innovationSteps(existingInnovation?.status, existingInnovation?.isScore ?? true, existingInnovation?.innovationRoundResponse?.innovationRoundStatus)} />
+          <ProgressSteps {...innovationSteps(existingInnovation?.status, existingInnovation?.isScore ?? true)} />
         </Card>
       )}
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_272px]">
       <aside className="space-y-4 xl:sticky xl:top-20 xl:order-last">
         {editable && <DossierTaskList tasks={innovationTasks} onSelect={openInnovationTask} />}
-        {!isNew && <StepTimeline {...innovationSteps(existingInnovation?.status, existingInnovation?.isScore ?? true, existingInnovation?.innovationRoundResponse?.innovationRoundStatus)} events={innovationEvents} className="p-4" />}
+        {!isNew && <StepTimeline {...innovationSteps(existingInnovation?.status, existingInnovation?.isScore ?? true)} events={innovationEvents} className="p-4" />}
       </aside>
       <div className="min-w-0 space-y-6">
       {/* ══════════════════════════════════════════════════════════════════════ */}

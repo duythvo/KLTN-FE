@@ -71,6 +71,22 @@ export default function RecognitionDecisionsPage() {
     ? p.filter((x) => !rows.some((r) => r.innovationId === x.innovationId))
     : [...p, ...rows.filter((r) => !p.some((x) => x.innovationId === r.innovationId))]);
 
+  // "Chọn tất cả N": mọi sáng kiến chờ công bố khớp bộ lọc (qua nhiều trang)
+  const pendingTotal = pending.data?.totalElements ?? 0;
+  const pickAll = useMutation({
+    mutationFn: async () => {
+      const all: PendingRecognition[] = [];
+      for (let p = 0; ; p++) {
+        const res = await recognitionApi.pending(filter, pendingQ, p, 100);
+        all.push(...res.content);
+        if (p + 1 >= res.totalPages) break;
+      }
+      return all;
+    },
+    onSuccess: (all) => setPicked(all),
+    onError: (e) => toast.error(getErrorMessage(e, "Không tải được danh sách")),
+  });
+
   const pendingColumns: ColumnDef<PendingRecognition>[] = [
     {
       header: <input type="checkbox" className="h-4 w-4 accent-[#21409A]" checked={allPicked} onChange={toggleAll} aria-label="Chọn tất cả" />,
@@ -132,6 +148,14 @@ export default function RecognitionDecisionsPage() {
         }>
         <DataTableToolbar searchPlaceholder="Tìm theo tên sáng kiến, tác giả, khoa…" searchValue={pendingQ}
           onSearch={(q: string) => { setPendingQ(q); setPicked([]); setPendingPage(0); }} onReset={() => { setPendingQ(""); setPendingPage(0); }} hasActiveFilters={!!pendingQ} />
+        {selected.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-md bg-blue-50 px-3 py-2 text-sm text-slate-700">
+            <span>Đã chọn <b>{selected.length}</b> sáng kiến.</span>
+            {selected.length < pendingTotal && <Button type="button" variant="link" className="h-auto p-0" disabled={pickAll.isPending}
+              onClick={() => pickAll.mutate()}>{pickAll.isPending ? "Đang chọn…" : `Chọn tất cả ${pendingTotal} sáng kiến`}</Button>}
+            <Button type="button" variant="link" className="h-auto p-0 text-slate-600" onClick={() => setPicked([])}>Bỏ chọn</Button>
+          </div>
+        )}
         <DataTable columns={pendingColumns} data={rows} keyExtractor={(r) => r.innovationId}
           isLoading={pending.isLoading} isError={pending.isError} errorMessage={getErrorMessage(pending.error, "Không tải được danh sách")}
           emptyMessage={pendingQ ? "Không có sáng kiến phù hợp" : "Không có sáng kiến chờ công bố"} emptyIcon={Award}

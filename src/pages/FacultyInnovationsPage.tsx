@@ -3,7 +3,11 @@ import { pageHeading, pageTitle } from "@/constants/navigation";
 import { InnovationSelectionBar } from "@/features/unitMinutes/InnovationSelection";
 import { useInnovationSelection } from "@/features/unitMinutes/useInnovationSelection";
 import { innovationApi } from "@/features/innovations/api";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { useConfirmDialog } from "@/components/common/ConfirmDialog";
+import { facultyDecisionApi } from "@/features/facultyDecision/api";
+import { getErrorMessage } from "@/lib/utils";
 import { apiClient } from "@/lib/axios";
 import { InnovationIndicators } from "@/features/innovations/components/InnovationIndicators";
 import { InnovationStageSelect } from "@/features/innovations/components/InnovationStageTabs";
@@ -35,6 +39,26 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 
 export default function FacultyInnovationsPage() {
   const navigate = useNavigate();
+  const cache = useQueryClient();
+  const [confirm, confirmDialog] = useConfirmDialog();
+  // sáng kiến không chấm điểm: Khoa duyệt thẳng → ký Mẫu 2 → QLKH công bố
+  const decide = useMutation({
+    mutationFn: ({ id, approve }: { id: string; approve: boolean }) => facultyDecisionApi.decide([id], approve),
+    onSuccess: (_, v) => {
+      toast.success(v.approve ? "Đã duyệt sáng kiến" : "Đã ghi Khoa không duyệt");
+      void cache.invalidateQueries({ queryKey: ["innovations"] });
+      void cache.invalidateQueries({ queryKey: ["unit-signatures"] });
+    },
+    onError: (e) => toast.error(getErrorMessage(e, "Không ghi được kết luận")),
+  });
+  const askDecide = async (item: InnovationResponse, approve: boolean) => {
+    if (await confirm({
+      title: approve ? "Duyệt sáng kiến?" : "Không duyệt sáng kiến?",
+      description: <>Sáng kiến <b>{item.innovationName}</b> {approve ? "chuyển sang Khoa duyệt, chờ ký Mẫu 2 và công bố." : "chuyển sang Khoa không duyệt."}</>,
+      confirmText: approve ? "Duyệt" : "Không duyệt",
+      destructive: !approve,
+    })) decide.mutate({ id: item.id, approve });
+  };
   const [searchParams] = useSearchParams();
   const { user } = useAuth();
   const [page, setPage] = useState(0);
@@ -181,7 +205,7 @@ export default function FacultyInnovationsPage() {
               className: "whitespace-nowrap text-xs text-slate-600",
               cell: (item:InnovationResponse) => {
                 const row=progress.data?.find(r=>r.innovationId===item.id);
-                return !item.isScore ? "Chỉ theo dõi" : progress.isError ? "—" : progress.isPending ? "…" : !row ? "Chưa vào hội đồng"
+                return !item.isScore ? "Khoa duyệt trực tiếp" : progress.isError ? "—" : progress.isPending ? "…" : !row ? "Chưa vào hội đồng"
                   : <span>{row.submittedCount}/{row.eligibleCount} phiếu · <span className={row.provisional ? "italic" : "font-medium text-slate-800"}>{row.averageScore?.toFixed(1) ?? "—"}</span></span>;
               },
             },
@@ -202,11 +226,17 @@ export default function FacultyInnovationsPage() {
             {
               header: "Thao tác",
               align: "right",
-              width: "w-24",
+              width: "w-48",
               headerClassName: "pr-4",
               className: "pr-4",
               cell: (item: InnovationResponse) => (
                 <TableActions>
+                  {!item.isScore && item.status === "SUBMITTED" && <>
+                    <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={decide.isPending}
+                      onClick={() => void askDecide(item, true)}>Duyệt</Button>
+                    <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs text-red-700" disabled={decide.isPending}
+                      onClick={() => void askDecide(item, false)}>Không duyệt</Button>
+                  </>}
                   <TableViewButton
                     title="Xem chi tiết sáng kiến"
                     onClick={() => navigate(`/innovations/${item.id}`)}
@@ -233,6 +263,7 @@ export default function FacultyInnovationsPage() {
           }}
         />
       </DataTableCard>
+      {confirmDialog}
     </div>
   );
 }
