@@ -1,0 +1,93 @@
+{
+ "roundId": "b384ac28-3dc9-4be3-bb0a-47cf690eee46",
+ "innovations": {
+  "gv1": "f1a4a792-e512-410e-8f98-ac8de051ebe4",
+  "gv2": "26b61003-0fd4-4701-a8a7-bf90d77ef6f6",
+  "gv3": "24a746d5-4831-4bbd-abf3-3bde14c16727",
+  "gv4": "b57bf010-5256-4db1-bf02-72013296121b",
+  "gv5": "32a3044a-471f-4c6b-a60b-2e0c007dbfa2",
+  "gv6": "a86df6c7-cd88-4154-8c23-9968cd494864",
+  "gv7": "2b037edd-06d2-4cdd-a81e-400e9d184f29",
+  "gv1.ck.test": "46343d64-7abe-4e81-95f0-23fdfec37c2e",
+  "gv1.ddt.test": "126aca44-90fe-4ca0-a979-d75197f4575a"
+ },
+ "councils": {
+  "khoa1": "4fb3383f-2824-4f67-8549-0c9e5c048ee5",
+  "khoa2": "b3b52739-6407-41f1-a274-15df126e8311",
+  "khoa_ck": "4163dd43-422e-40b4-a727-9bc7f1aadaac",
+  "khoa_ddt": "40f1592f-6dfb-4adf-b82c-3e52638b553e",
+  "truong": "607db909-b638-4c40-8534-f6873c2f0a0c"
+ },
+ "results": [
+  {
+   "case": "1. Mẫu 2 của đợt: ô ký đơn vị đã đánh dấu cho trưởng đơn vị (V2_95)",
+   "pass": false,
+   "detail": "None"
+  },
+  {
+   "case": "2. tác giả gửi ô ký đơn vị → bị bỏ",
+   "pass": false,
+   "detail": "7 bài CNTT + 2 bài khoa khác"
+  },
+  {
+   "case": "3. hết hạn nộp: gv7 bị chặn",
+   "pass": true,
+   "detail": "Đợt chưa mở, chưa đến thời gian nộp hoặc đã hết hạn nộp hồ sơ"
+  },
+  {
+   "case": "4. Khoa gia hạn → gv7 nộp được, vào HĐ số 2 (gv7 ngồi HĐ số 1), gắn Nộp trễ",
+   "pass": true,
+   "detail": "PENDING_KHOA_REVIEW late=True"
+  },
+  {
+   "case": "5. gv8 nộp trễ vào hội đồng ít bài hơn",
+   "pass": true,
+   "detail": "HĐ1"
+  },
+  {
+   "case": "6. hai hội đồng khoa chấm đủ phiếu",
+   "pass": true,
+   "detail": "OK"
+  },
+  {
+   "case": "7. Khoa duyệt thẳng bài không chấm điểm",
+   "pass": true,
+   "detail": "None"
+  },
+  {
+   "case": "8. kết thúc Chấm Khoa CNTT, kết luận đúng phiếu",
+   "pass": true,
+   "detail": "{\"1\": \"KHOA_APPROVED\", \"2\": \"KHOA_REJECTED\", \"3\": \"KHOA_APPROVED\", \"4\": \"KHOA_APPROVED\", \"5\": \"KHOA_REJECTED\", \"6\": \"KHOA_APPROVED\", \"7\": \"KHOA_APPROVED\", \"8\": \"KHOA_REJECTED\"}"
+  },
+  {
+   "case": "9. QTV khoa chọn tất cả, ký Mẫu 2",
+   "pass": false,
+   "detail": "0 văn bản, Chọn ít nhất một văn bản để ký."
+  },
+  {
+   "case": "10. lập Mẫu 3 (biên bản họp) cho 5 bài Khoa duyệt",
+   "pass": false,
+   "detail": "nam_hoc: giá trị không hợp lệ cho kiểu text"
+  },
+  {
+   "case": "11. Hội đồng Trường chấm và kết luận (3 đạt, 1 không đạt)",
+   "pass": true,
+   "detail": "{\"1\": \"TRUONG_APPROVED\", \"3\": \"TRUONG_APPROVED\", \"4\": \"TRUONG_REJECTED\", \"7\": \"TRUONG_APPROVED\"}"
+  },
+  {
+   "case": "12. QLKH công bố (bài Trường duyệt + bài không chấm điểm Khoa duyệt) → Đã công nhận",
+   "pass": true,
+   "detail": "QĐ 1512/QĐ-ĐHCN-SK3, 6 bài, {\"1\": \"FINAL_APPROVED\", \"3\": \"FINAL_APPROVED\", \"6\": \"FINAL_APPROVED\", \"7\": \"FINAL_APPROVED\"}"
+  },
+  {
+   "case": "13. lịch sử bài nộp trễ đi đủ các mốc tới công nhận, có lần ký đơn vị",
+   "pass": false,
+   "detail": "Nộp sáng kiến → Xếp vào Hội đồng Khoa → Xếp vào Hội đồng Trường → Hội đồng Khoa thông qua → Hội đồng Trường thông qua → Được công nhận"
+  },
+  {
+   "case": "14. lịch sử bài không chấm điểm: Nộp → Khoa duyệt → Được công nhận",
+   "pass": true,
+   "detail": "Nộp sáng kiến → Xếp vào Hội đồng Khoa → Khoa duyệt → Được công nhận"
+  }
+ ]
+}
