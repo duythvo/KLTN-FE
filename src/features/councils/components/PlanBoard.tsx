@@ -1,5 +1,5 @@
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
-import { AlertTriangle, FileText, GripVertical, MoreHorizontal, Plus, Users } from "lucide-react";
+import { AlertTriangle, FileText, MoreHorizontal, Plus, Users } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -243,7 +243,6 @@ function Card({ id, label, children }: { id: string; label: string; children: Re
     // cả thẻ là chỗ kéo (không chỉ biểu tượng ⋮⋮); kéo ≥ 5px mới bắt đầu nên bấm nút ⋯ vẫn bình thường
     <div ref={setNodeRef} {...listeners} {...attributes} aria-label={`Kéo ${label}`}
       className={`flex cursor-grab touch-none select-none items-center gap-1.5 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-sm hover:border-slate-300 hover:bg-slate-50 active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#21409A]/40 ${isDragging ? "opacity-40" : ""}`}>
-      <GripVertical className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
       {children}
     </div>
   );

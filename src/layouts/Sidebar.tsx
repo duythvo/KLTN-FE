@@ -3,7 +3,7 @@ import { useMyCouncils } from "@/features/councils/hooks/useCouncils";
 import iuhLogo from "@/assets/1. Logo chính thức/Logo chính thức.webp";
 import iuhLogoMini from "@/assets/2. Logo rút gọn/Logo rút gọn.webp";
 import { useAuth } from "@/context/AuthContext";
-import { ScanSearch, FileCheck2, CalendarClock, PenLine } from "lucide-react";
+import { ScanSearch, FileCheck2, CalendarClock, PenLine, Settings2 } from "lucide-react";
 import {
 canCreateCouncil,
 canCreateInnovation,
@@ -28,13 +28,11 @@ Files,
 FileSpreadsheet,
 FileText,
 Gavel,
-KeyRound,
 Landmark,
 LayoutDashboard,
 Lightbulb,
 ListOrdered,
 PlusCircle,
-UserCircle,
 Users,
 X,
 } from "lucide-react";
@@ -444,160 +442,47 @@ export function Sidebar({
   const isInnovationCouncilUser = membership.totalElements > 0;
   const isStaffUser = canCreateInnovation(user) || isStaff(user) || isSuperUser;
   const isSystemAdminUser = isAdmin(user) || isSuperUser;
-  // Shared System and Account Groups
-  const commonSystemGroups: NavGroup[] = [
-    {
-      label: NAV_GROUP.system,
-      items: [
-        {
-          label: pageTitle("users"),
-          to: "/users",
-          icon: Users,
-          show: isSystemAdminUser,
-          isMatch: (p: string) => p === "/users",
-        },
-        {
-          label: pageTitle("departments"),
-          to: "/departments",
-          icon: Building2,
-          show: isSystemAdminUser,
-          isMatch: (p: string) => p === "/departments",
-        },
-        {
-          label: pageTitle("backup"),
-          to: "/system-backup",
-          icon: Database,
-          show: isSystemAdminUser,
-          isMatch: (p: string) => p === "/system-backup",
-        },
-      ].filter((i) => i.show),
-    },
-    {
-      label: NAV_GROUP.account,
-      items: [
-        {
-          label: pageTitle("profile"),
-          to: "/profile",
-          icon: UserCircle,
-          show: true,
-          isMatch: (p: string) => p === "/profile",
-        },
-        {
-          label: pageTitle("changePassword"),
-          to: "/change-password",
-          icon: KeyRound,
-          show: true,
-          isMatch: (p: string) => p === "/change-password",
-        },
-      ],
-    },
-  ];
-
-  // 1. INNOVATION (Quản lý Sáng kiến) Module Groups
+  // Menu gọn (2026-12-15): mỗi nhóm ≤ 4 mục, việc liên quan gom vào mục con. Hồ sơ cá nhân / Đổi mật khẩu ở menu avatar trên header.
   const innovationGroups: NavGroup[] = [
     {
       label: NAV_GROUP.personal,
       items: [
-        {
-          label: pageTitle("dashboard"),
-          to: "/dashboard",
-          icon: LayoutDashboard,
-          // trang mặc định sau đăng nhập (route "/") — ai cũng vào được
-          show: true,
-          isMatch: (p: string) => p === "/dashboard",
-        },
-        {
-          label: pageTitle("myInnovations"),
-          to: "/innovations",
-          icon: Lightbulb,
-          show: isStaffUser,
-          isMatch: (p: string) => p === "/innovations" || (p.startsWith("/innovations/") && p !== "/innovations/create" && !p.startsWith("/innovations/unit-minutes")),
-        },
-        {
-          label: pageTitle("createInnovation"),
-          to: "/innovations/create",
-          icon: PlusCircle,
-          show: isStaffUser,
-          isMatch: (p: string) => p === "/innovations/create",
-        },
-      ].filter((i) => i.show),
-    },
-    {
-      label: NAV_GROUP.council,
-      items: [
-        {
-          label: pageTitle("councilScoring"),
-          to: "/council/scoring",
-          icon: ClipboardCheck,
-          show: isInnovationCouncilUser,
-          isMatch: (p: string) => p === "/council/scoring" || (p.startsWith("/councils/") && p !== "/councils/plan"),
-        },
-        {
-          label: pageTitle("councilEvaluations"),
-          to: "/council/evaluations",
-          icon: Award,
-          show: isInnovationCouncilUser,
-          isMatch: (p: string) => p === "/council/evaluations",
-        },
+        { label: pageTitle("dashboard"), to: "/dashboard", icon: LayoutDashboard, show: true,
+          isMatch: (p: string) => p === "/dashboard" },
+        { label: pageTitle("myInnovations"), to: "/innovations", icon: Lightbulb, show: isStaffUser,
+          // gồm cả trang tạo sáng kiến (nút Tạo sáng kiến ở trang chủ và trang danh sách)
+          isMatch: (p: string) => p === "/innovations" || (p.startsWith("/innovations/") && !p.startsWith("/innovations/unit-minutes")) },
+        { label: pageTitle("councilScoring"), to: "/council/scoring", icon: ClipboardCheck, show: isInnovationCouncilUser,
+          isMatch: (p: string) => p === "/council/scoring" || (p.startsWith("/councils/") && p !== "/councils/plan") },
+        { label: pageTitle("councilEvaluations"), to: "/council/evaluations", icon: Award, show: isInnovationCouncilUser,
+          isMatch: (p: string) => p === "/council/evaluations" },
       ].filter((i) => i.show),
     },
     {
       label: NAV_GROUP.faculty,
       items: [
+        { label: pageTitle("facultyInnovations"), to: "/faculty/innovations", icon: FileSpreadsheet, show: isFacultyAdminUser,
+          isMatch: (p: string) => p === "/faculty/innovations" },
+        { label: pageTitle("facultySchedule"), to: "/faculty/schedule", icon: CalendarClock, show: isFacultyAdminUser,
+          isMatch: (p: string) => p === "/faculty/schedule" },
         {
-          label: pageTitle("facultyInnovations"),
-          to: "/faculty/innovations",
-          icon: FileSpreadsheet,
-          show: isFacultyAdminUser,
-          isMatch: (p: string) => p === "/faculty/innovations",
-        },
-        {
-          label: pageTitle("unitMinutes"),
-          to: "/innovations/unit-minutes",
-          icon: FileText,
-          show: isFacultyAdminUser,
-          isMatch: (p: string) => p.startsWith("/innovations/unit-minutes"),
-        },
-        {
-          label: pageTitle("facultySchedule"),
-          to: "/faculty/schedule",
-          icon: CalendarClock,
-          show: isFacultyAdminUser,
-          isMatch: (p: string) => p === "/faculty/schedule",
-        },
-        {
-          label: pageTitle("facultySignatures"),
-          to: "/faculty/signatures",
-          icon: PenLine,
-          show: isFacultyAdminUser,
-          isMatch: (p: string) => p === "/faculty/signatures",
-        },
-        {
-          label: pageTitle("facultyCouncils"),
-          icon: Gavel,
-          show: isFacultyAdminUser,
+          label: "Văn bản khoa", icon: FileText, show: isFacultyAdminUser,
           children: [
-            {
-              label: "Danh sách hội đồng",
-              to: "/faculty/councils",
-              icon: ListOrdered,
-              isMatch: (p: string, s: string) =>
-                p === "/faculty/councils" && (!s || (!s.includes("action=create") && !s.includes("tab=results"))),
-            },
-            ...(canCreateFacultyCouncil ? [{
-              label: "Thành lập hội đồng",
-              to: "/councils/plan?level=KHOA",
-              icon: PlusCircle,
-              isMatch: (p: string, s: string) =>
-                p === "/councils/plan" && s.includes("level=KHOA"),
-            }] : []),
-            {
-              label: "Kết quả hội đồng",
-              to: "/faculty/councils?tab=results",
-              icon: BarChart3,
-              isMatch: (p: string, s: string) =>
-                p === "/faculty/councils" && s.includes("tab=results"),
-            },
+            { label: pageTitle("facultySignatures"), to: "/faculty/signatures", icon: PenLine,
+              isMatch: (p: string) => p === "/faculty/signatures" },
+            { label: pageTitle("unitMinutes"), to: "/innovations/unit-minutes", icon: FileText,
+              isMatch: (p: string) => p.startsWith("/innovations/unit-minutes") },
+          ],
+        },
+        {
+          label: pageTitle("facultyCouncils"), icon: Gavel, show: isFacultyAdminUser,
+          children: [
+            { label: "Danh sách hội đồng", to: "/faculty/councils", icon: ListOrdered,
+              isMatch: (p: string, s: string) => p === "/faculty/councils" && (!s || (!s.includes("action=create") && !s.includes("tab=results"))) },
+            ...(canCreateFacultyCouncil ? [{ label: "Thành lập hội đồng", to: "/councils/plan?level=KHOA", icon: PlusCircle,
+              isMatch: (p: string, s: string) => p === "/councils/plan" && s.includes("level=KHOA") }] : []),
+            { label: "Kết quả hội đồng", to: "/faculty/councils?tab=results", icon: BarChart3,
+              isMatch: (p: string, s: string) => p === "/faculty/councils" && s.includes("tab=results") },
           ],
         },
       ].filter((i) => i.show),
@@ -606,102 +491,62 @@ export function Sidebar({
       label: NAV_GROUP.school,
       items: [
         {
-          label: pageTitle("allInnovations"),
-          to: "/admin/innovations",
-          icon: Files,
-          show: isUniversityAdminUser,
-          isMatch: (p: string) => p === "/admin/innovations",
-        },
-        {
-          label: pageTitle("unitMinutes"),
-          to: "/innovations/unit-minutes",
-          icon: FileText,
-          show: isUniversityAdminUser && !isFacultyAdminUser, // ADMIN đã có mục này ở nhóm Khoa
-          isMatch: (p: string) => p.startsWith("/innovations/unit-minutes"),
-        },
-        {
-          label: NAV_GROUP.rounds,
-          icon: CalendarRange,
-          show: isUniversityAdminUser,
+          label: "Hồ sơ toàn trường", icon: Files, show: isUniversityAdminUser,
           children: [
-            {
-              label: pageTitle("roundsOverview"),
-              to: "/innovation-rounds?tab=overview",
-              icon: BarChart3,
-              isMatch: (p: string, s: string) =>
-                (p === "/innovation-rounds" || p === "/innovation-rounds/overview") &&
-                (!s || s.includes("tab=overview") || (!s.includes("tab=list") && !s.includes("tab=create") && !s.includes("tab=templates"))),
-            },
-            {
-              label: pageTitle("roundsList"),
-              to: "/innovation-rounds?tab=list",
-              icon: ListOrdered,
-              isMatch: (p: string, s: string) =>
-                p === "/innovation-rounds/list" || (p === "/innovation-rounds" && s.includes("tab=list")),
-            },
-            {
-              label: pageTitle("roundsCreate"),
-              to: "/innovation-rounds?tab=create",
-              icon: PlusCircle,
-              isMatch: (p: string, s: string) =>
-                p === "/innovation-rounds/create" || (p === "/innovation-rounds" && s.includes("tab=create")),
-            },
-            ...(!isFacultyAdminUser ? [{
-              label: pageTitle("facultySchedule"), to: "/faculty/schedule", icon: CalendarClock,
-              isMatch: (p: string) => p === "/faculty/schedule",
-            }] : []),
-            {
-              label: pageTitle("duplicateScan"), to: "/innovation-rounds/duplicate-scan", icon: ScanSearch,
-              isMatch: (p: string) => p === "/innovation-rounds/duplicate-scan",
-            },
-            {
-              label: pageTitle("scoringRules"), to: "/innovation-rounds/scoring-rules", icon: FileText,
-              isMatch: (p: string) => p === "/innovation-rounds/scoring-rules",
-            },
-            {
-              label: pageTitle("recognition"), to: "/innovation-rounds/recognition", icon: FileCheck2,
-              isMatch: (p: string) => p === "/innovation-rounds/recognition",
-            },
-            {
-              label: pageTitle("roundsTemplates"),
-              to: "/innovation-rounds?tab=templates",
-              icon: FileSpreadsheet,
-              isMatch: (p: string, s: string) =>
-                p === "/innovation-rounds/templates" || (p === "/innovation-rounds" && s.includes("tab=templates")) || p.startsWith("/templates"),
-            },
+            { label: pageTitle("allInnovations"), to: "/admin/innovations", icon: Files,
+              isMatch: (p: string) => p === "/admin/innovations" },
+            ...(!isFacultyAdminUser ? [{ label: pageTitle("unitMinutes"), to: "/innovations/unit-minutes", icon: FileText,
+              isMatch: (p: string) => p.startsWith("/innovations/unit-minutes") }] : []),
+            { label: pageTitle("recognition"), to: "/innovation-rounds/recognition", icon: FileCheck2,
+              isMatch: (p: string) => p === "/innovation-rounds/recognition" },
           ],
         },
         {
-          label: pageTitle("universityCouncils"),
-          icon: Landmark,
-          show: isUniversityAdminUser,
+          label: NAV_GROUP.rounds, icon: CalendarRange, show: isUniversityAdminUser,
           children: [
-            {
-              label: "Danh sách hội đồng",
-              to: "/university/councils",
-              icon: ListOrdered,
-              isMatch: (p: string, s: string) =>
-                p === "/university/councils" && (!s || (!s.includes("action=create") && !s.includes("tab=results"))),
-            },
-            ...(canCreateSchoolCouncil ? [{
-              label: "Thành lập hội đồng",
-              to: "/councils/plan?level=TRUONG",
-              icon: PlusCircle,
-              isMatch: (p: string, s: string) =>
-                p === "/councils/plan" && s.includes("level=TRUONG"),
-            }] : []),
-            {
-              label: "Kết quả hội đồng",
-              to: "/university/councils?tab=results",
-              icon: BarChart3,
-              isMatch: (p: string, s: string) =>
-                p === "/university/councils" && s.includes("tab=results"),
-            },
+            { label: pageTitle("roundsOverview"), to: "/innovation-rounds?tab=overview", icon: BarChart3,
+              isMatch: (p: string, s: string) => (p === "/innovation-rounds" || p === "/innovation-rounds/overview")
+                && (!s || s.includes("tab=overview") || (!s.includes("tab=list") && !s.includes("tab=create") && !s.includes("tab=templates"))) },
+            { label: pageTitle("roundsList"), to: "/innovation-rounds?tab=list", icon: ListOrdered,
+              isMatch: (p: string, s: string) => p === "/innovation-rounds/list" || (p === "/innovation-rounds" && s.includes("tab=list")) },
+            { label: pageTitle("roundsCreate"), to: "/innovation-rounds?tab=create", icon: PlusCircle,
+              isMatch: (p: string, s: string) => p === "/innovation-rounds/create" || (p === "/innovation-rounds" && s.includes("tab=create")) },
+            ...(!isFacultyAdminUser ? [{ label: pageTitle("facultySchedule"), to: "/faculty/schedule", icon: CalendarClock,
+              isMatch: (p: string) => p === "/faculty/schedule" }] : []),
+          ],
+        },
+        {
+          label: "Cấu hình", icon: Settings2, show: isUniversityAdminUser,
+          children: [
+            { label: pageTitle("scoringRules"), to: "/innovation-rounds/scoring-rules", icon: FileText,
+              isMatch: (p: string) => p === "/innovation-rounds/scoring-rules" },
+            { label: pageTitle("roundsTemplates"), to: "/innovation-rounds?tab=templates", icon: FileSpreadsheet,
+              isMatch: (p: string, s: string) => p === "/innovation-rounds/templates" || (p === "/innovation-rounds" && s.includes("tab=templates")) || p.startsWith("/templates") },
+            { label: pageTitle("duplicateScan"), to: "/innovation-rounds/duplicate-scan", icon: ScanSearch,
+              isMatch: (p: string) => p === "/innovation-rounds/duplicate-scan" },
+          ],
+        },
+        {
+          label: pageTitle("universityCouncils"), icon: Landmark, show: isUniversityAdminUser,
+          children: [
+            { label: "Danh sách hội đồng", to: "/university/councils", icon: ListOrdered,
+              isMatch: (p: string, s: string) => p === "/university/councils" && (!s || (!s.includes("action=create") && !s.includes("tab=results"))) },
+            ...(canCreateSchoolCouncil ? [{ label: "Thành lập hội đồng", to: "/councils/plan?level=TRUONG", icon: PlusCircle,
+              isMatch: (p: string, s: string) => p === "/councils/plan" && s.includes("level=TRUONG") }] : []),
+            { label: "Kết quả hội đồng", to: "/university/councils?tab=results", icon: BarChart3,
+              isMatch: (p: string, s: string) => p === "/university/councils" && s.includes("tab=results") },
           ],
         },
       ].filter((i) => i.show),
     },
-    ...commonSystemGroups,
+    {
+      label: NAV_GROUP.system,
+      items: [
+        { label: pageTitle("users"), to: "/users", icon: Users, show: isSystemAdminUser, isMatch: (p: string) => p === "/users" },
+        { label: pageTitle("departments"), to: "/departments", icon: Building2, show: isSystemAdminUser, isMatch: (p: string) => p === "/departments" },
+        { label: pageTitle("backup"), to: "/system-backup", icon: Database, show: isSystemAdminUser, isMatch: (p: string) => p === "/system-backup" },
+      ].filter((i) => i.show),
+    },
   ];
 
   // hide links the user's roles can't open (same table as the route guards), then drop emptied items/groups

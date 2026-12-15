@@ -4,7 +4,7 @@
  * capitalised when they name a level.
  */
 export const NAV_GROUP = {
-  personal: "Sáng kiến cá nhân",
+  personal: "Cá nhân",
   council: "Hội đồng sáng kiến",
   faculty: "Quản trị cấp Khoa",
   school: "Quản trị cấp Trường",
