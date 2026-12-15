@@ -110,7 +110,7 @@ function ExtendForm({ roundId, detail, onClose }: { roundId: string; detail: Inn
   return (
     <>
       <div className="space-y-4">
-        <p className="text-sm text-slate-600">Chỉ được lùi ngày kết thúc; ngày bắt đầu chỉ đổi được với giai đoạn chưa bắt đầu. Kéo dài một giai đoạn thì các giai đoạn sau chưa bắt đầu tự lùi theo; hội đồng đang mở dời lịch theo giai đoạn chấm.</p>
+        <p className="text-sm text-slate-600">Chỉ được lùi ngày kết thúc; ngày bắt đầu chỉ đổi được với giai đoạn chưa bắt đầu. Kéo dài một giai đoạn thì các giai đoạn sau chưa bắt đầu tự lùi theo. Hội đồng đang mở và lịch các khoa đang kết thúc cùng ngày với Chấm cấp Khoa sẽ dời theo.</p>
         <div className="max-w-xs space-y-1.5">
           <Label htmlFor="extend-round-end">Kết thúc đợt</Label>
           <Input id="extend-round-end" type="date" min={oldRoundEnd} value={roundEnd} onChange={e => setRoundEnd(e.target.value)} />
