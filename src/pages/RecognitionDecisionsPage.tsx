@@ -5,7 +5,7 @@ import { pageHeading } from "@/constants/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Award, FileCheck2, FileText, Loader2, Upload, X } from "lucide-react";
+import { Award, FileCheck2, FileText, Loader2, Plus, Upload, X } from "lucide-react";
 import { DataTable, type ColumnDef } from "@/components/common/DataTable";
 import { DataTableCard } from "@/components/common/DataTableCard";
 import { DataTableToolbar } from "@/components/common/DataTableToolbar";
@@ -39,6 +39,8 @@ export default function RecognitionDecisionsPage() {
   const [roundId, setRoundId] = useState(ALL);
   const [selected, setPicked] = useState<PendingRecognition[]>([]); // giữ cả dòng: chọn được qua nhiều trang
   const [publishing, setPublishing] = useState(false);
+  /** "Thêm quyết định công bố": mở hộp thoại chọn đợt + sáng kiến ngay trong đó (không cần tích ở bảng trước) */
+  const [creating, setCreating] = useState(false);
   const [pendingQ, setPendingQ] = useState("");
   const [decisionQ, setDecisionQ] = useState("");
   const [pendingPage, setPendingPage] = useState(0);
@@ -143,7 +145,8 @@ export default function RecognitionDecisionsPage() {
         headerActions={
           <div className="flex items-center gap-3">
             {mixed && <span className="text-xs text-amber-700">Chỉ chọn sáng kiến cùng một đợt</span>}
-            <Button disabled={!selected.length || mixed} onClick={() => setPublishing(true)} className="gap-1.5">
+            <Button disabled={!selected.length || mixed} onClick={() => setPublishing(true)} className="gap-1.5"
+              title={selected.length ? undefined : "Tích chọn sáng kiến ở bảng để công bố"}>
               <FileCheck2 className="h-4 w-4" />Công bố{selected.length ? ` (${selected.length})` : ""}
             </Button>
           </div>
@@ -165,7 +168,8 @@ export default function RecognitionDecisionsPage() {
           pagination={pageOf(pending.data, pendingPage, setPendingPage)} />
       </DataTableCard>
 
-      <DataTableCard title="Quyết định đã ban hành" icon={FileText}>
+      <DataTableCard title="Quyết định đã ban hành" icon={FileText}
+        headerActions={<Button onClick={() => setCreating(true)} className="gap-1.5"><Plus className="h-4 w-4" />Thêm quyết định công bố</Button>}>
         <DataTableToolbar searchPlaceholder="Tìm theo số quyết định hoặc sáng kiến…" searchValue={decisionQ}
           onSearch={(q: string) => { setDecisionQ(q); setDecisionPage(0); }} onReset={() => { setDecisionQ(""); setDecisionPage(0); }} hasActiveFilters={!!decisionQ} />
         <DataTable columns={decisionColumns} data={decisions.data?.content ?? []} keyExtractor={(d) => d.id}
@@ -176,9 +180,10 @@ export default function RecognitionDecisionsPage() {
 
       {viewing && <DecisionInnovationsDialog decision={viewing} onClose={() => setViewing(null)} />}
 
-      {publishing && selected.length > 0 && !mixed && (
-        <PublishDialog items={selected} onClose={() => setPublishing(false)}
-          onDone={() => { setPublishing(false); setPicked([]); void cache.invalidateQueries({ queryKey: ["recognition"] }); void cache.invalidateQueries({ queryKey: ["innovations"] }); }} />
+      {((publishing && selected.length > 0 && !mixed) || creating) && (
+        <PublishDialog initial={creating ? [] : selected} defaultRoundId={creating ? filter : undefined} rounds={rounds.data ?? []}
+          onClose={() => { setPublishing(false); setCreating(false); }}
+          onDone={() => { setPublishing(false); setCreating(false); setPicked([]); void cache.invalidateQueries({ queryKey: ["recognition"] }); void cache.invalidateQueries({ queryKey: ["innovations"] }); }} />
       )}
     </div>
   );
@@ -206,16 +211,39 @@ function DecisionInnovationsDialog({ decision: d, onClose }: { decision: Recogni
   );
 }
 
-function PublishDialog({ items, onClose, onDone }: { items: PendingRecognition[]; onClose: () => void; onDone: () => void }) {
+/**
+ * Ban hành quyết định công bố: chọn đợt và các sáng kiến chờ công nhận của đợt (mở từ các dòng đã tích thì chọn sẵn),
+ * nhập số quyết định, ngày ký, file PDF.
+ */
+function PublishDialog({ initial, defaultRoundId, rounds, onClose, onDone }: {
+  initial: PendingRecognition[]; defaultRoundId?: string; rounds: { id: string; name: string }[]; onClose: () => void; onDone: () => void;
+}) {
+  const [roundId, setRoundId] = useState(initial[0]?.roundId ?? defaultRoundId ?? "");
+  const [chosen, setChosen] = useState<string[]>(() => initial.map((i) => i.innovationId));
+  // sáng kiến chờ công nhận của đợt (mọi trang)
+  const candidates = useQuery({
+    queryKey: ["recognition", "pending-all", roundId], enabled: !!roundId,
+    queryFn: async () => {
+      const all: PendingRecognition[] = [];
+      for (let p = 0; ; p++) {
+        const res = await recognitionApi.pending(roundId, undefined, p, 100);
+        all.push(...res.content);
+        if (p + 1 >= res.totalPages) break;
+      }
+      return all;
+    },
+  });
+  const items = (candidates.data ?? initial).filter((i) => chosen.includes(i.innovationId));
+  const allChosen = !!candidates.data?.length && candidates.data.every((i) => chosen.includes(i.innovationId));
   // số / ngày quyết định đang nhập dở lưu ở trình duyệt (file PDF phải chọn lại); xoá khi công bố xong
-  const localKey = draftKey(useAuth().user?.id, `recognition-publish:${items[0].roundId}`);
+  const localKey = draftKey(useAuth().user?.id, `recognition-publish:${roundId || "none"}`);
   const saved = readDraft<{ number: string; date: string }>(localKey)?.value;
   const [number, setNumber] = useState(saved?.number ?? "");
   const [date, setDate] = useState(saved?.date ?? today());
   const [file, setFile] = useState<File | null>(null);
-  const discardLocal = useAutoSaveDraft(localKey, { number, date }, { isEmpty: (d) => !d.number.trim() });
+  const discardLocal = useAutoSaveDraft(localKey, { number, date }, { isEmpty: (d) => !d.number.trim(), enabled: !!roundId });
   const publish = useMutation({
-    mutationFn: () => recognitionApi.publish({ roundId: items[0].roundId, decisionNumber: number.trim(), issuedDate: date,
+    mutationFn: () => recognitionApi.publish({ roundId, decisionNumber: number.trim(), issuedDate: date,
       innovationIds: items.map((i) => i.innovationId), file: file! }),
     onSuccess: (d) => { discardLocal(); toast.success(`Đã công bố ${d.innovations.length} sáng kiến theo QĐ ${d.decisionNumber}`); onDone(); },
     onError: (e) => toast.error(getErrorMessage(e, "Không công bố được")),
@@ -225,16 +253,23 @@ function PublishDialog({ items, onClose, onDone }: { items: PendingRecognition[]
     const problem = pdfProblem(f);
     if (problem) toast.error(problem); else setFile(f);
   };
-  const ready = number.trim() && date && date <= today() && file;
+  const ready = roundId && items.length > 0 && number.trim() && date && date <= today() && file;
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !publish.isPending) onClose(); }}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle className="text-[#21409A]">Công bố {items.length} sáng kiến</DialogTitle>
-          <DialogDescription>{items[0].roundName}</DialogDescription>
+          <DialogTitle className="text-[#21409A]">Quyết định công bố{items.length ? ` · ${items.length} sáng kiến` : ""}</DialogTitle>
+          <DialogDescription>Công nhận các sáng kiến Trường đã duyệt (hoặc Khoa duyệt với sáng kiến không chấm điểm).</DialogDescription>
         </DialogHeader>
         <form id="publish-form" className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (ready) publish.mutate(); }}>
+          <div className="space-y-1">
+            <Label htmlFor="rd-round">Đợt sáng kiến <span className="text-red-500">*</span></Label>
+            <Select value={roundId} onValueChange={(v) => { setRoundId(v); setChosen([]); }}>
+              <SelectTrigger id="rd-round" className="bg-white"><SelectValue placeholder="Chọn đợt" /></SelectTrigger>
+              <SelectContent>{rounds.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="rd-number">Số quyết định <span className="text-red-500">*</span></Label>
@@ -256,10 +291,34 @@ function PublishDialog({ items, onClose, onDone }: { items: PendingRecognition[]
                 <button type="button" aria-label="Gỡ file" className="text-slate-400 hover:text-red-600" onClick={() => setFile(null)}><X className="h-4 w-4" /></button></span>}
             </div>
           </div>
-          <ul className="max-h-48 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200 text-sm">
-            {items.map((i) => <li key={i.innovationId} className="px-3 py-2"><span className="font-medium text-slate-900">{i.innovationName}</span>
-              <span className="text-slate-500">{i.authorName ? ` · ${i.authorName}` : ""}</span></li>)}
-          </ul>
+          {roundId && (
+            <div className="space-y-1">
+              <div className="flex items-center justify-between">
+                <Label>Sáng kiến được công nhận <span className="text-red-500">*</span></Label>
+                {!!candidates.data?.length && (
+                  <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-600">
+                    <input type="checkbox" className="h-4 w-4 accent-[#21409A]" checked={allChosen}
+                      onChange={() => setChosen(allChosen ? [] : candidates.data!.map((i) => i.innovationId))} />
+                    Chọn tất cả ({candidates.data.length})
+                  </label>
+                )}
+              </div>
+              {candidates.isLoading ? <p role="status" className="py-3 text-sm text-slate-500">Đang tải…</p>
+                : !candidates.data?.length ? <p className="rounded-lg border border-dashed border-slate-300 p-3 text-sm text-slate-600">Đợt này chưa có sáng kiến chờ công nhận (cần Trường duyệt, hoặc Khoa duyệt với sáng kiến không chấm điểm).</p>
+                : <ul className="max-h-56 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200 text-sm">
+                    {candidates.data.map((i) => (
+                      <li key={i.innovationId}>
+                        <label className="flex cursor-pointer items-start gap-2 px-3 py-2 hover:bg-slate-50">
+                          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#21409A]" checked={chosen.includes(i.innovationId)}
+                            onChange={() => setChosen((c) => c.includes(i.innovationId) ? c.filter((x) => x !== i.innovationId) : [...c, i.innovationId])} />
+                          <span><span className="font-medium text-slate-900">{i.innovationName}</span>
+                            <span className="text-slate-500">{[i.authorName, i.departmentName].filter(Boolean).map((x) => ` · ${x}`).join("")}</span></span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>}
+            </div>
+          )}
         </form>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose} disabled={publish.isPending}>Hủy</Button>
