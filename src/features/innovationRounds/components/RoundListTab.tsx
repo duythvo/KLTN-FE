@@ -148,7 +148,7 @@ export function RoundListTab({
     () => [
       {
         header: "Đợt sáng kiến",
-        className: "min-w-[220px]",
+        className: "min-w-[280px]",
         cell: (round) => (
           <div className="flex flex-col">
             <span

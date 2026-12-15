@@ -192,7 +192,7 @@ function NavItemLink({
                 isCurrentActive ? "text-[#21409A]" : "text-slate-400 group-hover:text-[#21409A]"
               )}
             />
-            <span className="flex-1 whitespace-normal leading-snug">{label}</span>
+            <span className="flex-1 truncate" title={label}>{label}</span>
             {!!badge && <span className="ml-auto min-w-5 rounded-full bg-rose-500 px-1.5 text-center text-xs font-semibold leading-5 text-white" aria-label={`${badge} việc đang chờ`}>{badge > 99 ? "99+" : badge}</span>}
           </>
         );
@@ -357,7 +357,7 @@ function NavDropdownItem({
               isAnyChildActive ? "text-[#21409A]" : "text-slate-400 group-hover:text-[#21409A]"
             )}
           />
-          <span className="whitespace-normal text-left leading-snug">{label}</span>
+          <span className="truncate text-left" title={label}>{label}</span>
         </div>
         <ChevronDown
           className={cn(
@@ -405,7 +405,7 @@ function NavDropdownItem({
                     )}
                   />
                 )}
-                <span className="whitespace-normal leading-snug">{subItem.label}</span>
+                <span className="truncate" title={subItem.label}>{subItem.label}</span>
               </NavLink>
             );
           })}
@@ -493,7 +493,7 @@ export function Sidebar({
         {
           label: "Hồ sơ toàn trường", icon: Files, show: isUniversityAdminUser,
           children: [
-            { label: pageTitle("allInnovations"), to: "/admin/innovations", icon: Files,
+            { label: "Danh sách sáng kiến", to: "/admin/innovations", icon: Files,
               isMatch: (p: string) => p === "/admin/innovations" },
             ...(!isFacultyAdminUser ? [{ label: pageTitle("unitMinutes"), to: "/innovations/unit-minutes", icon: FileText,
               isMatch: (p: string) => p.startsWith("/innovations/unit-minutes") }] : []),

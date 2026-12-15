@@ -184,7 +184,7 @@ export default function FacultyInnovationsPage() {
             },
             {
               header: "Tác giả",
-              className: "min-w-[160px]",
+              className: "min-w-[160px] whitespace-nowrap",
               cell: (item: InnovationResponse) => (
                 <span className="font-medium text-slate-800 text-xs sm:text-sm">
                   {item.authorName || item.createdBy || "—"}

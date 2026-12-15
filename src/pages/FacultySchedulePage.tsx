@@ -157,7 +157,7 @@ function FacultyPhaseEditor({ roundId, row }: { roundId: string; row: Department
                     </div>
                     <p className="mt-1 text-base text-slate-700">{p.name}</p>
                     {v[p.start] && v[p.end]
-                      ? <DeadlineBadge className="mt-2" date={v[p.start]} end={v[p.end]} showDays={status !== "COMPLETED"} />
+                      ? <DeadlineBadge compact className="mt-2" date={v[p.start]} end={v[p.end]} showDays={status !== "COMPLETED"} />
                       : <p className="mt-2 text-[13px] text-slate-600">{fmt(v[p.start])} đến {fmt(v[p.end])}</p>}
                   </button>
                 </li>

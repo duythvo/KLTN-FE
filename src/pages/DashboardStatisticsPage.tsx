@@ -133,13 +133,14 @@ export default function DashboardStatisticsPage() {
   const tabCount = 1 + Number(global || faculty) + Number(council);
   return <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-5 pb-12">
     <PageHeader {...pageHeading("dashboard")} />
-    <CurrentRoundBanner />
-    <Tabs value={tab} onValueChange={setTab}>
-      <TabsList className={tabCount > 1 ? "mb-5" : "hidden"}>
+    {/* tab vai trò ở đầu trang: chọn góc nhìn trước, khối đợt / giai đoạn đi theo bên dưới */}
+    <Tabs value={tab} onValueChange={setTab} className="space-y-5">
+      <TabsList className={tabCount > 1 ? "" : "hidden"}>
         {(global || faculty) && <TabsTrigger value="statistics">{global ? "Toàn trường" : "Khoa của tôi"}</TabsTrigger>}
         <TabsTrigger value="personal">Cá nhân</TabsTrigger>
         {council && <TabsTrigger value="council">Hội đồng của tôi</TabsTrigger>}
       </TabsList>
+      <CurrentRoundBanner />
       {(global || faculty) && <TabsContent value="statistics"><Statistics global={global} /></TabsContent>}
       <TabsContent value="personal"><LecturerDashboardView /></TabsContent>
       {council && <TabsContent value="council" className="space-y-5"><CouncilTodo /><CouncilMemberDashboardView /></TabsContent>}

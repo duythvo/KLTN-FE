@@ -175,6 +175,7 @@ export default function DepartmentManagementPage() {
       },
       {
         header: "Tên đơn vị",
+        className: "whitespace-nowrap",
         cell: (dept) => (
           <span className="text-xs font-semibold text-slate-800">
             {dept.departmentName}
@@ -183,6 +184,7 @@ export default function DepartmentManagementPage() {
       },
       {
         header: "Trưởng đơn vị",
+        className: "whitespace-nowrap",
         cell: (dept) =>
           dept.headFullName ? (
             <span className="text-xs text-slate-800">{dept.headFullName}</span>

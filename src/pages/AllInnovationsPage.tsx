@@ -125,7 +125,7 @@ export default function AllInnovationsPage() {
       },
       {
         header: "Tác giả",
-        className: "min-w-[150px]",
+        className: "min-w-[150px] whitespace-nowrap",
         cell: (item) => (
           <span className="text-xs font-medium text-slate-900">
             {item.authorName || item.createdBy || "—"}
@@ -135,8 +135,8 @@ export default function AllInnovationsPage() {
       {
         header: "Khoa",
         hidden: departmentId !== "ALL",
-        className: "min-w-[140px]",
-        cell: (item) => <span className="text-xs text-slate-600 line-clamp-1">{item.departmentName || "—"}</span>,
+        className: "min-w-[140px] whitespace-nowrap",
+        cell: (item) => <span className="text-xs text-slate-600">{item.departmentName || "—"}</span>,
       },
       {
         header: "Đợt",

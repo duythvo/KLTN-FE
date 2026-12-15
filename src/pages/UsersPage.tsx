@@ -444,7 +444,7 @@ function UsersWorkspace() {
       },
       {
         header: "Họ và tên",
-        className: "min-w-[180px]",
+        className: "min-w-[180px] whitespace-nowrap",
         cell: (u) => (
           <span className="font-medium text-slate-900 text-sm">
             {u.fullName || "—"}
@@ -475,7 +475,7 @@ function UsersWorkspace() {
       {
         header: "Khoa",
         hidden: selectedDept !== "ALL",
-        className: "hidden sm:table-cell text-xs text-slate-600",
+        className: "hidden sm:table-cell whitespace-nowrap text-xs text-slate-600",
         cell: (u) =>
           u.departmentName ? (
             <div className="flex items-center gap-1.5">
