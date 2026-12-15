@@ -1,5 +1,5 @@
 import { RefreshButton } from "@/components/common/RefreshButton";
-import { pageHeading, pageTitle } from "@/constants/navigation";
+import { pageHeading } from "@/constants/navigation";
 import { useCouncils, useMyCouncils } from "@/features/councils/hooks/useCouncils";
 import { useQuery } from "@tanstack/react-query";
 import { innovationApi } from "@/features/innovations/api";
@@ -10,7 +10,7 @@ import { RoundFilterSelect } from "@/features/innovationRounds/components/RoundF
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { BadgeCheck, ClipboardCheck, FileText, Plus, Vote } from "lucide-react";
+import { BadgeCheck, ClipboardCheck, FileText, Vote } from "lucide-react";
 import { StatKpiCard } from "@/features/dashboard/components/StatKpiCard";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -130,13 +130,8 @@ export default function DashboardStatisticsPage() {
   const tab = selectedTab ?? (global || faculty ? "statistics" : council ? "council" : "personal");
   // chỉ có một tab (giảng viên thường) thì không vẽ thanh tab
   const tabCount = 1 + Number(global || faculty) + Number(council);
-  const navigate = useNavigate();
-  const personalActions = tab === "personal" && <>
-    <Button variant="outline" onClick={() => navigate("/innovations")}>Sáng kiến của tôi</Button>
-    <Button onClick={() => navigate("/innovations/create")}><Plus className="h-4 w-4" />{pageTitle("createInnovation")}</Button>
-  </>;
   return <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-5 pb-12">
-    <PageHeader {...pageHeading("dashboard")} actions={personalActions || undefined} />
+    <PageHeader {...pageHeading("dashboard")} />
     <CurrentRoundBanner />
     <Tabs value={tab} onValueChange={setTab}>
       <TabsList className={tabCount > 1 ? "mb-5" : "hidden"}>

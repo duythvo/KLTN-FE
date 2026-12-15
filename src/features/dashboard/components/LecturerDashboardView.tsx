@@ -1,6 +1,4 @@
 import { useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { innovationApi } from "@/features/innovations/api";
 import { TodoPanel } from "./TodoPanel";
 import { Button } from "@/components/ui/button";
 import { BadgeCheck, Clock3, Files } from "lucide-react";
@@ -15,14 +13,9 @@ export function LecturerDashboardView() {
   const { statistics, isLoading, isError, refetch } = useDashboardStatisticsData({ scope: "PERSONAL" });
   const { innovations, isLoading: loadingIdeas } = useMyInnovations({ page: 0, size: 5 });
   const drafts = useMyInnovations({ page: 0, size: 1, status: "DRAFT" });
-  const editable = useQuery({
-    queryKey: ["innovations", "editable-submitted", "count"],
-    queryFn: async () => (await innovationApi.editableSubmitted()).data.result?.length ?? 0,
-  });
   return <div className="space-y-5">
     <TodoPanel items={[
       { label: "Bản nháp chưa nộp", count: drafts.isLoading ? undefined : drafts.totalElements, to: "/innovations" },
-      { label: "Bài đã nộp còn sửa được", count: editable.data, to: "/innovations" },
     ]} />
     {isError ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">Không thể tải thống kê cá nhân. <Button variant="outline" onClick={() => refetch()}>Thử lại</Button></div>
       : isLoading ? <div role="status" aria-label="Đang tải thống kê" className="grid gap-4 sm:grid-cols-3">{[0, 1, 2].map(i => <div key={i} className="h-[120px] animate-pulse rounded-xl border border-slate-200 bg-slate-50" />)}</div> : <div className="grid gap-4 sm:grid-cols-3">

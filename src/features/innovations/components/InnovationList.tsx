@@ -68,7 +68,8 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
   // bài đã nộp chỉ hiện nút Sửa khi còn hạn nộp và chưa vào hội đồng (quá hạn thì khoá)
   const editableSubmitted = useQuery({
     queryKey: ["innovations", "editable-submitted"],
-    queryFn: async () => new Set((await innovationApi.editableSubmitted()).data.result ?? []),
+    // cùng khoá và dạng dữ liệu (mảng id) với CurrentRoundBanner — không đổi sang Set
+    queryFn: async () => (await innovationApi.editableSubmitted()).data.result ?? [],
   }).data;
 
 
@@ -219,7 +220,7 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
               title="Xem chi tiết sáng kiến"
               onClick={() => navigate(`/innovations/${item.id}`)}
             />
-            {(item.status === "DRAFT" || (item.status === "SUBMITTED" && editableSubmitted?.has(item.id))) && (
+            {(item.status === "DRAFT" || (item.status === "SUBMITTED" && editableSubmitted?.includes(item.id))) && (
               <TableEditButton
                 title={item.status === "DRAFT" ? "Chỉnh sửa nội dung sáng kiến" : "Sửa hồ sơ đã nộp (còn trong hạn nộp)"}
                 onClick={() => navigate(`/innovations/create?edit=${item.id}`)}
