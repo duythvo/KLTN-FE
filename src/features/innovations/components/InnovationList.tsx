@@ -30,6 +30,8 @@ FileText,
 Plus,
 } from "lucide-react";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { innovationApi } from "@/features/innovations/api";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -61,6 +63,11 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
   const [status, setStatus] = useState("ALL");
   const { roundId: roundFilter, setRoundId: setRoundFilter, reset: resetRound, isDefault: isDefaultRound, rounds } = useRoundFilter();
   const [scoreTypeFilter, setScoreTypeFilter] = useState("ALL");
+  // bài đã nộp chỉ hiện nút Sửa khi còn hạn nộp và chưa vào hội đồng (quá hạn thì khoá)
+  const editableSubmitted = useQuery({
+    queryKey: ["innovations", "editable-submitted"],
+    queryFn: async () => new Set((await innovationApi.editableSubmitted()).data.result ?? []),
+  }).data;
 
 
   const queryStatus = status === "ALL" ? undefined : status;
@@ -217,7 +224,7 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
               title="Xem chi tiết sáng kiến"
               onClick={() => navigate(`/innovations/${item.id}`)}
             />
-            {(item.status === "DRAFT" || item.status === "SUBMITTED") && (
+            {(item.status === "DRAFT" || (item.status === "SUBMITTED" && editableSubmitted?.has(item.id))) && (
               <TableEditButton
                 title={item.status === "DRAFT" ? "Chỉnh sửa nội dung sáng kiến" : "Sửa hồ sơ đã nộp (còn trong hạn nộp)"}
                 onClick={() => navigate(`/innovations/create?edit=${item.id}`)}

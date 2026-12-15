@@ -55,6 +55,9 @@ export default function CouncilPlanPage() {
   const { rounds = [] } = useInnovationRounds({ page: 0, size: 100 });
   const { departments = [] } = useAllDepartments();
   const [roundId, setRoundId] = useState(params.get("roundId") ?? "");
+  // chưa chọn đợt: lấy sẵn đợt đang hoạt động
+  const activeRoundId = rounds.find((r) => r.innovationRoundStatus === "ACTIVE")?.id;
+  if (!roundId && activeRoundId) setRoundId(activeRoundId);
   const [pickedDepartmentId, setDepartmentId] = useState(params.get("departmentId") ?? "");
   const [councilCount, setCouncilCount] = useState<number | "">("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
