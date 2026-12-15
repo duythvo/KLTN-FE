@@ -1,0 +1,192 @@
+[
+ {
+  "case": "M2-1 ô ký đơn vị của Mẫu 2 trong đợt mang fillStep 2",
+  "pass": true,
+  "detail": "[{\"name\": \"xac_nhan_cua_don\", \"type\": \"signature\", \"label\": \"Xác nhận của đơn vị\", \"signer\": {\"kind\": \"UNIT_ROLE\", \"role"
+ },
+ {
+  "case": "M2-2 tác giả gửi giá trị ô ký đơn vị → bị bỏ",
+  "pass": true,
+  "detail": "input_values không có xac_nhan_cua_don"
+ },
+ {
+  "case": "NT-1 hết hạn nộp: gv7 nộp bị chặn",
+  "pass": true,
+  "detail": "HTTP 400 Đợt chưa mở, chưa đến thời gian nộp hoặc đã hết hạn nộp hồ sơ"
+ },
+ {
+  "case": "HD-0 lập 2 hội đồng: 5 bài có chấm điểm được chia hết, không trùng",
+  "pass": true,
+  "detail": "HĐ1 3 bài, HĐ2 3 bài"
+ },
+ {
+  "case": "HD-1 chấm trước 1 bài ở HĐ1",
+  "pass": true,
+  "detail": "HTTP 200 None"
+ },
+ {
+  "case": "GH-1 Khoa gia hạn Nộp tới +2 ngày",
+  "pass": true,
+  "detail": "HTTP 200 None"
+ },
+ {
+  "case": "GH-2 sau gia hạn gv7 nộp được",
+  "pass": true,
+  "detail": "HTTP 200 None"
+ },
+ {
+  "case": "GH-3 bài gv7 (thành viên HĐ1) vào HĐ2",
+  "pass": true,
+  "detail": "[E2E-1215] HĐ2 143424"
+ },
+ {
+  "case": "GH-4 bài gv7: Chờ Khoa xét + cờ Nộp trễ",
+  "pass": true,
+  "detail": "PENDING_KHOA_REVIEW|true"
+ },
+ {
+  "case": "GH-5 bài gv8 vào hội đồng ít bài hơn (HĐ1: HĐ1 3 / HĐ2 4)",
+  "pass": true,
+  "detail": "[E2E-1215] HĐ1 143424"
+ },
+ {
+  "case": "GH-6 bài đã có phiếu không bị chuyển",
+  "pass": true,
+  "detail": "[E2E-1215] HĐ1 143424"
+ },
+ {
+  "case": "GH-7 thành viên HĐ2 được báo nhận thêm bài",
+  "pass": true,
+  "detail": "2 thông báo"
+ },
+ {
+  "case": "GH-8 gia hạn rút ngắn bị chặn",
+  "pass": true,
+  "detail": "HTTP 400 Gia hạn chỉ được lùi ngày kết thúc, không rút ngắn."
+ },
+ {
+  "case": "GH-9 khoa gia hạn Chấm vượt khung đợt bị chặn",
+  "pass": true,
+  "detail": "HTTP 400 Lịch khoa phải nằm trong khung của đợt (2026-12-05 → 2026-12-24). Cần dài hơn: đề nghị Phòng QLKH gia hạn giai đoạn Chấm cấp Khoa của đợt."
+ },
+ {
+  "case": "QL-1 QLKH kéo dài Chấm Khoa +5 ngày (chồng Chấm Trường)",
+  "pass": true,
+  "detail": "HTTP 200 None"
+ },
+ {
+  "case": "QL-2 Chấm Trường chưa bắt đầu tự lùi theo",
+  "pass": true,
+  "detail": "2026-12-25 → 2026-12-30"
+ },
+ {
+  "case": "QL-3 lịch Chấm của CNTT (đang kết thúc cùng ngày) lùi theo",
+  "pass": true,
+  "detail": "2026-12-24 → 2026-12-29"
+ },
+ {
+  "case": "QL-4 hội đồng khoa dời lịch theo lịch khoa",
+  "pass": true,
+  "detail": "HĐ1 end 2026-12-29, lịch khoa 2026-12-29"
+ },
+ {
+  "case": "CH-1 mọi thành viên chấm đủ phiếu",
+  "pass": true,
+  "detail": "OK"
+ },
+ {
+  "case": "KC-1 Khoa duyệt bài không chấm điểm",
+  "pass": true,
+  "detail": "HTTP 200 None"
+ },
+ {
+  "case": "KC-2 duyệt thẳng bài có chấm điểm bị chặn",
+  "pass": true,
+  "detail": "“[E2E-1215] SK gv1 143424” là sáng kiến có chấm điểm — kết quả do hội đồng khoa quyết định."
+ },
+ {
+  "case": "KC-3 duyệt bài khoa khác bị chặn",
+  "pass": true,
+  "detail": "“[E2E-1215] SK khoa khác 143424” không thuộc khoa của bạn."
+ },
+ {
+  "case": "KT-1 khoa còn bài chưa xếp hội đồng: Kết thúc Chấm bị chặn",
+  "pass": true,
+  "detail": "Còn 1 sáng kiến đã nộp chưa xếp vào hội đồng khoa (“[E2E-1215] SK khoa khác 143424”). Hãy xếp vào hội đồng (hoặc lập hội đồng) trước khi kết thúc Chấm cấp Khoa."
+ },
+ {
+  "case": "KT-2 QLKH chuyển giai đoạn khi còn bài chưa xếp HĐ bị chặn",
+  "pass": true,
+  "detail": "Còn 1 sáng kiến đã nộp chưa xếp vào hội đồng khoa (“[E2E-1215] SK khoa khác 143424”). Hãy xếp vào hội đồng (hoặc lập hội đồng) trước khi kết thúc Chấm cấp Khoa."
+ },
+ {
+  "case": "KT-3 CNTT kết thúc Chấm Khoa",
+  "pass": true,
+  "detail": "HTTP 200 None"
+ },
+ {
+  "case": "KT-4 kết luận Khoa đúng theo phiếu",
+  "pass": true,
+  "detail": "{\"1\": \"KHOA_APPROVED\", \"2\": \"KHOA_REJECTED\", \"3\": \"KHOA_APPROVED\", \"4\": \"KHOA_APPROVED\", \"5\": \"KHOA_REJECTED\", \"6\": \"KHOA_APPROVED\", \"7\": \"KHOA_APPROVED\", \"8\": \"KHOA_REJECTED\"}"
+ },
+ {
+  "case": "KY-1 chờ ký = đúng 5 bài Khoa duyệt của CNTT (có bài không chấm điểm, không bài bị loại/khoa khác)",
+  "pass": true,
+  "detail": "5 bài"
+ },
+ {
+  "case": "KY-2 ký tất cả",
+  "pass": true,
+  "detail": "HTTP 200 {'signed': 5}"
+ },
+ {
+  "case": "KY-3 ký lại bị chặn",
+  "pass": true,
+  "detail": "“[E2E-1215] SK không chấm gv6 143424” đã được ký."
+ },
+ {
+  "case": "KY-4 Mẫu 2 đã có chữ ký đơn vị",
+  "pass": true,
+  "detail": "có giá trị xac_nhan_cua_don"
+ },
+ {
+  "case": "KY-5 tác giả mở PDF đã ký",
+  "pass": true,
+  "detail": "HTTP 200, 90489 byte"
+ },
+ {
+  "case": "LS-1 bài trễ: Nộp (ghi chú Nộp trễ) → Xếp vào HĐ Khoa → HĐ Khoa thông qua, đúng thứ tự thời gian",
+  "pass": true,
+  "detail": "Nộp sáng kiến → Xếp vào Hội đồng Khoa → Hội đồng Khoa thông qua"
+ },
+ {
+  "case": "LS-2 có lần ký đơn vị, sau kết luận Khoa",
+  "pass": true,
+  "detail": "[{\"documentId\": \"073d373d-42b2-42d2-b760-886b4307d751\", \"documentName\": \"Mẫu 2 - Báo cáo mô tả sáng kiến\", \"fieldName\": "
+ },
+ {
+  "case": "LS-3 bài không chấm điểm: Nộp → (xếp HĐ chỉ theo dõi) → Khoa duyệt, không có kết luận của hội đồng",
+  "pass": true,
+  "detail": "Nộp sáng kiến → Xếp vào Hội đồng Khoa → Khoa duyệt"
+ },
+ {
+  "case": "LS-4 bài bị loại: có 'không thông qua', không có lần ký",
+  "pass": true,
+  "detail": "Nộp sáng kiến → Xếp vào Hội đồng Khoa → Hội đồng Khoa không thông qua"
+ },
+ {
+  "case": "CB-1 bài không chấm điểm Khoa duyệt vào danh sách chờ công bố; bài có điểm chưa qua Trường thì chưa",
+  "pass": true,
+  "detail": "1 bài"
+ },
+ {
+  "case": "CB-2 công bố bài không chấm điểm",
+  "pass": true,
+  "detail": "HTTP 200 {\"code\":1000,\"result\":{\"id\":\"f7f5499b-524a-4ee7-b9bf-7eefca9e2acf\",\"roundId\":\"bea4985a-8f42-40d5-b659-0c5f40b718e4\",\"rou"
+ },
+ {
+  "case": "CB-3 trạng thái Đã công nhận",
+  "pass": true,
+  "detail": ""
+ }
+]
