@@ -16,6 +16,8 @@ import {
 } from "@/features/innovationRounds/departmentSchedule";
 import { phaseStatus } from "@/features/innovationRounds/roundDisplay";
 import { getErrorMessage } from "@/lib/utils";
+import { DeadlineBadge } from "@/components/common/DeadlineBadge";
+import { ExtensionRequestDialog } from "@/features/facultySchedule/ExtensionRequestDialog";
 
 const fmt = (d?: string | null) => (d ? format(new Date(d), "dd/MM/yyyy") : "Chưa chọn ngày");
 const STATUS_LABEL = { COMPLETED: "Hoàn thành", ACTIVE: "Đang diễn ra", UPCOMING: "Sắp tới" } as const;
@@ -89,9 +91,13 @@ function FacultyPhaseEditor({ roundId, row }: { roundId: string; row: Department
   const [v, setV] = useState(initial);
   const [selected, setSelected] = useState(row.stage === "SCORING" || row.stage === "SUBMISSION_AND_SCORING" ? 1 : 0);
   const [confirm, confirmDialog] = useConfirmDialog();
+  const [extendOpen, setExtendOpen] = useState(false);
   const run = useDepartmentScheduleAction(async (job: () => Promise<unknown>) => job());
 
   const errors = validate(v, row);
+  // đợt đổi khung sau khi khoa đã đặt lịch riêng: lịch đang lưu có thể nằm ngoài khung mới
+  const outsideFrame = row.custom && !!row.frameStart && !!row.frameEnd
+    && [row.submissionStart, row.submissionEnd, row.scoringStart, row.scoringEnd].some((d) => d && (d < row.frameStart! || d > row.frameEnd!));
   const dirty = JSON.stringify(v) !== JSON.stringify(initial);
   const stage = FACULTY_STAGE_LABEL[row.stage];
   const scoring = row.stage === "SCORING" || row.stage === "SUBMISSION_AND_SCORING";
@@ -122,7 +128,7 @@ function FacultyPhaseEditor({ roundId, row }: { roundId: string; row: Department
         <span className="font-semibold text-slate-900">{row.departmentName}</span>
         <Badge variant="outline" className={stage.className}>{stage.label}</Badge>
         <span className="text-slate-600">{row.custom ? "Lịch riêng của khoa" : "Đang theo lịch đợt"}</span>
-        {row.frameStart && <span className="text-slate-600">· Khung Trường giao {fmt(row.frameStart)} – {fmt(row.frameEnd)}</span>}
+        {row.frameStart && row.frameEnd && <DeadlineBadge label="Khung Trường giao" date={row.frameStart} end={row.frameEnd} />}
         <div className="ml-auto flex flex-wrap gap-2">
           {(row.stage === "SUBMISSION" || row.stage === "NOT_STARTED") && <Button size="sm" variant="outline" disabled={run.isPending} onClick={advance}>Chuyển sang Chấm</Button>}
           {scoring && <Button size="sm" variant="outline" disabled={run.isPending} onClick={finish}>Kết thúc Chấm</Button>}
@@ -148,7 +154,9 @@ function FacultyPhaseEditor({ roundId, row }: { roundId: string; row: Department
                       <span className="text-sm text-[#21409A]">{STATUS_LABEL[status]}</span>
                     </div>
                     <p className="mt-1 text-base text-slate-700">{p.name}</p>
-                    <p className="mt-2 text-[13px] text-slate-600">{fmt(v[p.start])} đến {fmt(v[p.end])}</p>
+                    {v[p.start] && v[p.end]
+                      ? <DeadlineBadge className="mt-2" date={v[p.start]} end={v[p.end]} showDays={status !== "COMPLETED"} />
+                      : <p className="mt-2 text-[13px] text-slate-600">{fmt(v[p.start])} đến {fmt(v[p.end])}</p>}
                   </button>
                 </li>
               );
@@ -182,7 +190,10 @@ function FacultyPhaseEditor({ roundId, row }: { roundId: string; row: Department
                 onChange={(e) => setV((p) => ({ ...p, [phase.end]: e.target.value }))} />
             </div>
           </div>
-          <p className="text-[13px] text-slate-600">Cần dài hơn khung Trường giao thì đề nghị Phòng QLKH gia hạn giai đoạn Chấm cấp Khoa của đợt.</p>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-slate-50 px-3 py-2">
+            <p className="text-[13px] text-slate-600">Cần dài hơn khung Trường giao?</p>
+            <Button type="button" size="sm" variant="outline" onClick={() => setExtendOpen(true)}>Đề nghị gia hạn</Button>
+          </div>
           <div className="flex justify-end gap-2 border-t border-slate-200 pt-5">
             <Button variant="outline" disabled={!dirty || run.isPending} onClick={() => setV(initial)}>Hoàn tác</Button>
             <Button className="bg-[#21409A] text-white hover:bg-[#21409A]/90" disabled={!dirty || errors.length > 0 || run.isPending} onClick={save}>
@@ -192,6 +203,12 @@ function FacultyPhaseEditor({ roundId, row }: { roundId: string; row: Department
         </section>
       </div>
 
+      {outsideFrame && !dirty && (
+        <div role="alert" className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          Lịch khoa đang nằm ngoài khung Trường giao mới ({fmt(row.frameStart)} – {fmt(row.frameEnd)}). Chỉnh lại ngày rồi lưu, hoặc bấm Dùng lịch đợt.
+        </div>
+      )}
+      <ExtensionRequestDialog roundId={roundId} departmentId={row.departmentId} frameEnd={row.frameEnd} open={extendOpen} onOpenChange={setExtendOpen} />
       {dirty && errors.length > 0 && (
         <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-800">
           <ul className="list-disc space-y-1 pl-5">{errors.map((e) => <li key={e}>{e}</li>)}</ul>

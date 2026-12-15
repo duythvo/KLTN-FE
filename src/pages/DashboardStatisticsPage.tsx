@@ -17,6 +17,7 @@ import { INNOVATION_STATUS_CONFIG as STATUS } from "@/features/innovations/statu
 import { InnovationDashboardCharts } from "@/features/dashboard/components/InnovationDashboardCharts";
 import { LecturerDashboardView } from "@/features/dashboard/components/LecturerDashboardView";
 import { CouncilMemberDashboardView } from "@/features/dashboard/components/CouncilMemberDashboardView";
+import { CurrentRoundBanner } from "@/features/dashboard/components/CurrentRoundBanner";
 
 function Statistics({ global }: { global: boolean }) {
   const navigate = useNavigate();
@@ -97,6 +98,7 @@ export default function DashboardStatisticsPage() {
   </>;
   return <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-5 pb-12">
     <PageHeader title="Dashboard sáng kiến" breadcrumbs={[{ label: "Tổng quan" }]} actions={personalActions || undefined} />
+    <CurrentRoundBanner />
     <Tabs value={tab} onValueChange={setTab}>
       <TabsList className={tabCount > 1 ? "mb-5" : "hidden"}>
         {(global || faculty) && <TabsTrigger value="statistics">{global ? "Toàn trường" : "Khoa của tôi"}</TabsTrigger>}

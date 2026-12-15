@@ -7,6 +7,7 @@ import { ProgressSteps } from "@/components/common/ProgressSteps";
 import { DossierTaskList, type DossierTask } from "./DossierTaskList";
 import { StepTimeline, type TimelineEvent } from "@/components/common/StepTimeline";
 import { innovationSteps } from "../innovationSteps";
+import { showDraftUpdate, useInnovationHistory } from "../hooks/useInnovationHistory";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -128,6 +129,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
   });
 
   const existingInnovation = existingInnovationRes?.data?.result;
+  const historyQuery = useInnovationHistory(isNew ? undefined : id);
   const documents = useQuery({
     queryKey: ["innovation-documents", id],
     queryFn: async () => (await innovationApi.documents(id!)).data.result,
@@ -243,8 +245,9 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
   };
   const innovationEvents: TimelineEvent[] = [
     ...(existingInnovation?.createdAt ? [{ step: "draft", label: "Tạo sáng kiến", at: existingInnovation.createdAt }] : []),
-    ...(existingInnovation?.updatedAt && existingInnovation.updatedAt !== existingInnovation.createdAt
-      ? [{ step: "draft", label: "Cập nhật sáng kiến", at: existingInnovation.updatedAt }] : []),
+    ...(showDraftUpdate(existingInnovation?.status, existingInnovation?.createdAt, existingInnovation?.updatedAt, historyQuery.data?.find((e) => e.label === "Nộp sáng kiến")?.at)
+      ? [{ step: "draft", label: "Cập nhật sáng kiến", at: existingInnovation!.updatedAt! }] : []),
+    ...(historyQuery.data ?? []),
     ...(reviewsQuery.data ?? []).flatMap((g) => g.members.flatMap((m) => (m.deviationEvents ?? []).map((e) => ({
       step: g.level === "KHOA" ? "khoa" : "truong",
       label: e.action === "RESCORE_REQUESTED" ? "Yêu cầu chấm lại" : "Chấp nhận phiếu lệch",

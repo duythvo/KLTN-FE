@@ -33,6 +33,9 @@ export function useUpdateInnovation(id: string) {
       qc.invalidateQueries({ queryKey: innovationKeys.lists() });
       qc.invalidateQueries({ queryKey: innovationKeys.detail(id) });
       qc.invalidateQueries({ queryKey: ["innovation-workspace", id] });
+      // đổi đồng tác giả thì BE tạo lại file biểu mẫu → tải lại danh sách văn bản + lịch sử
+      qc.invalidateQueries({ queryKey: ["innovation-documents", id] });
+      qc.invalidateQueries({ queryKey: ["innovation-history", id] });
       if (body.action === "SUBMIT") qc.invalidateQueries({ queryKey: innovationKeys.statistics() });
     },
   });

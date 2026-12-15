@@ -24,14 +24,6 @@ export function ScoringRuleRow({ rule, busy, onView, onEdit, onCopy, onDefault, 
           {rule.used && <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-700">Đã dùng</Badge>}
           {rule.archived && <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-700">Ngừng sử dụng</Badge>}
         </div>
-        <ul className="flex flex-wrap gap-1.5" aria-label="Tiêu chí">
-          {rule.scoringCriteria.map((c) => (
-            <li key={c.id} title={`${c.name} · ${c.maxScore} điểm`}
-              className="inline-flex max-w-[16rem] items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-slate-700">
-              <span className="truncate">{c.name}</span><span className="shrink-0 font-semibold tabular-nums text-[#21409A]">{c.maxScore}</span>
-            </li>
-          ))}
-        </ul>
         {/* file PDF quyết định: tạo đợt từ quyết định này thì đợt dùng luôn file, không phải tải lại */}
         {rule.decisionFileName
           ? <button type="button" onClick={onOpenPdf} title="Mở file PDF quyết định"

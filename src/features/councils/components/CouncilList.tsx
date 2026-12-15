@@ -143,11 +143,6 @@ export function CouncilList({
             <span className="font-semibold text-slate-900 text-xs sm:text-sm line-clamp-2 hover:text-[#21409A] transition-colors">
               {council.name}
             </span>
-            {council.code && (
-              <span className="font-mono text-xs text-slate-400">
-                Mã: {council.code}
-              </span>
-            )}
           </div>
         ),
       },
