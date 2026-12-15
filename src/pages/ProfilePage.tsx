@@ -1,4 +1,5 @@
 import { PageHeader } from "@/components/common/PageHeader";
+import { pageHeading } from "@/constants/navigation";
 import { Card,CardContent } from "@/components/ui/card";
 import { useAuth } from "@/context/AuthContext";
 import { ProfileForm } from "@/features/profile/components/ProfileForm";
@@ -18,11 +19,7 @@ function ProfilePage() {
   return (
     <main className="mx-auto max-w-2xl space-y-6">
       <PageHeader
-        breadcrumbs={[
-          { label: "Tài khoản" },
-          { label: "Thông tin cá nhân" },
-        ]}
-        title="Thông tin cá nhân"
+        {...pageHeading("profile")}
         className="mb-6"
       />
 

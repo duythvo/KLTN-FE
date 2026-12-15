@@ -1,4 +1,8 @@
 import { PageLoading } from "@/components/common/PageLoading";
+import { TableDeleteButton } from "@/components/common/TableActions";
+import { COUNCIL_RESULT, councilStatusOf } from "@/constants/labels";
+import { HelpHint } from "@/components/common/HelpHint";
+import { pageCrumbs } from "@/constants/navigation";
 import { useInnovationRoundDetail } from "@/features/innovationRounds/hooks/useInnovationRounds";
 import { memberRoleLabel, memberScoreSheets } from "@/features/councils/scoring";
 import { SchoolVoteDialog } from "@/features/councils/components/SchoolVoteDialog";
@@ -66,12 +70,12 @@ Shuffle,
 ArrowRightLeft,
 RotateCcw,
 Building2,
-CheckCircle2,
+ChevronDown,
+ChevronUp,
 Eye,
 FileText,
 Loader2,
 Lock,
-Trash2,
 UserPlus,
 Users
 } from "lucide-react";
@@ -263,9 +267,9 @@ export default function CouncilDetailPage() {
       <CardContent className="space-y-4 p-4">
         {progress ? <>
           <div className="grid grid-cols-3 gap-4">
-            <div><p className="text-sm text-slate-600">Đạt</p><p className="text-2xl font-semibold text-emerald-700">{progress.passed}</p></div>
-            <div><p className="text-sm text-slate-600">Từ chối</p><p className="text-2xl font-semibold text-red-700">{progress.rejected}</p></div>
-            <div><p className="text-sm text-slate-600">Chờ</p><p className="text-2xl font-semibold text-slate-900">{progress.pending}</p></div>
+            <div><p className="text-sm text-slate-600">{COUNCIL_RESULT.PASSED}</p><p className="text-2xl font-semibold text-emerald-700">{progress.passed}</p></div>
+            <div><p className="text-sm text-slate-600">{COUNCIL_RESULT.FAILED}</p><p className="text-2xl font-semibold text-red-700">{progress.rejected}</p></div>
+            <div><p className="text-sm text-slate-600">{COUNCIL_RESULT.PENDING}</p><p className="text-2xl font-semibold text-slate-900">{progress.pending}</p></div>
           </div>
           <p className="text-sm text-slate-600">{voting ? "Đã chốt biểu quyết" : "Đã chấm đủ"} {scoredInnovations}/{totalToScore} sáng kiến · {progress.trackingOnly} sáng kiến chỉ theo dõi</p>
           <Progress value={completionPercentage} className="h-2 bg-slate-100" />
@@ -387,22 +391,13 @@ export default function CouncilDetailPage() {
     <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
       {/* ── Top Bar & Actions ── */}
       <PageHeader
-        breadcrumbs={[
-          { label: "Hội đồng Thẩm định", href: "/councils" },
-          { label: council.name },
-        ]}
+        breadcrumbs={pageCrumbs(council.reviewCouncilLevel === "TRUONG" ? "universityCouncils" : "facultyCouncils", { label: council.name })}
         title={council.name}
         badge={
           <div className="flex items-center gap-2">
-            {isCompleted ? (
-              <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200">
-                <CheckCircle2 className="mr-1 h-3 w-3" /> Đã kết thúc
-              </Badge>
-            ) : (
-              <Badge className="bg-blue-50 text-[#21409A] border-blue-200">
-                Đang hoạt động
-              </Badge>
-            )}
+            <Badge className={`border-transparent ${councilStatusOf(council.status).className}`}>
+              {councilStatusOf(council.status).label}
+            </Badge>
           </div>
         }
         actions={canManage && !isCompleted ? (() => {
@@ -431,7 +426,7 @@ export default function CouncilDetailPage() {
         <TabsList className="bg-slate-100 p-1 border border-slate-200 w-full sm:w-auto grid grid-cols-2 sm:grid-cols-5">
           <TabsTrigger value="overview" className="gap-1.5 text-xs font-medium">
             <Building2 className="h-3.5 w-3.5" />
-            Tổng quan & Tiến độ
+            Tổng quan
           </TabsTrigger>
           <TabsTrigger value="members" className="gap-1.5 text-xs font-medium">
             <Users className="h-3.5 w-3.5" />
@@ -439,11 +434,11 @@ export default function CouncilDetailPage() {
           </TabsTrigger>
           <TabsTrigger value="innovations" className="gap-1.5 text-xs font-medium">
             <FileText className="h-3.5 w-3.5" />
-            Sáng kiến ({totalInnovations})
+            Sáng kiến
           </TabsTrigger>
           <TabsTrigger value="results" className="gap-1.5 text-xs font-medium">
             <Award className="h-3.5 w-3.5" />
-            Kết quả thẩm định
+            Kết quả
           </TabsTrigger>
           {canManage && !voting && (
             <TabsTrigger value="deviations" className="gap-1.5 text-xs font-medium">
@@ -533,7 +528,7 @@ export default function CouncilDetailPage() {
                         {m.fullName}
                       </TableCell>
                       <TableCell className="text-sm text-slate-500">
-                        {m.email || `${m.userId.slice(0, 8)}@iuh.edu.vn`}
+                        {m.email || "—"}
                       </TableCell>
                       <TableCell>
                         <Badge
@@ -554,16 +549,8 @@ export default function CouncilDetailPage() {
                       </TableCell>
                       {canManage && !isCompleted && (
                         <TableCell className="text-right pr-4">
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            onClick={() => handleRemoveMember(m.userId, m.fullName)}
-                            disabled={isRemovingMember}
-                            className="h-8 w-8 text-slate-400 hover:text-red-600 hover:bg-red-50"
-                            title="Xóa thành viên khỏi hội đồng"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          <TableDeleteButton title="Xóa thành viên"
+                            onClick={() => handleRemoveMember(m.userId, m.fullName)} disabled={isRemovingMember} />
                         </TableCell>
                       )}
                     </TableRow>
@@ -756,8 +743,6 @@ export default function CouncilDetailPage() {
         {/* MỤC 3: KẾT QUẢ HỘI ĐỒNG (BẢNG CHI TIẾT TỪNG THÀNH VIÊN)              */}
         {/* ══════════════════════════════════════════════════════════════════ */}
         <TabsContent value="results" className="space-y-6 mt-0">
-          {/* Thống kê kết quả */}
-          {progressSummary}
 
           <Card className="border border-slate-200 bg-white shadow-xs">
             <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
@@ -779,7 +764,7 @@ export default function CouncilDetailPage() {
                     <TableHead className="text-sm font-semibold text-slate-700">Tên sáng kiến</TableHead>
                     <TableHead className="text-sm font-semibold text-slate-700">Tác giả</TableHead>
                     <TableHead className="text-center text-sm font-semibold text-slate-700">{voting ? "Đã bỏ phiếu" : "Lượt chấm"}</TableHead>
-                    <TableHead className="text-center text-sm font-semibold text-slate-700">{voting ? <span>Đồng ý / Không / Chưa <span className="font-normal text-slate-500">(đạt khi ≥ 50%)</span></span> : `Điểm TB (Chuẩn ≥ ${passingScore}đ)`}</TableHead>
+                    <TableHead className="text-center text-sm font-semibold text-slate-700"><span className="inline-flex items-center gap-1">{voting ? "Đồng ý / Không / Chưa" : "Điểm TB"}<HelpHint>{voting ? "Đạt khi số phiếu đồng ý từ 50% trở lên." : `Đạt khi điểm trung bình từ ${passingScore} trở lên. Kết luận in nghiêng là tạm tính.`}</HelpHint></span></TableHead>
                     <TableHead className="text-center text-sm font-semibold text-slate-700">Kết luận</TableHead>
                     <TableHead className="text-right text-sm font-semibold text-slate-700 pr-4">Hành động</TableHead>
                   </TableRow>
@@ -825,7 +810,7 @@ export default function CouncilDetailPage() {
                           )}
                         </TableCell>
                         <TableCell className="text-center">
-                          {!item.isScore ? <span className="text-sm text-slate-600">Chỉ theo dõi</span> : isCompleted || voting || item.status !== pendingStatus ? <><InnovationStatusBadge status={item.status} /><ShortOfSheets item={item} /></> : (item.pendingDeviations ?? 0) > 0 ? <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800">Chờ xử lý lệch</Badge> : <span className="text-sm">{(item.eligibleMemberCount ?? 0) > 0 && (item.scoreCount ?? 0) >= (item.eligibleMemberCount ?? 0) ? isPassed ? "Đạt (tạm tính)" : "Từ chối (tạm tính)" : "Chờ"}</span>}
+                          {!item.isScore ? <span className="text-sm text-slate-600">Chỉ theo dõi</span> : isCompleted || voting || item.status !== pendingStatus ? <><InnovationStatusBadge status={item.status} /><ShortOfSheets item={item} /></> : (item.pendingDeviations ?? 0) > 0 ? <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800">Chờ xử lý lệch</Badge> : <span className="text-sm">{(item.eligibleMemberCount ?? 0) > 0 && (item.scoreCount ?? 0) >= (item.eligibleMemberCount ?? 0) ? <span className="italic">{isPassed ? COUNCIL_RESULT.PASSED : COUNCIL_RESULT.FAILED}</span> : COUNCIL_RESULT.PENDING}</span>}
                         </TableCell>
                         <TableCell className="text-right pr-4">
                           <div className="flex flex-wrap justify-end gap-2">
@@ -851,7 +836,7 @@ export default function CouncilDetailPage() {
                             onClick={() => toggleResultDetail(targetInnId)}
                             className="h-7 text-xs border-[#21409A] text-[#21409A] hover:bg-blue-50"
                           >
-                            {expanded ? "Thu gọn ↑" : "Xem chi tiết ↓"}
+                            {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}Phiếu chấm
                           </Button>}
                           </div>
                         </TableCell>

@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/axios";
 import type { FieldSchema, FieldSource } from "@/services/formTemplate.types";
 import { INNOVATION_STATUS_OPTIONS } from "@/features/innovations/status";
+
+const DEFAULT_STATUSES = INNOVATION_STATUS_OPTIONS.filter(s => s.value !== "ALL" && s.value !== "DRAFT").flatMap(s => s.value.split(","));
 import { AUTHOR_KEYS, USER_KEYS } from "./sources";
 
 export const SourceRoundContext = createContext<string | undefined>(undefined);
@@ -72,12 +74,12 @@ export function SourceConfiguration({ field, onChange, showTypeSelector = true }
         <option value="all">Tất cả</option><option value="true">Có chấm điểm</option><option value="false">Không chấm điểm</option>
       </select></label>
       <fieldset className="space-y-2"><legend className="text-sm font-medium">Trạng thái được đưa vào</legend>
-        {INNOVATION_STATUS_OPTIONS.filter(s => s.value !== "ALL").map(s => <label key={s.value} className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={(source.statuses ?? INNOVATION_STATUS_OPTIONS.filter(s => s.value !== "ALL" && s.value !== "DRAFT").map(s => s.value)).includes(s.value)} onChange={e => {
-            const current = source.statuses ?? INNOVATION_STATUS_OPTIONS.filter(s => s.value !== "ALL" && s.value !== "DRAFT").map(s => s.value);
-            set({ statuses: e.target.checked ? [...current, s.value] : current.filter(k => k !== s.value) });
+        {INNOVATION_STATUS_OPTIONS.filter(s => s.value !== "ALL").map(s => { const keys = s.value.split(","); return <label key={s.value} className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={keys.every(k => (source.statuses ?? DEFAULT_STATUSES).includes(k))} onChange={e => {
+            const current = (source.statuses ?? DEFAULT_STATUSES).filter(k => !keys.includes(k));
+            set({ statuses: e.target.checked ? [...current, ...keys] : current });
           }} />{s.label}
-        </label>)}
+        </label>; })}
       </fieldset>
     </>}
     {source?.kind === "reference" && <>

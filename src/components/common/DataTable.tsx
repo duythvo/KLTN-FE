@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/table";
 import { Pagination, type PaginationProps } from "@/components/common/Pagination";
 import { cn } from "@/lib/utils";
+import { HelpHint } from "@/components/common/HelpHint";
 
 export interface ColumnDef<T> {
   /** Column header label or custom render node */
@@ -26,6 +27,10 @@ export interface ColumnDef<T> {
   align?: "left" | "center" | "right";
   /** Optional width constraint (e.g. "w-14", "min-w-[200px]") */
   width?: string;
+  /** Hide the column — e.g. when a filter pins its value, so every row would repeat it (UI_RULES §10) */
+  hidden?: boolean;
+  /** Short explanation shown in a "?" popover next to the header (UI_RULES §11) */
+  help?: React.ReactNode;
 }
 
 export interface DataTableProps<T> {
@@ -65,7 +70,7 @@ export interface DataTableProps<T> {
  * Standardized DataTable component with integrated shadcn/ui Table and bottom Pagination.
  */
 export function DataTable<T>({
-  columns = [],
+  columns: allColumns = [],
   data = [],
   isLoading = false,
   isError = false,
@@ -82,6 +87,7 @@ export function DataTable<T>({
   className,
   mobileCards = false,
 }: DataTableProps<T>) {
+  const columns = allColumns.filter(col => !col.hidden);
   const getRowKey = keyExtractor || rowKey || ((item: any, idx: number) => item?.id ?? idx);
   const colSpan = Math.max(columns.length, 1);
 
@@ -112,7 +118,7 @@ export function DataTable<T>({
                         col.headerClassName
                       )}
                     >
-                      {col.header}
+                      {col.help ? <span className="inline-flex items-center gap-1">{col.header}<HelpHint>{col.help}</HelpHint></span> : col.header}
                     </TableHead>
                   );
                 })}

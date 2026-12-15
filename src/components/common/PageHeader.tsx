@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { HelpHint } from "./HelpHint";
 
 export interface BreadcrumbItem {
   label: string;
@@ -12,6 +13,8 @@ export interface PageHeaderProps {
   breadcrumbs?: BreadcrumbItem[];
   title: string;
   badge?: React.ReactNode;
+  /** Guidance shown in a "?" popover beside the title instead of a paragraph under it */
+  help?: React.ReactNode;
   actions?: React.ReactNode;
   className?: string;
   children?: React.ReactNode;
@@ -28,6 +31,7 @@ export function PageHeader({
   breadcrumbs,
   title,
   badge,
+  help,
   actions,
   className,
   children,
@@ -77,6 +81,7 @@ export function PageHeader({
           <h1 className="min-w-0 break-words text-2xl font-bold tracking-tight text-slate-900">
             {title}
           </h1>
+          {help && <HelpHint>{help}</HelpHint>}
           {badge}
         </div>
       </div>

@@ -1,4 +1,6 @@
 import { RefreshButton } from "@/components/common/RefreshButton";
+import { TableDeleteButton } from "@/components/common/TableActions";
+import { pageHeading } from "@/constants/navigation";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { PageHeader } from "@/components/common/PageHeader";
 import { SectionHeader } from "@/components/common/SectionHeader";
@@ -25,7 +27,7 @@ import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from "@/com
 import { isAdmin } from "@/lib/roleUtils";
 import type { BackupType,SystemBackup } from "@/services/systemAdmin.types";
 import { useMutation,useQuery,useQueryClient } from "@tanstack/react-query";
-import { DatabaseBackup,Download,Trash2 } from "lucide-react";
+import { DatabaseBackup,Download } from "lucide-react";
 import { useState } from "react";
 import { Navigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -166,7 +168,7 @@ function BackupWorkspace() {
 
   return (
     <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-8">
-      <PageHeader title="Sao lưu và nhật ký hệ thống" breadcrumbs={[{ label: "Sao lưu và nhật ký hệ thống" }]} actions={
+      <PageHeader {...pageHeading("backup")} actions={
         <RefreshButton onClick={refresh} />} />
       <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
         <TabsList aria-label="Quản trị hệ thống">
@@ -186,8 +188,7 @@ function BackupWorkspace() {
         <div className="grid gap-6 lg:grid-cols-2">
           <Card className="h-full border border-slate-200 bg-white shadow-xs">
             <CardContent className="flex h-full flex-col gap-4 p-5">
-              <SectionHeader icon={DatabaseBackup} title="Tạo bản sao lưu" />
-              <p className="text-xs text-slate-500">Chỉ gồm dữ liệu và file Sáng kiến; không gồm Đánh giá viên chức.</p>
+              <SectionHeader icon={DatabaseBackup} title="Tạo bản sao lưu" help="Chỉ gồm dữ liệu và file Sáng kiến; không gồm Đánh giá viên chức." />
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -326,17 +327,9 @@ function BackupWorkspace() {
                         >
                           <Download className="h-4 w-4" />
                         </Button>
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          disabled={
-                            b.status === "IN_PROGRESS" || remove.isPending
-                          }
-                          aria-label={`Xóa ${b.name}`}
-                          onClick={() => void askDelete(b)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        <TableDeleteButton title={`Xóa ${b.name}`}
+                          disabled={b.status === "IN_PROGRESS" || remove.isPending}
+                          onClick={() => void askDelete(b)} />
                       </div>
                     </TableCell>
                   </TableRow>

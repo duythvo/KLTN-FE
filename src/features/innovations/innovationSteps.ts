@@ -5,7 +5,7 @@ const STEPS: ProgressStep[] = [
   { key: "draft", label: "Soạn hồ sơ" },
   { key: "khoa", label: "Hội đồng Khoa xét" },
   { key: "truong", label: "Hội đồng Trường xét" },
-  { key: "done", label: "Được công nhận" },
+  { key: "done", label: "Đã công nhận" },
 ];
 
 /** Sáng kiến không chấm điểm: chỉ nộp để lưu theo dõi, không qua Hội đồng Khoa / Trường. */
@@ -30,7 +30,9 @@ export function innovationSteps(status?: InnovationStatus, isScore = true, round
   const current =
     status === "SUBMITTED" || status === "PENDING_KHOA_REVIEW" || status === "KHOA_REJECTED" ? 1
     : status === "KHOA_APPROVED" || status === "PENDING_TRUONG_REVIEW" || status === "TRUONG_REJECTED" ? 2
-    : status === "TRUONG_APPROVED" || status === "FINAL_APPROVED" ? STEPS.length
+    // Trường đạt nhưng chưa có quyết định công nhận: đang ở bước cuối, chưa xong
+    : status === "TRUONG_APPROVED" ? 3
+    : status === "FINAL_APPROVED" ? STEPS.length
     : 0;
   return { steps: STEPS, current, error: status === "KHOA_REJECTED" || status === "TRUONG_REJECTED" };
 }

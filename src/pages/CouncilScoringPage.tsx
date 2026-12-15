@@ -1,4 +1,5 @@
 import { CouncilMemberDashboardView } from "@/features/dashboard/components/CouncilMemberDashboardView";
+import { pageHeading } from "@/constants/navigation";
 import { PageHeader } from "@/components/common/PageHeader";
 
 export default function CouncilScoringPage() {
@@ -7,11 +8,7 @@ export default function CouncilScoringPage() {
     <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
       {/* ── Page Header ── */}
       <PageHeader
-        breadcrumbs={[
-          { label: "Hội đồng Thẩm định" },
-          { label: "Hội đồng của tôi" },
-        ]}
-        title="Hội đồng của tôi"
+        {...pageHeading("councilScoring")}
       />
 
       {/* ── Council List for Scoring ── */}

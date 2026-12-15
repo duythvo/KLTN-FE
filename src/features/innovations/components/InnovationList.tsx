@@ -1,6 +1,9 @@
 import { RefreshButton } from "@/components/common/RefreshButton";
 import { InnovationIndicators } from "@/features/innovations/components/InnovationIndicators";
-import { INNOVATION_STATUS_OPTIONS } from "@/features/innovations/status";
+import { INNOVATION_STATUS_CONFIG } from "@/features/innovations/status";
+import type { InnovationStatus } from "@/services/innovation.types";
+import { StatusFilterSelect } from "./StatusFilterSelect";
+import { RoundFilterSelect } from "@/features/innovationRounds/components/RoundFilterSelect";
 import {
 DataTable,
 DataTableCard,
@@ -26,7 +29,6 @@ import type { InnovationResponse } from "@/services/innovation.types";
 import { format } from "date-fns";
 import { vi } from "date-fns/locale";
 import {
-FileText,
 Plus,
 } from "lucide-react";
 import { useState } from "react";
@@ -41,11 +43,11 @@ import { useDeleteInnovation,useSubmitInnovation } from "../hooks/useInnovationM
 import { useMyInnovations } from "../hooks/useMyInnovations";
 import { InnovationStatusBadge } from "./InnovationStatusBadge";
 
-const STATUS_OPTIONS = INNOVATION_STATUS_OPTIONS;
+const ALL_STATUSES = Object.keys(INNOVATION_STATUS_CONFIG) as InnovationStatus[];
 
 const SCORE_TYPE_OPTIONS = [
-  { value: "ALL", label: "Tất cả loại sáng kiến" },
-  { value: "SCORE", label: "Có chấm điểm thi đua" },
+  { value: "ALL", label: "Tất cả loại" },
+  { value: "SCORE", label: "Có chấm điểm" },
   { value: "NO_SCORE", label: "Không chấm điểm" },
 ];
 
@@ -177,7 +179,8 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
         ),
       },
       {
-        header: "Đợt sáng kiến",
+        header: "Đợt",
+        hidden: roundFilter !== "ALL",
         className: "text-xs text-slate-600",
         cell: (item) => (
           <span className="line-clamp-1">
@@ -186,27 +189,19 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
         ),
       },
       {
-        header: "Năm học",
-        className: "text-xs text-slate-500 whitespace-nowrap",
-        cell: (item) => (
-          <span>
-            {item.innovationRoundResponse?.academicYear || "—"}
-          </span>
-        ),
-      },
-      {
-        header: "Thời gian nộp",
+        header: "Ngày tạo",
         className: "text-xs text-slate-500 whitespace-nowrap",
         cell: (item) => (
           <span>
             {item.createdAt
-              ? format(new Date(item.createdAt), "dd/MM/yyyy HH:mm", { locale: vi })
+              ? format(new Date(item.createdAt), "dd/MM/yyyy", { locale: vi })
               : "—"}
           </span>
         ),
       },
       {
         header: "Trạng thái",
+        hidden: status !== "ALL",
         cell: (item) => (
           <div className="flex flex-wrap items-center gap-1">
             <InnovationStatusBadge status={item.status} />
@@ -251,9 +246,6 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
 
   return (
     <DataTableCard
-      title="Danh sách Sáng kiến của tôi"
-      icon={FileText}
-      totalCount={totalElements}
       headerActions={
         <div className="flex items-center gap-2">
           <RefreshButton onClick={() => refetch()} refreshing={isFetching} />
@@ -265,62 +257,23 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
               size="sm"
             >
               <Plus className="mr-1.5 h-4 w-4" />
-              Tạo sáng kiến mới
+              Tạo sáng kiến
             </Button>
           )}
         </div>
       }
     >
       <DataTableToolbar
-        searchPlaceholder="Tìm theo tên sáng kiến hoặc tác giả..."
+        searchPlaceholder="Tìm theo tên sáng kiến..."
         searchValue={keyword}
         onSearch={handleSearch}
         onReset={handleResetFilters}
         hasActiveFilters={hasActiveFilters}
         filters={
           <>
-            {/* Status Filter */}
-            <Select
-              value={status}
-              onValueChange={(v) => {
-                setStatus(v);
-                setPage(0);
-              }}
-            >
-              <SelectTrigger id="innovation-status-filter" className="w-full sm:w-44 text-xs bg-white">
-                <SelectValue placeholder="Trạng thái" />
-              </SelectTrigger>
-              <SelectContent>
-                {STATUS_OPTIONS.map((opt) => (
-                  <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                    {opt.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <StatusFilterSelect statuses={ALL_STATUSES} value={status} onChange={(v) => { setStatus(v); setPage(0); }} />
 
-            {/* Round Filter */}
-            <Select
-              value={roundFilter}
-              onValueChange={(v) => {
-                setRoundFilter(v);
-                setPage(0);
-              }}
-            >
-              <SelectTrigger id="innovation-round-filter" className="w-full sm:w-48 text-xs bg-white">
-                <SelectValue placeholder="Đợt sáng kiến" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL" className="text-xs">
-                  Tất cả đợt sáng kiến
-                </SelectItem>
-                {rounds.map((r) => (
-                  <SelectItem key={r.id} value={r.id} className="text-xs">
-                    {r.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <RoundFilterSelect value={roundFilter} rounds={rounds} onChange={(v) => { setRoundFilter(v); setPage(0); }} />
 
             {/* Score Type Filter */}
             <Select

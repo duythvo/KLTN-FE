@@ -1,4 +1,6 @@
 import { PageLoading } from "@/components/common/PageLoading";
+import { TableDeleteButton } from "@/components/common/TableActions";
+import { pageHeading } from "@/constants/navigation";
 import { DataTableToolbar } from "@/components/common/DataTableToolbar";
 import { Pagination } from "@/components/common/Pagination";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -10,11 +12,7 @@ import { innovationRoundApi } from "@/features/innovationRounds/api";
 import { errorMessage,forgetSavedTemplate,peekSavedTemplate,recreateState,templateTypeLabel,v3Routes,type V3UploadState } from "@/features/templateEditorV3/templateMeta";
 import type { FormTemplateListResponse } from "@/services/formTemplate.types";
 import { useMutation,useQuery,useQueryClient } from "@tanstack/react-query";
-import {
-CheckCircle2,FilePenLine,
-FileUp,Library, PlayCircle,Plus,RefreshCw,
-Trash2
-} from "lucide-react";
+import { CheckCircle2, Pencil, Upload, BookOpen, PlayCircle, Plus, RefreshCw } from "lucide-react";
 import { useEffect,useMemo,useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -76,7 +74,7 @@ export default function TemplateV3WorkspacePage() {
 
   return (
     <main className="mx-auto w-full max-w-[1400px] xl:max-w-none space-y-4" data-v3-workspace>
-      <PageHeader title={"Biểu mẫu Word v3"} breadcrumbs={[{ label: "Biểu mẫu Word v3" }]} actions={<><Button className="bg-[#21409A] text-white hover:bg-[#1b347d]" onClick={() => create()}><Plus className="size-4" />Tạo biểu mẫu</Button></>} />
+      <PageHeader {...pageHeading("templatesV3")} actions={<><Button className="bg-[#21409A] text-white hover:bg-[#1b347d]" onClick={() => create()}><Plus className="size-4" />Tạo biểu mẫu</Button></>} />
 
       <div className="flex flex-wrap items-center gap-2">
         <DataTableToolbar searchValue={query} onSearchChange={value => { setQuery(value); setPage(0); }} searchPlaceholder="Tìm theo tên biểu mẫu hoặc file…" className="min-w-[240px] flex-1" />
@@ -115,7 +113,7 @@ export default function TemplateV3WorkspacePage() {
                       {t.createdAt && <span>· {new Date(t.createdAt).toLocaleDateString("vi-VN")}</span>}
                     </div>
                   </TableCell>
-                  <TableCell className="px-3 py-2.5 text-slate-700">{t.innovationRoundName ? <>Đợt: {t.innovationRoundName}</> : <span className="inline-flex items-center gap-1"><Library className="size-3.5" />Thư viện</span>}</TableCell>
+                  <TableCell className="px-3 py-2.5 text-slate-700">{t.innovationRoundName ? <>Đợt: {t.innovationRoundName}</> : <span className="inline-flex items-center gap-1"><BookOpen className="size-3.5" />Thư viện</span>}</TableCell>
                   <TableCell className="px-3 py-2.5 text-slate-700"><div>{templateTypeLabel(t.templateType)}</div><div className="text-xs text-slate-500">{t.targetAudience}</div></TableCell>
                   <TableCell className="px-3 py-2.5 text-center font-semibold text-slate-800">{t.fieldCount}</TableCell>
                   <TableCell className="px-3 py-2.5">
@@ -127,7 +125,7 @@ export default function TemplateV3WorkspacePage() {
                     <div className="flex flex-wrap justify-end gap-1.5">
                       {t.engineVersion === "v3" ? (
                         <>
-                          <Button size="sm" variant="outline" onClick={() => navigate(v3Routes.edit(t.id))}><FilePenLine className="size-4" />Soạn thảo</Button>
+                          <Button size="sm" variant="outline" onClick={() => navigate(v3Routes.edit(t.id))}><Pencil className="size-4" />Soạn thảo</Button>
                           <Button size="sm" variant="outline" onClick={() => navigate(v3Routes.fill(t.id))}><PlayCircle className="size-4" />Điền thử</Button>
                           {t.status !== "ACTIVE" && (
                             <Button size="sm" variant="outline" className="text-emerald-700" disabled={activate.isPending} onClick={() => activate.mutate(t.id)}><CheckCircle2 className="size-4" />Kích hoạt</Button>
@@ -135,10 +133,10 @@ export default function TemplateV3WorkspacePage() {
                         </>
                       ) : (
                         <Button size="sm" variant="outline" onClick={() => create(recreateState(t))}>
-                          <FileUp className="size-4" />Tạo lại trên v3
+                          <Upload className="size-4" />Tạo lại trên v3
                         </Button>
                       )}
-                      <Button size="sm" variant="ghost" className="text-rose-700" aria-label={`Xoá ${t.name}`} onClick={() => setDeleting(t)}><Trash2 className="size-4" /></Button>
+                      <TableDeleteButton title={`Xóa ${t.name}`} onClick={() => setDeleting(t)} />
                     </div>
                   </TableCell>
                 </TableRow>

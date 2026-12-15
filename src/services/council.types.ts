@@ -146,11 +146,17 @@ export interface CouncilPlanResponse {
   /** Số hội đồng mới tối đa (mỗi hội đồng phải có bài); số người mỗi hội đồng tối thiểu / tối đa. */
   maxCouncils?: number; minPerCouncil?: number; maxPerCouncil?: number;
 }
+/** passed: true đạt, false không đạt, null chỉ theo dõi / chưa có kết quả. */
+export interface CouncilResultItem {
+  innovationId: string; innovationName: string; authorName?: string | null; departmentName?: string | null; councilId: string; councilName: string;
+  averageScore: number | null; scoreCount: number; status: string | null; passed: boolean | null;
+}
 export interface CouncilResultsSummary {
   councils: { id: string; name: string; departmentName?: string | null; innovations: number; passed: number; failed: number; averageScore: number | null }[];
-  /** passed: true đạt, false không đạt, null chỉ theo dõi / chưa có kết quả. Đã sắp điểm cao trước. */
-  items: { innovationId: string; innovationName: string; authorName?: string | null; departmentName?: string | null; councilId: string; councilName: string;
-    averageScore: number | null; scoreCount: number; status: string | null; passed: boolean | null }[];
+  /** Bài điểm cao nhất (toàn bộ, không chỉ trang hiện tại). */
+  best: CouncilResultItem | null;
+  /** Một trang của bảng xếp hạng (đã sắp điểm cao trước). */
+  items: import("./innovation.types").PageResponse<CouncilResultItem>;
 }
 export interface CouncilBatchRequest {
   level: ReviewCouncilLevel; roundId: string; departmentId?: string; startDate?: string; endDate?: string;

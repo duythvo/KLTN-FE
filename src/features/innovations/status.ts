@@ -1,18 +1,45 @@
 import type { InnovationStatus } from "@/services/innovation.types";
 
+/**
+ * The single source of innovation status names (UI_RULES §12). Names say where the innovation is waiting:
+ * KHOA_APPROVED (chờ xếp HĐ Trường) and PENDING_TRUONG_REVIEW (đang ở HĐ Trường) are both "Chờ Trường duyệt".
+ */
 export const INNOVATION_STATUS_CONFIG = {
   DRAFT: { label: "Bản nháp", className: "bg-slate-100 text-slate-700" },
-  SUBMITTED: { label: "Đã nộp", className: "bg-blue-100 text-blue-800" },
-  PENDING_KHOA_REVIEW: { label: "Chờ khoa duyệt", className: "bg-amber-100 text-amber-900" },
-  KHOA_APPROVED: { label: "Khoa đã duyệt", className: "bg-teal-100 text-teal-800" },
-  KHOA_REJECTED: { label: "Khoa từ chối", className: "bg-red-100 text-red-800" },
-  PENDING_TRUONG_REVIEW: { label: "Chờ trường duyệt", className: "bg-amber-100 text-amber-900" },
-  TRUONG_APPROVED: { label: "Trường đạt – chờ công bố", className: "bg-teal-100 text-teal-800" },
-  TRUONG_REJECTED: { label: "Trường từ chối", className: "bg-red-100 text-red-800" },
-  FINAL_APPROVED: { label: "Đã công nhận", className: "bg-emerald-100 text-emerald-800" },
+  SUBMITTED: { label: "Đã nộp", className: "bg-blue-50 text-blue-700" },
+  PENDING_KHOA_REVIEW: { label: "Chờ Khoa duyệt", className: "bg-amber-50 text-amber-700" },
+  KHOA_APPROVED: { label: "Chờ Trường duyệt", className: "bg-amber-50 text-amber-700" },
+  KHOA_REJECTED: { label: "Khoa từ chối", className: "bg-red-50 text-red-700" },
+  PENDING_TRUONG_REVIEW: { label: "Chờ Trường duyệt", className: "bg-amber-50 text-amber-700" },
+  TRUONG_APPROVED: { label: "Chờ công nhận", className: "bg-teal-50 text-teal-700" },
+  TRUONG_REJECTED: { label: "Trường từ chối", className: "bg-red-50 text-red-700" },
+  FINAL_APPROVED: { label: "Đã công nhận", className: "bg-emerald-50 text-emerald-700" },
 } satisfies Record<InnovationStatus, { label: string; className: string }>;
 
+export const statusLabel = (status?: string | null) =>
+  (status && INNOVATION_STATUS_CONFIG[status as InnovationStatus]?.label) || "—";
+
+/**
+ * Status filter options for a set of statuses, one option per label: statuses that share a label are joined
+ * with commas (the server accepts `status=A,B`). Drafts never appear in shared lists.
+ */
+export function statusFilterOptions(statuses: InnovationStatus[]): { value: string; label: string }[] {
+  const groups = new Map<string, InnovationStatus[]>();
+  for (const s of statuses) {
+    const label = INNOVATION_STATUS_CONFIG[s].label;
+    groups.set(label, [...(groups.get(label) ?? []), s]);
+  }
+  return [...groups].map(([label, list]) => ({ value: list.join(","), label }));
+}
+
+/** The option value that holds `status` (a single status coming from a link may belong to a joined option). */
+export function statusFilterValue(statuses: InnovationStatus[], status: string): string {
+  if (status === "ALL" || status.includes(",")) return status;
+  return statusFilterOptions(statuses).find(o => o.value.split(",").includes(status))?.value ?? "ALL";
+}
+
+const ALL_STATUSES = Object.keys(INNOVATION_STATUS_CONFIG) as InnovationStatus[];
 export const INNOVATION_STATUS_OPTIONS = [
   { value: "ALL", label: "Tất cả trạng thái" },
-  ...Object.entries(INNOVATION_STATUS_CONFIG).map(([value, { label }]) => ({ value, label })),
+  ...statusFilterOptions(ALL_STATUSES),
 ];

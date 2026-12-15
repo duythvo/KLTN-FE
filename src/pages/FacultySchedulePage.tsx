@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { HelpHint } from "@/components/common/HelpHint";
+import { pageHeading } from "@/constants/navigation";
 import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -52,7 +54,7 @@ export default function FacultySchedulePage() {
 
   return (
     <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
-      <PageHeader breadcrumbs={[{ label: "Quản trị cấp Khoa" }, { label: "Giai đoạn khoa" }]} title="Giai đoạn khoa" />
+      <PageHeader {...pageHeading("facultySchedule")} />
 
       {rounds.length === 0 ? (
         <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">Chưa có đợt sáng kiến đang hoạt động.</p>
@@ -168,14 +170,10 @@ function FacultyPhaseEditor({ roundId, row }: { roundId: string; row: Department
         </section>
 
         <section aria-labelledby="fphase-detail" className="min-w-0 space-y-6 rounded-lg border border-slate-200 bg-white p-5 sm:p-6">
-          <div className="space-y-1">
-            <h3 id="fphase-detail" className="text-xl font-semibold text-primary">Giai đoạn #{selected + 1} · {phase.name}</h3>
-            <p className="text-sm text-slate-600">{phase.hint}</p>
-          </div>
-          <div className="space-y-2">
-            <Label className="text-sm">Loại giai đoạn</Label>
-            <Input value={phase.type} disabled />
-          </div>
+          <h3 id="fphase-detail" className="flex items-center gap-2 text-xl font-semibold text-primary">
+            Giai đoạn #{selected + 1} · {phase.name}
+            <HelpHint>{phase.hint} Cần dài hơn khung Trường giao thì đề nghị Phòng QLKH gia hạn giai đoạn Chấm cấp Khoa của đợt.</HelpHint>
+          </h3>
           <div className="grid gap-5 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="fphase-start" className="text-sm">Thời gian bắt đầu <span className="text-red-600">*</span></Label>

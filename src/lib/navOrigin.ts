@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { pageTitle } from "@/constants/navigation";
 import { useLocation } from "react-router-dom";
 
 /**
@@ -23,22 +24,22 @@ export function getNavOrigin(): NavOrigin | null {
 }
 
 const LABELS: [string, string][] = [
-  ["/innovations", "Sáng kiến của tôi"],
-  ["/faculty/innovations", "Danh sách sáng kiến"],
-  ["/admin/innovations", "Sáng kiến toàn trường"],
-  ["/innovation-rounds/duplicate-scan", "Kho đối chiếu AI"],
-  ["/council/scoring", "Hội đồng của tôi"],
-  ["/councils", "Hội đồng"],
-  ["/faculty/councils", "Hội đồng"],
-  ["/faculty/schedule", "Giai đoạn khoa"],
-  ["/faculty/signatures", "Ký văn bản"],
-  ["/university/councils", "Hội đồng"],
-  ["/dashboard", "Trang chủ"],
+  ["/innovations", pageTitle("myInnovations")],
+  ["/faculty/innovations", pageTitle("facultyInnovations")],
+  ["/admin/innovations", pageTitle("allInnovations")],
+  ["/innovation-rounds/duplicate-scan", pageTitle("duplicateScan")],
+  ["/council/scoring", pageTitle("councilScoring")],
+  ["/councils", pageTitle("councils")],
+  ["/faculty/councils", pageTitle("facultyCouncils")],
+  ["/faculty/schedule", pageTitle("facultySchedule")],
+  ["/faculty/signatures", pageTitle("facultySignatures")],
+  ["/university/councils", pageTitle("universityCouncils")],
+  ["/dashboard", pageTitle("dashboard")],
 ];
 
 /** Nhãn breadcrumb cho trang nguồn; trang lạ thì "Quay lại". */
 export function originLabel(origin: NavOrigin | null): string {
-  if (!origin) return "Sáng kiến của tôi";
+  if (!origin) return pageTitle("myInnovations");
   const hit = LABELS.find(([p]) => origin.pathname === p || origin.pathname.startsWith(`${p}/`));
   return hit?.[1] ?? "Quay lại";
 }

@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { pageHeading } from "@/constants/navigation";
 import { Plus, Users, History, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -16,11 +17,7 @@ export default function CouncilsPage() {
     <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
       {/* ── Page Header ── */}
       <PageHeader
-        breadcrumbs={[
-          { label: "Hội đồng Thẩm định" },
-          { label: "Quản lý Hội đồng Khoa & Trường" },
-        ]}
-        title="Quản lý Hội đồng Khoa & Trường"
+        {...pageHeading("councils")}
         actions={
           canCreate ? (
             <Button
@@ -29,7 +26,7 @@ export default function CouncilsPage() {
               className="bg-[#21409A] hover:bg-[#1b347d] text-white shadow-xs whitespace-nowrap shrink-0 text-xs gap-1.5 cursor-pointer"
             >
               <Plus className="h-4 w-4" />
-              Thành lập hội đồng mới
+              Thành lập hội đồng
             </Button>
           ) : undefined
         }
@@ -40,18 +37,18 @@ export default function CouncilsPage() {
         <TabsList className="bg-slate-100 p-1 border border-slate-200 rounded-xl">
           <TabsTrigger value="active" className="rounded-lg text-xs font-semibold gap-1.5">
             <Clock className="h-3.5 w-3.5 text-[#21409A]" />
-            Hội đồng hiện tại (Đang hoạt động)
+            Đang chấm
           </TabsTrigger>
           <TabsTrigger value="past" className="rounded-lg text-xs font-semibold gap-1.5">
             <History className="h-3.5 w-3.5 text-slate-500" />
-            Hội đồng quá khứ (Đã kết thúc)
+            Đã kết thúc
           </TabsTrigger>
           <TabsTrigger value="my-councils" className="rounded-lg text-xs font-semibold gap-1.5">
             <Users className="h-3.5 w-3.5 text-blue-600" />
             Hội đồng của tôi
           </TabsTrigger>
           <TabsTrigger value="all" className="rounded-lg text-xs font-semibold">
-            Tất cả hội đồng
+            Tất cả
           </TabsTrigger>
         </TabsList>
 
@@ -60,7 +57,6 @@ export default function CouncilsPage() {
           <CouncilList
             activeFilter={true}
             onCouncilClick={(id) => navigate(`/councils/${id}`)}
-            onCreateClick={() => navigate("/councils/plan")}
           />
         </TabsContent>
 
@@ -84,7 +80,6 @@ export default function CouncilsPage() {
         <TabsContent value="all" className="mt-0">
           <CouncilList
             onCouncilClick={(id) => navigate(`/councils/${id}`)}
-            onCreateClick={() => navigate("/councils/plan")}
           />
         </TabsContent>
       </Tabs>

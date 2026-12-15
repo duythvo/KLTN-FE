@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { pageCrumbs, pageTitle } from "@/constants/navigation";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, ArrowRight, CalendarDays, Check, Loader2, Users, X } from "lucide-react";
@@ -221,8 +223,8 @@ export default function CouncilPlanPage() {
     // vừa một màn hình; danh sách và bảng tự cuộn bên trong
     <div className="mx-auto flex max-w-[1760px] flex-col gap-3 lg:h-[calc(100vh-7.5rem)]">
       <PageHeader
-        breadcrumbs={[{ label: "Hội đồng Thẩm định", href: level === "TRUONG" ? "/university/councils" : "/faculty/councils" }, { label: "Thành lập hội đồng" }]}
-        title={`Thành lập hội đồng cấp ${levelName}`}
+        breadcrumbs={pageCrumbs(level === "TRUONG" ? "universityCouncils" : "facultyCouncils", { label: pageTitle("councilPlan") })}
+        title={`${pageTitle("councilPlan")} ${levelName}`}
         actions={<Button variant="outline" size="sm" onClick={() => navigate(-1)} className="h-8 gap-1 text-xs"><ArrowLeft className="h-4 w-4" />Quay lại</Button>}
       />
 
@@ -334,12 +336,12 @@ export default function CouncilPlanPage() {
               onRename={rename} onMoveMember={moveMember} onMoveInnovation={moveInnovation} onSetRole={setRole}
               onRemoveMember={removeMember} onAddMembers={addMembers} onAddInnovations={addInnovations} onRemoveInnovation={removeInnovation} toolbar={<>
                 {/* gộp 3 kiểm tra + lưu ý thành một nút; bấm để xem chi tiết */}
-                <details className="relative">
-                  <summary className={`flex h-8 cursor-pointer list-none items-center gap-1 whitespace-nowrap rounded-md border px-2.5 text-xs font-medium ${problems ? "border-amber-300 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}>
+                <Popover>
+                  <PopoverTrigger type="button" className={`flex h-8 items-center gap-1 whitespace-nowrap rounded-md border px-2.5 text-xs font-medium ${problems ? "border-amber-300 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}>
                     {problems ? <AlertTriangle className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
                     {problems ? `${problems} cần xem` : "Hợp lệ"}
-                  </summary>
-                  <div className="absolute right-0 z-30 mt-1 w-96 max-w-[80vw] space-y-1.5 rounded-lg border border-slate-200 bg-white p-3 text-xs shadow-lg">
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="w-96 max-w-[80vw] space-y-1.5 text-xs">
                     {checks.map((c) => (
                       <p key={c.label} className={`flex gap-1.5 ${c.ok ? "text-emerald-700" : "text-amber-800"}`}>
                         {c.ok ? <Check className="h-3.5 w-3.5 shrink-0" /> : <AlertTriangle className="h-3.5 w-3.5 shrink-0" />}
@@ -347,22 +349,22 @@ export default function CouncilPlanPage() {
                       </p>
                     ))}
                     {plan.warnings.map((w) => <p key={w} className="flex gap-1.5 text-amber-800"><AlertTriangle className="h-3.5 w-3.5 shrink-0" />{w}</p>)}
-                  </div>
-                </details>
-                <details className="relative">
-                  <summary className="flex h-8 cursor-pointer list-none items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-700"
+                  </PopoverContent>
+                </Popover>
+                <Popover>
+                  <PopoverTrigger type="button" className="flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-700"
                     aria-label="Lịch làm việc">
                     <CalendarDays className="h-3.5 w-3.5 text-slate-500" />
                     {startDate || endDate ? `${shortDay(startDate) || "…"} – ${shortDay(endDate) || "…"}` : phase?.startDate ? `${day(phase.startDate)} – ${day(phase.endDate)}` : "Lịch"}
-                  </summary>
-                  <div className="absolute right-0 z-30 mt-1 flex w-72 flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="flex w-72 flex-col gap-2">
                     <Label htmlFor="plan-start" className="text-xs">Từ ngày</Label>
                     <Input id="plan-start" type="date" className={input} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
                     <Label htmlFor="plan-end" className="text-xs">Đến ngày</Label>
                     <Input id="plan-end" type="date" className={input} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
                     {phase?.startDate && <p className="text-xs text-slate-500">Để trống: theo giai đoạn chấm.</p>}
-                  </div>
-                </details>
+                  </PopoverContent>
+                </Popover>
               </>} actions={
                 <Button size="sm" className="h-8 bg-[#21409A] text-white" disabled={!canCreate} onClick={() => create.mutate()}>
                   {create.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}Tạo {councils.length} hội đồng

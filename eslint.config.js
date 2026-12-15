@@ -18,5 +18,16 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
     },
+    rules: {
+      // UI_RULES §3: one icon per action, no "AI" icons — see src/constants/icons.ts
+      'no-restricted-imports': ['error', {
+        paths: [{
+          name: 'lucide-react',
+          importNames: ['Edit', 'Edit2', 'Edit3', 'FilePenLine', 'TriangleAlert', 'RotateCw', 'Users2', 'FileUp', 'Library',
+            'Sparkles', 'Wand', 'Wand2', 'Bot', 'Brain', 'BrainCircuit', 'Stars', 'Zap', 'Cpu', 'Atom'],
+          message: 'Dùng icon chuẩn trong src/constants/icons.ts (Sửa: Pencil, Cảnh báo: AlertTriangle, Làm mới: RefreshCw, Tải lên: Upload, Người dùng: Users, Thư viện: BookOpen).',
+        }],
+      }],
+    },
   },
 ])

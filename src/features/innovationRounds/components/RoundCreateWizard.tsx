@@ -39,6 +39,7 @@ Scale,
 Loader2,
 Pencil,
 RotateCcw,
+RefreshCw,
 Save,
 Trash2,
 Upload,
@@ -1437,7 +1438,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
             <SectionHeader icon={FileStack} title="Biểu mẫu áp dụng" actions={!isEditMode && (
                 <>
                   <Button type="button" variant="outline" size="sm" onClick={() => void libraryTemplates.refetch()} className="gap-1.5">
-                    <RotateCcw className="h-4 w-4" aria-hidden />Làm mới
+                    <RefreshCw className="h-4 w-4" aria-hidden />Làm mới
                   </Button>
                   <Button type="button" variant="outline" size="sm" className="gap-1.5 text-[#21409A]"
                     onClick={() => window.open("/innovation-rounds?tab=templates", "_blank", "noopener")}>
