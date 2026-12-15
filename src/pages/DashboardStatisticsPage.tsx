@@ -1,10 +1,16 @@
 import { RefreshButton } from "@/components/common/RefreshButton";
-import { pageHeading } from "@/constants/navigation";
-import { useMyCouncils } from "@/features/councils/hooks/useCouncils";
+import { pageHeading, pageTitle } from "@/constants/navigation";
+import { useCouncils, useMyCouncils } from "@/features/councils/hooks/useCouncils";
+import { useQuery } from "@tanstack/react-query";
+import { innovationApi } from "@/features/innovations/api";
+import { unitSignatureApi } from "@/features/unitSignatures/api";
+import { recognitionApi } from "@/features/recognition/api";
+import { TodoPanel, type TodoItem } from "@/features/dashboard/components/TodoPanel";
+import { RoundFilterSelect } from "@/features/innovationRounds/components/RoundFilterSelect";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { BadgeCheck, ClipboardCheck, FileText, Vote } from "lucide-react";
+import { BadgeCheck, ClipboardCheck, FileText, Plus, Vote } from "lucide-react";
 import { StatKpiCard } from "@/features/dashboard/components/StatKpiCard";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -19,12 +25,39 @@ import { InnovationDashboardCharts } from "@/features/dashboard/components/Innov
 import { LecturerDashboardView } from "@/features/dashboard/components/LecturerDashboardView";
 import { CouncilMemberDashboardView } from "@/features/dashboard/components/CouncilMemberDashboardView";
 
+/** Việc đang chờ QTV khoa / QLKH — đếm bằng totalElements của trang 1 phần tử, không tải danh sách. */
+function AdminTodo({ global }: { global: boolean }) {
+  const stageCounts = useQuery({
+    queryKey: ["dashboard-todo", "stage-counts", global],
+    queryFn: async () => (await (global ? innovationApi.getSchoolStageCounts() : innovationApi.getDepartmentStageCounts())).data.result ?? {},
+  });
+  const signatures = useQuery({
+    queryKey: ["unit-signatures", "dashboard-todo"], enabled: !global,
+    queryFn: async () => (await unitSignatureApi.list(false, undefined, undefined, 0, 1)).totalElements,
+  });
+  const recognition = useQuery({
+    queryKey: ["recognition", "dashboard-todo"], enabled: global,
+    queryFn: async () => (await recognitionApi.pending(undefined, undefined, 0, 1)).totalElements,
+  });
+  const councils = useCouncils({ level: global ? "TRUONG" : "KHOA", status: "IN_PROGRESS", size: 1 });
+  const items: TodoItem[] = global ? [
+    { label: `Sáng kiến ${STATUS.PENDING_TRUONG_REVIEW.label.toLowerCase()}`, count: stageCounts.data?.["truong-pending"], to: "/admin/innovations?stage=truong-pending" },
+    { label: `Sáng kiến ${STATUS.TRUONG_APPROVED.label.toLowerCase()}`, count: recognition.data, to: "/innovation-rounds/recognition" },
+    { label: "Hội đồng Trường đang chấm", count: councils.isLoading ? undefined : councils.totalElements, to: "/university/councils" },
+  ] : [
+    { label: `Sáng kiến ${STATUS.PENDING_KHOA_REVIEW.label.toLowerCase()}`, count: stageCounts.data?.["khoa-pending"], to: "/faculty/innovations?stage=khoa-pending" },
+    { label: "Mẫu 2 chờ ký", count: signatures.data, to: "/faculty/signatures" },
+    { label: "Hội đồng Khoa đang chấm", count: councils.isLoading ? undefined : councils.totalElements, to: "/faculty/councils" },
+  ];
+  return <TodoPanel items={items} />;
+}
+
 function Statistics({ global }: { global: boolean }) {
   const navigate = useNavigate();
   const { roundId, setRoundId, rounds } = useRoundFilter();
   const [departmentId, setDepartmentId] = useState("ALL");
   const { departments } = useAllDepartments();
-  const { statistics, isLoading, isError, refetch } = useDashboardStatisticsData({
+  const { statistics, isLoading, isFetching, isError, refetch } = useDashboardStatisticsData({
     scope: global ? "GLOBAL" : "FACULTY", roundId: roundId === "ALL" ? undefined : roundId,
     departmentId: global && departmentId !== "ALL" ? departmentId : undefined,
   });
@@ -40,18 +73,18 @@ function Statistics({ global }: { global: boolean }) {
   const scoredTotal = (statistics?.stages ?? []).reduce((sum, stage) => sum + stage.count, 0);
   const share = (value?: number) => (scoredTotal > 0 ? (value ?? 0) / scoredTotal : 0);
   const cards = [
-    { label: "Hồ sơ đã nộp", value: submitted, icon: FileText, color: "blue" },
-    { label: STATUS.PENDING_KHOA_REVIEW.label, value: statistics?.waitingKhoa ?? 0, icon: ClipboardCheck, color: "amber", share: share(statistics?.waitingKhoa) },
-    { label: STATUS.PENDING_TRUONG_REVIEW.label, value: statistics?.waitingTruong ?? 0, icon: Vote, color: "cyan", share: share(statistics?.waitingTruong) },
-    { label: STATUS.FINAL_APPROVED.label, value: statistics?.approved ?? 0, icon: BadgeCheck, color: "emerald", share: share(statistics?.approved) },
+    { label: "Tổng hồ sơ", value: submitted, icon: FileText, color: "blue", stage: undefined },
+    { label: STATUS.PENDING_KHOA_REVIEW.label, value: statistics?.waitingKhoa ?? 0, icon: ClipboardCheck, color: "amber", share: share(statistics?.waitingKhoa), stage: "khoa" },
+    { label: STATUS.PENDING_TRUONG_REVIEW.label, value: statistics?.waitingTruong ?? 0, icon: Vote, color: "cyan", share: share(statistics?.waitingTruong), stage: "truong" },
+    { label: STATUS.FINAL_APPROVED.label, value: statistics?.approved ?? 0, icon: BadgeCheck, color: "emerald", share: share(statistics?.approved), stage: "recognized" },
   ] as const;
   return <div className="space-y-5">
+    <AdminTodo global={global} />
     <div className="flex flex-wrap items-center gap-3">
-      <Select value={roundId} onValueChange={setRoundId}><SelectTrigger className="w-full bg-white sm:w-64" aria-label="Đợt sáng kiến"><SelectValue /></SelectTrigger>
-        <SelectContent><SelectItem value="ALL">Tất cả đợt sáng kiến</SelectItem>{rounds.map(round => <SelectItem key={round.id} value={round.id}>{round.name}</SelectItem>)}</SelectContent></Select>
-      {global && <Select value={departmentId} onValueChange={setDepartmentId}><SelectTrigger className="w-full bg-white sm:w-64" aria-label="Khoa"><SelectValue /></SelectTrigger>
+      <RoundFilterSelect value={roundId} rounds={rounds} onChange={setRoundId} />
+      {global && <Select value={departmentId} onValueChange={setDepartmentId}><SelectTrigger className="h-9 w-full bg-white text-xs sm:w-48" aria-label="Khoa"><SelectValue /></SelectTrigger>
         <SelectContent><SelectItem value="ALL">Tất cả khoa</SelectItem>{departments.map(department => <SelectItem key={department.id} value={department.id}>{department.departmentName}</SelectItem>)}</SelectContent></Select>}
-      <RefreshButton onClick={() => refetch()} refreshing={isLoading} />
+      <RefreshButton onClick={() => refetch()} refreshing={isFetching} />
     </div>
     {isError ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
         Không thể tải thống kê. Kiểm tra kết nối rồi thử lại.
@@ -59,13 +92,18 @@ function Statistics({ global }: { global: boolean }) {
       </div>
       : isLoading ? <DashboardSkeleton /> : <>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {cards.map((card, index) => <StatKpiCard key={card.label} index={index} title={card.label} value={card.value} icon={card.icon} colorTheme={card.color}
+          {cards.map((card, index) => <StatKpiCard key={card.label} index={index} title={card.label} value={card.value} icon={card.icon} colorTheme={card.color} onClick={() => open(card.stage)}
             share={"share" in card ? card.share : undefined} shareLabel={"share" in card ? "hồ sơ chấm điểm" : undefined}
             subtitle={"share" in card ? undefined : `${statistics?.trackingOnly ?? 0} hồ sơ chỉ theo dõi`} />)}
         </div>
-        {statistics && <InnovationDashboardCharts data={statistics} onFaculty={row => open("faculty", row.id)} onStage={row => open(row.key)} />}
+        {global && statistics && <InnovationDashboardCharts data={statistics} onFaculty={row => open("faculty", row.id)} />}
       </>}
   </div>;
+}
+
+function CouncilTodo() {
+  const active = useMyCouncils({ status: "IN_PROGRESS", size: 1 });
+  return <TodoPanel items={[{ label: "Hội đồng đang chấm", count: active.isLoading ? undefined : active.totalElements, to: "/council/scoring" }]} />;
 }
 
 function DashboardSkeleton() {
@@ -94,7 +132,7 @@ export default function DashboardStatisticsPage() {
   const navigate = useNavigate();
   const personalActions = tab === "personal" && <>
     <Button variant="outline" onClick={() => navigate("/innovations")}>Sáng kiến của tôi</Button>
-    <Button onClick={() => navigate("/innovations/create")}>Đăng ký sáng kiến</Button>
+    <Button onClick={() => navigate("/innovations/create")}><Plus className="h-4 w-4" />{pageTitle("createInnovation")}</Button>
   </>;
   return <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-5 pb-12">
     <PageHeader {...pageHeading("dashboard")} actions={personalActions || undefined} />
@@ -106,7 +144,7 @@ export default function DashboardStatisticsPage() {
       </TabsList>
       {(global || faculty) && <TabsContent value="statistics"><Statistics global={global} /></TabsContent>}
       <TabsContent value="personal"><LecturerDashboardView /></TabsContent>
-      {council && <TabsContent value="council"><CouncilMemberDashboardView /></TabsContent>}
+      {council && <TabsContent value="council" className="space-y-5"><CouncilTodo /><CouncilMemberDashboardView /></TabsContent>}
     </Tabs>
   </div>;
 }

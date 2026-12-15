@@ -16,7 +16,7 @@ export const dashboardKeys = {
  * Connected to GET /api/innovations/statistics
  */
 export function useDashboardStatisticsData(filters: { scope?: string; roundId?: string; departmentId?: string } = {}) {
-  const { data, isLoading, isError, error, refetch } = useQuery<InnovationStatisticsResult>({
+  const { data, isLoading, isFetching, isError, error, refetch } = useQuery<InnovationStatisticsResult>({
     queryKey: [...dashboardKeys.statistics(), filters],
     queryFn: async () => {
       const res = await innovationApi.getStatistics(filters);
@@ -41,6 +41,7 @@ export function useDashboardStatisticsData(filters: { scope?: string; roundId?: 
   return {
     statistics: data,
     isLoading,
+    isFetching,
     isError,
     error,
     refetch,
