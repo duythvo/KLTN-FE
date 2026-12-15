@@ -21,6 +21,13 @@ import { useInnovationRoundDetail, useInnovationRounds } from "@/features/innova
 import { canCreateCouncil, isAdmin } from "@/lib/roleUtils";
 import { getErrorMessage } from "@/lib/utils";
 import type { CouncilMemberRole, CouncilPlanResponse, PlannedCouncil, ReviewCouncilLevel } from "@/services/council.types";
+import { draftKey, readDraft, useAutoSaveDraft } from "@/lib/localDraft";
+import { DraftRestoredNote } from "@/components/common/DraftRestoredNote";
+
+interface PlanDraft {
+  roundId: string; departmentId: string; councilCount: number | ""; picked: string[]; step: "people" | "plan";
+  plan: CouncilPlanResponse | null; councils: PlannedCouncil[]; startDate: string; endDate: string; seeded: string;
+}
 
 const input = "h-9 bg-white";
 const shortDay = (ymd: string) => (ymd ? ymd.split("-").reverse().join("/") : "");
@@ -56,20 +63,24 @@ export default function CouncilPlanPage() {
 
   const { rounds = [] } = useInnovationRounds({ page: 0, size: 100 });
   const { departments = [] } = useAllDepartments();
-  const [roundId, setRoundId] = useState(params.get("roundId") ?? "");
+  // đang lập dở (chọn người, phương án) lưu ở trình duyệt: rời trang rồi quay lại vẫn còn; xoá khi tạo xong
+  const localKey = draftKey(user?.id, `council-plan:${level}`);
+  const [restored, setRestored] = useState(() => readDraft<PlanDraft>(localKey));
+  const start = params.get("roundId") ? undefined : restored?.value;
+  const [roundId, setRoundId] = useState(params.get("roundId") ?? start?.roundId ?? "");
   // chưa chọn đợt: lấy sẵn đợt đang hoạt động
   const activeRoundId = rounds.find((r) => r.innovationRoundStatus === "ACTIVE")?.id;
   if (!roundId && activeRoundId) setRoundId(activeRoundId);
-  const [pickedDepartmentId, setDepartmentId] = useState(params.get("departmentId") ?? "");
-  const [councilCount, setCouncilCount] = useState<number | "">("");
-  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [pickedDepartmentId, setDepartmentId] = useState(params.get("departmentId") ?? start?.departmentId ?? "");
+  const [councilCount, setCouncilCount] = useState<number | "">(start?.councilCount ?? "");
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(start?.picked ?? []));
   const [peopleDept, setPeopleDept] = useState("ALL");
   const [peopleKind, setPeopleKind] = useState<"ALL" | "FREE" | "AUTHOR">("ALL");
-  const [plan, setPlan] = useState<CouncilPlanResponse | null>(null);
-  const [step, setStep] = useState<"people" | "plan">("people");
-  const [councils, setCouncils] = useState<PlannedCouncil[]>([]);
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const [plan, setPlan] = useState<CouncilPlanResponse | null>(start?.plan ?? null);
+  const [step, setStep] = useState<"people" | "plan">(start?.step ?? "people");
+  const [councils, setCouncils] = useState<PlannedCouncil[]>(start?.councils ?? []);
+  const [startDate, setStartDate] = useState(start?.startDate ?? "");
+  const [endDate, setEndDate] = useState(start?.endDate ?? "");
   const { data: roundDetail } = useInnovationRoundDetail(roundId);
   const phase = roundDetail?.innovationPhases?.find((p) => p.phaseType === "SCORING" && p.reviewCouncilLevel === level);
   const [now] = useState(() => Date.now());
@@ -90,7 +101,15 @@ export default function CouncilPlanPage() {
   });
   // lần đầu tải danh sách của đợt / khoa: chọn sẵn người và số hội đồng theo đề xuất (người dùng sửa tuỳ ý)
   const poolKey = `${level}|${roundId}|${departmentId}`;
-  const [seeded, setSeeded] = useState("");
+  const [seeded, setSeeded] = useState(start?.seeded ?? "");
+  const discardLocal = useAutoSaveDraft<PlanDraft>(localKey,
+    { roundId, departmentId: pickedDepartmentId, councilCount, picked: [...picked], step, plan, councils, startDate, endDate, seeded },
+    { enabled: allowed, isEmpty: (d) => !d.roundId || (d.step === "people" && !d.plan) });
+  const startOver = () => {
+    discardLocal(); setRestored(null);
+    setPicked(new Set()); setCouncilCount(""); setPlan(null); setStep("people"); setCouncils([]);
+    setStartDate(""); setEndDate(""); setSeeded("");
+  };
   if (pool.data && seeded !== poolKey) {
     setSeeded(poolKey);
     setPicked(new Set(pool.data.suggestedUserIds ?? []));
@@ -117,6 +136,7 @@ export default function CouncilPlanPage() {
     onSuccess: async () => {
       // danh sách hội đồng (Khoa / Trường) phải thấy ngay hội đồng vừa tạo
       await cache.invalidateQueries({ queryKey: ["councils"] });
+      discardLocal();
       toast.success(MESSAGES.COUNCIL.CREATE_SUCCESS);
       navigate(level === "TRUONG" ? "/university/councils" : "/faculty/councils");
     },
@@ -227,6 +247,7 @@ export default function CouncilPlanPage() {
         title={`${pageTitle("councilPlan")} ${levelName}`}
         actions={<Button variant="outline" size="sm" onClick={() => navigate(-1)} className="h-8 gap-1 text-xs"><ArrowLeft className="h-4 w-4" />Quay lại</Button>}
       />
+      {restored && start && <DraftRestoredNote at={restored.at} onDiscard={startOver} />}
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
         <div role="tablist" aria-label="Các bước" className="flex shrink-0 !flex-nowrap items-end gap-0.5 overflow-x-auto bg-slate-100 px-1.5 pt-1.5 [scrollbar-width:none]">

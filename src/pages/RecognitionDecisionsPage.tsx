@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { draftKey, readDraft, useAutoSaveDraft } from "@/lib/localDraft";
+import { useAuth } from "@/context/AuthContext";
 import { pageHeading } from "@/constants/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
@@ -205,13 +207,17 @@ function DecisionInnovationsDialog({ decision: d, onClose }: { decision: Recogni
 }
 
 function PublishDialog({ items, onClose, onDone }: { items: PendingRecognition[]; onClose: () => void; onDone: () => void }) {
-  const [number, setNumber] = useState("");
-  const [date, setDate] = useState(today());
+  // số / ngày quyết định đang nhập dở lưu ở trình duyệt (file PDF phải chọn lại); xoá khi công bố xong
+  const localKey = draftKey(useAuth().user?.id, `recognition-publish:${items[0].roundId}`);
+  const saved = readDraft<{ number: string; date: string }>(localKey)?.value;
+  const [number, setNumber] = useState(saved?.number ?? "");
+  const [date, setDate] = useState(saved?.date ?? today());
   const [file, setFile] = useState<File | null>(null);
+  const discardLocal = useAutoSaveDraft(localKey, { number, date }, { isEmpty: (d) => !d.number.trim() });
   const publish = useMutation({
     mutationFn: () => recognitionApi.publish({ roundId: items[0].roundId, decisionNumber: number.trim(), issuedDate: date,
       innovationIds: items.map((i) => i.innovationId), file: file! }),
-    onSuccess: (d) => { toast.success(`Đã công bố ${d.innovations.length} sáng kiến theo QĐ ${d.decisionNumber}`); onDone(); },
+    onSuccess: (d) => { discardLocal(); toast.success(`Đã công bố ${d.innovations.length} sáng kiến theo QĐ ${d.decisionNumber}`); onDone(); },
     onError: (e) => toast.error(getErrorMessage(e, "Không công bố được")),
   });
   const pick = (f: File | undefined) => {

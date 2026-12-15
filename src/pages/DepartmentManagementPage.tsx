@@ -1,4 +1,6 @@
 import { RefreshButton } from "@/components/common/RefreshButton";
+import { draftKey, readDraft, useAutoSaveDraft } from "@/lib/localDraft";
+import { useAuth } from "@/context/AuthContext";
 import { pageHeading } from "@/constants/navigation";
 import { useState, useMemo } from "react";
 import { useForm } from "react-hook-form";
@@ -74,8 +76,14 @@ export default function DepartmentManagementPage() {
     handleSubmit,
     reset,
     setValue,
+    watch,
     formState: { errors },
   } = useForm<DepartmentRequest>();
+  // tạo đơn vị dở dang lưu ở trình duyệt (chỉ khi tạo mới, không khi sửa); xoá khi tạo xong
+  const localKey = draftKey(useAuth().user?.id, "create-department");
+  const creatingValues = watch();
+  const discardLocal = useAutoSaveDraft<DepartmentRequest>(localKey, creatingValues,
+    { enabled: isDialogOpen && !editingDept, isEmpty: (d) => !d.departmentCode?.trim() && !d.departmentName?.trim() });
 
   const handleSearch = (term: string) => {
     setKeyword(term);
@@ -89,7 +97,7 @@ export default function DepartmentManagementPage() {
 
   const handleOpenCreate = () => {
     setEditingDept(null);
-    reset({ departmentCode: "", departmentName: "" });
+    reset(readDraft<DepartmentRequest>(localKey)?.value ?? { departmentCode: "", departmentName: "" });
     setIsDialogOpen(true);
   };
 
@@ -115,6 +123,7 @@ export default function DepartmentManagementPage() {
     } else {
       createDept(data, {
         onSuccess: () => {
+          discardLocal();
           toast.success(COMMON_UI_MESSAGES.departmentCreated);
           setIsDialogOpen(false);
           reset();

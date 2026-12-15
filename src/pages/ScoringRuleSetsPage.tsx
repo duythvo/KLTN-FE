@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { clearDraft, draftKey } from "@/lib/localDraft";
+import { useAuth } from "@/context/AuthContext";
 import { pageHeading } from "@/constants/navigation";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -27,7 +29,7 @@ const STATUSES = [
 ];
 const EMPTY: InnovationDecisionRequest = { title: "", decisionNumber: "", passingScore: 80, deviationThreshold: 15, criterionDeviationPct: 40, scoringCriteriaRequests: [] };
 
-type Open = { mode: ScoringRuleDialogMode; rule?: ScoringRuleSet; initial: InnovationDecisionRequest };
+type Open = { mode: ScoringRuleDialogMode; rule?: ScoringRuleSet; initial: InnovationDecisionRequest; draftName?: string };
 
 export default function ScoringRuleSetsPage() {
   const [keyword, setKeyword] = useState("");
@@ -41,6 +43,7 @@ export default function ScoringRuleSetsPage() {
     queryFn: async () => (await scoringRuleApi.search(params)).data.result,
     placeholderData: keepPreviousData,
   });
+  const viewerId = useAuth().user?.id;
   const refresh = () => cache.invalidateQueries({ queryKey: ["scoring-rule-sets"] });
 
   const save = useMutation({
@@ -49,7 +52,10 @@ export default function ScoringRuleSetsPage() {
       if (draft.file) await decisionFileApi.upload(saved.id, draft.file);
       else if (draft.removeFile && id) await decisionFileApi.remove(saved.id);
     },
-    onSuccess: () => { refresh(); toast.success(COMMON_UI_MESSAGES.ruleSetSaved); setOpen(null); },
+    onSuccess: () => {
+      if (open?.draftName) clearDraft(draftKey(viewerId, open.draftName));
+      refresh(); toast.success(COMMON_UI_MESSAGES.ruleSetSaved); setOpen(null);
+    },
     onError: (e) => toast.error(getErrorMessage(e, COMMON_UI_MESSAGES.ruleSetSaveFailed)),
   });
   const action = useMutation({
@@ -65,8 +71,8 @@ export default function ScoringRuleSetsPage() {
   const openPdf = (id: string) => decisionFileApi.open(id).catch((e) => toast.error(getErrorMessage(e, COMMON_UI_MESSAGES.decisionPdfOpenFailed)));
 
   const view = (rule: ScoringRuleSet) => setOpen({ mode: "view", rule, initial: ruleRequest(rule) });
-  const edit = (rule: ScoringRuleSet) => setOpen({ mode: "edit", rule, initial: ruleRequest(rule) });
-  const copy = (rule: ScoringRuleSet) => setOpen({ mode: "create", initial: { ...ruleRequest(rule), title: `${rule.title} (bản mới)` } });
+  const edit = (rule: ScoringRuleSet) => setOpen({ mode: "edit", rule, initial: ruleRequest(rule), draftName: `scoring-rule:edit:${rule.id}` });
+  const copy = (rule: ScoringRuleSet) => setOpen({ mode: "create", initial: { ...ruleRequest(rule), title: `${rule.title} (bản mới)` }, draftName: `scoring-rule:copy:${rule.id}` });
   const filtered = !!keyword || status !== ALL;
   const rules = query.data?.content ?? [];
 
@@ -75,7 +81,7 @@ export default function ScoringRuleSetsPage() {
       <PageHeader {...pageHeading("scoringRules")}
         actions={<div className="flex flex-wrap gap-2">
           <Button variant="soft" onClick={() => void downloadScoringTemplate()}><FileSpreadsheet className="h-4 w-4" />Tải file mẫu</Button>
-          <Button onClick={() => setOpen({ mode: "create", initial: EMPTY })}><Plus className="h-4 w-4" />Thêm quyết định</Button>
+          <Button onClick={() => setOpen({ mode: "create", initial: EMPTY, draftName: "scoring-rule:new" })}><Plus className="h-4 w-4" />Thêm quyết định</Button>
         </div>} />
 
       <DataTableCard
@@ -102,7 +108,7 @@ export default function ScoringRuleSetsPage() {
       </DataTableCard>
 
       {open && (
-        <ScoringRuleDialog key={`${open.mode}-${open.rule?.id ?? "new"}`} mode={open.mode} rule={open.rule} initial={open.initial} saving={save.isPending}
+        <ScoringRuleDialog key={`${open.mode}-${open.rule?.id ?? "new"}`} mode={open.mode} rule={open.rule} initial={open.initial} saving={save.isPending} draftName={open.draftName}
           onClose={() => setOpen(null)}
           onSave={(draft) => save.mutate({ draft, id: open.mode === "edit" ? open.rule?.id : undefined })}
           onEdit={open.rule && !open.rule.used && !open.rule.archived ? () => edit(open.rule!) : undefined}

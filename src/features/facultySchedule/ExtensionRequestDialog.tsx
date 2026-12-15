@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { draftKey, readDraft, useAutoSaveDraft } from "@/lib/localDraft";
+import { useAuth } from "@/context/AuthContext";
 import { useMutation } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -18,11 +20,14 @@ export function ExtensionRequestDialog({ roundId, departmentId, frameEnd, open, 
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const [until, setUntil] = useState("");
-  const [reason, setReason] = useState("");
+  // đang viết dở lưu ở trình duyệt; xoá khi gửi xong
+  const localKey = draftKey(useAuth().user?.id, `extension-request:${roundId}:${departmentId}`);
+  const [until, setUntil] = useState(() => readDraft<{ until: string; reason: string }>(localKey)?.value.until ?? "");
+  const [reason, setReason] = useState(() => readDraft<{ until: string; reason: string }>(localKey)?.value.reason ?? "");
+  const discardLocal = useAutoSaveDraft(localKey, { until, reason }, { isEmpty: (d) => !d.until && !d.reason.trim() });
   const send = useMutation({
     mutationFn: () => extensionRequestApi.send(roundId, departmentId, { until, reason: reason.trim() }),
-    onSuccess: () => { toast.success("Đã gửi đề nghị tới Phòng QLKH"); setUntil(""); setReason(""); onOpenChange(false); },
+    onSuccess: () => { discardLocal(); toast.success("Đã gửi đề nghị tới Phòng QLKH"); setUntil(""); setReason(""); onOpenChange(false); },
     onError: (e) => toast.error(getErrorMessage(e, "Không gửi được đề nghị")),
   });
   const tooEarly = !!until && !!frameEnd && until <= frameEnd;

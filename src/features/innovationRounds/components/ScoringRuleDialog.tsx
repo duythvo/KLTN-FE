@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { draftKey, readDraft, useAutoSaveDraft } from "@/lib/localDraft";
+import { DraftRestoredNote } from "@/components/common/DraftRestoredNote";
+import { useAuth } from "@/context/AuthContext";
 import DOMPurify from "dompurify";
 import { toast } from "sonner";
 import { BookOpen, FileSpreadsheet, FileText, ListChecks, Scale, Upload, X } from "lucide-react";
@@ -22,12 +25,17 @@ export interface ScoringRuleDraft { value: InnovationDecisionRequest; file?: Fil
  * Một quyết định trong thư viện: xem chi tiết (chỉ đọc, cùng bố cục với form nhập) hoặc thêm / sửa.
  * Lưu do trang cha thực hiện qua {@code onSave} để dùng chung mutation và thông báo.
  */
-export function ScoringRuleDialog({ mode, rule, initial, saving, onClose, onSave, onEdit, onCopy }: {
+export function ScoringRuleDialog({ mode, rule, initial, saving, onClose, onSave, onEdit, onCopy, draftName }: {
   mode: ScoringRuleDialogMode; rule?: ScoringRuleSet; initial: InnovationDecisionRequest; saving?: boolean;
   onClose: () => void; onSave?: (draft: ScoringRuleDraft) => void; onEdit?: () => void; onCopy?: () => void;
+  /** khoá lưu tạm phần đang nhập (tạo / sửa); trang gọi xoá khi lưu xong */
+  draftName?: string;
 }) {
   const readOnly = mode === "view";
-  const [draft, setDraft] = useState<ScoringRuleDraft>({ value: initial });
+  const localKey = draftKey(useAuth().user?.id, draftName ?? "scoring-rule:none");
+  const [restored, setRestored] = useState(() => (draftName && !readOnly ? readDraft<InnovationDecisionRequest>(localKey) : null));
+  const [draft, setDraft] = useState<ScoringRuleDraft>({ value: restored?.value ?? initial });
+  const discardLocal = useAutoSaveDraft(localKey, draft.value, { enabled: !!draftName && !readOnly && !saving });
   const value = draft.value;
   const change = (patch: Partial<InnovationDecisionRequest>) => setDraft((d) => ({ ...d, value: { ...d.value, ...patch } }));
   const currentFile = mode === "edit" || readOnly ? rule?.decisionFileName : undefined;
@@ -55,6 +63,7 @@ export function ScoringRuleDialog({ mode, rule, initial, saving, onClose, onSave
           <DialogTitle>{title}</DialogTitle>
           {!readOnly && <DialogDescription>Thay đổi không ảnh hưởng đợt đã tạo.</DialogDescription>}
         </DialogHeader>
+        {restored && <DraftRestoredNote at={restored.at} onDiscard={() => { discardLocal(); setRestored(null); setDraft({ value: initial }); }} />}
         <form className="space-y-6" onSubmit={(e) => { e.preventDefault(); if (!readOnly) onSave?.(draft); }}>
           <section className="space-y-3">
             <SectionHeader icon={FileText} title="Thông tin quyết định" />

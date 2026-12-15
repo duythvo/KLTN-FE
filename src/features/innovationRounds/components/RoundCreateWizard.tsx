@@ -89,7 +89,14 @@ interface CriterionState {
   subCriteria: SubCriterionState[];
 }
 
-const LOCAL_STORAGE_DRAFT_KEY = "kltn_innovation_round_wizard_draft";
+/** Nháp tạo đợt theo từng người dùng (máy dùng chung không lẫn nháp của người khác). */
+const roundDraftKey = () => {
+  try {
+    const token = localStorage.getItem("kltn_token");
+    const sub = token ? (JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))) as { sub?: string }).sub : undefined;
+    return `kltn_innovation_round_wizard_draft:${sub ?? "anon"}`;
+  } catch { return "kltn_innovation_round_wizard_draft:anon"; }
+};
 const WIZARD_STEPS = ["Thông tin cơ bản", "Quyết định & Tiêu chí", "Giai đoạn & Thời gian", "Biểu mẫu", "Xem lại & Hoàn tất"];
 const LAST_STEP = WIZARD_STEPS.length;
 
@@ -104,7 +111,7 @@ function addDays(dateStr: string, days: number): string {
 
 const loadDraftFromStorage = () => {
   try {
-    const raw = localStorage.getItem(LOCAL_STORAGE_DRAFT_KEY);
+    const raw = localStorage.getItem(roundDraftKey());
     if (raw) {
       return JSON.parse(raw);
     }
@@ -393,7 +400,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     };
 
     try {
-      localStorage.setItem(LOCAL_STORAGE_DRAFT_KEY, JSON.stringify(draftPayload));
+      localStorage.setItem(roundDraftKey(), JSON.stringify(draftPayload));
       setLastSavedTime(format(new Date(), "HH:mm"));
     } catch (e) {
       console.error("Local storage error:", e);
@@ -424,7 +431,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
         description: COMMON_UI_MESSAGES.clearDraftConfirmDescription,
       })
     ) {
-      localStorage.removeItem(LOCAL_STORAGE_DRAFT_KEY);
+      localStorage.removeItem(roundDraftKey());
       setCustomName("");
       setStartDate("");
       setEndDate("");
@@ -799,7 +806,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
 
     createRound(payload, {
       onSuccess: async (res) => {
-        localStorage.removeItem(LOCAL_STORAGE_DRAFT_KEY);
+        localStorage.removeItem(roundDraftKey());
         toast.success(res.data.result?.innovationRound?.innovationRoundStatus === "ACTIVE"
           ? COMMON_UI_MESSAGES.roundCreatedAndActivated
           : COMMON_UI_MESSAGES.roundCreated);

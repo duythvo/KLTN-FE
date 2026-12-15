@@ -1,4 +1,6 @@
 import { RefreshButton } from "@/components/common/RefreshButton";
+import { draftKey, readDraft, useAutoSaveDraft } from "@/lib/localDraft";
+import { DraftRestoredNote } from "@/components/common/DraftRestoredNote";
 import { pageHeading } from "@/constants/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { adminError } from "@/features/systemAdmin/api";
@@ -56,6 +58,8 @@ const AVAILABLE_ROLES = [
 
 // ─── Create User Form ─────────────────────────────────────────────────────────
 
+interface UserDraft { fields: Partial<UserCreationRequest>; role: string; departmentId: string }
+
 function CreateUserForm({
   onSuccess,
   onCancel,
@@ -65,20 +69,31 @@ function CreateUserForm({
 }) {
   const { mutate: create, isPending } = useCreateUser();
   const { departments } = useAllDepartments();
-  const [role, setRole] = useState("GIANG_VIEN");
-  const [departmentId, setDepartmentId] = useState("");
+  // đang nhập dở lưu ở trình duyệt (không lưu mật khẩu); xoá khi tạo xong
+  const viewer = useAuth().user;
+  const localKey = draftKey(viewer?.id, "create-user");
+  const [restored, setRestored] = useState(() => readDraft<UserDraft>(localKey));
+  const [role, setRole] = useState(restored?.value.role ?? "GIANG_VIEN");
+  const [departmentId, setDepartmentId] = useState(restored?.value.departmentId ?? "");
   const [submitError, setSubmitError] = useState("");
   const {
     register,
     handleSubmit,
+    watch,
+    reset,
     formState: { errors },
-  } = useForm<UserCreationRequest>();
+  } = useForm<UserCreationRequest>({ defaultValues: restored?.value.fields });
+  const { password: _omitPassword, ...fields } = watch();
+  void _omitPassword;
+  const discardLocal = useAutoSaveDraft<UserDraft>(localKey, { fields, role, departmentId },
+    { isEmpty: (d) => !Object.values(d.fields ?? {}).some((v) => typeof v === "string" && v.trim()) && !d.departmentId });
 
   const onSubmit = (data: UserCreationRequest) => {
     create(
       { ...data, roles: [role], departmentId: departmentId || undefined },
       {
         onSuccess: () => {
+          discardLocal();
           toast.success("Tạo người dùng thành công");
           onSuccess();
         },
@@ -89,6 +104,7 @@ function CreateUserForm({
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-2">
+      {restored && <DraftRestoredNote at={restored.at} onDiscard={() => { discardLocal(); setRestored(null); reset({}); setRole("GIANG_VIEN"); setDepartmentId(""); }} />}
       {submitError && (
         <p role="alert" className="text-sm text-red-700">
           {submitError}

@@ -1,4 +1,6 @@
 import { DynamicTemplateForm, hasDynamicSources } from "@/features/formTemplates/components/DynamicTemplateForm";
+import { draftKey, readDraft, useAutoSaveDraft } from "@/lib/localDraft";
+import { DraftRestoredNote } from "@/components/common/DraftRestoredNote";
 import { pageCrumbs, pageHeading, pageTitle } from "@/constants/navigation";
 import { isUnitSignature } from "@/features/templateEditorV3/fields";
 import { DraftCheckButton, DraftCheckResult } from "@/features/duplicateCheck/DraftCheck";
@@ -146,19 +148,35 @@ export function InnovationFormWizard({ innovationId }: { innovationId?: string }
   return <Wizard setup={setup.data} innovationId={innovationId} />;
 }
 
+interface WizardDraft {
+  step: number; name: string; isScore: Setup["isScore"]; coInnovations: Setup["coInnovations"];
+  values: Partial<Record<FormType, MarkerFormValues>>; contexts: Setup["contexts"]; createdId?: string; dirty: Partial<Record<FormType, boolean>>;
+}
+
 function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }) {
   const navigate = useNavigate();
   const cache = useQueryClient();
   const user = useOptionalAuth()?.user;
-  const [step, setStep] = useState(0);
-  const [name, setName] = useState(setup.name);
-  const [isScore, setIsScore] = useState(setup.isScore);
-  const [coInnovations, setCoInnovations] = useState(setup.coInnovations);
-  const [values, setValues] = useState<Partial<Record<FormType, MarkerFormValues>>>(setup.saved);
-  const [contexts, setContexts] = useState(setup.contexts);
-  const [createdId, setCreatedId] = useState(innovationId);
+  // phần đang nhập dở được lưu ở trình duyệt: rời trang rồi quay lại vẫn còn (xoá khi đã lưu / nộp lên máy chủ)
+  const localKey = draftKey(user?.id, `innovation:${innovationId ?? `new:${setup.roundId}`}`);
+  const [restored, setRestored] = useState(() => readDraft<WizardDraft>(localKey));
+  const start = restored?.value;
+  const [step, setStep] = useState(start?.step ?? 0);
+  const [name, setName] = useState(start?.name ?? setup.name);
+  const [isScore, setIsScore] = useState(start ? start.isScore : setup.isScore);
+  const [coInnovations, setCoInnovations] = useState(start?.coInnovations ?? setup.coInnovations);
+  const [values, setValues] = useState<Partial<Record<FormType, MarkerFormValues>>>(start?.values ?? setup.saved);
+  const [contexts, setContexts] = useState(start?.contexts ?? setup.contexts);
+  const [createdId, setCreatedId] = useState(innovationId ?? start?.createdId);
   /** Mẫu đã sửa mà chưa lưu (Lưu nháp gửi lại các mẫu này). */
-  const [dirty, setDirty] = useState<Partial<Record<FormType, boolean>>>({});
+  const [dirty, setDirty] = useState<Partial<Record<FormType, boolean>>>(start?.dirty ?? {});
+  const discardLocal = useAutoSaveDraft<WizardDraft>(localKey, { step, name, isScore, coInnovations, values, contexts, createdId, dirty },
+    { isEmpty: (d) => !d.name.trim() && !d.createdId && Object.keys(d.values ?? {}).length === 0 });
+  const startOver = () => {
+    discardLocal(); setRestored(null);
+    setStep(0); setName(setup.name); setIsScore(setup.isScore); setCoInnovations(setup.coInnovations);
+    setValues(setup.saved); setContexts(setup.contexts); setDirty({});
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const formBox = useRef<HTMLDivElement>(null);
@@ -182,6 +200,7 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
       }
       if (!setup.submitted) await innovationApi.submit(id);
       await cache.invalidateQueries();
+      discardLocal();
       toast.success(setup.submitted ? "Đã lưu thay đổi hồ sơ đã nộp" : COMMON_UI_MESSAGES.innovationDossierSubmitted);
       navigate(`/innovations/${id}`);
     } catch (e) {
@@ -224,7 +243,7 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
       }
       setDirty({});
       await cache.invalidateQueries();
-      if (!quiet) toast.success("Đã lưu bản nháp. Bạn có thể điền tiếp sau ở Sáng kiến của tôi.");
+      if (!quiet) { discardLocal(); toast.success("Đã lưu bản nháp. Bạn có thể điền tiếp sau ở Sáng kiến của tôi."); }
       return id;
     } catch (e) {
       setError(getErrorMessage(e, "Không lưu được bản nháp."));
@@ -259,6 +278,7 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
   return (
     <main className="w-full min-w-0 space-y-5 p-4" data-innovation-wizard>
       <PageHeader title={innovationId ? "Sửa sáng kiến" : pageTitle("createInnovation")} breadcrumbs={innovationId ? pageCrumbs("myInnovations", { label: "Sửa sáng kiến" }) : pageCrumbs("createInnovation")} actions={<><p className="text-sm text-slate-600">Đợt: {setup.roundName}</p><RoundGuideButton roundId={setup.roundId} /></>} />
+      {restored && <DraftRestoredNote at={restored.at} onDiscard={startOver} />}
       <ol className="flex flex-wrap gap-2" aria-label="Các bước">
         {steps.map((label, i) => (
           <li key={i} aria-current={i === step ? "step" : undefined}
