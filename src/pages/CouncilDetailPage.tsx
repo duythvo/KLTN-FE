@@ -394,11 +394,6 @@ export default function CouncilDetailPage() {
         title={council.name}
         badge={
           <div className="flex items-center gap-2">
-            {council.code && (
-              <Badge variant="outline" className="text-xs bg-slate-50">
-                {council.code}
-              </Badge>
-            )}
             {isCompleted ? (
               <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200">
                 <CheckCircle2 className="mr-1 h-3 w-3" /> Đã kết thúc

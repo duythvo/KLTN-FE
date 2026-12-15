@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { AlarmClock, AlertTriangle, BadgeCheck, Bell, CheckCheck, RotateCcw, ScanSearch, Shuffle } from "lucide-react";
+import { AlarmClock, AlertTriangle, BadgeCheck, Bell, CalendarClock, CalendarPlus, CheckCheck, RotateCcw, ScanSearch, Shuffle } from "lucide-react";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,8 @@ import { notificationApi, priorityOf, type NotificationDto, type NotificationPri
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<NotificationType, typeof Bell> = {
+  PHASE_SCHEDULE_CHANGED: CalendarClock,
+  EXTENSION_REQUESTED: CalendarPlus,
   DUPLICATE_SUSPECTED: ScanSearch,
   RESCORE_REQUESTED: RotateCcw,
   SCORE_DEVIATION_FLAGGED: AlertTriangle,
@@ -152,7 +154,7 @@ export function NotificationBell() {
                 <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", n.read ? "text-slate-400" : tone.icon)} />
                 <div className="min-w-0 flex-1">
                   <p className={cn("text-sm leading-snug", n.read ? "text-slate-700" : "font-semibold text-slate-900")}>{n.title}</p>
-                  {n.content && <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">{n.content}</p>}
+                  {n.content && <p className="mt-0.5 line-clamp-3 whitespace-pre-line text-xs text-slate-600">{n.content}</p>}
                   <p className="mt-1 text-sm text-slate-500">{timeAgo(n.createdAt)}</p>
                 </div>
                 {!n.read && <span aria-label="Chưa đọc" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#21409A]" />}

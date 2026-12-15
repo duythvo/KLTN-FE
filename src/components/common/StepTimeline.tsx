@@ -19,6 +19,13 @@ const DOT = {
   success: "bg-emerald-500",
 };
 
+/** Việc cũ: chấm nhạt nhưng vẫn giữ màu kết quả (thông qua / không thông qua). */
+const TONE_DOT = {
+  default: "bg-slate-300",
+  danger: "bg-rose-300",
+  success: "bg-emerald-300",
+};
+
 /**
  * Lịch sử theo bước (kiểu theo dõi đơn hàng): mỗi bước là một nút, các việc đã xảy ra trong bước mọc thành nhánh bên dưới.
  * Việc mới nhất được làm nổi. current = steps.length: tất cả đã xong.
@@ -65,17 +72,20 @@ export function StepTimeline({ steps, current, error, events, title = "Lịch s�
               {now && !error && <p className="text-sm text-[#21409A]">{s.waiting ?? "Đang thực hiện"}</p>}
 
               {mine.length > 0 && (
-                <ul className="mt-2 space-y-3 border-l border-dashed border-slate-300 pl-4">
+                <ul className="mt-2 divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200">
                   {mine.map((e, k) => {
                     const isLatest = e === latest;
                     return (
-                      <li key={k} className="relative">
-                        <span aria-hidden className={cn("absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full ring-2 ring-white", isLatest ? DOT[e.tone ?? "default"] : "bg-slate-300")} />
-                        <p className={cn("text-sm", isLatest ? "font-medium text-slate-900" : "text-slate-700")}>{e.label}</p>
-                        <p className="text-sm text-slate-500">
-                          {format(new Date(e.at), "HH:mm dd/MM/yyyy")}{e.actor ? `, ${e.actor}` : ""}
-                        </p>
-                        {e.note && <p className="mt-1 break-words rounded-md bg-slate-50 px-2.5 py-1.5 text-sm text-slate-700">{e.note}</p>}
+                      <li key={k} className={cn("flex gap-2.5 px-3 py-2", isLatest && "bg-blue-50/60")}>
+                        <span aria-hidden className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", isLatest ? DOT[e.tone ?? "default"] : TONE_DOT[e.tone ?? "default"])} />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                            <p className={cn("text-sm", isLatest ? "font-semibold text-slate-900" : "font-medium text-slate-800")}>{e.label}</p>
+                            <time dateTime={e.at} className="shrink-0 text-xs tabular-nums text-slate-500">{format(new Date(e.at), "HH:mm dd/MM/yyyy")}</time>
+                          </div>
+                          {e.actor && <p className="text-sm text-slate-600">{e.actor}</p>}
+                          {e.note && <p className="mt-1 break-words rounded-md bg-slate-50 px-2.5 py-1.5 text-sm text-slate-700">{e.note}</p>}
+                        </div>
                       </li>
                     );
                   })}
