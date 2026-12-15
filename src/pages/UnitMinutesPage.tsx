@@ -49,13 +49,13 @@ function DocumentActions({ id, name }: { id: string; name: string }) {
   // cùng kiểu nút với "Hồ sơ sáng kiến": Xem PDF / Tải về (logo Word) / Tải PDF (logo PDF)
   return (
     <div className="flex max-w-full shrink-0 flex-wrap justify-end gap-2">
-      <Button type="button" size="sm" variant="outline" className="bg-white" disabled={!!busy} onClick={() => void run("view")} aria-label={`Xem PDF ${name} trong tab mới`}>
+      <Button type="button" size="sm" variant="soft" className="bg-white" disabled={!!busy} onClick={() => void run("view")} aria-label={`Xem PDF ${name} trong tab mới`}>
         {busy === "view" ? <Loader2 className="size-4 animate-spin" /> : <Eye className="size-4" />}Xem PDF
       </Button>
-      <Button type="button" size="sm" variant="outline" className="bg-white" disabled={!!busy} onClick={() => void run("docx")} aria-label={`Tải file Word ${name}`}>
+      <Button type="button" size="sm" variant="soft" className="bg-white" disabled={!!busy} onClick={() => void run("docx")} aria-label={`Tải file Word ${name}`}>
         {busy === "docx" ? <Loader2 className="size-4 animate-spin" /> : <img src="/icons/file-word.svg" alt="" aria-hidden="true" className="size-5 shrink-0" />}Tải về
       </Button>
-      <Button type="button" size="sm" variant="outline" className="bg-white" disabled={!!busy} onClick={() => void run("pdf")} aria-label={`Tải file PDF ${name}`}>
+      <Button type="button" size="sm" variant="soft" className="bg-white" disabled={!!busy} onClick={() => void run("pdf")} aria-label={`Tải file PDF ${name}`}>
         {busy === "pdf" ? <Loader2 className="size-4 animate-spin" /> : <img src="/icons/file-pdf.svg" alt="" aria-hidden="true" className="size-5 shrink-0" />}Tải PDF
       </Button>
     </div>

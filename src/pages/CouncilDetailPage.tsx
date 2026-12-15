@@ -575,12 +575,12 @@ export default function CouncilDetailPage() {
               </div>
               {canManage && !isCompleted && !voting && council.status !== "CANCELLED" && (
                 <div className="flex gap-2">
-                  <Button variant="outline" size="sm" onClick={() => setShowAssign(true)}
+                  <Button variant="soft" size="sm" onClick={() => setShowAssign(true)}
                     className={`h-9 gap-1.5 ${waitingCount > 0 ? "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100" : ""}`}
                     title={waitingCount > 0 ? `${waitingCount} sáng kiến đã nộp chưa có hội đồng (vd. nộp trễ)` : "Chọn sáng kiến chưa có hội đồng"}>
                     <FileText className="h-4 w-4" />Thêm sáng kiến{waitingCount > 0 && <span className="rounded-full bg-amber-500 px-1.5 text-xs font-semibold text-white tabular-nums">{waitingCount}</span>}
                   </Button>
-                  <Button variant="outline" size="sm" onClick={distribute} className="h-9 gap-1.5"
+                  <Button variant="soft" size="sm" onClick={distribute} className="h-9 gap-1.5"
                     title="Chia lại bài chưa ai chấm giữa các hội đồng cùng cấp">
                     <Shuffle className="h-4 w-4" />Chia lại sáng kiến
                   </Button>
@@ -831,7 +831,7 @@ export default function CouncilDetailPage() {
                             </TooltipProvider>
                           ) : item.isScore && <Button
                             size="sm"
-                            variant="outline"
+                            variant="soft"
                             aria-expanded={!!expanded}
                             onClick={() => toggleResultDetail(targetInnId)}
                             className="h-7 text-xs border-[#21409A] text-[#21409A] hover:bg-blue-50"

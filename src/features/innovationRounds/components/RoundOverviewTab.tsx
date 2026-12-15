@@ -158,7 +158,7 @@ export function RoundOverviewTab({
 
           <div className="flex flex-wrap items-center gap-2">
             {selectedRound && isDraft && onEditRound && (
-              <Button variant="outline" size="sm" onClick={() => onEditRound(selectedRound)} className="gap-1.5">
+              <Button variant="soft" size="sm" onClick={() => onEditRound(selectedRound)} className="gap-1.5">
                 <Pencil className="h-4 w-4" aria-hidden />
                 Chỉnh sửa
               </Button>
@@ -187,14 +187,14 @@ export function RoundOverviewTab({
         phases={phases}
         loading={loadingDetail}
         actions={selectedRound && isActive ? (
-          <Button variant="outline" size="sm" onClick={onAdvance} disabled={advanceRound.isPending} className="h-8 gap-1.5 text-xs">
+          <Button variant="soft" size="sm" onClick={onAdvance} disabled={advanceRound.isPending} className="h-8 gap-1.5 text-xs">
             {advanceRound.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <SkipForward className="h-3.5 w-3.5" aria-hidden />}
             Chuyển giai đoạn
           </Button>
         ) : undefined}
         emptyAction={
           selectedRound && onEditRound ? (
-            <Button variant="outline" size="sm" className="gap-1.5 text-[#21409A]" onClick={() => onEditRound(selectedRound)}>
+            <Button variant="soft" size="sm" className="gap-1.5 text-[#21409A]" onClick={() => onEditRound(selectedRound)}>
               <Pencil className="h-4 w-4" aria-hidden />
               Thiết lập giai đoạn
             </Button>

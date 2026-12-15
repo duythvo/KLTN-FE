@@ -109,7 +109,7 @@ export function RoundPhaseEditor({ phases, selectedIndex, startDate, endDate, er
               </li>
             ))}
           </ol>
-          <Button type="button" variant="outline" onClick={onAdd} className="mt-4 w-full gap-2 text-[#21409A]"><Plus className="h-4 w-4" />Thêm giai đoạn</Button>
+          <Button type="button" variant="soft" onClick={onAdd} className="mt-4 w-full gap-2 text-[#21409A]"><Plus className="h-4 w-4" />Thêm giai đoạn</Button>
         </section>
 
         {phase && <section aria-labelledby="phase-detail-heading" className="min-w-0 space-y-6 rounded-lg border border-slate-200 bg-white p-5 sm:p-6">

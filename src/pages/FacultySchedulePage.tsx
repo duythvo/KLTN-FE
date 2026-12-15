@@ -132,8 +132,8 @@ function FacultyPhaseEditor({ roundId, row }: { roundId: string; row: Department
         <span className="text-slate-600">{row.custom ? "Lịch riêng của khoa" : "Đang theo lịch đợt"}</span>
         {row.frameStart && row.frameEnd && <DeadlineBadge label="Khung Trường giao" date={row.frameStart} end={row.frameEnd} />}
         <div className="ml-auto flex flex-wrap gap-2">
-          {(row.stage === "SUBMISSION" || row.stage === "NOT_STARTED") && <Button size="sm" variant="outline" disabled={run.isPending} onClick={advance}>Chuyển sang Chấm</Button>}
-          {scoring && <Button size="sm" variant="outline" disabled={run.isPending} onClick={finish}>Kết thúc Chấm</Button>}
+          {(row.stage === "SUBMISSION" || row.stage === "NOT_STARTED") && <Button size="sm" variant="soft" disabled={run.isPending} onClick={advance}>Chuyển sang Chấm</Button>}
+          {scoring && <Button size="sm" variant="dangerSoft" disabled={run.isPending} onClick={finish}>Kết thúc Chấm</Button>}
           {row.custom && <Button size="sm" variant="ghost" disabled={run.isPending} onClick={reset}>Dùng lịch đợt</Button>}
         </div>
       </div>
@@ -190,7 +190,7 @@ function FacultyPhaseEditor({ roundId, row }: { roundId: string; row: Department
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-slate-50 px-3 py-2">
             <p className="text-[13px] text-slate-600">Cần dài hơn khung Trường giao?</p>
-            <Button type="button" size="sm" variant="outline" onClick={() => setExtendOpen(true)}>Đề nghị gia hạn</Button>
+            <Button type="button" size="sm" variant="soft" onClick={() => setExtendOpen(true)}>Đề nghị gia hạn</Button>
           </div>
           <div className="flex justify-end gap-2 border-t border-slate-200 pt-5">
             <Button variant="outline" disabled={!dirty || run.isPending} onClick={() => setV(initial)}>Hoàn tác</Button>

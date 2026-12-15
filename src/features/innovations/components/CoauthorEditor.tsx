@@ -95,6 +95,6 @@ export function CoauthorEditor({ value, onChange, authorId }: {
       </div>
       <Button type="button" variant="ghost" size="icon" aria-label={`Xóa đồng tác giả ${index + 1}`} onClick={() => onChange(value.filter((_, i) => i !== index))}><Trash2 className="size-4" /></Button>
     </div>)}
-    <Button type="button" variant="outline" onClick={() => onChange([...value, { coInnovatorFullName: "" }])}><Plus className="size-4" />Thêm người ngoài hệ thống</Button>
+    <Button type="button" variant="soft" onClick={() => onChange([...value, { coInnovatorFullName: "" }])}><Plus className="size-4" />Thêm người ngoài hệ thống</Button>
   </section>;
 }

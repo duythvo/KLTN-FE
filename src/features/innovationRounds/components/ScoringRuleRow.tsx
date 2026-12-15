@@ -36,7 +36,7 @@ export function ScoringRuleRow({ rule, busy, onView, onEdit, onCopy, onDefault, 
             </button>}
       </div>
       <div className="flex shrink-0 items-center gap-1">
-        <Button variant="outline" size="sm" onClick={onView}><Eye className="h-4 w-4" />Xem</Button>
+        <Button variant="soft" size="sm" onClick={onView}><Eye className="h-4 w-4" />Xem</Button>
         {editable && <Button variant="ghost" size="sm" onClick={onEdit}><Pencil className="h-4 w-4" />Sửa</Button>}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

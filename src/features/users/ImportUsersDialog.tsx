@@ -68,7 +68,7 @@ export function ImportUsersDialog({ open, onOpenChange }: { open: boolean; onOpe
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-100 bg-blue-50/50 p-3 text-sm">
             <span className="text-slate-700">Bước 1: tải file mẫu, điền theo sheet "Hướng dẫn" (mã vai trò, mã khoa).</span>
-            <Button type="button" variant="outline" size="sm" onClick={() => void downloadTemplate()}><Download className="h-4 w-4" />Tải file mẫu</Button>
+            <Button type="button" variant="soft" size="sm" onClick={() => void downloadTemplate()}><Download className="h-4 w-4" />Tải file mẫu</Button>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">

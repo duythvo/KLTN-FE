@@ -259,7 +259,7 @@ export default function TemplateDocxEditorPage() {
           )}
           <div className="ml-auto flex gap-2">
             {id && <DeleteMarkerTemplate id={id} name={name} disabled={saving} onDeleted={() => navigate(listPath)} />}
-            {id && <Button size="sm" variant="outline" onClick={() => navigate(inWorkspace ? v3Routes.fill(id) : `/templates/${id}/test-form`)}>Điền thử</Button>}
+            {id && <Button size="sm" variant="soft" onClick={() => navigate(inWorkspace ? v3Routes.fill(id) : `/templates/${id}/test-form`)}>Điền thử</Button>}
             <Button size="sm" variant="outline" onClick={() => navigate(listPath)}><X className="size-4 text-rose-600" />Đóng</Button>
           </div>
         </div>
@@ -279,7 +279,7 @@ export default function TemplateDocxEditorPage() {
             </p>
           </div>
           <Button size="sm" onClick={() => restoreDraft(offer)}>Khôi phục bản nháp</Button>
-          <Button size="sm" variant="outline" onClick={discardDraft}>Bỏ bản nháp</Button>
+          <Button size="sm" variant="dangerSoft" onClick={discardDraft}>Bỏ bản nháp</Button>
         </div>
       )}
 

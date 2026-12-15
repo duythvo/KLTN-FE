@@ -90,7 +90,7 @@ export function CouncilMemberDashboardView() {
       </Select>
       {councilPages > 1 && <div className="flex items-center gap-2"><Button variant="outline" disabled={councilPage===0} onClick={() => {setCouncilPage(p=>p-1);setCouncilId("");}}>Trước</Button><span>{councilPage+1}/{councilPages}</span><Button variant="outline" disabled={councilPage+1>=councilPages} onClick={() => {setCouncilPage(p=>p+1);setCouncilId("");}}>Sau</Button></div>}
       <RefreshButton onClick={() => { refreshCouncils(); query.refetch(); }} />
-      {council && <Button variant="outline" onClick={() => navigate(`/councils/${council.id}`)}>Chi tiết hội đồng</Button>}
+      {council && <Button variant="soft" onClick={() => navigate(`/councils/${council.id}`)}>Chi tiết hội đồng</Button>}
       {council && !school && !["COMPLETED", "CANCELLED"].includes(council.status ?? "") && hasRole(user, ROLES.QUAN_TRI_VIEN_QLKH_HTQT, ROLES.QUAN_TRI_VIEN_KHOA)
         && <Button disabled={complete.isPending || !council.assignedInnovationsCount || !council.progress || council.progress.pending > 0} onClick={() => complete.mutate()}>Đóng hội đồng Khoa</Button>}
     </div>
@@ -125,8 +125,8 @@ export function CouncilMemberDashboardView() {
             : item.scoreCount ? item.averageScore?.toFixed(1) : "—" },
           { header: "Trạng thái", cell: item => <div className="flex flex-wrap items-center gap-1"><InnovationStatusBadge status={item.status} />{needsRescore(item) && <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800">Cần chấm lại</Badge>}</div> },
           { header: "Thao tác", cell: item => item.isScore && (voting || item.canScore || item.ownScoreId) ? needsRescore(item) && !["COMPLETED","CANCELLED"].includes(council?.status ?? "")
-            ? <Button variant="outline" title={item.ownRescoreReason ?? undefined} className="gap-1.5 border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100" onClick={event => {event.stopPropagation();open(item);}}><RotateCcw className="h-4 w-4" />Chấm lại</Button>
-            : <Button variant="outline" onClick={event => {event.stopPropagation();open(item);}}>{voting ? item.schoolVote?.canVote ? "Biểu quyết" : "Xem phiếu" : ["COMPLETED","CANCELLED"].includes(council?.status ?? "") ? "Xem phiếu" : item.ownScoreId ? "Xem / Sửa điểm" : "Chấm điểm"}</Button> : null },
+            ? <Button variant="soft" title={item.ownRescoreReason ?? undefined} className="gap-1.5 border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100" onClick={event => {event.stopPropagation();open(item);}}><RotateCcw className="h-4 w-4" />Chấm lại</Button>
+            : <Button variant="soft" onClick={event => {event.stopPropagation();open(item);}}>{voting ? item.schoolVote?.canVote ? "Biểu quyết" : "Xem phiếu" : ["COMPLETED","CANCELLED"].includes(council?.status ?? "") ? "Xem phiếu" : item.ownScoreId ? "Xem / Sửa điểm" : "Chấm điểm"}</Button> : null },
         ]} />
     </DataTableCard>
     {selected && council && (voting
@@ -157,7 +157,7 @@ function DemoWorkflowTools({ onReady }: { onReady: (id: string) => void }) {
       ? "Vòng Trường đã sẵn sàng. Mỗi hồ sơ đạt có hai phiếu đồng ý mẫu; bạn bỏ phiếu để hoàn tất."
       : "Đợt thực hành: chấm đủ 7 hồ sơ và đóng 3 hội đồng Khoa, sau đó chuẩn bị vòng Trường."}</p>
     {query.data?.schoolReady
-      ? <Button variant="outline" onClick={() => onReady(query.data!.schoolCouncilId)}>Mở vòng Trường thực hành</Button>
+      ? <Button variant="soft" onClick={() => onReady(query.data!.schoolCouncilId)}>Mở vòng Trường thực hành</Button>
       : <Button disabled={!query.data?.canAdvance || advance.isPending} onClick={() => advance.mutate()}>{advance.isPending ? "Đang chuẩn bị…" : "Chuẩn bị vòng Trường"}</Button>}
   </div>;
 }

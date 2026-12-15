@@ -52,7 +52,7 @@ export function InnovationDocuments({ innovationId, editable }: { innovationId: 
           <FileText className="size-4 text-[#21409A]" />Hồ sơ sáng kiến ({docs.data?.length ?? 0} tệp)
         </h3>
         {editable && (
-          <Button size="sm" variant="outline" onClick={() => navigate(`/innovations/create?edit=${innovationId}`)}>
+          <Button size="sm" variant="soft" onClick={() => navigate(`/innovations/create?edit=${innovationId}`)}>
             <Pencil className="size-4" />Chỉnh sửa hồ sơ
           </Button>
         )}
@@ -87,9 +87,9 @@ export function InnovationDocuments({ innovationId, editable }: { innovationId: 
               </div>
             </div>
             <div className="flex max-w-full shrink-0 flex-wrap justify-end gap-2 sm:max-w-[65%] lg:max-w-none">
-              <Button size="sm" variant="outline" className="bg-white" onClick={() => void view(doc)} aria-label={`Xem PDF ${doc.fileName} trong tab mới`}><Eye className="size-4" />Xem PDF</Button>
-              <Button size="sm" variant="outline" className="bg-white" onClick={() => void download(doc, "docx")} aria-label={`Tải file Word ${doc.fileName}`}><img src="/icons/file-word.svg" alt="" aria-hidden="true" className="size-5 shrink-0" />Tải về</Button>
-              <Button size="sm" variant="outline" className="bg-white" onClick={() => void download(doc, "pdf")} aria-label={`Tải file PDF ${doc.fileName}`}><img src="/icons/file-pdf.svg" alt="" aria-hidden="true" className="size-5 shrink-0" />Tải PDF</Button>
+              <Button size="sm" variant="soft" className="bg-white" onClick={() => void view(doc)} aria-label={`Xem PDF ${doc.fileName} trong tab mới`}><Eye className="size-4" />Xem PDF</Button>
+              <Button size="sm" variant="soft" className="bg-white" onClick={() => void download(doc, "docx")} aria-label={`Tải file Word ${doc.fileName}`}><img src="/icons/file-word.svg" alt="" aria-hidden="true" className="size-5 shrink-0" />Tải về</Button>
+              <Button size="sm" variant="soft" className="bg-white" onClick={() => void download(doc, "pdf")} aria-label={`Tải file PDF ${doc.fileName}`}><img src="/icons/file-pdf.svg" alt="" aria-hidden="true" className="size-5 shrink-0" />Tải PDF</Button>
             </div>
           </div>
         );})}

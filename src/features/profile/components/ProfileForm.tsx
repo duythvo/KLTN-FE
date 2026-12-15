@@ -109,10 +109,10 @@ export function ProfileForm() {
           )}
           <Button
             type="button"
-            variant="outline"
+            variant="soft"
             size="sm"
             onClick={() => setOpenSigModal(true)}
-            className="ml-auto text-xs flex items-center gap-1 border-primary/40 text-primary hover:bg-primary/10"
+            className="ml-auto text-xs flex items-center gap-1"
           >
             <Pen className="w-3.5 h-3.5" />
             {signatureUrl ? "Thay đổi chữ ký" : "Cập nhật chữ ký"}

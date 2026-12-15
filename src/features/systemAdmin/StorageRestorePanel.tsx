@@ -120,7 +120,7 @@ export function StorageRestorePanel({ onDone }: { onDone: () => void }) {
               className="sr-only"
             />
             <div className="flex min-w-0 items-center gap-3">
-              <Button type="button" variant="outline" disabled={running} onClick={() => fileInput.current?.click()}>
+              <Button type="button" variant="soft" disabled={running} onClick={() => fileInput.current?.click()}>
                 <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
                 Chọn tệp
               </Button>

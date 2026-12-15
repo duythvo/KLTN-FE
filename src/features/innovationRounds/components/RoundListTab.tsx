@@ -244,7 +244,7 @@ export function RoundListTab({
               onClick={() => onConfigureTemplates(round.id)}
             />}
             {canManage && round.innovationRoundStatus === "DRAFT" && (
-              <Button size="sm" variant="outline" disabled={isActivating || isDeleting}
+              <Button size="sm" variant="success" disabled={isActivating || isDeleting}
                 aria-label={`Kích hoạt đợt ${round.name}`} className="text-emerald-800 hover:bg-emerald-50"
                 onClick={() => activateRound(round.id, {
                   onSuccess: () => toast.success(COMMON_UI_MESSAGES.roundActivated),

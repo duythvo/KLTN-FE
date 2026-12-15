@@ -922,11 +922,11 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
 
             {currentStep < LAST_STEP && <Button
               type="button"
-              variant="outline"
+              variant="soft"
               size="sm"
               onClick={handleSubmitRound}
               disabled={isSubmitting}
-              className="h-9 px-3 border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 gap-1"
+              className="h-9 px-3 text-sm font-medium gap-1"
             >
               <Save className="h-3 w-3" />
               {isEditMode ? "Lưu bản nháp" : "Lưu nháp"}
@@ -1135,7 +1135,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                     </SelectContent>
                   </Select>
                 </div>
-                <Button type="button" variant="outline" size="sm" className="h-9 gap-1.5 text-xs" onClick={() => setCustomizing(true)}>
+                <Button type="button" variant="soft" size="sm" className="h-9 gap-1.5 text-xs" onClick={() => setCustomizing(true)}>
                   <Pencil className="h-3.5 w-3.5" />Tuỳ chỉnh
                 </Button>
               </div>
@@ -1300,7 +1300,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
 
           <Card className="border-slate-200/90 shadow-2xs bg-white"><CardContent className="space-y-4 p-3.5 sm:p-4">
             <SectionHeader icon={Scale} title="Thang điểm của đợt" actions={<>
-              <Button type="button" variant="outline" size="sm" onClick={() => void downloadScoringTemplate(criteriaRequests())}>
+              <Button type="button" variant="soft" size="sm" onClick={() => void downloadScoringTemplate(criteriaRequests())}>
                 <FileSpreadsheet className="h-4 w-4" />Tải file mẫu
               </Button>
               <label className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-dashed border-[#21409A] px-3 text-xs font-medium text-[#21409A] hover:bg-blue-50">
@@ -1440,7 +1440,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                   <Button type="button" variant="outline" size="sm" onClick={() => void libraryTemplates.refetch()} className="gap-1.5">
                     <RefreshCw className="h-4 w-4" aria-hidden />Làm mới
                   </Button>
-                  <Button type="button" variant="outline" size="sm" className="gap-1.5 text-[#21409A]"
+                  <Button type="button" variant="soft" size="sm" className="gap-1.5 text-[#21409A]"
                     onClick={() => window.open("/innovation-rounds?tab=templates", "_blank", "noopener")}>
                     <ExternalLink className="h-4 w-4" aria-hidden />Cấu hình biểu mẫu
                   </Button>

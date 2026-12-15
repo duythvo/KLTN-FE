@@ -27,7 +27,7 @@ export function DeleteMarkerTemplate({ id, name, disabled, onDeleted }: { id:str
       setBusy(false);
     }
   };
-  return <><Button variant="outline" className="border-red-300 text-red-700 hover:bg-red-50" disabled={disabled || busy} onClick={() => void remove()}><Trash2 className="mr-2 size-4"/>{busy ? "Đang xóa…" : "Xóa template"}</Button>
+  return <><Button variant="dangerSoft" disabled={disabled || busy} onClick={() => void remove()}><Trash2 className="mr-2 size-4"/>{busy ? "Đang xóa…" : "Xóa template"}</Button>
     {confirmDialog}
   </>;
 }

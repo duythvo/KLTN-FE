@@ -47,7 +47,7 @@ export function CandidateList({ candidates, compareKey, labels, load }: {
               </p>
               <CandidateMeta c={c} />
             </div>
-            <Button variant="outline" size="sm" className="shrink-0" onClick={() => setComparing(c)}>
+            <Button variant="soft" size="sm" className="shrink-0" onClick={() => setComparing(c)}>
               <Columns2 className="mr-1.5 h-3.5 w-3.5" /> So sánh
             </Button>
           </li>

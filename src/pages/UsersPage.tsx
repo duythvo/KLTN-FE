@@ -533,7 +533,7 @@ function UsersWorkspace() {
         actions={
           <div className="flex items-center gap-2">
             <Button
-              variant="outline"
+              variant="soft"
               size="sm"
               onClick={() => setShowImport(true)}
               className="h-8 text-xs gap-1.5"

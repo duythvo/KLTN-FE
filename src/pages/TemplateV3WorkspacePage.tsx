@@ -125,14 +125,14 @@ export default function TemplateV3WorkspacePage() {
                     <div className="flex flex-wrap justify-end gap-1.5">
                       {t.engineVersion === "v3" ? (
                         <>
-                          <Button size="sm" variant="outline" onClick={() => navigate(v3Routes.edit(t.id))}><Pencil className="size-4" />Soạn thảo</Button>
-                          <Button size="sm" variant="outline" onClick={() => navigate(v3Routes.fill(t.id))}><PlayCircle className="size-4" />Điền thử</Button>
+                          <Button size="sm" variant="soft" onClick={() => navigate(v3Routes.edit(t.id))}><Pencil className="size-4" />Soạn thảo</Button>
+                          <Button size="sm" variant="soft" onClick={() => navigate(v3Routes.fill(t.id))}><PlayCircle className="size-4" />Điền thử</Button>
                           {t.status !== "ACTIVE" && (
-                            <Button size="sm" variant="outline" className="text-emerald-700" disabled={activate.isPending} onClick={() => activate.mutate(t.id)}><CheckCircle2 className="size-4" />Kích hoạt</Button>
+                            <Button size="sm" variant="success" className="text-emerald-700" disabled={activate.isPending} onClick={() => activate.mutate(t.id)}><CheckCircle2 className="size-4" />Kích hoạt</Button>
                           )}
                         </>
                       ) : (
-                        <Button size="sm" variant="outline" onClick={() => create(recreateState(t))}>
+                        <Button size="sm" variant="soft" onClick={() => create(recreateState(t))}>
                           <Upload className="size-4" />Tạo lại trên v3
                         </Button>
                       )}
@@ -156,7 +156,7 @@ export default function TemplateV3WorkspacePage() {
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" disabled={remove.isPending} onClick={() => setDeleting(null)}>Huỷ</Button>
-            <Button className="bg-red-700 text-white hover:bg-red-800" disabled={remove.isPending} onClick={() => deleting && remove.mutate(deleting.id)}>{remove.isPending ? "Đang xoá…" : "Xoá"}</Button>
+            <Button variant="destructive" disabled={remove.isPending} onClick={() => deleting && remove.mutate(deleting.id)}>{remove.isPending ? "Đang xoá…" : "Xoá"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

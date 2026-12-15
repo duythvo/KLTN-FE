@@ -232,9 +232,9 @@ export default function FacultyInnovationsPage() {
               cell: (item: InnovationResponse) => (
                 <TableActions>
                   {!item.isScore && item.status === "SUBMITTED" && <>
-                    <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={decide.isPending}
+                    <Button type="button" size="sm" variant="success" className="h-7 px-2 text-xs" disabled={decide.isPending}
                       onClick={() => void askDecide(item, true)}>Duyệt</Button>
-                    <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs text-red-700" disabled={decide.isPending}
+                    <Button type="button" size="sm" variant="dangerSoft" className="h-7 px-2 text-xs" disabled={decide.isPending}
                       onClick={() => void askDecide(item, false)}>Không duyệt</Button>
                   </>}
                   <TableViewButton

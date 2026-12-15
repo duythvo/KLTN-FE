@@ -80,8 +80,8 @@ export default function MarkerTemplateFormPage({ template, savedValues, document
         try { await download(id, "docx"); } catch { setError(M.wordDownloadFailed); }
       }} />}
     {savedId && <div className="flex flex-wrap gap-3">
-      <Button variant="outline" onClick={() => void download(savedId, "docx").catch(() => setError(M.wordDownloadFailed))}>Tải Word</Button>
-      <Button variant="outline" onClick={() => void download(savedId, "pdf").catch(() => setError(M.pdfDownloadFailed))}>Tải PDF</Button>
+      <Button variant="soft" onClick={() => void download(savedId, "docx").catch(() => setError(M.wordDownloadFailed))}>Tải Word</Button>
+      <Button variant="soft" onClick={() => void download(savedId, "pdf").catch(() => setError(M.pdfDownloadFailed))}>Tải PDF</Button>
     </div>}
     <Dialog open={!!preview} onOpenChange={open => { if (!open) setPreview(null); }}>
       <DialogContent className="max-h-[95vh] sm:max-w-6xl" aria-describedby={undefined}>

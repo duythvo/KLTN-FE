@@ -123,7 +123,7 @@ export default function RecognitionDecisionsPage() {
       <PageHeader {...pageHeading("recognition")}
         actions={<div className="flex flex-wrap items-center gap-2">
           {filter && (["MAU_4", "MAU_5"] as const).map((type) => (
-            <Button key={type} variant="outline" size="sm" disabled={announcement.isPending} onClick={() => announcement.mutate(type)} className="gap-1.5"
+            <Button key={type} variant="soft" size="sm" disabled={announcement.isPending} onClick={() => announcement.mutate(type)} className="gap-1.5"
               title={type === "MAU_4" ? "Danh sách sáng kiến không chấm điểm" : "Danh sách sáng kiến có chấm điểm"}>
               <FileText className="h-4 w-4" />{type === "MAU_4" ? "Mẫu 4" : "Mẫu 5"}
             </Button>

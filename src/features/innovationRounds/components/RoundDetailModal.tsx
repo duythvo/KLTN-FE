@@ -101,7 +101,7 @@ export function RoundDetailModal({
           <div className="flex items-center gap-2">
             {round && onConfigureTemplates && (
               <Button
-                variant="outline"
+                variant="soft"
                 size="sm"
                 onClick={() => {
                   onClose();

@@ -74,7 +74,7 @@ export default function ScoringRuleSetsPage() {
     <div className="mx-auto w-full max-w-7xl 2xl:max-w-[1760px] space-y-5 pb-10">
       <PageHeader {...pageHeading("scoringRules")}
         actions={<div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => void downloadScoringTemplate()}><FileSpreadsheet className="h-4 w-4" />Tải file mẫu</Button>
+          <Button variant="soft" onClick={() => void downloadScoringTemplate()}><FileSpreadsheet className="h-4 w-4" />Tải file mẫu</Button>
           <Button onClick={() => setOpen({ mode: "create", initial: EMPTY })}><Plus className="h-4 w-4" />Thêm quyết định</Button>
         </div>} />
 

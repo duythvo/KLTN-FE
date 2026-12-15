@@ -65,7 +65,7 @@ export function RoundPhaseJumpPanel({ roundId, phases, active }: { roundId?: str
           </Button>
         ))}
         {active && (
-          <Button size="sm" variant="outline" disabled={busy}
+          <Button size="sm" variant="soft" disabled={busy}
             className="border-red-300 bg-white text-red-800 hover:bg-red-50"
             onClick={() => {
               if (window.confirm("Kết thúc đợt sáng kiến? Lịch đợt sẽ dời để ngày kết thúc là hôm qua, phiếu Trường được chốt và kết quả được công bố.")) finish.mutate();

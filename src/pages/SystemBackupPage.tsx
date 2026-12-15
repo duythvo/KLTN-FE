@@ -317,7 +317,7 @@ function BackupWorkspace() {
                     <TableCell>
                       <div className="flex justify-end gap-2">
                         <Button
-                          variant="outline"
+                          variant="soft"
                           size="icon"
                           disabled={
                             b.status !== "COMPLETED" || downloading !== null

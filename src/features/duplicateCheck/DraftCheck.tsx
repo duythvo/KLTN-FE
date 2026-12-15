@@ -14,7 +14,7 @@ export function DraftCheckResult({ innovationId, candidates }: { innovationId: s
 
 export function DraftCheckButton({ pending, onClick }: { pending: boolean; onClick: () => void }) {
   return (
-    <Button variant="outline" disabled={pending} onClick={onClick}>
+    <Button variant="soft" disabled={pending} onClick={onClick}>
       {pending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <ScanSearch className="mr-1.5 h-4 w-4" />}
       {pending ? "Đang tìm…" : "Tìm sáng kiến tương tự"}
     </Button>

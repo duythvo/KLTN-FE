@@ -44,10 +44,10 @@ export function InnovationSelectionBar({ selection, total, fetchAll, fileName, d
 
   if (!mode) return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 text-xs" disabled={!total} onClick={() => selection.start("minutes")}>
+      <Button type="button" variant="soft" size="sm" className="h-8 gap-1.5 text-xs" disabled={!total} onClick={() => selection.start("minutes")}>
         <FileText className="h-3.5 w-3.5" />Biên bản họp (Mẫu 3)
       </Button>
-      <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 text-xs" disabled={!total} onClick={() => selection.start("excel")}>
+      <Button type="button" variant="soft" size="sm" className="h-8 gap-1.5 text-xs" disabled={!total} onClick={() => selection.start("excel")}>
         <FileSpreadsheet className="h-3.5 w-3.5" />Xuất Excel
       </Button>
     </div>

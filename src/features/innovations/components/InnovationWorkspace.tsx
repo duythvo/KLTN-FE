@@ -308,7 +308,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
               Quay lại
             </Button>
             {editable && <><Button
-              variant="outline"
+              variant="soft"
               size="sm"
               onClick={() => handleSaveDraft(false)}
               disabled={isCreating || isSubmitting || !operationWindow?.submissionAllowed || (!isNew && existingInnovation?.status !== "DRAFT")}
@@ -518,7 +518,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
                   </CardTitle>
                   <Button
                     size="sm"
-                    variant="outline"
+                    variant="soft"
                     disabled={!editable}
                     onClick={() => setShowAddCoModal((prev) => !prev)}
                     className="h-7 text-xs border-slate-300 text-[#21409A] hover:bg-blue-50"

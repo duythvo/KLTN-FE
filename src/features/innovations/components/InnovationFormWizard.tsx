@@ -305,7 +305,7 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
         <Button variant="outline" disabled={busy} onClick={() => (step === 0 ? navigate(-1) : setStep(step - 1))}>{step === 0 ? "Huỷ" : "Quay lại"}</Button>
         <div className="flex gap-2">
           {step === FORMS.length && !setup.submitted && <DraftCheckButton pending={draftCheck.isPending} onClick={() => draftCheck.mutate(undefined, { onSuccess: (r) => r && setShowCheck(true) })} />}
-          {!setup.submitted && <Button variant="outline" disabled={busy} onClick={async () => { if (await saveDraft()) navigate("/innovations"); }}>Lưu nháp</Button>}
+          {!setup.submitted && <Button variant="soft" disabled={busy} onClick={async () => { if (await saveDraft()) navigate("/innovations"); }}>Lưu nháp</Button>}
           <Button className="bg-[#21409A] text-white" disabled={busy} onClick={next}>
             {busy ? "Đang xử lý…" : step < FORMS.length ? "Tiếp" : setup.submitted ? "Lưu thay đổi" : "Nộp hồ sơ"}
           </Button>

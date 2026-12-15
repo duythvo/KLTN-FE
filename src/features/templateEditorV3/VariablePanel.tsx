@@ -241,7 +241,7 @@ export function FieldEditor({ field, image, occurrences, textWrap, busy, inRepea
         <label className={label}>Mã biến (trong Word)
           <div className="mt-1 flex gap-1">
             <input className={`${input} mt-0 flex-1 font-mono`} value={name} onChange={(e) => setName(e.target.value.trim())} />
-            <Button size="sm" variant="outline" disabled={busy || name === field.name} onClick={() => onRename(name)}>Đổi</Button>
+            <Button size="sm" variant="soft" disabled={busy || name === field.name} onClick={() => onRename(name)}>Đổi</Button>
           </div>
         </label>
       )}
@@ -288,7 +288,7 @@ export function FieldEditor({ field, image, occurrences, textWrap, busy, inRepea
           <div className="flex items-end gap-1">
             <label className="flex-1">Rộng (pt)<input type="number" min={20} max={500} className={input} value={size.w} onChange={(e) => setSize({ ...size, w: Number(e.target.value) })} /></label>
             <label className="flex-1">Cao (pt)<input type="number" min={10} max={500} className={input} value={size.h} onChange={(e) => setSize({ ...size, h: Number(e.target.value) })} /></label>
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => onResize(image.imageId, size.w, size.h)}>Áp dụng</Button>
+            <Button size="sm" variant="soft" disabled={busy} onClick={() => onResize(image.imageId, size.w, size.h)}>Áp dụng</Button>
           </div>
           <p className="text-slate-500">Kéo khung trên trang để đặt vị trí, kéo góc để đổi kích thước. Ảnh người dùng tải lên được co vừa khung.</p>
         </div>
@@ -304,7 +304,7 @@ export function FieldEditor({ field, image, occurrences, textWrap, busy, inRepea
             <>
               <div className="flex items-end gap-1">
                 <label className="flex-1">Rộng ô (pt)<input type="number" min={20} max={500} className={input} value={boxWidth} onChange={(e) => setBoxWidth(Number(e.target.value))} /></label>
-                <Button size="sm" variant="outline" disabled={busy} onClick={() => onTextLayout(textWrap, boxWidth)}>Áp dụng</Button>
+                <Button size="sm" variant="soft" disabled={busy} onClick={() => onTextLayout(textWrap, boxWidth)}>Áp dụng</Button>
               </div>
               <p className="text-slate-500">Kéo khung trên trang để đặt biến ở vị trí bất kỳ. Ô tự cao thêm khi nội dung dài.</p>
             </>
@@ -342,10 +342,10 @@ export function FieldEditor({ field, image, occurrences, textWrap, busy, inRepea
       )}
       <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
         {textLike && (
-          <Button size="sm" variant="outline" disabled={busy || occurrences.length === 0} onMouseDown={(e) => e.preventDefault()} onClick={onDuplicate}
+          <Button size="sm" variant="soft" disabled={busy || occurrences.length === 0} onMouseDown={(e) => e.preventDefault()} onClick={onDuplicate}
             title="Thêm một bản của biến này ngay cạnh nó, rồi kéo tới chỗ khác: khi điền form, mọi bản nhận cùng giá trị"><Copy className="size-4" />Nhân bản</Button>
         )}
-        <Button size="sm" variant="outline" className="ml-auto text-rose-700" disabled={busy} onClick={onDelete}><Trash2 className="size-4" />Xoá</Button>
+        <Button size="sm" variant="dangerSoft" className="ml-auto text-rose-700" disabled={busy} onClick={onDelete}><Trash2 className="size-4" />Xoá</Button>
       </div>
     </Card>
   );
@@ -380,7 +380,7 @@ export function RepeatGroupEditor({ group, busy, sections = [], onChange, onEdit
     <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-3">
       <Button type="button" disabled={busy || !name.trim()} className="bg-[#21409A] text-white hover:bg-[#1b347d]" onClick={() => onChange({ label: name.trim(), repeatable })}>Cập nhật nhóm</Button>
       <Button type="button" variant="outline" onClick={onClose}>Hủy</Button>
-      <Button type="button" variant="outline" disabled={busy} aria-label="Xóa nhóm" className="ml-auto text-rose-700" onClick={onDelete}><Trash2 className="size-4" /></Button>
+      <Button type="button" variant="dangerSoft" disabled={busy} aria-label="Xóa nhóm" className="ml-auto text-rose-700" onClick={onDelete}><Trash2 className="size-4" /></Button>
     </div>
   </Card>;
 }
@@ -523,7 +523,7 @@ export function TablePanel({ tables, edits, busy, onEdit, onApply, onClose }: {
             </>}
             {error&&<p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
             {t.warnings.map((w) => <p key={w} className="text-xs text-amber-700">⚠ {w}</p>)}
-            <Button size="sm" variant="outline" className="mt-1 w-full" disabled={busy||!!error} onClick={() => onApply([t.index])}>
+            <Button size="sm" variant="soft" className="mt-1 w-full" disabled={busy||!!error} onClick={() => onApply([t.index])}>
               {t.scanned ? "Quét lại bảng này" : "Tạo biến cho bảng này"}
             </Button>
           </div>

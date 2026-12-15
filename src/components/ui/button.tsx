@@ -18,6 +18,11 @@ const buttonVariants = cva(
         secondary:
           "bg-[#FDB924] text-[#1e3a8a] font-semibold hover:bg-[#f5b018] shadow-xs",
         ghost: "text-slate-700 hover:bg-slate-100 hover:text-slate-900",
+        // Màu theo chức năng (UI_RULES): soft = việc phụ (Xuất, Tải, Thêm, Sửa, Mẫu…), success = duyệt / kích hoạt,
+        // dangerSoft = xoá / gỡ / không duyệt; outline chỉ cho nút trung tính (Huỷ, Đóng, Quay lại, phân trang).
+        soft: "border border-blue-200 bg-blue-50 text-[#21409A] hover:bg-blue-100 hover:border-blue-300 shadow-2xs",
+        success: "bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs",
+        dangerSoft: "border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 hover:border-red-300 shadow-2xs",
         link: "text-[#21409A] underline-offset-4 hover:underline",
       },
       size: {

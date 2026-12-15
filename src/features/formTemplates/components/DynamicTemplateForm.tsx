@@ -60,7 +60,7 @@ export function DynamicTemplateForm({ templateId, versionId, fields, initialValu
       </select></label>}
       </>}
       {fixedContext && <p className="flex-1 text-sm text-slate-600">{contextNote ?? "Dữ liệu tự điền lấy từ sáng kiến đang đăng ký (tác giả, đồng tác giả…). Sửa đồng tác giả xong thì bấm \"Cập nhật dữ liệu\"."}</p>}
-      <Button type="button" variant="outline" disabled={resolved.isFetching || !context.roundId} onClick={() => void resolved.refetch()}>Cập nhật dữ liệu</Button>
+      <Button type="button" variant="soft" disabled={resolved.isFetching || !context.roundId} onClick={() => void resolved.refetch()}>Cập nhật dữ liệu</Button>
     </div>}
     {resolved.isFetching && <p role="status" className="text-sm text-slate-600">Đang lấy dữ liệu nguồn…</p>}
     {resolved.isError && <p role="alert" className="text-sm text-red-700">Không lấy được dữ liệu nguồn. <button type="button" onClick={() => void resolved.refetch()}>Thử lại</button></p>}

@@ -39,7 +39,7 @@ export function DuplicateCheckPanel({ innovationId, isDraft }: { innovationId: s
           Sáng kiến tương tự (AI)
         </CardTitle>
         {!isDraft && (
-          <Button variant="outline" size="sm" disabled={recheck.isPending || view.status === "PENDING"} onClick={() => recheck.mutate()}>
+          <Button variant="soft" size="sm" disabled={recheck.isPending || view.status === "PENDING"} onClick={() => recheck.mutate()}>
             <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Tìm lại
           </Button>
         )}

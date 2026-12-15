@@ -78,7 +78,7 @@ export function ScoringRuleDialog({ mode, rule, initial, saving, onClose, onSave
                     ? <Button type="button" variant="link" className="h-auto p-0" onClick={() => rule && decisionFileApi.open(rule.id).catch((e) => toast.error(getErrorMessage(e, "Không thể mở file PDF")))}>{currentFile}</Button>
                     : <span className="text-slate-500">Chưa có file</span>}
                 {!readOnly && (draft.file || (currentFile && !draft.removeFile)) && (
-                  <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 text-red-600" onClick={() => setDraft((d) => ({ ...d, file: null, removeFile: true }))}><X className="h-4 w-4" />Gỡ</Button>
+                  <Button type="button" variant="dangerSoft" size="sm" className="h-7 gap-1" onClick={() => setDraft((d) => ({ ...d, file: null, removeFile: true }))}><X className="h-4 w-4" />Gỡ</Button>
                 )}
                 {!readOnly && (
                   <label className="inline-flex cursor-pointer items-center gap-1 rounded border border-dashed px-3 py-1 text-[#21409A] hover:bg-slate-50">
@@ -101,7 +101,7 @@ export function ScoringRuleDialog({ mode, rule, initial, saving, onClose, onSave
           <section className="space-y-3">
             <SectionHeader icon={ListChecks} title="Thang điểm" actions={!readOnly && (
               <>
-                <Button type="button" variant="outline" size="sm" onClick={() => void downloadScoringTemplate(value.scoringCriteriaRequests)}><FileSpreadsheet className="h-4 w-4" />Tải file mẫu</Button>
+                <Button type="button" variant="soft" size="sm" onClick={() => void downloadScoringTemplate(value.scoringCriteriaRequests)}><FileSpreadsheet className="h-4 w-4" />Tải file mẫu</Button>
                 <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-dashed border-[#21409A] px-3 py-1 text-sm text-[#21409A] hover:bg-slate-50">
                   <Upload className="h-4 w-4" />Nhập Excel<input type="file" accept=".xlsx,.xls" className="sr-only" onChange={(e) => { void importExcel(e.target.files?.[0]); e.target.value = ""; }} />
                 </label>
@@ -128,8 +128,8 @@ export function ScoringRuleDialog({ mode, rule, initial, saving, onClose, onSave
             {readOnly ? (
               <>
                 <Button type="button" variant="ghost" onClick={onClose}>Đóng</Button>
-                {onCopy && <Button type="button" variant="outline" onClick={onCopy}>Sao chép</Button>}
-                {onEdit && <Button type="button" variant="outline" onClick={onEdit}>Sửa</Button>}
+                {onCopy && <Button type="button" variant="soft" onClick={onCopy}>Sao chép</Button>}
+                {onEdit && <Button type="button" variant="soft" onClick={onEdit}>Sửa</Button>}
               </>
             ) : (
               <>

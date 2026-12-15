@@ -144,7 +144,7 @@ export function InnovationForm({ onSuccess, onCancel }: InnovationFormProps) {
           </CardTitle>
           <Button
             type="button"
-            variant="outline"
+            variant="soft"
             size="sm"
             onClick={addCoInnovator}
             className="border-[#21409A] text-[#21409A] hover:bg-[#21409A] hover:text-white"

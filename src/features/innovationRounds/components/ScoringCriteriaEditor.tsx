@@ -76,7 +76,7 @@ export function ScoringCriteriaEditor({ criteria, passingScore, onChange, onPass
         </div>
       </section>;
     })}
-    {!readOnly && <Button type="button" variant="outline" onClick={() => change([...criteria,{name:"",maxScore:10,scoringMode:"LEVEL",subCriteriaRequests:[]}])}>
+    {!readOnly && <Button type="button" variant="soft" onClick={() => change([...criteria,{name:"",maxScore:10,scoringMode:"LEVEL",subCriteriaRequests:[]}])}>
       <Plus className="h-4 w-4" aria-hidden />Thêm tiêu chí
     </Button>}
   </div>;

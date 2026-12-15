@@ -154,7 +154,7 @@ export function RoundTemplatesTab({ selectedRoundId, onSelectRoundId }: RoundTem
         {canUse ? <Check className="size-4" /> : <Pencil className="size-4" />}
         {canUse ? "Sử dụng" : template.engineVersion === "v3" ? "Sửa" : "Tạo lại"}
       </Button>
-      {!inLibrary && editable && <Button variant="outline" className="h-9 shrink-0 text-rose-700 hover:bg-rose-50 hover:text-rose-800" disabled={busy} onClick={() => setDeleteTarget(template)}><Trash2 className="size-4" />Xóa</Button>}
+      {!inLibrary && editable && <Button variant="dangerSoft" className="h-9 shrink-0 text-rose-700 hover:bg-rose-50 hover:text-rose-800" disabled={busy} onClick={() => setDeleteTarget(template)}><Trash2 className="size-4" />Xóa</Button>}
       {(inLibrary || isDraftRound) && <DropdownMenu><DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" disabled={busy} aria-label={`Thao tác mẫu ${template.name}`} className="size-9 shrink-0"><MoreHorizontal className="size-4" /></Button>
       </DropdownMenuTrigger><DropdownMenuContent align="end">
@@ -188,8 +188,8 @@ export function RoundTemplatesTab({ selectedRoundId, onSelectRoundId }: RoundTem
           </Select>
         </div>
         <div className="flex shrink-0 items-center gap-2 overflow-x-auto pb-1 lg:pb-0">
-          <Button variant="outline" className="h-9 shrink-0 whitespace-nowrap px-2 sm:px-3" disabled={!canAddToRound || busy} onClick={() => { setPicked([]); setShowLibrary(true); }}><BookOpen className="hidden size-4 sm:block" />Thư viện</Button>
-          <Button variant="outline" className="h-9 shrink-0 whitespace-nowrap px-2 sm:px-3" disabled={!canAddToRound || busy} onClick={() => { setFailedInheritIds([]); setShowInherit(true); }}><History className="hidden size-4 sm:block" />Kế thừa</Button>
+          <Button variant="soft" className="h-9 shrink-0 whitespace-nowrap px-2 sm:px-3" disabled={!canAddToRound || busy} onClick={() => { setPicked([]); setShowLibrary(true); }}><BookOpen className="hidden size-4 sm:block" />Thư viện</Button>
+          <Button variant="soft" className="h-9 shrink-0 whitespace-nowrap px-2 sm:px-3" disabled={!canAddToRound || busy} onClick={() => { setFailedInheritIds([]); setShowInherit(true); }}><History className="hidden size-4 sm:block" />Kế thừa</Button>
           <Button className={`${primary} h-9 shrink-0 whitespace-nowrap px-2 sm:px-3`} disabled={!canAddToRound || busy} onClick={() => openUpload("round")}><Plus className="hidden size-4 sm:block" />Thêm mẫu</Button>
         </div>
       </div>}

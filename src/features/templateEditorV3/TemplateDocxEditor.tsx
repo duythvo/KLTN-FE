@@ -979,7 +979,7 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
           <div className="flex flex-wrap justify-center gap-2">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="outline" disabled={!ready || !!busy} onMouseDown={(e) => e.preventDefault()}><Plus className="size-4" />Chèn<ChevronDown className="size-3.5 opacity-60" /></Button>
+                <Button size="sm" variant="soft" disabled={!ready || !!busy} onMouseDown={(e) => e.preventDefault()}><Plus className="size-4" />Chèn<ChevronDown className="size-3.5 opacity-60" /></Button>
               </DropdownMenuTrigger>
               {/* focus stays out of the menu on close: the picture goes in at the caret */}
               <DropdownMenuContent align="start" onCloseAutoFocus={(e) => e.preventDefault()}>
@@ -989,7 +989,7 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
             </DropdownMenu>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="outline" disabled={!ready || !!busy}><ScanSearch className="size-4" />Quét tự động<ChevronDown className="size-3.5 opacity-60" /></Button>
+                <Button size="sm" variant="soft" disabled={!ready || !!busy}><ScanSearch className="size-4" />Quét tự động<ChevronDown className="size-3.5 opacity-60" /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
                 <DropdownMenuItem onSelect={scanTables}><Table2 className="size-4 text-cyan-700" />Quét bảng</DropdownMenuItem>
@@ -997,7 +997,7 @@ export function TemplateDocxEditor({ roundId, file, initialFields, saving, onSav
                 <DropdownMenuItem onSelect={openScoreSheet}><Calculator className="size-4 text-indigo-700" />Bảng chấm điểm</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button size="sm" variant="outline" disabled={!ready || !!busy} onClick={() => void check().then((r) => { setReport(r); setCollapsed(false); })}><ListChecks className="size-4" />Kiểm tra</Button>
+            <Button size="sm" variant="soft" disabled={!ready || !!busy} onClick={() => void check().then((r) => { setReport(r); setCollapsed(false); })}><ListChecks className="size-4" />Kiểm tra</Button>
             <Button size="sm" className="bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={!ready || !!busy || saving} onClick={save} data-save-template>
               <CheckCircle2 className="size-4" />{saving ? "Đang lưu…" : "Lưu mẫu"}
             </Button>

@@ -37,7 +37,7 @@ export default function DuplicateScanPage() {
       <Card className="border border-slate-200 shadow-xs">
         <CardContent className="space-y-3 p-4">
           <div className="flex flex-wrap items-center gap-4">
-            <Button variant="outline" disabled={sync.data?.running || startSync.isPending} onClick={() => startSync.mutate(false)}>
+            <Button variant="soft" disabled={sync.data?.running || startSync.isPending} onClick={() => startSync.mutate(false)}>
               {sync.data?.running ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <DatabaseZap className="mr-1.5 h-4 w-4" />}
               Đồng bộ kho đối chiếu
             </Button>

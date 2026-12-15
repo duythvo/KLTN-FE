@@ -86,7 +86,7 @@ export function CurrentRoundBanner() {
             {r.nextDeadline && <DeadlineBadge label={r.nextDeadline.label} date={r.nextDeadline.date} />}
             <div className="ml-auto flex flex-wrap gap-2">
               {creator && editableCount > 0 && (
-                <Button size="sm" variant="outline" onClick={() => navigate("/innovations")}>Sửa bài đã nộp ({editableCount})</Button>
+                <Button size="sm" variant="soft" onClick={() => navigate("/innovations")}>Sửa bài đã nộp ({editableCount})</Button>
               )}
               {creator && r.submissionOpen && (
                 <Button size="sm" className="bg-[#21409A] text-white hover:bg-[#21409A]/90" onClick={() => navigate("/innovations/create")}>Tạo sáng kiến</Button>
