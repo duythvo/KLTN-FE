@@ -308,7 +308,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
           startDate: p.startDate ? format(new Date(p.startDate), "yyyy-MM-dd") : "",
           endDate: p.endDate ? format(new Date(p.endDate), "yyyy-MM-dd") : "",
           description: p.description || "",
-          isDeadline: p.deadline !== undefined ? !!p.deadline : !!p.isDeadline,
+          isDeadline: false, // bỏ "hạn chót ràng buộc cho các Khoa" (2026-12-15): khoa gia hạn trong khung đợt
           allowLateSubmission: !!p.allowLateSubmission,
           lateSubmissionUntil: p.lateSubmissionUntil ? format(new Date(p.lateSubmissionUntil), "yyyy-MM-dd") : "",
         }))
