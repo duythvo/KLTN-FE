@@ -95,9 +95,10 @@ function Statistics({ global }: { global: boolean }) {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {cards.map((card, index) => <StatKpiCard key={card.label} index={index} title={card.label} value={card.value} icon={card.icon} colorTheme={card.color} onClick={() => open(card.stage)}
             share={"share" in card ? card.share : undefined} shareLabel={"share" in card ? "hồ sơ chấm điểm" : undefined}
-            subtitle={"share" in card ? undefined : `${statistics?.trackingOnly ?? 0} hồ sơ chỉ theo dõi`} />)}
+            subtitle={"share" in card ? undefined : `${statistics?.trackingOnly ?? 0} hồ sơ không chấm điểm`} />)}
         </div>
-        {global && statistics && <InnovationDashboardCharts data={statistics} onFaculty={row => open("faculty", row.id)} />}
+        {statistics && <InnovationDashboardCharts data={statistics} showFaculties={global}
+          onFaculty={row => open("faculty", row.id)} onStage={row => open(row.key)} />}
       </>}
   </div>;
 }

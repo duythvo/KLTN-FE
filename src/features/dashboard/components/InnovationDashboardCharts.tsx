@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { COUNCIL_RESULT } from "@/constants/labels";
 import { motion, useReducedMotion } from "motion/react";
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
@@ -14,8 +16,10 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { InnovationStatisticsResult } from "@/services/innovation.types";
+import { DonutChart } from "./DonutChart";
 
 type Faculty = InnovationStatisticsResult["faculties"][number];
+type Stage = InnovationStatisticsResult["stages"][number];
 
 /** Status colours — validated (CVD ΔE ≥ 8); amber always ships with a visible label. */
 export const STAGE_COLORS: Record<string, string> = {
@@ -66,23 +70,78 @@ function useNarrow(query = "(max-width: 640px)") {
   return narrow;
 }
 
-/** Toàn trường: kết quả đánh giá theo khoa (số theo bước đã có ở các thẻ KPI phía trên). */
-export function InnovationDashboardCharts({ data, onFaculty }: {
-  data: InnovationStatisticsResult; onFaculty: (row: Faculty) => void;
+function monthLabel(month: string) {
+  const [year, value] = month.split("-");
+  return value && year ? `T${Number(value)}/${year.slice(2)}` : month;
+}
+
+/**
+ * Hồ sơ nộp theo tháng + hồ sơ chấm điểm theo bước; toàn trường thêm kết quả theo khoa
+ * ({@code showFaculties} — QTV khoa chỉ có một khoa nên không vẽ).
+ */
+export function InnovationDashboardCharts({ data, onFaculty, onStage, showFaculties = true }: {
+  data: InnovationStatisticsResult; onFaculty: (row: Faculty) => void; onStage: (row: Stage) => void; showFaculties?: boolean;
 }) {
   const faculties = useMemo(
     () => [...(data.faculties ?? [])].sort((a, b) => b.passed + b.pending + b.rejected - (a.passed + a.pending + a.rejected)),
     [data.faculties]
   );
+  const stages = data.stages ?? [];
   const narrow = useNarrow();
+  const months = useMemo(() => (data.newPerMonth ?? []).map((row) => ({ ...row, label: monthLabel(row.month) })), [data.newPerMonth]);
+  const hasMonths = months.some((row) => row.count > 0);
   // Cards are one-third width on xl, so always shorten; the tooltip and table keep the full name.
   const shortName = (name: string) => name.replace(/^Khoa\s+/, "").replace(/^Công nghệ\s+/, "CN ");
   // Single-line tick labels: size the axis to the longest name (~7px per char at 12px).
   const yWidth = Math.min(narrow ? 140 : 320, Math.max(80, ...faculties.map((row) => shortName(row.name).length * 7 + 12)));
 
   return (
-    <div className="grid gap-5">
+    <div className={showFaculties ? "grid gap-5 xl:grid-cols-3" : "grid gap-5 lg:grid-cols-2"}>
       <Reveal index={0}>
+        <Card className="h-full border-slate-200 shadow-2xs">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold">Hồ sơ nộp theo tháng</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {hasMonths ? (
+              <div className="h-[260px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={months} margin={{ top: 12, right: 12, left: -16, bottom: 0 }}>
+                    <CartesianGrid vertical={false} stroke={GRID} />
+                    <XAxis dataKey="label" tick={AXIS_TICK} tickLine={false} axisLine={{ stroke: GRID }} />
+                    <YAxis allowDecimals={false} tick={AXIS_TICK} tickLine={false} axisLine={false} />
+                    <Tooltip {...tooltipStyle} cursor={{ stroke: "#94a3b8", strokeWidth: 1 }} formatter={(value) => [value, "Hồ sơ nộp"]} />
+                    <Area
+                      type="monotone"
+                      dataKey="count"
+                      name="Hồ sơ nộp"
+                      stroke="#21409A"
+                      strokeWidth={2}
+                      fill="#21409A"
+                      fillOpacity={0.1}
+                      dot={false}
+                      activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2, fill: "#21409A" }}
+                      isAnimationActive
+                      animationBegin={300}
+                      animationDuration={1100}
+                      animationEasing="ease-out"
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <p role="status" className="py-20 text-center text-sm text-slate-500">Chưa có hồ sơ nộp trong 12 tháng gần đây.</p>
+            )}
+          </CardContent>
+        </Card>
+      </Reveal>
+
+      <Reveal index={1}>
+        <StagePipeline stages={stages} onStage={onStage} />
+      </Reveal>
+
+      {showFaculties && (
+      <Reveal index={2}>
         <Card className="h-full border-slate-200 shadow-2xs">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold">Kết quả đánh giá theo khoa</CardTitle>
@@ -154,7 +213,23 @@ export function InnovationDashboardCharts({ data, onFaculty }: {
           </CardContent>
         </Card>
       </Reveal>
+      )}
     </div>
   );
 }
 
+/** Donut: part-to-whole of scored submissions across processing steps. */
+function StagePipeline({ stages, onStage }: { stages: Stage[]; onStage: (row: Stage) => void }) {
+  return (
+    <Card className="h-full border-slate-200 shadow-2xs">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base font-semibold">Hồ sơ chấm điểm theo bước</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <DonutChart items={stages.map((row) => ({ key: row.key, label: row.label, count: row.count, color: STAGE_COLORS[row.key] ?? "#21409A" }))}
+          centerLabel="hồ sơ chấm điểm" emptyText="Chưa có hồ sơ chấm điểm đã nộp."
+          onSelect={(key) => { const row = stages.find((r) => r.key === key); if (row) onStage(row); }} />
+      </CardContent>
+    </Card>
+  );
+}

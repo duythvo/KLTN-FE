@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
-import { CalendarClock, Check } from "lucide-react";
+import { CalendarClock } from "lucide-react";
+import { PhaseStepper } from "@/components/common/PhaseStepper";
 import { useNavigate } from "react-router-dom";
 import { DeadlineBadge } from "@/components/common/DeadlineBadge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
 import { innovationApi } from "@/features/innovations/api";
 import { apiClient } from "@/lib/axios";
-import { canCreateInnovation } from "@/lib/roleUtils";
-import { cn } from "@/lib/utils";
+import { canCreateInnovation, hasRole, ROLES } from "@/lib/roleUtils";
 
 interface SchedulePhase {
   name: string; type?: string | null; level?: string | null;
@@ -30,6 +30,26 @@ const VISIBLE = 2;
 
 const short = (d?: string | null) => (d ? format(parseISO(d), "dd/MM") : "?");
 
+type Viewer = "school" | "faculty" | "lecturer";
+
+/** Một dòng: lúc này vai trò của người xem cần làm gì (theo giai đoạn đang diễn ra). */
+function roleHint(phase: SchedulePhase | undefined, viewer: Viewer, until: string): string | null {
+  if (!phase) return null;
+  const scoring = phase.type === "SCORING", school = phase.level === "TRUONG";
+  if (phase.type === "SUBMISSION") return viewer === "school" ? `Các khoa đang nhận hồ sơ đến ${until}.`
+    : viewer === "faculty" ? `Khoa đang nhận hồ sơ đến ${until} — lập hội đồng khoa trước khi sang Chấm.`
+    : `Bạn nộp hoặc sửa hồ sơ được đến ${until}.`;
+  if (scoring && !school) return viewer === "school" ? `Các khoa đang chấm đến ${until}.`
+    : viewer === "faculty" ? `Theo dõi tiến độ chấm, xử lý phiếu lệch và ký Mẫu 2 bài đã duyệt (hạn ${until}).`
+    : `Hồ sơ đang được Hội đồng Khoa xét đến ${until}.`;
+  if (scoring && school) return viewer === "school" ? `Hội đồng Trường đang chấm đến ${until}.`
+    : viewer === "faculty" ? `Bài Khoa duyệt đang được Hội đồng Trường xét đến ${until}.`
+    : `Hồ sơ đạt cấp Khoa đang được Hội đồng Trường xét đến ${until}.`;
+  if (phase.type === "ANNOUNCEMENT") return viewer === "school" ? "Chọn sáng kiến và ban hành quyết định công nhận."
+    : "Đang chờ quyết định công nhận của Trường.";
+  return null;
+}
+
 /** Trang chủ: đợt đang hoạt động, giai đoạn hiện tại, hạn gần nhất (theo lịch khoa của người dùng). */
 export function CurrentRoundBanner() {
   const { user } = useAuth();
@@ -40,6 +60,7 @@ export function CurrentRoundBanner() {
     staleTime: 60_000,
   });
   const creator = canCreateInnovation(user);
+  const viewer: Viewer = hasRole(user, ROLES.QUAN_TRI_VIEN_QLKH_HTQT) ? "school" : hasRole(user, ROLES.QUAN_TRI_VIEN_KHOA) ? "faculty" : "lecturer";
   const editable = useQuery({
     queryKey: ["innovations", "editable-submitted"],
     queryFn: async () => (await innovationApi.editableSubmitted()).data.result ?? [],
@@ -73,26 +94,16 @@ export function CurrentRoundBanner() {
             </div>
           </div>
 
-          <ol className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none">
-            {r.phases.map((p, i) => (
-              <li key={`${p.name}-${i}`} aria-current={p.current ? "step" : undefined}
-                className={cn("rounded-lg border px-3 py-2",
-                  p.current ? "border-[#21409A] bg-blue-50" : p.done ? "border-slate-200 bg-slate-50" : "border-slate-200")}>
-                <div className="flex items-center gap-1.5">
-                  {p.done
-                    ? <Check className="h-4 w-4 shrink-0 text-emerald-600" aria-label="Đã qua" />
-                    : <span className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold",
-                        p.current ? "bg-[#21409A] text-white" : "bg-slate-200 text-slate-600")}>{i + 1}</span>}
-                  <span className={cn("truncate text-sm", p.current ? "font-semibold text-slate-900" : p.done ? "text-slate-500" : "text-slate-700")}
-                    title={p.name}>{p.name}</span>
-                </div>
-                <p className={cn("mt-1 text-sm tabular-nums", p.current ? "font-medium text-[#21409A]" : "text-slate-500")}>
-                  {short(p.start)} – {short(p.end)}
-                  {p.current && <span className="ml-1 text-xs font-normal">· đang diễn ra</span>}
-                </p>
-              </li>
-            ))}
-          </ol>
+          <PhaseStepper className="mt-5" steps={r.phases.map((p) => ({
+            label: p.name,
+            sub: `${short(p.start)} – ${short(p.end)}`,
+            state: p.done ? "done" : p.current ? "current" : "upcoming",
+          }))} />
+          {(() => {
+            const now = r.phases.find((p) => p.current);
+            const hint = roleHint(now, viewer, short(now?.end));
+            return hint && <p className="mt-3 border-t border-slate-100 pt-3 text-sm text-slate-700">{hint}</p>;
+          })()}
         </section>
       ))}
       {all.length > VISIBLE && (
