@@ -10,10 +10,12 @@ export interface DuplicateCandidate {
   academicYear?: string | null;
   departmentName?: string | null;
   recognized: boolean;
-  /** BE gắn theo người xem: bài kia là của người xem / hai bài chung tác giả / bài kia bị từ chối */
+  /** BE gắn theo trạng thái hiện tại và người xem. Bài bị từ chối / đợt đã công bố mà chưa công nhận không có trong danh sách. */
+  sameRound?: boolean;
   mine?: boolean;
   sameAuthor?: boolean;
-  otherStatus?: "KHOA_REJECTED" | "TRUONG_REJECTED" | null;
+  /** false: bài cùng đợt chưa công nhận của người khác — chỉ hiện tên, không có [So sánh] */
+  canCompare?: boolean;
 }
 
 export interface DuplicateCheckView {
@@ -31,8 +33,7 @@ export interface CompareSection {
   b: { text: string; spans: [number, number][] };
 }
 
-/** otherHidden: tác giả xem sáng kiến cùng đợt chưa công nhận — chỉ có phần của mình. */
-export interface CompareResult { sections: CompareSection[]; otherHidden?: boolean }
+export interface CompareResult { sections: CompareSection[] }
 
 type Api<T> = { result: T };
 const base = (id: string) => `/api/innovations/${id}/duplicate-check`;
@@ -45,7 +46,7 @@ export const duplicateCheckApi = {
     (await apiClient.post<Api<{ candidates: DuplicateCandidate[] }>>(`${base(id)}/draft`)).data.result,
   compare: async (id: string, otherId: string) =>
     (await apiClient.get<Api<CompareResult>>(`${base(id)}/compare/${otherId}`)).data.result,
-  /** Bản nháp (nội dung đã lưu nháp): chữ bên kia chỉ có khi sáng kiến đó đã công nhận. */
+  /** Bản nháp (nội dung đã lưu nháp): chỉ với sáng kiến đã công nhận hoặc của chính mình. */
   compareDraft: async (id: string, otherId: string) =>
     (await apiClient.post<Api<CompareResult>>(`${base(id)}/draft/compare/${otherId}`)).data.result,
 };

@@ -5,23 +5,17 @@ import { Button } from "@/components/ui/button";
 import { CompareDialog } from "./CompareDialog";
 import type { CompareResult, DuplicateCandidate } from "./api";
 
-/** Thông tin về bài kia: của người xem / cùng tác giả / đã bị từ chối. */
+/** Thông tin về bài kia: của người xem / cùng tác giả. */
 function CandidateMeta({ c }: { c: DuplicateCandidate }) {
-  const tags = [
-    c.mine ? "Sáng kiến của bạn" : c.sameAuthor ? "Cùng tác giả" : null,
-    c.otherStatus === "KHOA_REJECTED" || c.otherStatus === "TRUONG_REJECTED" ? statusLabel(c.otherStatus) : null,
-  ].filter(Boolean);
-  if (!tags.length) return null;
-  return (
-    <span className="flex flex-wrap gap-1">
-      {tags.map((t) => <span key={t} className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-xs text-slate-600">{t}</span>)}
-    </span>
-  );
+  const tag = c.mine ? "Sáng kiến của bạn" : c.sameAuthor ? "Cùng tác giả" : null;
+  if (!tag) return null;
+  return <span className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-xs text-slate-600">{tag}</span>;
 }
 
-/** "Đã công nhận" có màu riêng — cùng màu trạng thái FINAL_APPROVED ở các danh sách khác (status.ts). */
-function RecognizedChip() {
-  return <span className="ml-1.5 inline-flex rounded-full bg-emerald-100 px-1.5 align-middle text-[11px] font-medium text-emerald-800">{statusLabel("FINAL_APPROVED")}</span>;
+/** "Đã công nhận" cùng màu trạng thái FINAL_APPROVED ở các danh sách khác (status.ts); "Cùng đợt": bài đã nộp trong đợt đang mở. */
+function StatusChip({ recognized }: { recognized: boolean }) {
+  const cls = recognized ? "bg-emerald-100 text-emerald-800" : "bg-sky-100 text-sky-800";
+  return <span className={`ml-1.5 inline-flex rounded-full px-1.5 align-middle text-[11px] font-medium ${cls}`}>{recognized ? statusLabel("FINAL_APPROVED") : "Cùng đợt"}</span>;
 }
 
 /** 3 sáng kiến giống nhất (xếp từ giống nhất) + [So sánh]. AI không kết luận trùng — người xem tự so sánh. */
@@ -42,14 +36,16 @@ export function CandidateList({ candidates, compareKey, labels, load }: {
             <div className="min-w-0 flex-1">
               <p className="break-words text-sm font-medium text-slate-900">{i + 1}. {c.title}</p>
               <p className="text-xs text-slate-500">
-                {[c.departmentName, c.academicYear, c.recognized ? null : "Cùng đợt"].filter(Boolean).join(" · ")}
-                {c.recognized && <RecognizedChip />}
+                {[c.departmentName, c.academicYear].filter(Boolean).join(" · ")}
+                <StatusChip recognized={c.recognized} />
               </p>
               <CandidateMeta c={c} />
             </div>
-            <Button variant="soft" size="sm" className="shrink-0" onClick={() => setComparing(c)}>
-              <Columns2 className="mr-1.5 h-3.5 w-3.5" /> So sánh
-            </Button>
+            {c.canCompare !== false && (
+              <Button variant="soft" size="sm" className="shrink-0" onClick={() => setComparing(c)}>
+                <Columns2 className="mr-1.5 h-3.5 w-3.5" /> So sánh
+              </Button>
+            )}
           </li>
         ))}
       </ol>
