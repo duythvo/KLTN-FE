@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { NAV_GROUP, pageTitle } from "@/constants/navigation";
 import { useSearchParams, useParams, useNavigate } from "react-router-dom";
 import {
   CalendarRange,
@@ -26,22 +27,22 @@ const TAB_CONFIG: Record<
   }
 > = {
   overview: {
-    title: "Tổng quan Đợt sáng kiến",
+    title: pageTitle("roundsOverview"),
     //subtitle: "Bảng điều khiển thông tin đợt, dòng thời gian các giai đoạn và thống kê số liệu",
     icon: BarChart3,
   },
   list: {
-    title: "Danh sách Đợt sáng kiến",
+    title: pageTitle("roundsList"),
     //subtitle: "Quản lý tất cả các đợt sáng kiến theo năm học, theo dõi trạng thái và tiến độ thẩm định",
     icon: ListOrdered,
   },
   create: {
-    title: "Tạo Đợt sáng kiến mới",
+    title: pageTitle("roundsCreate"),
     //subtitle: "Thiết lập thông tin đợt, quyết định ban hành, tiêu chí 100 điểm và phân chia các giai đoạn",
     icon: CalendarRange,
   },
   templates: {
-    title: "Cấu hình Biểu mẫu Đợt sáng kiến",
+    title: pageTitle("roundsTemplates"),
     //subtitle: "Thiết lập các mẫu biểu động, trường thông minh và tài liệu áp dụng cho đợt",
     icon: FileSpreadsheet,
   },
@@ -146,11 +147,12 @@ export default function InnovationRoundsPage() {
     ...baseMeta,
     title:
       activeTab === "create" && editingRoundId
-        ? "Chỉnh sửa Đợt sáng kiến"
+        ? "Sửa đợt"
         : baseMeta.title,
   };
 
-  const isFixedViewportTab = activeTab === "list";
+  // danh sách đợt cuộn theo trang (khung cố định chiều cao từng cắt mất bảng và phân trang)
+  const isFixedViewportTab = false;
 
   return (
     <div
@@ -163,7 +165,7 @@ export default function InnovationRoundsPage() {
       {/* ── Page Header Banner with Breadcrumb ── */}
       <PageHeader
         breadcrumbs={[
-          { label: "Quản lý Đợt sáng kiến" },
+          { label: NAV_GROUP.rounds },
           { label: currentMeta.title },
         ]}
         title={currentMeta.title}

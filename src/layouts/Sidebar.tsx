@@ -15,6 +15,7 @@ isStaff,
 isUniversityAdmin,
 } from "@/lib/roleUtils";
 import { cn } from "@/lib/utils";
+import { NAV_GROUP, pageTitle } from "@/constants/navigation";
 import {
 Award,
 BarChart3,
@@ -446,24 +447,24 @@ export function Sidebar({
   // Shared System and Account Groups
   const commonSystemGroups: NavGroup[] = [
     {
-      label: "Quản trị Hệ thống",
+      label: NAV_GROUP.system,
       items: [
         {
-          label: "Quản lý người dùng",
+          label: pageTitle("users"),
           to: "/users",
           icon: Users,
           show: isSystemAdminUser,
           isMatch: (p: string) => p === "/users",
         },
         {
-          label: "Quản lý đơn vị (Khoa)",
+          label: pageTitle("departments"),
           to: "/departments",
           icon: Building2,
           show: isSystemAdminUser,
           isMatch: (p: string) => p === "/departments",
         },
         {
-          label: "Sao lưu và nhật ký",
+          label: pageTitle("backup"),
           to: "/system-backup",
           icon: Database,
           show: isSystemAdminUser,
@@ -472,17 +473,17 @@ export function Sidebar({
       ].filter((i) => i.show),
     },
     {
-      label: "Tài khoản cá nhân",
+      label: NAV_GROUP.account,
       items: [
         {
-          label: "Hồ sơ cá nhân",
+          label: pageTitle("profile"),
           to: "/profile",
           icon: UserCircle,
           show: true,
           isMatch: (p: string) => p === "/profile",
         },
         {
-          label: "Đổi mật khẩu",
+          label: pageTitle("changePassword"),
           to: "/change-password",
           icon: KeyRound,
           show: true,
@@ -495,10 +496,10 @@ export function Sidebar({
   // 1. INNOVATION (Quản lý Sáng kiến) Module Groups
   const innovationGroups: NavGroup[] = [
     {
-      label: "Sáng kiến Cá nhân",
+      label: NAV_GROUP.personal,
       items: [
         {
-          label: "Trang chủ",
+          label: pageTitle("dashboard"),
           to: "/dashboard",
           icon: LayoutDashboard,
           // trang mặc định sau đăng nhập (route "/") — ai cũng vào được
@@ -506,14 +507,14 @@ export function Sidebar({
           isMatch: (p: string) => p === "/dashboard",
         },
         {
-          label: "Sáng kiến của tôi",
+          label: pageTitle("myInnovations"),
           to: "/innovations",
           icon: Lightbulb,
           show: isStaffUser,
           isMatch: (p: string) => p === "/innovations" || (p.startsWith("/innovations/") && p !== "/innovations/create" && !p.startsWith("/innovations/unit-minutes")),
         },
         {
-          label: "Tạo sáng kiến mới",
+          label: pageTitle("createInnovation"),
           to: "/innovations/create",
           icon: PlusCircle,
           show: isStaffUser,
@@ -522,17 +523,17 @@ export function Sidebar({
       ].filter((i) => i.show),
     },
     {
-      label: "Hội đồng Sáng kiến",
+      label: NAV_GROUP.council,
       items: [
         {
-          label: "Hội đồng của tôi",
+          label: pageTitle("councilScoring"),
           to: "/council/scoring",
           icon: ClipboardCheck,
           show: isInnovationCouncilUser,
           isMatch: (p: string) => p === "/council/scoring" || (p.startsWith("/councils/") && p !== "/councils/plan"),
         },
         {
-          label: "Kết quả đánh giá",
+          label: pageTitle("councilEvaluations"),
           to: "/council/evaluations",
           icon: Award,
           show: isInnovationCouncilUser,
@@ -541,38 +542,38 @@ export function Sidebar({
       ].filter((i) => i.show),
     },
     {
-      label: "Quản trị cấp Khoa",
+      label: NAV_GROUP.faculty,
       items: [
         {
-          label: "Danh sách sáng kiến",
+          label: pageTitle("facultyInnovations"),
           to: "/faculty/innovations",
           icon: FileSpreadsheet,
           show: isFacultyAdminUser,
           isMatch: (p: string) => p === "/faculty/innovations",
         },
         {
-          label: "Biên bản họp đơn vị",
+          label: pageTitle("unitMinutes"),
           to: "/innovations/unit-minutes",
           icon: FileText,
           show: isFacultyAdminUser,
           isMatch: (p: string) => p.startsWith("/innovations/unit-minutes"),
         },
         {
-          label: "Giai đoạn khoa",
+          label: pageTitle("facultySchedule"),
           to: "/faculty/schedule",
           icon: CalendarClock,
           show: isFacultyAdminUser,
           isMatch: (p: string) => p === "/faculty/schedule",
         },
         {
-          label: "Ký văn bản",
+          label: pageTitle("facultySignatures"),
           to: "/faculty/signatures",
           icon: PenLine,
           show: isFacultyAdminUser,
           isMatch: (p: string) => p === "/faculty/signatures",
         },
         {
-          label: "Hội đồng Khoa",
+          label: pageTitle("facultyCouncils"),
           icon: Gavel,
           show: isFacultyAdminUser,
           children: [
@@ -602,29 +603,29 @@ export function Sidebar({
       ].filter((i) => i.show),
     },
     {
-      label: "Quản trị cấp Trường (QLKH)",
+      label: NAV_GROUP.school,
       items: [
         {
-          label: "Danh sách sáng kiến toàn trường",
+          label: pageTitle("allInnovations"),
           to: "/admin/innovations",
           icon: Files,
           show: isUniversityAdminUser,
           isMatch: (p: string) => p === "/admin/innovations",
         },
         {
-          label: "Biên bản họp đơn vị",
+          label: pageTitle("unitMinutes"),
           to: "/innovations/unit-minutes",
           icon: FileText,
           show: isUniversityAdminUser && !isFacultyAdminUser, // ADMIN đã có mục này ở nhóm Khoa
           isMatch: (p: string) => p.startsWith("/innovations/unit-minutes"),
         },
         {
-          label: "Quản lý đợt sáng kiến",
+          label: NAV_GROUP.rounds,
           icon: CalendarRange,
           show: isUniversityAdminUser,
           children: [
             {
-              label: "Tổng quan",
+              label: pageTitle("roundsOverview"),
               to: "/innovation-rounds?tab=overview",
               icon: BarChart3,
               isMatch: (p: string, s: string) =>
@@ -632,37 +633,37 @@ export function Sidebar({
                 (!s || s.includes("tab=overview") || (!s.includes("tab=list") && !s.includes("tab=create") && !s.includes("tab=templates"))),
             },
             {
-              label: "Danh sách đợt",
+              label: pageTitle("roundsList"),
               to: "/innovation-rounds?tab=list",
               icon: ListOrdered,
               isMatch: (p: string, s: string) =>
                 p === "/innovation-rounds/list" || (p === "/innovation-rounds" && s.includes("tab=list")),
             },
             {
-              label: "Tạo đợt mới",
+              label: pageTitle("roundsCreate"),
               to: "/innovation-rounds?tab=create",
               icon: PlusCircle,
               isMatch: (p: string, s: string) =>
                 p === "/innovation-rounds/create" || (p === "/innovation-rounds" && s.includes("tab=create")),
             },
             ...(!isFacultyAdminUser ? [{
-              label: "Giai đoạn khoa", to: "/faculty/schedule", icon: CalendarClock,
+              label: pageTitle("facultySchedule"), to: "/faculty/schedule", icon: CalendarClock,
               isMatch: (p: string) => p === "/faculty/schedule",
             }] : []),
             {
-              label: "Kho đối chiếu AI", to: "/innovation-rounds/duplicate-scan", icon: ScanSearch,
+              label: pageTitle("duplicateScan"), to: "/innovation-rounds/duplicate-scan", icon: ScanSearch,
               isMatch: (p: string) => p === "/innovation-rounds/duplicate-scan",
             },
             {
-              label: "Quyết định & thang điểm", to: "/innovation-rounds/scoring-rules", icon: FileText,
+              label: pageTitle("scoringRules"), to: "/innovation-rounds/scoring-rules", icon: FileText,
               isMatch: (p: string) => p === "/innovation-rounds/scoring-rules",
             },
             {
-              label: "Công bố sáng kiến", to: "/innovation-rounds/recognition", icon: FileCheck2,
+              label: pageTitle("recognition"), to: "/innovation-rounds/recognition", icon: FileCheck2,
               isMatch: (p: string) => p === "/innovation-rounds/recognition",
             },
             {
-              label: "Cấu hình biểu mẫu",
+              label: pageTitle("roundsTemplates"),
               to: "/innovation-rounds?tab=templates",
               icon: FileSpreadsheet,
               isMatch: (p: string, s: string) =>
@@ -671,7 +672,7 @@ export function Sidebar({
           ],
         },
         {
-          label: "Hội đồng Trường",
+          label: pageTitle("universityCouncils"),
           icon: Landmark,
           show: isUniversityAdminUser,
           children: [

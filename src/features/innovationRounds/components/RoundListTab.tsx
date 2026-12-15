@@ -38,6 +38,7 @@ CheckCircle2,
 Loader2,
 Plus,
 XCircle,
+CalendarPlus,
 } from "lucide-react";
 import { useCallback,useMemo,useState } from "react";
 import { toast } from "sonner";
@@ -199,10 +200,7 @@ export function RoundListTab({
         className: "w-32 whitespace-nowrap",
         cell: (round) => (
           <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-700">
-            <span className="font-semibold text-[#21409A]">
-              {round.phaseCount ?? 4}
-            </span>{" "}
-            giai đoạn
+            {round.phaseCount ?? "—"}
           </span>
         ),
       },
@@ -211,10 +209,7 @@ export function RoundListTab({
         className: "w-36 whitespace-nowrap",
         cell: (round) => (
           <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-700">
-            <span className="font-semibold text-purple-700">
-              {round.criteriaCount ?? 3}
-            </span>{" "}
-            tiêu chí (100đ)
+            {round.criteriaCount ?? "—"}
           </span>
         ),
       },
@@ -259,22 +254,15 @@ export function RoundListTab({
               </Button>
             )}
             <RoundPhaseJumpButtons roundId={round.id} phaseCount={round.phaseCount ?? 0} status={round.innovationRoundStatus} />
-            {canManage && onEditRound && (
-              <TableEditButton
-                title={
-                  round.innovationRoundStatus === "DRAFT"
-                    ? "Chỉnh sửa thông tin đợt (Bản nháp)"
-                    : round.innovationRoundStatus === "ACTIVE"
-                      ? "Gia hạn đợt sáng kiến"
-                      : "Đợt đã kết thúc, không thể chỉnh sửa"
-                }
-                disabled={round.innovationRoundStatus !== "DRAFT" && round.innovationRoundStatus !== "ACTIVE"}
-                onClick={() => {
-                  if (round.innovationRoundStatus === "DRAFT") onEditRound(round);
-                  else if (round.innovationRoundStatus === "ACTIVE") setRoundToExtend(round.id);
-                  else toast.error(COMMON_UI_MESSAGES.roundEditLocked);
-                }}
-              />
+            {canManage && onEditRound && round.innovationRoundStatus === "DRAFT" && (
+              <TableEditButton title="Sửa đợt" onClick={() => onEditRound(round)} />
+            )}
+            {canManage && round.innovationRoundStatus === "ACTIVE" && (
+              <Button type="button" variant="ghost" size="sm" title="Gia hạn" aria-label="Gia hạn đợt"
+                className="h-8 w-8 p-0 text-slate-500 hover:bg-blue-50 hover:text-[#21409A]"
+                onClick={(e) => { e.stopPropagation(); setRoundToExtend(round.id); }}>
+                <CalendarPlus className="h-4 w-4" />
+              </Button>
             )}
             {canManage && <TableDeleteButton
               title="Xóa đợt sáng kiến"
@@ -293,7 +281,6 @@ export function RoundListTab({
       <DataTableCard
         title="Danh sách đợt sáng kiến"
         icon={CalendarRange}
-        totalCount={totalElements}
         headerActions={
           <div className="flex items-center gap-2">
             <RefreshButton onClick={() => refetch()} refreshing={isFetching} />

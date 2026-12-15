@@ -1,7 +1,8 @@
 import { PageSkeleton } from "@/components/common/PageSkeleton";
+import { pageCrumbs } from "@/constants/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { ArrowLeft, ClipboardList,  MessageSquareText, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ClipboardList, MessageSquareText, AlertTriangle } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "@/components/common/PageHeader";
 import { SectionHeader } from "@/components/common/SectionHeader";
@@ -58,11 +59,7 @@ export default function CouncilScoreSheetsPage() {
   return (
     <div className="mx-auto max-w-5xl xl:max-w-none space-y-6 pb-16">
       <PageHeader
-        breadcrumbs={[
-          { label: "Hội đồng Thẩm định", href: "/councils" },
-          { label: council.name, href: `/councils/${id}` },
-          { label: "Phiếu chấm" },
-        ]}
+        breadcrumbs={pageCrumbs(council.reviewCouncilLevel === "TRUONG" ? "universityCouncils" : "facultyCouncils", { label: council.name, href: `/councils/${id}` }, { label: "Phiếu chấm" })}
         title={innovationName}
         badge={<Badge variant="outline" className="text-xs">{scored.length}/{sheets.length} phiếu · Chuẩn ≥ {passingScore}đ</Badge>}
         actions={<Button variant="outline" onClick={() => navigate(`/councils/${id}`)}><ArrowLeft className="h-4 w-4" />Về hội đồng</Button>}
@@ -121,7 +118,7 @@ export default function CouncilScoreSheetsPage() {
                 </div>
                 {content.hasViolation && (
                   <div role="note" className="flex gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
-                    <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
+                    <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
                     <span className="whitespace-pre-wrap break-words"><b>Vi phạm:</b> {content.violation || "Có"}</span>
                   </div>
                 )}

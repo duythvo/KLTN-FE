@@ -13,17 +13,7 @@ import type {
 InnovationRoundResponse,
 } from "@/services/innovationRound.types";
 import { useQuery } from "@tanstack/react-query";
-import {
-Award,
-Calendar,
-Clock,
-Edit,
-FileCheck2,
-FileText,
-Loader2,
-Plus,
-SkipForward,
-} from "lucide-react";
+import { Award, Calendar, Clock, Pencil, FileCheck2, FileText, Loader2, Plus, SkipForward } from "lucide-react";
 import { useMemo } from "react";
 import { toast } from "sonner";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -169,7 +159,7 @@ export function RoundOverviewTab({
           <div className="flex flex-wrap items-center gap-2">
             {selectedRound && isDraft && onEditRound && (
               <Button variant="outline" size="sm" onClick={() => onEditRound(selectedRound)} className="gap-1.5">
-                <Edit className="h-4 w-4" aria-hidden />
+                <Pencil className="h-4 w-4" aria-hidden />
                 Chỉnh sửa
               </Button>
             )}
@@ -183,7 +173,7 @@ export function RoundOverviewTab({
 
       {/* ── Số liệu của đợt ── */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatKpiCard index={0} title="Đã nộp" value={totalSubmissions} unit="hồ sơ" icon={FileText} colorTheme="blue" />
+        <StatKpiCard index={0} title="Tổng hồ sơ" value={totalSubmissions} unit="hồ sơ" icon={FileText} colorTheme="blue" />
         <StatKpiCard index={1} title={INNOVATION_STATUS_CONFIG.PENDING_KHOA_REVIEW.label} value={waitingKhoa} unit="hồ sơ" icon={Clock} colorTheme="amber"
           share={shareOf(waitingKhoa)} shareLabel="tổng hồ sơ" />
         <StatKpiCard index={2} title={INNOVATION_STATUS_CONFIG.PENDING_TRUONG_REVIEW.label} value={waitingTruong} unit="hồ sơ" icon={FileCheck2} colorTheme="cyan"
@@ -205,7 +195,7 @@ export function RoundOverviewTab({
         emptyAction={
           selectedRound && onEditRound ? (
             <Button variant="outline" size="sm" className="gap-1.5 text-[#21409A]" onClick={() => onEditRound(selectedRound)}>
-              <Edit className="h-4 w-4" aria-hidden />
+              <Pencil className="h-4 w-4" aria-hidden />
               Thiết lập giai đoạn
             </Button>
           ) : undefined

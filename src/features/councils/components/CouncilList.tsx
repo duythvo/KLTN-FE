@@ -28,10 +28,15 @@ import {
 } from "@/components/common";
 import { useCouncils, useMyCouncils } from "../hooks/useCouncils";
 import { useRoundFilter } from "@/features/innovationRounds/hooks/useRoundFilter";
+import { RoundFilterSelect } from "@/features/innovationRounds/components/RoundFilterSelect";
+import { COUNCIL_RESULT } from "@/constants/labels";
+import { cn } from "@/lib/utils";
+import { useAuth } from "@/context/AuthContext";
+import { isUniversityAdmin } from "@/lib/roleUtils";
 import type { CouncilResponse, ReviewCouncilLevel } from "@/services/council.types";
 
 const LEVEL_OPTIONS = [
-  { value: "ALL", label: "Tất cả cấp hội đồng" },
+  { value: "ALL", label: "Tất cả cấp" },
   { value: "KHOA", label: "Hội đồng Khoa" },
   { value: "TRUONG", label: "Hội đồng Trường" },
 ];
@@ -69,11 +74,13 @@ export function CouncilList({
   onCreateClick,
   createButton,
 }: CouncilListProps) {
+  const { user } = useAuth();
+  const canSeeAllFaculties = isUniversityAdmin(user);
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
   const [keyword, setKeyword] = useState("");
   const [level, setLevel] = useState(initialLevel || "ALL");
-  const { roundId, setRoundId, reset: resetRound, isDefault: isDefaultRound, rounds, isLoading: isLoadingRounds } = useRoundFilter();
+  const { roundId, setRoundId, reset: resetRound, isDefault: isDefaultRound, rounds } = useRoundFilter();
 
   const queryLevel = level === "ALL" ? undefined : level;
 
@@ -91,10 +98,14 @@ export function CouncilList({
   const myQuery = useMyCouncils({
     page,
     size: pageSize,
+    keyword: keyword || undefined,
+    status: statusFilter || undefined,
+    roundId: roundId === "ALL" ? undefined : roundId,
+    level: queryLevel,
     enabled: isMyCouncils,
   });
 
-  const { councils, totalElements, totalPages, isLoading, isError, refetch } = isMyCouncils
+  const { councils, totalElements, totalPages, isLoading, isFetching, isError, refetch } = isMyCouncils
     ? myQuery
     : allQuery;
 
@@ -114,15 +125,6 @@ export function CouncilList({
     keyword || !isDefaultRound || (level !== "ALL" && (!initialLevel || level !== initialLevel))
   );
 
-  const cardTitle =
-    title ||
-    (initialLevel === "KHOA"
-      ? "Danh sách Hội đồng Khoa"
-      : initialLevel === "TRUONG"
-      ? "Danh sách Hội đồng Trường"
-      : isMyCouncils
-      ? "Hội đồng của tôi"
-      : "Danh sách Hội đồng Thẩm định");
 
   const columns: ColumnDef<CouncilResponse>[] = useMemo(
     () => [
@@ -152,12 +154,15 @@ export function CouncilList({
         ),
       },
       {
-        header: "Cấp hội đồng",
+        header: "Cấp",
+        hidden: level !== "ALL",
         className: "w-40",
         cell: (council) => <LevelBadge level={council.reviewCouncilLevel} />,
       },
       {
-        header: "Khoa / Đơn vị",
+        header: "Khoa",
+        // hội đồng Trường không thuộc khoa nào; ở danh sách hội đồng Khoa của QTV khoa thì cột chỉ lặp tên khoa mình
+        hidden: level === "TRUONG" || (level === "KHOA" && !canSeeAllFaculties),
         className: "w-52 text-xs text-slate-700",
         cell: (council) =>
           council.departmentName ? (
@@ -170,7 +175,7 @@ export function CouncilList({
           ),
       },
       {
-        header: "Thời gian thẩm định",
+        header: "Thời gian chấm",
         className: "w-52 text-xs text-slate-600 whitespace-nowrap",
         cell: (council) => {
           if (council.startDate && council.endDate) {
@@ -198,27 +203,26 @@ export function CouncilList({
         },
       },
       {
-        header: "Số thành viên",
+        header: "Thành viên",
         className: "w-36 text-center text-xs text-slate-600",
         cell: (council) => (
           <div className="flex justify-center">
             <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
               <Users className="h-3 w-3 text-slate-400" />
-              {council.members?.length ?? 0} thành viên
+              {council.members?.length ?? 0}
             </span>
           </div>
         ),
       },
       {
-        header: "Tiến độ",
-        className: "min-w-[170px]",
+        header: "Kết quả",
+        help: `${COUNCIL_RESULT.PASSED} / ${COUNCIL_RESULT.FAILED} / ${COUNCIL_RESULT.PENDING}. Hội đồng chưa kết thúc thì số liệu là tạm tính (in nghiêng).`,
+        className: "min-w-[120px]",
         cell: (council) => council.progress ? (
-          <div className="space-y-1 text-sm">
-            <span className="font-semibold tabular-nums" aria-label={`Đạt ${council.progress.passed}, từ chối ${council.progress.rejected}, chờ ${council.progress.pending}`}>
-              {council.progress.passed} / {council.progress.rejected} / {council.progress.pending}
-            </span>
-            <p className="text-[13px] text-slate-500">Đạt / Từ chối / Chờ{council.status === "COMPLETED" ? "" : " (tạm tính)"}</p>
-          </div>
+          <span className={cn("text-sm font-semibold tabular-nums", council.status !== "COMPLETED" && "italic font-normal")}
+            aria-label={`${COUNCIL_RESULT.PASSED} ${council.progress.passed}, ${COUNCIL_RESULT.FAILED} ${council.progress.rejected}, ${COUNCIL_RESULT.PENDING} ${council.progress.pending}`}>
+            {council.progress.passed} / {council.progress.rejected} / {council.progress.pending}
+          </span>
         ) : <span>—</span>,
       },
       {
@@ -234,17 +238,15 @@ export function CouncilList({
         ),
       },
     ],
-    [page, pageSize, onCouncilClick]
+    [page, pageSize, onCouncilClick, level, canSeeAllFaculties]
   );
 
   return (
     <DataTableCard
-      title={cardTitle}
-      icon={Shield}
-      totalCount={totalElements}
+      title={title}
       headerActions={
         <div className="flex items-center gap-2">
-          <RefreshButton onClick={() => refetch()} />
+          <RefreshButton onClick={() => refetch()} refreshing={isFetching} />
           {createButton}
           {!createButton && onCreateClick && (
             <Button
@@ -260,36 +262,15 @@ export function CouncilList({
       }
     >
       <DataTableToolbar
-        searchPlaceholder="Tìm kiếm hội đồng..."
+        searchPlaceholder="Tìm theo tên, mã hội đồng..."
         searchValue={keyword}
         onSearch={handleSearch}
         onReset={handleResetFilters}
         hasActiveFilters={hasActiveFilters}
         filters={
           <>
-          {!isMyCouncils && (
-            <Select
-              value={roundId}
-              onValueChange={(value) => {
-                setRoundId(value);
-                setPage(0);
-              }}
-              disabled={isLoadingRounds}
-            >
-              <SelectTrigger id="council-round-filter" aria-label="Lọc theo đợt sáng kiến" className="h-9 w-full bg-white text-sm sm:w-60">
-                <SelectValue placeholder="Đợt sáng kiến" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">Tất cả đợt sáng kiến</SelectItem>
-                {rounds.map((round) => (
-                  <SelectItem key={round.id} value={round.id}>
-                    {round.name}{round.academicYear ? ` (${round.academicYear})` : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-          {!initialLevel && !isMyCouncils ? (
+          <RoundFilterSelect value={roundId} rounds={rounds} onChange={(value) => { setRoundId(value); setPage(0); }} />
+          {!initialLevel ? (
             <Select
               value={level}
               onValueChange={(v) => {

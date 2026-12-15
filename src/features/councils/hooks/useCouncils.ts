@@ -106,10 +106,10 @@ export function useCouncils({
 }
 
 /** 3. My councils — GET /api/councils/my-councils */
-export function useMyCouncils({page=0,size=10,enabled=true,roundId,level}: {page?:number;size?:number;enabled?:boolean;roundId?:string;level?:string} = {}) {
+export function useMyCouncils({page=0,size=10,enabled=true,roundId,level,keyword,status}: {page?:number;size?:number;enabled?:boolean;roundId?:string;level?:string;keyword?:string;status?:string} = {}) {
   const {user}=useAuth();
-  const query=useQuery({queryKey:councilKeys.myCouncils({userId:user?.id,page,size,roundId,level}),
-    queryFn:async () => (await councilApi.getMyCouncils({page,size,roundId,level})).data.result,
+  const query=useQuery({queryKey:councilKeys.myCouncils({userId:user?.id,page,size,roundId,level,keyword,status}),
+    queryFn:async () => (await councilApi.getMyCouncils({page,size,roundId,level,keyword,status})).data.result,
     enabled:enabled && !!user,staleTime:30000});
   return {councils:query.data?.content ?? [],totalElements:query.data?.totalElements ?? 0,totalPages:query.data?.totalPages ?? 0,
     hasNext:query.data?.hasNext ?? false,hasPrevious:query.data?.hasPrevious ?? false,...query};

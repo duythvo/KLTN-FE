@@ -1,20 +1,11 @@
 import { RefreshButton } from "@/components/common/RefreshButton";
+import { pageHeading } from "@/constants/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { adminError } from "@/features/systemAdmin/api";
 import { AccountActions } from "@/features/users/AccountActions";
 import { ImportUsersDialog } from "@/features/users/ImportUsersDialog";
 import { isAdmin } from "@/lib/roleUtils";
-import {
-Building2,
-Edit2,
-FileSpreadsheet,
-Loader2,
-Mail,
-Phone,
-Plus,
-Shield,
-Users2,
-} from "lucide-react";
+import { Building2, Pencil, Upload, Loader2, Mail, Phone, Plus, Shield, Users } from "lucide-react";
 import { useMemo,useState } from "react";
 import { Navigate,useSearchParams } from "react-router-dom";
 
@@ -213,7 +204,7 @@ function CreateUserForm({
   );
 }
 
-// ─── Edit User Form ───────────────────────────────────────────────────────────
+// ─── Pencil User Form ───────────────────────────────────────────────────────────
 
 function EditUserForm({
   user,
@@ -466,7 +457,8 @@ function UsersWorkspace() {
         ),
       },
       {
-        header: "Khoa / Bộ môn",
+        header: "Khoa",
+        hidden: selectedDept !== "ALL",
         className: "hidden sm:table-cell text-xs text-slate-600",
         cell: (u) =>
           u.departmentName ? (
@@ -530,29 +522,24 @@ function UsersWorkspace() {
         ),
       },
     ],
-    []
+    [selectedDept]
   );
 
   return (
     <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
       {/* ── Page Header ── */}
       <PageHeader
-        breadcrumbs={[
-          { label: "Quản trị Hệ thống" },
-          { label: "Quản lý Người dùng" },
-        ]}
-        title="Quản lý Người dùng"
+        {...pageHeading("users")}
         actions={
           <div className="flex items-center gap-2">
-            <RefreshButton onClick={() => refetch()} refreshing={isFetching} />
             <Button
               variant="outline"
               size="sm"
               onClick={() => setShowImport(true)}
               className="h-8 text-xs gap-1.5"
             >
-              <FileSpreadsheet className="h-3.5 w-3.5" />
-              Nhập từ Excel
+              <Upload className="h-3.5 w-3.5" />
+              Nhập Excel
             </Button>
             <Button
               id="btn-create-user"
@@ -561,7 +548,7 @@ function UsersWorkspace() {
               size="sm"
             >
               <Plus className="h-3.5 w-3.5" />
-              Thêm người dùng mới
+              Thêm người dùng
             </Button>
           </div>
         }
@@ -569,17 +556,7 @@ function UsersWorkspace() {
 
       {/* ── Main Data Card ── */}
       <DataTableCard
-        title="Danh sách tài khoản"
-        icon={Users2}
-        totalCount={totalElements}
-        headerActions={
-          isFetching && !isLoading ? (
-            <span className="flex items-center gap-1 text-xs text-slate-400 font-normal">
-              <Loader2 className="h-3 w-3 animate-spin text-[#21409A]" />
-              Đang đồng bộ...
-            </span>
-          ) : undefined
-        }
+        headerActions={<RefreshButton onClick={() => refetch()} refreshing={isFetching} />}
       >
         <DataTableToolbar
           searchPlaceholder="Tìm mã NV, tên, email..."
@@ -657,7 +634,7 @@ function UsersWorkspace() {
           errorMessage="Không thể tải danh sách người dùng. Vui lòng kiểm tra lại kết nối."
           emptyMessage="Không tìm thấy người dùng phù hợp"
           emptyDescription="Thử thay đổi từ khóa tìm kiếm hoặc bỏ bộ lọc vai trò"
-          emptyIcon={Users2}
+          emptyIcon={Users}
           className={isPlaceholderData ? "opacity-60" : ""}
           pagination={{
             page,
@@ -677,7 +654,7 @@ function UsersWorkspace() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="text-[#21409A] flex items-center gap-2">
-              <Users2 className="h-5 w-5" />
+              <Users className="h-5 w-5" />
               Tạo tài khoản người dùng mới
             </DialogTitle>
           </DialogHeader>
@@ -690,7 +667,7 @@ function UsersWorkspace() {
 
       <ImportUsersDialog open={showImport} onOpenChange={setShowImport} />
 
-      {/* ── Dialog Edit User ── */}
+      {/* ── Dialog Pencil User ── */}
       {editingUser && (
         <Dialog
           open={!!editingUser}
@@ -699,7 +676,7 @@ function UsersWorkspace() {
           <DialogContent className="sm:max-w-lg">
             <DialogHeader>
               <DialogTitle className="text-[#21409A] flex items-center gap-2">
-                <Edit2 className="h-5 w-5" />
+                <Pencil className="h-5 w-5" />
                 Cập nhật thông tin người dùng
               </DialogTitle>
             </DialogHeader>

@@ -1,11 +1,10 @@
 import { RefreshButton } from "@/components/common/RefreshButton";
+import { pageHeading } from "@/constants/navigation";
 import { useState, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import {
   Building2,
   Plus,
-  Users,
-  Shield,
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -166,7 +165,7 @@ export default function DepartmentManagementPage() {
         ),
       },
       {
-        header: "Tên Khoa / Đơn vị",
+        header: "Tên đơn vị",
         cell: (dept) => (
           <span className="text-xs font-semibold text-slate-800">
             {dept.departmentName}
@@ -179,53 +178,18 @@ export default function DepartmentManagementPage() {
           dept.headFullName ? (
             <span className="text-xs text-slate-800">{dept.headFullName}</span>
           ) : (
-            <button
-              type="button"
-              onClick={() => setViewingUsersDept(dept)}
-              className="text-xs text-amber-700 underline-offset-2 hover:underline"
-              title="Mở danh sách nhân sự để gán trưởng đơn vị"
-            >
-              Chưa gán
-            </button>
+            <span className="text-xs text-amber-700">Chưa gán</span>
           ),
       },
       {
-        header: (
-          <span className="flex items-center justify-center gap-1">
-            <Users className="h-3.5 w-3.5 text-slate-400" />
-            Số nhân sự
-          </span>
-        ),
-        className: "w-40 text-center",
-        cell: (dept) => (
-          <div className="flex justify-center">
-            <button
-              type="button"
-              onClick={() => setViewingUsersDept(dept)}
-              className="inline-flex items-center gap-1 rounded-full bg-slate-100 hover:bg-blue-100/70 hover:text-[#21409A] transition-colors px-2.5 py-0.5 text-xs font-medium text-slate-700 cursor-pointer"
-              title="Bấm để xem danh sách nhân sự thuộc khoa này"
-            >
-              <Users className="h-3 w-3 text-slate-400" />
-              {dept.userCount ?? 0} nhân sự
-            </button>
-          </div>
-        ),
+        header: "Nhân sự",
+        className: "w-28 text-center text-sm tabular-nums text-slate-700",
+        cell: (dept) => dept.userCount ?? 0,
       },
       {
-        header: (
-          <span className="flex items-center justify-center gap-1">
-            <Shield className="h-3.5 w-3.5 text-slate-400" />
-            Số hội đồng
-          </span>
-        ),
-        className: "w-40 text-center",
-        cell: (dept) => (
-          <div className="flex justify-center">
-            <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-[#21409A]">
-              {dept.councilCount ?? 0} hội đồng
-            </span>
-          </div>
-        ),
+        header: "Hội đồng",
+        className: "w-28 text-center text-sm tabular-nums text-slate-700",
+        cell: (dept) => dept.councilCount ?? 0,
       },
       {
         header: "Thao tác",
@@ -256,11 +220,7 @@ export default function DepartmentManagementPage() {
     <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
       {/* ── Page Header ── */}
       <PageHeader
-        breadcrumbs={[
-          { label: "Quản trị Hệ thống" },
-          { label: "Quản lý Đơn vị" },
-        ]}
-        title="Quản lý Đơn vị"
+        {...pageHeading("departments")}
         actions={
           <Button
             onClick={handleOpenCreate}
@@ -276,7 +236,6 @@ export default function DepartmentManagementPage() {
       <DataTableCard
         title="Danh sách đơn vị"
         icon={Building2}
-        totalCount={totalElements}
         headerActions={
           <RefreshButton onClick={() => refetch()} refreshing={isFetching} />
         }
@@ -306,7 +265,7 @@ export default function DepartmentManagementPage() {
       </DataTableCard>
 
       {/* ── Department Users Dialog ── */}
-      <DepartmentUsersDialog
+      <DepartmentUsersDialog key={viewingUsersDept?.id ?? "none"}
         department={viewingUsersDept}
         isOpen={!!viewingUsersDept}
         onClose={() => setViewingUsersDept(null)}

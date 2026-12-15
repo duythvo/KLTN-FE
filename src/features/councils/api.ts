@@ -41,7 +41,7 @@ export const councilApi = {
   }) => apiClient.get<ApiCouncilPageResponse>("/api/councils", { params }),
 
   /** 3. GET /api/councils/my-councils — paginated list for current logged-in user */
-  getMyCouncils: (params?: { page?: number; size?: number; roundId?:string; level?:string }) =>
+  getMyCouncils: (params?: { page?: number; size?: number; roundId?:string; level?:string; keyword?:string; status?:string }) =>
     apiClient.get<ApiCouncilPageResponse>("/api/councils/my-councils", { params }),
 
   /** GET /api/councils/{councilId} */
@@ -140,7 +140,7 @@ export const councilApi = {
   moveInnovation: (councilId: string, innovationId: string, targetCouncilId: string) =>
     apiClient.post<ApiResponse<import("@/services/council.types").CouncilResponse>>(`/api/councils/${councilId}/innovations/${innovationId}/move`, { targetCouncilId }),
   /** Kết quả các hội đồng đã đóng: số liệu từng hội đồng + bảng xếp hạng (lọc ở server). */
-  resultsSummary: (params: { level: import("@/services/council.types").ReviewCouncilLevel; roundId?: string; departmentId?: string; keyword?: string; result?: "PASSED" | "FAILED" }) =>
+  resultsSummary: (params: { level: import("@/services/council.types").ReviewCouncilLevel; roundId?: string; departmentId?: string; keyword?: string; result?: "PASSED" | "FAILED"; page?: number; size?: number }) =>
     apiClient.get<ApiResponse<import("@/services/council.types").CouncilResultsSummary>>("/api/councils/results-summary", { params }),
   /** Chia sáng kiến đang chờ đều vào các hội đồng đang hoạt động (rebalance: xếp lại cả bài chưa ai chấm). */
   distribute: (body: { level: import("@/services/council.types").ReviewCouncilLevel; roundId: string; departmentId?: string; rebalance?: boolean }) =>

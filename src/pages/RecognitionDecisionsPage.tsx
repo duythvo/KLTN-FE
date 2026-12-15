@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { pageHeading } from "@/constants/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -16,9 +17,15 @@ import { innovationRoundApi } from "@/features/innovationRounds/api";
 import { pdfProblem } from "@/features/innovationRounds/scoringRuleApi";
 import { recognitionApi, type PendingRecognition, type RecognitionDecision } from "@/features/recognition/api";
 import { getErrorMessage } from "@/lib/utils";
+import { statusLabel } from "@/features/innovations/status";
+import type { PageResponse } from "@/services/innovation.types";
 import { apiClient } from "@/lib/axios";
 
 const ALL = "ALL";
+const PAGE_SIZE = 10;
+/** Pagination props from a server page. */
+const pageOf = (data: PageResponse<unknown> | undefined, page: number, onPageChange: (p: number) => void) =>
+  ({ page, pageSize: PAGE_SIZE, totalElements: data?.totalElements ?? 0, totalPages: data?.totalPages ?? 0, onPageChange });
 const today = () => new Date().toLocaleDateString("en-CA"); // yyyy-MM-dd theo giờ máy
 const viDate = (iso: string) => new Date(iso).toLocaleDateString("vi-VN");
 
@@ -28,10 +35,12 @@ const viDate = (iso: string) => new Date(iso).toLocaleDateString("vi-VN");
  */
 export default function RecognitionDecisionsPage() {
   const [roundId, setRoundId] = useState(ALL);
-  const [picked, setPicked] = useState<string[]>([]);
+  const [selected, setPicked] = useState<PendingRecognition[]>([]); // giữ cả dòng: chọn được qua nhiều trang
   const [publishing, setPublishing] = useState(false);
   const [pendingQ, setPendingQ] = useState("");
   const [decisionQ, setDecisionQ] = useState("");
+  const [pendingPage, setPendingPage] = useState(0);
+  const [decisionPage, setDecisionPage] = useState(0);
   const [viewing, setViewing] = useState<RecognitionDecision | null>(null);
   const cache = useQueryClient();
   const filter = roundId === ALL ? undefined : roundId;
@@ -48,33 +57,36 @@ export default function RecognitionDecisionsPage() {
     queryKey: ["innovation-rounds", "recognition-filter"],
     queryFn: async () => (await innovationRoundApi.getAll({ size: 100 })).data.result?.content ?? [],
   });
-  const pending = useQuery({ queryKey: ["recognition", "pending", filter, pendingQ], queryFn: () => recognitionApi.pending(filter, pendingQ) });
-  const decisions = useQuery({ queryKey: ["recognition", "decisions", filter, decisionQ], queryFn: () => recognitionApi.list(filter, decisionQ) });
+  const pending = useQuery({ queryKey: ["recognition", "pending", filter, pendingQ, pendingPage], queryFn: () => recognitionApi.pending(filter, pendingQ, pendingPage, PAGE_SIZE) });
+  const decisions = useQuery({ queryKey: ["recognition", "decisions", filter, decisionQ, decisionPage], queryFn: () => recognitionApi.list(filter, decisionQ, decisionPage, PAGE_SIZE) });
 
-  const rows = useMemo(() => pending.data ?? [], [pending.data]);
-  const selected = rows.filter((r) => picked.includes(r.innovationId));
+  const rows = useMemo(() => pending.data?.content ?? [], [pending.data]);
+  const picked = selected.map((r) => r.innovationId);
   const selectedRounds = new Set(selected.map((r) => r.roundId));
   const mixed = selectedRounds.size > 1;
   const allPicked = rows.length > 0 && rows.every((r) => picked.includes(r.innovationId));
-  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
-  const toggleAll = () => setPicked(allPicked ? [] : rows.map((r) => r.innovationId));
+  const toggle = (row: PendingRecognition) => setPicked((p) => (p.some((x) => x.innovationId === row.innovationId)
+    ? p.filter((x) => x.innovationId !== row.innovationId) : [...p, row]));
+  const toggleAll = () => setPicked((p) => allPicked
+    ? p.filter((x) => !rows.some((r) => r.innovationId === x.innovationId))
+    : [...p, ...rows.filter((r) => !p.some((x) => x.innovationId === r.innovationId))]);
 
   const pendingColumns: ColumnDef<PendingRecognition>[] = [
     {
       header: <input type="checkbox" className="h-4 w-4 accent-[#21409A]" checked={allPicked} onChange={toggleAll} aria-label="Chọn tất cả" />,
       width: "w-10",
       cell: (r) => <input type="checkbox" className="h-4 w-4 accent-[#21409A]" checked={picked.includes(r.innovationId)}
-        onChange={() => toggle(r.innovationId)} onClick={(e) => e.stopPropagation()} aria-label={r.innovationName} />,
+        onChange={() => toggle(r)} onClick={(e) => e.stopPropagation()} aria-label={r.innovationName} />,
     },
     { header: "Tên sáng kiến", cell: (r) => <span className="font-medium text-slate-900">{r.innovationName}</span> },
     { header: "Tác giả", cell: (r) => r.authorName ?? "—" },
     { header: "Khoa", cell: (r) => r.departmentName ?? "—" },
-    { header: "Đợt", accessorKey: "roundName" },
+    { header: "Đợt", accessorKey: "roundName", hidden: !!filter },
   ];
   const decisionColumns: ColumnDef<RecognitionDecision>[] = [
     { header: "Số quyết định", cell: (d) => <span className="font-semibold text-slate-900">{d.decisionNumber}</span> },
     { header: "Ngày ký", cell: (d) => viDate(d.issuedDate), width: "w-28" },
-    { header: "Đợt", accessorKey: "roundName" },
+    { header: "Đợt", accessorKey: "roundName", hidden: !!filter },
     {
       header: "File quyết định",
       cell: (d) => (
@@ -92,8 +104,7 @@ export default function RecognitionDecisionsPage() {
 
   return (
     <div className="mx-auto w-full max-w-7xl 2xl:max-w-[1760px] space-y-5 pb-10">
-      <PageHeader title="Công bố sáng kiến"
-        breadcrumbs={[{ label: "Quản lý đợt sáng kiến", href: "/innovation-rounds" }, { label: "Công bố sáng kiến" }]}
+      <PageHeader {...pageHeading("recognition")}
         actions={<div className="flex flex-wrap items-center gap-2">
           {filter && (["MAU_4", "MAU_5"] as const).map((type) => (
             <Button key={type} variant="outline" size="sm" disabled={announcement.isPending} onClick={() => announcement.mutate(type)} className="gap-1.5"
@@ -101,7 +112,7 @@ export default function RecognitionDecisionsPage() {
               <FileText className="h-4 w-4" />{type === "MAU_4" ? "Mẫu 4" : "Mẫu 5"}
             </Button>
           ))}
-          <Select value={roundId} onValueChange={(v) => { setRoundId(v); setPicked([]); }}>
+          <Select value={roundId} onValueChange={(v) => { setRoundId(v); setPicked([]); setPendingPage(0); setDecisionPage(0); }}>
             <SelectTrigger className="w-full bg-white sm:w-72" aria-label="Lọc theo đợt"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value={ALL}>Tất cả đợt</SelectItem>
@@ -110,7 +121,7 @@ export default function RecognitionDecisionsPage() {
           </Select>
         </div>} />
 
-      <DataTableCard title="Chờ công bố" icon={Award} totalCount={rows.length}
+      <DataTableCard title={statusLabel("TRUONG_APPROVED")} icon={Award}
         headerActions={
           <div className="flex items-center gap-3">
             {mixed && <span className="text-xs text-amber-700">Chỉ chọn sáng kiến cùng một đợt</span>}
@@ -120,17 +131,19 @@ export default function RecognitionDecisionsPage() {
           </div>
         }>
         <DataTableToolbar searchPlaceholder="Tìm theo tên sáng kiến, tác giả, khoa…" searchValue={pendingQ}
-          onSearch={(q: string) => { setPendingQ(q); setPicked([]); }} onReset={() => setPendingQ("")} hasActiveFilters={!!pendingQ} />
+          onSearch={(q: string) => { setPendingQ(q); setPicked([]); setPendingPage(0); }} onReset={() => { setPendingQ(""); setPendingPage(0); }} hasActiveFilters={!!pendingQ} />
         <DataTable columns={pendingColumns} data={rows} keyExtractor={(r) => r.innovationId}
           isLoading={pending.isLoading} isError={pending.isError} errorMessage={getErrorMessage(pending.error, "Không tải được danh sách")}
           emptyMessage={pendingQ ? "Không có sáng kiến phù hợp" : "Không có sáng kiến chờ công bố"} emptyIcon={Award}
-          onRowClick={(r) => toggle(r.innovationId)} />
+          onRowClick={(r) => toggle(r)}
+          pagination={pageOf(pending.data, pendingPage, setPendingPage)} />
       </DataTableCard>
 
-      <DataTableCard title="Đã công bố" icon={FileText} totalCount={decisions.data?.length ?? 0}>
+      <DataTableCard title="Quyết định đã ban hành" icon={FileText}>
         <DataTableToolbar searchPlaceholder="Tìm theo số quyết định hoặc sáng kiến…" searchValue={decisionQ}
-          onSearch={(q: string) => setDecisionQ(q)} onReset={() => setDecisionQ("")} hasActiveFilters={!!decisionQ} />
-        <DataTable columns={decisionColumns} data={decisions.data ?? []} keyExtractor={(d) => d.id}
+          onSearch={(q: string) => { setDecisionQ(q); setDecisionPage(0); }} onReset={() => { setDecisionQ(""); setDecisionPage(0); }} hasActiveFilters={!!decisionQ} />
+        <DataTable columns={decisionColumns} data={decisions.data?.content ?? []} keyExtractor={(d) => d.id}
+          pagination={pageOf(decisions.data, decisionPage, setDecisionPage)}
           isLoading={decisions.isLoading} isError={decisions.isError} errorMessage={getErrorMessage(decisions.error, "Không tải được quyết định")}
           emptyMessage={decisionQ ? "Không có quyết định phù hợp" : "Chưa có quyết định công bố"} />
       </DataTableCard>

@@ -1,4 +1,7 @@
 import { RefreshButton } from "@/components/common/RefreshButton";
+import { StatusFilterSelect } from "@/features/innovations/components/StatusFilterSelect";
+import { RoundFilterSelect } from "@/features/innovationRounds/components/RoundFilterSelect";
+import { pageHeading } from "@/constants/navigation";
 import { InnovationSelectionBar } from "@/features/unitMinutes/InnovationSelection";
 import { useInnovationSelection } from "@/features/unitMinutes/useInnovationSelection";
 import { innovationApi } from "@/features/innovations/api";
@@ -6,14 +9,10 @@ import { InnovationIndicators } from "@/features/innovations/components/Innovati
 import { InnovationStageSelect } from "@/features/innovations/components/InnovationStageTabs";
 import { useStageCounts } from "@/features/innovations/hooks/useStageCounts";
 import { ALL_STAGE, initialStage, stageOf, stageParam } from "@/features/innovations/listStages";
-import { INNOVATION_STATUS_CONFIG } from "@/features/innovations/status";
 import { useState, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
 import { vi } from "date-fns/locale";
-import {
-  FileText,
-  } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import {
   DataTableCard,
@@ -129,12 +128,19 @@ export default function AllInnovationsPage() {
         className: "min-w-[150px]",
         cell: (item) => (
           <span className="text-xs font-medium text-slate-900">
-            {item.createdBy || "Giảng viên"}
+            {item.authorName || item.createdBy || "—"}
           </span>
         ),
       },
       {
-        header: "Đợt áp dụng",
+        header: "Khoa",
+        hidden: departmentId !== "ALL",
+        className: "min-w-[140px]",
+        cell: (item) => <span className="text-xs text-slate-600 line-clamp-1">{item.departmentName || "—"}</span>,
+      },
+      {
+        header: "Đợt",
+        hidden: roundId !== "ALL",
         className: "w-44",
         cell: (item) => (
           <span className="text-xs text-slate-600 line-clamp-1">
@@ -155,6 +161,7 @@ export default function AllInnovationsPage() {
       },
       {
         header: "Trạng thái",
+        hidden: status !== "ALL",
         className: "w-36 text-left",
         cell: (item) => <div className="flex flex-wrap items-center gap-1"><InnovationStatusBadge status={item.status} /></div>,
       },
@@ -174,7 +181,7 @@ export default function AllInnovationsPage() {
         ),
       },
     ],
-    [page, pageSize, navigate]
+    [page, pageSize, navigate, departmentId, roundId, status]
   );
   const tableColumns = selection.columns(innovations, columns);
 
@@ -182,18 +189,11 @@ export default function AllInnovationsPage() {
     <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
       {/* ── Page Header ── */}
       <PageHeader
-        breadcrumbs={[
-          { label: "Quản lý Sáng kiến" },
-          { label: "Danh sách Sáng kiến Toàn trường" },
-        ]}
-        title="Danh sách Sáng kiến Toàn trường"
+        {...pageHeading("allInnovations")}
         className="mb-0"
       />
 
       <DataTableCard
-        title={currentStage.label}
-        icon={FileText}
-        totalCount={totalElements}
         headerActions={
           <div className="flex flex-wrap items-center gap-2">
             <InnovationSelectionBar selection={selection} total={totalElements} fetchAll={fetchAll} fileName="Danh_sach_sang_kien" />
@@ -220,11 +220,11 @@ export default function AllInnovationsPage() {
                 }}
               >
                 <SelectTrigger className="w-48 h-9 text-xs bg-white">
-                  <SelectValue placeholder="Khoa / Viện" />
+                  <SelectValue placeholder="Khoa" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL" className="text-xs">
-                    Tất cả Khoa / Viện
+                    Tất cả khoa
                   </SelectItem>
                   {departments.map((d) => (
                     <SelectItem key={d.id} value={d.id} className="text-xs">
@@ -234,48 +234,9 @@ export default function AllInnovationsPage() {
                 </SelectContent>
               </Select>
 
-              {/* Lọc theo Đợt */}
-              <Select
-                value={roundId}
-                onValueChange={(v) => {
-                  setRoundId(v);
-                  setPage(0);
-                }}
-              >
-                <SelectTrigger className="w-44 h-9 text-xs bg-white">
-                  <SelectValue placeholder="Đợt sáng kiến" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL" className="text-xs">
-                    Tất cả đợt
-                  </SelectItem>
-                  {rounds.map((r) => (
-                    <SelectItem key={r.id} value={r.id} className="text-xs">
-                      {r.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <RoundFilterSelect value={roundId} rounds={rounds} onChange={(v) => { setRoundId(v); setPage(0); }} />
 
-              {currentStage.statuses.length > 0 && <Select
-                value={status}
-                onValueChange={(v) => {
-                  setStatus(v);
-                  setPage(0);
-                }}
-              >
-                <SelectTrigger className="w-40 h-9 text-xs bg-white" aria-label="Trạng thái">
-                  <SelectValue placeholder="Trạng thái" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL" className="text-xs">Tất cả trạng thái</SelectItem>
-                  {currentStage.statuses.map((value) => (
-                    <SelectItem key={value} value={value} className="text-xs">
-                      {INNOVATION_STATUS_CONFIG[value].label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>}
+              <StatusFilterSelect statuses={currentStage.statuses} value={status} onChange={(v) => { setStatus(v); setPage(0); }} />
             </>
           }
         />

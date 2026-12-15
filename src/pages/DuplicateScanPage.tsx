@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { pageHeading } from "@/constants/navigation";
 import { format } from "date-fns";
 import { DatabaseZap, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -30,15 +31,11 @@ export default function DuplicateScanPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        breadcrumbs={[{ label: "Đợt sáng kiến", href: "/innovation-rounds" }, { label: "Kho đối chiếu AI" }]}
-        title="Kho đối chiếu AI"
+        {...pageHeading("duplicateScan")}
+        help="Kho gồm sáng kiến đã công nhận và sáng kiến đã nộp của các đợt. Hệ thống tự đồng bộ lúc 2 giờ sáng; bấm đồng bộ khi cần cập nhật ngay."
       />
       <Card className="border border-slate-200 shadow-xs">
         <CardContent className="space-y-3 p-4">
-          <p className="text-sm text-slate-600">
-            Kho đối chiếu gồm sáng kiến đã công nhận và sáng kiến đã nộp của các đợt. Hệ thống tự đồng bộ lúc 2 giờ sáng;
-            bấm đồng bộ khi cần cập nhật ngay.
-          </p>
           <div className="flex flex-wrap items-center gap-4">
             <Button variant="outline" disabled={sync.data?.running || startSync.isPending} onClick={() => startSync.mutate(false)}>
               {sync.data?.running ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <DatabaseZap className="mr-1.5 h-4 w-4" />}

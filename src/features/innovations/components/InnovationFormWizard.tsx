@@ -1,4 +1,5 @@
 import { DynamicTemplateForm, hasDynamicSources } from "@/features/formTemplates/components/DynamicTemplateForm";
+import { pageCrumbs, pageHeading, pageTitle } from "@/constants/navigation";
 import { isUnitSignature } from "@/features/templateEditorV3/fields";
 import { DraftCheckButton, DraftCheckResult } from "@/features/duplicateCheck/DraftCheck";
 import { useDraftCheck } from "@/features/duplicateCheck/useDraftCheck";
@@ -128,7 +129,7 @@ export function InnovationFormWizard({ innovationId }: { innovationId?: string }
     if (!rounds.data.length) return <NoOpenRound />;
     if (rounds.data.length > 1 && !picked) return (
       <main className="w-full min-w-0 space-y-5 p-4">
-        <PageHeader title="Đăng ký sáng kiến mới" breadcrumbs={[{ label: "Đăng ký sáng kiến mới" }]} />
+        <PageHeader {...pageHeading("createInnovation")} />
         <section className="max-w-xl space-y-2 rounded-xl border border-slate-200 bg-white p-4">
           <Label htmlFor="wizard-round">Đợt sáng kiến *</Label>
           <Select onValueChange={setPicked}>
@@ -257,7 +258,7 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
 
   return (
     <main className="w-full min-w-0 space-y-5 p-4" data-innovation-wizard>
-      <PageHeader title={innovationId ? "Chỉnh sửa hồ sơ sáng kiến" : "Đăng ký sáng kiến mới"} breadcrumbs={[{ label: innovationId ? "Chỉnh sửa hồ sơ sáng kiến" : "Đăng ký sáng kiến mới" }]} actions={<><p className="text-sm text-slate-600">Đợt: {setup.roundName}</p><RoundGuideButton roundId={setup.roundId} /></>} />
+      <PageHeader title={innovationId ? "Sửa sáng kiến" : pageTitle("createInnovation")} breadcrumbs={innovationId ? pageCrumbs("myInnovations", { label: "Sửa sáng kiến" }) : pageCrumbs("createInnovation")} actions={<><p className="text-sm text-slate-600">Đợt: {setup.roundName}</p><RoundGuideButton roundId={setup.roundId} /></>} />
       <ol className="flex flex-wrap gap-2" aria-label="Các bước">
         {steps.map((label, i) => (
           <li key={i} aria-current={i === step ? "step" : undefined}

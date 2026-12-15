@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { pageHeading } from "@/constants/navigation";
 import { InnovationList } from "@/features/innovations/components/InnovationList";
 import { PageHeader } from "@/components/common/PageHeader";
 
@@ -8,11 +9,7 @@ export default function MyInnovationsPage() {
   return (
     <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6">
       <PageHeader
-        breadcrumbs={[
-          { label: "Quản lý Sáng kiến" },
-          { label: "Sáng kiến của tôi" },
-        ]}
-        title="Sáng kiến của tôi"
+        {...pageHeading("myInnovations")}
       />
 
       <InnovationList

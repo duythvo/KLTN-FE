@@ -7,7 +7,7 @@ DialogHeader,
 DialogTitle,
 } from "@/components/ui/dialog";
 import type { InnovationRoundResponse } from "@/services/innovationRound.types";
-import { AlertCircle, Calendar, Edit, FileSpreadsheet, Loader2 } from "lucide-react";
+import { AlertCircle, Calendar, Pencil, FileSpreadsheet, Loader2 } from "lucide-react";
 import { useMemo } from "react";
 import { useInnovationRoundDetail } from "../hooks/useInnovationRounds";
 import { ROUND_STATUS, UNKNOWN_ROUND_STATUS, formatDay, sortPhases } from "../roundDisplay";
@@ -123,7 +123,7 @@ export function RoundDetailModal({
                 }}
                 className="gap-1.5 bg-[#21409A] text-white hover:bg-[#1b347d]"
               >
-                <Edit className="h-4 w-4" aria-hidden />
+                <Pencil className="h-4 w-4" aria-hidden />
                 Chỉnh sửa
               </Button>
             )}

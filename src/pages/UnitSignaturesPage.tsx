@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { useRoundFilter } from "@/features/innovationRounds/hooks/useRoundFilter";
+import { RoundFilterSelect } from "@/features/innovationRounds/components/RoundFilterSelect";
+import { pageHeading } from "@/constants/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { FileText, PenLine, Signature } from "lucide-react";
@@ -8,13 +11,12 @@ import { DataTableToolbar } from "@/components/common/DataTableToolbar";
 import { PageHeader } from "@/components/common/PageHeader";
 import SignatureCaptureModal from "@/components/common/SignatureCaptureModal";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { innovationRoundApi } from "@/features/innovationRounds/api";
 import { unitSignatureApi, type UnitSignatureRow } from "@/features/unitSignatures/api";
 import { getErrorMessage } from "@/lib/utils";
 
 const ALL = "ALL";
+const PAGE_SIZE = 10;
 const viDateTime = (iso?: string) => (iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "—");
 
 /**
@@ -23,23 +25,24 @@ const viDateTime = (iso?: string) => (iso ? new Date(iso).toLocaleString("vi-VN"
  */
 export default function UnitSignaturesPage() {
   const [tab, setTab] = useState<"pending" | "signed">("pending");
-  const [roundId, setRoundId] = useState(ALL);
+  const { roundId, setRoundId, reset: resetRound, isDefault: isDefaultRound, rounds } = useRoundFilter(null, ALL);
   const [q, setQ] = useState("");
-  const [picked, setPicked] = useState<string[]>([]);
+  const [page, setPage] = useState(0);
+  const [selected, setPicked] = useState<UnitSignatureRow[]>([]); // giữ cả dòng: chọn được qua nhiều trang
   const [signing, setSigning] = useState(false);
   const cache = useQueryClient();
   const signed = tab === "signed";
   const filter = roundId === ALL ? undefined : roundId;
 
-  const rounds = useQuery({
-    queryKey: ["innovation-rounds", "unit-signature-filter"],
-    queryFn: async () => (await innovationRoundApi.getAll({ size: 100 })).data.result?.content ?? [],
-  });
-  const list = useQuery({ queryKey: ["unit-signatures", signed, filter, q], queryFn: () => unitSignatureApi.list(signed, filter, q) });
-  const rows = list.data ?? [];
+  const list = useQuery({ queryKey: ["unit-signatures", signed, filter, q, page], queryFn: () => unitSignatureApi.list(signed, filter, q, page, PAGE_SIZE) });
+  const rows = list.data?.content ?? [];
+  const picked = selected.map((r) => r.documentId);
   const allPicked = !signed && rows.length > 0 && rows.every((r) => picked.includes(r.documentId));
-  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
-  const selected = rows.filter((r) => picked.includes(r.documentId));
+  const toggle = (row: UnitSignatureRow) => setPicked((p) => (p.some((x) => x.documentId === row.documentId)
+    ? p.filter((x) => x.documentId !== row.documentId) : [...p, row]));
+  const toggleAll = () => setPicked((p) => allPicked
+    ? p.filter((x) => !rows.some((r) => r.documentId === x.documentId))
+    : [...p, ...rows.filter((r) => !picked.includes(r.documentId))]);
 
   const sign = useMutation({
     mutationFn: (signature: string) => unitSignatureApi.sign(selected.map((r) => r.documentId), signature),
@@ -56,10 +59,10 @@ export default function UnitSignaturesPage() {
   const columns: ColumnDef<UnitSignatureRow>[] = [
     ...(!signed ? [{
       header: <input type="checkbox" className="h-4 w-4 accent-[#21409A]" checked={allPicked}
-        onChange={() => setPicked(allPicked ? [] : rows.map((r) => r.documentId))} aria-label="Chọn tất cả" />,
+        onChange={toggleAll} aria-label="Chọn tất cả" />,
       width: "w-10",
       cell: (r: UnitSignatureRow) => <input type="checkbox" className="h-4 w-4 accent-[#21409A]" checked={picked.includes(r.documentId)}
-        onChange={() => toggle(r.documentId)} onClick={(e) => e.stopPropagation()} aria-label={r.innovationName} />,
+        onChange={() => toggle(r)} onClick={(e) => e.stopPropagation()} aria-label={r.innovationName} />,
     }] : []),
     {
       header: "Tên sáng kiến",
@@ -67,7 +70,7 @@ export default function UnitSignaturesPage() {
         className="font-medium text-slate-900 hover:text-[#21409A] hover:underline">{r.innovationName}</a>,
     },
     { header: "Tác giả", cell: (r) => r.authorName ?? "—" },
-    { header: "Đợt", cell: (r) => r.roundName ?? "—" },
+    { header: "Đợt", cell: (r) => r.roundName ?? "—", hidden: !!filter },
     ...(signed ? [
       { header: "Người ký", cell: (r: UnitSignatureRow) => r.signerName ?? "—" },
       { header: "Thời gian ký", cell: (r: UnitSignatureRow) => viDateTime(r.signedAt), width: "w-40" },
@@ -81,33 +84,29 @@ export default function UnitSignaturesPage() {
 
   return (
     <div className="mx-auto w-full max-w-7xl 2xl:max-w-[1760px] space-y-5 pb-10">
-      <PageHeader title="Ký văn bản" breadcrumbs={[{ label: "Khoa" }, { label: "Ký văn bản" }]}
-        actions={<Select value={roundId} onValueChange={(v) => { setRoundId(v); setPicked([]); }}>
-          <SelectTrigger className="w-full bg-white sm:w-72" aria-label="Lọc theo đợt"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Tất cả đợt</SelectItem>
-            {(rounds.data ?? []).map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
-          </SelectContent>
-        </Select>} />
+      <PageHeader {...pageHeading("facultySignatures")} />
 
-      <Tabs value={tab} onValueChange={(v) => { setTab(v as typeof tab); setPicked([]); }}>
+      <Tabs value={tab} onValueChange={(v) => { setTab(v as typeof tab); setPicked([]); setPage(0); }}>
         <TabsList><TabsTrigger value="pending">Chờ ký</TabsTrigger><TabsTrigger value="signed">Đã ký</TabsTrigger></TabsList>
       </Tabs>
 
-      <DataTableCard title={signed ? "Mẫu 2 đã ký" : "Mẫu 2 chờ ký"} icon={Signature} totalCount={rows.length}
+      <DataTableCard
         headerActions={!signed && (
           <Button disabled={!selected.length || sign.isPending} onClick={() => setSigning(true)} className="gap-1.5">
             <PenLine className="h-4 w-4" />Ký{selected.length ? ` (${selected.length})` : ""}
           </Button>
         )}>
-        <DataTableToolbar searchPlaceholder="Tìm theo tên sáng kiến hoặc tác giả…" searchValue={q}
-          onSearch={(v: string) => { setQ(v); setPicked([]); }} onReset={() => setQ("")} hasActiveFilters={!!q} />
+        <DataTableToolbar searchPlaceholder="Tìm theo tên sáng kiến, tác giả..." searchValue={q}
+          onSearch={(v: string) => { setQ(v); setPage(0); }}
+          onReset={() => { setQ(""); resetRound(); setPage(0); }} hasActiveFilters={!!q || !isDefaultRound}
+          filters={<RoundFilterSelect value={roundId} rounds={rounds} allValue={ALL} onChange={(v) => { setRoundId(v); setPage(0); }} />} />
         <DataTable columns={columns} data={rows} keyExtractor={(r) => r.documentId}
           isLoading={list.isLoading} isError={list.isError} errorMessage={getErrorMessage(list.error, "Không tải được danh sách")}
           emptyIcon={Signature}
           emptyMessage={q ? "Không có văn bản phù hợp" : signed ? "Chưa ký văn bản nào" : "Không có văn bản chờ ký"}
           emptyDescription={!signed && !q ? "Mẫu 2 xuất hiện ở đây khi Khoa duyệt sáng kiến." : undefined}
-          onRowClick={signed ? undefined : (r) => toggle(r.documentId)} />
+          onRowClick={signed ? undefined : (r) => toggle(r)}
+          pagination={{ page, pageSize: PAGE_SIZE, totalElements: list.data?.totalElements ?? 0, totalPages: list.data?.totalPages ?? 0, onPageChange: setPage }} />
       </DataTableCard>
 
       <SignatureCaptureModal open={signing} onOpenChange={setSigning} title={`Ký ${selected.length} văn bản`}

@@ -1,4 +1,5 @@
 import { PageHeader } from "@/components/common/PageHeader";
+import { pageHeading } from "@/constants/navigation";
 import { Card,CardContent } from "@/components/ui/card";
 import { ChangePasswordForm } from "@/features/changePassword/components/ChangePasswordForm";
 
@@ -6,11 +7,7 @@ function ChangePasswordPage() {
   return (
     <main className="mx-auto max-w-2xl space-y-6">
       <PageHeader
-        breadcrumbs={[
-          { label: "Tài khoản" },
-          { label: "Đổi mật khẩu" },
-        ]}
-        title="Đổi mật khẩu"
+        {...pageHeading("changePassword")}
         className="mb-6"
       />
 

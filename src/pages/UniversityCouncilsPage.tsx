@@ -1,4 +1,5 @@
 import { CouncilResultsView } from "@/features/councils/components/CouncilResultsView";
+import { pageHeading } from "@/constants/navigation";
 import { useState, useEffect } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { Plus, Clock, CheckCircle2 } from "lucide-react";
@@ -42,18 +43,14 @@ export default function UniversityCouncilsPage() {
     <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
       {/* ── Page Header ── */}
       <PageHeader
-        breadcrumbs={[
-          { label: "Hội đồng Thẩm định" },
-          { label: "Hội đồng Thẩm định Cấp Trường" },
-        ]}
-        title="Hội đồng Thẩm định Cấp Trường"
+        {...pageHeading("universityCouncils")}
         actions={canCreate ? (
           <Button
             onClick={() => navigate("/councils/plan?level=TRUONG")}
             className="bg-[#21409A] hover:bg-[#1b347d] text-white shadow-xs text-xs gap-1.5 shrink-0 cursor-pointer"
           >
             <Plus className="h-4 w-4" />
-            Thành lập hội đồng Trường
+            Thành lập hội đồng
           </Button>
         ) : undefined}
       />
@@ -63,11 +60,11 @@ export default function UniversityCouncilsPage() {
         <TabsList className="bg-slate-100 p-1 border border-slate-200 rounded-xl">
           <TabsTrigger value="list" className="rounded-lg text-xs font-semibold gap-1.5">
             <Clock className="h-3.5 w-3.5 text-[#21409A]" />
-            Danh sách Hội đồng Trường
+            Danh sách hội đồng
           </TabsTrigger>
           <TabsTrigger value="results" className="rounded-lg text-xs font-semibold gap-1.5">
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-            Kết quả thẩm định chung cuộc
+            Kết quả hội đồng
           </TabsTrigger>
         </TabsList>
 
@@ -75,7 +72,6 @@ export default function UniversityCouncilsPage() {
           <CouncilList
             level="TRUONG"
             onCouncilClick={(id) => navigate(`/councils/${id}`)}
-            onCreateClick={canCreate ? () => navigate("/councils/plan?level=TRUONG") : undefined}
           />
         </TabsContent>
 

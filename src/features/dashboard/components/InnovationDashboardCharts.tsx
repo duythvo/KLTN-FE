@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { COUNCIL_RESULT } from "@/constants/labels";
 import { motion, useReducedMotion } from "motion/react";
 import {
   Area,
@@ -30,9 +31,9 @@ export const STAGE_COLORS: Record<string, string> = {
   "truong-rejected": "#9F1239",
 };
 const RESULT_SERIES = [
-  { key: "passed", name: "Đạt", color: "#21409A" },
-  { key: "pending", name: "Chờ", color: "#E0A100" },
-  { key: "rejected", name: "Từ chối", color: "#DC2626" },
+  { key: "passed", name: COUNCIL_RESULT.PASSED, color: "#21409A" },
+  { key: "pending", name: COUNCIL_RESULT.PENDING, color: "#E0A100" },
+  { key: "rejected", name: COUNCIL_RESULT.FAILED, color: "#DC2626" },
 ] as const;
 
 const EASE = [0.22, 1, 0.36, 1] as const;

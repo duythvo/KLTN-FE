@@ -1,4 +1,5 @@
 import { InnovationReviews } from "./InnovationReviews";
+import { pageTitle } from "@/constants/navigation";
 import { useInnovationReviews } from "../hooks/useInnovationReviews";
 import { InnovationIndicators } from "./InnovationIndicators";
 import { InnovationStatusBadge } from "./InnovationStatusBadge";
@@ -287,9 +288,9 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
       <PageHeader
         breadcrumbs={[
           { label: originLabel(origin), href: backHref },
-          { label: isNew ? "Đăng ký Sáng kiến Mới" : (innovationName || "Hồ sơ Sáng kiến") },
+          { label: isNew ? pageTitle("createInnovation") : (innovationName || "Hồ sơ sáng kiến") },
         ]}
-        title={isNew ? "Đăng ký Sáng kiến Mới" : (innovationName || "Hồ sơ Sáng kiến")}
+        title={isNew ? pageTitle("createInnovation") : (innovationName || "Hồ sơ sáng kiến")}
         badge={!isNew ? <InnovationIndicators isScore={existingInnovation?.isScore} coAuthorCount={existingInnovation?.coAuthorCount ?? existingInnovation?.coInnovations?.length ?? 0} lateSubmitted={existingInnovation?.lateSubmitted} /> : undefined}
         className="mb-0"
         actions={

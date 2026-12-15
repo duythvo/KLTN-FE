@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { HelpHint } from "@/components/common/HelpHint";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
@@ -62,8 +63,8 @@ export function DeviationPanel({ councilId, canAct }: { councilId: string; canAc
     <TooltipProvider><div className="space-y-6">
       <Card className="border border-slate-200 bg-white shadow-xs">
         <CardContent className="space-y-3 p-4">
-          <SectionHeader icon={AlertTriangle} title={<>Phiếu chấm lệch {pending > 0 && <Badge className="ml-1 border-amber-300 bg-amber-50 text-amber-800">{pending} chờ xử lý</Badge>}</>} />
-          <p className="text-xs text-slate-500">Lệch ≥ {data.threshold} điểm so với trung vị, hoặc 1 tiêu chí lệch ≥ {data.criterionPct}% điểm tối đa.</p>
+          <SectionHeader icon={AlertTriangle} title={<>Phiếu chấm lệch {pending > 0 && <Badge className="ml-1 border-amber-300 bg-amber-50 text-amber-800">{pending} chờ xử lý</Badge>}</>}
+            help={`Phiếu bị đánh dấu khi lệch từ ${data.threshold} điểm so với trung vị, hoặc 1 tiêu chí lệch từ ${data.criterionPct}% điểm tối đa.`} />
           {groups.length === 0 ? <p className="py-6 text-center text-sm text-slate-500">Chưa có phiếu chấm lệch.</p> : groups.map(([innovationId, sheets]) => (
             <section key={innovationId} aria-label={sheets[0].innovationName} className="rounded-lg border border-slate-200">
               <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-3 py-2">
@@ -116,8 +117,7 @@ export function DeviationPanel({ councilId, canAct }: { councilId: string; canAc
       {data.members.length > 0 && (
         <Card className="border border-slate-200 bg-white shadow-xs">
           <CardHeader className="border-b border-slate-100 p-4">
-            <CardTitle className="text-base font-semibold">Xu hướng chấm của thành viên</CardTitle>
-            <p className="text-xs text-slate-500">Âm: chấm chặt · Dương: chấm lỏng.</p>
+            <CardTitle className="flex items-center gap-2 text-base font-semibold">Xu hướng chấm của thành viên<HelpHint>Âm: chấm chặt · Dương: chấm lỏng.</HelpHint></CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             <Table>

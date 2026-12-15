@@ -16,6 +16,8 @@ import { useRoundFilter } from "@/features/innovationRounds/hooks/useRoundFilter
 import { isAdmin, isUniversityAdmin } from "@/lib/roleUtils";
 import type { ReviewCouncilLevel } from "@/services/council.types";
 import { councilApi } from "../api";
+import { RoundFilterSelect } from "@/features/innovationRounds/components/RoundFilterSelect";
+import { COUNCIL_RESULT } from "@/constants/labels";
 
 const ALL = "ALL";
 const PAGE = 10;
@@ -36,42 +38,38 @@ export function CouncilResultsView({ level }: { level: ReviewCouncilLevel }) {
   const [page, setPage] = useState(0);
 
   const query = useQuery({
-    queryKey: ["council-results", level, roundId, departmentId, keyword, result],
+    queryKey: ["council-results", level, roundId, departmentId, keyword, result, page],
     queryFn: async () => (await councilApi.resultsSummary({
       level, roundId: roundId === ALL ? undefined : roundId, departmentId: departmentId === ALL ? undefined : departmentId,
-      keyword: keyword || undefined, result: result === ALL ? undefined : result,
+      keyword: keyword || undefined, result: result === ALL ? undefined : result, page, size: PAGE,
     })).data.result,
     placeholderData: keepPreviousData,
   });
   const councils = query.data?.councils ?? [];
-  const items = query.data?.items ?? [];
+  const pageItems = query.data?.items.content ?? [];
   const total = councils.reduce((n, c) => n + c.innovations, 0);
   const passed = councils.reduce((n, c) => n + c.passed, 0);
   const failed = councils.reduce((n, c) => n + c.failed, 0);
   const rate = passed + failed ? Math.round((passed / (passed + failed)) * 100) : 0;
-  const best = items.find((i) => i.averageScore != null);
-  const pageItems = items.slice(page * PAGE, page * PAGE + PAGE);
+  const best = query.data?.best;
   const filtered = !!keyword || result !== ALL || departmentId !== ALL;
 
   const tiles = [
     { label: "Hội đồng đã đóng", value: councils.length, icon: Gavel, tone: "text-[#21409A] bg-blue-50" },
     { label: "Sáng kiến", value: total, icon: Award, tone: "text-slate-700 bg-slate-100" },
-    { label: "Đạt", value: passed, icon: BadgeCheck, tone: "text-emerald-700 bg-emerald-50" },
-    { label: "Không đạt", value: failed, icon: XCircle, tone: "text-rose-700 bg-rose-50" },
+    { label: COUNCIL_RESULT.PASSED, value: passed, icon: BadgeCheck, tone: "text-emerald-700 bg-emerald-50" },
+    { label: COUNCIL_RESULT.FAILED, value: failed, icon: XCircle, tone: "text-rose-700 bg-rose-50" },
     { label: "Tỉ lệ đạt", value: `${rate}%`, icon: Percent, tone: "text-amber-700 bg-amber-50" },
   ];
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Select value={roundId} onValueChange={(v) => { setRoundId(v); setPage(0); }}>
-          <SelectTrigger aria-label="Đợt" className="h-9 w-full bg-white sm:w-64"><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem value={ALL}>Tất cả đợt</SelectItem>{rounds.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent>
-        </Select>
+        <RoundFilterSelect value={roundId} rounds={rounds} onChange={(v) => { setRoundId(v); setPage(0); }} />
         {global && (
           <Select value={departmentId} onValueChange={(v) => { setDepartmentId(v); setPage(0); }}>
-            <SelectTrigger aria-label="Khoa" className="h-9 w-full bg-white sm:w-64"><SelectValue /></SelectTrigger>
-            <SelectContent><SelectItem value={ALL}>Tất cả khoa</SelectItem>{departments.map((d) => <SelectItem key={d.id} value={d.id}>{d.departmentName}</SelectItem>)}</SelectContent>
+            <SelectTrigger aria-label="Khoa" className="h-9 w-full bg-white text-xs sm:w-48"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value={ALL} className="text-xs">Tất cả khoa</SelectItem>{departments.map((d) => <SelectItem key={d.id} value={d.id} className="text-xs">{d.departmentName}</SelectItem>)}</SelectContent>
           </Select>
         )}
         <RefreshButton onClick={() => query.refetch()} refreshing={query.isFetching} className="ml-auto" />
@@ -124,12 +122,12 @@ export function CouncilResultsView({ level }: { level: ReviewCouncilLevel }) {
         <Card className="border-slate-200 shadow-xs">
           <CardContent className="space-y-3 p-4">
             <SectionHeader icon={Trophy} title="Xếp hạng sáng kiến" />
-            <DataTableToolbar searchValue={keyword} onSearchChange={(v) => { setKeyword(v); setPage(0); }} searchPlaceholder="Tìm sáng kiến, tác giả…"
+            <DataTableToolbar searchValue={keyword} onSearch={(v: string) => { setKeyword(v); setPage(0); }} searchPlaceholder="Tìm theo tên sáng kiến, tác giả..."
               hasActiveFilters={filtered} onReset={() => { setKeyword(""); setResult(ALL); setDepartmentId(ALL); setPage(0); }}
               filters={
                 <Select value={result} onValueChange={(v) => { setResult(v as typeof result); setPage(0); }}>
                   <SelectTrigger aria-label="Kết quả" className="h-9 w-40 bg-white"><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value={ALL}>Tất cả kết quả</SelectItem><SelectItem value="PASSED">Đạt</SelectItem><SelectItem value="FAILED">Không đạt</SelectItem></SelectContent>
+                  <SelectContent><SelectItem value={ALL}>Tất cả kết quả</SelectItem><SelectItem value="PASSED">{COUNCIL_RESULT.PASSED}</SelectItem><SelectItem value="FAILED">{COUNCIL_RESULT.FAILED}</SelectItem></SelectContent>
                 </Select>
               } className="border-0 p-0" />
             <div className="overflow-x-auto rounded-lg border border-slate-200">
@@ -140,12 +138,12 @@ export function CouncilResultsView({ level }: { level: ReviewCouncilLevel }) {
                     <TableHead>Sáng kiến</TableHead>
                     <TableHead className="hidden md:table-cell">Hội đồng</TableHead>
                     <TableHead className="w-48">Điểm TB</TableHead>
-                    <TableHead className="w-28">Kết quả</TableHead>
+                    {result === ALL && <TableHead className="w-28">Kết quả</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {pageItems.length === 0 ? (
-                    <TableRow><TableCell colSpan={5} className="py-8 text-center text-sm text-slate-500">Không có sáng kiến phù hợp.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={result === ALL ? 5 : 4} className="py-8 text-center text-sm text-slate-500">Không có sáng kiến phù hợp.</TableCell></TableRow>
                   ) : pageItems.map((i, n) => (
                     <TableRow key={`${i.councilId}-${i.innovationId}`} className="cursor-pointer" onClick={() => navigate(`/innovations/${i.innovationId}`)}>
                       <TableCell className="text-center tabular-nums text-slate-500">{page * PAGE + n + 1}</TableCell>
@@ -164,17 +162,17 @@ export function CouncilResultsView({ level }: { level: ReviewCouncilLevel }) {
                           </span>
                         )}
                       </TableCell>
-                      <TableCell>
-                        {i.passed === true ? <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700">Đạt</Badge>
-                          : i.passed === false ? <Badge variant="outline" className="border-rose-200 bg-rose-50 text-rose-700">Không đạt</Badge>
+                      {result === ALL && <TableCell>
+                        {i.passed === true ? <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700">{COUNCIL_RESULT.PASSED}</Badge>
+                          : i.passed === false ? <Badge variant="outline" className="border-rose-200 bg-rose-50 text-rose-700">{COUNCIL_RESULT.FAILED}</Badge>
                           : <span className="text-xs text-slate-400">—</span>}
-                      </TableCell>
+                      </TableCell>}
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
             </div>
-            {items.length > PAGE && <Pagination page={page} pageSize={PAGE} totalElements={items.length} totalPages={Math.ceil(items.length / PAGE)} onPageChange={setPage} />}
+            <Pagination page={page} pageSize={PAGE} totalElements={query.data?.items.totalElements ?? 0} totalPages={query.data?.items.totalPages ?? 0} onPageChange={setPage} />
           </CardContent>
         </Card>
       </>}

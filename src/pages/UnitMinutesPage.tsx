@@ -1,9 +1,15 @@
 import { useState } from "react";
+import { pageCrumbs, pageTitle } from "@/constants/navigation";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Eye, FileText, Loader2, Plus } from "lucide-react";
+import { Eye, FileText, Loader2 } from "lucide-react";
 import { DataTableCard } from "@/components/common/DataTableCard";
+import { DataTable, type ColumnDef } from "@/components/common/DataTable";
+import { DataTableToolbar } from "@/components/common/DataTableToolbar";
+import { useRoundFilter } from "@/features/innovationRounds/hooks/useRoundFilter";
+import { RoundFilterSelect } from "@/features/innovationRounds/components/RoundFilterSelect";
+import { isUniversityAdmin } from "@/lib/roleUtils";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
@@ -92,18 +98,49 @@ function CreateMinutes({ draft }: { draft: NewMinutes }) {
   );
 }
 
+const PAGE_SIZE = 10;
+
+/** Biên bản đã lập: QTV khoa chỉ thấy khoa mình (cột Đơn vị ẩn), QLKH thấy mọi khoa. */
+function MinutesList() {
+  const { user } = useAuth();
+  const { roundId, setRoundId, reset: resetRound, isDefault: isDefaultRound, rounds } = useRoundFilter();
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(0);
+  const filter = roundId === "ALL" ? undefined : roundId;
+  const list = useQuery({ queryKey: ["unit-minutes", filter, q, page], queryFn: () => unitMinutesApi.list(filter, q, page, PAGE_SIZE) });
+  const columns: ColumnDef<UnitMinutes>[] = [
+    { header: "Đơn vị", hidden: !isUniversityAdmin(user), cell: (m) => <span className="font-medium text-slate-900">{m.departmentName ?? "Tất cả đơn vị"}</span> },
+    { header: "Sáng kiến", width: "w-24", align: "center", cell: (m) => m.innovationCount },
+    { header: "Đợt", hidden: !!filter, cell: (m) => m.roundName ?? "—" },
+    { header: "Người lập", cell: (m) => m.generatedBy ?? "—" },
+    { header: "Ngày lập", width: "w-40", cell: (m) => viDateTime(m.createdAt) },
+    { header: "Thao tác", align: "right", cell: (m) => <DocumentActions id={m.id} name={`Bien ban hop don vi - ${m.departmentName ?? "QLKH"}`} /> },
+  ];
+  return (
+    <DataTableCard
+      toolbar={<DataTableToolbar searchPlaceholder="Tìm theo đơn vị, tên file..." searchValue={q}
+        onSearch={(v: string) => { setQ(v); setPage(0); }}
+        onReset={() => { setQ(""); resetRound(); setPage(0); }} hasActiveFilters={!!q || !isDefaultRound}
+        filters={<RoundFilterSelect value={roundId} rounds={rounds} onChange={(v) => { setRoundId(v); setPage(0); }} />} />}>
+      <DataTable columns={columns} data={list.data?.content ?? []} keyExtractor={(m) => m.id}
+        isLoading={list.isLoading} isError={list.isError} errorMessage={getErrorMessage(list.error, "Không tải được danh sách")}
+        emptyIcon={FileText} emptyMessage={q || !isDefaultRound ? "Không có biên bản phù hợp" : "Chưa có biên bản nào"}
+        pagination={{ page, pageSize: PAGE_SIZE, totalElements: list.data?.totalElements ?? 0, totalPages: list.data?.totalPages ?? 0, onPageChange: setPage }} />
+    </DataTableCard>
+  );
+}
+
 export default function UnitMinutesPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const draft = (location.state as NewMinutes | null) ?? null;
   const creating = location.pathname.endsWith("/new");
-  const list = useQuery({ queryKey: ["unit-minutes"], queryFn: () => unitMinutesApi.list(), enabled: !creating });
-  const rows: UnitMinutes[] = list.data ?? [];
 
   return (
     <div className="mx-auto w-full max-w-7xl 2xl:max-w-[1760px] space-y-5 pb-10">
-      <PageHeader title={creating ? "Lập biên bản họp đơn vị" : "Biên bản họp đơn vị"}
-        breadcrumbs={[{ label: "Biên bản họp đơn vị", href: "/innovations/unit-minutes" }, ...(creating ? [{ label: "Lập mới" }] : [])]} />
+      <PageHeader title={creating ? "Lập biên bản" : pageTitle("unitMinutes")}
+        breadcrumbs={creating ? pageCrumbs("unitMinutes", { label: "Lập biên bản" }) : pageCrumbs("unitMinutes")}
+        help={creating ? undefined : 'Chọn sáng kiến ở trang danh sách sáng kiến rồi bấm "Biên bản họp (Mẫu 3)" để lập biên bản mới.'} />
       {creating ? (
         draft?.innovationIds?.length ? <CreateMinutes draft={draft} /> : (
           <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
@@ -111,33 +148,7 @@ export default function UnitMinutesPage() {
             <Button type="button" variant="outline" size="sm" onClick={() => navigate(-1)}>Quay lại</Button>
           </div>
         )
-      ) : (
-        <DataTableCard title="Đã lập" icon={FileText} totalCount={rows.length}>
-          {list.isLoading ? <p role="status" className="py-6 text-center text-sm text-slate-500">Đang tải…</p>
-            : list.isError ? <p role="alert" className="py-6 text-center text-sm text-red-700">{getErrorMessage(list.error, "Không tải được danh sách")}</p>
-            : !rows.length ? (
-              <div className="flex flex-col items-center gap-2 py-8 text-sm text-slate-500">
-                <p>Chưa có biên bản nào.</p>
-                <p className="flex items-center gap-1"><Plus className="h-4 w-4" />Chọn sáng kiến trên danh sách sáng kiến để lập biên bản.</p>
-              </div>
-            ) : (
-              <div className="grid gap-3">
-                {rows.map((m) => (
-                  <div key={m.id} className="flex min-w-0 flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50/60 p-4 sm:flex-row sm:items-center">
-                    <div className="flex min-w-0 flex-1 items-center gap-3">
-                      <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-[#21409A]"><FileText className="size-5" /></div>
-                      <div className="min-w-0">
-                        <p className="break-words text-sm font-semibold text-slate-900">{m.departmentName ?? "Tất cả đơn vị"} · {m.innovationCount} sáng kiến</p>
-                        <p className="mt-0.5 text-xs text-slate-500">{[m.roundName, m.generatedBy, viDateTime(m.createdAt)].filter(Boolean).join(" · ")}</p>
-                      </div>
-                    </div>
-                    <DocumentActions id={m.id} name={`Bien ban hop don vi - ${m.departmentName ?? "QLKH"}`} />
-                  </div>
-                ))}
-              </div>
-            )}
-        </DataTableCard>
-      )}
+      ) : <MinutesList />}
     </div>
   );
 }

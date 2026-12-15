@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { pageHeading } from "@/constants/navigation";
 import { CouncilList } from "@/features/councils/components/CouncilList";
 import { PageHeader } from "@/components/common/PageHeader";
 
@@ -9,16 +10,11 @@ export default function CouncilEvaluationsPage() {
     <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
       {/* ── Page Header ── */}
       <PageHeader
-        breadcrumbs={[
-          { label: "Hội đồng Thẩm định" },
-          { label: "Kết quả Đánh giá Thẩm định" },
-        ]}
-        title="Kết quả Đánh giá Thẩm định"
+        {...pageHeading("councilEvaluations")}
       />
 
       {/* ── Council List for Evaluation Results ── */}
       <CouncilList
-        title="Hội đồng đã hoàn thành thẩm định"
         isMyCouncils={true}
         statusFilter="COMPLETED"
         onCouncilClick={(id) => navigate(`/councils/${id}`)}

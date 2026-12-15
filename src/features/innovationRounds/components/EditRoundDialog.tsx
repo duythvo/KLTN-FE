@@ -13,11 +13,7 @@ import type {
 InnovationRoundResponse,
 } from "@/services/innovationRound.types";
 import { format } from "date-fns";
-import {
-Edit,
-Loader2,
-Save,
-} from "lucide-react";
+import { Pencil, Loader2, Save } from "lucide-react";
 import { useEffect,useState } from "react";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/utils";
@@ -91,7 +87,7 @@ export function EditRoundDialog({ round, isOpen, onClose }: EditRoundDialogProps
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="text-lg font-bold text-[#21409A] flex items-center gap-2">
-            <Edit className="h-5 w-5" />
+            <Pencil className="h-5 w-5" />
             Chỉnh sửa đợt sáng kiến
           </DialogTitle>
         </DialogHeader>

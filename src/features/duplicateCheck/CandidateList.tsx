@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { statusLabel } from "@/features/innovations/status";
 import { Columns2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CompareDialog } from "./CompareDialog";
@@ -8,7 +9,7 @@ import type { CompareResult, DuplicateCandidate } from "./api";
 function CandidateMeta({ c }: { c: DuplicateCandidate }) {
   const tags = [
     c.mine ? "Sáng kiến của bạn" : c.sameAuthor ? "Cùng tác giả" : null,
-    c.otherStatus === "KHOA_REJECTED" ? "Khoa từ chối" : c.otherStatus === "TRUONG_REJECTED" ? "Trường từ chối" : null,
+    c.otherStatus === "KHOA_REJECTED" || c.otherStatus === "TRUONG_REJECTED" ? statusLabel(c.otherStatus) : null,
   ].filter(Boolean);
   if (!tags.length) return null;
   return (
@@ -20,7 +21,7 @@ function CandidateMeta({ c }: { c: DuplicateCandidate }) {
 
 /** "Đã công nhận" có màu riêng — cùng màu trạng thái FINAL_APPROVED ở các danh sách khác (status.ts). */
 function RecognizedChip() {
-  return <span className="ml-1.5 inline-flex rounded-full bg-emerald-100 px-1.5 align-middle text-[11px] font-medium text-emerald-800">Đã công nhận</span>;
+  return <span className="ml-1.5 inline-flex rounded-full bg-emerald-100 px-1.5 align-middle text-[11px] font-medium text-emerald-800">{statusLabel("FINAL_APPROVED")}</span>;
 }
 
 /** 3 sáng kiến giống nhất (xếp từ giống nhất) + [So sánh]. AI không kết luận trùng — người xem tự so sánh. */

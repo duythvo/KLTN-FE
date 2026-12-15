@@ -1,12 +1,6 @@
 "use client"
 
-import {
-  CircleCheck,
-  Info,
-  LoaderCircle,
-  OctagonX,
-  TriangleAlert,
-} from "lucide-react"
+import { CircleCheck, Info, LoaderCircle, OctagonX, AlertTriangle } from "lucide-react";
 import { useTheme } from "next-themes"
 import { Toaster as Sonner } from "sonner"
 
@@ -24,7 +18,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       icons={{
         success: <CircleCheck className="h-4 w-4 shrink-0 text-emerald-600" />,
         info: <Info className="h-4 w-4 shrink-0 text-[#21409A]" />,
-        warning: <TriangleAlert className="h-4 w-4 shrink-0 text-amber-600" />,
+        warning: <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />,
         error: <OctagonX className="h-4 w-4 shrink-0 text-red-600" />,
         loading: <LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-[#21409A]" />,
       }}

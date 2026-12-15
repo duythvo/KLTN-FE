@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { Eye, FilePenLine, FileText, Paperclip } from "lucide-react";
+import { Eye, Pencil, FileText, Paperclip } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { saveDownload } from "@/features/formTemplates/download";
@@ -53,7 +53,7 @@ export function InnovationDocuments({ innovationId, editable }: { innovationId: 
         </h3>
         {editable && (
           <Button size="sm" variant="outline" onClick={() => navigate(`/innovations/create?edit=${innovationId}`)}>
-            <FilePenLine className="size-4" />Chỉnh sửa hồ sơ
+            <Pencil className="size-4" />Chỉnh sửa hồ sơ
           </Button>
         )}
       </div>

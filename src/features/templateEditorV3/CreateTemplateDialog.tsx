@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FilePenLine, FileUp } from "lucide-react";
+import { Pencil, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -38,7 +38,7 @@ export function CreateTemplateDialog({ initial, rounds, onClose, onStart }: {
         </DialogHeader>
         <label className={`flex min-w-0 cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed p-5 text-center ${file ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-slate-300 bg-slate-50 text-[#21409A]"}`}
           onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files[0]); }}>
-          <FileUp className="size-5" />
+          <Upload className="size-5" />
           <span className="max-w-full break-words text-sm font-medium">{file ? file.name : "Chọn hoặc thả file .docx"}</span>
           <input aria-label="File Word" type="file" accept=".docx" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
         </label>
@@ -72,7 +72,7 @@ export function CreateTemplateDialog({ initial, rounds, onClose, onStart }: {
           <Button className="bg-[#21409A] text-white hover:bg-[#1b347d]" disabled={!file || !name.trim() || !templateType}
             onClick={() => file && templateType && onStart({ file, name: name.trim(), innovationRoundId: round || null, templateType,
               targetAudience: audience })}>
-            <FilePenLine className="size-4" />Soạn mẫu
+            <Pencil className="size-4" />Soạn mẫu
           </Button>
         </DialogFooter>
       </DialogContent>

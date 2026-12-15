@@ -1,4 +1,5 @@
 import { RefreshButton } from "@/components/common/RefreshButton";
+import { pageHeading, pageTitle } from "@/constants/navigation";
 import { InnovationSelectionBar } from "@/features/unitMinutes/InnovationSelection";
 import { useInnovationSelection } from "@/features/unitMinutes/useInnovationSelection";
 import { innovationApi } from "@/features/innovations/api";
@@ -8,7 +9,6 @@ import { InnovationIndicators } from "@/features/innovations/components/Innovati
 import { InnovationStageSelect } from "@/features/innovations/components/InnovationStageTabs";
 import { useStageCounts } from "@/features/innovations/hooks/useStageCounts";
 import { ALL_STAGE, initialStage, stageOf, stageParam } from "@/features/innovations/listStages";
-import { INNOVATION_STATUS_CONFIG } from "@/features/innovations/status";
 import {
 DataTable,
 DataTableCard,
@@ -18,14 +18,9 @@ TableViewButton,
 } from "@/components/common";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
-import {
-Select,
-SelectContent,
-SelectItem,
-SelectTrigger,
-SelectValue,
-} from "@/components/ui/select";
 import { useAuth } from "@/context/AuthContext";
+import { StatusFilterSelect } from "@/features/innovations/components/StatusFilterSelect";
+import { RoundFilterSelect } from "@/features/innovationRounds/components/RoundFilterSelect";
 import { useRoundFilter } from "@/features/innovationRounds/hooks/useRoundFilter";
 import { InnovationStatusBadge } from "@/features/innovations/components/InnovationStatusBadge";
 import { useDepartmentInnovations } from "@/features/innovations/hooks/useDepartmentInnovations";
@@ -33,7 +28,6 @@ import type { InnovationResponse } from "@/services/innovation.types";
 import { format } from "date-fns";
 import { vi } from "date-fns/locale";
 import {
-FileText,
 Shield,
 } from "lucide-react";
 import { useState } from "react";
@@ -99,34 +93,21 @@ export default function FacultyInnovationsPage() {
     <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
       {/* ── Page Header ── */}
       <PageHeader
-        breadcrumbs={[
-          { label: "Quản lý Sáng kiến" },
-          { label: "Danh sách Sáng kiến Khoa" },
-        ]}
-        title="Danh sách Sáng kiến Khoa"
-        badge={
-          user?.departmentName ? (
-            <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-[#21409A] border border-blue-200">
-              {user.departmentName}
-            </span>
-          ) : undefined
-        }
+        {...pageHeading("facultyInnovations")}
+        title={user?.departmentName ? `${pageTitle("facultyInnovations")} · ${user.departmentName}` : pageTitle("facultyInnovations")}
         actions={
           <Button
             onClick={() => navigate("/faculty/councils")}
             className="bg-[#21409A] hover:bg-[#1b347d] text-white shadow-xs text-xs gap-1.5 shrink-0"
           >
             <Shield className="h-4 w-4" />
-            Hội đồng thẩm định Khoa
+            {pageTitle("facultyCouncils")}
           </Button>
         }
         className="mb-0"
       />
 
       <DataTableCard
-        title={currentStage.label}
-        titleIcon={FileText}
-        badgeCount={totalElements}
         headerActions={
           <div className="flex flex-wrap items-center gap-2">
             <InnovationSelectionBar selection={selection} total={totalElements} fetchAll={fetchAll}
@@ -149,33 +130,9 @@ export default function FacultyInnovationsPage() {
               <>
                 <InnovationStageSelect scope="FACULTY" value={stage} counts={counts.data}
                   onChange={next => { setStage(next); setStatus("ALL"); setPage(0); }} />
-                {currentStage.statuses.length > 0 && <Select value={status} onValueChange={(v) => { setStatus(v); setPage(0); }}>
-                  <SelectTrigger className="w-full sm:w-44 h-9 text-xs bg-white" aria-label="Trạng thái">
-                    <SelectValue placeholder="Trạng thái" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ALL" className="text-xs">Tất cả trạng thái</SelectItem>
-                    {currentStage.statuses.map((value) => (
-                      <SelectItem key={value} value={value} className="text-xs">
-                        {INNOVATION_STATUS_CONFIG[value].label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>}
+                <StatusFilterSelect statuses={currentStage.statuses} value={status} onChange={(v) => { setStatus(v); setPage(0); }} />
 
-                <Select value={roundId} onValueChange={(v) => { setRoundId(v); setPage(0); }}>
-                  <SelectTrigger className="w-full sm:w-48 h-9 text-xs bg-white">
-                    <SelectValue placeholder="Đợt sáng kiến" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ALL" className="text-xs">Tất cả đợt</SelectItem>
-                    {rounds.map((r) => (
-                      <SelectItem key={r.id} value={r.id} className="text-xs">
-                        {r.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <RoundFilterSelect value={roundId} rounds={rounds} onChange={(v) => { setRoundId(v); setPage(0); }} />
               </>
             }
           />
@@ -211,17 +168,21 @@ export default function FacultyInnovationsPage() {
               ),
             },
             {
-              header: "Đợt áp dụng",
+              header: "Đợt",
+              hidden: roundId !== "ALL",
               className: "w-44 text-xs text-slate-600",
               cell: (item: InnovationResponse) => (
                 <span className="line-clamp-1">{item.innovationRoundResponse?.name || "Đợt chung"}</span>
               ),
             },
             {
-              header: "Tiến độ cấp Khoa",
+              header: "Tiến độ chấm",
+              help: "Số phiếu đã chấm / số thành viên được chấm · điểm trung bình. Điểm in nghiêng là tạm tính, chưa chốt.",
+              className: "whitespace-nowrap text-xs text-slate-600",
               cell: (item:InnovationResponse) => {
                 const row=progress.data?.find(r=>r.innovationId===item.id);
-                return !item.isScore ? "Chỉ theo dõi" : progress.isError ? "Không tải được tiến độ" : progress.isPending ? "Đang tải…" : !row ? "Chưa phân công" : <div className="space-y-1"><p>{row.submittedCount}/{row.eligibleCount} phiếu</p><p className="text-sm text-slate-500">{row.averageScore?.toFixed(1) ?? "—"} điểm · {row.provisional ? "Tạm tính":"Đã chốt"}</p></div>;
+                return !item.isScore ? "Chỉ theo dõi" : progress.isError ? "—" : progress.isPending ? "…" : !row ? "Chưa vào hội đồng"
+                  : <span>{row.submittedCount}/{row.eligibleCount} phiếu · <span className={row.provisional ? "italic" : "font-medium text-slate-800"}>{row.averageScore?.toFixed(1) ?? "—"}</span></span>;
               },
             },
             {
@@ -233,6 +194,7 @@ export default function FacultyInnovationsPage() {
             },
             {
               header: "Trạng thái",
+              hidden: status !== "ALL",
               align: "left",
               width: "w-36",
               cell: (item: InnovationResponse) => <div className="flex flex-wrap items-center gap-1"><InnovationStatusBadge status={item.status} /></div>,
