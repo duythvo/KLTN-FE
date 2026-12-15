@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import { CalendarClock, Check } from "lucide-react";
@@ -24,6 +25,9 @@ interface RoundSchedule {
 
 const myScheduleKey = ["my-schedule"] as const;
 
+/** Hiện tối đa 2 đợt có hạn gần nhất; còn lại bấm "Xem thêm". */
+const VISIBLE = 2;
+
 const short = (d?: string | null) => (d ? format(parseISO(d), "dd/MM") : "?");
 
 /** Trang chủ: đợt đang hoạt động, giai đoạn hiện tại, hạn gần nhất (theo lịch khoa của người dùng). */
@@ -41,8 +45,11 @@ export function CurrentRoundBanner() {
     queryFn: async () => (await innovationApi.editableSubmitted()).data.result ?? [],
     enabled: creator,
   });
-  const rounds = schedule.data ?? [];
-  if (rounds.length === 0) return null;
+  const [showAll, setShowAll] = useState(false);
+  const all = [...(schedule.data ?? [])].sort((a, b) =>
+    (a.nextDeadline?.daysLeft ?? Number.MAX_SAFE_INTEGER) - (b.nextDeadline?.daysLeft ?? Number.MAX_SAFE_INTEGER));
+  if (all.length === 0) return null;
+  const rounds = showAll ? all : all.slice(0, VISIBLE);
   const editableCount = editable.data?.length ?? 0;
 
   return (
@@ -88,6 +95,11 @@ export function CurrentRoundBanner() {
           </ol>
         </section>
       ))}
+      {all.length > VISIBLE && (
+        <Button variant="ghost" size="sm" className="text-[#21409A]" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
+          {showAll ? "Thu gọn" : `Xem thêm ${all.length - VISIBLE} đợt đang hoạt động`}
+        </Button>
+      )}
     </div>
   );
 }
