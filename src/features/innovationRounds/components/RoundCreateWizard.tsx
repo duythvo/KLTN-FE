@@ -129,7 +129,7 @@ const PHASE_NAMES: Record<PhaseType, string> = {
 };
 const createInitialPhases = (): PhaseItemState[] => (["SUBMISSION", "SCORING", "ANNOUNCEMENT"] as const).map((type, index) => ({
   id: `phase-${index + 1}`, name: defaultPhaseName(type, "KHOA"), phaseType: type, reviewCouncilLevel: "KHOA",
-  startDate: "", endDate: "", description: "", isDeadline: type === "SUBMISSION", allowLateSubmission: false, lateSubmissionUntil: "",
+  startDate: "", endDate: "", description: "", isDeadline: false, allowLateSubmission: false, lateSubmissionUntil: "",
 }));
 
 export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: RoundCreateWizardProps) {
