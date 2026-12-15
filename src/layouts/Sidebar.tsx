@@ -37,9 +37,46 @@ UserCircle,
 Users,
 X,
 } from "lucide-react";
-import { useEffect,useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { NavLink } from "react-router-dom";
 import { useNavLocation } from "@/lib/navOrigin";
+
+// ─── Flyout (sidebar thu gọn) ─────────────────────────────────────────────────
+// Menu con / tooltip khi thu gọn phải render ra body: nằm trong <nav overflow-y-auto> thì bị cắt mất, không thấy gì.
+
+function useFlyout() {
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const keep = () => window.clearTimeout(timer.current);
+  return {
+    anchor,
+    show: (e: React.MouseEvent<HTMLElement>) => { keep(); setAnchor(e.currentTarget.getBoundingClientRect()); },
+    hide: () => { keep(); timer.current = window.setTimeout(() => setAnchor(null), 120); },
+    close: () => { keep(); setAnchor(null); },
+    keep,
+  };
+}
+
+/** Đặt sát mép phải mục được rê chuột; {@code center}: canh giữa theo chiều dọc (tooltip), không thì canh đỉnh và không tràn khỏi màn hình. */
+function Flyout({ anchor, center = false, onEnter, onLeave, className, children }: {
+  anchor: DOMRect; center?: boolean; onEnter?: () => void; onLeave?: () => void; className?: string; children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || center) return;
+    el.style.top = `${Math.max(8, Math.min(anchor.top, window.innerHeight - el.offsetHeight - 8))}px`;
+  }, [anchor, center]);
+  return createPortal(
+    <div ref={ref} onMouseEnter={onEnter} onMouseLeave={onLeave}
+      className={cn("fixed z-[60] animate-in fade-in slide-in-from-left-1 duration-150", center && "-translate-y-1/2", className)}
+      style={{ left: anchor.right + 8, top: center ? anchor.top + anchor.height / 2 : anchor.top }}>
+      {children}
+    </div>,
+    document.body,
+  );
+}
 
 // ─── Navigation config ────────────────────────────────────────────────────────
 
@@ -89,10 +126,11 @@ function NavItemLink({
 }: NavItem & { onItemClick?: () => void; isCollapsed?: boolean }) {
   const location = useNavLocation();
   const active = isMatch ? isMatch(location.pathname) : location.pathname === to;
+  const flyout = useFlyout();
 
   if (isCollapsed) {
     return (
-      <div className="group relative flex justify-center py-1 select-none">
+      <div className="group relative flex justify-center py-1 select-none" onMouseEnter={flyout.show} onMouseLeave={flyout.close}>
         <NavLink
           to={to!}
           id={`nav-${to?.replace(/\//g, "-").replace(/^-/, "")}`}
@@ -116,11 +154,12 @@ function NavItemLink({
           {!!badge && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" aria-label={`${badge} việc đang chờ`} />}
         </NavLink>
 
-        {/* Floating Tooltip: smooth fade & subtle translate, no jank */}
-        <div className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 z-50 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-[opacity,transform] duration-150 ease-out rounded-md bg-slate-900 px-2.5 py-1 text-xs font-medium text-white shadow-md whitespace-nowrap select-none">
-          <span className="absolute -left-1 top-1/2 -translate-y-1/2 border-4 border-transparent border-r-slate-900" />
-          {label}
-        </div>
+        {flyout.anchor && (
+          <Flyout anchor={flyout.anchor} center className="pointer-events-none rounded-md bg-slate-900 px-2.5 py-1 text-xs font-medium text-white shadow-md whitespace-nowrap select-none">
+            <span className="absolute -left-1 top-1/2 -translate-y-1/2 border-4 border-transparent border-r-slate-900" />
+            {label}
+          </Flyout>
+        )}
       </div>
     );
   }
@@ -154,7 +193,7 @@ function NavItemLink({
                 isCurrentActive ? "text-[#21409A]" : "text-slate-400 group-hover:text-[#21409A]"
               )}
             />
-            <span className="flex-1 truncate whitespace-nowrap">{label}</span>
+            <span className="flex-1 whitespace-normal leading-snug">{label}</span>
             {!!badge && <span className="ml-auto min-w-5 rounded-full bg-rose-500 px-1.5 text-center text-xs font-semibold leading-5 text-white" aria-label={`${badge} việc đang chờ`}>{badge > 99 ? "99+" : badge}</span>}
           </>
         );
@@ -197,11 +236,12 @@ function NavDropdownItem({
   }, [isAnyChildActive]);
 
   const firstChild = children[0];
+  const flyout = useFlyout();
 
   // Collapsed Mode with Floating Popover & Direct Navigation to First Child
   if (isCollapsed) {
     return (
-      <div className="group relative flex justify-center py-1 select-none">
+      <div className="group relative flex justify-center py-1 select-none" onMouseEnter={flyout.show} onMouseLeave={flyout.hide}>
         {firstChild ? (
           <NavLink
             to={firstChild.to}
@@ -249,8 +289,10 @@ function NavDropdownItem({
           </button>
         )}
 
-        {/* Floating Submenu on hover: instant-open with smooth GPU slide & fade */}
-        <div className="pointer-events-none opacity-0 -translate-x-1 group-hover:pointer-events-auto group-hover:opacity-100 group-hover:translate-x-0 transition-[opacity,transform] duration-150 ease-out absolute left-full top-0 ml-2 z-50 w-56 rounded-xl bg-white p-1.5 shadow-lg border border-slate-200 before:content-[''] before:absolute before:-left-3 before:top-0 before:w-3 before:h-full select-auto">
+        {/* Menu con khi rê chuột: render ra body (không bị khung cuộn của sidebar cắt) */}
+        {flyout.anchor && (
+        <Flyout anchor={flyout.anchor} onEnter={flyout.keep} onLeave={flyout.hide}
+          className="w-60 rounded-xl bg-white p-1.5 shadow-lg border border-slate-200 before:content-[''] before:absolute before:-left-3 before:top-0 before:w-3 before:h-full select-auto">
           <div className="px-2.5 py-1.5 border-b border-slate-100 text-xs font-bold text-slate-800 flex items-center gap-2">
             <Icon className="h-4 w-4 text-[#21409A] shrink-0" />
             <span className="truncate">{label}</span>
@@ -266,7 +308,7 @@ function NavDropdownItem({
                 <NavLink
                   key={subItem.to}
                   to={subItem.to}
-                  onClick={onItemClick}
+                  onClick={() => { flyout.close(); onItemClick?.(); }}
                   className={cn(
                     "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors duration-150",
                     active
@@ -286,7 +328,8 @@ function NavDropdownItem({
               );
             })}
           </div>
-        </div>
+        </Flyout>
+        )}
       </div>
     );
   }
@@ -299,7 +342,7 @@ function NavDropdownItem({
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         className={cn(
-          "group relative flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-medium whitespace-nowrap overflow-hidden transition-colors duration-150 ease-out cursor-pointer",
+          "group relative flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-medium overflow-hidden transition-colors duration-150 ease-out cursor-pointer",
           isAnyChildActive
             ? "bg-[#21409A]/10 text-[#21409A] font-semibold"
             : "text-slate-600 hover:bg-slate-100 hover:text-[#21409A]"
@@ -315,7 +358,7 @@ function NavDropdownItem({
               isAnyChildActive ? "text-[#21409A]" : "text-slate-400 group-hover:text-[#21409A]"
             )}
           />
-          <span className="truncate whitespace-nowrap">{label}</span>
+          <span className="whitespace-normal text-left leading-snug">{label}</span>
         </div>
         <ChevronDown
           className={cn(
@@ -325,15 +368,14 @@ function NavDropdownItem({
         />
       </button>
 
-      {/* Submenu Children: Fast & Butter-Smooth max-height transition (zero CPU stutter) */}
+      {/* Menu con: grid 0fr → 1fr mở đúng chiều cao thật (nhãn dài xuống dòng vẫn không bị cắt / đè nhóm dưới) */}
       <div
         className={cn(
-          "overflow-hidden transition-[max-height,opacity] duration-200 ease-out",
-          isOpen ? "opacity-100" : "opacity-0 pointer-events-none"
+          "grid transition-[grid-template-rows,opacity] duration-200 ease-out",
+          isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0 pointer-events-none"
         )}
-        // chiều cao theo số mục con (mỗi mục ~36px): max-h cố định làm mục cuối bị cắt, đè lên nhóm dưới
-        style={{ maxHeight: isOpen ? children.length * 40 + 24 : 0 }}
       >
+        <div className="min-h-0 overflow-hidden">
         <div className="relative ml-4 pl-3.5 space-y-0.5 border-l-2 border-blue-100/80 py-1 my-0.5">
           {children.map((subItem) => {
             const SubIcon = subItem.icon;
@@ -347,7 +389,7 @@ function NavDropdownItem({
                 to={subItem.to}
                 onClick={onItemClick}
                 className={cn(
-                  "group relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap overflow-hidden transition-colors duration-150",
+                  "group relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors duration-150",
                   active
                     ? "bg-[#21409A]/10 text-[#21409A] font-semibold"
                     : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
@@ -364,10 +406,11 @@ function NavDropdownItem({
                     )}
                   />
                 )}
-                <span className="truncate whitespace-nowrap">{subItem.label}</span>
+                <span className="whitespace-normal leading-snug">{subItem.label}</span>
               </NavLink>
             );
           })}
+        </div>
         </div>
       </div>
     </div>
@@ -486,7 +529,7 @@ export function Sidebar({
           to: "/council/scoring",
           icon: ClipboardCheck,
           show: isInnovationCouncilUser,
-          isMatch: (p: string) => p === "/council/scoring" || (p.startsWith("/councils/") && !p.startsWith("/faculty/") && !p.startsWith("/university/")),
+          isMatch: (p: string) => p === "/council/scoring" || (p.startsWith("/councils/") && p !== "/councils/plan"),
         },
         {
           label: "Kết quả đánh giá",
@@ -746,7 +789,7 @@ export function Sidebar({
                   isDesktopCollapsed ? (
                     gi > 0 && <div className="my-2 border-t border-slate-200/80 mx-2" />
                   ) : (
-                    <p className="px-3 py-1 text-xs font-bold uppercase tracking-wider text-slate-500 truncate whitespace-nowrap select-none">
+                    <p className="px-3 py-1 text-xs font-bold uppercase tracking-wider text-slate-500 leading-snug select-none">
                       {group.label}
                     </p>
                   )

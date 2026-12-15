@@ -71,6 +71,8 @@ export const innovationApi = {
 
   /** GET /api/innovations/{innovationId}/editable — tác giả còn sửa được (bản nháp, hoặc đã nộp mà còn trong hạn nộp) */
   canEdit: (id: string) => apiClient.get<{ result: boolean }>(`/api/innovations/${id}/editable`),
+  /** GET /api/innovations/editable-submitted — id các bài đã nộp của tôi còn sửa được (còn hạn nộp, chưa vào hội đồng) */
+  editableSubmitted: () => apiClient.get<{ result: string[] }>("/api/innovations/editable-submitted"),
 
   /** GET /api/innovations/{innovationId} */
   getById: (id: string) =>

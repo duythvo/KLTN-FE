@@ -207,6 +207,12 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     const rule = library.data.find(r => r.defaultRule);
     if (rule) { loadedDefault.current = true; applyRule(rule); }
   }, [library.data, isEditMode, initialDraft]);
+  // bản nháp lưu trên máy không giữ file: mở lại nháp thì lấy lại file PDF của quyết định đã chọn trong thư viện
+  useEffect(() => {
+    if (isEditMode || !library.data || !initialDraft?.selectedRefDecision) return;
+    const rule = library.data.find(r => r.id === initialDraft.selectedRefDecision);
+    if (rule?.decisionFileName) setCurrentFile(c => c ?? { decisionId: rule.id, name: rule.decisionFileName! });
+  }, [library.data, isEditMode, initialDraft]);
 
   // Every round starts with all three required phase types.
   const [phases, setPhases] = useState<PhaseItemState[]>(
