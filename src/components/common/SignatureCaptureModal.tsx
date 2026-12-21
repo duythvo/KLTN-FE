@@ -58,7 +58,7 @@ function SignatureCaptureBody({
 }: SignatureCaptureModalProps) {
   const isFormMode = mode === "form";
   const [activeTab, setActiveTab] = useState<SigTab>("draw");
-  const [penColor, setPenColor] = useState<string>("#003399"); // Blue by default
+  const [penColor, setPenColor] = useState<string>("#003399"); // mặc định màu xanh
   const lineWidth = 2.5;
   const [uploadedImage, setUploadedImage] = useState<string | null>(null);
   const [hasDrawn, setHasDrawn] = useState<boolean>(false);
@@ -90,7 +90,7 @@ function SignatureCaptureBody({
       .finally(() => setLoadingProfile(false));
   }, [isFormMode]);
 
-  // Initialize canvas
+  // Khởi tạo canvas
   useEffect(() => {
     if (open && activeTab === "draw" && !pendingReplace) {
       setTimeout(() => {

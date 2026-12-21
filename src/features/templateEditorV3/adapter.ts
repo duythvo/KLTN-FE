@@ -17,8 +17,10 @@ export const TAG_PREFIX = "kltn:";
 /** Tiền tố tag của dòng mẫu bảng dữ liệu. */
 export const TABLE_TAG_PREFIX = "kltn:table:";
 
+/** Loại biến KLTN theo tag. */
 export type PlacedKind = "scalar" | "option" | "table" | "column" | "repeat";
 
+/** Một biến đã đặt trong văn bản. */
 export interface PlacedVariable {
   id: string;
   tag: string;
@@ -44,6 +46,7 @@ export interface VariableGeometry {
   offsetYPt: number;
 }
 
+/** Vùng chọn hiện tại trong trình soạn. */
 export interface EditorSelection {
   text: string;
   empty: boolean;
@@ -51,6 +54,7 @@ export interface EditorSelection {
   target?: unknown;
 }
 
+/** Một ảnh / khung ảnh đã đặt trong văn bản. */
 export interface PlacedImage {
   imageId: string;
   name?: string;
@@ -60,6 +64,7 @@ export interface PlacedImage {
   heightPx?: number;
 }
 
+/** Cách chèn biến: sau vùng chọn, thay vùng chọn, hoặc tại con trỏ. */
 export type InsertMode = "after" | "replace" | "caret";
 
 /** Một đoạn văn của thân văn bản kèm chữ thuần (offset là offset chữ của trình soạn). */
@@ -70,6 +75,7 @@ export interface ParagraphText {
   story?: unknown;
 }
 
+/** Hợp đồng giữa giao diện trình soạn v3 và engine DOCX (xem mô tả đầu file). */
 export interface DocxEditorAdapter {
   exportDocx(): Promise<Blob>;
   insertTabSpaces(): Promise<void>;

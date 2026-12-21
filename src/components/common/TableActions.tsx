@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+/** Props của nút hành động trong bảng. */
 export interface TableActionButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   title: string;
   onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;

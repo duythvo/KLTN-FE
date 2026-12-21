@@ -4,11 +4,13 @@ import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { HelpHint } from "./HelpHint";
 
+/** Một mục breadcrumb. */
 export interface BreadcrumbItem {
   label: string;
   href?: string;
 }
 
+/** Props của PageHeader. */
 export interface PageHeaderProps {
   breadcrumbs?: BreadcrumbItem[];
   title: string;

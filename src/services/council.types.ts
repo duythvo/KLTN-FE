@@ -1,9 +1,11 @@
 import type { ApiResponse } from "./auth.types";
 import type { PageResponse } from "./innovation.types";
 
-// ─── Enums ────────────────────────────────────────────────────────────────────
+// ─── Enum ────────────────────────────────────────────────────────────────────────────────
 
+/** Cấp hội đồng. */
 export type ReviewCouncilLevel = "KHOA" | "TRUONG";
+/** Tổng hợp biểu quyết cấp Trường của một sáng kiến. */
 export interface SchoolVoteSummary {
   eligibleCount: number;
   yes: number;
@@ -15,11 +17,14 @@ export interface SchoolVoteSummary {
   status: string;
   blockedReason: string | null;
 }
+/** Vai trò trong hội đồng. */
 export type CouncilMemberRole = "CHU_TICH" | "THU_KY" | "UY_VIEN";
+/** Kết luận của hội đồng. */
 export type CouncilDecisionType = "APPROVED" | "REJECTED";
 
-// ─── Response shapes ──────────────────────────────────────────────────────────
+// ─── Dạng response ───────────────────────────────────────────────────────────────────────
 
+/** Một thành viên hội đồng. */
 export interface CouncilMemberResponse {
   id?: string;
   userId: string;
@@ -30,6 +35,7 @@ export interface CouncilMemberResponse {
   roles?: string[];
 }
 
+/** Thông tin hội đồng (kèm tiến độ). */
 export interface CouncilResponse {
   progress?: { passed: number; rejected: number; pending: number; trackingOnly: number };
   id: string;
@@ -52,6 +58,7 @@ export interface CouncilResponse {
   members: CouncilMemberResponse[];
 }
 
+/** Một sáng kiến trong hội đồng. */
 export interface CouncilInnovationResponse {
   schoolVote?: SchoolVoteSummary | null;
   /** Số phiếu lệch đang chờ người quản lý hội đồng xử lý. */
@@ -86,6 +93,7 @@ export interface CouncilInnovationResponse {
   createdAt?: string;
 }
 
+/** Tổng hợp điểm một sáng kiến trong hội đồng. */
 export interface CouncilResultResponse {
   innovationId: string;
   innovationName: string;
@@ -97,6 +105,7 @@ export interface CouncilResultResponse {
   }[];
 }
 
+/** Một phiếu chấm. */
 export interface CouncilScoreResponse {
   id?: string;
   innovationId: string;
@@ -115,13 +124,16 @@ export interface CouncilScoreResponse {
   rescoreCount?: number;
 }
 
+/** Trạng thái lệch của phiếu chấm. */
 export type DeviationStatus = "NONE" | "FLAGGED" | "RESCORE_REQUESTED" | "ACCEPTED" | "EXPIRED";
+/** Chi tiết lệch của phiếu chấm. */
 export interface DeviationDetail {
   /** Trung vị tổng điểm của hội đồng (2 phiếu: điểm phiếu còn lại). */
   median: number;
   flipsResult: boolean;
   criteria: { criterionId: string; name: string; score: number; median: number; gap: number; maxScore: number }[];
 }
+/** Một phiếu lệch trong danh sách xử lý. */
 export interface CouncilDeviationSheet {
   scoreId: string;
   innovationId: string;
@@ -137,6 +149,7 @@ export interface CouncilDeviationSheet {
   resolvedAt: string | null;
   rescoreCount: number;
 }
+/** Danh sách phiếu lệch và độ lệch hệ thống của từng thành viên. */
 export interface CouncilDeviationResponse {
   threshold: number;
   criterionPct: number;
@@ -145,6 +158,7 @@ export interface CouncilDeviationResponse {
 }
 
 // ─── Chia hội đồng ────────────────────────────────────────────────────────────
+/** Yêu cầu đề xuất chia hội đồng. */
 export interface CouncilPlanRequest {
   level: ReviewCouncilLevel;
   roundId: string;
@@ -152,6 +166,7 @@ export interface CouncilPlanRequest {
   userIds?: string[];
   councilCount?: number;
 }
+/** Một thành viên trong phương án chia. */
 export interface PlannedMember {
   userId: string;
   fullName: string;
@@ -160,6 +175,7 @@ export interface PlannedMember {
   role: CouncilMemberRole;
   sheets: number;
 }
+/** Một sáng kiến trong phương án chia. */
 export interface PlannedInnovation {
   innovationId: string;
   innovationName: string;
@@ -169,12 +185,14 @@ export interface PlannedInnovation {
   eligibleReviewers: number;
   authorIds: string[];
 }
+/** Một hội đồng trong phương án chia. */
 export interface PlannedCouncil {
   key: string;
   name: string;
   members: PlannedMember[];
   innovations: PlannedInnovation[];
 }
+/** Phương án chia hội đồng (ứng viên, hội đồng, chỉ số công bằng, cảnh báo). */
 export interface CouncilPlanResponse {
   suggestedCouncilCount: number;
   councilCount: number;
@@ -219,6 +237,7 @@ export interface CouncilResultItem {
   status: string | null;
   passed: boolean | null;
 }
+/** Kết quả các hội đồng đã đóng cùng cấp. */
 export interface CouncilResultsSummary {
   councils: {
     id: string;
@@ -234,6 +253,7 @@ export interface CouncilResultsSummary {
   /** Một trang của bảng xếp hạng (đã sắp điểm cao trước). */
   items: import("./innovation.types").PageResponse<CouncilResultItem>;
 }
+/** Yêu cầu tạo nhiều hội đồng theo phương án. */
 export interface CouncilBatchRequest {
   level: ReviewCouncilLevel;
   roundId: string;
@@ -245,6 +265,7 @@ export interface CouncilBatchRequest {
   heldInnovationIds?: string[];
 }
 
+/** Kết quả chốt một sáng kiến. */
 export interface CouncilDecisionResponse {
   innovationId: string;
   decision: CouncilDecisionType;
@@ -252,6 +273,7 @@ export interface CouncilDecisionResponse {
   note?: string;
 }
 
+/** Một tiêu chí trên màn hình chấm. */
 export interface CouncilCriterion {
   scoringMode?: "LEVEL" | "SUM";
   id: string;
@@ -260,6 +282,7 @@ export interface CouncilCriterion {
   subCriteria: { id: string; name: string; maxScore: number }[];
 }
 
+/** Điểm một tiêu chí trên phiếu chấm. */
 export interface CouncilCriterionScore {
   selectedLevelId?: string;
   id: string;
@@ -281,6 +304,7 @@ export interface AssignableInnovation {
   sameDepartmentMembers: number;
 }
 
+/** Dữ liệu màn hình chấm điểm. */
 export interface CouncilScoringContext {
   passingScore?: number;
   criteria: CouncilCriterion[];
@@ -291,13 +315,15 @@ export interface CouncilScoringContext {
   warning?: string | null;
 }
 
-// ─── Request shapes ───────────────────────────────────────────────────────────
+// ─── Dạng request ────────────────────────────────────────────────────────────────────────
 
+/** Thành viên + vai trò khi lập hội đồng. */
 export interface CouncilMemberRoleRequest {
   userId: string;
   role: CouncilMemberRole;
 }
 
+/** Yêu cầu lập hội đồng. */
 export interface CouncilCreateRequest {
   code?: string;
   name: string;
@@ -309,12 +335,13 @@ export interface CouncilCreateRequest {
   departmentId?: string;
   roundId?: string;
   members?: CouncilMemberRoleRequest[];
-  /** Legacy fields */
+  /** Các trường cũ */
   memberIds?: string[];
   chairpersonId?: string;
   secretaryId?: string;
 }
 
+/** Yêu cầu cập nhật hội đồng. */
 export interface CouncilUpdateRequest {
   name: string;
   finishAt?: string;
@@ -322,16 +349,19 @@ export interface CouncilUpdateRequest {
   endDate?: string;
 }
 
+/** Yêu cầu gán sáng kiến vào hội đồng. */
 export interface CouncilAssignRequest {
   innovationIds: string[];
 }
 
+/** Phiếu chấm gửi lên. */
 export interface CouncilScoreRequest {
   actualScore: number;
   scoreLevel?: "DAT" | "KHONG_DAT" | string;
   content?: string | Record<string, unknown>;
 }
 
+/** Yêu cầu chốt kết quả (quy trình cũ). */
 export interface CouncilDecisionRequest {
   decision: CouncilDecisionType;
   note?: string;
@@ -339,10 +369,17 @@ export interface CouncilDecisionRequest {
 
 // ─── Kiểu response API đặt sẵn ─────────────────────────────────────────────────────
 
+/** Response một hội đồng. */
 export type ApiCouncilResponse = ApiResponse<CouncilResponse>;
+/** Response một trang hội đồng. */
 export type ApiCouncilPageResponse = ApiResponse<PageResponse<CouncilResponse>>;
+/** Response một trang sáng kiến của hội đồng. */
 export type ApiCouncilInnovationPageResponse = ApiResponse<PageResponse<CouncilInnovationResponse>>;
+/** Response kết quả của hội đồng. */
 export type ApiCouncilResultListResponse = ApiResponse<CouncilResultResponse[]>;
+/** Response một phiếu chấm. */
 export type ApiCouncilScoreResponse = ApiResponse<CouncilScoreResponse>;
+/** Response kết quả chốt. */
 export type ApiCouncilDecisionResponse = ApiResponse<CouncilDecisionResponse>;
+/** Response sau khi gán sáng kiến. */
 export type ApiCouncilAssignResponse = ApiResponse<CouncilInnovationResponse[]>;

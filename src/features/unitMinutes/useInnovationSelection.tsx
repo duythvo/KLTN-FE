@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ColumnDef } from "@/components/common/DataTable";
 import type { InnovationResponse } from "@/services/innovation.types";
 
+/** Chế độ chọn sáng kiến: xuất Excel hoặc lập biên bản. */
 export type SelectionMode = "excel" | "minutes";
 
 /**

@@ -276,7 +276,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     (type) => !selectedTemplates.some((t) => t.templateType?.toUpperCase() === type),
   );
 
-  // ── Mutations ──
+  // ── Thay đổi dữ liệu ──
   const { mutate: createRound, isPending: isCreating } = useCreateInnovationRound();
   const { mutate: updateRound, isPending: isUpdating } = useUpdateInnovationRound();
   const isSubmitting = isCreating || isUpdating;
@@ -484,7 +484,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     }
   };
 
-  // ── Score Calculation ──
+  // ── Tính điểm ──
   const totalScore = useMemo(() => {
     return criteriaList.reduce((acc, c) => acc + (Number(c.maxScore) || 0), 0);
   }, [criteriaList]);

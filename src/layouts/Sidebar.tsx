@@ -106,7 +106,7 @@ function Flyout({
   );
 }
 
-// ─── Navigation config ────────────────────────────────────────────────────────
+// ─── Cấu hình điều hướng ─────────────────────────────────────────────────────────────────
 
 interface NavSubItem {
   label: string;
@@ -131,7 +131,7 @@ interface NavGroup {
   items: NavItem[];
 }
 
-// ─── Component Props ──────────────────────────────────────────────────────────
+// ─── Props của component ─────────────────────────────────────────────────────────────────
 
 interface SidebarProps {
   isOpen?: boolean;

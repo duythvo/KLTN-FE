@@ -12,6 +12,7 @@ import { innovationRoundApi } from "../api";
 import { decisionFileApi } from "../scoringRuleApi";
 import { ScoringCriteriaEditor } from "./ScoringCriteriaEditor";
 
+/** Thông tin quyết định / bộ quy tắc hiển thị trên DecisionOverview. */
 export interface DecisionOverviewData {
   decisionNumber?: string;
   title?: string;

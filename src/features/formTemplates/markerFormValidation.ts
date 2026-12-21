@@ -3,7 +3,9 @@ import type { FieldSchema } from "@/services/formTemplate.types";
 import { presetIssue, presetOf } from "./validationPresets";
 import { computeValues } from "./computed";
 
+/** Giá trị form biểu mẫu (khóa trường → giá trị). */
 export type MarkerFormValues = Record<string, unknown>;
+/** Một lỗi giá trị: đường dẫn ô và thông báo. */
 export interface ValueIssue {
   path: (string | number)[];
   message: string;

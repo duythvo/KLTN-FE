@@ -10,6 +10,7 @@ const KEY = "nav_origin";
 // unit-minutes là trang riêng (Biên bản họp đơn vị), không phải chi tiết sáng kiến
 const DETAIL = /^\/innovations\/(?!(?:create|unit-minutes)$)[^/]+$/;
 
+/** Trang gốc đã mở trang chi tiết. */
 export type NavOrigin = { pathname: string; search: string };
 
 /** Đường dẫn có phải trang chi tiết sáng kiến. */

@@ -21,6 +21,7 @@ const PHASE_TYPE_LABELS: Record<PhaseType, string> = {
   ANNOUNCEMENT: "Công bố",
 };
 
+/** Trạng thái giai đoạn so với hôm nay. */
 export type PhaseStatus = "COMPLETED" | "ACTIVE" | "UPCOMING";
 
 /** Trạng thái của giai đoạn so với hôm nay: sắp tới / đang diễn ra / đã xong. */

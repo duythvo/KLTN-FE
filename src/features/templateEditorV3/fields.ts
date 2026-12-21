@@ -101,6 +101,7 @@ export function tableField(
   };
 }
 
+/** Kết quả đối chiếu cấu hình với văn bản. */
 export interface Reconciled {
   fields: FieldSchema[];
   /** các trường đã cấu hình nhưng không (hoặc không còn) có trong văn bản */

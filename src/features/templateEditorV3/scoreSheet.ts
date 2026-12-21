@@ -8,6 +8,7 @@ import type { V3TableAnalysis, V3TableCell } from "./api";
  * điểm tối đa của nhóm (mức 60 / 50 / 30 / 0) — lấy đúng một mức được chọn. Dòng "Tổng" cộng các nhóm.
  */
 export type ColumnRole = "keep" | "number" | "criterion" | "max" | "score" | "note";
+/** Một cột của bảng chấm điểm và vai trò của nó. */
 export interface SheetColumn {
   gridStart: number;
   header: string;
@@ -15,7 +16,9 @@ export interface SheetColumn {
   code: string;
   fillStep?: number;
 }
+/** Loại dòng của bảng chấm điểm. */
 export type RowKind = "score" | "sum" | "pick" | "total" | "skip";
+/** Một dòng của bảng chấm điểm. */
 export interface SheetRow {
   row: number;
   number: string;
@@ -25,6 +28,7 @@ export interface SheetRow {
   kind: RowKind;
   code: string;
 }
+/** Một ô sẽ thành biến khi quét bảng chấm điểm. */
 export interface CellSpec {
   row: number;
   gridStart: number;

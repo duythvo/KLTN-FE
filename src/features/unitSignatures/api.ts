@@ -2,6 +2,7 @@ import { apiClient } from "@/lib/axios";
 import type { PageResponse } from "@/services/innovation.types";
 import { documentBlob } from "@/features/unitMinutes/api";
 
+/** Một văn bản chờ / đã ký của đơn vị. */
 export interface UnitSignatureRow {
   documentId: string;
   innovationId: string;
@@ -14,6 +15,7 @@ export interface UnitSignatureRow {
   signerName?: string;
   signedAt?: string;
 }
+/** Một lần ký văn bản. */
 export interface SignatureHistoryItem {
   documentId: string;
   documentName?: string;

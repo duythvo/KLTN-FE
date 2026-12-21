@@ -7,6 +7,7 @@ import { statusFilterValue } from "./status";
  */
 export type ListScope = "FACULTY" | "SCHOOL";
 
+/** Một tab của danh sách sáng kiến. */
 export interface ListStage {
   key: string;
   label: string;

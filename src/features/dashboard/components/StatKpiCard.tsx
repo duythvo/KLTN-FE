@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { AnimatedNumber } from "./AnimatedNumber";
 
+/** Props của StatKpiCard. */
 export interface StatKpiCardProps {
   title: string;
   value: number | string;

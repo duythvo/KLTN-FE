@@ -10,7 +10,7 @@ export const dashboardKeys = {
   statistics: () => [...dashboardKeys.all, "statistics"] as const,
 };
 
-// ─── Hook ─────────────────────────────────────────────────────────────────────
+// ─── Hook ────────────────────────────────────────────────────────────────────────────────
 
 /**
  * Lấy và cache số liệu thống kê qua React Query.

@@ -1,6 +1,7 @@
 import { apiClient } from "@/lib/axios";
 import type { InnovationDecisionRequest, ScoringCriteriaResponse } from "@/services/innovationRound.types";
 import type { PageResponse } from "@/services/innovation.types";
+/** Một bộ quy tắc chấm trong thư viện. */
 export interface ScoringRuleSet {
   id: string;
   title: string;

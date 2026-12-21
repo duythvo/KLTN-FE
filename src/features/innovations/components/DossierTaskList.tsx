@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 
+/** Một việc trong danh sách hồ sơ cần hoàn thành. */
 export interface DossierTask {
   key: string;
   label: string;

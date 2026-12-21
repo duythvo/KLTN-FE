@@ -3,6 +3,7 @@ import { apiClient } from "@/lib/axios";
 /** AI tìm sáng kiến tương tự (Phase 19, rút gọn 2026-12-13): 3 sáng kiến giống nhất, AI không kết luận trùng. */
 export type SectionKey = "overview" | "problem" | "solution" | "result" | "other";
 
+/** Một sáng kiến có thể trùng (kết quả AI). */
 export interface DuplicateCandidate {
   documentId: string;
   title: string;
@@ -18,6 +19,7 @@ export interface DuplicateCandidate {
   canCompare?: boolean;
 }
 
+/** Kết quả kiểm tra trùng của một sáng kiến. */
 export interface DuplicateCheckView {
   enabled: boolean;
   /** null: chưa kiểm tra lần nào */
@@ -27,12 +29,14 @@ export interface DuplicateCheckView {
   result: { candidates: DuplicateCandidate[] } | null;
 }
 
+/** So sánh một phần giữa hai sáng kiến: chữ và các đoạn trùng. */
 export interface CompareSection {
   section: SectionKey;
   a: { text: string; spans: [number, number][] };
   b: { text: string; spans: [number, number][] };
 }
 
+/** Kết quả so sánh chi tiết hai sáng kiến. */
 export interface CompareResult {
   sections: CompareSection[];
 }
@@ -54,6 +58,7 @@ export const duplicateCheckApi = {
     (await apiClient.post<Api<CompareResult>>(`${base(id)}/draft/compare/${otherId}`)).data.result,
 };
 
+/** Trạng thái lượt đồng bộ kho đối chiếu của AI. */
 export interface SyncStatus {
   running: boolean;
   indexed?: number;
@@ -63,6 +68,7 @@ export interface SyncStatus {
   error?: string | null;
   finishedAt?: string;
 }
+/** Mức dùng AI trong tháng và ngân sách. */
 export interface Usage {
   month: string;
   costUsd: number;

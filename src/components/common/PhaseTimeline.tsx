@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 import { CalendarRange, CheckCircle2, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+/** Trạng thái giai đoạn so với hôm nay. */
 export type PhaseState = "COMPLETED" | "ACTIVE" | "UPCOMING";
+/** Một giai đoạn hiển thị trên PhaseTimeline. */
 export interface PhaseItem {
   key: string;
   /** Dòng ngắn trên tiêu đề (loại giai đoạn). */

@@ -2,6 +2,7 @@ import { cn } from "@/lib/utils";
 import { CalendarRange, FileSpreadsheet, LayoutDashboard, PlusCircle } from "lucide-react";
 import React from "react";
 
+/** Các tab của trang đợt sáng kiến. */
 export type RoundTabId = "overview" | "list" | "create" | "templates";
 
 interface TabItem {

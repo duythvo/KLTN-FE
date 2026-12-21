@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { SectionHeader } from "@/components/common/SectionHeader";
 
+/** Một việc cần làm trên TodoPanel (số lượng + link). */
 export interface TodoItem {
   label: string;
   /** undefined = đang tải */

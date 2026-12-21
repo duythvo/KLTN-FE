@@ -18,7 +18,7 @@ export const councilKeys = {
   results: (id: string) => [...councilKeys.all, "results", id] as const,
 };
 
-// ─── Queries ──────────────────────────────────────────────────────────────────
+// ─── Truy vấn ────────────────────────────────────────────────────────────────────────────
 
 interface UseCouncilsOptions {
   level?: string;
@@ -191,7 +191,7 @@ export function useCouncilResults(councilId: string) {
   });
 }
 
-// ─── Mutations ────────────────────────────────────────────────────────────────
+// ─── Thay đổi dữ liệu ────────────────────────────────────────────────────────────────────
 
 /** 4. Gán sáng kiến vào hội đồng — POST /api/councils/{councilId}/innovations/assign */
 export function useAssignInnovations(councilId: string) {

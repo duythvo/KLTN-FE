@@ -1,3 +1,4 @@
+/** Thông tin khoa / đơn vị. */
 export interface DepartmentResponse {
   id: string;
   departmentName: string;
@@ -9,6 +10,7 @@ export interface DepartmentResponse {
   headFullName?: string | null;
 }
 
+/** Yêu cầu tạo / sửa khoa. */
 export interface DepartmentRequest {
   departmentName: string;
   departmentCode: string;

@@ -1,4 +1,6 @@
+/** Loại sao lưu. */
 export type BackupType = "DATABASE" | "STORAGE" | "FULL";
+/** Một bản sao lưu. */
 export interface SystemBackup {
   id: string;
   type: BackupType;
@@ -11,7 +13,9 @@ export interface SystemBackup {
   description: string | null;
   error: string | null;
 }
+/** Chế độ khôi phục kho file: chỉ file thiếu / ghi đè / đồng bộ y hệt. */
 export type StorageRestoreMode = "MISSING_ONLY" | "OVERWRITE" | "MIRROR";
+/** Tiến độ khôi phục kho file. */
 export interface StorageRestoreStatus {
   mode: StorageRestoreMode;
   dryRun: boolean;
@@ -30,6 +34,7 @@ export interface StorageRestoreStatus {
   failedKeys: string[];
   error: string | null;
 }
+/** Một dòng nhật ký thao tác. */
 export interface AdminAuditEvent {
   id: string;
   createdAt: string;

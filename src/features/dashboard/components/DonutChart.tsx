@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 
+/** Một lát của biểu đồ vành khuyên. */
 export interface DonutItem {
   key: string;
   label: string;

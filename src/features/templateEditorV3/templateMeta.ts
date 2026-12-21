@@ -63,7 +63,7 @@ export function forgetSavedTemplate() {
   try {
     sessionStorage.removeItem(SAVED_KEY);
   } catch {
-    /* storage unavailable */
+    /* không có storage */
   }
 }
 
@@ -75,6 +75,7 @@ export const errorMessage = (e: unknown, fallback: string) => {
   return getErrorMessage(e, fallback) + detail;
 };
 
+/** Thông tin của biểu mẫu cũ (engine đã gỡ) để hiện thông báo. */
 export type OldTemplate = Pick<
   FormTemplateDetailResponse | FormTemplateListResponse,
   "name" | "templateType" | "targetAudience" | "innovationRoundId" | "engineVersion"

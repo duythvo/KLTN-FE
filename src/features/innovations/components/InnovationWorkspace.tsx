@@ -96,7 +96,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
   // ── Trạng thái 4 tab phía dưới ──
   const [activeTab, setActiveTab] = useState("overview");
 
-  // Tab 1: Co-innovators
+  // Tab 1: đồng tác giả
   const [coInnovators, setCoInnovators] = useState<InnovationCoInnovationRequest[]>([]);
   const [newCoName, setNewCoName] = useState("");
   const [newCoEmail, setNewCoEmail] = useState("");
@@ -109,7 +109,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
     enabled: !isNew && !!id,
     queryFn: () => unitSignatureApi.history(id!),
   });
-  // Fetch rounds
+  // Lấy danh sách đợt
   const { rounds = [] } = useInnovationRounds({ page: 0, size: 20 });
 
   useEffect(() => {
@@ -161,11 +161,11 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
       enabled: !!id && existingInnovation?.status === "SUBMITTED" && existingInnovation?.authorId === user?.id,
     }).data === true;
 
-  // Mutations
+  // Thay đổi dữ liệu
   const { mutate: createInnovation, isPending: isCreating } = useCreateInnovation();
   const { mutate: updateInnovation, isPending: isSubmitting } = useUpdateInnovation(id || "");
 
-  // Add co-innovator
+  // Thêm đồng tác giả
   const handleAddCoInnovator = () => {
     if (!newCoName.trim()) {
       toast.error("Vui lòng nhập họ tên đồng tác giả");

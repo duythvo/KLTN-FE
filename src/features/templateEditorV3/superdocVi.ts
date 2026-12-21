@@ -83,7 +83,7 @@ const EXCLUDED_ITEMS: ToolbarItemId[] = [
 
 /** Cụm từ tiếng Anh chính xác → tiếng Việt (nhãn, aria-label, tooltip, lựa chọn dropdown, menu chuột phải, popover link). */
 const PHRASES: Record<string, string> = {
-  // toolbar
+  // thanh công cụ
   Toolbar: "Thanh công cụ",
   "Toolbar separator": "Dấu ngăn cách",
   "Overflow items": "Công cụ khác",
@@ -192,7 +192,7 @@ const PHRASES: Record<string, string> = {
   "TOC Heading": "Tiêu đề mục lục",
   caption: "Chú thích",
   Caption: "Chú thích",
-  // search
+  // tìm kiếm
   Find: "Tìm",
   "Find…": "Tìm…",
   Replace: "Thay thế",

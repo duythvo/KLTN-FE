@@ -12,6 +12,7 @@ import { useOptionalAuth } from "@/context/AuthContext";
 import { canManageRounds } from "@/lib/roleUtils";
 import type { InnovationRoundResponse } from "@/services/innovationRound.types";
 
+/** Các tab của trang đợt sáng kiến. */
 export type RoundTabId = "overview" | "list" | "create" | "templates";
 
 const TAB_CONFIG: Record<

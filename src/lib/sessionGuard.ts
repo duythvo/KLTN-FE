@@ -65,6 +65,6 @@ export function clearReturnPath(): void {
   try {
     localStorage.removeItem(RETURN_KEY);
   } catch {
-    /* ignore */
+    /* bỏ qua */
   }
 }

@@ -1,6 +1,7 @@
 import { apiClient } from "@/lib/axios";
 import type { PageResponse } from "@/services/innovation.types";
 
+/** Sáng kiến chờ quyết định công nhận. */
 export interface PendingRecognition {
   innovationId: string;
   innovationName: string;
@@ -9,6 +10,7 @@ export interface PendingRecognition {
   roundId: string;
   roundName: string;
 }
+/** Một quyết định công nhận đã ban hành. */
 export interface RecognitionDecision {
   id: string;
   roundId: string;
@@ -20,6 +22,7 @@ export interface RecognitionDecision {
   createdAt: string;
   innovations: { innovationId: string; innovationName: string; authorName?: string; departmentName?: string }[];
 }
+/** Yêu cầu ban hành quyết định công nhận. */
 export interface PublishRequest {
   roundId: string;
   decisionNumber: string;

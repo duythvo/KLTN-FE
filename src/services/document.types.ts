@@ -1,7 +1,8 @@
 import type { ApiResponse } from "./auth.types";
 
-// ─── Request shapes ──────────────────────────────────────────────────────────
+// ─── Dạng request ────────────────────────────────────────────────────────────────────────
 
+/** Yêu cầu tạo văn bản từ biểu mẫu. */
 export interface DocumentGenerateRequest {
   innovationId: string;
   formTemplateId: string;
@@ -9,8 +10,9 @@ export interface DocumentGenerateRequest {
   formData: Record<string, unknown>;
 }
 
-// ─── Response shapes ─────────────────────────────────────────────────────────
+// ─── Dạng response ───────────────────────────────────────────────────────────────────────
 
+/** Một văn bản đã tạo. */
 export interface DocumentInstanceResponse {
   id: string;
   templateId: string;
@@ -23,6 +25,9 @@ export interface DocumentInstanceResponse {
 
 // ─── Kiểu response API đặt sẵn ─────────────────────────────────────────────────────
 
+/** Response tạo văn bản (id văn bản). */
 export type ApiDocumentGenerateResponse = ApiResponse<string>;
+/** Response một văn bản đã tạo. */
 export type ApiDocumentInstanceResponse = ApiResponse<DocumentInstanceResponse>;
+/** Response danh sách văn bản đã tạo. */
 export type ApiDocumentInstanceListResponse = ApiResponse<DocumentInstanceResponse[]>;

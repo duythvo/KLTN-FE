@@ -12,7 +12,7 @@ export function StepperBar({
   canGoTo,
 }: {
   steps: string[];
-  /** 1-based */
+  /** tính từ 1 */
   current: number;
   onStep?: (step: number) => void;
   canGoTo?: (step: number) => boolean;

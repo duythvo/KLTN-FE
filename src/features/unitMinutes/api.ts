@@ -1,6 +1,7 @@
 import { apiClient } from "@/lib/axios";
 import type { PageResponse } from "@/services/innovation.types";
 
+/** Một biên bản họp đơn vị (Mẫu 3). */
 export interface UnitMinutes {
   id: string;
   templateId: string;

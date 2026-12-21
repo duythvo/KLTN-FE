@@ -70,6 +70,7 @@ import { useRepeatGroupOutlines } from "./useRepeatGroupOutlines";
 import { ScoreSheetPanel } from "./ScoreSheetPanel";
 import type { CellSpec } from "./scoreSheet";
 
+/** Props của TemplateDocxEditor. */
 export interface TemplateDocxEditorProps {
   roundId?: string;
   /**
@@ -390,7 +391,7 @@ export function TemplateDocxEditor({
     onDirty?.();
   };
 
-  // ---------------------------------------------------------------- sweep → variable
+  // ---------------------------------------------------------------- quét → biến
 
   /** Khóa biến của một content control đã vẽ: kltn:key, kltn:key:option, kltn:table.col, kltn:table:tableKey. */
   const keyOfTag = (tag: string) => {
@@ -685,7 +686,7 @@ export function TemplateDocxEditor({
       `Đã nhân bản [${name}] ngay cạnh biến gốc: kéo bản sao tới chỗ cần lặp lại`,
     );
 
-  // ---------------------------------------------------------------- pictures
+  // ---------------------------------------------------------------- ảnh
 
   const insertPicture = (type: "signature" | "image") =>
     run(
@@ -1192,7 +1193,7 @@ export function TemplateDocxEditor({
     updateField(name, patch);
   };
 
-  // ---------------------------------------------------------------- tables
+  // ---------------------------------------------------------------- bảng
 
   const scanTables = () =>
     run("Đang phân tích bảng…", async () => {
@@ -1293,7 +1294,7 @@ export function TemplateDocxEditor({
       `Đã tạo biến cho bảng chấm điểm. Ô tổng tự cộng; điểm không vượt quá mức tối đa của từng dòng.`,
     );
 
-  // ---------------------------------------------------------------- check & save
+  // ---------------------------------------------------------------- kiểm tra & lưu
 
   const check = async (): Promise<string[]> => {
     const issues: string[] = [];
@@ -1341,7 +1342,7 @@ export function TemplateDocxEditor({
       );
     });
 
-  // ---------------------------------------------------------------- render
+  // ---------------------------------------------------------------- vẽ giao diện
 
   const signatureFields = useMemo(
     () =>
@@ -1506,7 +1507,7 @@ export function TemplateDocxEditor({
               ui={SUPERDOC_UI_VI}
               onReady={({ superdoc }) => {
                 adapter.current = new SuperDocAdapter(superdoc as unknown as SuperDoc);
-                if (import.meta.env.DEV) (window as unknown as { __kltnSuperdoc?: unknown }).__kltnSuperdoc = superdoc; // tests / debugging
+                if (import.meta.env.DEV) (window as unknown as { __kltnSuperdoc?: unknown }).__kltnSuperdoc = superdoc; // cho test / gỡ lỗi
                 setReady(true);
                 void refresh();
               }}

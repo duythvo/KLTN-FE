@@ -19,6 +19,7 @@ export const ROLES = {
   ADMIN: "ADMIN",
 } as const;
 
+/** Tên vai trò tài khoản. */
 export type RoleName = (typeof ROLES)[keyof typeof ROLES];
 
 /** Vai trò vào được phân hệ Sáng kiến (khớp PredefinedRole.INNOVATION_ROLES ở BE). */
@@ -30,7 +31,7 @@ const INNOVATION_ROLES: string[] = [
   ROLES.THU_KY,
 ];
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
+// ─── Hàm hỗ trợ ──────────────────────────────────────────────────────────────────────────
 
 /** Mọi vai trò: ADMIN bao gồm tất cả (giống phân cấp vai trò ở BE). */
 const ALL_ROLES: string[] = Object.values(ROLES);
@@ -72,7 +73,7 @@ export function hasAllRoles(user: UserResponse | null | undefined, ...roles: str
 export const canUseInnovation = (user: UserResponse | null | undefined) =>
   hasRole(user, ROLES.ADMIN, ...INNOVATION_ROLES);
 
-// ─── Convenience predicates ────────────────────────────────────────────────────
+// ─── Hàm kiểm tra tiện dụng ──────────────────────────────────────────────────────────────
 
 /** Là quản trị hệ thống. */
 export const isAdmin = (user: UserResponse | null | undefined) => hasRole(user, ROLES.ADMIN);

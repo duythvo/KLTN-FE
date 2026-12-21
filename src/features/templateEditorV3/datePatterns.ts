@@ -9,6 +9,7 @@
  */
 export type DatePart = "dd" | "MM" | "yyyy";
 
+/** Một chỗ trống của một phần ngày (ngày / tháng / năm). */
 export interface DateSlot {
   part: DatePart;
   /** offset trong chữ của đoạn (không gồm end) */
@@ -18,6 +19,7 @@ export interface DateSlot {
   written?: boolean;
 }
 
+/** Một dòng ngày hoặc chỗ trống năm học tìm thấy trong đoạn. */
 export type DateMatch =
   | { kind: "date"; start: number; end: number; text: string; slots: DateSlot[] }
   | {

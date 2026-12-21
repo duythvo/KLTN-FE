@@ -17,6 +17,7 @@ interface ReviewMember {
   /** Yêu cầu chấm lại / chấp nhận phiếu lệch (cũ → mới); rỗng với tác giả. */
   deviationEvents?: { action: "RESCORE_REQUESTED" | "DEVIATION_ACCEPTED"; at: string; reason: string | null }[];
 }
+/** Kết quả xét duyệt của một hội đồng đối với sáng kiến. */
 export interface ReviewGroup {
   councilId: string;
   councilName: string;

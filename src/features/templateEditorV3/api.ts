@@ -9,6 +9,7 @@ export interface V3TableColumn {
   label: string;
   key: string;
 }
+/** Một ô của bảng (từ BE TableClassifier). */
 export interface V3TableCell {
   row: number;
   gridStart: number;
@@ -23,6 +24,7 @@ export interface V3TableCell {
   suggested: boolean;
   nested: boolean;
 }
+/** Kết quả phân tích một bảng (từ BE). */
 export interface V3TableAnalysis {
   cells?: V3TableCell[];
   index: number;
@@ -38,6 +40,7 @@ export interface V3TableAnalysis {
   scanned: boolean;
   warnings: string[];
 }
+/** Một content control KLTN tìm thấy trong văn bản (từ BE SdtInspector). */
 export interface V3ControlView {
   tag: string;
   kind: "SCALAR" | "OPTION" | "TABLE" | "COLUMN" | "REPEAT";
@@ -50,11 +53,13 @@ export interface V3ControlView {
   scope: string;
   part: string;
 }
+/** Kết quả phân tích văn bản: bảng, control và lỗi cấu trúc. */
 export interface V3Analysis {
   tables: V3TableAnalysis[];
   controls: V3ControlView[];
   problems: string[];
 }
+/** Một cột được chọn khi quét bảng. */
 export interface V3ColumnSpec {
   rowOffset?: number;
   gridStart: number;

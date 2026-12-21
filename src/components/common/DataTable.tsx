@@ -5,6 +5,7 @@ import { Pagination, type PaginationProps } from "@/components/common/Pagination
 import { cn } from "@/lib/utils";
 import { HelpHint } from "@/components/common/HelpHint";
 
+/** Định nghĩa một cột của DataTable. */
 export interface ColumnDef<T> {
   /** Nhãn tiêu đề cột hoặc node tự vẽ */
   header: React.ReactNode;
@@ -16,7 +17,7 @@ export interface ColumnDef<T> {
   className?: string;
   /** Class thêm cho ô tiêu đề */
   headerClassName?: string;
-  /** Text alignment */
+  /** Căn lề chữ */
   align?: "left" | "center" | "right";
   /** Ràng buộc độ rộng (tùy chọn, vd. "w-14", "min-w-[200px]") */
   width?: string;
@@ -26,14 +27,15 @@ export interface ColumnDef<T> {
   help?: React.ReactNode;
 }
 
+/** Props của DataTable. */
 export interface DataTableProps<T> {
-  /** Columns definition */
+  /** Định nghĩa các cột */
   columns?: ColumnDef<T>[];
-  /** Data array */
+  /** Mảng dữ liệu */
   data?: T[];
-  /** Loading indicator */
+  /** Đang tải */
   isLoading?: boolean;
-  /** Error indicator */
+  /** Có lỗi */
   isError?: boolean;
   /** Thông báo lỗi tùy chỉnh */
   errorMessage?: string;
@@ -164,7 +166,7 @@ export function DataTable<T>({
                 </TableRow>
               ))
             ) : isError ? (
-              /* Error state */
+              /* Trạng thái lỗi */
               <TableRow>
                 <TableCell colSpan={colSpan} className="py-10 text-center">
                   <div className="flex flex-col items-center justify-center gap-2 text-rose-600">
@@ -174,7 +176,7 @@ export function DataTable<T>({
                 </TableCell>
               </TableRow>
             ) : data.length === 0 && !children ? (
-              /* Empty state */
+              /* Trạng thái rỗng */
               <TableRow>
                 <TableCell colSpan={colSpan} className="py-12 text-center">
                   <div className="flex flex-col items-center justify-center gap-2">
@@ -188,7 +190,7 @@ export function DataTable<T>({
             ) : children ? (
               children
             ) : (
-              /* Data rows */
+              /* Các dòng dữ liệu */
               data.map((item, rIdx) => {
                 const k = getRowKey(item, rIdx);
                 const isClickable = Boolean(onRowClick);

@@ -3,7 +3,7 @@
  * Thành công: "<Động từ> <đối tượng> thành công"; thất bại: "Không thể <động từ> <đối tượng>"; ≤ 60 ký tự.
  */
 export const COMMON_UI_MESSAGES = {
-  // Innovation rounds
+  // Đợt sáng kiến
   roundLoadedForEdit: "Tải dữ liệu đợt sáng kiến thành công",
   roundDraftRestored: "Khôi phục bản nháp thành công",
   roundDraftCleared: "Xóa bản nháp thành công",
@@ -24,14 +24,14 @@ export const COMMON_UI_MESSAGES = {
   roundGuideTemplateLoaded: "Nạp nội dung mẫu Điều 4 thành công",
   clearDraftConfirmTitle: "Xóa toàn bộ bản nháp?",
   clearDraftConfirmDescription: "Toàn bộ dữ liệu đã nhập sẽ bị xóa để nhập lại từ đầu.",
-  // Innovations
+  // Sáng kiến
   innovationWindowCheckFailed: "Không thể kiểm tra thời gian tiếp nhận sáng kiến",
   innovationSubmitted: "Nộp sáng kiến thành công",
   innovationSubmitFailed: "Không thể nộp sáng kiến",
   innovationDeleteConfirmTitle: "Xác nhận xóa sáng kiến?",
   innovationDeleted: "Xóa sáng kiến thành công",
   innovationDeleteFailed: "Không thể xóa sáng kiến",
-  // Advanced awards
+  // Khen thưởng nâng cao
   sampleDossierSeeded: "Nạp hồ sơ mẫu thành công",
   servicePeriodAdded: "Thêm giai đoạn công tác thành công",
   servicePeriodDeleted: "Xóa giai đoạn công tác thành công",
@@ -39,7 +39,7 @@ export const COMMON_UI_MESSAGES = {
   servicePeriodDeleteConfirmTitle: "Xóa giai đoạn công tác?",
   servicePeriodDeleteConfirmDescription: "Giai đoạn công tác này sẽ bị xóa vĩnh viễn và không thể hoàn tác.",
   templateDownloaded: "Tải biểu mẫu thành công",
-  // Council detail
+  // Chi tiết hội đồng
   councilInnovationsAssigned: "Phân công sáng kiến thành công",
   councilInnovationsAssignFailed: "Không thể phân công sáng kiến",
   councilMemberAdded: "Thêm thành viên thành công",
@@ -52,7 +52,7 @@ export const COMMON_UI_MESSAGES = {
   councilClosed: "Đóng hội đồng thành công",
   councilCloseFailed: "Không thể đóng hội đồng",
   councilResultDetailLoadFailed: "Không thể tải chi tiết kết quả thẩm định",
-  // Departments
+  // Khoa / đơn vị
   departmentCreated: "Thêm đơn vị thành công",
   departmentCreateFailed: "Không thể thêm đơn vị",
   departmentUpdateFailed: "Không thể cập nhật đơn vị",
@@ -74,7 +74,7 @@ export const COMMON_UI_MESSAGES = {
   decisionPdfAttachFailed: "Không thể đính kèm PDF",
   decisionPdfOpenFailed: "Không thể mở file PDF",
   changePasswordFailed: "Không thể đổi mật khẩu",
-  // Generic
+  // Dùng chung
   serverUnreachable: "Không thể kết nối máy chủ, vui lòng thử lại sau",
   actionFailed: "Không thể thực hiện thao tác",
   // Biểu mẫu (Word v3)

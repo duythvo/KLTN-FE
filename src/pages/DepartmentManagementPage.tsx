@@ -40,12 +40,12 @@ export default function DepartmentManagementPage() {
   const [page, setPage] = useState(0);
   const pageSize = 10;
 
-  // Dialog state
+  // Trạng thái hộp thoại
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingDept, setEditingDept] = useState<DepartmentResponse | null>(null);
   const [viewingUsersDept, setViewingUsersDept] = useState<DepartmentResponse | null>(null);
 
-  // Queries & Mutations
+  // Truy vấn & thay đổi dữ liệu
   const { departments, totalElements, totalPages, isLoading, isFetching, refetch } = useDepartments({
     keyword,
     page,
@@ -58,7 +58,7 @@ export default function DepartmentManagementPage() {
 
   const isSaving = isCreating || isUpdating;
 
-  // Form handling
+  // Xử lý form
   const {
     register,
     handleSubmit,

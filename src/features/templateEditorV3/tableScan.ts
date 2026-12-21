@@ -8,6 +8,7 @@ export interface TableEdit {
   columns: V3ColumnSpec[];
   parked?: V3ColumnSpec[];
 }
+/** Cấu hình quét của từng bảng (theo chỉ số bảng). */
 export type TableEdits = Record<number, TableEdit>;
 
 /** Lỗi của khoảng dòng mẫu đang chọn khi quét bảng (undefined nếu hợp lệ). */

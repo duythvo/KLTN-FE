@@ -14,6 +14,7 @@ export type DragSource =
   | { kind: "inline"; id: string; key: string; element: HTMLElement }
   | { kind: "picture"; key: string; element: HTMLElement };
 
+/** Sự kiện thả biến sau khi kéo. */
 export interface DropEvent {
   source: DragSource;
   /** điểm nhả (px viewport) */

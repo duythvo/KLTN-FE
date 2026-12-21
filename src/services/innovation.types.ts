@@ -1,7 +1,8 @@
 import type { ApiResponse } from "./auth.types";
 
-// ─── Status enums ─────────────────────────────────────────────────────────────
+// ─── Enum trạng thái ─────────────────────────────────────────────────────────────────────
 
+/** Trạng thái xét duyệt của sáng kiến (giống enum InnovationStatus ở BE). */
 export type InnovationStatus =
   | "DRAFT"
   | "SUBMITTED"
@@ -13,8 +14,9 @@ export type InnovationStatus =
   | "TRUONG_REJECTED"
   | "FINAL_APPROVED";
 
-// ─── Response shapes ──────────────────────────────────────────────────────────
+// ─── Dạng response ───────────────────────────────────────────────────────────────────────
 
+/** Thông tin sáng kiến. */
 export interface InnovationResponse {
   id: string;
   innovationName: string;
@@ -40,8 +42,9 @@ export interface InnovationResponse {
   innovationRoundResponse?: any;
 }
 
-// ─── Request shapes ───────────────────────────────────────────────────────────
+// ─── Dạng request ────────────────────────────────────────────────────────────────────────
 
+/** Một file đính kèm khi tạo sáng kiến. */
 export interface InnovationAttachmentRequest {
   fileName: string;
   pathUrl: string;
@@ -49,6 +52,7 @@ export interface InnovationAttachmentRequest {
   fileSize?: number;
 }
 
+/** Một đồng tác giả khi tạo / sửa sáng kiến. */
 export interface InnovationCoInnovationRequest {
   userId?: string;
   coInnovatorFullName: string;
@@ -56,11 +60,13 @@ export interface InnovationCoInnovationRequest {
   contactInfo?: string;
 }
 
+/** Dữ liệu biểu mẫu dạng cũ. */
 export interface InnovationFormDataRequest {
   fieldKey: string;
   value: string;
 }
 
+/** Yêu cầu tạo / sửa sáng kiến. */
 export interface InnovationCreateRequest {
   innovationRoundId?: string;
   /** Bắt buộc — tối thiểu 1 ký tự */
@@ -74,8 +80,9 @@ export interface InnovationCreateRequest {
   coInnovations?: InnovationCoInnovationRequest[];
 }
 
-// ─── Paginated response ───────────────────────────────────────────────────────
+// ─── Response có phân trang ──────────────────────────────────────────────────────────────
 
+/** Một trang dữ liệu. */
 export interface PageResponse<T> {
   content: T[];
   pageNumber: number;
@@ -86,22 +93,27 @@ export interface PageResponse<T> {
   hasPrevious: boolean;
 }
 
+/** Response một sáng kiến. */
 export type ApiInnovationResponse = ApiResponse<InnovationResponse>;
+/** Response một trang sáng kiến. */
 export type ApiInnovationPageResponse = ApiResponse<PageResponse<InnovationResponse>>;
 
-// ─── Statistics ───────────────────────────────────────────────────────────────
+// ─── Thống kê ────────────────────────────────────────────────────────────────────────────
 
+/** Số lượng theo tháng. */
 export interface MonthlyCount {
   month: string;
   count: number;
 }
 
+/** Số lượng và tỉ lệ theo trạng thái. */
 export interface StatusCountItem {
   status: string;
   count: number;
   percentage: number;
 }
 
+/** Số liệu thống kê sáng kiến. */
 export interface InnovationStatisticsResult {
   submitted: number;
   waitingKhoa: number;
@@ -117,4 +129,5 @@ export interface InnovationStatisticsResult {
   byStatus: StatusCountItem[];
 }
 
+/** Response thống kê sáng kiến. */
 export type ApiInnovationStatisticsResponse = ApiResponse<InnovationStatisticsResult>;

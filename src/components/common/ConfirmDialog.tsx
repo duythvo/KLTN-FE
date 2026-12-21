@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 
+/** Tùy chọn của hộp xác nhận. */
 export interface ConfirmOptions {
   /** ≤ 6 words, e.g. "Xác nhận xóa sáng kiến?" */
   title: string;

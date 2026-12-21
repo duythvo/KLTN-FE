@@ -8,7 +8,7 @@ import type { AuthenticationRequest, AuthenticationResponse } from "@/services/a
 import type { UserResponse } from "@/services/user.types";
 import type { ApiResponse } from "@/services/auth.types";
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+// ─── Kiểu dữ liệu ────────────────────────────────────────────────────────────────────────
 
 interface AuthContextValue {
   user: UserResponse | null;
@@ -20,11 +20,11 @@ interface AuthContextValue {
   refreshUser: () => Promise<void>;
 }
 
-// ─── Context ──────────────────────────────────────────────────────────────────
+// ─── Context ─────────────────────────────────────────────────────────────────────────────
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-// ─── Provider ─────────────────────────────────────────────────────────────────
+// ─── Provider ────────────────────────────────────────────────────────────────────────────
 
 /** Provider đăng nhập: giữ người dùng hiện tại, đăng nhập / đăng xuất, xử lý phiên hết hạn. */
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -141,7 +141,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-// ─── Hook ─────────────────────────────────────────────────────────────────────
+// ─── Hook ────────────────────────────────────────────────────────────────────────────────
 
 /** Context đăng nhập nếu có (bản xem trước độc lập và test render không có provider). */
 export function useOptionalAuth(): AuthContextValue | null {

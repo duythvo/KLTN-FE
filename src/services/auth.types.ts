@@ -33,7 +33,7 @@ export interface PaginatedResult<T> {
   totalPages: number;
 }
 
-// ─── Authentication Requests ────────────────────────────────────────────────
+// ─── Request xác thực ────────────────────────────────────────────────────────────────────
 
 /**
  * POST /auth/token
@@ -69,7 +69,7 @@ export interface IntrospectRequest {
   token: string;
 }
 
-// ─── Authentication Responses ────────────────────────────────────────────────
+// ─── Response xác thực ───────────────────────────────────────────────────────────────────
 
 /**
  * Phần `result` của POST /auth/token và POST /auth/refresh.

@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { PhaseType, ReviewCouncilLevel } from "@/services/innovationRound.types";
 
+/** Trạng thái một giai đoạn trong lúc sửa. */
 export interface PhaseItemState {
   id: string;
   name: string;

@@ -140,7 +140,7 @@ export default function CouncilDetailPage() {
 
   const [activeTab, setActiveTab] = useState("overview");
 
-  // Council queries
+  // Truy vấn của hội đồng
   const { data: council, isLoading, isError, refetch: refetchCouncil } = useCouncil(id);
   const canManage = canManageCouncil(user, council);
   // số phiếu lệch chờ xử lý (cùng query với DeviationPanel)
@@ -208,12 +208,12 @@ export default function CouncilDetailPage() {
     status: innovationStatus === ALL_STATUSES ? undefined : innovationStatus,
   });
 
-  // Mutations
+  // Thay đổi dữ liệu
   const { mutate: completeCouncil, isPending: isCompleting } = useCompleteCouncil(id);
   const { mutateAsync: addMemberAsync, isPending: isAddingMember } = useAddCouncilMember(id);
   const { mutate: removeMember, isPending: isRemovingMember } = useRemoveCouncilMember(id);
 
-  // Modals state
+  // Trạng thái các hộp thoại
 
   const [showAddMemberModal, setShowAddMemberModal] = useState(false);
   const [selectedUserIds, setSelectedUserIds] = useState<Set<string>>(new Set());
@@ -287,7 +287,7 @@ export default function CouncilDetailPage() {
   const voting = council.reviewCouncilLevel === "TRUONG" && innovations.some((item) => !!item.schoolVote);
   const pendingStatus = council.reviewCouncilLevel === "TRUONG" ? "PENDING_TRUONG_REVIEW" : "PENDING_KHOA_REVIEW";
 
-  // Chair member
+  // Thành viên là chủ tịch
   const chairMember = members.find((m) => m.role === "CHU_TICH");
 
   // Calculate scoring progress (Mục 1.4: Tiến độ chấm điểm)
@@ -380,7 +380,7 @@ export default function CouncilDetailPage() {
     />
   );
 
-  // Handlers
+  // Xử lý sự kiện
   // thêm nhiều người một lần; chọn 1 người thì dùng vai trò đã chọn, nhiều người thì đều là Ủy viên (đổi vai trò sau)
   const handleAddMember = async () => {
     const ids = [...selectedUserIds];

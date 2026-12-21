@@ -3,8 +3,9 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { HelpHint } from "./HelpHint";
 
+/** Props của DataTableCard. */
 export interface DataTableCardProps {
-  /** Title text */
+  /** Chữ tiêu đề */
   title?: React.ReactNode;
   /** Icon ngữ nghĩa cho tiêu đề (20px) */
   titleIcon?: React.ComponentType<{ className?: string }>;

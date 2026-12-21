@@ -17,6 +17,7 @@ import { downloadScoringTemplate, parseScoringExcel } from "../scoringExcel";
 import { ScoringCriteriaEditor } from "./ScoringCriteriaEditor";
 import { WordMiniEditor } from "./WordMiniEditor";
 
+/** Chế độ của hộp bộ quy tắc: xem / sửa / tạo. */
 export type ScoringRuleDialogMode = "view" | "edit" | "create";
 /** Giá trị đang soạn + file PDF chọn mới / gỡ (chỉ khi edit/create). */
 export interface ScoringRuleDraft {

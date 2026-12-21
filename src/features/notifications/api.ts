@@ -25,6 +25,7 @@ const MEDIUM = new Set<NotificationType>([
 export const priorityOf = (type: NotificationType): NotificationPriority =>
   HIGH.has(type) ? "high" : MEDIUM.has(type) ? "medium" : "low";
 
+/** Một thông báo. */
 export interface NotificationDto {
   id: string;
   title: string;
@@ -36,6 +37,7 @@ export interface NotificationDto {
   createdAt: string;
 }
 
+/** Một trang thông báo. */
 export interface NotificationPage {
   items: NotificationDto[];
   total: number;

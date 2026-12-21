@@ -2,6 +2,7 @@ import { format } from "date-fns";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+/** Một bước của ProgressSteps. */
 export interface ProgressStep {
   key: string;
   label: string;

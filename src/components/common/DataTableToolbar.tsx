@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+/** Props của DataTableToolbar. */
 export interface DataTableToolbarProps {
   /** Từ khóa trong ô tìm kiếm */
   searchValue?: string;

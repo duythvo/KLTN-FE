@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+/** Một bước của PhaseStepper. */
 export interface PhaseStep {
   label: string;
   /** dòng phụ dưới tên (vd. ngày bắt đầu – kết thúc) */

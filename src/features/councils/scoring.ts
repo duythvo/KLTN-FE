@@ -65,12 +65,14 @@ export const EVALUATION_FIELDS = [
   { key: "weaknesses", label: "Hạn chế", placeholder: "Những điểm còn thiếu hoặc cần làm rõ…" },
   { key: "recommendations", label: "Kiến nghị", placeholder: "Đề xuất hoàn thiện, phạm vi nhân rộng…" },
 ] as const;
+/** Khóa của một mục đánh giá trên phiếu chấm. */
 export type EvaluationKey = (typeof EVALUATION_FIELDS)[number]["key"];
 /** Độ dài tối đa (ký tự) của mỗi mục nhận xét. */
 export const EVALUATION_MAX = 5000;
 /** Độ dài tối đa (ký tự) của ghi chú theo từng tiêu chí. */
 export const CRITERION_NOTE_MAX = 2000;
 
+/** Xếp loại phiếu chấm (do server tính từ tổng điểm). */
 export type ScoreRating = "XUAT_SAC" | "TOT" | "DAT" | "KHONG_DAT";
 /** Nhãn và màu của xếp loại phiếu chấm. */
 export const RATING_LABELS: Record<ScoreRating, { label: string; className: string }> = {

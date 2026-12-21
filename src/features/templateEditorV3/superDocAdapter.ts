@@ -278,7 +278,7 @@ export class SuperDocAdapter implements DocxEditorAdapter {
       try {
         out.push({ blockId, text: await this.paragraphText(blockId) });
       } catch {
-        /* not a paragraph */
+        /* không phải đoạn văn */
       }
     }
     return out;

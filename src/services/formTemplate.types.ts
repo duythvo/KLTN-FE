@@ -19,7 +19,9 @@ export const MARKER_FIELD_TYPES = [
   "file",
   "repeat",
 ] as const;
+/** Kiểu trường biểu mẫu. */
 export type MarkerFieldType = (typeof MARKER_FIELD_TYPES)[number];
+/** Định dạng chữ của trường. */
 export interface FieldTextStyle {
   fontSizePt?: 12 | 13;
   lineSpacing?: number;
@@ -31,6 +33,7 @@ export interface SignatureSlotSpacing {
   afterPt: number;
 }
 
+/** Cấu hình nguồn dữ liệu của trường. */
 export interface FieldSource {
   kind: "innovation" | "user" | "reference" | "score" | "innovations" | "system" | "authors" | "author";
   key?: string;
@@ -44,6 +47,7 @@ export interface FieldSource {
   /** kind "system": parameters of the catalog entry (danh hiệu, mốc, phạm vi…). */
   params?: Record<string, string>;
 }
+/** Ngữ cảnh lấy dữ liệu nguồn (đợt, khoa, sáng kiến…). */
 export interface SourceContext {
   innovationId?: string | null;
   roundId?: string | null;
@@ -59,22 +63,26 @@ export interface SourceContext {
 }
 /** Ô chữ ký: ai ký và ở bước thứ mấy của luồng ký (cùng bước = ký song song). */
 export type SignerKind = "CREATOR" | "SUBJECT" | "MEETING_SECRETARY" | "UNIT_ROLE" | "SCHOOL_ROLE" | "PICK";
+/** Người ký của trường chữ ký và bước ký. */
 export interface FieldSigner {
   kind: SignerKind;
   role?: string;
   step: number;
 }
+/** Một vấn đề khi lấy dữ liệu nguồn. */
 export interface SourceIssue {
   path: string;
   message: string;
   required: boolean;
 }
+/** Kết quả lấy dữ liệu nguồn. */
 export interface ResolvedSources {
   values: Record<string, unknown>;
   context: SourceContext;
   warnings: SourceIssue[];
   lockedPaths: string[];
 }
+/** Schema một trường của biểu mẫu. */
 export interface FieldSchema {
   source?: FieldSource;
   name: string;
@@ -111,10 +119,12 @@ export interface FieldSchema {
 
 /** Engine v3: cách biến nằm trên trang (chỉ lưu phía client; DOCX là nguồn chuẩn). */
 export type V3Placement = "inline" | "floating";
+/** Bố cục với chữ của khung ảnh. */
 export type V3WrapType = "Inline" | "Square" | "Tight" | "Through" | "TopAndBottom" | "None";
 /** Bố cục của biến văn bản: inline trong dòng, hoặc hộp văn bản nổi (Behind = sau chữ). */
 export type V3TextWrap = "Inline" | "Square" | "TopAndBottom" | "None" | "Behind";
 
+/** Phiên bản engine biểu mẫu. */
 export type TemplateEngineVersion = "v1" | "v2" | "v3";
 
 /**
@@ -125,6 +135,7 @@ export function isV3Engine(engine?: TemplateEngineVersion | null): engine is "v3
   return engine === "v3";
 }
 
+/** Thông tin một phiên bản biểu mẫu. */
 export interface TemplateVersionInfo {
   id: string;
   versionNumber: number;
@@ -138,6 +149,7 @@ export interface TemplateVersionInfo {
   archived?: boolean;
 }
 
+/** Metadata khi lưu biểu mẫu v3. */
 export interface MarkerTemplateSaveRequest {
   name: string;
   description?: string;
@@ -151,6 +163,7 @@ export interface MarkerTemplateSaveRequest {
   originalSha256?: string;
 }
 
+/** Kết quả lưu biểu mẫu v3. */
 export interface MarkerTemplateUploadResponse {
   id: string;
   name: string;
@@ -158,10 +171,12 @@ export interface MarkerTemplateUploadResponse {
   version: TemplateVersionInfo;
 }
 
-// ─── Enums ────────────────────────────────────────────────────────────────────
+// ─── Enum ────────────────────────────────────────────────────────────────────────────────
 
+/** Trạng thái biểu mẫu. */
 export type TemplateStatus = "DRAFT" | "ACTIVE" | "ARCHIVED";
 
+/** Chi tiết biểu mẫu. */
 export interface FormTemplateDetailResponse {
   engineVersion?: TemplateEngineVersion;
   version?: TemplateVersionInfo;
@@ -180,6 +195,7 @@ export interface FormTemplateDetailResponse {
   createdBy?: string;
 }
 
+/** Một biểu mẫu trong danh sách. */
 export interface FormTemplateListResponse {
   engineVersion?: TemplateEngineVersion;
   id: string;
@@ -206,5 +222,7 @@ export interface DocumentGenerateResponse {
 
 // ─── Kiểu response API đặt sẵn ─────────────────────────────────────────────────────
 
+/** Response chi tiết biểu mẫu. */
 export type ApiFormTemplateDetailResponse = ApiResponse<FormTemplateDetailResponse>;
+/** Response danh sách biểu mẫu. */
 export type ApiFormTemplateListResponse = ApiResponse<FormTemplateListResponse[]>;

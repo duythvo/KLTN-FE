@@ -5,6 +5,7 @@ import type { ApiResponse } from "@/services/auth.types";
 /** Lịch con cấp khoa trong đợt: Nộp ở khoa → Chấm ở khoa (ngày dạng yyyy-MM-dd, gồm cả hai đầu). */
 export type FacultyStage = "NOT_STARTED" | "SUBMISSION" | "SUBMISSION_AND_SCORING" | "SCORING" | "FINISHED";
 
+/** Lịch của một khoa trong đợt. */
 export interface DepartmentSchedule {
   departmentId: string;
   departmentName: string;
@@ -21,6 +22,7 @@ export interface DepartmentSchedule {
   activeCouncils: number;
 }
 
+/** Yêu cầu đặt lịch riêng cho khoa. */
 export interface DepartmentScheduleRequest {
   submissionStart: string;
   submissionEnd: string;

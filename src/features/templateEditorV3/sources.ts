@@ -6,6 +6,7 @@
 import type { FieldSchema, MarkerFieldType } from "@/services/formTemplate.types";
 import { variableKey } from "@/lib/variableNames";
 
+/** Loại nguồn "trường thông minh". */
 export type SmartType = "user_data" | "innovation_data" | "academic_year" | "current_date";
 
 /** Nhãn các loại nguồn. */
@@ -54,6 +55,7 @@ export const SOURCE_TYPES: MarkerFieldType[] = [
   "idNumber",
 ];
 
+/** Dữ liệu dùng để điền sẵn (người dùng, sáng kiến, ngày hôm nay). */
 export interface PrefillContext {
   user?: {
     fullName?: string;

@@ -1,6 +1,6 @@
 import type { ApiResponse } from "./auth.types";
 
-// ─── Permission ───────────────────────────────────────────────────────────────
+// ─── Quyền ───────────────────────────────────────────────────────────────────────────────
 
 /** Quyền như API trả về */
 export interface PermissionResponse {
@@ -14,7 +14,7 @@ export interface PermissionRequest {
   description: string;
 }
 
-// ─── Role ─────────────────────────────────────────────────────────────────────
+// ─── Vai trò ─────────────────────────────────────────────────────────────────────────────
 
 /** Vai trò như API trả về (kèm các quyền) */
 export interface RoleResponse {
@@ -32,7 +32,7 @@ export interface RoleRequest {
   permissions: string[];
 }
 
-// ─── User ─────────────────────────────────────────────────────────────────────
+// ─── Người dùng ──────────────────────────────────────────────────────────────────────────
 
 /** Người dùng đầy đủ như API trả về */
 export interface UserResponse {
@@ -84,7 +84,7 @@ export interface UserUpdateRequest {
  * Mật khẩu tối thiểu 6 ký tự.
  */
 export interface PasswordCreationRequest {
-  /** min: 6 characters */
+  /** tối thiểu 6 ký tự */
   password: string;
 }
 

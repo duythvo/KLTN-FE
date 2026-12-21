@@ -3,6 +3,7 @@ import { Check, History } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ProgressStep } from "./ProgressSteps";
 
+/** Một sự kiện trên StepTimeline. */
 export interface TimelineEvent {
   /** key của bước mà việc này thuộc về. */
   step: string;

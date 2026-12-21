@@ -45,6 +45,7 @@ export const PAGES = {
   changePassword: { group: "account", title: "Đổi mật khẩu" },
 } as const satisfies Record<string, { group: GroupKey; title: string; href?: string }>;
 
+/** Khóa của một trang trong {@link PAGES}. */
 export type PageKey = keyof typeof PAGES;
 
 /** Tiêu đề của một trang theo khóa. */

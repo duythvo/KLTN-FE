@@ -3,7 +3,7 @@ import { API_BASE_URL } from "./api-config";
 
 const TOKEN_KEY = "kltn_token";
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
+// ─── Hàm hỗ trợ ──────────────────────────────────────────────────────────────────────────
 
 /** Token đang lưu. */
 export const getStoredToken = (): string | null => localStorage.getItem(TOKEN_KEY);
@@ -39,7 +39,7 @@ export function tokenExpiry(token: string | null): number | null {
   }
 }
 
-// ─── Axios instance ───────────────────────────────────────────────────────────
+// ─── Axios instance ──────────────────────────────────────────────────────────────────────
 
 /** Axios client dùng chung (gắn JWT, tự làm mới token). */
 export const apiClient = axios.create({

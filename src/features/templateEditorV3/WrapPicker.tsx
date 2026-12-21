@@ -15,7 +15,7 @@ export interface WrapChoice<T extends string> {
 const LINE = "#94a3b8";
 const FRAME = "#10b981";
 
-/** 44×34 pictogram of a layout. */
+/** Hình 44×34 minh họa một kiểu bố cục. */
 export function WrapIcon({ layout }: { layout: WrapLayout }) {
   const bar = (x: number, y: number, w: number) => (
     <rect key={`${x}-${y}`} x={x} y={y} width={w} height={2.4} rx={1.2} fill={LINE} />

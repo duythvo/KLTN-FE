@@ -57,6 +57,7 @@ export async function downloadScoringTemplate(current?: ScoringCriteriaRequest[]
   XLSX.writeFile(book, "bo_tieu_chi_cham_diem.xlsx");
 }
 
+/** Kết quả đọc bộ tiêu chí từ Excel: tiêu chí và các lỗi. */
 export interface ParsedCriteria {
   criteria: ScoringCriteriaRequest[];
   problems: string[];
