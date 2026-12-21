@@ -25,7 +25,9 @@
     "test:v3:innovation": "node tests/docx-scan/v3-innovation.browser.mjs",
     "acceptance:v3:up": "node tests/acceptance/v3-env.mjs up",
     "acceptance:v3": "node tests/acceptance/v3-acceptance.mjs",
-    "acceptance:v3:down": "node tests/acceptance/v3-env.mjs down"
+    "acceptance:v3:down": "node tests/acceptance/v3-env.mjs down",
+    "format": "prettier --write src",
+    "format:check": "prettier --check src"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -86,6 +88,7 @@
     "globals": "^17.7.0",
     "jsdom": "^31.0.0",
     "playwright": "^1.64.1",
+    "prettier": "3.10.3",
     "puppeteer-core": "^25.16.0",
     "tailwindcss": "^4.3.2",
     "typescript": "~6.0.2",
