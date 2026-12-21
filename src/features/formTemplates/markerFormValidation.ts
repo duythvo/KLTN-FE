@@ -8,16 +8,19 @@ export interface ValueIssue {
   path: (string | number)[];
   message: string;
 }
+/** Giá trị là object thường (không phải mảng, không null). */
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
 const empty = (value: unknown) =>
   value == null || (typeof value === "string" && value.trim() === "") || (Array.isArray(value) && value.length === 0);
+/** Hiển thị số thập phân theo kiểu Việt Nam (dấu chấm ngăn nghìn, dấu phẩy thập phân). */
 export function formatVietnameseDecimal(value: string): string {
   const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value);
   if (!match) return value;
   const [, sign, integer, fraction] = match;
   return sign + new Intl.NumberFormat("vi-VN").format(BigInt(integer)) + (fraction ? "," + fraction : "");
 }
+/** Các lỗi của giá trị theo schema trường (đệ quy vào bảng / nhóm lặp, kèm đường dẫn ô). */
 export function valueIssues(
   fields: FieldSchema[],
   values: MarkerFormValues,
@@ -119,6 +122,7 @@ export function valueIssues(
   }
   return issues;
 }
+/** Schema zod kiểm tra toàn bộ giá trị form theo {@link valueIssues}. */
 export function markerFormSchema(fields: FieldSchema[]) {
   return z
     .record(z.string(), z.unknown())
@@ -127,6 +131,7 @@ export function markerFormSchema(fields: FieldSchema[]) {
     })
     .transform((values) => normalizeValues(fields, values));
 }
+/** Chuẩn hóa giá trị trước khi gửi (vd. trường file luôn là mảng). */
 export function normalizeValues(fields: FieldSchema[], values: MarkerFormValues): MarkerFormValues {
   return Object.fromEntries(
     fields.map((field) => {

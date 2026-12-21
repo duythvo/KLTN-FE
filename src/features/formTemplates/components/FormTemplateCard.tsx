@@ -3,6 +3,7 @@ import { Building2, CalendarDays, Layers, User } from "lucide-react";
 import type { FormTemplateListResponse } from "@/services/formTemplate.types";
 import { templateAppearance } from "../templateAppearance";
 
+/** Thẻ hiển thị một biểu mẫu (loại, tên, đối tượng) kèm các nút hành động. */
 export function FormTemplateCard({ template, actions }: { template: FormTemplateListResponse; actions?: ReactNode }) {
   const { Icon, iconClassName, cardClassName } = templateAppearance(template.templateType);
   const audience =

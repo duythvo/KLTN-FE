@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { markerTemplateApi } from "../markerApi";
 import { saveDownload } from "../download";
 
+/** Danh sách các phiên bản của biểu mẫu và tải file từng phiên bản. */
 export function TemplateVersionHistory({ templateId }: { templateId: string }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");

@@ -15,6 +15,7 @@ import type {
 } from "@/services/council.types";
 import type { ApiResponse } from "@/services/auth.types";
 
+/** API hội đồng: lập, sửa, thành viên, phân công, chấm điểm, phiếu lệch, chia nhiều hội đồng. */
 export const councilApi = {
   voteSummary: (councilId: string, innovationId: string) =>
     apiClient.get<ApiResponse<import("@/services/council.types").SchoolVoteSummary>>(

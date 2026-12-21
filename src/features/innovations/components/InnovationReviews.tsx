@@ -14,6 +14,7 @@ const roles: Record<string, string> = {
   UY_VIEN: "Ủy viên",
   THANH_VIEN: "Thành viên",
 };
+/** Kết quả xét duyệt của sáng kiến theo từng hội đồng (phiếu, điểm, biểu quyết). */
 export function InnovationReviews({
   id,
   name,

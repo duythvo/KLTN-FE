@@ -3,6 +3,7 @@ import { pageHeading } from "@/constants/navigation";
 import { CouncilList } from "@/features/councils/components/CouncilList";
 import { PageHeader } from "@/components/common/PageHeader";
 
+/** Trang danh sách hội đồng của tôi (đánh giá). */
 export default function CouncilEvaluationsPage() {
   const navigate = useNavigate();
 

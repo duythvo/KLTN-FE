@@ -75,6 +75,7 @@ export function placementAfterLabel(paragraphText: string, labelEnd: number): [n
   return [labelEnd + skip, labelEnd + skip + leader];
 }
 
+/** Cài đặt {@link DocxEditorAdapter} trên Document API của SuperDoc. */
 export class SuperDocAdapter implements DocxEditorAdapter {
   private readonly superdoc: SuperDoc;
   /**

@@ -55,6 +55,7 @@ function PasswordField({
   );
 }
 
+/** Form đổi mật khẩu, kiểm tra trực tiếp các tiêu chí của mật khẩu mới. */
 export function ChangePasswordForm() {
   const { mutate: changePassword, isPending, isSuccess, error, reset } = useChangePassword();
 

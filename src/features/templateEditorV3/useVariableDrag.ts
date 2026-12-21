@@ -137,6 +137,7 @@ function createLoupe() {
   };
 }
 
+/** Kéo thả biến trên trang (xem mô tả đầu file). */
 export function useVariableDrag(container: RefObject<HTMLElement | null>, options: Options) {
   const latest = useRef(options);
   useEffect(() => {

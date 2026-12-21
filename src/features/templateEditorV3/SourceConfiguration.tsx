@@ -9,7 +9,9 @@ const DEFAULT_STATUSES = INNOVATION_STATUS_OPTIONS.filter((s) => s.value !== "AL
 );
 import { AUTHOR_KEYS, USER_KEYS } from "./sources";
 
+/** Đợt đang cấu hình nguồn (để chọn biểu mẫu / tiêu chí của đợt). */
 export const SourceRoundContext = createContext<string | undefined>(undefined);
+/** Các thuộc tính sáng kiến chọn được làm nguồn. */
 export const INNOVATION_SOURCE_KEYS = [
   ["innovationName", "Tên sáng kiến"],
   ["isScore", "Loại chấm điểm"],
@@ -26,6 +28,7 @@ export const INNOVATION_SOURCE_KEYS = [
   ["sequence", "Số thứ tự"],
 ];
 const input = "mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm";
+/** Cấu hình nguồn dữ liệu của một trường. */
 export function SourceConfiguration({
   field,
   onChange,

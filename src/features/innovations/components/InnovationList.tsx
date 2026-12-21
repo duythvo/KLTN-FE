@@ -48,6 +48,7 @@ interface InnovationListProps {
   onRowClick?: (id: string) => void;
 }
 
+/** Danh sách "Sáng kiến của tôi". */
 export function InnovationList({ onCreateClick, onRowClick }: InnovationListProps) {
   const navigate = useNavigate();
   const [confirmAction, confirmDialog] = useConfirmDialog();

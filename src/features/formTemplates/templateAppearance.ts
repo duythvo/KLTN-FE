@@ -51,6 +51,7 @@ const ICONS: Record<string, typeof FileText> = {
   MAU_5: ClipboardCheck,
 };
 
+/** Icon và màu của thẻ biểu mẫu theo loại (Mẫu 1, Mẫu 2… có màu cố định). */
 export function templateAppearance(type?: string | null) {
   const key = (type ?? "").normalize("NFC").trim().toUpperCase();
   const numberedType = /^MAU_(\d+)$/.exec(key);

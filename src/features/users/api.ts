@@ -11,6 +11,7 @@ export interface UserImportResult {
   errors: { row: number; personalId: string; message: string }[];
 }
 
+/** API người dùng. */
 export const userApi = {
   /** POST /admin/users/import — nhập nhanh tài khoản từ file Excel (.xlsx) */
   importExcel: (file: File, defaultPassword?: string) => {

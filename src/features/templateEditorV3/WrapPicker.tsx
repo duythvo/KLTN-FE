@@ -58,6 +58,7 @@ export function WrapIcon({ layout }: { layout: WrapLayout }) {
   );
 }
 
+/** Ô chọn bố cục với chữ dạng hình. */
 export function WrapPicker<T extends string>({
   options,
   value,

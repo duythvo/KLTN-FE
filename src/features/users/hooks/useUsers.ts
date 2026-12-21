@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tansta
 import { userApi } from "../api";
 import type { UserCreationRequest, UserUpdateRequest } from "@/services/user.types";
 
+/** Bộ tạo query key cho người dùng. */
 export const userKeys = {
   all: ["users"] as const,
   lists: () => [...userKeys.all, "list"] as const,
@@ -19,6 +20,7 @@ interface UseUsersOptions {
   enabled?: boolean;
 }
 
+/** Danh sách người dùng có phân trang, lọc theo từ khóa / khoa / vai trò. */
 export function useUsers({
   keyword,
   departmentId,
@@ -81,6 +83,7 @@ export function useUsers({
   };
 }
 
+/** Mutation tạo người dùng. */
 export function useCreateUser() {
   const qc = useQueryClient();
   return useMutation({
@@ -89,6 +92,7 @@ export function useCreateUser() {
   });
 }
 
+/** Mutation sửa người dùng. */
 export function useUpdateUser() {
   const qc = useQueryClient();
   return useMutation({
@@ -104,6 +108,7 @@ export function useUpdateUser() {
   });
 }
 
+/** Mutation xóa người dùng. */
 export function useDeleteUser() {
   const qc = useQueryClient();
   return useMutation({

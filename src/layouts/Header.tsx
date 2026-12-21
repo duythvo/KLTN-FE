@@ -22,6 +22,7 @@ interface HeaderProps {
   onToggleDesktop?: () => void;
 }
 
+/** Thanh trên cùng: nút mở menu, thông báo, tài khoản và đăng xuất. */
 export function Header({ onMenuToggle, isSidebarOpen, isDesktopCollapsed = false, onToggleDesktop }: HeaderProps) {
   const navigate = useNavigate();
   const { user } = useAuth();

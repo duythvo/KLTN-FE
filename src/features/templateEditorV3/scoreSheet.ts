@@ -32,6 +32,7 @@ export interface CellSpec {
   label: string;
 }
 
+/** Nhãn vai trò của cột trong bảng chấm điểm. */
 export const ROLE_LABEL: Record<ColumnRole, string> = {
   keep: "Giữ nguyên",
   number: "Số thứ tự (TT)",
@@ -40,6 +41,7 @@ export const ROLE_LABEL: Record<ColumnRole, string> = {
   score: "Chấm điểm",
   note: "Ghi chú",
 };
+/** Nhãn loại dòng trong bảng chấm điểm. */
 export const KIND_LABEL: Record<RowKind, string> = {
   score: "Chấm điểm",
   sum: "Nhóm – cộng các dòng con",
@@ -66,6 +68,7 @@ const parseMax = (s: string) => {
   return m ? Number(m[1].replace(",", ".")) : null;
 };
 
+/** Các cột của bảng chấm điểm (đoán vai trò từ tiêu đề). */
 export function sheetColumns(t: V3TableAnalysis): SheetColumn[] {
   const starts = [
     ...new Set((t.cells ?? []).filter((c) => c.row >= t.headerRows && !c.continuation).map((c) => c.gridStart)),
@@ -111,6 +114,7 @@ function levelOf(num: string) {
   return -1;
 }
 
+/** Các dòng của bảng chấm điểm kèm số thứ tự, tiêu chí, điểm tối đa và loại dòng. */
 export function sheetRows(t: V3TableAnalysis, columns: SheetColumn[]): SheetRow[] {
   const num = columns.find((c) => c.role === "number"),
     crit = columns.find((c) => c.role === "criterion"),

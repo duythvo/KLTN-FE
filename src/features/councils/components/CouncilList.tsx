@@ -52,6 +52,7 @@ interface CouncilListProps {
   createButton?: React.ReactNode;
 }
 
+/** Danh sách hội đồng có lọc theo cấp / đợt / trạng thái (dùng cho cả "Hội đồng của tôi"). */
 export function CouncilList({
   title,
   level: initialLevel,

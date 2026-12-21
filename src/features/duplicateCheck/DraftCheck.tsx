@@ -21,6 +21,7 @@ export function DraftCheckResult({
   );
 }
 
+/** Nút kiểm tra trùng cho bản nháp (đang chạy thì hiện spinner). */
 export function DraftCheckButton({ pending, onClick }: { pending: boolean; onClick: () => void }) {
   return (
     <Button variant="soft" disabled={pending} onClick={onClick}>

@@ -16,6 +16,7 @@ export interface ScoringRuleSet {
   deviationThreshold?: number;
   criterionDeviationPct?: number;
 }
+/** API thư viện bộ quy tắc chấm. */
 export const scoringRuleApi = {
   /** Thư viện có lọc + phân trang ở server. status: ACTIVE / DEFAULT / ARCHIVED; bỏ trống = tất cả. */
   search: (params: { keyword?: string; status?: string; page: number; size: number }) =>
@@ -54,12 +55,15 @@ export const decisionFileApi = {
     }
   },
 };
+/** Dung lượng tối đa của file PDF quyết định. */
 export const PDF_MAX_BYTES = 10 * 1024 * 1024;
+/** Lỗi của file PDF quyết định (sai đuôi / quá lớn), hoặc null nếu hợp lệ. */
 export function pdfProblem(file: File): string | null {
   if (!file.name.toLowerCase().endsWith(".pdf")) return "Chỉ nhận file .pdf.";
   if (file.size > PDF_MAX_BYTES) return "File PDF tối đa 10 MB.";
   return null;
 }
+/** Chuyển bộ quy tắc thư viện thành yêu cầu cấu hình cho đợt. */
 export function ruleRequest(rule: ScoringRuleSet): InnovationDecisionRequest {
   return {
     title: rule.title,

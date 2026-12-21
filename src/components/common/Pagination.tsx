@@ -23,6 +23,7 @@ export interface PaginationProps {
   className?: string;
 }
 
+/** Thanh phân trang: chọn trang, chọn số dòng mỗi trang, hiển thị tổng số. */
 export function Pagination({
   page,
   pageSize,

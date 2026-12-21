@@ -154,6 +154,7 @@ function describeError(e: unknown): string {
 }
 const PX_PER_PT = 96 / 72;
 
+/** Trình soạn biểu mẫu v3 trên SuperDoc: quét chữ thành biến, quét bảng, kéo thả biến, cấu hình ở cột bên phải. */
 export function TemplateDocxEditor({
   roundId,
   file,

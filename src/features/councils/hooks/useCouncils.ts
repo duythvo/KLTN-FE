@@ -6,6 +6,7 @@ import type { CouncilScoreRequest, CouncilDecisionRequest } from "@/services/cou
 
 // ─── Bộ tạo query key ────────────────────────────────────────────────────────────
 
+/** Bộ tạo query key cho cache React Query của hội đồng. */
 export const councilKeys = {
   all: ["councils"] as const,
   lists: () => [...councilKeys.all, "list"] as const,

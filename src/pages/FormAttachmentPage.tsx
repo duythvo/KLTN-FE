@@ -18,6 +18,7 @@ function filename(disposition: string): string {
   return /filename="([^"]+)"/i.exec(disposition)?.[1] || "Tệp đính kèm";
 }
 
+/** Trang mở file đính kèm theo token (cần đăng nhập). */
 export default function FormAttachmentPage() {
   const { token = "" } = useParams();
   const { isAuthenticated, isLoadingUser } = useAuth();

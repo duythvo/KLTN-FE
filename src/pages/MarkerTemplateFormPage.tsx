@@ -16,6 +16,7 @@ import { lazy, Suspense, useState } from "react";
 
 const DocxViewer = lazy(() => import("@/features/templateEditorV3/DocxViewer"));
 
+/** Trang điền biểu mẫu v3. */
 export default function MarkerTemplateFormPage({
   template,
   savedValues,

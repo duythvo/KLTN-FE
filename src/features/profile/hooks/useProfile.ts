@@ -3,6 +3,7 @@ import { apiClient } from "@/lib/axios";
 import type { ApiResponse } from "@/services/auth.types";
 import type { UserResponse } from "@/services/user.types";
 
+/** Query key của hồ sơ cá nhân. */
 export const profileKeys = {
   all: ["profile"] as const,
   me: () => [...profileKeys.all, "me"] as const,

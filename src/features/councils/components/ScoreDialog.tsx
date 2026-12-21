@@ -36,6 +36,7 @@ interface ScoreDialogProps {
   rescoreReason?: string | null;
 }
 
+/** Hộp thoại chấm điểm một sáng kiến theo bộ tiêu chí của đợt, kèm phần đánh giá bắt buộc. */
 export function ScoreDialog(props: ScoreDialogProps) {
   const context = useQuery({
     queryKey: [...councilKeys.all, "scoring-context", props.councilId, props.innovationId],

@@ -3,6 +3,7 @@ import type { UserResponse } from "@/services/user.types";
 // ─── Hằng tên vai trò ──────────────────────────────────────────────────────────────
 // Khớp tên vai trò backend trả về (thống nhất 2026-11-27: mô hình 11 vai trò, xem docs/NGHIEP-VU.md)
 
+/** Tên các vai trò tài khoản. */
 export const ROLES = {
   /** Giảng viên — nộp sáng kiến */
   GIANG_VIEN: "GIANG_VIEN",
@@ -73,16 +74,21 @@ export const canUseInnovation = (user: UserResponse | null | undefined) =>
 
 // ─── Convenience predicates ────────────────────────────────────────────────────
 
+/** Là quản trị hệ thống. */
 export const isAdmin = (user: UserResponse | null | undefined) => hasRole(user, ROLES.ADMIN);
 
+/** Là giảng viên (hoặc admin). */
 export const isStaff = (user: UserResponse | null | undefined) => hasRole(user, ROLES.GIANG_VIEN) || isAdmin(user);
 
+/** Là quản trị viên khoa (hoặc admin). */
 export const isDeptAdmin = (user: UserResponse | null | undefined) =>
   hasRole(user, ROLES.QUAN_TRI_VIEN_KHOA) || isAdmin(user);
 
+/** Có vai trò thành viên hội đồng cũ (hoặc admin). */
 export const isCouncilMember = (user: UserResponse | null | undefined) =>
   hasRole(user, ROLES.TV_HOI_DONG) || isAdmin(user);
 
+/** Là Phòng QLKH (hoặc admin). */
 export const isUniversityAdmin = (user: UserResponse | null | undefined) =>
   hasRole(user, ROLES.QUAN_TRI_VIEN_QLKH_HTQT) || isAdmin(user);
 
@@ -158,6 +164,7 @@ export const canManageUsers = isAdmin;
 
 // ─── Role display names (tiếng Việt) ─────────────────────────────────────────
 
+/** Tên hiển thị các vai trò. */
 export const ROLE_LABELS: Record<string, string> = {
   [ROLES.GIANG_VIEN]: "Giảng viên",
   [ROLES.QUAN_TRI_VIEN_KHOA]: "Quản trị viên Khoa",
@@ -167,6 +174,7 @@ export const ROLE_LABELS: Record<string, string> = {
   [ROLES.ADMIN]: "Quản trị viên Hệ thống",
 };
 
+/** Tên hiển thị của một vai trò. */
 export function getRoleLabel(roleName: string): string {
   return ROLE_LABELS[roleName] ?? roleName;
 }
@@ -181,6 +189,7 @@ const ROLE_PRIORITY: string[] = [
   ROLES.GIANG_VIEN,
 ];
 
+/** Tên vai trò cao nhất của người dùng. */
 export function getPrimaryRoleLabel(user: UserResponse | null | undefined): string {
   const names = user?.roles?.map((r) => r.name) ?? [];
   const rank = (n: string) => ROLE_PRIORITY.indexOf(n) + 1 || ROLE_PRIORITY.length + 1;

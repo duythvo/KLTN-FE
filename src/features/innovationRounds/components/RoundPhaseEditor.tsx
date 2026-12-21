@@ -78,6 +78,7 @@ interface Props {
   onAdd: () => void;
 }
 
+/** Sửa danh sách giai đoạn của đợt (loại, ngày, cấp hội đồng, nộp trễ). */
 export function RoundPhaseEditor({
   phases,
   selectedIndex,

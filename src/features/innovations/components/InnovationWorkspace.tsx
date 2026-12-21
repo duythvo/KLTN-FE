@@ -74,6 +74,7 @@ interface InnovationWorkspaceProps {
   isCreateMode?: boolean;
 }
 
+/** Trang làm việc của một sáng kiến: thông tin, tài liệu, kết quả xét duyệt, lịch sử. */
 export function InnovationWorkspace({ innovationId: propId, isCreateMode = false }: InnovationWorkspaceProps) {
   const navigate = useNavigate();
   const { id: routeId } = useParams<{ id: string }>();

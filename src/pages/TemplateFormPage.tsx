@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { formTemplateApi } from "@/features/formTemplates/api";
 import MarkerTemplateFormPage from "./MarkerTemplateFormPage";
 import { markerTemplateApi } from "@/features/formTemplates/markerApi";
+/** Trang điền biểu mẫu theo id. */
 export default function TemplateFormPage() {
   const { id = "" } = useParams();
   const query = useQuery({

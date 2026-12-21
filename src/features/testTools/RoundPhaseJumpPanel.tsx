@@ -46,6 +46,7 @@ function useRoundJump(roundId?: string) {
   return { visible: admin && !!enabled.data && !!roundId, jump, finish };
 }
 
+/** Panel công cụ test: mỗi giai đoạn một nút để đưa đợt tới giai đoạn đó ngay hôm nay. */
 export function RoundPhaseJumpPanel({
   roundId,
   phases,

@@ -48,6 +48,7 @@ interface RoundTemplatesTabProps {
   onNavigateToWizard?: () => void;
 }
 
+/** Tab biểu mẫu: biểu mẫu của đợt và thư viện để thêm vào đợt. */
 export function RoundTemplatesTab({ selectedRoundId, onSelectRoundId }: RoundTemplatesTabProps) {
   const navigate = useNavigate();
   const [view, setView] = useState<View>(selectedRoundId ? "round" : "library");

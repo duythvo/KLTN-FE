@@ -3,6 +3,7 @@ import { pageHeading } from "@/constants/navigation";
 import { InnovationList } from "@/features/innovations/components/InnovationList";
 import { PageHeader } from "@/components/common/PageHeader";
 
+/** Trang "Sáng kiến của tôi". */
 export default function MyInnovationsPage() {
   const navigate = useNavigate();
 

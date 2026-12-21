@@ -8,6 +8,7 @@ import { TEMPLATE_MESSAGES as M } from "@/constants/messages";
 import type { FormTemplateListResponse } from "@/services/formTemplate.types";
 import { filterTemplates } from "../templateFilter";
 
+/** Thanh lọc biểu mẫu: từ khóa và đối tượng. */
 export function TemplateFilters({
   keyword,
   onKeyword,
@@ -51,6 +52,7 @@ export function TemplateFilters({
   );
 }
 
+/** Lưới thẻ biểu mẫu kèm trạng thái đang tải / lỗi / rỗng. */
 export function TemplateGrid({
   templates,
   loading,

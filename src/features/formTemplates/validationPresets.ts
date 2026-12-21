@@ -16,6 +16,7 @@ export interface ValidationPreset {
   askMax?: boolean;
 }
 
+/** Danh sách mẫu kiểm tra định dạng có sẵn cho trường (năm học, số điện thoại…). */
 export const VALIDATION_PRESETS: ValidationPreset[] = [
   {
     id: "academic_year",
@@ -68,6 +69,7 @@ export const VALIDATION_PRESETS: ValidationPreset[] = [
   { id: "id_number", label: "CCCD (12 số)", types: ["idNumber"], patch: {} },
 ];
 
+/** Mẫu kiểm tra đang áp cho trường (nếu có). */
 export const presetOf = (field: Pick<FieldSchema, "preset">) => VALIDATION_PRESETS.find((p) => p.id === field.preset);
 
 /** Bản vá để áp một mẫu kiểm tra (undefined: bỏ mẫu); quy tắc của mẫu trước bị bỏ trước. */

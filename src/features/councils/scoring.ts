@@ -12,6 +12,7 @@ interface ScoreContent extends Record<string, unknown> {
   violation?: string;
 }
 
+/** Đọc nội dung phiếu chấm (chuỗi JSON hoặc object) thành cấu trúc ScoreContent. */
 export function readScoreContent(content: CouncilScoreResponse["content"]): ScoreContent {
   let value: unknown = content;
   if (typeof value === "string") {
@@ -65,10 +66,13 @@ export const EVALUATION_FIELDS = [
   { key: "recommendations", label: "Kiến nghị", placeholder: "Đề xuất hoàn thiện, phạm vi nhân rộng…" },
 ] as const;
 export type EvaluationKey = (typeof EVALUATION_FIELDS)[number]["key"];
+/** Độ dài tối đa (ký tự) của mỗi mục nhận xét. */
 export const EVALUATION_MAX = 5000;
+/** Độ dài tối đa (ký tự) của ghi chú theo từng tiêu chí. */
 export const CRITERION_NOTE_MAX = 2000;
 
 export type ScoreRating = "XUAT_SAC" | "TOT" | "DAT" | "KHONG_DAT";
+/** Nhãn và màu của xếp loại phiếu chấm. */
 export const RATING_LABELS: Record<ScoreRating, { label: string; className: string }> = {
   XUAT_SAC: { label: "Xuất sắc", className: "border-emerald-200 bg-emerald-50 text-emerald-800" },
   TOT: { label: "Tốt", className: "border-emerald-200 bg-emerald-50 text-emerald-700" },
@@ -84,7 +88,9 @@ export function scoreRating(total: number, passingScore: number): ScoreRating {
   return "DAT";
 }
 
+/** Nhãn vai trò trong hội đồng (vai trò khác là Ủy viên). */
 export const MEMBER_ROLE_LABELS: Record<string, string> = { CHU_TICH: "Chủ tịch", THU_KY: "Thư ký" };
+/** Nhãn vai trò của thành viên hội đồng; không có vai trò thì là "Ủy viên". */
 export const memberRoleLabel = (role?: string) => (role && MEMBER_ROLE_LABELS[role]) || "Ủy viên";
 
 /** Mỗi thành viên hội đồng một dòng kèm phiếu chấm của người đó (null khi chưa chấm). */

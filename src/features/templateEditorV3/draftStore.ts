@@ -28,6 +28,7 @@ const STORE = "template-v3";
 /** bản nháp cũ hơn mức này bị bỏ */
 export const DRAFT_TTL_MS = 14 * 24 * 60 * 60_000;
 
+/** Khóa bản nháp theo người dùng và biểu mẫu ("new" cho biểu mẫu chưa lưu). */
 export const draftKey = (userId: string | null | undefined, templateId: string | null | undefined) =>
   `${userId || "anon"}:${templateId || "new"}`;
 
@@ -55,6 +56,7 @@ async function run<T>(mode: IDBTransactionMode, op: (store: IDBObjectStore) => I
   });
 }
 
+/** Kho bản nháp của trình soạn v3 trong IndexedDB (đọc, ghi, xóa). */
 export const draftStore = {
   async get(key: string): Promise<TemplateDraft | null> {
     const draft = (await run("readonly", (s) => s.get(key))) as TemplateDraft | undefined;

@@ -480,6 +480,7 @@ function NavDropdownItem({
 
 // ─── Component Sidebar chính ───────────────────────────────────────────────────────
 
+/** Sidebar điều hướng theo vai trò (thu gọn / mở rộng). */
 export function Sidebar({
   isOpen = true,
   onClose,

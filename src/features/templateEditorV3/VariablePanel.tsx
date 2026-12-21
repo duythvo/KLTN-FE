@@ -356,6 +356,7 @@ export interface DateCandidate {
   written: boolean;
 }
 
+/** Thẻ đề xuất tạo biến cho các dòng ngày / năm học tìm thấy. */
 export function DateScanCard({
   candidates,
   busy,
@@ -463,6 +464,7 @@ function SectionInput({
   );
 }
 
+/** Sửa biến đang chọn: tên, nhãn, kiểu, nguồn, bắt buộc, bố cục. */
 export function FieldEditor({
   field,
   image,
@@ -765,6 +767,7 @@ export function FieldEditor({
 
 // ==================================================================== 3. list
 
+/** Sửa nhóm lặp: tên, mục, các trường con. */
 export function RepeatGroupEditor({
   group,
   busy,
@@ -944,6 +947,7 @@ function FieldListItem({
   );
 }
 
+/** Danh sách biến, tìm kiếm và lọc theo nhóm. */
 export function FieldList({
   fields,
   placed,
@@ -1032,6 +1036,7 @@ export function FieldList({
 
 export type { TableEdits } from "./tableScan";
 
+/** Panel quét bảng. */
 export function TablePanel({
   tables,
   edits,
@@ -1222,6 +1227,7 @@ export function TablePanel({
 
 // ==================================================================== frame
 
+/** Khung của cột bên phải (thu gọn, đổi độ rộng). */
 export function PanelFrame({
   count,
   collapsed,

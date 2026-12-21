@@ -121,6 +121,7 @@ function VoteTally({ vote }: { vote?: SchoolVoteSummary | null }) {
   );
 }
 
+/** Trang chi tiết hội đồng: thành viên, sáng kiến, tiến độ, phiếu lệch, kết quả. */
 export default function CouncilDetailPage() {
   const { id = "" } = useParams<{ id: string }>();
   const navigate = useNavigate();

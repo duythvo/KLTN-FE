@@ -43,6 +43,7 @@ import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 
 const needsRescore = (item: CouncilInnovationResponse) => item.ownDeviationStatus === "RESCORE_REQUESTED";
 
+/** Trang chủ của thành viên hội đồng: các hội đồng mình tham gia và việc cần chấm. */
 export function CouncilMemberDashboardView() {
   const navigate = useNavigate();
   const { user } = useAuth();

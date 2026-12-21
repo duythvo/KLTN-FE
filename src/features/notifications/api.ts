@@ -21,6 +21,7 @@ const MEDIUM = new Set<NotificationType>([
   "DUPLICATE_SUSPECTED",
   "INNOVATION_REASSIGNED",
 ]);
+/** Mức ưu tiên của loại thông báo. */
 export const priorityOf = (type: NotificationType): NotificationPriority =>
   HIGH.has(type) ? "high" : MEDIUM.has(type) ? "medium" : "low";
 
@@ -45,6 +46,7 @@ export interface NotificationPage {
 type Api<T> = { result: T };
 const BASE = "/api/notifications";
 
+/** API thông báo. */
 export const notificationApi = {
   list: async (page = 0, size = 10) =>
     (await apiClient.get<Api<NotificationPage>>(BASE, { params: { page, size } })).data.result,

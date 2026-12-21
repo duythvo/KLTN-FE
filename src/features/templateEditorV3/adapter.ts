@@ -12,7 +12,9 @@
 import type { V3WrapType } from "@/services/formTemplate.types";
 import type { DateMatch } from "./datePatterns";
 
+/** Tiền tố tag của biến KLTN. */
 export const TAG_PREFIX = "kltn:";
+/** Tiền tố tag của dòng mẫu bảng dữ liệu. */
 export const TABLE_TAG_PREFIX = "kltn:table:";
 
 export type PlacedKind = "scalar" | "option" | "table" | "column" | "repeat";

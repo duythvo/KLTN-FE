@@ -24,6 +24,7 @@ interface WordMiniEditorProps {
   suggestLabel?: string;
 }
 
+/** Trình soạn văn bản nhỏ (contentEditable) cho nội dung hướng dẫn; nội dung được làm sạch bằng DOMPurify. */
 export function WordMiniEditor({
   value,
   onChange,

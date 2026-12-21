@@ -11,6 +11,7 @@ import { councilApi } from "../api";
 import { InnovationStatusBadge } from "@/features/innovations/components/InnovationStatusBadge";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 
+/** Hộp thoại biểu quyết cấp Trường (cơ chế cũ): đồng ý / không đồng ý kèm lý do. */
 export function SchoolVoteDialog({
   councilId,
   innovationId,

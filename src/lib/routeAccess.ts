@@ -15,6 +15,7 @@ const COUNCIL_CREATORS = [...SCHOOL_COUNCIL_ADMINS, "QUAN_TRI_VIEN_KHOA"];
 const COUNCIL_VIEWERS = ["ADMIN", "QUAN_TRI_VIEN_KHOA", "QUAN_TRI_VIEN_QLKH_HTQT"];
 const SYSTEM_ADMINS = ["ADMIN"];
 
+/** Vai trò được mở từng trang có bảo vệ. */
 export const ROUTE_ROLES: Record<string, string[]> = {
   "/faculty/innovations": FACULTY_ADMINS,
   "/innovations/unit-minutes": ["ADMIN", "QUAN_TRI_VIEN_KHOA", "QUAN_TRI_VIEN_QLKH_HTQT"],

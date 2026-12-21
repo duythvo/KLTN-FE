@@ -3,6 +3,7 @@ import type { FieldSchema, MarkerFieldType } from "@/services/formTemplate.types
 import type { PlacedVariable } from "./adapter";
 import type { V3TableAnalysis } from "./api";
 
+/** Nhãn các kiểu trường. */
 export const TYPE_LABELS: Record<MarkerFieldType, string> = {
   text: "Văn bản",
   textarea: "Đoạn văn",
@@ -35,6 +36,7 @@ export const TEXT_TYPES: MarkerFieldType[] = [
   "select",
   "file",
 ];
+/** Các kiểu dùng được cho cột bảng. */
 export const COLUMN_TYPES: MarkerFieldType[] = [
   "text",
   "textarea",
@@ -47,13 +49,16 @@ export const COLUMN_TYPES: MarkerFieldType[] = [
   "file",
 ];
 
+/** Kiểu ảnh (chữ ký, hình ảnh). */
 export function isPictureType(type: MarkerFieldType) {
   return type === "signature" || type === "image";
 }
+/** Kiểu lựa chọn (radio, checkbox). */
 export function isChoiceType(type: MarkerFieldType) {
   return type === "radio" || type === "checkbox";
 }
 
+/** Làm sạch nhãn quét được: bỏ số thứ tự đầu dòng, dấu hai chấm và dấu chấm cuối. */
 export function cleanLabel(text: string) {
   return text
     .replace(/\s+/g, " ")
@@ -62,6 +67,7 @@ export function cleanLabel(text: string) {
     .trim();
 }
 
+/** Đề xuất trường từ chữ vừa quét: nhãn, tên biến không trùng, kiểu đoán từ nhãn. */
 export function suggestField(selected: string, used: Iterable<string>): FieldSchema {
   const label = cleanLabel(selected) || selected.trim();
   const inferred = inferType(label);
@@ -69,6 +75,7 @@ export function suggestField(selected: string, used: Iterable<string>): FieldSch
   return { name: uniqueName(variableKey(label), new Set(used)), label, type, required: false, confidence: 1 };
 }
 
+/** Dựng trường bảng từ kết quả quét bảng (giữ cấu hình cũ của các cột đã có). */
 export function tableField(
   table: V3TableAnalysis,
   key: string,
@@ -100,12 +107,10 @@ export interface Reconciled {
   unplaced: string[];
 }
 
-/**
- * DOCX là nguồn chuẩn cho việc biến nằm Ở ĐÂU; `fields` giữ biến hoạt động THẾ NÀO.
- * Thêm cấu hình cho các control mới xuất hiện (hoàn tác, dán, quét bảng) và báo các trường đã biến mất.
- */
+/** Đường dẫn của biến đã đặt: "<nhóm>.<khóa>" nếu nằm trong nhóm lặp, không thì "<khóa>". */
 export const placedPath = (p: PlacedVariable) => (p.groupKey ? `${p.groupKey}.${p.key}` : p.key);
 
+/** Mọi trường kèm đường dẫn, gồm cả trường con của nhóm lặp. */
 export function fieldEntries(fields: FieldSchema[]): { path: string; field: FieldSchema; index: number }[] {
   return fields.flatMap((field, index) => [
     { path: field.name, field, index },
@@ -115,9 +120,11 @@ export function fieldEntries(fields: FieldSchema[]): { path: string; field: Fiel
   ]);
 }
 
+/** Trường theo đường dẫn. */
 export const fieldAt = (fields: FieldSchema[], path: string) =>
   fieldEntries(fields).find((entry) => entry.path === path)?.field;
 
+/** Đổi (hoặc xóa khi trả null) trường tại đường dẫn. */
 export function changeFieldAt(
   fields: FieldSchema[],
   path: string,
@@ -143,6 +150,10 @@ export function changeFieldAt(
   });
 }
 
+/**
+ * Đối chiếu cấu hình với các biến đang có trong văn bản: DOCX quyết định biến nằm ở đâu, `fields` quyết định biến
+ * hoạt động thế nào. Thêm cấu hình cho control mới xuất hiện (hoàn tác, dán, quét bảng) và báo các trường đã mất.
+ */
 export function reconcile(
   fields: FieldSchema[],
   placed: PlacedVariable[],

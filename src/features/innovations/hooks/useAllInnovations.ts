@@ -15,6 +15,7 @@ interface UseAllInnovationsOptions {
   stage?: string;
 }
 
+/** Danh sách sáng kiến toàn trường theo tab / bộ lọc. */
 export function useAllInnovations({
   page = 0,
   size = 10,

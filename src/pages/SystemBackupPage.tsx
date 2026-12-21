@@ -460,6 +460,7 @@ function BackupWorkspace() {
   );
 }
 
+/** Trang sao lưu hệ thống (chỉ admin). */
 export default function SystemBackupPage() {
   const { user } = useAuth();
   return isAdmin(user) ? <BackupWorkspace /> : <Navigate to="/dashboard" replace />;

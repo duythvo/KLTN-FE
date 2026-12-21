@@ -40,6 +40,7 @@ export interface CompareResult {
 type Api<T> = { result: T };
 const base = (id: string) => `/api/innovations/${id}/duplicate-check`;
 
+/** API AI kiểm tra trùng sáng kiến. */
 export const duplicateCheckApi = {
   get: async (id: string) => (await apiClient.get<Api<DuplicateCheckView>>(base(id))).data.result,
   recheck: async (id: string) => (await apiClient.post(base(id))).data,
@@ -78,6 +79,7 @@ export const aiAdminApi = {
   usage: async () => (await apiClient.get<Api<Usage>>("/api/ai/usage")).data.result,
 };
 
+/** Tên hiển thị các phần của sáng kiến khi so trùng. */
 export const SECTION_LABEL: Record<SectionKey, string> = {
   overview: "Tổng quan",
   problem: "Thực trạng",

@@ -8,6 +8,7 @@ interface InnovationStatusBadgeProps {
   className?: string;
 }
 
+/** Badge trạng thái sáng kiến. */
 export function InnovationStatusBadge({ status, className }: InnovationStatusBadgeProps) {
   const config = INNOVATION_STATUS_CONFIG[status as InnovationStatus] ?? {
     label: status,

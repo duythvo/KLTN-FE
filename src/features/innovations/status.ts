@@ -16,6 +16,7 @@ export const INNOVATION_STATUS_CONFIG = {
   FINAL_APPROVED: { label: "Đã công nhận", className: "bg-emerald-50 text-emerald-700" },
 } satisfies Record<InnovationStatus, { label: string; className: string }>;
 
+/** Tên hiển thị của trạng thái sáng kiến. */
 export const statusLabel = (status?: string | null) =>
   (status && INNOVATION_STATUS_CONFIG[status as InnovationStatus]?.label) || "—";
 
@@ -39,6 +40,7 @@ export function statusFilterValue(statuses: InnovationStatus[], status: string):
 }
 
 const ALL_STATUSES = Object.keys(INNOVATION_STATUS_CONFIG) as InnovationStatus[];
+/** Lựa chọn lọc trạng thái cho mọi trạng thái (kèm "Tất cả"). */
 export const INNOVATION_STATUS_OPTIONS = [
   { value: "ALL", label: "Tất cả trạng thái" },
   ...statusFilterOptions(ALL_STATUSES),

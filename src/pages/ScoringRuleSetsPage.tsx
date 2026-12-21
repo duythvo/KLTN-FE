@@ -53,6 +53,7 @@ type Open = {
   draftName?: string;
 };
 
+/** Trang thư viện bộ quy tắc chấm. */
 export default function ScoringRuleSetsPage() {
   const [keyword, setKeyword] = useState("");
   const [status, setStatus] = useState(ALL);

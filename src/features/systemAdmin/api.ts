@@ -10,8 +10,10 @@ import type {
   SystemBackup,
 } from "@/services/systemAdmin.types";
 
+/** Số dòng mỗi trang của các bảng quản trị hệ thống. */
 export const PAGE_SIZE = 10;
 
+/** API quản trị hệ thống: sao lưu, khôi phục kho file, nhật ký. */
 export const systemAdminApi = {
   backups: (page: number, filters: { keyword?: string; type?: BackupType; status?: SystemBackup["status"] } = {}) =>
     apiClient.get<ApiResponse<PageResponse<SystemBackup>>>("/admin/backups", {
@@ -45,6 +47,7 @@ export const systemAdminApi = {
   resetPassword: (id: string, password: string) => apiClient.put(`/admin/users/${id}/password`, { password }),
 };
 
+/** Thông báo lỗi dễ hiểu cho thao tác quản trị. */
 export function adminError(error: unknown): string {
   if (isAxiosError<{ message?: string }>(error))
     return error.response?.data?.message ?? "Không thể kết nối máy chủ. Vui lòng thử lại.";

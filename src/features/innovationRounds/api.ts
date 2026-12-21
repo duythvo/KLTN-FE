@@ -7,6 +7,7 @@ import type {
 } from "@/services/innovationRound.types";
 import type { ApiResponse } from "@/services/auth.types";
 
+/** API đợt sáng kiến. */
 export const innovationRoundApi = {
   getOperationWindow: (id: string) =>
     apiClient.get<ApiResponse<InnovationOperationWindow>>(`/api/innovation-rounds/${id}/operation-window`),

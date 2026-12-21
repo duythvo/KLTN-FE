@@ -13,6 +13,7 @@ interface UseDepartmentInnovationsOptions {
   enabled?: boolean;
 }
 
+/** Danh sách sáng kiến của khoa theo tab / bộ lọc. */
 export function useDepartmentInnovations({
   page = 0,
   size = 10,

@@ -8,6 +8,7 @@ import { useDashboardStatisticsData } from "../hooks/useDashboardStatisticsData"
 import { useMyInnovations } from "@/features/innovations/hooks/useMyInnovations";
 import { InnovationStatusBadge } from "@/features/innovations/components/InnovationStatusBadge";
 
+/** Trang chủ của giảng viên: thống kê sáng kiến của mình và danh sách gần đây. */
 export function LecturerDashboardView() {
   const navigate = useNavigate();
   const { statistics, isLoading, isError, refetch } = useDashboardStatisticsData({ scope: "PERSONAL" });

@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { innovationApi } from "../api";
 
+/** Bộ tạo query key cho sáng kiến. */
 export const innovationKeys = {
   all: ["innovations"] as const,
   lists: () => [...innovationKeys.all, "list"] as const,

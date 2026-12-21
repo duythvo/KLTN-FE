@@ -29,6 +29,7 @@ import { Shield } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
+/** Trang sáng kiến của khoa (kèm duyệt thẳng bài không chấm điểm). */
 export default function FacultyInnovationsPage() {
   const navigate = useNavigate();
   const cache = useQueryClient();

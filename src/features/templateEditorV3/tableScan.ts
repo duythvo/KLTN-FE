@@ -10,6 +10,7 @@ export interface TableEdit {
 }
 export type TableEdits = Record<number, TableEdit>;
 
+/** Lỗi của khoảng dòng mẫu đang chọn khi quét bảng (undefined nếu hợp lệ). */
 export function tableRangeError(table: V3TableAnalysis, edit: TableEdit): string | undefined {
   const start = edit.templateRow ?? table.templateRow ?? table.headerRows,
     count = edit.templateRowCount ?? 1;
@@ -43,6 +44,7 @@ export function tableRangeError(table: V3TableAnalysis, edit: TableEdit): string
     return "Cụm mới cần chứa toàn bộ cụm đã quét. Dùng lại Word gốc nếu muốn thu nhỏ cụm.";
 }
 
+/** Lỗi của cấu hình quét bảng (khoảng dòng, ô chọn, tên bảng). */
 export function tableEditError(table: V3TableAnalysis, edit: TableEdit): string | undefined {
   const range = tableRangeError(table, edit);
   if (range) return range;
@@ -70,6 +72,7 @@ export function tableEditError(table: V3TableAnalysis, edit: TableEdit): string 
   }
 }
 
+/** Cột biến cho một ô được chọn (tên không trùng với các cột đã có). */
 export function cellColumn(cell: V3TableCell, start: number, columns: V3ColumnSpec[]): V3ColumnSpec {
   return {
     gridStart: cell.gridStart,
@@ -79,6 +82,7 @@ export function cellColumn(cell: V3TableCell, start: number, columns: V3ColumnSp
   };
 }
 
+/** Đổi khoảng dòng mẫu mà vẫn giữ các ô đã chọn (tính theo dòng tuyệt đối). */
 export function resizeTableEdit(table: V3TableAnalysis, edit: TableEdit, start: number, count: number): TableEdit {
   const previousStart = edit.templateRow ?? table.templateRow ?? table.headerRows;
   // mọi ô chọn tính theo dòng tuyệt đối, nên gõ một khoảng trung gian ("1" trước "12") không làm mất hay lệch biến nào

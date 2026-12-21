@@ -43,6 +43,7 @@ const TAB_CONFIG: Record<
   },
 };
 
+/** Trang quản lý đợt sáng kiến (các tab tổng quan, danh sách, tạo, biểu mẫu). */
 export default function InnovationRoundsPage() {
   const canManage = canManageRounds(useOptionalAuth()?.user);
   const { subpage } = useParams<{ subpage?: string }>();

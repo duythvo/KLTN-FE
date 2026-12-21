@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tansta
 import { departmentApi } from "../api";
 import type { DepartmentRequest } from "@/services/department.types";
 
+/** Bộ tạo query key cho danh mục khoa. */
 export const departmentKeys = {
   all: ["departments"] as const,
   lists: () => [...departmentKeys.all, "list"] as const,
@@ -16,6 +17,7 @@ interface UseDepartmentsOptions {
   enabled?: boolean;
 }
 
+/** Danh sách khoa có phân trang và tìm kiếm. */
 export function useDepartments({ keyword, page = 0, size = 10, enabled = true }: UseDepartmentsOptions = {}) {
   const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
     queryKey: departmentKeys.list({ keyword, page, size }),
@@ -57,6 +59,7 @@ export function useAllDepartments() {
   return { departments: data ?? [], isLoading };
 }
 
+/** Mutation tạo khoa; xong thì làm mới danh sách. */
 export function useCreateDepartment() {
   const qc = useQueryClient();
   return useMutation({
@@ -67,6 +70,7 @@ export function useCreateDepartment() {
   });
 }
 
+/** Mutation sửa khoa; xong thì làm mới danh sách và chi tiết. */
 export function useUpdateDepartment(id: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -77,6 +81,7 @@ export function useUpdateDepartment(id: string) {
   });
 }
 
+/** Mutation xóa khoa; xong thì làm mới danh sách. */
 export function useDeleteDepartment() {
   const qc = useQueryClient();
   return useMutation({

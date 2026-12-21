@@ -4,6 +4,7 @@ import type { InnovationStatisticsResult } from "@/services/innovation.types";
 
 // ─── Bộ tạo query key ────────────────────────────────────────────────────────────
 
+/** Bộ tạo query key cho số liệu thống kê. */
 export const dashboardKeys = {
   all: ["dashboard"] as const,
   statistics: () => [...dashboardKeys.all, "statistics"] as const,

@@ -3,6 +3,7 @@ import type { ApiResponse } from "@/services/auth.types";
 import type { PageResponse } from "@/services/innovation.types";
 import type { DepartmentResponse, DepartmentRequest } from "@/services/department.types";
 
+/** API danh mục khoa / đơn vị. */
 export const departmentApi = {
   /** GET /api/departments — có phân trang và tìm theo từ khóa */
   getAll: (params?: { keyword?: string; page?: number; size?: number }) =>

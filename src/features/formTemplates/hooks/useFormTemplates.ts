@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { formTemplateApi } from "../api";
 
+/** Bộ tạo query key cho biểu mẫu. */
 export const templateKeys = {
   all: ["formTemplates"] as const,
   lists: () => [...templateKeys.all, "list"] as const,

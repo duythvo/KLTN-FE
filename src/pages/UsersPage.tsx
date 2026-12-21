@@ -637,6 +637,7 @@ function UsersWorkspace() {
   );
 }
 
+/** Trang quản lý người dùng (chỉ admin). */
 export default function UsersPage() {
   const { user } = useAuth();
   return isAdmin(user) ? <UsersWorkspace /> : <Navigate to="/dashboard" replace />;

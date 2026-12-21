@@ -39,6 +39,7 @@ interface RoundOverviewTabProps {
   onEditRound?: (round: InnovationRoundResponse) => void;
 }
 
+/** Tab tổng quan của một đợt: giai đoạn hiện tại và số liệu thật của đợt. */
 export function RoundOverviewTab({
   selectedRoundId,
   onSelectRoundId,

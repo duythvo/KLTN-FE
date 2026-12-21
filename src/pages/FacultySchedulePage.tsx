@@ -64,6 +64,7 @@ function validate(v: DepartmentScheduleRequest, row: DepartmentSchedule): string
   return errors;
 }
 
+/** Trang lịch của khoa trong các đợt đang hoạt động. */
 export default function FacultySchedulePage() {
   const { rounds } = useInnovationRounds({ status: "ACTIVE", size: 50 });
   const [roundId, setRoundId] = useState<string>();

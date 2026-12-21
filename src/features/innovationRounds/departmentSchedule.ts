@@ -30,6 +30,7 @@ export interface DepartmentScheduleRequest {
 
 const base = (roundId: string) => `/api/innovation-rounds/${roundId}/department-schedules`;
 
+/** API lịch riêng của khoa trong đợt. */
 export const departmentScheduleApi = {
   list: (roundId: string) => apiClient.get<ApiResponse<DepartmentSchedule[]>>(base(roundId)),
   save: (roundId: string, deptId: string, body: DepartmentScheduleRequest) =>
@@ -48,8 +49,10 @@ export const departmentScheduleApi = {
   advanceRound: (roundId: string) => apiClient.post(`/api/innovation-rounds/${roundId}/advance-phase`),
 };
 
+/** Query key của lịch khoa theo đợt. */
 export const departmentScheduleKeys = { list: (roundId: string) => ["department-schedules", roundId] as const };
 
+/** Lịch các khoa của một đợt. */
 export function useDepartmentSchedules(roundId?: string) {
   return useQuery({
     queryKey: departmentScheduleKeys.list(roundId ?? ""),
@@ -64,6 +67,7 @@ export function useDepartmentScheduleAction<T>(fn: (v: T) => Promise<unknown>) {
   return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries() });
 }
 
+/** Nhãn và màu theo giai đoạn của khoa. */
 export const FACULTY_STAGE_LABEL: Record<FacultyStage, { label: string; className: string }> = {
   NOT_STARTED: { label: "Chưa mở", className: "border-slate-200 bg-slate-50 text-slate-600" },
   SUBMISSION: { label: "Đang nộp", className: "border-blue-200 bg-blue-50 text-[#21409A]" },

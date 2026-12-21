@@ -26,6 +26,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 // ─── Provider ─────────────────────────────────────────────────────────────────
 
+/** Provider đăng nhập: giữ người dùng hiện tại, đăng nhập / đăng xuất, xử lý phiên hết hạn. */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   // dữ liệu đã tải là của tài khoản cũ (vd. "đã bỏ phiếu"): xoá khi đổi tài khoản, kẻo người sau thấy dữ liệu người trước
@@ -147,6 +148,7 @@ export function useOptionalAuth(): AuthContextValue | null {
   return useContext(AuthContext);
 }
 
+/** Context đăng nhập; báo lỗi nếu dùng ngoài <AuthProvider>. */
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth must be used inside <AuthProvider>");

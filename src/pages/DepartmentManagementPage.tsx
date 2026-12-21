@@ -33,6 +33,7 @@ import {
 import { DepartmentUsersDialog } from "@/features/departments/components/DepartmentUsersDialog";
 import type { DepartmentResponse, DepartmentRequest } from "@/services/department.types";
 
+/** Trang quản lý khoa / đơn vị. */
 export default function DepartmentManagementPage() {
   const [confirmAction, confirmDialog] = useConfirmDialog();
   const [keyword, setKeyword] = useState("");

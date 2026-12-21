@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/context/AuthContext";
 import { canCreateAnyCouncil } from "@/lib/roleUtils";
 
+/** Trang danh sách hội đồng. */
 export default function CouncilsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();

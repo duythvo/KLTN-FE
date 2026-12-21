@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tansta
 import { innovationRoundApi } from "../api";
 import type { InnovationRoundCreationRequest } from "@/services/innovationRound.types";
 
+/** Bộ tạo query key cho đợt sáng kiến. */
 export const roundKeys = {
   all: ["innovationRounds"] as const,
   lists: () => [...roundKeys.all, "list"] as const,

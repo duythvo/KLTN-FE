@@ -31,6 +31,7 @@ const EXAMPLE: ScoringCriteriaRequest[] = [
   { name: "Hiệu quả mang lại", maxScore: 30, scoringMode: "SUM", subCriteriaRequests: [] },
 ];
 
+/** Tải file Excel mẫu cho bộ tiêu chí (điền sẵn bộ đang nhập hoặc ví dụ). */
 export async function downloadScoringTemplate(current?: ScoringCriteriaRequest[]) {
   const XLSX = await import("xlsx");
   const criteria = current?.length ? current : EXAMPLE;
@@ -61,6 +62,7 @@ export interface ParsedCriteria {
   problems: string[];
 }
 
+/** Đọc bộ tiêu chí từ file Excel theo mẫu. */
 export async function parseScoringExcel(file: File): Promise<ParsedCriteria> {
   const XLSX = await import("xlsx");
   const book = XLSX.read(await file.arrayBuffer());

@@ -1,5 +1,6 @@
 import { ClipboardCheck, ClipboardMinus, UsersRound } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+/** Các biểu tượng nhỏ của sáng kiến: có chấm điểm, số đồng tác giả, nộp trễ. */
 export function InnovationIndicators({
   isScore,
   coAuthorCount = 0,

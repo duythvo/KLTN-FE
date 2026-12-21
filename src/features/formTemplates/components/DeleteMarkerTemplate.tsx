@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { formTemplateApi } from "../api";
 
+/** Nút xóa biểu mẫu kèm hộp xác nhận. */
 export function DeleteMarkerTemplate({
   id,
   name,

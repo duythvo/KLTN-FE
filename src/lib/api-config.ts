@@ -7,6 +7,7 @@
  * 3. '/api' (mặc định: cùng domain qua reverse proxy hoặc proxy lúc dev)
  */
 
+/** URL gốc của API (xem thứ tự ưu tiên ở trên). */
 export const API_BASE_URL: string =
   import.meta.env.VITE_API_BASE_URL ||
   (typeof window !== "undefined" && (window as any).__APP_CONFIG__?.apiBaseUrl) ||

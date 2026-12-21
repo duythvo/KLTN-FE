@@ -261,6 +261,7 @@ function MinutesList() {
   );
 }
 
+/** Trang biên bản họp đơn vị (Mẫu 3): danh sách và lập mới. */
 export default function UnitMinutesPage() {
   const location = useLocation();
   const navigate = useNavigate();

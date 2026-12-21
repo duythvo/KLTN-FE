@@ -156,6 +156,7 @@ function NoOpenRound() {
   );
 }
 
+/** Wizard đăng ký / sửa sáng kiến (thông tin chung, Mẫu 1, Mẫu 2, nộp). */
 export function InnovationFormWizard({ innovationId }: { innovationId?: string }) {
   // sáng kiến mới vào một đợt đang nhận hồ sơ; nhiều đợt cùng mở thì tác giả chọn một
   const rounds = useQuery({

@@ -62,6 +62,7 @@ interface RoundListTabProps {
   onCreateNew: () => void;
 }
 
+/** Tab danh sách đợt: tìm kiếm, kích hoạt, sửa, xóa. */
 export function RoundListTab({ onViewDetail, onEditRound, onConfigureTemplates, onCreateNew }: RoundListTabProps) {
   const canManage = canManageRounds(useOptionalAuth()?.user);
   const { mutate: activateRound, isPending: isActivating } = useActivateInnovationRound();

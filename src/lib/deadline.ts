@@ -13,6 +13,7 @@ export function deadlineTone(days: number) {
   return "border-blue-200 bg-blue-50 text-[#21409A]";
 }
 
+/** Chữ cho số ngày còn lại tới hạn. */
 export function daysLabel(days: number) {
   if (days < 0) return "đã qua";
   if (days === 0) return "hôm nay";

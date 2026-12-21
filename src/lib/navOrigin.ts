@@ -12,8 +12,10 @@ const DETAIL = /^\/innovations\/(?!(?:create|unit-minutes)$)[^/]+$/;
 
 export type NavOrigin = { pathname: string; search: string };
 
+/** Đường dẫn có phải trang chi tiết sáng kiến. */
 export const isInnovationDetail = (pathname: string) => DETAIL.test(pathname);
 
+/** Trang gốc đã mở trang chi tiết (để nút quay lại về đúng chỗ). */
 export function getNavOrigin(): NavOrigin | null {
   try {
     const raw = sessionStorage.getItem(KEY);

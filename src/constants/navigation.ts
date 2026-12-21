@@ -14,6 +14,7 @@ export const NAV_GROUP = {
 
 type GroupKey = keyof typeof NAV_GROUP;
 
+/** Danh mục trang: nhóm menu, tiêu đề và đường dẫn (nguồn duy nhất cho sidebar, breadcrumb, tiêu đề). */
 export const PAGES = {
   dashboard: { group: "personal", title: "Trang chủ" },
   myInnovations: { group: "personal", title: "Sáng kiến của tôi", href: "/innovations" },
@@ -46,6 +47,7 @@ export const PAGES = {
 
 export type PageKey = keyof typeof PAGES;
 
+/** Tiêu đề của một trang theo khóa. */
 export const pageTitle = (key: PageKey): string => PAGES[key].title;
 
 /** Breadcrumbs "<nhóm menu> › <trang>" (+ extra crumbs for a child page such as a detail view). */

@@ -79,6 +79,7 @@ function lineAt(x: number, y: number): HTMLElement | null {
   return best;
 }
 
+/** Điểm văn bản (đoạn + offset + story) tại tọa độ màn hình; null nếu không trúng đoạn nào của thân văn bản / hộp chữ. */
 export function textPointAt(x: number, y: number, root: ParentNode = document): TextPoint | null {
   const caret = caretAt(x, y);
   const caretEl = caret

@@ -3,6 +3,7 @@ import { slug } from "@/lib/variableNames";
 import { isRecord } from "./markerFormValidation";
 
 // xlsx (~480 KB) chỉ tải khi người dùng xuất / nhập, không tải cùng mọi biểu mẫu.
+/** Xuất các dòng của bảng ra file Excel (dòng đầu là tên cột). */
 export async function exportTableFile(field: FieldSchema, rows: unknown[]) {
   const XLSX = await import("xlsx");
   const columns = field.columns ?? [];
@@ -20,6 +21,7 @@ export async function exportTableFile(field: FieldSchema, rows: unknown[]) {
   XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(values), "Du lieu");
   XLSX.writeFile(book, `${field.name}.xlsx`);
 }
+/** Đọc file Excel thành các dòng của bảng. */
 export async function readTableFile(field: FieldSchema, file: File) {
   const XLSX = await import("xlsx");
   const book = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true });
@@ -28,6 +30,7 @@ export async function readTableFile(field: FieldSchema, file: File) {
     XLSX.utils.sheet_to_json<unknown[]>(book.Sheets[book.SheetNames[0]], { header: 1, defval: "" }),
   );
 }
+/** Chuyển dữ liệu bảng tính (dòng đầu là tiêu đề) thành dòng của trường bảng, khớp cột theo tên. */
 export function spreadsheetRows(field: FieldSchema, values: unknown[][]): Record<string, unknown>[] {
   const headers = (values[0] ?? []).map((v) => slug(String(v)));
   const columns = field.columns ?? [];

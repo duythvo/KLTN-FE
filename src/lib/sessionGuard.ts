@@ -24,6 +24,7 @@ export async function runBeforeSignOut(timeoutMs = 5000): Promise<void> {
 const RETURN_KEY = "kltn:return-to";
 const RETURN_TTL_MS = 24 * 60 * 60_000;
 
+/** Ghi nhớ trang để quay lại sau khi đăng nhập. */
 export function rememberReturnPath(path: string): void {
   if (!path.startsWith("/") || path.startsWith("//") || path.startsWith("/login")) return;
   try {
@@ -53,11 +54,13 @@ const isSafePath = (p: string | null): p is string =>
  * trong trình duyệt nhúng của Zalo / camera rồi chuyển trình duyệt, hoặc ở chế độ ẩn danh), rồi trang đã nhớ, rồi tổng quan.
  */
 // search: địa chỉ CỦA TRANG ĐĂNG NHẬP (useLocation) — window.location có thể đã đổi khi form điều hướng trước
+/** Trang mở sau khi đăng nhập: `?next=` an toàn, trang đã ghi nhớ, hoặc "/". */
 export function loginTarget(search: string): string {
   const next = new URLSearchParams(search).get("next");
   return isSafePath(next) ? next : (returnPath() ?? "/"); // "/" chọn trang đầu theo đợt đánh giá đang mở (HomeRedirect)
 }
 
+/** Xóa trang đã ghi nhớ. */
 export function clearReturnPath(): void {
   try {
     localStorage.removeItem(RETURN_KEY);

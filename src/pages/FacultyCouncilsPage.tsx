@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { useAuth } from "@/context/AuthContext";
 import { canCreateCouncil } from "@/lib/roleUtils";
 
+/** Trang hội đồng cấp Khoa. */
 export default function FacultyCouncilsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();

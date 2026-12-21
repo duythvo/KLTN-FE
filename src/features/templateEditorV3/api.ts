@@ -77,6 +77,7 @@ export interface V3FloatSpec {
   offsetYPt?: number;
 }
 
+/** API hỗ trợ trình soạn v3: phân tích văn bản, quét bảng, biến nổi. */
 export const v3TemplateApi = {
   analyze: async (docx: Blob) => {
     const body = new FormData();

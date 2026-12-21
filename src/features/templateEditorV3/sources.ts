@@ -8,6 +8,7 @@ import { variableKey } from "@/lib/variableNames";
 
 export type SmartType = "user_data" | "innovation_data" | "academic_year" | "current_date";
 
+/** Nhãn các loại nguồn. */
 export const SOURCE_LABELS: Record<SmartType, string> = {
   user_data: "Dữ liệu người dùng",
   innovation_data: "Dữ liệu sáng kiến",
@@ -15,6 +16,7 @@ export const SOURCE_LABELS: Record<SmartType, string> = {
   current_date: "Ngày hiện tại",
 };
 
+/** Các thuộc tính người dùng chọn được làm nguồn. */
 export const USER_KEYS = [
   { key: "fullName", label: "Họ và tên", type: "text" },
   { key: "departmentName", label: "Đơn vị công tác (Khoa/Viện)", type: "text" },
@@ -35,6 +37,7 @@ export const AUTHOR_KEYS = [
   { key: "contactInfo", label: "Thông tin liên hệ (đồng tác giả)", type: "text" },
 ] as const satisfies readonly { key: string; label: string; type: MarkerFieldType }[];
 
+/** Các thuộc tính sáng kiến chọn được làm nguồn (điền sẵn). */
 export const INNOVATION_KEYS = [
   { key: "innovationName", label: "Tên sáng kiến", type: "textarea" },
 ] as const satisfies readonly { key: string; label: string; type: MarkerFieldType }[];
@@ -76,6 +79,7 @@ export function academicYear(today = new Date()): string {
 const iso = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
+/** Giá trị điền sẵn của trường theo nguồn đã cấu hình. */
 export function prefillValue(field: FieldSchema, ctx: PrefillContext): string | undefined {
   const today = ctx.today ?? new Date();
   switch (field.smartType as SmartType | undefined) {
@@ -145,6 +149,7 @@ export function suggestSource(label: string): Pick<FieldSchema, "smartType" | "u
   return null;
 }
 
+/** Nhãn nguồn dữ liệu của trường (null nếu không có nguồn). */
 export function sourceLabel(field: FieldSchema): string | null {
   if (field.source)
     return {

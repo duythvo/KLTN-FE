@@ -164,6 +164,7 @@ const createInitialPhases = (): PhaseItemState[] =>
     lateSubmissionUntil: "",
   }));
 
+/** Wizard tạo / sửa đợt sáng kiến: thông tin đợt, giai đoạn, bộ tiêu chí, biểu mẫu. */
 export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: RoundCreateWizardProps) {
   const isEditMode = !!editingRoundId;
   const queryClient = useQueryClient();

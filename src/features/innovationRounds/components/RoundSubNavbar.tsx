@@ -45,6 +45,7 @@ interface RoundSubNavbarProps {
   hasDraft?: boolean;
 }
 
+/** Thanh tab con của trang đợt sáng kiến. */
 export function RoundSubNavbar({ activeTab, onTabChange, className, hasDraft = false }: RoundSubNavbarProps) {
   return (
     <div

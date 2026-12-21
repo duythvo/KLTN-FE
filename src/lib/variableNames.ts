@@ -2,8 +2,10 @@ import type { MarkerFieldType } from "@/services/formTemplate.types";
 
 /** Tên biến của biểu mẫu (content control Word "kltn:<name>"): quy tắc đặt tên và đoán kiểu từ nhãn. */
 
+/** Tên biến hợp lệ. */
 export const FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
+/** Tên biến từ nhãn: bỏ dấu, chữ thường, nối bằng "_". */
 export function slug(label: string): string {
   const name = label
     .normalize("NFD")
@@ -31,6 +33,7 @@ export function variableKey(label: string, maxWords = 4): string {
   const key = words.join("_") || "bien";
   return /^\d/.test(key) ? `field_${key}` : key;
 }
+/** Tên không trùng: thêm hậu tố _2, _3… (vẫn trong giới hạn độ dài). */
 export function uniqueName(base: string, used: Set<string>): string {
   let name = base;
   let suffix = 2;

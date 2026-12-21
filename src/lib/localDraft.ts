@@ -11,8 +11,10 @@ export interface LocalDraft<T> {
 
 const PREFIX = "kltn_draft:";
 
+/** Khóa bản nháp local theo người dùng và tên. */
 export const draftKey = (userId: string | undefined | null, name: string) => `${PREFIX}${userId ?? "anon"}:${name}`;
 
+/** Đọc bản nháp local (null nếu không có hoặc hỏng). */
 export function readDraft<T>(key: string): LocalDraft<T> | null {
   try {
     const raw = localStorage.getItem(key);
@@ -24,6 +26,7 @@ export function readDraft<T>(key: string): LocalDraft<T> | null {
   }
 }
 
+/** Xóa bản nháp local. */
 export function clearDraft(key: string) {
   try {
     localStorage.removeItem(key);

@@ -45,6 +45,7 @@ const tooltipStyle = {
   itemStyle: { color: "#334155" },
 };
 
+/** Hiệu ứng xuất hiện so le theo vị trí `index` cho các khối trên trang thống kê. */
 export function Reveal({
   index,
   className,

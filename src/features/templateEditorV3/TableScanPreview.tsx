@@ -2,6 +2,7 @@ import type { V3TableAnalysis } from "./api";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { cellColumn, type TableEdit } from "./tableScan";
 
+/** Xem trước bảng khi quét: chọn ô nào thành biến. */
 export function TableScanPreview({
   table,
   edit,

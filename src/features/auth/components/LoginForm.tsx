@@ -9,6 +9,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 import { getErrorMessage } from "@/lib/utils";
 
+/** Form đăng nhập bằng mã nhân sự và mật khẩu; xong thì quay lại trang trước đó (nếu có). */
 export function LoginForm() {
   const navigate = useNavigate();
   const { search } = useLocation();

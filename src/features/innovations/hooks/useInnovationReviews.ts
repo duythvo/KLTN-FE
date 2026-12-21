@@ -35,6 +35,7 @@ export interface ReviewGroup {
   criteria: ScoringCriteriaResponse[];
   members: ReviewMember[];
 }
+/** Kết quả xét duyệt của một sáng kiến theo từng hội đồng. */
 export function useInnovationReviews(id?: string) {
   const { user } = useAuth();
   return useQuery({

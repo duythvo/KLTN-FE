@@ -478,6 +478,7 @@ interface Props {
   /** "Điền dữ liệu mẫu" also for templates with data sources (fills empty fields only) */
   sampleButton?: boolean;
 }
+/** Form nhập giá trị theo schema trường (kể cả bảng, nhóm lặp, file, chữ ký) có kiểm tra bằng zod. */
 export function MarkerTemplateForm({
   fields,
   initialValues = {},

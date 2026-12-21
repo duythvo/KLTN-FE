@@ -52,6 +52,7 @@ function SavedForm({ document, innovationId }: { document: InnovationDocument; i
   );
 }
 
+/** Nội dung các biểu mẫu đã điền của sáng kiến. */
 export function InnovationFormContent({ innovationId }: { innovationId: string }) {
   const documents = useQuery({
     queryKey: ["innovation-documents", innovationId],

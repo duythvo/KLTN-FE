@@ -225,6 +225,7 @@ function DashboardSkeleton() {
   );
 }
 
+/** Trang thống kê theo phạm vi của người xem. */
 export default function DashboardStatisticsPage() {
   const { user } = useAuth();
   const global = hasRole(user, ROLES.QUAN_TRI_VIEN_QLKH_HTQT);

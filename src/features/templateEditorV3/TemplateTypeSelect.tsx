@@ -7,6 +7,7 @@ import { TEMPLATE_TYPES } from "./templateMeta";
 
 const CUSTOM_TYPE = "__new_template_type__";
 
+/** Ô chọn loại biểu mẫu. */
 export function TemplateTypeSelect({
   value,
   onChange,

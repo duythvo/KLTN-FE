@@ -25,6 +25,7 @@ import { ADMINISTRATIVE_DATE_FORMAT } from "@/features/formTemplates/dateFormats
 /** Pictogram of a "Bố cục với chữ" choice (see WrapPicker). */
 export type WrapLayout = "inline" | "square" | "tight" | "topBottom" | "front" | "behind";
 
+/** Lựa chọn bố cục với chữ cho khung ảnh. */
 export const WRAP_OPTIONS: { value: V3WrapType; label: string; hint: string; layout: WrapLayout }[] = [
   {
     value: "Inline",
@@ -47,6 +48,7 @@ export const WRAP_OPTIONS: { value: V3WrapType; label: string; hint: string; lay
   },
   { value: "None", label: "Trước chữ", layout: "front", hint: "khung nằm đè lên chữ, chữ không dời đi" },
 ];
+/** Lựa chọn bố cục với chữ cho biến văn bản. */
 export const TEXT_WRAP_OPTIONS: { value: V3TextWrap; label: string; hint: string; layout: WrapLayout }[] = [
   {
     value: "Inline",

@@ -9,6 +9,7 @@ const number = (v: unknown): number | null => {
 // tổng số thập phân như "25.5 + 18" không bị lệch dấu phẩy động
 const plain = (n: number) => String(Math.round(n * 1e6) / 1e6);
 
+/** Tính lại các ô tự tính (cùng quy tắc với BE ComputedFields): tổng hoặc chọn một mức; trả về cả các lỗi. */
 export function computeValues(
   fields: FieldSchema[],
   values: Record<string, unknown>,

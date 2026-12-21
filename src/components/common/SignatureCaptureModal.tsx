@@ -38,6 +38,7 @@ interface SignatureCaptureModalProps {
   description?: string;
 }
 
+/** Hộp thoại lấy chữ ký: vẽ tay, tải ảnh lên hoặc dùng chữ ký đã lưu trong hồ sơ. */
 export default function SignatureCaptureModal(props: SignatureCaptureModalProps) {
   // Nội dung chỉ mount khi mở: mỗi lần mở là một trạng thái mới (chưa vẽ, chưa tải ảnh, tải lại chữ ký Profile)
   return (

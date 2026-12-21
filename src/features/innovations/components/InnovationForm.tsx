@@ -21,6 +21,7 @@ interface InnovationFormProps {
   onCancel?: () => void;
 }
 
+/** Form tạo sáng kiến dạng cũ. */
 export function InnovationForm({ onSuccess, onCancel }: InnovationFormProps) {
   const { mutate: create, isPending } = useCreateInnovation();
   const { rounds } = useInnovationRounds({ active: true, size: 100 });

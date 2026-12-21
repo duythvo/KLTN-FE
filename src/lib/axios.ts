@@ -5,13 +5,16 @@ const TOKEN_KEY = "kltn_token";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+/** Token đang lưu. */
 export const getStoredToken = (): string | null => localStorage.getItem(TOKEN_KEY);
 
+/** Lưu token và lên lịch làm mới. */
 export const setStoredToken = (token: string): void => {
   localStorage.setItem(TOKEN_KEY, token);
   scheduleTokenRefresh();
 };
 
+/** Xóa token và hủy lịch làm mới. */
 export const clearStoredToken = (): void => {
   localStorage.removeItem(TOKEN_KEY);
   window.clearTimeout(refreshTimer);
@@ -38,6 +41,7 @@ export function tokenExpiry(token: string | null): number | null {
 
 // ─── Axios instance ───────────────────────────────────────────────────────────
 
+/** Axios client dùng chung (gắn JWT, tự làm mới token). */
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   headers: { "Content-Type": "application/json" },
@@ -69,6 +73,7 @@ apiClient.interceptors.request.use(
 
 let refreshing: Promise<string | null> | null = null;
 
+/** Đổi token hiện tại lấy token mới (các lần gọi đồng thời dùng chung một lần đổi); null nếu thất bại. */
 export const refreshToken = (): Promise<string | null> => {
   const current = getStoredToken();
   if (!current) return Promise.resolve(null);
@@ -98,6 +103,7 @@ export const refreshToken = (): Promise<string | null> => {
 const REFRESH_AHEAD_MS = 5 * 60_000;
 let refreshTimer: number | undefined;
 
+/** Lên lịch làm mới token ~5 phút trước khi hết hạn. */
 export function scheduleTokenRefresh(): void {
   if (typeof window === "undefined") return;
   window.clearTimeout(refreshTimer);

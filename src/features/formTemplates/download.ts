@@ -1,3 +1,4 @@
+/** Tải một Blob về máy với tên file cho trước. */
 export function saveDownload(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

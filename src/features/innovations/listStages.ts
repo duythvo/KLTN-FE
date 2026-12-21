@@ -14,6 +14,7 @@ export interface ListStage {
   statuses: InnovationStatus[];
 }
 
+/** Các tab danh sách cấp Khoa. */
 export const FACULTY_STAGES: ListStage[] = [
   { key: "khoa-pending", label: "Chờ Khoa duyệt", statuses: ["SUBMITTED", "PENDING_KHOA_REVIEW"] },
   {
@@ -25,6 +26,7 @@ export const FACULTY_STAGES: ListStage[] = [
   { key: "tracking", label: "Không chấm điểm", statuses: [] },
 ];
 
+/** Các tab danh sách cấp Trường. */
 export const SCHOOL_STAGES: ListStage[] = [
   { key: "khoa-stage", label: "Đang ở cấp Khoa", statuses: ["SUBMITTED", "PENDING_KHOA_REVIEW"] },
   { key: "truong-pending", label: "Chờ Trường duyệt", statuses: [] },
@@ -34,10 +36,12 @@ export const SCHOOL_STAGES: ListStage[] = [
   { key: "tracking", label: "Không chấm điểm", statuses: [] },
 ];
 
+/** Các tab của một phạm vi danh sách. */
 export const stagesOf = (scope: ListScope) => (scope === "FACULTY" ? FACULTY_STAGES : SCHOOL_STAGES);
 
 /** "Tất cả" là bộ lọc mặc định: không gửi giai đoạn, server liệt kê mọi sáng kiến khác nháp. */
 export const ALL_STAGE = "ALL";
+/** Tab theo khóa (khóa lạ thì lấy tab đầu). */
 export const stageOf = (scope: ListScope, key: string): ListStage =>
   key === ALL_STAGE
     ? { key: ALL_STAGE, label: "Tất cả sáng kiến", statuses: [] }
@@ -90,6 +94,7 @@ const OWNER_OF_STATUS: Record<ListScope, Partial<Record<InnovationStatus, string
   },
 };
 
+/** Tab và trạng thái ban đầu đọc từ URL (`?stage=`, `?status=`). */
 export function initialStage(scope: ListScope, params: URLSearchParams): { stage: string; status: string } {
   const stages = stagesOf(scope);
   const requestedStage = params.get("stage");

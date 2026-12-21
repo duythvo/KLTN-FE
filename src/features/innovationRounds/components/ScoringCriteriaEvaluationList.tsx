@@ -18,6 +18,7 @@ interface ScoringCriteriaEvaluationListProps {
   canEdit?: boolean;
 }
 
+/** Danh sách tiêu chí chấm (xem hoặc chọn mức khi chấm). */
 export function ScoringCriteriaEvaluationList({
   scoringCriteria = [],
   decision,

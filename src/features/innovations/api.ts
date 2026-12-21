@@ -21,6 +21,7 @@ export interface InnovationDocument {
   attachments?: { fileName: string; fileToken: string }[];
 }
 
+/** API sáng kiến. */
 export const innovationApi = {
   getSchoolPending: (params: {
     page?: number;

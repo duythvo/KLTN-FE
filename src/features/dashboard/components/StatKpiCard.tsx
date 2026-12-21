@@ -45,6 +45,7 @@ export const KPI_COLORS = {
   slate: { accent: "#64748B", chip: "bg-slate-100 text-slate-700 ring-slate-200" },
 } as const;
 
+/** Thẻ KPI: tiêu đề, giá trị, đơn vị, mô tả phụ; có thể làm nút lọc. */
 export function StatKpiCard({
   title,
   value,

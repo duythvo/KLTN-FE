@@ -1,3 +1,4 @@
+/** Thông báo dùng trong các màn hình hội đồng. */
 export const COUNCIL_MESSAGES = {
   resultSaved: "Đã xác nhận kết quả theo điểm trung bình.",
   published: "Đã công bố sáng kiến.",
@@ -17,6 +18,7 @@ export const COUNCIL_MESSAGES = {
   createFailed: "Không thể tạo hội đồng. Kiểm tra lịch chấm và thành viên, rồi thử lại.",
 } as const;
 
+/** Thông báo dùng trong các màn hình biểu mẫu. */
 export const TEMPLATE_MESSAGES = {
   savedFormEmpty: "Chưa có nội dung form đã lưu.",
   savedFormLoading: "Đang tải nội dung form…",
@@ -60,6 +62,7 @@ export const TEMPLATE_MESSAGES = {
  * - Confirm Dialog: Tiêu đề <= 6 từ, nội dung 1 câu, nút "Hủy" và "Xóa"
  */
 
+/** Thông báo dùng chung (toast, xác nhận, lỗi) theo từng phân hệ. */
 export const MESSAGES = {
   // ─── THÔNG BÁO CHUNG (COMMON TOASTS) ──────────────────────────────────────────
   COMMON: {

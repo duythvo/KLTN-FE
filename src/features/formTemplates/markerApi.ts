@@ -20,6 +20,7 @@ export function markerTemplateMultipart(
   return data;
 }
 
+/** API biểu mẫu v3: lưu phiên bản, đọc giá trị đã lưu, xem trước, tạo văn bản. */
 export const markerTemplateApi = {
   savedInput: (id: string, documentId: string) =>
     apiClient.get<

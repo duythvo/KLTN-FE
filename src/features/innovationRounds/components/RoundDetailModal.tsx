@@ -17,6 +17,7 @@ interface RoundDetailModalProps {
   onConfigureTemplates?: (roundId: string) => void;
 }
 
+/** Hộp chi tiết đợt: thông tin, giai đoạn, bộ tiêu chí và biểu mẫu. */
 export function RoundDetailModal({ roundId, isOpen, onClose, onEdit, onConfigureTemplates }: RoundDetailModalProps) {
   const { data: detail, isLoading } = useInnovationRoundDetail(isOpen && roundId ? roundId : undefined);
 

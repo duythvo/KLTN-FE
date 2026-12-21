@@ -18,6 +18,7 @@ interface EditRoundDialogProps {
   onClose: () => void;
 }
 
+/** Hộp thoại sửa thông tin cơ bản của đợt. */
 export function EditRoundDialog({ round, isOpen, onClose }: EditRoundDialogProps) {
   const [name, setName] = useState("");
   const [academicYear, setAcademicYear] = useState("");

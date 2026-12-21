@@ -34,6 +34,7 @@ function FieldRow({
   );
 }
 
+/** Form sửa hồ sơ cá nhân. */
 export function ProfileForm() {
   const { data: profile, isLoading } = useProfile();
   const { mutate: updateProfile, isPending, isSuccess, error } = useUpdateProfile();

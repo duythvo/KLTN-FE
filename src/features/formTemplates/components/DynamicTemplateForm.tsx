@@ -8,8 +8,10 @@ import type { FieldSchema, ResolvedSources, SourceContext } from "@/services/for
 import type { MarkerFormValues } from "../markerFormValidation";
 import { MarkerTemplateForm } from "./MarkerTemplateForm";
 
+/** Biểu mẫu có trường (kể cả cột bảng) lấy dữ liệu từ nguồn không. */
 export const hasDynamicSources = (fields: FieldSchema[]): boolean =>
   fields.some((f) => f.source || (f.columns && hasDynamicSources(f.columns)));
+/** Form điền biểu mẫu v3: tự lấy dữ liệu nguồn, tính ô tự tính, kiểm tra giá trị, lưu nháp / tạo văn bản. */
 export function DynamicTemplateForm({
   templateId,
   versionId,

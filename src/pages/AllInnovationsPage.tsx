@@ -29,6 +29,7 @@ import { useRoundFilter } from "@/features/innovationRounds/hooks/useRoundFilter
 import { useAllDepartments } from "@/features/departments/hooks/useDepartments";
 import type { InnovationResponse } from "@/services/innovation.types";
 
+/** Trang "Sáng kiến toàn trường" theo tab giai đoạn. */
 export default function AllInnovationsPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();

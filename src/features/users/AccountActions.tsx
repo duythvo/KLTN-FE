@@ -18,6 +18,7 @@ import { TableLockButton, TableKeyButton } from "@/components/common";
 import type { UserResponse } from "@/services/user.types";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 
+/** Nút khóa / mở khóa và đặt lại mật khẩu của một tài khoản. */
 export function AccountActions({ account }: { account: UserResponse }) {
   const { user } = useAuth();
   const qc = useQueryClient();

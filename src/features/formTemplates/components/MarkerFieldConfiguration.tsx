@@ -1,6 +1,7 @@
 import type { FieldSchema } from "@/services/formTemplate.types";
 import { ADMINISTRATIVE_DATE_FORMAT } from "../dateFormats";
 
+/** Các mẫu biểu thức chính quy hay dùng cho trường văn bản. */
 export const REGEX_PRESETS = [
   { label: "Không áp dụng", value: "" },
   { label: "Họ và tên (chỉ chữ)", value: "^[a-zA-ZÀ-ỹ\\s]+$" },
@@ -20,6 +21,7 @@ interface Props {
 const inputClass =
   "mt-1 block w-full rounded border border-slate-300 bg-white p-2 text-sm focus:outline-2 focus:outline-[#21409A]";
 
+/** Ô nhập chú thích (placeholder) của trường. */
 export function FieldPlaceholderInput({ field, onChange }: Pick<Props, "field" | "onChange">) {
   return (
     <label className="block text-sm font-medium text-slate-700">
@@ -35,6 +37,7 @@ export function FieldPlaceholderInput({ field, onChange }: Pick<Props, "field" |
   );
 }
 
+/** Cấu hình một trường biểu mẫu: kiểu, bắt buộc, kiểm tra định dạng, chú thích. */
 export function MarkerFieldConfiguration({ field, onChange, column }: Props) {
   const matchedPreset = REGEX_PRESETS.find((p) => p.value && p.value === field.pattern);
 

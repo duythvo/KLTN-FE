@@ -35,6 +35,7 @@ const attachmentTypeIssue = (fileName: string): string | null => {
     : `định dạng không được hỗ trợ${ext ? ` (.${ext})` : ""}. Chỉ nhận: ${ALLOWED_ATTACHMENT_EXTENSIONS.join(", ")}`;
 };
 
+/** Ô tải file đính kèm cho trường "file" của biểu mẫu. */
 export function FileAttachmentInput({
   id,
   value,

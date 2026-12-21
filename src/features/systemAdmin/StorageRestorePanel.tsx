@@ -46,6 +46,7 @@ const counters: [keyof StorageRestoreStatus, string][] = [
   ["failed", "Lỗi"],
 ];
 
+/** Khôi phục kho file từ bản sao lưu (tải lên theo từng mảnh, có chạy thử). */
 export function StorageRestorePanel({ onDone }: { onDone: () => void }) {
   const qc = useQueryClient();
   const [confirm, confirmDialog] = useConfirmDialog();

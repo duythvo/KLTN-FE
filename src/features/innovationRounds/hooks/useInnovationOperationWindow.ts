@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { innovationRoundApi } from "../api";
 
+/** Hôm nay đợt đang mở thao tác nào (nộp, chấm Khoa, chấm Trường, công bố). */
 export function useInnovationOperationWindow(roundId?: string) {
   return useQuery({
     queryKey: ["innovation-operation-window", roundId],
