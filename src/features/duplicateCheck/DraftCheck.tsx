@@ -1,19 +1,13 @@
 import { Loader2, ScanSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CandidateList } from "./CandidateList";
-import { duplicateCheckApi, type DuplicateCandidate } from "./api";
+import { duplicateCheckApi, type DuplicateResult } from "./api";
 
 /** Kết quả kiểm tra bản nháp (không lưu). [So sánh] dùng nội dung đã lưu nháp; chữ bên kia chỉ hiện khi đã công nhận. */
-export function DraftCheckResult({
-  innovationId,
-  candidates,
-}: {
-  innovationId: string;
-  candidates: DuplicateCandidate[];
-}) {
+export function DraftCheckResult({ innovationId, result }: { innovationId: string; result: DuplicateResult }) {
   return (
     <CandidateList
-      candidates={candidates}
+      result={result}
       compareKey={`draft:${innovationId}`}
       labels={(c) => ["Bài của bạn", c.mine ? "Sáng kiến khác của bạn" : "Sáng kiến đã công nhận"]}
       load={(otherId) => duplicateCheckApi.compareDraft(innovationId, otherId)}
