@@ -21,7 +21,11 @@ export default function DuplicateScanPage() {
     queryFn: aiAdminApi.syncStatus,
     refetchInterval: (q) => (q.state.data?.running ? 3_000 : false),
   });
-  const usage = useQuery({ queryKey: ["ai-usage"], queryFn: aiAdminApi.usage });
+  const usage = useQuery({
+    queryKey: ["ai-usage"],
+    queryFn: aiAdminApi.usage,
+    refetchInterval: sync.data?.running ? 3_000 : false,
+  });
   const startSync = useMutation({
     mutationFn: (force: boolean) => aiAdminApi.sync(force),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["duplicate-sync"] }),
@@ -80,6 +84,14 @@ export default function DuplicateScanPage() {
                 Đồng bộ lần cuối {format(new Date(sync.data.finishedAt), "HH:mm dd/MM/yyyy")}
                 {sync.data.error ? ` — ${sync.data.error}` : ` — ${sync.data.indexed ?? 0} sáng kiến`}
               </p>
+            )}
+            {usage.data?.ai?.reason && (
+              <p role="status" className="text-amber-700">
+                AI đang lỗi: {usage.data.ai.reason}. Hệ thống tạm tìm theo đoạn chữ trùng và tự thử lại AI.
+              </p>
+            )}
+            {!!usage.data?.missingVectors && (
+              <p>{usage.data.missingVectors} sáng kiến chưa có dữ liệu AI, sẽ được bổ sung ở lần đồng bộ sau.</p>
             )}
             {usage.data && (
               <p>

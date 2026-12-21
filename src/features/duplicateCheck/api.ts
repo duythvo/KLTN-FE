@@ -19,14 +19,20 @@ export interface DuplicateCandidate {
   canCompare?: boolean;
 }
 
+/** Danh sách tìm được. method TEXT: OpenAI lỗi, tìm theo đoạn chữ trùng; không có: kết quả lưu trước 2026-12-21 (AI). */
+export interface DuplicateResult {
+  candidates: DuplicateCandidate[];
+  method?: "AI" | "TEXT";
+}
+
 /** Kết quả kiểm tra trùng của một sáng kiến. */
 export interface DuplicateCheckView {
   enabled: boolean;
   /** null: chưa kiểm tra lần nào */
-  status: "PENDING" | "DONE" | "FAILED" | "LIMITED" | null;
+  status: "PENDING" | "DONE" | "TEXT_ONLY" | "FAILED" | "LIMITED" | null;
   checkedAt: string | null;
   error: string | null;
-  result: { candidates: DuplicateCandidate[] } | null;
+  result: DuplicateResult | null;
 }
 
 /** So sánh một phần giữa hai sáng kiến: chữ và các đoạn trùng. */
@@ -49,8 +55,7 @@ export const duplicateCheckApi = {
   get: async (id: string) => (await apiClient.get<Api<DuplicateCheckView>>(base(id))).data.result,
   recheck: async (id: string) => (await apiClient.post(base(id))).data,
   /** Bản nháp: chạy ngay (1–3 giây), không lưu. */
-  checkDraft: async (id: string) =>
-    (await apiClient.post<Api<{ candidates: DuplicateCandidate[] }>>(`${base(id)}/draft`)).data.result,
+  checkDraft: async (id: string) => (await apiClient.post<Api<DuplicateResult>>(`${base(id)}/draft`)).data.result,
   compare: async (id: string, otherId: string) =>
     (await apiClient.get<Api<CompareResult>>(`${base(id)}/compare/${otherId}`)).data.result,
   /** Bản nháp (nội dung đã lưu nháp): chỉ với sáng kiến đã công nhận hoặc của chính mình. */
@@ -74,6 +79,10 @@ export interface Usage {
   costUsd: number;
   budgetMonthlyUsd: number;
   budgetDailyUsd: number;
+  /** Circuit breaker gọi OpenAI. reason: lỗi gần nhất, null khi AI chạy bình thường. */
+  ai?: { state: "CLOSED" | "OPEN" | "HALF_OPEN"; reason: string | null };
+  /** Số bài trong kho chưa có vector (lưu lúc OpenAI lỗi), đồng bộ sẽ tạo lại. */
+  missingVectors?: number;
 }
 
 /** Trang Kho đối chiếu AI (QLKH / ADMIN). */

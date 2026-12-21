@@ -3,7 +3,7 @@ import { statusLabel } from "@/features/innovations/status";
 import { Columns2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CompareDialog } from "./CompareDialog";
-import type { CompareResult, DuplicateCandidate } from "./api";
+import type { CompareResult, DuplicateCandidate, DuplicateResult } from "./api";
 
 /** Thông tin về bài kia: của người xem / cùng tác giả. */
 function CandidateMeta({ c }: { c: DuplicateCandidate }) {
@@ -24,21 +24,32 @@ function StatusChip({ recognized }: { recognized: boolean }) {
 
 /** 3 sáng kiến giống nhất (xếp từ giống nhất) + [So sánh]. AI không kết luận trùng — người xem tự so sánh. */
 export function CandidateList({
-  candidates,
+  result,
   compareKey,
   labels,
   load,
 }: {
-  candidates: DuplicateCandidate[];
+  result: DuplicateResult;
   /** khoá cache của [So sánh] (bản nháp dùng khoá riêng vì nội dung còn đổi) */
   compareKey: string;
   labels?: (c: DuplicateCandidate) => [string, string];
   load: (otherId: string) => Promise<CompareResult>;
 }) {
   const [comparing, setComparing] = useState<DuplicateCandidate | null>(null);
-  if (!candidates.length) return <p className="text-sm text-slate-600">Chưa có sáng kiến nào trong kho để so sánh.</p>;
+  const { candidates } = result;
+  const byText = result.method === "TEXT";
   return (
     <>
+      {byText && (
+        <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          AI đang tạm lỗi. Danh sách này được tìm theo đoạn chữ trùng nhau, có thể thiếu bài viết lại bằng từ khác.
+        </p>
+      )}
+      {!candidates.length && (
+        <p className="text-sm text-slate-600">
+          {byText ? "Không thấy đoạn trùng nguyên văn." : "Chưa có sáng kiến nào trong kho để so sánh."}
+        </p>
+      )}
       <ol className="space-y-2">
         {candidates.map((c, i) => (
           <li

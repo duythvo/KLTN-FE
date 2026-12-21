@@ -389,7 +389,7 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
     }
   };
 
-  // AI kiểm tra trùng trước khi nộp: lưu nháp (kể cả mẫu đang điền) rồi kiểm tra; nộp rồi thì không sửa được nữa
+  // AI kiểm tra trùng trước khi nộp: lưu nháp (kể cả mẫu đang điền) rồi kiểm tra
   const draftCheck = useDraftCheck(() => saveDraft(true));
   const [showCheck, setShowCheck] = useState(false);
 
@@ -558,7 +558,7 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
                 luận trùng — bấm So sánh để tự đối chiếu. Kết quả không được lưu.
               </DialogDescription>
             </DialogHeader>
-            <DraftCheckResult innovationId={draftCheck.data.id} candidates={draftCheck.data.candidates} />
+            <DraftCheckResult innovationId={draftCheck.data.id} result={draftCheck.data} />
           </DialogContent>
         </Dialog>
       )}

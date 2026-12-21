@@ -29,7 +29,6 @@ export function DuplicateCheckPanel({ innovationId, isDraft }: { innovationId: s
   });
   const view = check.data;
   if (!view?.enabled) return null;
-  const candidates = view.result?.candidates ?? [];
 
   return (
     <Card id="sk-ai" className="scroll-mt-24 border border-slate-200 bg-white shadow-xs">
@@ -58,12 +57,11 @@ export function DuplicateCheckPanel({ innovationId, isDraft }: { innovationId: s
         {isDraft && (
           <div className="space-y-3">
             <p className="text-sm text-slate-600">
-              Sáng kiến đã nộp thì không sửa được nữa — nên xem trước khi nộp (tối đa 5 lần/ngày, kết quả không lưu).
+              Nên xem trước khi nộp: hết hạn nộp hoặc đã vào hội đồng thì không sửa được nữa (tối đa 5 lần/ngày, kết quả
+              không lưu).
             </p>
             <DraftCheckButton pending={draftCheck.isPending} onClick={() => draftCheck.mutate()} />
-            {draftCheck.data && (
-              <DraftCheckResult innovationId={draftCheck.data.id} candidates={draftCheck.data.candidates} />
-            )}
+            {draftCheck.data && <DraftCheckResult innovationId={draftCheck.data.id} result={draftCheck.data} />}
           </div>
         )}
         {!isDraft && !view.status && <p className="text-sm text-slate-600">Chưa tìm.</p>}
@@ -81,7 +79,7 @@ export function DuplicateCheckPanel({ innovationId, isDraft }: { innovationId: s
 
         {view.checkedAt && view.status !== "PENDING" && (
           <CandidateList
-            candidates={candidates}
+            result={view.result ?? { candidates: [] }}
             compareKey={innovationId}
             load={(otherId) => duplicateCheckApi.compare(innovationId, otherId)}
           />
