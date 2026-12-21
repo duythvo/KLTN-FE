@@ -1,10 +1,5 @@
 import { cn } from "@/lib/utils";
-import {
-CalendarRange,
-FileSpreadsheet,
-LayoutDashboard,
-PlusCircle,
-} from "lucide-react";
+import { CalendarRange, FileSpreadsheet, LayoutDashboard, PlusCircle } from "lucide-react";
 import React from "react";
 
 export type RoundTabId = "overview" | "list" | "create" | "templates";
@@ -50,23 +45,12 @@ interface RoundSubNavbarProps {
   hasDraft?: boolean;
 }
 
-export function RoundSubNavbar({
-  activeTab,
-  onTabChange,
-  className,
-  hasDraft = false,
-}: RoundSubNavbarProps) {
+export function RoundSubNavbar({ activeTab, onTabChange, className, hasDraft = false }: RoundSubNavbarProps) {
   return (
     <div
-      className={cn(
-        "rounded-2xl border border-slate-200/90 bg-white/80 p-1.5 shadow-xs backdrop-blur-md",
-        className
-      )}
+      className={cn("rounded-2xl border border-slate-200/90 bg-white/80 p-1.5 shadow-xs backdrop-blur-md", className)}
     >
-      <nav
-        className="grid grid-cols-2 gap-1.5 sm:grid-cols-4"
-        aria-label="Phân mục Quản lý Đợt sáng kiến"
-      >
+      <nav className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" aria-label="Phân mục Quản lý Đợt sáng kiến">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -81,13 +65,13 @@ export function RoundSubNavbar({
                 "group relative flex items-center justify-center gap-2.5 rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-200 sm:justify-start",
                 isActive
                   ? "bg-[#21409A] text-white shadow-md shadow-[#21409A]/20"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 active:scale-[0.98]"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 active:scale-[0.98]",
               )}
             >
               <Icon
                 className={cn(
                   "h-4 w-4 shrink-0 transition-transform duration-200 group-hover:scale-110",
-                  isActive ? "text-white" : "text-slate-400 group-hover:text-[#21409A]"
+                  isActive ? "text-white" : "text-slate-400 group-hover:text-[#21409A]",
                 )}
               />
               <span className="truncate">{tab.label}</span>
@@ -98,7 +82,7 @@ export function RoundSubNavbar({
                   title="Có bản nháp chưa lưu"
                   className={cn(
                     "ml-auto h-2 w-2 rounded-full",
-                    isActive ? "bg-amber-300 ring-2 ring-white/50" : "bg-amber-500 animate-pulse"
+                    isActive ? "bg-amber-300 ring-2 ring-white/50" : "bg-amber-500 animate-pulse",
                   )}
                 />
               )}

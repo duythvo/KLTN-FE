@@ -22,7 +22,12 @@ export type RoleName = (typeof ROLES)[keyof typeof ROLES];
 
 /** Vai trò vào được phân hệ Sáng kiến (khớp PredefinedRole.INNOVATION_ROLES ở BE). */
 // 2026-11-27: TV_HOI_DONG không còn là vai trò tài khoản — thành viên / chủ tịch là tạm thời theo từng hội đồng (council_member).
-const INNOVATION_ROLES: string[] = [ROLES.GIANG_VIEN, ROLES.QUAN_TRI_VIEN_KHOA, ROLES.QUAN_TRI_VIEN_QLKH_HTQT, ROLES.THU_KY];
+const INNOVATION_ROLES: string[] = [
+  ROLES.GIANG_VIEN,
+  ROLES.QUAN_TRI_VIEN_KHOA,
+  ROLES.QUAN_TRI_VIEN_QLKH_HTQT,
+  ROLES.THU_KY,
+];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -33,7 +38,13 @@ const ALL_ROLES: string[] = Object.values(ROLES);
 export function withImpliedRoles(user: UserResponse): UserResponse {
   const names = (user.roles ?? []).map((r) => r.name);
   if (!names.includes(ROLES.ADMIN)) return user;
-  return { ...user, roles: [...(user.roles ?? []), ...ALL_ROLES.filter((n) => !names.includes(n)).map((name) => ({ name, description: "", permissions: [] }))] };
+  return {
+    ...user,
+    roles: [
+      ...(user.roles ?? []),
+      ...ALL_ROLES.filter((n) => !names.includes(n)).map((name) => ({ name, description: "", permissions: [] })),
+    ],
+  };
 }
 
 /** Extract the list of role name strings from a UserResponse */
@@ -43,19 +54,13 @@ export function getUserRoleNames(user: UserResponse | null | undefined): string[
 }
 
 /** Check if a user has at least one of the provided roles */
-export function hasRole(
-  user: UserResponse | null | undefined,
-  ...roles: string[]
-): boolean {
+export function hasRole(user: UserResponse | null | undefined, ...roles: string[]): boolean {
   const userRoles = getUserRoleNames(user);
   return roles.some((r) => userRoles.includes(r));
 }
 
 /** Check if the user has ALL of the provided roles */
-export function hasAllRoles(
-  user: UserResponse | null | undefined,
-  ...roles: string[]
-): boolean {
+export function hasAllRoles(user: UserResponse | null | undefined, ...roles: string[]): boolean {
   const userRoles = getUserRoleNames(user);
   return roles.every((r) => userRoles.includes(r));
 }
@@ -63,14 +68,14 @@ export function hasAllRoles(
 // ─── Phân hệ ───────────────────────────────────────────────────────────────────
 
 /** Vào được phân hệ Sáng kiến. */
-export const canUseInnovation = (user: UserResponse | null | undefined) => hasRole(user, ROLES.ADMIN, ...INNOVATION_ROLES);
+export const canUseInnovation = (user: UserResponse | null | undefined) =>
+  hasRole(user, ROLES.ADMIN, ...INNOVATION_ROLES);
 
 // ─── Convenience predicates ────────────────────────────────────────────────────
 
 export const isAdmin = (user: UserResponse | null | undefined) => hasRole(user, ROLES.ADMIN);
 
-export const isStaff = (user: UserResponse | null | undefined) =>
-  hasRole(user, ROLES.GIANG_VIEN) || isAdmin(user);
+export const isStaff = (user: UserResponse | null | undefined) => hasRole(user, ROLES.GIANG_VIEN) || isAdmin(user);
 
 export const isDeptAdmin = (user: UserResponse | null | undefined) =>
   hasRole(user, ROLES.QUAN_TRI_VIEN_KHOA) || isAdmin(user);
@@ -116,16 +121,29 @@ export const canCreateAnyCouncil = (user: UserResponse | null | undefined) =>
  */
 export const canManageCouncil = (
   user: UserResponse | null | undefined,
-  council: { reviewCouncilLevel?: string | null; departmentName?: string | null; status?: string | null;
-    members?: { userId?: string; personalId?: string; role?: string | null }[] | null } | null | undefined
+  council:
+    | {
+        reviewCouncilLevel?: string | null;
+        departmentName?: string | null;
+        status?: string | null;
+        members?: { userId?: string; personalId?: string; role?: string | null }[] | null;
+      }
+    | null
+    | undefined,
 ) => {
   if (!user || !council) return false;
   if (isGlobalCouncilManager(user)) return true;
   // Chủ tịch là vai trò trong hội đồng (tạm thời), còn hiệu lực khi hội đồng chưa kết thúc / huỷ
-  if (council.reviewCouncilLevel === "TRUONG") return !["COMPLETED", "CANCELLED"].includes(council.status ?? "")
-    && !!council.members?.some((m) => m.role === "CHU_TICH" && (m.userId === user.id || (!!m.personalId && m.personalId === user.personalId)));
-  return hasRole(user, ROLES.QUAN_TRI_VIEN_KHOA)
-    && !!user.departmentName && user.departmentName === council.departmentName;
+  if (council.reviewCouncilLevel === "TRUONG")
+    return (
+      !["COMPLETED", "CANCELLED"].includes(council.status ?? "") &&
+      !!council.members?.some(
+        (m) => m.role === "CHU_TICH" && (m.userId === user.id || (!!m.personalId && m.personalId === user.personalId)),
+      )
+    );
+  return (
+    hasRole(user, ROLES.QUAN_TRI_VIEN_KHOA) && !!user.departmentName && user.departmentName === council.departmentName
+  );
 };
 
 /** Can create/submit innovations */
@@ -133,8 +151,7 @@ export const canCreateInnovation = (user: UserResponse | null | undefined) =>
   hasRole(user, ROLES.GIANG_VIEN, ROLES.QUAN_TRI_VIEN_KHOA) || isAdmin(user);
 
 /** Can score innovations in council */
-export const canScore = (user: UserResponse | null | undefined) =>
-  hasRole(user, ROLES.TV_HOI_DONG) || isAdmin(user);
+export const canScore = (user: UserResponse | null | undefined) => hasRole(user, ROLES.TV_HOI_DONG) || isAdmin(user);
 
 /** Can manage users / departments — chỉ ADMIN */
 export const canManageUsers = isAdmin;
@@ -156,13 +173,17 @@ export function getRoleLabel(roleName: string): string {
 
 // Highest role first — roles come from a Set on the backend, so their order is random.
 const ROLE_PRIORITY: string[] = [
-  ROLES.ADMIN, ROLES.QUAN_TRI_VIEN_QLKH_HTQT,
-  ROLES.QUAN_TRI_VIEN_KHOA, ROLES.TV_HOI_DONG, ROLES.THU_KY, ROLES.GIANG_VIEN,
+  ROLES.ADMIN,
+  ROLES.QUAN_TRI_VIEN_QLKH_HTQT,
+  ROLES.QUAN_TRI_VIEN_KHOA,
+  ROLES.TV_HOI_DONG,
+  ROLES.THU_KY,
+  ROLES.GIANG_VIEN,
 ];
 
 export function getPrimaryRoleLabel(user: UserResponse | null | undefined): string {
   const names = user?.roles?.map((r) => r.name) ?? [];
-  const rank = (n: string) => (ROLE_PRIORITY.indexOf(n) + 1 || ROLE_PRIORITY.length + 1);
+  const rank = (n: string) => ROLE_PRIORITY.indexOf(n) + 1 || ROLE_PRIORITY.length + 1;
   const top = [...names].sort((a, b) => rank(a) - rank(b))[0];
   return top ? getRoleLabel(top) : "";
 }

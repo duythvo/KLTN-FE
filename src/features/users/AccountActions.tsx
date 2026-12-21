@@ -64,23 +64,13 @@ export function AccountActions({ account }: { account: UserResponse }) {
         title={account.isActive ? "Khóa tài khoản" : "Mở khóa tài khoản"}
         onClick={() => setAction("status")}
       />
-      <TableKeyButton
-        title="Cấp lại mật khẩu"
-        onClick={() => setAction("password")}
-      />
+      <TableKeyButton title="Cấp lại mật khẩu" onClick={() => setAction("password")} />
 
-      <Dialog
-        open={action !== null}
-        onOpenChange={(open) => !open && !mutation.isPending && close()}
-      >
+      <Dialog open={action !== null} onOpenChange={(open) => !open && !mutation.isPending && close()}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {action === "password"
-                ? "Cấp lại mật khẩu"
-                : account.isActive
-                  ? "Khóa tài khoản"
-                  : "Mở khóa tài khoản"}
+              {action === "password" ? "Cấp lại mật khẩu" : account.isActive ? "Khóa tài khoản" : "Mở khóa tài khoản"}
             </DialogTitle>
             <DialogDescription>
               {action === "password"
@@ -124,9 +114,7 @@ export function AccountActions({ account }: { account: UserResponse }) {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor={`confirm-${account.id}`}>
-                    Nhập lại mật khẩu
-                  </Label>
+                  <Label htmlFor={`confirm-${account.id}`}>Nhập lại mật khẩu</Label>
                   <Input
                     id={`confirm-${account.id}`}
                     type="password"
@@ -137,18 +125,13 @@ export function AccountActions({ account }: { account: UserResponse }) {
                   />
                 </div>
                 <p className="text-sm text-slate-600">
-                  Ít nhất 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc
-                  biệt. Cung cấp mật khẩu mới cho người dùng qua kênh riêng.
+                  Ít nhất 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt. Cung cấp mật khẩu mới cho người dùng
+                  qua kênh riêng.
                 </p>
               </>
             )}
             <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={mutation.isPending}
-                onClick={close}
-              >
+              <Button type="button" variant="outline" disabled={mutation.isPending} onClick={close}>
                 Hủy
               </Button>
               <Button

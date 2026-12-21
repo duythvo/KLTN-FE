@@ -14,7 +14,13 @@ export type NotificationType =
 /** Mức ưu tiên: high = việc phải làm ngay (đỏ), medium = cần xem (vàng), low = để biết (xám). */
 export type NotificationPriority = "high" | "medium" | "low";
 const HIGH = new Set<NotificationType>(["RESCORE_REQUESTED", "SCORING_DEADLINE_SOON"]);
-const MEDIUM = new Set<NotificationType>(["PHASE_SCHEDULE_CHANGED", "EXTENSION_REQUESTED", "SCORE_DEVIATION_FLAGGED", "DUPLICATE_SUSPECTED", "INNOVATION_REASSIGNED"]);
+const MEDIUM = new Set<NotificationType>([
+  "PHASE_SCHEDULE_CHANGED",
+  "EXTENSION_REQUESTED",
+  "SCORE_DEVIATION_FLAGGED",
+  "DUPLICATE_SUSPECTED",
+  "INNOVATION_REASSIGNED",
+]);
 export const priorityOf = (type: NotificationType): NotificationPriority =>
   HIGH.has(type) ? "high" : MEDIUM.has(type) ? "medium" : "low";
 

@@ -1,18 +1,18 @@
 import iuhLogoWhite from "@/assets/2. Logo rút gọn/Logo rút gọn_bản vàng - trắng.webp";
 import { Button } from "@/components/ui/button";
 import {
-DropdownMenu,
-DropdownMenuContent,
-DropdownMenuItem,
-DropdownMenuLabel,
-DropdownMenuSeparator,
-DropdownMenuTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/context/AuthContext";
 import { useLogout } from "@/features/auth/hooks/useLogout";
 import { cn } from "@/lib/utils";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
-import { ChevronDown,KeyRound,Loader2,LogOut,Menu,User } from "lucide-react";
+import { ChevronDown, KeyRound, Loader2, LogOut, Menu, User } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 interface HeaderProps {
@@ -55,7 +55,10 @@ export function Header({ onMenuToggle, isSidebarOpen, isDesktopCollapsed = false
             onMenuToggle();
           }
         }}
-        className={cn("text-white/80 hover:bg-white/10 hover:text-white transition-colors", isSidebarOpen && "text-white")}
+        className={cn(
+          "text-white/80 hover:bg-white/10 hover:text-white transition-colors",
+          isSidebarOpen && "text-white",
+        )}
       >
         <Menu className="h-5 w-5" />
       </Button>
@@ -64,9 +67,7 @@ export function Header({ onMenuToggle, isSidebarOpen, isDesktopCollapsed = false
       <img src={iuhLogoWhite} alt="IUH" className="h-8 w-auto object-contain lg:hidden" />
 
       {/* ── System title ─────────────────────────────────────────────── */}
-      <p className="min-w-0 flex-1 text-sm font-semibold text-white md:text-base">
-        Hệ thống Quản lý Sáng kiến
-      </p>
+      <p className="min-w-0 flex-1 text-sm font-semibold text-white md:text-base">Hệ thống Quản lý Sáng kiến</p>
 
       {/* ── Actions ──────────────────────────────────────────────────── */}
       <div className="flex items-center gap-1">
@@ -115,9 +116,7 @@ export function Header({ onMenuToggle, isSidebarOpen, isDesktopCollapsed = false
               onSelect={() => logout()}
               className="text-red-600 focus:bg-red-50 focus:text-red-600"
             >
-              {isLoggingOut
-                ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                : <LogOut className="mr-2 h-4 w-4" />}
+              {isLoggingOut ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogOut className="mr-2 h-4 w-4" />}
               Đăng xuất
             </DropdownMenuItem>
           </DropdownMenuContent>

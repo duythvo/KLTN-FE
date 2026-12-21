@@ -39,15 +39,20 @@ export function DuplicateCheckPanel({ innovationId, isDraft }: { innovationId: s
           Sáng kiến tương tự (AI)
         </CardTitle>
         {!isDraft && (
-          <Button variant="soft" size="sm" disabled={recheck.isPending || view.status === "PENDING"} onClick={() => recheck.mutate()}>
+          <Button
+            variant="soft"
+            size="sm"
+            disabled={recheck.isPending || view.status === "PENDING"}
+            onClick={() => recheck.mutate()}
+          >
             <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Tìm lại
           </Button>
         )}
       </CardHeader>
       <CardContent className="space-y-3 p-4">
         <p className="text-xs text-slate-500">
-          3 sáng kiến có nội dung gần nhất trong số sáng kiến đã được công nhận và sáng kiến nộp trước trong cùng đợt, xếp từ giống nhất.
-          AI không kết luận trùng — bấm So sánh để tự đối chiếu (đoạn giống nguyên văn được tô đỏ).
+          3 sáng kiến có nội dung gần nhất trong số sáng kiến đã được công nhận và sáng kiến nộp trước trong cùng đợt,
+          xếp từ giống nhất. AI không kết luận trùng — bấm So sánh để tự đối chiếu (đoạn giống nguyên văn được tô đỏ).
         </p>
 
         {isDraft && (
@@ -56,7 +61,9 @@ export function DuplicateCheckPanel({ innovationId, isDraft }: { innovationId: s
               Sáng kiến đã nộp thì không sửa được nữa — nên xem trước khi nộp (tối đa 5 lần/ngày, kết quả không lưu).
             </p>
             <DraftCheckButton pending={draftCheck.isPending} onClick={() => draftCheck.mutate()} />
-            {draftCheck.data && <DraftCheckResult innovationId={draftCheck.data.id} candidates={draftCheck.data.candidates} />}
+            {draftCheck.data && (
+              <DraftCheckResult innovationId={draftCheck.data.id} candidates={draftCheck.data.candidates} />
+            )}
           </div>
         )}
         {!isDraft && !view.status && <p className="text-sm text-slate-600">Chưa tìm.</p>}
@@ -65,14 +72,19 @@ export function DuplicateCheckPanel({ innovationId, isDraft }: { innovationId: s
             <Loader2 className="h-4 w-4 animate-spin" /> Đang tìm…
           </p>
         )}
-        {view.status === "FAILED" && <p className="text-sm text-amber-700">{view.error ?? "Tìm lỗi, hệ thống sẽ thử lại."}</p>}
+        {view.status === "FAILED" && (
+          <p className="text-sm text-amber-700">{view.error ?? "Tìm lỗi, hệ thống sẽ thử lại."}</p>
+        )}
         {view.status === "LIMITED" && (
           <p className="text-sm text-amber-700">Đã tìm đủ 5 lần hôm nay; kết quả dưới đây là của lần gần nhất.</p>
         )}
 
         {view.checkedAt && view.status !== "PENDING" && (
-          <CandidateList candidates={candidates} compareKey={innovationId}
-            load={(otherId) => duplicateCheckApi.compare(innovationId, otherId)} />
+          <CandidateList
+            candidates={candidates}
+            compareKey={innovationId}
+            load={(otherId) => duplicateCheckApi.compare(innovationId, otherId)}
+          />
         )}
         {view.checkedAt && (
           <p className="text-xs text-slate-400">Tìm lúc {format(new Date(view.checkedAt), "HH:mm dd/MM/yyyy")}</p>

@@ -35,7 +35,7 @@ export function statusFilterOptions(statuses: InnovationStatus[]): { value: stri
 /** The option value that holds `status` (a single status coming from a link may belong to a joined option). */
 export function statusFilterValue(statuses: InnovationStatus[], status: string): string {
   if (status === "ALL" || status.includes(",")) return status;
-  return statusFilterOptions(statuses).find(o => o.value.split(",").includes(status))?.value ?? "ALL";
+  return statusFilterOptions(statuses).find((o) => o.value.split(",").includes(status))?.value ?? "ALL";
 }
 
 const ALL_STATUSES = Object.keys(INNOVATION_STATUS_CONFIG) as InnovationStatus[];

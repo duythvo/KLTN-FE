@@ -15,24 +15,36 @@ interface ScoreContent extends Record<string, unknown> {
 export function readScoreContent(content: CouncilScoreResponse["content"]): ScoreContent {
   let value: unknown = content;
   if (typeof value === "string") {
-    try { value = JSON.parse(value); } catch { return {}; }
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return {};
+    }
   }
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   const raw = value as Record<string, unknown>;
   const criteriaScores: CouncilCriterionScore[] = [];
-  if (Array.isArray(raw.criteriaScores)) for (const criterion of raw.criteriaScores) {
-    if (!criterion || typeof criterion.id !== "string") continue;
-    const note = typeof criterion.note === "string" && criterion.note.trim() ? { note: criterion.note } : {};
-    if (typeof criterion.selectedLevelId === "string") {
-      criteriaScores.push({ id: criterion.id, selectedLevelId: criterion.selectedLevelId, ...note });
-    } else if (Array.isArray(criterion.subCriteriaScores)) {
-      criteriaScores.push({ id: criterion.id, subCriteriaScores: criterion.subCriteriaScores
-        .filter((sub: { id?: unknown; score?: unknown } | null) => sub && typeof sub.id === "string" && Number.isInteger(sub.score)), ...note });
-    } else if (Number.isInteger(criterion.score)) {
-      criteriaScores.push({ id: criterion.id, score: criterion.score, ...note });
+  if (Array.isArray(raw.criteriaScores))
+    for (const criterion of raw.criteriaScores) {
+      if (!criterion || typeof criterion.id !== "string") continue;
+      const note = typeof criterion.note === "string" && criterion.note.trim() ? { note: criterion.note } : {};
+      if (typeof criterion.selectedLevelId === "string") {
+        criteriaScores.push({ id: criterion.id, selectedLevelId: criterion.selectedLevelId, ...note });
+      } else if (Array.isArray(criterion.subCriteriaScores)) {
+        criteriaScores.push({
+          id: criterion.id,
+          subCriteriaScores: criterion.subCriteriaScores.filter(
+            (sub: { id?: unknown; score?: unknown } | null) =>
+              sub && typeof sub.id === "string" && Number.isInteger(sub.score),
+          ),
+          ...note,
+        });
+      } else if (Number.isInteger(criterion.score)) {
+        criteriaScores.push({ id: criterion.id, score: criterion.score, ...note });
+      }
     }
-  }
-  const text = (key: string) => (typeof raw[key] === "string" && (raw[key] as string).trim() ? raw[key] as string : undefined);
+  const text = (key: string) =>
+    typeof raw[key] === "string" && (raw[key] as string).trim() ? (raw[key] as string) : undefined;
   return {
     ...raw,
     criteriaScores: criteriaScores.length ? criteriaScores : undefined,
@@ -40,7 +52,7 @@ export function readScoreContent(content: CouncilScoreResponse["content"]): Scor
     strengths: text("strengths"),
     weaknesses: text("weaknesses"),
     recommendations: text("recommendations"),
-    rating: typeof raw.rating === "string" && raw.rating in RATING_LABELS ? raw.rating as ScoreRating : undefined,
+    rating: typeof raw.rating === "string" && raw.rating in RATING_LABELS ? (raw.rating as ScoreRating) : undefined,
     hasViolation: typeof raw.hasViolation === "boolean" ? raw.hasViolation : undefined,
     violation: typeof raw.violation === "string" ? raw.violation : undefined,
   };
@@ -76,9 +88,17 @@ export const MEMBER_ROLE_LABELS: Record<string, string> = { CHU_TICH: "Chủ t�
 export const memberRoleLabel = (role?: string) => (role && MEMBER_ROLE_LABELS[role]) || "Ủy viên";
 
 /** One row per council member with that member's score sheet (null when not scored yet). */
-export function memberScoreSheets<M extends { id?: string; fullName?: string }>(members: M[], scores: CouncilScoreResponse[]) {
-  return members.map(member => {
-    const score = scores.find(s => (!!member.id && s.councilMemberId === member.id) || (!!member.fullName && s.councilMemberName === member.fullName)) ?? null;
+export function memberScoreSheets<M extends { id?: string; fullName?: string }>(
+  members: M[],
+  scores: CouncilScoreResponse[],
+) {
+  return members.map((member) => {
+    const score =
+      scores.find(
+        (s) =>
+          (!!member.id && s.councilMemberId === member.id) ||
+          (!!member.fullName && s.councilMemberName === member.fullName),
+      ) ?? null;
     return { member, score, content: readScoreContent(score?.content) };
   });
 }

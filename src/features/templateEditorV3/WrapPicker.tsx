@@ -17,7 +17,9 @@ const FRAME = "#10b981";
 
 /** 44×34 pictogram of a layout. */
 export function WrapIcon({ layout }: { layout: WrapLayout }) {
-  const bar = (x: number, y: number, w: number) => <rect key={`${x}-${y}`} x={x} y={y} width={w} height={2.4} rx={1.2} fill={LINE} />;
+  const bar = (x: number, y: number, w: number) => (
+    <rect key={`${x}-${y}`} x={x} y={y} width={w} height={2.4} rx={1.2} fill={LINE} />
+  );
   const ys = [3, 8, 13, 18, 23, 28];
   let bars: ReactElement[] = [];
   let frame = <rect x={15} y={10} width={14} height={12} rx={1.5} fill={FRAME} fillOpacity={0.85} />;
@@ -56,7 +58,13 @@ export function WrapIcon({ layout }: { layout: WrapLayout }) {
   );
 }
 
-export function WrapPicker<T extends string>({ options, value, onChange, disabled, testId }: {
+export function WrapPicker<T extends string>({
+  options,
+  value,
+  onChange,
+  disabled,
+  testId,
+}: {
   options: readonly WrapChoice<T>[];
   value: T;
   onChange: (value: T) => void;
@@ -64,11 +72,15 @@ export function WrapPicker<T extends string>({ options, value, onChange, disable
   testId?: string;
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  const current = Math.max(0, options.findIndex((o) => o.value === value));
+  const current = Math.max(
+    0,
+    options.findIndex((o) => o.value === value),
+  );
   const selected = options[current];
 
   const onKey = (e: KeyboardEvent) => {
-    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    const step =
+      e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
     if (!step) return;
     e.preventDefault();
     const next = (current + step + options.length) % options.length;
@@ -78,13 +90,22 @@ export function WrapPicker<T extends string>({ options, value, onChange, disable
 
   return (
     <div>
-      <div role="radiogroup" aria-label="Bố cục với chữ" data-wrap-picker={testId} data-value={value} className="flex flex-wrap gap-1" onKeyDown={onKey}>
+      <div
+        role="radiogroup"
+        aria-label="Bố cục với chữ"
+        data-wrap-picker={testId}
+        data-value={value}
+        className="flex flex-wrap gap-1"
+        onKeyDown={onKey}
+      >
         {options.map((o, i) => {
           const on = o.value === value;
           return (
             <button
               key={o.value}
-              ref={(el) => { refs.current[i] = el; }}
+              ref={(el) => {
+                refs.current[i] = el;
+              }}
               type="button"
               role="radio"
               aria-checked={on}
@@ -93,7 +114,9 @@ export function WrapPicker<T extends string>({ options, value, onChange, disable
               tabIndex={on ? 0 : -1}
               disabled={disabled}
               data-wrap={o.value}
-              onClick={() => { if (!on) onChange(o.value); }}
+              onClick={() => {
+                if (!on) onChange(o.value);
+              }}
               className={`rounded-md border bg-white p-0.5 transition-colors disabled:opacity-50 ${on ? "border-[#21409A] ring-2 ring-[#21409A]/25" : "border-slate-200 hover:border-slate-400"}`}
             >
               <WrapIcon layout={o.layout} />
@@ -101,7 +124,11 @@ export function WrapPicker<T extends string>({ options, value, onChange, disable
           );
         })}
       </div>
-      {selected && <p className="mt-1 text-slate-600"><span className="font-medium text-slate-800">{selected.label}</span>: {selected.hint}</p>}
+      {selected && (
+        <p className="mt-1 text-slate-600">
+          <span className="font-medium text-slate-800">{selected.label}</span>: {selected.hint}
+        </p>
+      )}
     </div>
   );
 }

@@ -1,17 +1,6 @@
 import { Button } from "@/components/ui/button";
-import {
-Select,
-SelectContent,
-SelectItem,
-SelectTrigger,
-SelectValue,
-} from "@/components/ui/select";
-import {
-ChevronLeft,
-ChevronRight,
-ChevronsLeft,
-ChevronsRight,
-} from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 
 export interface PaginationProps {
   /** 0-indexed current page */
@@ -98,9 +87,7 @@ export function Pagination({
           <span className="font-semibold text-slate-900">
             {from} - {to}
           </span>{" "}
-          trên{" "}
-          <span className="font-semibold text-slate-900">{totalElements}</span>{" "}
-          kết quả
+          trên <span className="font-semibold text-slate-900">{totalElements}</span> kết quả
         </div>
 
         {onPageSizeChange && (
@@ -160,10 +147,7 @@ export function Pagination({
           {pageNumbers.map((p, idx) => {
             if (p === "ellipsis") {
               return (
-                <span
-                  key={`ellipsis-${idx}`}
-                  className="px-2 text-sm text-slate-400 select-none"
-                >
+                <span key={`ellipsis-${idx}`} className="px-2 text-sm text-slate-400 select-none">
                   …
                 </span>
               );

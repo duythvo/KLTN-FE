@@ -53,7 +53,9 @@ export function useConfirmDialog(): [(options: ConfirmOptions) => Promise<boolea
     <Dialog open={options !== null} onOpenChange={(open) => !open && close(false)}>
       <DialogContent className="gap-0 p-0 sm:max-w-md [&>button:last-child]:top-3.5 [&>button:last-child]:rounded-full [&>button:last-child]:bg-slate-100 [&>button:last-child]:p-1.5">
         <DialogHeader className="border-b border-slate-200 px-5 py-3.5 pr-12 text-left">
-          <DialogTitle className={destructive ? "text-lg font-semibold text-red-600" : "text-lg font-semibold text-slate-900"}>
+          <DialogTitle
+            className={destructive ? "text-lg font-semibold text-red-600" : "text-lg font-semibold text-slate-900"}
+          >
             {options?.title}
           </DialogTitle>
         </DialogHeader>
@@ -63,10 +65,18 @@ export function useConfirmDialog(): [(options: ConfirmOptions) => Promise<boolea
           </DialogDescription>
         )}
         <DialogFooter className="gap-2 px-5 pb-4 pt-1 sm:gap-2">
-          <Button variant="ghost" className="font-semibold text-[#21409A] hover:bg-blue-50 hover:text-[#21409A]" onClick={() => close(false)}>
+          <Button
+            variant="ghost"
+            className="font-semibold text-[#21409A] hover:bg-blue-50 hover:text-[#21409A]"
+            onClick={() => close(false)}
+          >
             {options?.cancelText ?? "Hủy"}
           </Button>
-          <Button variant={destructive ? "destructive" : "default"} className="min-w-28 font-semibold" onClick={() => close(true)}>
+          <Button
+            variant={destructive ? "destructive" : "default"}
+            className="min-w-28 font-semibold"
+            onClick={() => close(true)}
+          >
             {options?.confirmText ?? (destructive ? "Xóa" : "Xác nhận")}
           </Button>
         </DialogFooter>

@@ -14,13 +14,27 @@ export interface PhaseItem {
   status: PhaseState;
 }
 
-const STATUS_LABEL: Record<PhaseState, string> = { COMPLETED: "Hoàn thành", ACTIVE: "Đang diễn ra", UPCOMING: "Sắp tới" };
+const STATUS_LABEL: Record<PhaseState, string> = {
+  COMPLETED: "Hoàn thành",
+  ACTIVE: "Đang diễn ra",
+  UPCOMING: "Sắp tới",
+};
 
 /**
  * Phases of a process: full-width progress bar, then one card per phase stacked vertically
  * (innovation rounds and evaluation periods). Pass onSelect to make the cards selectable.
  */
-export function PhaseTimeline({ items, progress, title = "Giai đoạn", loading, emptyText = "Chưa có giai đoạn", emptyAction, actions, selectedKey, onSelect }: {
+export function PhaseTimeline({
+  items,
+  progress,
+  title = "Giai đoạn",
+  loading,
+  emptyText = "Chưa có giai đoạn",
+  emptyAction,
+  actions,
+  selectedKey,
+  onSelect,
+}: {
   items: PhaseItem[];
   progress: number;
   title?: string;
@@ -46,9 +60,18 @@ export function PhaseTimeline({ items, progress, title = "Giai đoạn", loading
           </div>
         </div>
         {items.length > 0 && (
-          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Tiến độ"
-            aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-            <div className="h-full rounded-full bg-[#21409A] transition-all duration-500" style={{ width: `${progress}%` }} />
+          <div
+            className="h-2 w-full overflow-hidden rounded-full bg-slate-100"
+            role="progressbar"
+            aria-label="Tiến độ"
+            aria-valuenow={progress}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div
+              className="h-full rounded-full bg-[#21409A] transition-all duration-500"
+              style={{ width: `${progress}%` }}
+            />
           </div>
         )}
       </div>
@@ -69,36 +92,72 @@ export function PhaseTimeline({ items, progress, title = "Giai đoạn", loading
             const body = (
               <>
                 <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
-                    done ? "bg-emerald-600 text-white" : active ? "bg-[#21409A] text-white" : "bg-white text-slate-500 ring-1 ring-slate-300")}>
+                  <span
+                    className={cn(
+                      "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
+                      done
+                        ? "bg-emerald-600 text-white"
+                        : active
+                          ? "bg-[#21409A] text-white"
+                          : "bg-white text-slate-500 ring-1 ring-slate-300",
+                    )}
+                  >
                     {done ? <CheckCircle2 className="h-4 w-4" aria-hidden /> : idx + 1}
                   </span>
                   <div className="min-w-0 space-y-0.5 text-left">
-                    {item.eyebrow && <p className={cn("text-sm font-medium", active ? "text-[#21409A]" : "text-slate-500")}>{item.eyebrow}</p>}
+                    {item.eyebrow && (
+                      <p className={cn("text-sm font-medium", active ? "text-[#21409A]" : "text-slate-500")}>
+                        {item.eyebrow}
+                      </p>
+                    )}
                     <h4 className="text-sm font-semibold leading-snug text-primary">{item.title}</h4>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pl-11 sm:flex-nowrap sm:justify-end sm:pl-0">
                   {item.dateText && (
                     <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm tabular-nums text-slate-600">
-                      <CalendarRange className="h-4 w-4 text-slate-400" aria-hidden />{item.dateText}
+                      <CalendarRange className="h-4 w-4 text-slate-400" aria-hidden />
+                      {item.dateText}
                     </span>
                   )}
-                  <span className={cn("shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-center text-xs font-medium sm:w-28",
-                    done ? "bg-emerald-100 text-emerald-800" : active ? "bg-[#21409A] text-white" : "bg-slate-200/70 text-slate-600")}>
+                  <span
+                    className={cn(
+                      "shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-center text-xs font-medium sm:w-28",
+                      done
+                        ? "bg-emerald-100 text-emerald-800"
+                        : active
+                          ? "bg-[#21409A] text-white"
+                          : "bg-slate-200/70 text-slate-600",
+                    )}
+                  >
                     {STATUS_LABEL[item.status]}
                   </span>
                 </div>
               </>
             );
-            const tone = cn("flex min-h-[84px] w-full flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center",
-              active ? "border-[#21409A] bg-blue-50/60 ring-1 ring-[#21409A]/20" : done ? "border-emerald-200 bg-emerald-50/60" : "border-slate-200 bg-slate-50/60",
-              selected && "outline outline-2 outline-offset-2 outline-[#21409A]/40");
+            const tone = cn(
+              "flex min-h-[84px] w-full flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center",
+              active
+                ? "border-[#21409A] bg-blue-50/60 ring-1 ring-[#21409A]/20"
+                : done
+                  ? "border-emerald-200 bg-emerald-50/60"
+                  : "border-slate-200 bg-slate-50/60",
+              selected && "outline outline-2 outline-offset-2 outline-[#21409A]/40",
+            );
             return (
               <li key={item.key}>
                 {onSelect ? (
-                  <button type="button" className={cn(tone, "transition-colors hover:border-[#21409A]/60")} aria-pressed={selected} onClick={() => onSelect(item.key)}>{body}</button>
-                ) : <div className={tone}>{body}</div>}
+                  <button
+                    type="button"
+                    className={cn(tone, "transition-colors hover:border-[#21409A]/60")}
+                    aria-pressed={selected}
+                    onClick={() => onSelect(item.key)}
+                  >
+                    {body}
+                  </button>
+                ) : (
+                  <div className={tone}>{body}</div>
+                )}
               </li>
             );
           })}

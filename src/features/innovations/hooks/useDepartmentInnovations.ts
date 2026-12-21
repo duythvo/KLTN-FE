@@ -28,8 +28,15 @@ export function useDepartmentInnovations({
       const res = stage
         ? await innovationApi.getDepartmentInnovations({ page, size, roundId, status, keyword, stage })
         : status?.startsWith("STAGE_")
-        ? await innovationApi.getStatisticsRecords({ scope: "FACULTY", stage: status.slice(6), page, size, roundId, keyword })
-        : await innovationApi.getDepartmentInnovations({ page, size, roundId, status, keyword });
+          ? await innovationApi.getStatisticsRecords({
+              scope: "FACULTY",
+              stage: status.slice(6),
+              page,
+              size,
+              roundId,
+              keyword,
+            })
+          : await innovationApi.getDepartmentInnovations({ page, size, roundId, status, keyword });
       return res.data.result;
     },
     enabled,

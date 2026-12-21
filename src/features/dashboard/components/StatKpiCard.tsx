@@ -80,18 +80,33 @@ export function StatKpiCard({
           alert && "border-red-300 bg-red-50/60",
           onClick && "cursor-pointer",
           selected && "ring-2 ring-[#21409A]/30 border-[#21409A]",
-          className
+          className,
         )}
       >
         {onClick && (
-          <button type="button" onClick={onClick} aria-pressed={selected} aria-label={title}
-            className="absolute inset-0 z-10 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#21409A]/40" />
+          <button
+            type="button"
+            onClick={onClick}
+            aria-pressed={selected}
+            aria-label={title}
+            className="absolute inset-0 z-10 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#21409A]/40"
+          />
         )}
-        <span aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ backgroundColor: alert ? KPI_COLORS.rose.accent : color.accent }} />
+        <span
+          aria-hidden
+          className="absolute inset-x-0 top-0 h-1"
+          style={{ backgroundColor: alert ? KPI_COLORS.rose.accent : color.accent }}
+        />
         <CardContent className={compact ? "p-4" : "p-5"}>
           <div className="flex items-start justify-between gap-3">
             <p className="text-sm font-medium text-slate-600">{title}</p>
-            <span className={cn("flex shrink-0 items-center justify-center rounded-lg ring-1", compact ? "h-8 w-8" : "h-9 w-9", alert ? KPI_COLORS.rose.chip : color.chip)}>
+            <span
+              className={cn(
+                "flex shrink-0 items-center justify-center rounded-lg ring-1",
+                compact ? "h-8 w-8" : "h-9 w-9",
+                alert ? KPI_COLORS.rose.chip : color.chip,
+              )}
+            >
               <Icon className="h-4 w-4" />
             </span>
           </div>
@@ -100,10 +115,22 @@ export function StatKpiCard({
             {typeof value === "number" ? (
               <AnimatedNumber
                 value={value}
-                className={cn("font-bold tracking-tight tabular-nums", alert ? "text-red-700" : "text-slate-900", compact ? "text-2xl" : "text-3xl")}
+                className={cn(
+                  "font-bold tracking-tight tabular-nums",
+                  alert ? "text-red-700" : "text-slate-900",
+                  compact ? "text-2xl" : "text-3xl",
+                )}
               />
             ) : (
-              <span className={cn("font-bold tracking-tight tabular-nums", alert ? "text-red-700" : "text-slate-900", compact ? "text-2xl" : "text-3xl")}>{value}</span>
+              <span
+                className={cn(
+                  "font-bold tracking-tight tabular-nums",
+                  alert ? "text-red-700" : "text-slate-900",
+                  compact ? "text-2xl" : "text-3xl",
+                )}
+              >
+                {value}
+              </span>
             )}
             {unit && <span className="text-xs text-slate-500">{unit}</span>}
           </div>
@@ -134,10 +161,14 @@ export function StatKpiCard({
                     "inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 font-medium",
                     trend.isPositive !== false
                       ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                      : "border-red-200 bg-red-50 text-red-700"
+                      : "border-red-200 bg-red-50 text-red-700",
                   )}
                 >
-                  {trend.isPositive !== false ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+                  {trend.isPositive !== false ? (
+                    <TrendingUp className="h-3 w-3" />
+                  ) : (
+                    <TrendingDown className="h-3 w-3" />
+                  )}
                   {trend.value > 0 ? `+${trend.value}%` : `${trend.value}%`}
                 </span>
               )}

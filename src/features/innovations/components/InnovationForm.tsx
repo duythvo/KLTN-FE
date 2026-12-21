@@ -1,15 +1,15 @@
 import { Button } from "@/components/ui/button";
-import { Card,CardContent,CardHeader,CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useInnovationOperationWindow } from "@/features/innovationRounds/hooks/useInnovationOperationWindow";
 import { useInnovationRounds } from "@/features/innovationRounds/hooks/useInnovationRounds";
-import type { InnovationCoInnovationRequest,InnovationCreateRequest } from "@/services/innovation.types";
-import { Loader2,Plus,Trash2 } from "lucide-react";
+import type { InnovationCoInnovationRequest, InnovationCreateRequest } from "@/services/innovation.types";
+import { Loader2, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -26,7 +26,13 @@ export function InnovationForm({ onSuccess, onCancel }: InnovationFormProps) {
   const { rounds } = useInnovationRounds({ active: true, size: 100 });
   const [coInnovators, setCoInnovators] = useState<InnovationCoInnovationRequest[]>([]);
 
-  const { register, handleSubmit, formState: { errors }, watch, setValue } = useForm<InnovationCreateRequest>({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+    watch,
+    setValue,
+  } = useForm<InnovationCreateRequest>({
     defaultValues: { isScore: false, innovationRoundId: "" },
   });
 
@@ -35,22 +41,12 @@ export function InnovationForm({ onSuccess, onCancel }: InnovationFormProps) {
   const { data: operationWindow, refetch: refreshWindow } = useInnovationOperationWindow(roundId);
 
   const addCoInnovator = () =>
-    setCoInnovators((prev) => [
-      ...prev,
-      { coInnovatorFullName: "", coInnovatorDepartmentName: "", contactInfo: "" },
-    ]);
+    setCoInnovators((prev) => [...prev, { coInnovatorFullName: "", coInnovatorDepartmentName: "", contactInfo: "" }]);
 
-  const removeCoInnovator = (idx: number) =>
-    setCoInnovators((prev) => prev.filter((_, i) => i !== idx));
+  const removeCoInnovator = (idx: number) => setCoInnovators((prev) => prev.filter((_, i) => i !== idx));
 
-  const updateCoInnovator = (
-    idx: number,
-    field: keyof InnovationCoInnovationRequest,
-    value: string
-  ) =>
-    setCoInnovators((prev) =>
-      prev.map((item, i) => (i === idx ? { ...item, [field]: value } : item))
-    );
+  const updateCoInnovator = (idx: number, field: keyof InnovationCoInnovationRequest, value: string) =>
+    setCoInnovators((prev) => prev.map((item, i) => (i === idx ? { ...item, [field]: value } : item)));
 
   const onSubmit = async (data: InnovationCreateRequest) => {
     if (!data.innovationRoundId) {
@@ -83,18 +79,30 @@ export function InnovationForm({ onSuccess, onCancel }: InnovationFormProps) {
       {/* Basic info */}
       <Card className="border-slate-200 shadow-sm">
         <CardHeader className="pb-4">
-          <CardTitle className="text-base font-semibold">
-            Thông tin cơ bản
-          </CardTitle>
+          <CardTitle className="text-base font-semibold">Thông tin cơ bản</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="innovation-round">Đợt sáng kiến <span className="text-red-500">*</span></Label>
-            <Select value={roundId} onValueChange={value => setValue("innovationRoundId", value)}>
-              <SelectTrigger id="innovation-round"><SelectValue placeholder="Chọn đợt sáng kiến" /></SelectTrigger>
-              <SelectContent>{rounds.map(round => <SelectItem key={round.id} value={round.id}>{round.name}</SelectItem>)}</SelectContent>
+            <Label htmlFor="innovation-round">
+              Đợt sáng kiến <span className="text-red-500">*</span>
+            </Label>
+            <Select value={roundId} onValueChange={(value) => setValue("innovationRoundId", value)}>
+              <SelectTrigger id="innovation-round">
+                <SelectValue placeholder="Chọn đợt sáng kiến" />
+              </SelectTrigger>
+              <SelectContent>
+                {rounds.map((round) => (
+                  <SelectItem key={round.id} value={round.id}>
+                    {round.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
             </Select>
-            {roundId && !operationWindow?.submissionAllowed && <p role="status" className="text-sm text-slate-600">Đợt này hiện không tiếp nhận sáng kiến.</p>}
+            {roundId && !operationWindow?.submissionAllowed && (
+              <p role="status" className="text-sm text-slate-600">
+                Đợt này hiện không tiếp nhận sáng kiến.
+              </p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="innovationName" className="text-sm font-medium">
@@ -106,29 +114,18 @@ export function InnovationForm({ onSuccess, onCancel }: InnovationFormProps) {
               {...register("innovationName", { required: "Tên sáng kiến là bắt buộc" })}
               className={errors.innovationName ? "border-red-400" : ""}
             />
-            {errors.innovationName && (
-              <p className="text-xs text-red-500">{errors.innovationName.message}</p>
-            )}
+            {errors.innovationName && <p className="text-xs text-red-500">{errors.innovationName.message}</p>}
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="basicText" className="text-sm font-medium">
               Nội dung tóm tắt
             </Label>
-            <Textarea
-              id="basicText"
-              placeholder="Mô tả ngắn về sáng kiến..."
-              rows={4}
-              {...register("basicText")}
-            />
+            <Textarea id="basicText" placeholder="Mô tả ngắn về sáng kiến..." rows={4} {...register("basicText")} />
           </div>
 
           <div className="flex items-center gap-3">
-            <Switch
-              id="isScore"
-              checked={!!isScore}
-              onCheckedChange={(v) => setValue("isScore", v)}
-            />
+            <Switch id="isScore" checked={!!isScore} onCheckedChange={(v) => setValue("isScore", v)} />
             <Label htmlFor="isScore" className="cursor-pointer text-sm">
               Đăng ký chấm điểm thi đua
             </Label>
@@ -139,9 +136,7 @@ export function InnovationForm({ onSuccess, onCancel }: InnovationFormProps) {
       {/* Co-innovators */}
       <Card className="border-slate-200 shadow-sm">
         <CardHeader className="flex flex-row items-center justify-between pb-4">
-          <CardTitle className="text-base font-semibold">
-            Đồng tác giả ({coInnovators.length})
-          </CardTitle>
+          <CardTitle className="text-base font-semibold">Đồng tác giả ({coInnovators.length})</CardTitle>
           <Button
             type="button"
             variant="soft"
@@ -160,9 +155,7 @@ export function InnovationForm({ onSuccess, onCancel }: InnovationFormProps) {
           {coInnovators.map((co, idx) => (
             <div key={idx} className="space-y-3 rounded-lg border border-slate-100 p-4">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-slate-700">
-                  Đồng tác giả {idx + 1}
-                </span>
+                <span className="text-sm font-medium text-slate-700">Đồng tác giả {idx + 1}</span>
                 <Button
                   type="button"
                   variant="ghost"
@@ -187,9 +180,7 @@ export function InnovationForm({ onSuccess, onCancel }: InnovationFormProps) {
                   <Input
                     placeholder="Khoa CNTT"
                     value={co.coInnovatorDepartmentName ?? ""}
-                    onChange={(e) =>
-                      updateCoInnovator(idx, "coInnovatorDepartmentName", e.target.value)
-                    }
+                    onChange={(e) => updateCoInnovator(idx, "coInnovatorDepartmentName", e.target.value)}
                   />
                 </div>
                 <div className="space-y-1 sm:col-span-2">

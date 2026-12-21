@@ -1,20 +1,12 @@
 import { Button } from "@/components/ui/button";
-import {
-Dialog,
-DialogContent,
-DialogFooter,
-DialogHeader,
-DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import type {
-InnovationRoundResponse,
-} from "@/services/innovationRound.types";
+import type { InnovationRoundResponse } from "@/services/innovationRound.types";
 import { format } from "date-fns";
 import { Pencil, Loader2, Save } from "lucide-react";
-import { useEffect,useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/utils";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
@@ -39,12 +31,8 @@ export function EditRoundDialog({ round, isOpen, onClose }: EditRoundDialogProps
     if (round) {
       setName(round.name || "");
       setAcademicYear(round.academicYear || "");
-      setStartDate(
-        round.startDate ? format(new Date(round.startDate), "yyyy-MM-dd") : ""
-      );
-      setEndDate(
-        round.endDate ? format(new Date(round.endDate), "yyyy-MM-dd") : ""
-      );
+      setStartDate(round.startDate ? format(new Date(round.startDate), "yyyy-MM-dd") : "");
+      setEndDate(round.endDate ? format(new Date(round.endDate), "yyyy-MM-dd") : "");
       setDescription(round.description || "");
     }
   }, [round]);
@@ -78,7 +66,7 @@ export function EditRoundDialog({ round, isOpen, onClose }: EditRoundDialogProps
         onError: (err: unknown) => {
           toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.roundUpdateFailed));
         },
-      }
+      },
     );
   };
 
@@ -98,19 +86,13 @@ export function EditRoundDialog({ round, isOpen, onClose }: EditRoundDialogProps
             <Label className="text-xs font-semibold text-slate-800">
               Tên đợt sáng kiến <span className="text-red-500">*</span>
             </Label>
-            <Input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="bg-white font-medium"
-            />
+            <Input value={name} onChange={(e) => setName(e.target.value)} className="bg-white font-medium" />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             {/* Năm học */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-slate-800">
-                Năm học
-              </Label>
+              <Label className="text-xs font-semibold text-slate-800">Năm học</Label>
               <Input
                 value={academicYear}
                 onChange={(e) => setAcademicYear(e.target.value)}
@@ -118,15 +100,12 @@ export function EditRoundDialog({ round, isOpen, onClose }: EditRoundDialogProps
                 className="bg-white"
               />
             </div>
-
           </div>
 
           {/* Ngày bắt đầu - Ngày kết thúc */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-slate-800">
-                Ngày bắt đầu
-              </Label>
+              <Label className="text-xs font-semibold text-slate-800">Ngày bắt đầu</Label>
               <Input
                 type="date"
                 value={startDate}
@@ -135,15 +114,8 @@ export function EditRoundDialog({ round, isOpen, onClose }: EditRoundDialogProps
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-slate-800">
-                Ngày kết thúc
-              </Label>
-              <Input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="bg-white"
-              />
+              <Label className="text-xs font-semibold text-slate-800">Ngày kết thúc</Label>
+              <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="bg-white" />
             </div>
           </div>
 

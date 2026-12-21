@@ -16,12 +16,7 @@ interface RoleRouteProps {
  * Blocks unauthorized users, redirects to safe page (default /dashboard),
  * and triggers an explicit 403 / Access Denied warning toast.
  */
-export function RoleRoute({
-  children,
-  allowedRoles,
-  check,
-  redirectTo = "/dashboard",
-}: RoleRouteProps) {
+export function RoleRoute({ children, allowedRoles, check, redirectTo = "/dashboard" }: RoleRouteProps) {
   const { user, isAuthenticated, isLoadingUser } = useAuth();
   const location = useLocation();
 
@@ -34,9 +29,7 @@ export function RoleRoute({
   }
 
   const userRoles = getUserRoleNames(user);
-  const isSuper =
-    isAdmin(user) ||
-    userRoles.includes("ADMIN");
+  const isSuper = isAdmin(user) || userRoles.includes("ADMIN");
 
   let hasPermission = isSuper;
   if (!hasPermission) {

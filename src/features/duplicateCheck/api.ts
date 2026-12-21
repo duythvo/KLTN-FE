@@ -33,7 +33,9 @@ export interface CompareSection {
   b: { text: string; spans: [number, number][] };
 }
 
-export interface CompareResult { sections: CompareSection[] }
+export interface CompareResult {
+  sections: CompareSection[];
+}
 
 type Api<T> = { result: T };
 const base = (id: string) => `/api/innovations/${id}/duplicate-check`;
@@ -51,13 +53,27 @@ export const duplicateCheckApi = {
     (await apiClient.post<Api<CompareResult>>(`${base(id)}/draft/compare/${otherId}`)).data.result,
 };
 
-export interface SyncStatus { running: boolean; indexed?: number; failed?: number; removed?: number; removalBlocked?: number; error?: string | null; finishedAt?: string }
-export interface Usage { month: string; costUsd: number; budgetMonthlyUsd: number; budgetDailyUsd: number }
+export interface SyncStatus {
+  running: boolean;
+  indexed?: number;
+  failed?: number;
+  removed?: number;
+  removalBlocked?: number;
+  error?: string | null;
+  finishedAt?: string;
+}
+export interface Usage {
+  month: string;
+  costUsd: number;
+  budgetMonthlyUsd: number;
+  budgetDailyUsd: number;
+}
 
 /** Trang Kho đối chiếu AI (QLKH / ADMIN). */
 export const aiAdminApi = {
   /** force: xác nhận xoá hàng loạt sau khi lượt trước bị chặn. */
-  sync: async (force = false) => (await apiClient.post<Api<SyncStatus>>("/api/ai/sync", null, { params: { force } })).data.result,
+  sync: async (force = false) =>
+    (await apiClient.post<Api<SyncStatus>>("/api/ai/sync", null, { params: { force } })).data.result,
   syncStatus: async () => (await apiClient.get<Api<SyncStatus>>("/api/ai/sync")).data.result,
   usage: async () => (await apiClient.get<Api<Usage>>("/api/ai/usage")).data.result,
 };

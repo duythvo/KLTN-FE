@@ -49,7 +49,8 @@ export function useNavLocation(): NavOrigin {
   const location = useLocation();
   const detail = isInnovationDetail(location.pathname);
   useEffect(() => {
-    if (!detail && location.pathname !== "/innovations/create") sessionStorage.setItem(KEY, JSON.stringify({ pathname: location.pathname, search: location.search }));
+    if (!detail && location.pathname !== "/innovations/create")
+      sessionStorage.setItem(KEY, JSON.stringify({ pathname: location.pathname, search: location.search }));
   }, [detail, location.pathname, location.search]);
   if (detail) {
     const origin = getNavOrigin();

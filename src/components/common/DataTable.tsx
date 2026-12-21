@@ -1,13 +1,6 @@
 import React from "react";
 import { FileText, AlertCircle } from "lucide-react";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Pagination, type PaginationProps } from "@/components/common/Pagination";
 import { cn } from "@/lib/utils";
 import { HelpHint } from "@/components/common/HelpHint";
@@ -87,26 +80,53 @@ export function DataTable<T>({
   className,
   mobileCards = false,
 }: DataTableProps<T>) {
-  const columns = allColumns.filter(col => !col.hidden);
+  const columns = allColumns.filter((col) => !col.hidden);
   const getRowKey = keyExtractor || rowKey || ((item: any, idx: number) => item?.id ?? idx);
   const colSpan = Math.max(columns.length, 1);
 
   return (
     <div className={cn("space-y-4", className)}>
       {/* Table Frame with border and rounded corners */}
-      {mobileCards && !isLoading && !isError && data.length>0 && <div className="space-y-3 md:hidden">{data.map((item,index) => <article key={getRowKey(item,index)} className="rounded-lg border border-slate-200 bg-white p-4"><dl className="space-y-3">{columns.map((col,i) => <div key={i} className="min-w-0"><dt className="mb-1 text-sm text-slate-500">{col.header}</dt><dd className="break-words text-sm">{col.cell ? col.cell(item,index) : col.accessorKey ? String(item[col.accessorKey] ?? "—") : null}</dd></div>)}</dl>{onRowClick && <button type="button" className="mt-4 text-sm font-medium text-[#21409A]" onClick={() => onRowClick(item,index)}>Xem chi tiết</button>}</article>)}</div>}
-      <div className={cn("overflow-x-auto rounded-lg border border-slate-200 bg-white", mobileCards && !isLoading && !isError && data.length>0 && "hidden md:block")}>
+      {mobileCards && !isLoading && !isError && data.length > 0 && (
+        <div className="space-y-3 md:hidden">
+          {data.map((item, index) => (
+            <article key={getRowKey(item, index)} className="rounded-lg border border-slate-200 bg-white p-4">
+              <dl className="space-y-3">
+                {columns.map((col, i) => (
+                  <div key={i} className="min-w-0">
+                    <dt className="mb-1 text-sm text-slate-500">{col.header}</dt>
+                    <dd className="break-words text-sm">
+                      {col.cell ? col.cell(item, index) : col.accessorKey ? String(item[col.accessorKey] ?? "—") : null}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              {onRowClick && (
+                <button
+                  type="button"
+                  className="mt-4 text-sm font-medium text-[#21409A]"
+                  onClick={() => onRowClick(item, index)}
+                >
+                  Xem chi tiết
+                </button>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
+      <div
+        className={cn(
+          "overflow-x-auto rounded-lg border border-slate-200 bg-white",
+          mobileCards && !isLoading && !isError && data.length > 0 && "hidden md:block",
+        )}
+      >
         <Table>
           {columns.length > 0 && (
             <TableHeader className={cn(mobileCards && data.length === 0 && "max-md:hidden")}>
               <TableRow className="bg-slate-50/80 hover:bg-slate-50/80 border-b border-slate-200">
                 {columns.map((col, cIdx) => {
                   const alignClass =
-                    col.align === "center"
-                      ? "text-center"
-                      : col.align === "right"
-                      ? "text-right"
-                      : "text-left";
+                    col.align === "center" ? "text-center" : col.align === "right" ? "text-right" : "text-left";
 
                   return (
                     <TableHead
@@ -115,10 +135,17 @@ export function DataTable<T>({
                         "py-3 text-sm font-semibold text-slate-700",
                         col.width,
                         alignClass,
-                        col.headerClassName
+                        col.headerClassName,
                       )}
                     >
-                      {col.help ? <span className="inline-flex items-center gap-1">{col.header}<HelpHint>{col.help}</HelpHint></span> : col.header}
+                      {col.help ? (
+                        <span className="inline-flex items-center gap-1">
+                          {col.header}
+                          <HelpHint>{col.help}</HelpHint>
+                        </span>
+                      ) : (
+                        col.header
+                      )}
                     </TableHead>
                   );
                 })}
@@ -153,9 +180,7 @@ export function DataTable<T>({
                   <div className="flex flex-col items-center justify-center gap-2">
                     <EmptyIcon className="h-10 w-10 text-slate-300" />
                     <p className="text-sm font-medium text-slate-600">{emptyMessage}</p>
-                    {emptyDescription && (
-                      <p className="text-xs text-slate-400 max-w-sm">{emptyDescription}</p>
-                    )}
+                    {emptyDescription && <p className="text-xs text-slate-400 max-w-sm">{emptyDescription}</p>}
                     {emptyAction && <div className="mt-2">{emptyAction}</div>}
                   </div>
                 </TableCell>
@@ -171,34 +196,29 @@ export function DataTable<T>({
                 return (
                   <TableRow
                     key={k}
-                    onClick={event => { if (!(event.target as HTMLElement).closest("button,a,input,select,textarea")) onRowClick?.(item,rIdx); }}
+                    onClick={(event) => {
+                      if (!(event.target as HTMLElement).closest("button,a,input,select,textarea"))
+                        onRowClick?.(item, rIdx);
+                    }}
                     className={cn(
                       "transition-colors border-b border-slate-100",
-                      isClickable && "cursor-pointer hover:bg-slate-50/70"
+                      isClickable && "cursor-pointer hover:bg-slate-50/70",
                     )}
                   >
                     {columns.map((col, cIdx) => {
                       const alignClass =
-                        col.align === "center"
-                          ? "text-center"
-                          : col.align === "right"
-                          ? "text-right"
-                          : "text-left";
+                        col.align === "center" ? "text-center" : col.align === "right" ? "text-right" : "text-left";
 
                       const content = col.cell
                         ? col.cell(item, rIdx)
                         : col.accessorKey
-                        ? String((item as any)[col.accessorKey] ?? "—")
-                        : null;
+                          ? String((item as any)[col.accessorKey] ?? "—")
+                          : null;
 
                       return (
                         <TableCell
                           key={cIdx}
-                          className={cn(
-                            "py-3 text-xs sm:text-sm text-slate-700",
-                            alignClass,
-                            col.className
-                          )}
+                          className={cn("py-3 text-xs sm:text-sm text-slate-700", alignClass, col.className)}
                         >
                           {content}
                         </TableCell>

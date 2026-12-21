@@ -2,22 +2,10 @@ import { RefreshButton } from "@/components/common/RefreshButton";
 import { useState, useMemo } from "react";
 import { format } from "date-fns";
 import { vi } from "date-fns/locale";
-import {
-  Users,
-  Shield,
-  Building2,
-  CalendarCheck,
-  Plus,
-} from "lucide-react";
+import { Users, Shield, Building2, CalendarCheck, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   DataTableCard,
   DataTableToolbar,
@@ -122,9 +110,8 @@ export function CouncilList({
   };
 
   const hasActiveFilters = Boolean(
-    keyword || !isDefaultRound || (level !== "ALL" && (!initialLevel || level !== initialLevel))
+    keyword || !isDefaultRound || (level !== "ALL" && (!initialLevel || level !== initialLevel)),
   );
-
 
   const columns: ColumnDef<CouncilResponse>[] = useMemo(
     () => [
@@ -132,9 +119,7 @@ export function CouncilList({
         header: "STT",
         className: "w-14 text-center",
         cell: (_item, idx) => (
-          <span className="text-center text-xs font-medium text-slate-500">
-            {page * pageSize + idx + 1}
-          </span>
+          <span className="text-center text-xs font-medium text-slate-500">{page * pageSize + idx + 1}</span>
         ),
       },
       {
@@ -188,9 +173,7 @@ export function CouncilList({
             return (
               <div className="flex items-center gap-1.5">
                 <CalendarCheck className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                <span>
-                  Hạn: {format(new Date(council.endDate || council.finishAt!), "dd/MM/yyyy", { locale: vi })}
-                </span>
+                <span>Hạn: {format(new Date(council.endDate || council.finishAt!), "dd/MM/yyyy", { locale: vi })}</span>
               </div>
             );
           }
@@ -213,27 +196,32 @@ export function CouncilList({
         header: "Kết quả",
         help: `${COUNCIL_RESULT.PASSED} / ${COUNCIL_RESULT.FAILED} / ${COUNCIL_RESULT.PENDING}. Hội đồng chưa kết thúc thì số liệu là tạm tính (in nghiêng).`,
         className: "min-w-[120px]",
-        cell: (council) => council.progress ? (
-          <span className={cn("text-sm font-semibold tabular-nums", council.status !== "COMPLETED" && "italic font-normal")}
-            aria-label={`${COUNCIL_RESULT.PASSED} ${council.progress.passed}, ${COUNCIL_RESULT.FAILED} ${council.progress.rejected}, ${COUNCIL_RESULT.PENDING} ${council.progress.pending}`}>
-            {council.progress.passed} / {council.progress.rejected} / {council.progress.pending}
-          </span>
-        ) : <span>—</span>,
+        cell: (council) =>
+          council.progress ? (
+            <span
+              className={cn(
+                "text-sm font-semibold tabular-nums",
+                council.status !== "COMPLETED" && "italic font-normal",
+              )}
+              aria-label={`${COUNCIL_RESULT.PASSED} ${council.progress.passed}, ${COUNCIL_RESULT.FAILED} ${council.progress.rejected}, ${COUNCIL_RESULT.PENDING} ${council.progress.pending}`}
+            >
+              {council.progress.passed} / {council.progress.rejected} / {council.progress.pending}
+            </span>
+          ) : (
+            <span>—</span>
+          ),
       },
       {
         header: "Thao tác",
         className: "w-24 text-right pr-4",
         cell: (council) => (
           <TableActions>
-            <TableViewButton
-              title="Xem chi tiết hội đồng"
-              onClick={() => onCouncilClick?.(council.id)}
-            />
+            <TableViewButton title="Xem chi tiết hội đồng" onClick={() => onCouncilClick?.(council.id)} />
           </TableActions>
         ),
       },
     ],
-    [page, pageSize, onCouncilClick, level, canSeeAllFaculties]
+    [page, pageSize, onCouncilClick, level, canSeeAllFaculties],
   );
 
   return (
@@ -264,32 +252,40 @@ export function CouncilList({
         hasActiveFilters={hasActiveFilters}
         filters={
           <>
-          <RoundFilterSelect value={roundId} rounds={rounds} onChange={(value) => { setRoundId(value); setPage(0); }} />
-          {!initialLevel ? (
-            <Select
-              value={level}
-              onValueChange={(v) => {
-                setLevel(v);
+            <RoundFilterSelect
+              value={roundId}
+              rounds={rounds}
+              onChange={(value) => {
+                setRoundId(value);
                 setPage(0);
               }}
-            >
-              <SelectTrigger id="council-level-filter" className="w-44 h-9 text-xs bg-white">
-                <SelectValue placeholder="Cấp hội đồng" />
-              </SelectTrigger>
-              <SelectContent>
-                {LEVEL_OPTIONS.map((opt) => (
-                  <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                    {opt.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : null}
+            />
+            {!initialLevel ? (
+              <Select
+                value={level}
+                onValueChange={(v) => {
+                  setLevel(v);
+                  setPage(0);
+                }}
+              >
+                <SelectTrigger id="council-level-filter" className="w-44 h-9 text-xs bg-white">
+                  <SelectValue placeholder="Cấp hội đồng" />
+                </SelectTrigger>
+                <SelectContent>
+                  {LEVEL_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value} className="text-xs">
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : null}
           </>
         }
       />
 
-      <DataTable mobileCards
+      <DataTable
+        mobileCards
         columns={columns}
         data={councils}
         keyExtractor={(council) => council.id}

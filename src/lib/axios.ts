@@ -5,8 +5,7 @@ const TOKEN_KEY = "kltn_token";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-export const getStoredToken = (): string | null =>
-  localStorage.getItem(TOKEN_KEY);
+export const getStoredToken = (): string | null => localStorage.getItem(TOKEN_KEY);
 
 export const setStoredToken = (token: string): void => {
   localStorage.setItem(TOKEN_KEY, token);
@@ -23,7 +22,14 @@ export function tokenExpiry(token: string | null): number | null {
   try {
     const payload = token?.split(".")[1];
     if (!payload) return null;
-    const json = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(payload.length / 4) * 4, "=")));
+    const json = JSON.parse(
+      atob(
+        payload
+          .replace(/-/g, "+")
+          .replace(/_/g, "/")
+          .padEnd(Math.ceil(payload.length / 4) * 4, "="),
+      ),
+    );
     return typeof json.exp === "number" ? json.exp * 1000 : null;
   } catch {
     return null;
@@ -52,7 +58,7 @@ apiClient.interceptors.request.use(
     }
     return config;
   },
-  (error) => Promise.reject(error)
+  (error) => Promise.reject(error),
 );
 
 // ─── Token refresh ────────────────────────────────────────────────────────────
@@ -68,14 +74,20 @@ export const refreshToken = (): Promise<string | null> => {
   if (!current) return Promise.resolve(null);
   refreshing ??= axios
     // plain axios: no expired Authorization header (the resource server would reject it) and no interceptor loop
-    .post<{ result?: { token?: string } }>(`${apiClient.defaults.baseURL}/auth/refresh`, { token: current }, { timeout: 15_000 })
+    .post<{ result?: { token?: string } }>(
+      `${apiClient.defaults.baseURL}/auth/refresh`,
+      { token: current },
+      { timeout: 15_000 },
+    )
     .then((res) => {
       const token = res.data?.result?.token ?? null;
       if (token) setStoredToken(token);
       return token;
     })
     .catch(() => null)
-    .finally(() => { refreshing = null; });
+    .finally(() => {
+      refreshing = null;
+    });
   return refreshing;
 };
 
@@ -93,19 +105,26 @@ export function scheduleTokenRefresh(): void {
   if (!expiry) return;
   // a little jitter: several open tabs share one token, the first one to refresh wins, the others pick it up
   const wait = Math.max(expiry - REFRESH_AHEAD_MS - Date.now(), 0) + Math.random() * 15_000;
-  refreshTimer = window.setTimeout(async () => {
-    if (tokenExpiry(getStoredToken()) !== expiry) return scheduleTokenRefresh(); // another tab already refreshed
-    if (await refreshToken()) return; // setStoredToken schedules the next one
-    // refused or offline: try again in a minute while the token is still valid, else leave it to the 401 path
-    if (expiry > Date.now()) refreshTimer = window.setTimeout(scheduleTokenRefresh, 60_000);
-  }, Math.min(wait, 2 ** 31 - 1));
+  refreshTimer = window.setTimeout(
+    async () => {
+      if (tokenExpiry(getStoredToken()) !== expiry) return scheduleTokenRefresh(); // another tab already refreshed
+      if (await refreshToken()) return; // setStoredToken schedules the next one
+      // refused or offline: try again in a minute while the token is still valid, else leave it to the 401 path
+      if (expiry > Date.now()) refreshTimer = window.setTimeout(scheduleTokenRefresh, 60_000);
+    },
+    Math.min(wait, 2 ** 31 - 1),
+  );
 }
 
 if (typeof window !== "undefined") {
   scheduleTokenRefresh();
   // another tab stored a new token / timers of a background tab were throttled
-  window.addEventListener("storage", (e) => { if (e.key === TOKEN_KEY) scheduleTokenRefresh(); });
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") scheduleTokenRefresh(); });
+  window.addEventListener("storage", (e) => {
+    if (e.key === TOKEN_KEY) scheduleTokenRefresh();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") scheduleTokenRefresh();
+  });
 }
 
 type RetriableConfig = InternalAxiosRequestConfig & { _authRetried?: boolean };
@@ -116,7 +135,12 @@ apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     const config = error.config as RetriableConfig | undefined;
-    if (error.response?.status === 401 && config && !config._authRetried && !String(config.url ?? "").startsWith("/auth/")) {
+    if (
+      error.response?.status === 401 &&
+      config &&
+      !config._authRetried &&
+      !String(config.url ?? "").startsWith("/auth/")
+    ) {
       config._authRetried = true;
       // another request may already have refreshed the token while this one was in flight
       const sent = String(config.headers?.Authorization ?? "").replace(/^Bearer /, "");
@@ -137,5 +161,5 @@ apiClient.interceptors.response.use(
       error.message = backendMessage;
     }
     return Promise.reject(error);
-  }
+  },
 );

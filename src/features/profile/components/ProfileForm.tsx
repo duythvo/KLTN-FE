@@ -2,7 +2,7 @@ import { Badge } from "@/components/ui/badge";
 import { useState, useEffect } from "react";
 import { User, Mail, Phone, IdCard, Save, Loader2, CheckCircle2, AlertCircle, FileSignature, Pen } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card,CardContent } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useProfile } from "@/features/profile/hooks/useProfile";
@@ -12,7 +12,17 @@ import { toast } from "sonner";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 import { getErrorMessage } from "@/lib/utils";
 
-function FieldRow({ id, label, icon, children }: { id: string; label: string; icon: React.ReactNode; children: React.ReactNode }) {
+function FieldRow({
+  id,
+  label,
+  icon,
+  children,
+}: {
+  id: string;
+  label: string;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id} className="flex items-center gap-1.5 text-sm font-medium text-slate-700">
@@ -75,22 +85,44 @@ export function ProfileForm() {
       )}
 
       <FieldRow id="personalId" label="Mã số cá nhân" icon={<IdCard className="h-4 w-4" />}>
-        <Input id="personalId" readOnly value={profile?.personalId ?? ""} className="cursor-not-allowed bg-slate-100 text-slate-500" />
+        <Input
+          id="personalId"
+          readOnly
+          value={profile?.personalId ?? ""}
+          className="cursor-not-allowed bg-slate-100 text-slate-500"
+        />
       </FieldRow>
 
       <FieldRow id="fullName" label="Họ và tên" icon={<User className="h-4 w-4" />}>
-        <Input id="fullName" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Nguyễn Văn A"
-          className="focus-visible:ring-[#21409A]/30 focus-visible:border-[#21409A]" />
+        <Input
+          id="fullName"
+          value={fullName}
+          onChange={(e) => setFullName(e.target.value)}
+          placeholder="Nguyễn Văn A"
+          className="focus-visible:ring-[#21409A]/30 focus-visible:border-[#21409A]"
+        />
       </FieldRow>
 
       <FieldRow id="email" label="Email" icon={<Mail className="h-4 w-4" />}>
-        <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="example@iuh.edu.vn"
-          className="focus-visible:ring-[#21409A]/30 focus-visible:border-[#21409A]" />
+        <Input
+          id="email"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="example@iuh.edu.vn"
+          className="focus-visible:ring-[#21409A]/30 focus-visible:border-[#21409A]"
+        />
       </FieldRow>
 
       <FieldRow id="phoneNumber" label="Số điện thoại" icon={<Phone className="h-4 w-4" />}>
-        <Input id="phoneNumber" type="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="0901 234 567"
-          className="focus-visible:ring-[#21409A]/30 focus-visible:border-[#21409A]" />
+        <Input
+          id="phoneNumber"
+          type="tel"
+          value={phoneNumber}
+          onChange={(e) => setPhoneNumber(e.target.value)}
+          placeholder="0901 234 567"
+          className="focus-visible:ring-[#21409A]/30 focus-visible:border-[#21409A]"
+        />
       </FieldRow>
 
       {/* Chữ ký cá nhân */}

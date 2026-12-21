@@ -1,6 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { AlarmClock, AlertTriangle, BadgeCheck, Bell, CalendarClock, CalendarPlus, CheckCheck, RotateCcw, ScanSearch, Shuffle } from "lucide-react";
+import {
+  AlarmClock,
+  AlertTriangle,
+  BadgeCheck,
+  Bell,
+  CalendarClock,
+  CalendarPlus,
+  CheckCheck,
+  RotateCcw,
+  ScanSearch,
+  Shuffle,
+} from "lucide-react";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -12,7 +23,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { notificationApi, priorityOf, type NotificationDto, type NotificationPriority, type NotificationType } from "@/features/notifications/api";
+import {
+  notificationApi,
+  priorityOf,
+  type NotificationDto,
+  type NotificationPriority,
+  type NotificationType,
+} from "@/features/notifications/api";
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<NotificationType, typeof Bell> = {
@@ -59,13 +76,21 @@ export function NotificationBell() {
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
   });
-  const list = useQuery({ queryKey: ["notifications", "list"], queryFn: () => notificationApi.list(0, 10), enabled: false });
+  const list = useQuery({
+    queryKey: ["notifications", "list"],
+    queryFn: () => notificationApi.list(0, 10),
+    enabled: false,
+  });
   const refresh = () => cache.invalidateQueries({ queryKey: ["notifications"] });
   const markAll = useMutation({ mutationFn: notificationApi.markAllRead, onSuccess: refresh });
 
   const open = async (n: NotificationDto) => {
     if (!n.read) {
-      try { await notificationApi.markRead(n.id); } catch { /* vẫn điều hướng */ }
+      try {
+        await notificationApi.markRead(n.id);
+      } catch {
+        /* vẫn điều hướng */
+      }
       refresh();
     }
     if (n.referenceLink) navigate(n.referenceLink);
@@ -94,24 +119,40 @@ export function NotificationBell() {
     const prev = lastCount.current;
     lastCount.current = unread.data;
     if (prev == null) {
-      void notificationApi.list(0, 10).then((page) => page.items.forEach((n) => seen.current.add(n.id))).catch(() => {});
+      void notificationApi
+        .list(0, 10)
+        .then((page) => page.items.forEach((n) => seen.current.add(n.id)))
+        .catch(() => {});
       return;
     }
     if (unread.data <= prev) return;
-    void notificationApi.list(0, 5).then((page) => {
-      const fresh = page.items.filter((n) => !n.read && !seen.current.has(n.id));
-      fresh.forEach((n) => seen.current.add(n.id));
-      if (!fresh.length) return;
-      setRing(true);
-      window.setTimeout(() => setRing(false), 1200);
-      fresh.slice(0, 3).reverse().forEach((n) => showToast(n));
-      cache.setQueryData(["notifications", "list"], page);
-    }).catch(() => {});
+    void notificationApi
+      .list(0, 5)
+      .then((page) => {
+        const fresh = page.items.filter((n) => !n.read && !seen.current.has(n.id));
+        fresh.forEach((n) => seen.current.add(n.id));
+        if (!fresh.length) return;
+        setRing(true);
+        window.setTimeout(() => setRing(false), 1200);
+        fresh
+          .slice(0, 3)
+          .reverse()
+          .forEach((n) => showToast(n));
+        cache.setQueryData(["notifications", "list"], page);
+      })
+      .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unread.data]);
 
   return (
-    <DropdownMenu onOpenChange={(o) => { if (o) { void list.refetch(); void unread.refetch(); } }}>
+    <DropdownMenu
+      onOpenChange={(o) => {
+        if (o) {
+          void list.refetch();
+          void unread.refetch();
+        }
+      }}
+    >
       <DropdownMenuTrigger asChild>
         <Button
           id="notification-bell"
@@ -122,8 +163,10 @@ export function NotificationBell() {
         >
           <Bell className={cn("h-5 w-5", ring && "bell-ring")} />
           {count > 0 && (
-            <span aria-hidden="true"
-              className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#FDB924] px-1 text-[10px] font-bold leading-none text-[#1b347d]">
+            <span
+              aria-hidden="true"
+              className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#FDB924] px-1 text-[10px] font-bold leading-none text-[#1b347d]"
+            >
               {count > 99 ? "99+" : count}
             </span>
           )}
@@ -132,9 +175,18 @@ export function NotificationBell() {
       <DropdownMenuContent align="end" className="w-[22rem] max-w-[calc(100vw-1rem)] p-0">
         <div className="flex items-center justify-between px-3 py-2">
           <DropdownMenuLabel className="p-0 text-sm">Thông báo</DropdownMenuLabel>
-          <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" disabled={count === 0 || markAll.isPending}
-            onClick={(e) => { e.preventDefault(); markAll.mutate(); }}>
-            <CheckCheck className="h-3.5 w-3.5" />Đánh dấu tất cả đã đọc
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1 px-2 text-xs"
+            disabled={count === 0 || markAll.isPending}
+            onClick={(e) => {
+              e.preventDefault();
+              markAll.mutate();
+            }}
+          >
+            <CheckCheck className="h-3.5 w-3.5" />
+            Đánh dấu tất cả đã đọc
           </Button>
         </div>
         <DropdownMenuSeparator className="m-0" />
@@ -142,25 +194,44 @@ export function NotificationBell() {
           {list.isFetching && !list.data ? (
             <p className="px-3 py-6 text-center text-sm text-slate-500">Đang tải…</p>
           ) : list.isError ? (
-            <p role="alert" className="px-3 py-6 text-center text-sm text-red-700">Không tải được thông báo.</p>
+            <p role="alert" className="px-3 py-6 text-center text-sm text-red-700">
+              Không tải được thông báo.
+            </p>
           ) : !list.data?.items.length ? (
             <p className="px-3 py-6 text-center text-sm text-slate-500">Chưa có thông báo nào.</p>
-          ) : list.data.items.map((n) => {
-            const Icon = ICONS[n.type] ?? Bell;
-            const tone = TONE[priorityOf(n.type)];
-            return (
-              <DropdownMenuItem key={n.id} onSelect={() => void open(n)}
-                className={cn("flex cursor-pointer items-start gap-2.5 rounded-none border-l-4 px-3 py-2.5", n.read ? "border-l-transparent" : tone.bar, !n.read && "bg-blue-50/70")}>
-                <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", n.read ? "text-slate-400" : tone.icon)} />
-                <div className="min-w-0 flex-1">
-                  <p className={cn("text-sm leading-snug", n.read ? "text-slate-700" : "font-semibold text-slate-900")}>{n.title}</p>
-                  {n.content && <p className="mt-0.5 line-clamp-3 whitespace-pre-line text-xs text-slate-600">{n.content}</p>}
-                  <p className="mt-1 text-sm text-slate-500">{timeAgo(n.createdAt)}</p>
-                </div>
-                {!n.read && <span aria-label="Chưa đọc" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#21409A]" />}
-              </DropdownMenuItem>
-            );
-          })}
+          ) : (
+            list.data.items.map((n) => {
+              const Icon = ICONS[n.type] ?? Bell;
+              const tone = TONE[priorityOf(n.type)];
+              return (
+                <DropdownMenuItem
+                  key={n.id}
+                  onSelect={() => void open(n)}
+                  className={cn(
+                    "flex cursor-pointer items-start gap-2.5 rounded-none border-l-4 px-3 py-2.5",
+                    n.read ? "border-l-transparent" : tone.bar,
+                    !n.read && "bg-blue-50/70",
+                  )}
+                >
+                  <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", n.read ? "text-slate-400" : tone.icon)} />
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className={cn("text-sm leading-snug", n.read ? "text-slate-700" : "font-semibold text-slate-900")}
+                    >
+                      {n.title}
+                    </p>
+                    {n.content && (
+                      <p className="mt-0.5 line-clamp-3 whitespace-pre-line text-xs text-slate-600">{n.content}</p>
+                    )}
+                    <p className="mt-1 text-sm text-slate-500">{timeAgo(n.createdAt)}</p>
+                  </div>
+                  {!n.read && (
+                    <span aria-label="Chưa đọc" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#21409A]" />
+                  )}
+                </DropdownMenuItem>
+              );
+            })
+          )}
         </div>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -22,18 +22,21 @@ export function TodoPanel({ items }: { items: TodoItem[] }) {
       <CardContent className="space-y-3 p-4">
         <SectionHeader icon={ListChecks} title="Việc cần làm" />
         <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-            {pending.map((item) => (
-              <li key={item.label}>
-                <Link to={item.to} className="flex items-center gap-3 px-3 py-2.5 text-sm text-slate-700 transition-colors hover:bg-slate-50">
-                  <span className="flex-1">{item.label}</span>
-                  <span className="min-w-8 rounded-full bg-amber-50 px-2 py-0.5 text-center text-xs font-semibold tabular-nums text-amber-700">
-                    {item.count ?? "…"}
-                  </span>
-                  <ChevronRight className="h-4 w-4 text-slate-400" />
-                </Link>
-              </li>
-            ))}
-          </ul>
+          {pending.map((item) => (
+            <li key={item.label}>
+              <Link
+                to={item.to}
+                className="flex items-center gap-3 px-3 py-2.5 text-sm text-slate-700 transition-colors hover:bg-slate-50"
+              >
+                <span className="flex-1">{item.label}</span>
+                <span className="min-w-8 rounded-full bg-amber-50 px-2 py-0.5 text-center text-xs font-semibold tabular-nums text-amber-700">
+                  {item.count ?? "…"}
+                </span>
+                <ChevronRight className="h-4 w-4 text-slate-400" />
+              </Link>
+            </li>
+          ))}
+        </ul>
       </CardContent>
     </Card>
   );

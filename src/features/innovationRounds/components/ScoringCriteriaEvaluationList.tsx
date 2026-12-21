@@ -1,13 +1,7 @@
 import { Badge } from "@/components/ui/badge";
-import type {
-InnovationDecisionResponse,
-ScoringCriteriaResponse,
-} from "@/services/innovationRound.types";
+import type { InnovationDecisionResponse, ScoringCriteriaResponse } from "@/services/innovationRound.types";
 import { format } from "date-fns";
-import {
-FileText,
-Scale,
-} from "lucide-react";
+import { FileText, Scale } from "lucide-react";
 import { useMemo } from "react";
 
 interface ScoringCriteriaEvaluationListProps {
@@ -18,11 +12,7 @@ interface ScoringCriteriaEvaluationListProps {
   /** Khi ở mode "scoring": Map lưu điểm đã chọn { [criterionId]: selectedSubCriteriaId } */
   selectedSubCriteriaIds?: Record<string, string>;
   /** Callback khi thành viên hội đồng chọn mức điểm */
-  onSelectScore?: (
-    criterionId: string,
-    subCriterionId: string,
-    score: number
-  ) => void;
+  onSelectScore?: (criterionId: string, subCriterionId: string, score: number) => void;
   /** Cho phép chỉnh sửa tiêu chuẩn (chỉ khi đợt ở trạng thái DRAFT) */
   onEditCriteria?: () => void;
   canEdit?: boolean;
@@ -77,15 +67,21 @@ export function ScoringCriteriaEvaluationList({
           {decision && (
             <p className="flex items-center gap-1.5 text-sm text-slate-600" title={decision.title}>
               <FileText className="h-4 w-4 text-slate-400" aria-hidden />
-              Căn cứ <span className="font-medium text-[#21409A]">{decision.decisionNumber || "Quy định sáng kiến"}</span>
-              {decision.issuedDate && <span className="tabular-nums">· {formatDate(decision.issuedDate.toString())}</span>}
+              Căn cứ{" "}
+              <span className="font-medium text-[#21409A]">{decision.decisionNumber || "Quy định sáng kiến"}</span>
+              {decision.issuedDate && (
+                <span className="tabular-nums">· {formatDate(decision.issuedDate.toString())}</span>
+              )}
             </p>
           )}
         </div>
 
         <div className="flex items-center gap-2">
           {totalMaxScore > 0 && (
-            <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-sm font-medium text-emerald-800 tabular-nums">
+            <Badge
+              variant="outline"
+              className="border-emerald-200 bg-emerald-50 text-sm font-medium text-emerald-800 tabular-nums"
+            >
               {totalMaxScore} điểm · Đạt ≥ {decision?.passingScore ?? 80}
             </Badge>
           )}
@@ -118,9 +114,7 @@ export function ScoringCriteriaEvaluationList({
                     <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[#21409A] font-bold text-xs mt-0.5">
                       {cIdx + 1}
                     </span>
-                    <h4 className="text-sm font-semibold leading-snug text-primary">
-                      {criterion.name}
-                    </h4>
+                    <h4 className="text-sm font-semibold leading-snug text-primary">{criterion.name}</h4>
                   </div>
                   <Badge
                     variant="secondary"
@@ -131,26 +125,22 @@ export function ScoringCriteriaEvaluationList({
                 </div>
 
                 {criterion.scoringMode === "LEVEL" && (
-                  <span className="mb-2 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600">Chọn 1 mức</span>
+                  <span className="mb-2 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600">
+                    Chọn 1 mức
+                  </span>
                 )}
                 {/* Danh sách các mức thang điểm (Điểm cao -> Điểm thấp) */}
                 {criterion.subCriteria && criterion.subCriteria.length > 0 && (
                   <div className="space-y-1.5 mt-2">
                     {criterion.subCriteria.map((sub, sIdx) => {
-                      const isSelected =
-                        mode === "scoring" &&
-                        selectedSubCriteriaIds[criterion.id] === sub.id;
+                      const isSelected = mode === "scoring" && selectedSubCriteriaIds[criterion.id] === sub.id;
 
                       return (
                         <div
                           key={sub.id || sIdx}
                           onClick={() => {
                             if (mode === "scoring" && onSelectScore) {
-                              onSelectScore(
-                                criterion.id,
-                                sub.id,
-                                sub.maxScore || 0
-                              );
+                              onSelectScore(criterion.id, sub.id, sub.maxScore || 0);
                             }
                           }}
                           className={`flex items-start justify-between gap-2 text-xs p-2 rounded border transition-colors ${
@@ -167,13 +157,7 @@ export function ScoringCriteriaEvaluationList({
                                 type="radio"
                                 name={`criteria_${criterion.id}`}
                                 checked={isSelected}
-                                onChange={() =>
-                                  onSelectScore?.(
-                                    criterion.id,
-                                    sub.id,
-                                    sub.maxScore || 0
-                                  )
-                                }
+                                onChange={() => onSelectScore?.(criterion.id, sub.id, sub.maxScore || 0)}
                                 className="mt-0.5 text-[#21409A] focus:ring-[#21409A]"
                               />
                             ) : (
@@ -184,9 +168,7 @@ export function ScoringCriteriaEvaluationList({
 
                           <span
                             className={`font-bold shrink-0 text-xs px-1.5 py-0.5 rounded whitespace-nowrap ${
-                              isSelected
-                                ? "bg-[#21409A] text-white"
-                                : "bg-blue-100/70 text-[#21409A]"
+                              isSelected ? "bg-[#21409A] text-white" : "bg-blue-100/70 text-[#21409A]"
                             }`}
                           >
                             {sub.maxScore} đ

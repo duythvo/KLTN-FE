@@ -54,33 +54,22 @@ export default function CouncilsPage() {
 
         {/* Tab 1: Hội đồng hiện tại */}
         <TabsContent value="active" className="mt-0">
-          <CouncilList
-            activeFilter={true}
-            onCouncilClick={(id) => navigate(`/councils/${id}`)}
-          />
+          <CouncilList activeFilter={true} onCouncilClick={(id) => navigate(`/councils/${id}`)} />
         </TabsContent>
 
         {/* Tab 2: Hội đồng quá khứ */}
         <TabsContent value="past" className="mt-0">
-          <CouncilList
-            statusFilter="COMPLETED"
-            onCouncilClick={(id) => navigate(`/councils/${id}`)}
-          />
+          <CouncilList statusFilter="COMPLETED" onCouncilClick={(id) => navigate(`/councils/${id}`)} />
         </TabsContent>
 
         {/* Tab 3: Hội đồng của tôi */}
         <TabsContent value="my-councils" className="mt-0">
-          <CouncilList
-            isMyCouncils={true}
-            onCouncilClick={(id) => navigate(`/councils/${id}`)}
-          />
+          <CouncilList isMyCouncils={true} onCouncilClick={(id) => navigate(`/councils/${id}`)} />
         </TabsContent>
 
         {/* Tab 4: Tất cả */}
         <TabsContent value="all" className="mt-0">
-          <CouncilList
-            onCouncilClick={(id) => navigate(`/councils/${id}`)}
-          />
+          <CouncilList onCouncilClick={(id) => navigate(`/councils/${id}`)} />
         </TabsContent>
       </Tabs>
     </div>

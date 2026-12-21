@@ -15,7 +15,13 @@ import { onBeforeSignOut } from "@/lib/sessionGuard";
 import { CreateTemplateDialog } from "@/features/templateEditorV3/CreateTemplateDialog";
 import { innovationRoundApi } from "@/features/innovationRounds/api";
 import type { FieldSchema, MarkerTemplateSaveRequest } from "@/services/formTemplate.types";
-import { AUDIENCES, rememberSavedTemplate, V3_BASE, v3Routes, type V3UploadState } from "@/features/templateEditorV3/templateMeta";
+import {
+  AUDIENCES,
+  rememberSavedTemplate,
+  V3_BASE,
+  v3Routes,
+  type V3UploadState,
+} from "@/features/templateEditorV3/templateMeta";
 import { TemplateTypeSelect } from "@/features/templateEditorV3/TemplateTypeSelect";
 import { TEMPLATE_MESSAGES } from "@/constants/messages";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
@@ -46,11 +52,12 @@ export default function TemplateDocxEditorPage() {
   // a new template without a file: the "Tạo biểu mẫu" dialog, with the editor starting behind it
   const creating = !id && !original;
   const rounds = useQuery({
-    queryKey: ["templates-v3", "rounds"], enabled: creating,
+    queryKey: ["templates-v3", "rounds"],
+    enabled: creating,
     queryFn: async () => (await innovationRoundApi.getAll({ page: 0, size: 100 })).data.result.content,
   });
   const [templateType, setTemplateType] = useState(state.templateType ?? "MAU_1");
-  const [audience, setAudience] = useState(AUDIENCES.find(value => value === state.targetAudience) ?? AUDIENCES[0]);
+  const [audience, setAudience] = useState(AUDIENCES.find((value) => value === state.targetAudience) ?? AUDIENCES[0]);
   const [loading, setLoading] = useState(!!id);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -69,7 +76,18 @@ export default function TemplateDocxEditorPage() {
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
   /** bumped by a restore: the editor is remounted on the draft */
   const [restoreSeq, setRestoreSeq] = useState(0);
-  const latest = useRef({ key, id, versionId, name, round, templateType, audience, original, storedOriginalSha, dirty });
+  const latest = useRef({
+    key,
+    id,
+    versionId,
+    name,
+    round,
+    templateType,
+    audience,
+    original,
+    storedOriginalSha,
+    dirty,
+  });
   useEffect(() => {
     latest.current = { key, id, versionId, name, round, templateType, audience, original, storedOriginalSha, dirty };
   });
@@ -81,9 +99,19 @@ export default function TemplateDocxEditorPage() {
     if (!snap) return;
     const savedAt = Date.now();
     await draftStore.put({
-      key: m.key, savedAt, templateId: m.id ?? null, baseVersionId: m.versionId, name: m.name, innovationRoundId: m.round,
-      templateType: m.templateType, targetAudience: m.audience, fields: snap.fields, compiled: snap.docx,
-      original: m.original, originalName: m.original.name, originalSha256: m.storedOriginalSha,
+      key: m.key,
+      savedAt,
+      templateId: m.id ?? null,
+      baseVersionId: m.versionId,
+      name: m.name,
+      innovationRoundId: m.round,
+      templateType: m.templateType,
+      targetAudience: m.audience,
+      fields: snap.fields,
+      compiled: snap.docx,
+      original: m.original,
+      originalName: m.original.name,
+      originalSha256: m.storedOriginalSha,
     });
     setDraftSavedAt(savedAt);
   }, []);
@@ -106,23 +134,36 @@ export default function TemplateDocxEditorPage() {
     }, wait);
   }, [writeDraft]);
   useEffect(() => () => window.clearTimeout(draftTimer.current), []);
-  useEffect(() => { if (dirty) scheduleDraft(); }, [dirty, name, round, templateType, audience, scheduleDraft]);
+  useEffect(() => {
+    if (dirty) scheduleDraft();
+  }, [dirty, name, round, templateType, audience, scheduleDraft]);
 
   // the session expired: write the draft now, before the redirect to the login page
-  useEffect(() => onBeforeSignOut(async () => {
-    window.clearTimeout(draftTimer.current);
-    await writeDraft().catch((e) => console.warn("draft", e));
-  }), [writeDraft]);
+  useEffect(
+    () =>
+      onBeforeSignOut(async () => {
+        window.clearTimeout(draftTimer.current);
+        await writeDraft().catch((e) => console.warn("draft", e));
+      }),
+    [writeDraft],
+  );
 
   // a draft left by an earlier visit (expired session, closed tab…)
   useEffect(() => {
     if (loading) return;
     let canceled = false;
-    draftStore.get(key)
-      .then((d) => { if (!canceled && d && !latest.current.dirty) setOffer(d); })
+    draftStore
+      .get(key)
+      .then((d) => {
+        if (!canceled && d && !latest.current.dirty) setOffer(d);
+      })
       .catch((e) => console.warn("draft", e))
-      .finally(() => { if (!canceled) setDraftChecked(true); });
-    return () => { canceled = true; };
+      .finally(() => {
+        if (!canceled) setDraftChecked(true);
+      });
+    return () => {
+      canceled = true;
+    };
   }, [key, loading]);
 
   const restoreDraft = (d: TemplateDraft) => {
@@ -134,7 +175,7 @@ export default function TemplateDocxEditorPage() {
     setName(d.name);
     setRound(d.innovationRoundId);
     setTemplateType(d.templateType);
-    setAudience(AUDIENCES.find(value => value === d.targetAudience) ?? AUDIENCES[0]);
+    setAudience(AUDIENCES.find((value) => value === d.targetAudience) ?? AUDIENCES[0]);
     setDirty(true);
     setDraftSavedAt(d.savedAt);
     setRestoreSeq((n) => n + 1);
@@ -152,8 +193,10 @@ export default function TemplateDocxEditorPage() {
     void (async () => {
       const detail = (await formTemplateApi.getById(id)).data.result;
       const expectedRoundId = params.get("roundId");
-      if (expectedRoundId && detail.innovationRoundId !== expectedRoundId) throw new Error(TEMPLATE_MESSAGES.templateRoundMismatch);
-      if (detail.engineVersion !== "v3" || !detail.version) throw new Error("Template này không dùng trình soạn thảo Word v3.");
+      if (expectedRoundId && detail.innovationRoundId !== expectedRoundId)
+        throw new Error(TEMPLATE_MESSAGES.templateRoundMismatch);
+      if (detail.engineVersion !== "v3" || !detail.version)
+        throw new Error("Template này không dùng trình soạn thảo Word v3.");
       const version = detail.version;
       const [orig, compiled] = await Promise.all([
         markerTemplateApi.download(id, version.id, "original"),
@@ -163,7 +206,7 @@ export default function TemplateDocxEditorPage() {
       setName(detail.name);
       setRound(detail.innovationRoundId ?? null);
       setTemplateType(detail.templateType || "MAU_1");
-      setAudience(AUDIENCES.find(value => value === detail.targetAudience) ?? AUDIENCES[0]);
+      setAudience(AUDIENCES.find((value) => value === detail.targetAudience) ?? AUDIENCES[0]);
       setOriginal(new File([orig.data], detail.originalFileName || "template.docx"));
       setStoredOriginalSha(version.originalSha256 ?? null);
       setVersionId(version.id);
@@ -172,12 +215,16 @@ export default function TemplateDocxEditorPage() {
     })()
       .catch((e) => !canceled && setError(getErrorMessage(e, COMMON_UI_MESSAGES.formTemplateOpenFailed)))
       .finally(() => !canceled && setLoading(false));
-    return () => { canceled = true; };
+    return () => {
+      canceled = true;
+    };
   }, [id, params]);
 
   useEffect(() => {
     if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
@@ -198,12 +245,18 @@ export default function TemplateDocxEditorPage() {
     if (!templateType.trim()) throw new Error(TEMPLATE_MESSAGES.typeRequired);
     // a new version of an opened template: the original is unchanged, only its hash is sent
     const reuse = !!id && !!storedOriginalSha;
-    if ((reuse ? 0 : original.size) + compiled.size > 9.5 * 1024 * 1024) throw new Error("Tổng hai file vượt giới hạn upload 10 MB của hệ thống.");
+    if ((reuse ? 0 : original.size) + compiled.size > 9.5 * 1024 * 1024)
+      throw new Error("Tổng hai file vượt giới hạn upload 10 MB của hệ thống.");
     setSaving(true);
     try {
       const metadata: MarkerTemplateSaveRequest = {
-        name: name.trim(), engineVersion: "v3", schemaVersion: 2, fields: schema,
-        innovationRoundId: round || null, templateType: templateType.trim(), targetAudience: audience,
+        name: name.trim(),
+        engineVersion: "v3",
+        schemaVersion: 2,
+        fields: schema,
+        innovationRoundId: round || null,
+        templateType: templateType.trim(),
+        targetAudience: audience,
         ...(reuse ? { originalSha256: storedOriginalSha! } : {}),
       };
       const addVersion = async () => {
@@ -245,47 +298,113 @@ export default function TemplateDocxEditorPage() {
             className="min-w-[260px] flex-1 rounded border border-slate-300 p-2 text-sm font-semibold"
             placeholder="Tên biểu mẫu…"
             value={name}
-            onChange={(e) => { setName(e.target.value); setDirty(true); }}
+            onChange={(e) => {
+              setName(e.target.value);
+              setDirty(true);
+            }}
           />
-          <TemplateTypeSelect value={templateType} onChange={value => { setTemplateType(value); setDirty(true); }} />
-          <select aria-label="Đối tượng" className="rounded border border-slate-300 p-2 text-sm" value={audience} onChange={(e) => { setAudience(e.target.value); setDirty(true); }}>
-            {AUDIENCES.map((a) => <option key={a}>{a}</option>)}
+          <TemplateTypeSelect
+            value={templateType}
+            onChange={(value) => {
+              setTemplateType(value);
+              setDirty(true);
+            }}
+          />
+          <select
+            aria-label="Đối tượng"
+            className="rounded border border-slate-300 p-2 text-sm"
+            value={audience}
+            onChange={(e) => {
+              setAudience(e.target.value);
+              setDirty(true);
+            }}
+          >
+            {AUDIENCES.map((a) => (
+              <option key={a}>{a}</option>
+            ))}
           </select>
-          {dirty && <span className="rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs text-amber-800">Chưa lưu</span>}
+          {dirty && (
+            <span className="rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs text-amber-800">
+              Chưa lưu
+            </span>
+          )}
           {dirty && draftSavedAt && (
-            <span className="text-xs text-slate-500" data-draft-saved title="Bản nháp được giữ trong trình duyệt này đến khi lưu mẫu">
+            <span
+              className="text-xs text-slate-500"
+              data-draft-saved
+              title="Bản nháp được giữ trong trình duyệt này đến khi lưu mẫu"
+            >
               Đã lưu nháp {new Date(draftSavedAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}
             </span>
           )}
           <div className="ml-auto flex gap-2">
             {id && <DeleteMarkerTemplate id={id} name={name} disabled={saving} onDeleted={() => navigate(listPath)} />}
-            {id && <Button size="sm" variant="soft" onClick={() => navigate(inWorkspace ? v3Routes.fill(id) : `/templates/${id}/test-form`)}>Điền thử</Button>}
-            <Button size="sm" variant="outline" onClick={() => navigate(listPath)}><X className="size-4 text-rose-600" />Đóng</Button>
+            {id && (
+              <Button
+                size="sm"
+                variant="soft"
+                onClick={() => navigate(inWorkspace ? v3Routes.fill(id) : `/templates/${id}/test-form`)}
+              >
+                Điền thử
+              </Button>
+            )}
+            <Button size="sm" variant="outline" onClick={() => navigate(listPath)}>
+              <X className="size-4 text-rose-600" />
+              Đóng
+            </Button>
           </div>
         </div>
       </div>
 
-      {loading && <p role="status" className="text-sm text-slate-600">Đang mở template…</p>}
-      {error && <p role="alert" className="rounded border border-red-300 bg-white p-3 text-red-700">{error}</p>}
+      {loading && (
+        <p role="status" className="text-sm text-slate-600">
+          Đang mở template…
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="rounded border border-red-300 bg-white p-3 text-red-700">
+          {error}
+        </p>
+      )}
 
       {offer && (
-        <div role="alert" data-draft-offer className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <div
+          role="alert"
+          data-draft-offer
+          className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+        >
           <History className="size-5 shrink-0" />
           <div className="min-w-[240px] flex-1">
-            <p className="font-semibold">Có bản nháp chưa lưu{offer.name ? ` "${offer.name}"` : ""} lúc {new Date(offer.savedAt).toLocaleString("vi-VN")}</p>
+            <p className="font-semibold">
+              Có bản nháp chưa lưu{offer.name ? ` "${offer.name}"` : ""} lúc{" "}
+              {new Date(offer.savedAt).toLocaleString("vi-VN")}
+            </p>
             <p className="text-amber-800">
-              {offer.fields.length} biến. Bản nháp được giữ tự động trong trình duyệt (ví dụ khi phiên đăng nhập hết hạn).
-              {versionId && offer.baseVersionId && offer.baseVersionId !== versionId && " Lưu ý: biểu mẫu đã có phiên bản mới hơn từ sau khi bản nháp được tạo."}
+              {offer.fields.length} biến. Bản nháp được giữ tự động trong trình duyệt (ví dụ khi phiên đăng nhập hết
+              hạn).
+              {versionId &&
+                offer.baseVersionId &&
+                offer.baseVersionId !== versionId &&
+                " Lưu ý: biểu mẫu đã có phiên bản mới hơn từ sau khi bản nháp được tạo."}
             </p>
           </div>
-          <Button size="sm" onClick={() => restoreDraft(offer)}>Khôi phục bản nháp</Button>
-          <Button size="sm" variant="dangerSoft" onClick={discardDraft}>Bỏ bản nháp</Button>
+          <Button size="sm" onClick={() => restoreDraft(offer)}>
+            Khôi phục bản nháp
+          </Button>
+          <Button size="sm" variant="dangerSoft" onClick={discardDraft}>
+            Bỏ bản nháp
+          </Button>
         </div>
       )}
 
       {creating && draftChecked && !offer && (
         <CreateTemplateDialog
-          initial={{ name: state.name, innovationRoundId: round, templateType: state.templateType, targetAudience: state.targetAudience }}
+          initial={{
+            name: state.name,
+            innovationRoundId: round,
+            templateType: state.templateType,
+            targetAudience: state.targetAudience,
+          }}
           rounds={rounds.data ?? []}
           onClose={() => navigate(listPath)}
           onStart={(start) => {
@@ -293,7 +412,7 @@ export default function TemplateDocxEditorPage() {
             if (start.name) setName(start.name);
             setRound(start.innovationRoundId ?? null);
             if (start.templateType) setTemplateType(start.templateType);
-            setAudience(AUDIENCES.find(value => value === start.targetAudience) ?? AUDIENCES[0]);
+            setAudience(AUDIENCES.find((value) => value === start.targetAudience) ?? AUDIENCES[0]);
           }}
         />
       )}
@@ -307,7 +426,10 @@ export default function TemplateDocxEditorPage() {
           initialFields={fields}
           saving={saving}
           onSave={save}
-          onDirty={() => { setDirty(true); scheduleDraft(); }}
+          onDirty={() => {
+            setDirty(true);
+            scheduleDraft();
+          }}
           snapshotRef={snapshot}
         />
       )}

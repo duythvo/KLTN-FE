@@ -17,14 +17,51 @@ export interface ValidationPreset {
 }
 
 export const VALIDATION_PRESETS: ValidationPreset[] = [
-  { id: "academic_year", label: "Năm học (2024-2025)", hint: "dạng 2024-2025, năm sau = năm trước + 1", types: ["text"], patch: { pattern: "^\\d{4}-\\d{4}$" } },
+  {
+    id: "academic_year",
+    label: "Năm học (2024-2025)",
+    hint: "dạng 2024-2025, năm sau = năm trước + 1",
+    types: ["text"],
+    patch: { pattern: "^\\d{4}-\\d{4}$" },
+  },
   { id: "year", label: "Năm (2025)", hint: "4 chữ số, vd 2025", types: ["text"], patch: { pattern: "^\\d{4}$" } },
-  { id: "doc_number", label: "Số văn bản (123/QĐ-ĐHCN)", hint: "vd 123/QĐ-ĐHCN", types: ["text"], patch: { pattern: "^\\d+/[A-Za-zĐđ0-9-]+$" } },
-  { id: "time", label: "Giờ (16:30)", hint: "giờ:phút, vd 16:30", types: ["text"], patch: { pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" } },
-  { id: "personal_id", label: "Mã nhân sự", hint: "3–20 chữ hoặc số", types: ["text"], patch: { pattern: "^[A-Za-z0-9]{3,20}$" } },
-  { id: "score", label: "Điểm 0 → tối đa", hint: "từ 0 đến điểm tối đa", types: ["number"], patch: { min: 0 }, askMax: true },
+  {
+    id: "doc_number",
+    label: "Số văn bản (123/QĐ-ĐHCN)",
+    hint: "vd 123/QĐ-ĐHCN",
+    types: ["text"],
+    patch: { pattern: "^\\d+/[A-Za-zĐđ0-9-]+$" },
+  },
+  {
+    id: "time",
+    label: "Giờ (16:30)",
+    hint: "giờ:phút, vd 16:30",
+    types: ["text"],
+    patch: { pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" },
+  },
+  {
+    id: "personal_id",
+    label: "Mã nhân sự",
+    hint: "3–20 chữ hoặc số",
+    types: ["text"],
+    patch: { pattern: "^[A-Za-z0-9]{3,20}$" },
+  },
+  {
+    id: "score",
+    label: "Điểm 0 → tối đa",
+    hint: "từ 0 đến điểm tối đa",
+    types: ["number"],
+    patch: { min: 0 },
+    askMax: true,
+  },
   { id: "percent", label: "Phần trăm (0–100)", hint: "từ 0 đến 100", types: ["number"], patch: { min: 0, max: 100 } },
-  { id: "count", label: "Số lượng (số nguyên ≥ 0)", hint: "số nguyên không âm", types: ["number"], patch: { min: 0, pattern: "^\\d+$" } },
+  {
+    id: "count",
+    label: "Số lượng (số nguyên ≥ 0)",
+    hint: "số nguyên không âm",
+    types: ["number"],
+    patch: { min: 0, pattern: "^\\d+$" },
+  },
   { id: "gender", label: "Giới tính", types: ["select", "radio"], patch: { options: ["Nam", "Nữ"] } },
   { id: "email", label: "Email", types: ["email"], patch: {} },
   { id: "tel", label: "Số điện thoại", types: ["tel"], patch: {} },
@@ -40,8 +77,14 @@ export function applyPreset(field: FieldSchema, id: string | undefined, max?: nu
   const preset = VALIDATION_PRESETS.find((p) => p.id === id);
   if (!preset) return clear;
   const type = preset.types.includes(field.type) ? field.type : preset.types[0];
-  return { ...clear, ...preset.patch, ...(preset.patch.options ? { optionKeys: undefined } : {}), type, preset: preset.id,
-    ...(preset.askMax ? { max: max ?? field.max ?? 20 } : {}) };
+  return {
+    ...clear,
+    ...preset.patch,
+    ...(preset.patch.options ? { optionKeys: undefined } : {}),
+    type,
+    preset: preset.id,
+    ...(preset.askMax ? { max: max ?? field.max ?? 20 } : {}),
+  };
 }
 
 /** Extra check a pattern cannot express. */

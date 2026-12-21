@@ -38,7 +38,10 @@ function db(): Promise<IDBDatabase> {
     req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: "key" });
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
-  }).catch((e) => { opening = null; throw e; });
+  }).catch((e) => {
+    opening = null;
+    throw e;
+  });
   return opening;
 }
 

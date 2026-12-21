@@ -19,9 +19,14 @@ export interface InnovationResponse {
   id: string;
   innovationName: string;
   basicText?: string;
-  authorId?: string; authorName?: string; authorEmail?: string; departmentName?: string;
+  authorId?: string;
+  authorName?: string;
+  authorEmail?: string;
+  departmentName?: string;
   /** Quyết định công bố (chưa công bố: trống). */
-  recognitionDecisionId?: string; recognitionDecisionNumber?: string; recognitionIssuedDate?: string;
+  recognitionDecisionId?: string;
+  recognitionDecisionNumber?: string;
+  recognitionIssuedDate?: string;
   /** Nộp trong khoảng "Nộp trễ đến" */
   lateSubmitted?: boolean;
   status: InnovationStatus;

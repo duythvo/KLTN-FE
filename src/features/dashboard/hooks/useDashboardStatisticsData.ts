@@ -23,7 +23,12 @@ export function useDashboardStatisticsData(filters: { scope?: string; roundId?: 
       return (
         res.data.result ?? {
           totalInnovations: 0,
-          submitted: 0, waitingKhoa: 0, waitingTruong: 0, trackingOnly: 0, stages: [], faculties: [],
+          submitted: 0,
+          waitingKhoa: 0,
+          waitingTruong: 0,
+          trackingOnly: 0,
+          stages: [],
+          faculties: [],
           approved: 0,
           pending: 0,
           rejected: 0,

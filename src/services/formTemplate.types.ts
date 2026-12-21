@@ -2,33 +2,79 @@ import type { ApiResponse } from "./auth.types";
 
 /** Field schema of a template (shared with KLTN-BE MarkerFieldSchema). */
 export const MARKER_FIELD_TYPES = [
-  "text", "textarea", "date", "number", "currency", "tel", "email", "idNumber",
-  "select", "radio", "checkbox", "signature", "table", "image", "file", "repeat",
+  "text",
+  "textarea",
+  "date",
+  "number",
+  "currency",
+  "tel",
+  "email",
+  "idNumber",
+  "select",
+  "radio",
+  "checkbox",
+  "signature",
+  "table",
+  "image",
+  "file",
+  "repeat",
 ] as const;
-export type MarkerFieldType = typeof MARKER_FIELD_TYPES[number];
-export interface FieldTextStyle { fontSizePt?:12|13; lineSpacing?:number }
+export type MarkerFieldType = (typeof MARKER_FIELD_TYPES)[number];
+export interface FieldTextStyle {
+  fontSizePt?: 12 | 13;
+  lineSpacing?: number;
+}
 /** Frontend source operation, materialized as w:pPr in the compiled DOCX. */
-export interface SignatureSlotSpacing { heightPt:number; beforePt:number; afterPt:number }
+export interface SignatureSlotSpacing {
+  heightPt: number;
+  beforePt: number;
+  afterPt: number;
+}
 
 export interface FieldSource {
   kind: "innovation" | "user" | "reference" | "score" | "innovations" | "system" | "authors" | "author";
-  key?: string; templateId?: string; paths?: string[]; displayFormat?: string;
-  statuses?: string[]; isScore?: boolean; roundId?: string; criterionId?: string;
+  key?: string;
+  templateId?: string;
+  paths?: string[];
+  displayFormat?: string;
+  statuses?: string[];
+  isScore?: boolean;
+  roundId?: string;
+  criterionId?: string;
   /** kind "system": parameters of the catalog entry (danh hiệu, mốc, phạm vi…). */
   params?: Record<string, string>;
 }
 export interface SourceContext {
-  innovationId?: string | null; roundId?: string | null; departmentId?: string | null; rowBindings?: Record<string, string[]>;
+  innovationId?: string | null;
+  roundId?: string | null;
+  departmentId?: string | null;
+  rowBindings?: Record<string, string[]>;
   /** Biểu mẫu đánh giá viên chức / thi đua: đợt, người (hoặc phiếu), hồ sơ thi đua đơn vị. */
-  periodId?: string | null; userId?: string | null; evaluationId?: string | null; dossierId?: string | null;
+  periodId?: string | null;
+  userId?: string | null;
+  evaluationId?: string | null;
+  dossierId?: string | null;
   /** Chỉ lấy các sáng kiến này vào danh sách sáng kiến (vd. Mẫu 3 lập từ các sáng kiến đã chọn). */
   innovationIds?: string[] | null;
 }
 /** Ô chữ ký: ai ký và ở bước thứ mấy của luồng ký (cùng bước = ký song song). */
 export type SignerKind = "CREATOR" | "SUBJECT" | "MEETING_SECRETARY" | "UNIT_ROLE" | "SCHOOL_ROLE" | "PICK";
-export interface FieldSigner { kind: SignerKind; role?: string; step: number }
-export interface SourceIssue { path: string; message: string; required: boolean }
-export interface ResolvedSources { values: Record<string, unknown>; context: SourceContext; warnings: SourceIssue[]; lockedPaths: string[] }
+export interface FieldSigner {
+  kind: SignerKind;
+  role?: string;
+  step: number;
+}
+export interface SourceIssue {
+  path: string;
+  message: string;
+  required: boolean;
+}
+export interface ResolvedSources {
+  values: Record<string, unknown>;
+  context: SourceContext;
+  warnings: SourceIssue[];
+  lockedPaths: string[];
+}
 export interface FieldSchema {
   source?: FieldSource;
   name: string;
@@ -160,7 +206,5 @@ export interface DocumentGenerateResponse {
 
 // ─── Typed API response aliases ──────────────────────────────────────────────
 
-export type ApiFormTemplateDetailResponse =
-  ApiResponse<FormTemplateDetailResponse>;
-export type ApiFormTemplateListResponse =
-  ApiResponse<FormTemplateListResponse[]>;
+export type ApiFormTemplateDetailResponse = ApiResponse<FormTemplateDetailResponse>;
+export type ApiFormTemplateListResponse = ApiResponse<FormTemplateListResponse[]>;

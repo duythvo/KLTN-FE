@@ -5,32 +5,24 @@ import type { InnovationStatus } from "@/services/innovation.types";
 import { StatusFilterSelect } from "./StatusFilterSelect";
 import { RoundFilterSelect } from "@/features/innovationRounds/components/RoundFilterSelect";
 import {
-DataTable,
-DataTableCard,
-DataTableToolbar,
-TableActions,
-TableDeleteButton,
-TableEditButton,
-TableSendButton,
-TableViewButton,
-type ColumnDef,
+  DataTable,
+  DataTableCard,
+  DataTableToolbar,
+  TableActions,
+  TableDeleteButton,
+  TableEditButton,
+  TableSendButton,
+  TableViewButton,
+  type ColumnDef,
 } from "@/components/common";
 import { Button } from "@/components/ui/button";
-import {
-Select,
-SelectContent,
-SelectItem,
-SelectTrigger,
-SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { innovationRoundApi } from "@/features/innovationRounds/api";
 import { useRoundFilter } from "@/features/innovationRounds/hooks/useRoundFilter";
 import type { InnovationResponse } from "@/services/innovation.types";
 import { format } from "date-fns";
 import { vi } from "date-fns/locale";
-import {
-Plus,
-} from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { innovationApi } from "@/features/innovations/api";
@@ -39,7 +31,7 @@ import { toast } from "sonner";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 import { getErrorMessage } from "@/lib/utils";
-import { useDeleteInnovation,useSubmitInnovation } from "../hooks/useInnovationMutations";
+import { useDeleteInnovation, useSubmitInnovation } from "../hooks/useInnovationMutations";
 import { useMyInnovations } from "../hooks/useMyInnovations";
 import { InnovationStatusBadge } from "./InnovationStatusBadge";
 
@@ -63,7 +55,13 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
   const [pageSize, setPageSize] = useState(10);
   const [keyword, setKeyword] = useState("");
   const [status, setStatus] = useState("ALL");
-  const { roundId: roundFilter, setRoundId: setRoundFilter, reset: resetRound, isDefault: isDefaultRound, rounds } = useRoundFilter();
+  const {
+    roundId: roundFilter,
+    setRoundId: setRoundFilter,
+    reset: resetRound,
+    isDefault: isDefaultRound,
+    rounds,
+  } = useRoundFilter();
   const [scoreTypeFilter, setScoreTypeFilter] = useState("ALL");
   // bài đã nộp chỉ hiện nút Sửa khi còn hạn nộp và chưa vào hội đồng (quá hạn thì khoá)
   const editableSubmitted = useQuery({
@@ -71,7 +69,6 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
     // cùng khoá và dạng dữ liệu (mảng id) với CurrentRoundBanner — không đổi sang Set
     queryFn: async () => (await innovationApi.editableSubmitted()).data.result ?? [],
   }).data;
-
 
   const queryStatus = status === "ALL" ? undefined : status;
 
@@ -110,9 +107,7 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
     setPage(0);
   };
 
-  const hasActiveFilters = Boolean(
-    keyword || status !== "ALL" || !isDefaultRound || scoreTypeFilter !== "ALL"
-  );
+  const hasActiveFilters = Boolean(keyword || status !== "ALL" || !isDefaultRound || scoreTypeFilter !== "ALL");
 
   // đợt / loại lọc ở server: số đếm, phân trang và dữ liệu luôn khớp nhau
   const innovations = rawInnovations;
@@ -151,99 +146,87 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
     ) {
       deleteInnovation(id, {
         onSuccess: () => toast.success(COMMON_UI_MESSAGES.innovationDeleted),
-        onError: (err: unknown) =>
-          toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.innovationDeleteFailed)),
+        onError: (err: unknown) => toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.innovationDeleteFailed)),
       });
     }
   };
 
   const columns: ColumnDef<InnovationResponse>[] = [
-      {
-        header: "STT",
-        className: "w-12 text-center",
-        cell: (_item, idx) => (
-          <span className="text-center text-xs font-medium text-slate-500">
-            {page * pageSize + idx + 1}
-          </span>
-        ),
-      },
-      {
-        header: "Tên sáng kiến",
-        className: "min-w-[220px]",
-        cell: (item) => (
-          <div className="flex flex-col gap-1 max-w-sm">
-            <span className="line-clamp-2 text-sm leading-snug font-medium text-slate-900">
-              {item.innovationName}
-            </span>
-            <InnovationIndicators isScore={item.isScore} coAuthorCount={item.coAuthorCount ?? item.coInnovations?.length ?? 0} lateSubmitted={item.lateSubmitted} />
-          </div>
-        ),
-      },
-      {
-        header: "Đợt",
-        hidden: roundFilter !== "ALL",
-        className: "text-xs text-slate-600",
-        cell: (item) => (
-          <span className="line-clamp-1">
-            {item.innovationRoundResponse?.name || "—"}
-          </span>
-        ),
-      },
-      {
-        header: "Ngày tạo",
-        className: "text-xs text-slate-500 whitespace-nowrap",
-        cell: (item) => (
-          <span>
-            {item.createdAt
-              ? format(new Date(item.createdAt), "dd/MM/yyyy", { locale: vi })
-              : "—"}
-          </span>
-        ),
-      },
-      {
-        header: "Trạng thái",
-        hidden: status !== "ALL",
-        cell: (item) => (
-          <div className="flex flex-wrap items-center gap-1">
-            <InnovationStatusBadge status={item.status} />
-          </div>
-        ),
-      },
-      {
-        header: "Thao tác",
-        align: "right",
-        headerClassName: "pr-4",
-        className: "text-right pr-4 min-w-[140px]",
-        cell: (item) => (
-          <TableActions>
-            <TableViewButton
-              title="Xem chi tiết sáng kiến"
-              onClick={() => navigate(`/innovations/${item.id}`)}
+    {
+      header: "STT",
+      className: "w-12 text-center",
+      cell: (_item, idx) => (
+        <span className="text-center text-xs font-medium text-slate-500">{page * pageSize + idx + 1}</span>
+      ),
+    },
+    {
+      header: "Tên sáng kiến",
+      className: "min-w-[220px]",
+      cell: (item) => (
+        <div className="flex flex-col gap-1 max-w-sm">
+          <span className="line-clamp-2 text-sm leading-snug font-medium text-slate-900">{item.innovationName}</span>
+          <InnovationIndicators
+            isScore={item.isScore}
+            coAuthorCount={item.coAuthorCount ?? item.coInnovations?.length ?? 0}
+            lateSubmitted={item.lateSubmitted}
+          />
+        </div>
+      ),
+    },
+    {
+      header: "Đợt",
+      hidden: roundFilter !== "ALL",
+      className: "text-xs text-slate-600",
+      cell: (item) => <span className="line-clamp-1">{item.innovationRoundResponse?.name || "—"}</span>,
+    },
+    {
+      header: "Ngày tạo",
+      className: "text-xs text-slate-500 whitespace-nowrap",
+      cell: (item) => (
+        <span>{item.createdAt ? format(new Date(item.createdAt), "dd/MM/yyyy", { locale: vi }) : "—"}</span>
+      ),
+    },
+    {
+      header: "Trạng thái",
+      hidden: status !== "ALL",
+      cell: (item) => (
+        <div className="flex flex-wrap items-center gap-1">
+          <InnovationStatusBadge status={item.status} />
+        </div>
+      ),
+    },
+    {
+      header: "Thao tác",
+      align: "right",
+      headerClassName: "pr-4",
+      className: "text-right pr-4 min-w-[140px]",
+      cell: (item) => (
+        <TableActions>
+          <TableViewButton title="Xem chi tiết sáng kiến" onClick={() => navigate(`/innovations/${item.id}`)} />
+          {(item.status === "DRAFT" || (item.status === "SUBMITTED" && editableSubmitted?.includes(item.id))) && (
+            <TableEditButton
+              title={item.status === "DRAFT" ? "Chỉnh sửa nội dung sáng kiến" : "Sửa hồ sơ đã nộp (còn trong hạn nộp)"}
+              onClick={() => navigate(`/innovations/create?edit=${item.id}`)}
             />
-            {(item.status === "DRAFT" || (item.status === "SUBMITTED" && editableSubmitted?.includes(item.id))) && (
-              <TableEditButton
-                title={item.status === "DRAFT" ? "Chỉnh sửa nội dung sáng kiến" : "Sửa hồ sơ đã nộp (còn trong hạn nộp)"}
-                onClick={() => navigate(`/innovations/create?edit=${item.id}`)}
-              />
-            )}
-            {item.status === "DRAFT" && (
-              <TableSendButton
-                title="Nộp sáng kiến lên cấp Khoa"
-                onClick={(e) => handleSubmit(item.id, e)}
-                disabled={isSubmitting || isDeleting}
-              />
-            )}
-            {item.status === "DRAFT" && (
-              <TableDeleteButton
-                title="Xóa bản nháp sáng kiến"
-                onClick={(e) => handleDelete(item.id, item.innovationName, e)}
-                disabled={isSubmitting || isDeleting}
-              />
-            )}
-          </TableActions>
-        ),
-      },
-    ];
+          )}
+          {item.status === "DRAFT" && (
+            <TableSendButton
+              title="Nộp sáng kiến lên cấp Khoa"
+              onClick={(e) => handleSubmit(item.id, e)}
+              disabled={isSubmitting || isDeleting}
+            />
+          )}
+          {item.status === "DRAFT" && (
+            <TableDeleteButton
+              title="Xóa bản nháp sáng kiến"
+              onClick={(e) => handleDelete(item.id, item.innovationName, e)}
+              disabled={isSubmitting || isDeleting}
+            />
+          )}
+        </TableActions>
+      ),
+    },
+  ];
 
   return (
     <DataTableCard
@@ -272,9 +255,23 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
         hasActiveFilters={hasActiveFilters}
         filters={
           <>
-            <StatusFilterSelect statuses={ALL_STATUSES} value={status} onChange={(v) => { setStatus(v); setPage(0); }} />
+            <StatusFilterSelect
+              statuses={ALL_STATUSES}
+              value={status}
+              onChange={(v) => {
+                setStatus(v);
+                setPage(0);
+              }}
+            />
 
-            <RoundFilterSelect value={roundFilter} rounds={rounds} onChange={(v) => { setRoundFilter(v); setPage(0); }} />
+            <RoundFilterSelect
+              value={roundFilter}
+              rounds={rounds}
+              onChange={(v) => {
+                setRoundFilter(v);
+                setPage(0);
+              }}
+            />
 
             {/* Score Type Filter */}
             <Select
@@ -299,16 +296,15 @@ export function InnovationList({ onCreateClick, onRowClick }: InnovationListProp
         }
       />
 
-      <DataTable mobileCards
+      <DataTable
+        mobileCards
         columns={columns}
         data={innovations}
         isLoading={isLoading}
         isError={isError}
         errorMessage={getErrorMessage(error, COMMON_UI_MESSAGES.innovationListLoadFailed)}
         emptyMessage="Chưa có sáng kiến nào phù hợp"
-        onRowClick={(item) =>
-          onRowClick ? onRowClick(item.id) : navigate(`/innovations/${item.id}`)
-        }
+        onRowClick={(item) => (onRowClick ? onRowClick(item.id) : navigate(`/innovations/${item.id}`))}
         className={isPlaceholderData ? "opacity-60" : ""}
         pagination={{
           page,

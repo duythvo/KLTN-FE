@@ -17,48 +17,39 @@ export const userApi = {
     const form = new FormData();
     form.append("file", file);
     if (defaultPassword) form.append("defaultPassword", defaultPassword);
-    return apiClient.post<ApiResponse<UserImportResult>>("/admin/users/import", form, { headers: { "Content-Type": "multipart/form-data" } });
+    return apiClient.post<ApiResponse<UserImportResult>>("/admin/users/import", form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
   },
 
   /** GET /admin/users/import/template — file Excel mẫu */
   importTemplate: () => apiClient.get<Blob>("/admin/users/import/template", { responseType: "blob" }),
 
   /** GET /users — paginated with keyword/departmentId/roleName filters */
-  getAll: (params?: {
-    keyword?: string;
-    departmentId?: string;
-    roleName?: string;
-    page?: number;
-    size?: number;
-  }) =>
+  getAll: (params?: { keyword?: string; departmentId?: string; roleName?: string; page?: number; size?: number }) =>
     apiClient.get<ApiResponse<PageResponse<UserResponse>>>("/users", { params }),
 
   /** GET /users/{userId} */
-  getById: (userId: string) =>
-    apiClient.get<ApiResponse<UserResponse>>(`/users/${userId}`),
+  getById: (userId: string) => apiClient.get<ApiResponse<UserResponse>>(`/users/${userId}`),
 
   /** GET /users/by-personal-id/{personalId} */
   getByPersonalId: (personalId: string) =>
     apiClient.get<ApiResponse<UserResponse>>(`/users/by-personal-id/${encodeURIComponent(personalId)}`),
 
   /** POST /users — create user */
-  create: (body: UserCreationRequest) =>
-    apiClient.post<ApiResponse<UserResponse>>("/users", body),
+  create: (body: UserCreationRequest) => apiClient.post<ApiResponse<UserResponse>>("/users", body),
 
   /** PUT /users/{userId} — update user */
   update: (userId: string, body: UserUpdateRequest) =>
     apiClient.put<ApiResponse<UserResponse>>(`/users/${userId}`, body),
 
   /** DELETE /users/{userId} */
-  remove: (userId: string) =>
-    apiClient.delete<ApiResponse<string>>(`/users/${userId}`),
+  remove: (userId: string) => apiClient.delete<ApiResponse<string>>(`/users/${userId}`),
 
   /** GET /users/my-info */
-  getMyInfo: () =>
-    apiClient.get<ApiResponse<UserResponse>>("/users/my-info"),
+  getMyInfo: () => apiClient.get<ApiResponse<UserResponse>>("/users/my-info"),
 
   /** PUT /users/my-signature */
   updateMySignature: (signatureUrl: string) =>
     apiClient.put<ApiResponse<UserResponse>>("/users/my-signature", { signatureUrl }),
 };
-

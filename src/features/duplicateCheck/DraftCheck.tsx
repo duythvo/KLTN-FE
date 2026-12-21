@@ -4,11 +4,20 @@ import { CandidateList } from "./CandidateList";
 import { duplicateCheckApi, type DuplicateCandidate } from "./api";
 
 /** Kết quả kiểm tra bản nháp (không lưu). [So sánh] dùng nội dung đã lưu nháp; chữ bên kia chỉ hiện khi đã công nhận. */
-export function DraftCheckResult({ innovationId, candidates }: { innovationId: string; candidates: DuplicateCandidate[] }) {
+export function DraftCheckResult({
+  innovationId,
+  candidates,
+}: {
+  innovationId: string;
+  candidates: DuplicateCandidate[];
+}) {
   return (
-    <CandidateList candidates={candidates} compareKey={`draft:${innovationId}`}
+    <CandidateList
+      candidates={candidates}
+      compareKey={`draft:${innovationId}`}
       labels={(c) => ["Bài của bạn", c.mine ? "Sáng kiến khác của bạn" : "Sáng kiến đã công nhận"]}
-      load={(otherId) => duplicateCheckApi.compareDraft(innovationId, otherId)} />
+      load={(otherId) => duplicateCheckApi.compareDraft(innovationId, otherId)}
+    />
   );
 }
 

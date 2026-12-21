@@ -15,8 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export interface TableActionButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+export interface TableActionButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   title: string;
   onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
   className?: string;
@@ -27,18 +26,9 @@ export interface TableActionButtonProps
 /**
  * Standard container for table row actions, stops row-click propagation by default.
  */
-export function TableActions({
-  children,
-  className,
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
+export function TableActions({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div
-      className={cn("flex items-center justify-end gap-1", className)}
-      onClick={(e) => e.stopPropagation()}
-    >
+    <div className={cn("flex items-center justify-end gap-1", className)} onClick={(e) => e.stopPropagation()}>
       {children}
     </div>
   );
@@ -63,7 +53,7 @@ export function TableViewButton({
       onClick={onClick}
       className={cn(
         "h-8 w-8 p-0 text-[#21409A] hover:text-[#172b68] hover:bg-blue-50 transition-colors cursor-pointer",
-        className
+        className,
       )}
       {...props}
     >
@@ -91,7 +81,7 @@ export function TableEditButton({
       onClick={onClick}
       className={cn(
         "h-8 w-8 p-0 text-amber-600 hover:text-amber-700 hover:bg-amber-50 transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none",
-        className
+        className,
       )}
       {...props}
     >
@@ -119,7 +109,7 @@ export function TableDeleteButton({
       onClick={onClick}
       className={cn(
         "h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50 transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none",
-        className
+        className,
       )}
       {...props}
     >
@@ -147,7 +137,7 @@ export function TableSendButton({
       onClick={onClick}
       className={cn(
         "h-8 w-8 p-0 text-sky-600 hover:text-sky-700 hover:bg-sky-50 transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none",
-        className
+        className,
       )}
       {...props}
     >
@@ -175,7 +165,7 @@ export function TableTemplateButton({
       onClick={onClick}
       className={cn(
         "h-8 w-8 p-0 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none",
-        className
+        className,
       )}
       {...props}
     >
@@ -203,7 +193,7 @@ export function TableUsersButton({
       onClick={onClick}
       className={cn(
         "h-8 w-8 p-0 text-teal-600 hover:text-teal-700 hover:bg-teal-50 transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none",
-        className
+        className,
       )}
       {...props}
     >
@@ -237,7 +227,7 @@ export function TableToggleButton({
         isOpen
           ? "text-rose-600 hover:text-rose-700 hover:bg-rose-50"
           : "text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50",
-        className
+        className,
       )}
       {...props}
     >
@@ -273,7 +263,7 @@ export function TableLockButton({
         isLocked
           ? "text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
           : "text-rose-600 hover:text-rose-700 hover:bg-rose-50",
-        className
+        className,
       )}
       {...props}
     >
@@ -301,7 +291,7 @@ export function TableKeyButton({
       onClick={onClick}
       className={cn(
         "h-8 w-8 p-0 text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none",
-        className
+        className,
       )}
       {...props}
     >

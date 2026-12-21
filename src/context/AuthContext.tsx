@@ -1,13 +1,4 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  useCallback,
-  useMemo,
-  useRef,
-  type ReactNode,
-} from "react";
+import { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { apiClient, getStoredToken, setStoredToken, clearStoredToken } from "@/lib/axios";
@@ -41,7 +32,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   // BrowserRouter gives a new navigate on every route change; a ref keeps logout and the context value stable.
   const navigateRef = useRef(navigate);
-  useEffect(() => { navigateRef.current = navigate; }, [navigate]);
+  useEffect(() => {
+    navigateRef.current = navigate;
+  }, [navigate]);
   const location = useLocation();
   const [token, setToken] = useState<string | null>(getStoredToken);
   const [user, setUser] = useState<UserResponse | null>(null);
@@ -97,10 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (credentials: AuthenticationRequest) => {
-      const { data } = await apiClient.post<ApiResponse<AuthenticationResponse>>(
-        "/auth/token",
-        credentials
-      );
+      const { data } = await apiClient.post<ApiResponse<AuthenticationResponse>>("/auth/token", credentials);
       const { token: newToken, user: userInfo } = data.result;
       queryClient.clear();
       setStoredToken(newToken);
@@ -114,7 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(withImpliedRoles(meData.result));
       }
     },
-    [queryClient]
+    [queryClient],
   );
 
   const logout = useCallback(async () => {
@@ -134,15 +124,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     navigateRef.current("/login", { replace: true });
   }, [queryClient]);
 
-  const value = useMemo<AuthContextValue>(() => ({
-    user,
-    token,
-    isAuthenticated: !!token && !!user,
-    isLoadingUser,
-    login,
-    logout,
-    refreshUser,
-  }), [user, token, isLoadingUser, login, logout, refreshUser]);
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      user,
+      token,
+      isAuthenticated: !!token && !!user,
+      isLoadingUser,
+      login,
+      logout,
+      refreshUser,
+    }),
+    [user, token, isLoadingUser, login, logout, refreshUser],
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

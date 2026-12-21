@@ -40,11 +40,30 @@ export const INNOVATION_KEYS = [
 ] as const satisfies readonly { key: string; label: string; type: MarkerFieldType }[];
 
 /** Types whose value can be prefilled from a source. */
-export const SOURCE_TYPES: MarkerFieldType[] = ["text", "textarea", "date", "number", "currency", "tel", "email", "idNumber"];
+export const SOURCE_TYPES: MarkerFieldType[] = [
+  "text",
+  "textarea",
+  "date",
+  "number",
+  "currency",
+  "tel",
+  "email",
+  "idNumber",
+];
 
 export interface PrefillContext {
-  user?: { fullName?: string; departmentName?: string; email?: string; phoneNumber?: string; personalId?: string } | null;
-  innovation?: { innovationName?: string; isScore?: boolean; coInnovations?: import("@/services/innovation.types").InnovationCoInnovationRequest[] } | null;
+  user?: {
+    fullName?: string;
+    departmentName?: string;
+    email?: string;
+    phoneNumber?: string;
+    personalId?: string;
+  } | null;
+  innovation?: {
+    innovationName?: string;
+    isScore?: boolean;
+    coInnovations?: import("@/services/innovation.types").InnovationCoInnovationRequest[];
+  } | null;
   today?: Date;
 }
 
@@ -54,28 +73,43 @@ export function academicYear(today = new Date()): string {
   return today.getMonth() >= 7 ? `${y}-${y + 1}` : `${y - 1}-${y}`;
 }
 
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const iso = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 export function prefillValue(field: FieldSchema, ctx: PrefillContext): string | undefined {
   const today = ctx.today ?? new Date();
   switch (field.smartType as SmartType | undefined) {
-    case "user_data": return ctx.user?.[field.userFieldKey as keyof NonNullable<PrefillContext["user"]>] || undefined;
-    case "innovation_data": return ctx.innovation?.innovationName || undefined;
-    case "academic_year": return academicYear(today);
-    case "current_date": return iso(today);
-    default: return undefined;
+    case "user_data":
+      return ctx.user?.[field.userFieldKey as keyof NonNullable<PrefillContext["user"]>] || undefined;
+    case "innovation_data":
+      return ctx.innovation?.innovationName || undefined;
+    case "academic_year":
+      return academicYear(today);
+    case "current_date":
+      return iso(today);
+    default:
+      return undefined;
   }
 }
 
 /** Fills empty values from the configured sources; what the user (or a saved document) already has wins. */
-export function prefillValues(fields: FieldSchema[], ctx: PrefillContext, current: Record<string, unknown> = {}): Record<string, unknown> {
+export function prefillValues(
+  fields: FieldSchema[],
+  ctx: PrefillContext,
+  current: Record<string, unknown> = {},
+): Record<string, unknown> {
   const out = { ...current };
   for (const field of fields) {
     const existing = current[field.name];
     if (field.type === "repeat") {
       const items = Array.isArray(existing) ? existing : [{}];
-      out[field.name] = items.map((item) => prefillValues(field.columns ?? [], ctx,
-        item && typeof item === "object" && !Array.isArray(item) ? item as Record<string, unknown> : {}));
+      out[field.name] = items.map((item) =>
+        prefillValues(
+          field.columns ?? [],
+          ctx,
+          item && typeof item === "object" && !Array.isArray(item) ? (item as Record<string, unknown>) : {},
+        ),
+      );
       continue;
     }
     if (existing != null && existing !== "") continue;
@@ -86,7 +120,11 @@ export function prefillValues(fields: FieldSchema[], ctx: PrefillContext, curren
 }
 
 /** The field type a source implies (a date source needs a date field, an e-mail source an e-mail field…). */
-export function typeForSource(smartType: SmartType, userFieldKey: string | undefined, current: MarkerFieldType): MarkerFieldType {
+export function typeForSource(
+  smartType: SmartType,
+  userFieldKey: string | undefined,
+  current: MarkerFieldType,
+): MarkerFieldType {
   if (smartType === "current_date") return "date";
   if (smartType === "academic_year") return "text";
   const all = [...USER_KEYS, ...INNOVATION_KEYS] as readonly { key: string; type: MarkerFieldType }[];
@@ -108,9 +146,17 @@ export function suggestSource(label: string): Pick<FieldSchema, "smartType" | "u
 }
 
 export function sourceLabel(field: FieldSchema): string | null {
-  if (field.source) return ({ innovation: "Dữ liệu sáng kiến", user: "Dữ liệu người dùng", reference: "Tham chiếu mẫu", score: "Điểm HĐ Khoa",
-    innovations: "Danh sách sáng kiến", system: "Dữ liệu hệ thống", authors: "Tác giả của sáng kiến",
-    author: `Tác giả · ${AUTHOR_KEYS.find((k) => k.key === field.source?.key)?.label ?? ""}` })[field.source.kind];
+  if (field.source)
+    return {
+      innovation: "Dữ liệu sáng kiến",
+      user: "Dữ liệu người dùng",
+      reference: "Tham chiếu mẫu",
+      score: "Điểm HĐ Khoa",
+      innovations: "Danh sách sáng kiến",
+      system: "Dữ liệu hệ thống",
+      authors: "Tác giả của sáng kiến",
+      author: `Tác giả · ${AUTHOR_KEYS.find((k) => k.key === field.source?.key)?.label ?? ""}`,
+    }[field.source.kind];
   const smart = field.smartType as SmartType | undefined;
   if (!smart || !(smart in SOURCE_LABELS)) return null;
   const key = [...USER_KEYS, ...INNOVATION_KEYS].find((k) => k.key === field.userFieldKey);

@@ -16,12 +16,7 @@ interface UseDepartmentsOptions {
   enabled?: boolean;
 }
 
-export function useDepartments({
-  keyword,
-  page = 0,
-  size = 10,
-  enabled = true,
-}: UseDepartmentsOptions = {}) {
+export function useDepartments({ keyword, page = 0, size = 10, enabled = true }: UseDepartmentsOptions = {}) {
   const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
     queryKey: departmentKeys.list({ keyword, page, size }),
     queryFn: async () => {

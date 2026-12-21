@@ -21,18 +21,26 @@ const DIRECT_STEPS: ProgressStep[] = [
  */
 export function innovationSteps(status?: InnovationStatus, isScore = true) {
   if (!isScore) {
-    const current = status === "SUBMITTED" || status === "KHOA_REJECTED" ? 1
-      : status === "KHOA_APPROVED" ? 2
-      : status === "FINAL_APPROVED" ? DIRECT_STEPS.length
-      : 0;
+    const current =
+      status === "SUBMITTED" || status === "KHOA_REJECTED"
+        ? 1
+        : status === "KHOA_APPROVED"
+          ? 2
+          : status === "FINAL_APPROVED"
+            ? DIRECT_STEPS.length
+            : 0;
     return { steps: DIRECT_STEPS, current, error: status === "KHOA_REJECTED" };
   }
   const current =
-    status === "SUBMITTED" || status === "PENDING_KHOA_REVIEW" || status === "KHOA_REJECTED" ? 1
-    : status === "KHOA_APPROVED" || status === "PENDING_TRUONG_REVIEW" || status === "TRUONG_REJECTED" ? 2
-    // Trường đạt nhưng chưa có quyết định công nhận: đang ở bước cuối, chưa xong
-    : status === "TRUONG_APPROVED" ? 3
-    : status === "FINAL_APPROVED" ? STEPS.length
-    : 0;
+    status === "SUBMITTED" || status === "PENDING_KHOA_REVIEW" || status === "KHOA_REJECTED"
+      ? 1
+      : status === "KHOA_APPROVED" || status === "PENDING_TRUONG_REVIEW" || status === "TRUONG_REJECTED"
+        ? 2
+        : // Trường đạt nhưng chưa có quyết định công nhận: đang ở bước cuối, chưa xong
+          status === "TRUONG_APPROVED"
+          ? 3
+          : status === "FINAL_APPROVED"
+            ? STEPS.length
+            : 0;
   return { steps: STEPS, current, error: status === "KHOA_REJECTED" || status === "TRUONG_REJECTED" };
 }

@@ -1,11 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-Dialog,
-DialogContent,
-DialogHeader,
-DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { InnovationRoundResponse } from "@/services/innovationRound.types";
 import { AlertCircle, Calendar, Pencil, FileSpreadsheet, Loader2 } from "lucide-react";
 import { useMemo } from "react";
@@ -22,16 +17,8 @@ interface RoundDetailModalProps {
   onConfigureTemplates?: (roundId: string) => void;
 }
 
-export function RoundDetailModal({
-  roundId,
-  isOpen,
-  onClose,
-  onEdit,
-  onConfigureTemplates,
-}: RoundDetailModalProps) {
-  const { data: detail, isLoading } = useInnovationRoundDetail(
-    isOpen && roundId ? roundId : undefined
-  );
+export function RoundDetailModal({ roundId, isOpen, onClose, onEdit, onConfigureTemplates }: RoundDetailModalProps) {
+  const { data: detail, isLoading } = useInnovationRoundDetail(isOpen && roundId ? roundId : undefined);
 
   const round = detail?.innovationRound;
   const decision = detail?.innovationDecisionResponse;
@@ -53,7 +40,9 @@ export function RoundDetailModal({
             </DialogTitle>
             {round && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-slate-600">
-                <Badge variant="outline" className={`font-medium ${statusCfg.className}`}>{statusCfg.label}</Badge>
+                <Badge variant="outline" className={`font-medium ${statusCfg.className}`}>
+                  {statusCfg.label}
+                </Badge>
                 {academicYear && <span className="font-medium text-slate-700">Năm học {academicYear}</span>}
                 <span className="inline-flex items-center gap-1.5 tabular-nums">
                   <Calendar className="h-4 w-4 text-slate-400" aria-hidden />
@@ -90,11 +79,7 @@ export function RoundDetailModal({
 
         {/* Modal Footer */}
         <div className="sticky bottom-0 z-20 bg-white border-t border-slate-200 px-6 py-3 flex items-center justify-between">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onClose}
-          >
+          <Button variant="outline" size="sm" onClick={onClose}>
             Đóng
           </Button>
 

@@ -16,7 +16,11 @@ export interface ListStage {
 
 export const FACULTY_STAGES: ListStage[] = [
   { key: "khoa-pending", label: "Chờ Khoa duyệt", statuses: ["SUBMITTED", "PENDING_KHOA_REVIEW"] },
-  { key: "forwarded", label: "Đã chuyển Trường", statuses: ["KHOA_APPROVED", "PENDING_TRUONG_REVIEW", "TRUONG_APPROVED", "TRUONG_REJECTED", "FINAL_APPROVED"] },
+  {
+    key: "forwarded",
+    label: "Đã chuyển Trường",
+    statuses: ["KHOA_APPROVED", "PENDING_TRUONG_REVIEW", "TRUONG_APPROVED", "TRUONG_REJECTED", "FINAL_APPROVED"],
+  },
   { key: "khoa-rejected", label: "Khoa từ chối", statuses: [] },
   { key: "tracking", label: "Không chấm điểm", statuses: [] },
 ];
@@ -35,8 +39,9 @@ export const stagesOf = (scope: ListScope) => (scope === "FACULTY" ? FACULTY_STA
 /** "All" is the default filter: no stage is sent, so the server lists every non-draft innovation. */
 export const ALL_STAGE = "ALL";
 export const stageOf = (scope: ListScope, key: string): ListStage =>
-  key === ALL_STAGE ? { key: ALL_STAGE, label: "Tất cả sáng kiến", statuses: [] }
-    : stagesOf(scope).find(s => s.key === key) ?? stagesOf(scope)[0];
+  key === ALL_STAGE
+    ? { key: ALL_STAGE, label: "Tất cả sáng kiến", statuses: [] }
+    : (stagesOf(scope).find((s) => s.key === key) ?? stagesOf(scope)[0]);
 /** The stage to send to the API (undefined = all). */
 export const stageParam = (key: string) => (key === ALL_STAGE ? undefined : key);
 
@@ -64,12 +69,24 @@ const DASHBOARD_TARGETS: Record<ListScope, Record<string, { stage: string; statu
 
 const OWNER_OF_STATUS: Record<ListScope, Partial<Record<InnovationStatus, string>>> = {
   FACULTY: {
-    SUBMITTED: "khoa-pending", PENDING_KHOA_REVIEW: "khoa-pending", KHOA_REJECTED: "khoa-rejected",
-    KHOA_APPROVED: "forwarded", PENDING_TRUONG_REVIEW: "forwarded", TRUONG_APPROVED: "forwarded", TRUONG_REJECTED: "forwarded", FINAL_APPROVED: "forwarded",
+    SUBMITTED: "khoa-pending",
+    PENDING_KHOA_REVIEW: "khoa-pending",
+    KHOA_REJECTED: "khoa-rejected",
+    KHOA_APPROVED: "forwarded",
+    PENDING_TRUONG_REVIEW: "forwarded",
+    TRUONG_APPROVED: "forwarded",
+    TRUONG_REJECTED: "forwarded",
+    FINAL_APPROVED: "forwarded",
   },
   SCHOOL: {
-    SUBMITTED: "khoa-stage", PENDING_KHOA_REVIEW: "khoa-stage", KHOA_APPROVED: "truong-pending", PENDING_TRUONG_REVIEW: "truong-pending",
-    TRUONG_APPROVED: "awaiting-publication", FINAL_APPROVED: "recognized", KHOA_REJECTED: "rejected", TRUONG_REJECTED: "rejected",
+    SUBMITTED: "khoa-stage",
+    PENDING_KHOA_REVIEW: "khoa-stage",
+    KHOA_APPROVED: "truong-pending",
+    PENDING_TRUONG_REVIEW: "truong-pending",
+    TRUONG_APPROVED: "awaiting-publication",
+    FINAL_APPROVED: "recognized",
+    KHOA_REJECTED: "rejected",
+    TRUONG_REJECTED: "rejected",
   },
 };
 
@@ -77,14 +94,23 @@ export function initialStage(scope: ListScope, params: URLSearchParams): { stage
   const stages = stagesOf(scope);
   const requestedStage = params.get("stage");
   const status = params.get("status") ?? "";
-  if (requestedStage && stages.some(s => s.key === requestedStage)) {
-    return { stage: requestedStage, status: statusFilterValue(stages.find(s => s.key === requestedStage)!.statuses, status) };
+  if (requestedStage && stages.some((s) => s.key === requestedStage)) {
+    return {
+      stage: requestedStage,
+      status: statusFilterValue(stages.find((s) => s.key === requestedStage)!.statuses, status),
+    };
   }
   if (status.startsWith("STAGE_")) {
     const target = DASHBOARD_TARGETS[scope][status.slice(6)];
-    if (target) return { stage: target.stage, status: target.status ? statusFilterValue(stagesOf(scope).find(s => s.key === target.stage)!.statuses, target.status) : "ALL" };
+    if (target)
+      return {
+        stage: target.stage,
+        status: target.status
+          ? statusFilterValue(stagesOf(scope).find((s) => s.key === target.stage)!.statuses, target.status)
+          : "ALL",
+      };
   }
   const owner = OWNER_OF_STATUS[scope][status as InnovationStatus];
-  if (owner) return { stage: owner, status: statusFilterValue(stages.find(s => s.key === owner)!.statuses, status) };
+  if (owner) return { stage: owner, status: statusFilterValue(stages.find((s) => s.key === owner)!.statuses, status) };
   return { stage: ALL_STAGE, status: "ALL" };
 }

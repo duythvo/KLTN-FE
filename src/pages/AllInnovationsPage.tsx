@@ -22,13 +22,7 @@ import {
   TableViewButton,
   type ColumnDef,
 } from "@/components/common";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { InnovationStatusBadge } from "@/features/innovations/components/InnovationStatusBadge";
 import { useAllInnovations } from "@/features/innovations/hooks/useAllInnovations";
 import { useRoundFilter } from "@/features/innovationRounds/hooks/useRoundFilter";
@@ -45,7 +39,13 @@ export default function AllInnovationsPage() {
   const pageSize = 10;
   const [keyword, setKeyword] = useState("");
   const [status, setStatus] = useState(initial.status);
-  const { roundId, setRoundId, reset: resetRound, isDefault: isDefaultRound, rounds } = useRoundFilter(searchParams.get("roundId"));
+  const {
+    roundId,
+    setRoundId,
+    reset: resetRound,
+    isDefault: isDefaultRound,
+    rounds,
+  } = useRoundFilter(searchParams.get("roundId"));
   const [departmentId, setDepartmentId] = useState(searchParams.get("departmentId") || "ALL");
 
   const { departments = [] } = useAllDepartments();
@@ -54,14 +54,7 @@ export default function AllInnovationsPage() {
   const queryRoundId = roundId === "ALL" ? undefined : roundId;
   const queryDepartmentId = departmentId === "ALL" ? undefined : departmentId;
 
-  const {
-    innovations,
-    totalElements,
-    totalPages,
-    isLoading,
-    isFetching,
-    refetch,
-  } = useAllInnovations({
+  const { innovations, totalElements, totalPages, isLoading, isFetching, refetch } = useAllInnovations({
     page,
     size: pageSize,
     departmentId: queryDepartmentId,
@@ -87,17 +80,25 @@ export default function AllInnovationsPage() {
   };
 
   const hasActiveFilters = Boolean(
-    keyword || status !== "ALL" || !isDefaultRound || departmentId !== "ALL" || stage !== ALL_STAGE
+    keyword || status !== "ALL" || !isDefaultRound || departmentId !== "ALL" || stage !== ALL_STAGE,
   );
 
   const selection = useInnovationSelection();
   /** toàn bộ sáng kiến khớp bộ lọc (mọi trang) — "Chọn tất cả", xuất Excel */
   const fetchAll = async () => {
     const size = Math.min(Math.max(totalElements, 1), 1000);
-    const params = { page: 0, size, departmentId: queryDepartmentId, roundId: queryRoundId, keyword: keyword || undefined };
-    const res = stageParam(stage) ? await innovationApi.getAllInnovations({ ...params, status: queryStatus, stage: stageParam(stage) })
-      : queryStatus?.startsWith("STAGE_") ? await innovationApi.getStatisticsRecords({ scope: "GLOBAL", stage: queryStatus.slice(6), ...params })
-      : await innovationApi.getAllInnovations({ ...params, status: queryStatus });
+    const params = {
+      page: 0,
+      size,
+      departmentId: queryDepartmentId,
+      roundId: queryRoundId,
+      keyword: keyword || undefined,
+    };
+    const res = stageParam(stage)
+      ? await innovationApi.getAllInnovations({ ...params, status: queryStatus, stage: stageParam(stage) })
+      : queryStatus?.startsWith("STAGE_")
+        ? await innovationApi.getStatisticsRecords({ scope: "GLOBAL", stage: queryStatus.slice(6), ...params })
+        : await innovationApi.getAllInnovations({ ...params, status: queryStatus });
     return res.data.result?.content ?? [];
   };
   const columns: ColumnDef<InnovationResponse>[] = useMemo(
@@ -106,9 +107,7 @@ export default function AllInnovationsPage() {
         header: "STT",
         className: "w-14 text-center",
         cell: (_item, index) => (
-          <span className="text-center text-xs font-medium text-slate-500">
-            {page * pageSize + index + 1}
-          </span>
+          <span className="text-center text-xs font-medium text-slate-500">{page * pageSize + index + 1}</span>
         ),
       },
       {
@@ -119,7 +118,11 @@ export default function AllInnovationsPage() {
             <span className="text-xs font-semibold text-slate-900 line-clamp-2 hover:text-[#21409A]">
               {item.innovationName}
             </span>
-            <InnovationIndicators isScore={item.isScore} coAuthorCount={item.coAuthorCount ?? item.coInnovations?.length ?? 0} lateSubmitted={item.lateSubmitted} />
+            <InnovationIndicators
+              isScore={item.isScore}
+              coAuthorCount={item.coAuthorCount ?? item.coInnovations?.length ?? 0}
+              lateSubmitted={item.lateSubmitted}
+            />
           </div>
         ),
       },
@@ -127,9 +130,7 @@ export default function AllInnovationsPage() {
         header: "Tác giả",
         className: "min-w-[150px] whitespace-nowrap",
         cell: (item) => (
-          <span className="text-xs font-medium text-slate-900">
-            {item.authorName || item.createdBy || "—"}
-          </span>
+          <span className="text-xs font-medium text-slate-900">{item.authorName || item.createdBy || "—"}</span>
         ),
       },
       {
@@ -153,9 +154,7 @@ export default function AllInnovationsPage() {
         className: "w-32",
         cell: (item) => (
           <span className="text-xs text-slate-500">
-            {item.createdAt
-              ? format(new Date(item.createdAt), "dd/MM/yyyy", { locale: vi })
-              : "—"}
+            {item.createdAt ? format(new Date(item.createdAt), "dd/MM/yyyy", { locale: vi }) : "—"}
           </span>
         ),
       },
@@ -163,7 +162,11 @@ export default function AllInnovationsPage() {
         header: "Trạng thái",
         hidden: status !== "ALL",
         className: "w-36 text-left",
-        cell: (item) => <div className="flex flex-wrap items-center gap-1"><InnovationStatusBadge status={item.status} /></div>,
+        cell: (item) => (
+          <div className="flex flex-wrap items-center gap-1">
+            <InnovationStatusBadge status={item.status} />
+          </div>
+        ),
       },
       {
         header: "Thao tác",
@@ -172,32 +175,36 @@ export default function AllInnovationsPage() {
         className: "w-32 text-right pr-5",
         cell: (item) => (
           <TableActions className="pr-2">
-            <TableViewButton
-              title="Xem chi tiết sáng kiến"
-              onClick={() => navigate(`/innovations/${item.id}`)}
-            />
-
+            <TableViewButton title="Xem chi tiết sáng kiến" onClick={() => navigate(`/innovations/${item.id}`)} />
           </TableActions>
         ),
       },
     ],
-    [page, pageSize, navigate, departmentId, roundId, status]
+    [page, pageSize, navigate, departmentId, roundId, status],
   );
   const tableColumns = selection.columns(innovations, columns);
 
   return (
     <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
       {/* ── Page Header ── */}
-      <PageHeader
-        {...pageHeading("allInnovations")}
-        className="mb-0"
-      />
+      <PageHeader {...pageHeading("allInnovations")} className="mb-0" />
 
       <DataTableCard
         headerActions={
           <div className="flex flex-wrap items-center gap-2">
-            <InnovationSelectionBar selection={selection} total={totalElements} fetchAll={fetchAll} fileName="Danh_sach_sang_kien" />
-            <RefreshButton onClick={() => { refetch(); counts.refetch(); }} refreshing={isFetching} />
+            <InnovationSelectionBar
+              selection={selection}
+              total={totalElements}
+              fetchAll={fetchAll}
+              fileName="Danh_sach_sang_kien"
+            />
+            <RefreshButton
+              onClick={() => {
+                refetch();
+                counts.refetch();
+              }}
+              refreshing={isFetching}
+            />
           </div>
         }
       >
@@ -209,8 +216,16 @@ export default function AllInnovationsPage() {
           hasActiveFilters={hasActiveFilters}
           filters={
             <>
-              <InnovationStageSelect scope="SCHOOL" value={stage} counts={counts.data}
-                onChange={next => { setStage(next); setStatus("ALL"); setPage(0); }} />
+              <InnovationStageSelect
+                scope="SCHOOL"
+                value={stage}
+                counts={counts.data}
+                onChange={(next) => {
+                  setStage(next);
+                  setStatus("ALL");
+                  setPage(0);
+                }}
+              />
               {/* Lọc theo Khoa */}
               <Select
                 value={departmentId}
@@ -234,20 +249,37 @@ export default function AllInnovationsPage() {
                 </SelectContent>
               </Select>
 
-              <RoundFilterSelect value={roundId} rounds={rounds} onChange={(v) => { setRoundId(v); setPage(0); }} />
+              <RoundFilterSelect
+                value={roundId}
+                rounds={rounds}
+                onChange={(v) => {
+                  setRoundId(v);
+                  setPage(0);
+                }}
+              />
 
-              <StatusFilterSelect statuses={currentStage.statuses} value={status} onChange={(v) => { setStatus(v); setPage(0); }} />
+              <StatusFilterSelect
+                statuses={currentStage.statuses}
+                value={status}
+                onChange={(v) => {
+                  setStatus(v);
+                  setPage(0);
+                }}
+              />
             </>
           }
         />
 
-        <DataTable mobileCards
+        <DataTable
+          mobileCards
           columns={tableColumns}
           data={innovations}
           keyExtractor={(item) => item.id}
           isLoading={isLoading}
           onRowClick={selection.rowClick((item) => navigate(`/innovations/${item.id}`))}
-          emptyMessage={hasActiveFilters ? "Không tìm thấy sáng kiến phù hợp" : `Chưa có sáng kiến ở mục "${currentStage.label}"`}
+          emptyMessage={
+            hasActiveFilters ? "Không tìm thấy sáng kiến phù hợp" : `Chưa có sáng kiến ở mục "${currentStage.label}"`
+          }
           pagination={{
             page,
             totalPages,
@@ -257,7 +289,6 @@ export default function AllInnovationsPage() {
           }}
         />
       </DataTableCard>
-
     </div>
   );
 }

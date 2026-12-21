@@ -39,16 +39,28 @@ const SAVED_KEY = "kltn.templates-v3.saved";
 
 /** The editor remembers the template it just saved so the page it returns to can highlight it. */
 export function rememberSavedTemplate(id: string) {
-  try { sessionStorage.setItem(SAVED_KEY, id); } catch { /* storage unavailable: no highlight */ }
+  try {
+    sessionStorage.setItem(SAVED_KEY, id);
+  } catch {
+    /* storage unavailable: no highlight */
+  }
 }
 
 /** The template saved last (null when none). Pure read: safe in a useState initializer under StrictMode. */
 export function peekSavedTemplate(): string | null {
-  try { return sessionStorage.getItem(SAVED_KEY); } catch { return null; }
+  try {
+    return sessionStorage.getItem(SAVED_KEY);
+  } catch {
+    return null;
+  }
 }
 
 export function forgetSavedTemplate() {
-  try { sessionStorage.removeItem(SAVED_KEY); } catch { /* storage unavailable */ }
+  try {
+    sessionStorage.removeItem(SAVED_KEY);
+  } catch {
+    /* storage unavailable */
+  }
 }
 
 /** User-facing error text (via getErrorMessage, which hides technical details) plus the server's validation details list. */
@@ -59,9 +71,17 @@ export const errorMessage = (e: unknown, fallback: string) => {
   return getErrorMessage(e, fallback) + detail;
 };
 
-export type OldTemplate = Pick<FormTemplateDetailResponse | FormTemplateListResponse, "name" | "templateType" | "targetAudience" | "innovationRoundId" | "engineVersion">;
+export type OldTemplate = Pick<
+  FormTemplateDetailResponse | FormTemplateListResponse,
+  "name" | "templateType" | "targetAudience" | "innovationRoundId" | "engineVersion"
+>;
 
 /** State of "Tạo lại trên v3" for a template of a removed engine: the v3 editor opens with its name, type, audience and round. */
 export function recreateState(t: OldTemplate): V3UploadState {
-  return { name: t.name, templateType: t.templateType ?? undefined, targetAudience: t.targetAudience ?? undefined, innovationRoundId: t.innovationRoundId ?? null };
+  return {
+    name: t.name,
+    templateType: t.templateType ?? undefined,
+    targetAudience: t.targetAudience ?? undefined,
+    innovationRoundId: t.innovationRoundId ?? null,
+  };
 }

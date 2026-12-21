@@ -30,7 +30,6 @@ function LoginPage() {
 
   return (
     <div className="auth-page relative flex min-h-screen overflow-hidden">
-
       {/* ── Left decorative panel (desktop only) ───────────────────────── */}
       <div className="hidden lg:flex lg:w-[45%] flex-col items-center justify-center bg-[#21409A] px-10 py-12 2xl:px-16 relative overflow-hidden">
         {/* Background pattern blobs */}
@@ -46,12 +45,9 @@ function LoginPage() {
         />
 
         <div className="relative z-10 text-center">
-          <h2 className="text-2xl 2xl:text-3xl font-bold text-white leading-snug">
-            Hệ thống Quản lý Sáng kiến IUH
-          </h2>
+          <h2 className="text-2xl 2xl:text-3xl font-bold text-white leading-snug">Hệ thống Quản lý Sáng kiến IUH</h2>
           <p className="mt-3 text-sm 2xl:mt-4 2xl:text-base text-white/60 max-w-xs 2xl:max-w-md mx-auto leading-relaxed">
-            Nền tảng quản lý sáng kiến
-            của Đại học Công nghiệp TP. Hồ Chí Minh.
+            Nền tảng quản lý sáng kiến của Đại học Công nghiệp TP. Hồ Chí Minh.
           </p>
         </div>
 
@@ -65,10 +61,8 @@ function LoginPage() {
 
       {/* ── Right login panel ───────────────────────────────────────────── */}
       <div className="flex flex-1 flex-col items-center justify-center bg-[#F4F6FB] px-4 py-8 sm:px-8">
-
         {/* Card */}
         <div className="w-full max-w-md 2xl:max-w-lg rounded-2xl bg-white shadow-lg ring-1 ring-slate-200">
-
           {/* Card header — IUH official logo */}
           <div className="flex flex-col items-center border-b border-slate-100 px-8 pt-8 pb-6 2xl:px-10 2xl:pt-10">
             <img
@@ -76,9 +70,7 @@ function LoginPage() {
               alt="Industrial University of Ho Chi Minh City"
               className="h-16 2xl:h-20 w-auto object-contain"
             />
-            <p className="mt-3 text-center text-xs text-slate-400 leading-relaxed">
-              Hệ thống Quản lý Sáng kiến IUH
-            </p>
+            <p className="mt-3 text-center text-xs text-slate-400 leading-relaxed">Hệ thống Quản lý Sáng kiến IUH</p>
           </div>
 
           {/* Form body */}
@@ -91,9 +83,7 @@ function LoginPage() {
 
           {/* Card footer */}
           <div className="border-t border-slate-100 px-8 py-4 2xl:px-10 2xl:py-5 text-center">
-            <p className="text-xs text-slate-400">
-              © {new Date().getFullYear()} Đại học Công nghiệp TP.HCM
-            </p>
+            <p className="text-xs text-slate-400">© {new Date().getFullYear()} Đại học Công nghiệp TP.HCM</p>
           </div>
         </div>
       </div>

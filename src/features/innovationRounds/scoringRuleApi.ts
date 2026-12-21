@@ -2,22 +2,42 @@ import { apiClient } from "@/lib/axios";
 import type { InnovationDecisionRequest, ScoringCriteriaResponse } from "@/services/innovationRound.types";
 import type { PageResponse } from "@/services/innovation.types";
 export interface ScoringRuleSet {
-  id: string; title: string; decisionNumber: string; issuedDate?: string; contentGuide?: string;
-  passingScore: number; defaultRule: boolean; archived: boolean; used: boolean; scoringCriteria: ScoringCriteriaResponse[]; decisionFileName?: string;
-  deviationThreshold?: number; criterionDeviationPct?: number;
+  id: string;
+  title: string;
+  decisionNumber: string;
+  issuedDate?: string;
+  contentGuide?: string;
+  passingScore: number;
+  defaultRule: boolean;
+  archived: boolean;
+  used: boolean;
+  scoringCriteria: ScoringCriteriaResponse[];
+  decisionFileName?: string;
+  deviationThreshold?: number;
+  criterionDeviationPct?: number;
 }
 export const scoringRuleApi = {
   /** Thư viện có lọc + phân trang ở server. status: ACTIVE / DEFAULT / ARCHIVED; bỏ trống = tất cả. */
   search: (params: { keyword?: string; status?: string; page: number; size: number }) =>
-    apiClient.get<{result: PageResponse<ScoringRuleSet>}>("/api/scoring-rule-sets/search", {params}),
-  list: (includeArchived = false) => apiClient.get<{result: ScoringRuleSet[]}>("/api/scoring-rule-sets", {params:{includeArchived}}),
-  save: (body: InnovationDecisionRequest, id?: string) => id ? apiClient.put<{result: ScoringRuleSet}>(`/api/scoring-rule-sets/${id}`, body) : apiClient.post<{result: ScoringRuleSet}>("/api/scoring-rule-sets", body),
+    apiClient.get<{ result: PageResponse<ScoringRuleSet> }>("/api/scoring-rule-sets/search", { params }),
+  list: (includeArchived = false) =>
+    apiClient.get<{ result: ScoringRuleSet[] }>("/api/scoring-rule-sets", { params: { includeArchived } }),
+  save: (body: InnovationDecisionRequest, id?: string) =>
+    id
+      ? apiClient.put<{ result: ScoringRuleSet }>(`/api/scoring-rule-sets/${id}`, body)
+      : apiClient.post<{ result: ScoringRuleSet }>("/api/scoring-rule-sets", body),
   makeDefault: (id: string) => apiClient.patch(`/api/scoring-rule-sets/${id}/default`),
   archive: (id: string) => apiClient.patch(`/api/scoring-rule-sets/${id}/archive`),
 };
 /** File PDF quyết định — dùng cho cả mục thư viện lẫn quyết định đã sao chép vào đợt. */
 export const decisionFileApi = {
-  upload: (decisionId: string, file: File) => { const body = new FormData(); body.append("file", file); return apiClient.post(`/api/innovation-decisions/${decisionId}/file`, body, { headers: { "Content-Type": "multipart/form-data" } }); },
+  upload: (decisionId: string, file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    return apiClient.post(`/api/innovation-decisions/${decisionId}/file`, body, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+  },
   remove: (decisionId: string) => apiClient.delete(`/api/innovation-decisions/${decisionId}/file`),
   /** Opens the PDF in a new tab (the request needs the auth header, so it goes through apiClient). */
   open: async (decisionId: string) => {
@@ -25,9 +45,13 @@ export const decisionFileApi = {
     try {
       const res = await apiClient.get<Blob>(`/api/innovation-decisions/${decisionId}/file`, { responseType: "blob" });
       const url = URL.createObjectURL(new Blob([res.data], { type: "application/pdf" }));
-      if (tab) tab.location.href = url; else window.open(url, "_blank");
+      if (tab) tab.location.href = url;
+      else window.open(url, "_blank");
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    } catch (error) { tab?.close(); throw error; }
+    } catch (error) {
+      tab?.close();
+      throw error;
+    }
   },
 };
 export const PDF_MAX_BYTES = 10 * 1024 * 1024;
@@ -37,7 +61,19 @@ export function pdfProblem(file: File): string | null {
   return null;
 }
 export function ruleRequest(rule: ScoringRuleSet): InnovationDecisionRequest {
-  return { title:rule.title,decisionNumber:rule.decisionNumber,issuedDate:rule.issuedDate?.slice(0,10),contentGuide:rule.contentGuide,
-    passingScore:rule.passingScore,deviationThreshold:rule.deviationThreshold,criterionDeviationPct:rule.criterionDeviationPct,scoringCriteriaRequests:rule.scoringCriteria.map(c => ({name:c.name,maxScore:c.maxScore,scoringMode:c.scoringMode ?? "SUM",
-      subCriteriaRequests:(c.subCriteria ?? []).map(s => ({name:s.name,maxScore:s.maxScore}))})) };
+  return {
+    title: rule.title,
+    decisionNumber: rule.decisionNumber,
+    issuedDate: rule.issuedDate?.slice(0, 10),
+    contentGuide: rule.contentGuide,
+    passingScore: rule.passingScore,
+    deviationThreshold: rule.deviationThreshold,
+    criterionDeviationPct: rule.criterionDeviationPct,
+    scoringCriteriaRequests: rule.scoringCriteria.map((c) => ({
+      name: c.name,
+      maxScore: c.maxScore,
+      scoringMode: c.scoringMode ?? "SUM",
+      subCriteriaRequests: (c.subCriteria ?? []).map((s) => ({ name: s.name, maxScore: s.maxScore })),
+    })),
+  };
 }

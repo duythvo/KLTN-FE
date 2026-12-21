@@ -37,17 +37,39 @@ export default function DuplicateScanPage() {
       <Card className="border border-slate-200 shadow-xs">
         <CardContent className="space-y-3 p-4">
           <div className="flex flex-wrap items-center gap-4">
-            <Button variant="soft" disabled={sync.data?.running || startSync.isPending} onClick={() => startSync.mutate(false)}>
-              {sync.data?.running ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <DatabaseZap className="mr-1.5 h-4 w-4" />}
+            <Button
+              variant="soft"
+              disabled={sync.data?.running || startSync.isPending}
+              onClick={() => startSync.mutate(false)}
+            >
+              {sync.data?.running ? (
+                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+              ) : (
+                <DatabaseZap className="mr-1.5 h-4 w-4" />
+              )}
               Đồng bộ kho đối chiếu
             </Button>
             {!sync.data?.running && (sync.data?.removalBlocked ?? 0) > 0 && (
-              <Button variant="outline" size="sm" className="border-rose-300 text-rose-700" disabled={startSync.isPending}
+              <Button
+                variant="outline"
+                size="sm"
+                className="border-rose-300 text-rose-700"
+                disabled={startSync.isPending}
                 onClick={async () => {
-                  if (await confirm({ title: "Xoá khỏi kho đối chiếu?",
-                    description: <>Xoá <b>{sync.data?.removalBlocked} sáng kiến</b> mà BE không còn trả về; chỉ xác nhận khi chắc dữ liệu đúng.</> }))
+                  if (
+                    await confirm({
+                      title: "Xoá khỏi kho đối chiếu?",
+                      description: (
+                        <>
+                          Xoá <b>{sync.data?.removalBlocked} sáng kiến</b> mà BE không còn trả về; chỉ xác nhận khi chắc
+                          dữ liệu đúng.
+                        </>
+                      ),
+                    })
+                  )
                     startSync.mutate(true);
-                }}>
+                }}
+              >
                 Vẫn xoá {sync.data?.removalBlocked} sáng kiến
               </Button>
             )}
@@ -61,7 +83,8 @@ export default function DuplicateScanPage() {
             )}
             {usage.data && (
               <p>
-                Chi phí AI tháng {usage.data.month}: <b className="text-slate-800">{usage.data.costUsd.toFixed(4)} $</b> / {usage.data.budgetMonthlyUsd} $
+                Chi phí AI tháng {usage.data.month}: <b className="text-slate-800">{usage.data.costUsd.toFixed(4)} $</b>{" "}
+                / {usage.data.budgetMonthlyUsd} $
               </p>
             )}
           </div>

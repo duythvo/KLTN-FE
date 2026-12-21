@@ -1,10 +1,5 @@
 import { useEffect } from "react";
-import {
-  useQuery,
-  useMutation,
-  useQueryClient,
-  keepPreviousData,
-} from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { userApi } from "../api";
 import type { UserCreationRequest, UserUpdateRequest } from "@/services/user.types";
 
@@ -42,7 +37,7 @@ export function useUsers({
     },
     enabled,
     staleTime: 5 * 60 * 1000, // 5 minutes cache validity
-    gcTime: 10 * 60 * 1000,    // 10 minutes cache retention
+    gcTime: 10 * 60 * 1000, // 10 minutes cache retention
     placeholderData: keepPreviousData, // Keep existing data smoothly when changing pages
   });
 
@@ -97,8 +92,7 @@ export function useCreateUser() {
 export function useUpdateUser() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ userId, body }: { userId: string; body: UserUpdateRequest }) =>
-      userApi.update(userId, body),
+    mutationFn: ({ userId, body }: { userId: string; body: UserUpdateRequest }) => userApi.update(userId, body),
     onSuccess: (_res, variables) => {
       // Invalidate user lists so paginated queries refresh
       qc.invalidateQueries({ queryKey: userKeys.lists() });

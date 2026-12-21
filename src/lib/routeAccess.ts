@@ -48,15 +48,23 @@ export const ROUTE_ROLES: Record<string, string[]> = {
 };
 
 const matches = (pattern: string, path: string) => {
-  const a = pattern.split("/"), b = path.split("/");
+  const a = pattern.split("/"),
+    b = path.split("/");
   return a.length === b.length && a.every((seg, i) => seg.startsWith(":") || seg === b[i]);
 };
 
 /** Trang thuộc phân hệ Sáng kiến. Trang còn lại (hồ sơ cá nhân, quản trị hệ thống…) dùng chung. */
 export const isInnovationPath = (p: string): boolean =>
-  p === "/dashboard" || p.startsWith("/innovations") || p.startsWith("/faculty/") || p.startsWith("/innovation-rounds")
-  || p.startsWith("/templates") || p.startsWith("/university/") || p.startsWith("/councils") || p === "/admin/innovations"
-  || p === "/council/scoring" || p === "/council/evaluations";
+  p === "/dashboard" ||
+  p.startsWith("/innovations") ||
+  p.startsWith("/faculty/") ||
+  p.startsWith("/innovation-rounds") ||
+  p.startsWith("/templates") ||
+  p.startsWith("/university/") ||
+  p.startsWith("/councils") ||
+  p === "/admin/innovations" ||
+  p === "/council/scoring" ||
+  p === "/council/evaluations";
 
 /** Trang chủ sau đăng nhập. */
 export const moduleHome = (): string => "/dashboard";

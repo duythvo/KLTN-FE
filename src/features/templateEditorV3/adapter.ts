@@ -78,9 +78,21 @@ export interface DocxEditorAdapter {
   replaceDocument(file: File): Promise<boolean>;
   getSelection(): Promise<EditorSelection | null>;
   insertRepeatGroup(input: { key: string; label: string; selection?: unknown }): Promise<void>;
-  insertVariable(input: { key: string; label: string; mode: InsertMode; controlType?: "text" | "date" | "richText"; selection?: unknown }): Promise<void>;
+  insertVariable(input: {
+    key: string;
+    label: string;
+    mode: InsertMode;
+    controlType?: "text" | "date" | "richText";
+    selection?: unknown;
+  }): Promise<void>;
   /** Checkbox control placed right before the swept option label (radio/checkbox groups). */
-  insertOption(input: { key: string; label: string; optionKey: string; optionLabel: string; selection?: unknown }): Promise<void>;
+  insertOption(input: {
+    key: string;
+    label: string;
+    optionKey: string;
+    optionLabel: string;
+    selection?: unknown;
+  }): Promise<void>;
   /** The paragraph a selection lies in, and the selection's offsets in it (null across paragraphs). */
   paragraphOf(selection?: unknown): Promise<(ParagraphText & { from: number; to: number }) | null>;
   /** Paragraphs that may hold a date / school-year blank ("ngày", "tháng", "năm", "20…"). */
@@ -93,7 +105,14 @@ export interface DocxEditorAdapter {
   /** Copy of a placed variable (same tag) right after it, to be dragged where the value repeats. */
   duplicateVariable(id: string): Promise<void>;
   /** Signature / image frame: rich-text control holding a placeholder picture. */
-  insertPictureVariable(input: { key: string; label: string; widthPt: number; heightPt: number; floating: boolean; wrap: V3WrapType }): Promise<void>;
+  insertPictureVariable(input: {
+    key: string;
+    label: string;
+    widthPt: number;
+    heightPt: number;
+    floating: boolean;
+    wrap: V3WrapType;
+  }): Promise<void>;
   listVariables(): Promise<PlacedVariable[]>;
   deleteVariable(id: string): Promise<void>;
   /** Delete every occurrence of one field as a single undoable document change. */
@@ -115,7 +134,11 @@ export interface DocxEditorAdapter {
   setImageSize(imageId: string, widthPx: number, heightPx: number): Promise<void>;
   moveImageToCaret(imageId: string): Promise<void>;
   /** Puts the caret at a paragraph text offset (point found by hit-testing the painted page, see hitTest.ts). */
-  setCaret(point: { blockId: string; offset: number; story?: { kind: "story"; storyType: string; textboxId?: string } }): Promise<void>;
+  setCaret(point: {
+    blockId: string;
+    offset: number;
+    story?: { kind: "story"; storyType: string; textboxId?: string };
+  }): Promise<void>;
   /** Offset of a floating picture from its anchor (column / paragraph), in CSS px at zoom 1. */
   imageOffset(imageId: string): Promise<{ horizontal: number; top: number }>;
   /** Moves a floating picture: offset only (an alignment plus an offset is a file Word cannot open). */
@@ -125,7 +148,9 @@ export interface DocxEditorAdapter {
 }
 
 /** Parses a kltn tag. Returns null for foreign content controls (they are left untouched). */
-export function parseTag(tag: string | undefined | null): Pick<PlacedVariable, "kind" | "key" | "option" | "tableKey"> | null {
+export function parseTag(
+  tag: string | undefined | null,
+): Pick<PlacedVariable, "kind" | "key" | "option" | "tableKey"> | null {
   if (!tag || !tag.startsWith(TAG_PREFIX)) return null;
   if (tag.startsWith("kltn:repeat:")) return { kind: "repeat", key: tag.slice("kltn:repeat:".length) };
   if (tag.startsWith(TABLE_TAG_PREFIX)) {

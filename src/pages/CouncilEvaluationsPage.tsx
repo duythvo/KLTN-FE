@@ -9,16 +9,10 @@ export default function CouncilEvaluationsPage() {
   return (
     <div className="mx-auto max-w-7xl 2xl:max-w-[1760px] space-y-6 pb-16">
       {/* ── Page Header ── */}
-      <PageHeader
-        {...pageHeading("councilEvaluations")}
-      />
+      <PageHeader {...pageHeading("councilEvaluations")} />
 
       {/* ── Council List for Evaluation Results ── */}
-      <CouncilList
-        isMyCouncils={true}
-        statusFilter="COMPLETED"
-        onCouncilClick={(id) => navigate(`/councils/${id}`)}
-      />
+      <CouncilList isMyCouncils={true} statusFilter="COMPLETED" onCouncilClick={(id) => navigate(`/councils/${id}`)} />
     </div>
   );
 }

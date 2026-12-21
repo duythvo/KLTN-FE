@@ -8,17 +8,29 @@ function Highlighted({ text, spans }: { text: string; spans: [number, number][] 
   if (!text) return <span className="italic text-slate-400">(không có)</span>;
   const parts: React.ReactNode[] = [];
   let at = 0;
-  [...spans].sort((x, y) => x[0] - y[0]).forEach(([s, e], i) => {
-    if (s > at) parts.push(text.slice(at, s));
-    parts.push(<mark key={i} className="rounded bg-rose-100 px-0.5 text-rose-900">{text.slice(Math.max(s, at), e)}</mark>);
-    at = Math.max(at, e);
-  });
+  [...spans]
+    .sort((x, y) => x[0] - y[0])
+    .forEach(([s, e], i) => {
+      if (s > at) parts.push(text.slice(at, s));
+      parts.push(
+        <mark key={i} className="rounded bg-rose-100 px-0.5 text-rose-900">
+          {text.slice(Math.max(s, at), e)}
+        </mark>,
+      );
+      at = Math.max(at, e);
+    });
   parts.push(text.slice(at));
   return <>{parts}</>;
 }
 
 /** [So sánh]: hai sáng kiến theo từng phần, đoạn giống nguyên văn được tô đỏ. Không tốn phí AI. */
-export function CompareDialog({ pair, title, labels = ["Sáng kiến này", "Sáng kiến tương tự"], load, onClose }: {
+export function CompareDialog({
+  pair,
+  title,
+  labels = ["Sáng kiến này", "Sáng kiến tương tự"],
+  load,
+  onClose,
+}: {
   pair: [string, string];
   title: string;
   labels?: [string, string];
@@ -32,10 +44,15 @@ export function CompareDialog({ pair, title, labels = ["Sáng kiến này", "Sá
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
-            Đoạn tô đỏ là đoạn giống nguyên văn (từ 8 từ liên tiếp trở lên). Người xem tự đánh giá hai sáng kiến có trùng giải pháp hay không.
+            Đoạn tô đỏ là đoạn giống nguyên văn (từ 8 từ liên tiếp trở lên). Người xem tự đánh giá hai sáng kiến có
+            trùng giải pháp hay không.
           </DialogDescription>
         </DialogHeader>
-        {q.isPending && <p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="h-4 w-4 animate-spin" /> Đang tải…</p>}
+        {q.isPending && (
+          <p className="flex items-center gap-2 text-sm text-slate-600">
+            <Loader2 className="h-4 w-4 animate-spin" /> Đang tải…
+          </p>
+        )}
         {q.isError && <p className="text-sm text-rose-700">Không tải được nội dung so sánh.</p>}
         {q.data && (
           <div className="space-y-4">
@@ -45,12 +62,14 @@ export function CompareDialog({ pair, title, labels = ["Sáng kiến này", "Sá
             </div>
             {q.data.sections.map((s) => (
               <section key={s.section} className="space-y-2">
-                <h3 className="text-sm font-semibold text-slate-800">
-                  {SECTION_LABEL[s.section]}
-                </h3>
+                <h3 className="text-sm font-semibold text-slate-800">{SECTION_LABEL[s.section]}</h3>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <p className="whitespace-pre-wrap rounded-md border border-slate-200 p-3 text-sm text-slate-700"><Highlighted {...s.a} /></p>
-                  <p className="whitespace-pre-wrap rounded-md border border-slate-200 p-3 text-sm text-slate-700"><Highlighted {...s.b} /></p>
+                  <p className="whitespace-pre-wrap rounded-md border border-slate-200 p-3 text-sm text-slate-700">
+                    <Highlighted {...s.a} />
+                  </p>
+                  <p className="whitespace-pre-wrap rounded-md border border-slate-200 p-3 text-sm text-slate-700">
+                    <Highlighted {...s.b} />
+                  </p>
                 </div>
               </section>
             ))}

@@ -1,15 +1,28 @@
 import { useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 
-export interface DonutItem { key: string; label: string; count: number; color: string }
+export interface DonutItem {
+  key: string;
+  label: string;
+  count: number;
+  color: string;
+}
 
 // hole radius = radius - stroke/2 = 57px; the centre text is sized to stay inside it
 const DONUT = { size: 200, radius: 72, stroke: 30, gap: 1.5 };
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 /** Part-to-whole donut shared by the innovation and evaluation dashboards: draws in on load, hovered slice grows, others dim. */
-export function DonutChart({ items, centerLabel, onSelect, emptyText = "Chưa có dữ liệu." }: {
-  items: DonutItem[]; centerLabel: string; onSelect?: (key: string) => void; emptyText?: string;
+export function DonutChart({
+  items,
+  centerLabel,
+  onSelect,
+  emptyText = "Chưa có dữ liệu.",
+}: {
+  items: DonutItem[];
+  centerLabel: string;
+  onSelect?: (key: string) => void;
+  emptyText?: string;
 }) {
   const reduced = useReducedMotion();
   const [hovered, setHovered] = useState<string | null>(null);
@@ -27,12 +40,21 @@ export function DonutChart({ items, centerLabel, onSelect, emptyText = "Chưa c�
     return { row, index, dash: Math.max(length - gap, 0.5), start: (before / total) * circumference };
   });
 
-  if (total === 0) return <p role="status" className="py-16 text-center text-sm text-slate-500">{emptyText}</p>;
+  if (total === 0)
+    return (
+      <p role="status" className="py-16 text-center text-sm text-slate-500">
+        {emptyText}
+      </p>
+    );
   return (
     <div className="space-y-4">
       <div className="relative mx-auto" style={{ width: DONUT.size, height: DONUT.size }}>
-        <svg viewBox={`0 0 ${DONUT.size} ${DONUT.size}`} className="h-full w-full -rotate-90 overflow-visible" role="img"
-          aria-label={visible.map((row) => `${row.label}: ${row.count}`).join(", ")}>
+        <svg
+          viewBox={`0 0 ${DONUT.size} ${DONUT.size}`}
+          className="h-full w-full -rotate-90 overflow-visible"
+          role="img"
+          aria-label={visible.map((row) => `${row.label}: ${row.count}`).join(", ")}
+        >
           <circle cx={center} cy={center} r={DONUT.radius} fill="none" stroke="#f1f5f9" strokeWidth={DONUT.stroke} />
           {segments.map(({ row, index, dash, start }) => {
             const isActive = hovered === row.key;
@@ -78,10 +100,24 @@ export function DonutChart({ items, centerLabel, onSelect, emptyText = "Chưa c�
           >
             {/* count and % share one line so the label gets 3 lines and still fits the 114px hole */}
             <span className="flex items-baseline gap-1">
-              <span className="text-3xl font-bold leading-none tabular-nums" style={{ color: active ? active.color : "#0f172a" }}>{active ? active.count : total}</span>
-              {active && <span className="text-xs font-semibold tabular-nums" style={{ color: active.color }}>{share(active.count)}%</span>}
+              <span
+                className="text-3xl font-bold leading-none tabular-nums"
+                style={{ color: active ? active.color : "#0f172a" }}
+              >
+                {active ? active.count : total}
+              </span>
+              {active && (
+                <span className="text-xs font-semibold tabular-nums" style={{ color: active.color }}>
+                  {share(active.count)}%
+                </span>
+              )}
             </span>
-            <span className="mt-1 line-clamp-3 text-[11px] leading-tight text-slate-500" title={active?.label ?? centerLabel}>{active ? active.label : centerLabel}</span>
+            <span
+              className="mt-1 line-clamp-3 text-[11px] leading-tight text-slate-500"
+              title={active?.label ?? centerLabel}
+            >
+              {active ? active.label : centerLabel}
+            </span>
           </motion.div>
         </div>
       </div>
@@ -99,8 +135,10 @@ export function DonutChart({ items, centerLabel, onSelect, emptyText = "Chưa c�
                 onBlur={() => setHovered(null)}
                 className={`flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-slate-50 ${isActive ? "bg-slate-50" : ""} ${onSelect ? "" : "cursor-default"}`}
               >
-                <span className={`h-2.5 w-2.5 shrink-0 rounded-full transition-transform ${isActive ? "scale-150" : ""}`}
-                  style={{ backgroundColor: row.color }} />
+                <span
+                  className={`h-2.5 w-2.5 shrink-0 rounded-full transition-transform ${isActive ? "scale-150" : ""}`}
+                  style={{ backgroundColor: row.color }}
+                />
                 <span className="flex-1 text-slate-700">{row.label}</span>
                 <span className="font-semibold tabular-nums text-slate-900">{row.count}</span>
                 <span className="w-10 text-right text-xs tabular-nums text-slate-500">{share(row.count)}%</span>

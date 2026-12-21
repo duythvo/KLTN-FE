@@ -33,7 +33,9 @@ function shorten(text: string, max = 300): string {
 function isUserFacingMessage(message: string): boolean {
   const text = message.trim();
   if (!text || text.length > 2000) return false;
-  return !/(exception|java\.|org\.|sql|jdbc|hibernate|constraint|stack|\bat\s+\w+\.|status code|network error|timeout of|undefined|null pointer|[{}[\]<>])/i.test(text);
+  return !/(exception|java\.|org\.|sql|jdbc|hibernate|constraint|stack|\bat\s+\w+\.|status code|network error|timeout of|undefined|null pointer|[{}[\]<>])/i.test(
+    text,
+  );
 }
 
 /** Pages scroll inside DashboardLayout's <main>, not window — scroll both to be safe. */

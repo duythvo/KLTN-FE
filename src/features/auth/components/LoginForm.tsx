@@ -3,7 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLogin } from "@/features/auth/hooks/useLogin";
 import { loginTarget } from "@/lib/sessionGuard";
-import { AlertCircle,Eye,EyeOff,IdCard,Loader2 } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, IdCard, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
@@ -18,15 +18,14 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
-  const errorMessage =
-    error ? getErrorMessage(error, COMMON_UI_MESSAGES.loginFailed) : null;
+  const errorMessage = error ? getErrorMessage(error, COMMON_UI_MESSAGES.loginFailed) : null;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     login(
       { personalId, password },
       // back to the page an expired session was on, if any
-      { onSuccess: () => navigate(loginTarget(search), { replace: true }) }
+      { onSuccess: () => navigate(loginTarget(search), { replace: true }) },
     );
   }
 
@@ -34,7 +33,10 @@ export function LoginForm() {
     <form id="login-form" onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
       {/* Error alert */}
       {errorMessage && (
-        <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{errorMessage}</span>
         </div>

@@ -5,14 +5,8 @@ import { profileKeys } from "@/features/profile/hooks/useProfile";
 import type { ApiResponse } from "@/services/auth.types";
 import type { UserUpdateRequest, UserResponse } from "@/services/user.types";
 
-async function updateUser(
-  userId: string,
-  payload: UserUpdateRequest
-): Promise<UserResponse> {
-  const { data } = await apiClient.put<ApiResponse<UserResponse>>(
-    `/users/${userId}`,
-    payload
-  );
+async function updateUser(userId: string, payload: UserUpdateRequest): Promise<UserResponse> {
+  const { data } = await apiClient.put<ApiResponse<UserResponse>>(`/users/${userId}`, payload);
   return data.result;
 }
 

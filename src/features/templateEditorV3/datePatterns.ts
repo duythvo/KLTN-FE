@@ -21,7 +21,14 @@ export interface DateSlot {
 
 export type DateMatch =
   | { kind: "date"; start: number; end: number; text: string; slots: DateSlot[] }
-  | { kind: "academicYear"; start: number; end: number; text: string; slot: { start: number; end: number }; written: boolean };
+  | {
+      kind: "academicYear";
+      start: number;
+      end: number;
+      text: string;
+      slot: { start: number; end: number };
+      written: boolean;
+    };
 
 /** A blank: dots, ellipsis or underscores (a single "…" counts), possibly with spaces inside ("… . ."). */
 const BLANK = String.raw`(?:…|[._]{2,})(?:[ \u00a0]*(?:…|[._]))*`;
@@ -37,9 +44,15 @@ const DATE = new RegExp(String.raw`ngày${PART}tháng${PART}năm${NO_WORD}${YEAR
 const MONTH_YEAR = new RegExp(String.raw`tháng${PART}năm${NO_WORD}${YEAR}`, "giu");
 /** "ngày …/…/……", "…/…/20…", "Ngày:    /    /      " */
 const SLASH_PART = String.raw`(${BLANK}|[ \u00a0\t]{2,})`;
-const SLASH = new RegExp(String.raw`(?:ngày${SP}:?${SP})?${SLASH_PART}/${SLASH_PART}/((?:(?:19|20)${SP})?${BLANK}|[ \u00a0\t]{2,}|[ \u00a0\t]*$)`, "giu");
+const SLASH = new RegExp(
+  String.raw`(?:ngày${SP}:?${SP})?${SLASH_PART}/${SLASH_PART}/((?:(?:19|20)${SP})?${BLANK}|[ \u00a0\t]{2,}|[ \u00a0\t]*$)`,
+  "giu",
+);
 /** "20…. - 20….." / "…… - ……" (a "20" printed before a blank belongs to the blank) */
-const SCHOOL_BLANK = new RegExp(String.raw`((?:(?:19|20)${SP})?${BLANK})${SP}[-–]${SP}((?:(?:19|20)${SP})?${BLANK})`, "gu");
+const SCHOOL_BLANK = new RegExp(
+  String.raw`((?:(?:19|20)${SP})?${BLANK})${SP}[-–]${SP}((?:(?:19|20)${SP})?${BLANK})`,
+  "gu",
+);
 /** "năm học 2024-2025" printed in a title */
 const SCHOOL_WRITTEN = new RegExp(String.raw`năm học${SP}((?:19|20)\d{2}${SP}[-–]${SP}(?:19|20)\d{2})`, "giu");
 
@@ -51,41 +64,77 @@ const either = (m: RegExpExecArray, ...ids: number[]) => {
   return { at: group(m, i), text: m[i], gap: /^[ \u00a0\t]*$/.test(m[i]) };
 };
 /** White space only, one plain space each: "ngày tháng năm" may be a label, a blank needs a wider gap or a tab. */
-const narrow = (parts: { text: string; gap: boolean }[]) => parts.every((p) => p.gap && p.text.length <= 1 && !p.text.includes("\t"));
+const narrow = (parts: { text: string; gap: boolean }[]) =>
+  parts.every((p) => p.gap && p.text.length <= 1 && !p.text.includes("\t"));
 
 /** Every date / school-year blank of a paragraph, in text order, without overlaps. */
 export function findDatePatterns(text: string): DateMatch[] {
   const found: DateMatch[] = [];
   const taken: [number, number][] = [];
   const free = (s: number, e: number) => taken.every(([a, b]) => e <= a || s >= b);
-  const add = (m: DateMatch) => { found.push(m); taken.push([m.start, m.end]); };
-  const slot = (part: DatePart, p: ReturnType<typeof either>): DateSlot =>
-    ({ part, start: p.at[0], end: p.at[1], ...(/^\d{4}$/.test(p.text) ? { written: true } : {}) });
+  const add = (m: DateMatch) => {
+    found.push(m);
+    taken.push([m.start, m.end]);
+  };
+  const slot = (part: DatePart, p: ReturnType<typeof either>): DateSlot => ({
+    part,
+    start: p.at[0],
+    end: p.at[1],
+    ...(/^\d{4}$/.test(p.text) ? { written: true } : {}),
+  });
 
   for (const m of text.matchAll(withIndices(DATE))) {
     const parts = [either(m, 1, 2), either(m, 3, 4), either(m, 5, 6)];
     // "TP.HCM, ngày tháng năm 2025": single spaces count only on the place-and-date line
-    if (narrow(parts.slice(0, 2)) && (narrow([parts[2]]) || parts[2].text.length === 0 || /^\d{4}$/.test(parts[2].text)) && !/,[ \u00a0]*$/.test(text.slice(0, m.index))) continue;
-    add({ kind: "date", start: m.index, end: m.index + m[0].length, text: m[0], slots: [slot("dd", parts[0]), slot("MM", parts[1]), slot("yyyy", parts[2])] });
+    if (
+      narrow(parts.slice(0, 2)) &&
+      (narrow([parts[2]]) || parts[2].text.length === 0 || /^\d{4}$/.test(parts[2].text)) &&
+      !/,[ \u00a0]*$/.test(text.slice(0, m.index))
+    )
+      continue;
+    add({
+      kind: "date",
+      start: m.index,
+      end: m.index + m[0].length,
+      text: m[0],
+      slots: [slot("dd", parts[0]), slot("MM", parts[1]), slot("yyyy", parts[2])],
+    });
   }
   for (const m of text.matchAll(withIndices(MONTH_YEAR))) {
     if (!free(m.index, m.index + m[0].length)) continue;
     const parts = [either(m, 1, 2), either(m, 3, 4)];
     if (narrow([parts[0]])) continue;
-    add({ kind: "date", start: m.index, end: m.index + m[0].length, text: m[0], slots: [slot("MM", parts[0]), slot("yyyy", parts[1])] });
+    add({
+      kind: "date",
+      start: m.index,
+      end: m.index + m[0].length,
+      text: m[0],
+      slots: [slot("MM", parts[0]), slot("yyyy", parts[1])],
+    });
   }
   for (const m of text.matchAll(withIndices(SLASH))) {
     if (!free(m.index, m.index + m[0].length)) continue;
     const parts = [either(m, 1), either(m, 2), either(m, 3)];
     // white-space parts only after the word "ngày"; leader parts anywhere
     if (parts.some((p) => p.gap) && !/^ngày/iu.test(m[0])) continue;
-    add({ kind: "date", start: m.index, end: m.index + m[0].length, text: m[0], slots: [slot("dd", parts[0]), slot("MM", parts[1]), slot("yyyy", parts[2])] });
+    add({
+      kind: "date",
+      start: m.index,
+      end: m.index + m[0].length,
+      text: m[0],
+      slots: [slot("dd", parts[0]), slot("MM", parts[1]), slot("yyyy", parts[2])],
+    });
   }
   for (const m of text.matchAll(withIndices(SCHOOL_BLANK))) {
-    const start = group(m, 1)[0], end = group(m, 2)[1];
+    const start = group(m, 1)[0],
+      end = group(m, 2)[1];
     // a bare "…… - ……" is a school year only right after "năm học" or with "20" printed on both sides
     const century = /^(19|20)/.test(m[1]) && /^(19|20)/.test(m[2]);
-    if (!free(start, end) || !(century || /năm học[ \u00a0]*:?[ \u00a0]*$/iu.test(text.slice(Math.max(0, start - 20), start)))) continue;
+    if (
+      !free(start, end) ||
+      !(century || /năm học[ \u00a0]*:?[ \u00a0]*$/iu.test(text.slice(Math.max(0, start - 20), start)))
+    )
+      continue;
     add({ kind: "academicYear", start, end, text: text.slice(start, end), slot: { start, end }, written: false });
   }
   for (const m of text.matchAll(withIndices(SCHOOL_WRITTEN))) {

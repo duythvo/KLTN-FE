@@ -1,58 +1,52 @@
 import { StepperBar } from "@/components/common/StepperBar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card,CardContent } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-Select,
-SelectContent,
-SelectItem,
-SelectTrigger,
-SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { getErrorMessage } from "@/lib/utils";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 import type {
-InnovationRoundCreationRequest,
-PhaseType,
-ReviewCouncilLevel,
+  InnovationRoundCreationRequest,
+  PhaseType,
+  ReviewCouncilLevel,
   ScoringCriteriaRequest,
 } from "@/services/innovationRound.types";
 import { format } from "date-fns";
 import {
-AlertCircle,
-AlertTriangle,
-ArrowLeft,
-ArrowRight,
-Check,
-CheckCircle2,
-ClipboardList,
-ExternalLink,
-FileSpreadsheet,
-FileStack,
-FileText,
-Layers,
-Scale,
-Loader2,
-Pencil,
-RotateCcw,
-RefreshCw,
-Save,
-Trash2,
-Upload,
+  AlertCircle,
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  ClipboardList,
+  ExternalLink,
+  FileSpreadsheet,
+  FileStack,
+  FileText,
+  Layers,
+  Scale,
+  Loader2,
+  Pencil,
+  RotateCcw,
+  RefreshCw,
+  Save,
+  Trash2,
+  Upload,
 } from "lucide-react";
-import { useEffect,useMemo,useRef,useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
-useCreateInnovationRound,
-useInnovationRoundDetail,
-useInnovationRounds,
-useUpdateInnovationRound,
+  useCreateInnovationRound,
+  useInnovationRoundDetail,
+  useInnovationRounds,
+  useUpdateInnovationRound,
 } from "../hooks/useInnovationRounds";
-import { RoundPhaseEditor,defaultPhaseName,type PhaseItemState } from "./RoundPhaseEditor";
+import { RoundPhaseEditor, defaultPhaseName, type PhaseItemState } from "./RoundPhaseEditor";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { scoringRuleApi, decisionFileApi, pdfProblem, type ScoringRuleSet } from "../scoringRuleApi";
 import { ScoringCriteriaEditor } from "./ScoringCriteriaEditor";
@@ -75,10 +69,19 @@ interface SubCriterionState {
 }
 
 /** Thang điểm dạng request (editor / file Excel) → state của wizard. */
-const criteriaState = (criteria: ScoringCriteriaRequest[]): CriterionState[] => criteria.map((c, i) => ({
-  id: `crit-${i}`, code: String(i + 1), name: c.name, maxScore: c.maxScore, scoringMode: c.scoringMode,
-  subCriteria: (c.subCriteriaRequests ?? []).map((child, j) => ({ ...child, id: `sub-${i}-${j}`, code: `${i + 1}.${j + 1}` })),
-}));
+const criteriaState = (criteria: ScoringCriteriaRequest[]): CriterionState[] =>
+  criteria.map((c, i) => ({
+    id: `crit-${i}`,
+    code: String(i + 1),
+    name: c.name,
+    maxScore: c.maxScore,
+    scoringMode: c.scoringMode,
+    subCriteria: (c.subCriteriaRequests ?? []).map((child, j) => ({
+      ...child,
+      id: `sub-${i}-${j}`,
+      code: `${i + 1}.${j + 1}`,
+    })),
+  }));
 
 interface CriterionState {
   id: string;
@@ -93,11 +96,21 @@ interface CriterionState {
 const roundDraftKey = () => {
   try {
     const token = localStorage.getItem("kltn_token");
-    const sub = token ? (JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))) as { sub?: string }).sub : undefined;
+    const sub = token
+      ? (JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))) as { sub?: string }).sub
+      : undefined;
     return `kltn_innovation_round_wizard_draft:${sub ?? "anon"}`;
-  } catch { return "kltn_innovation_round_wizard_draft:anon"; }
+  } catch {
+    return "kltn_innovation_round_wizard_draft:anon";
+  }
 };
-const WIZARD_STEPS = ["Thông tin cơ bản", "Quyết định & Tiêu chí", "Giai đoạn & Thời gian", "Biểu mẫu", "Xem lại & Hoàn tất"];
+const WIZARD_STEPS = [
+  "Thông tin cơ bản",
+  "Quyết định & Tiêu chí",
+  "Giai đoạn & Thời gian",
+  "Biểu mẫu",
+  "Xem lại & Hoàn tất",
+];
 const LAST_STEP = WIZARD_STEPS.length;
 
 function addDays(dateStr: string, days: number): string {
@@ -133,12 +146,23 @@ function phaseOrder(type: PhaseType, level?: ReviewCouncilLevel) {
   return 3;
 }
 const PHASE_NAMES: Record<PhaseType, string> = {
-  SUBMISSION: "Tiếp nhận hồ sơ sáng kiến", SCORING: "Chấm điểm sáng kiến", ANNOUNCEMENT: "Công bố kết quả",
+  SUBMISSION: "Tiếp nhận hồ sơ sáng kiến",
+  SCORING: "Chấm điểm sáng kiến",
+  ANNOUNCEMENT: "Công bố kết quả",
 };
-const createInitialPhases = (): PhaseItemState[] => (["SUBMISSION", "SCORING", "ANNOUNCEMENT"] as const).map((type, index) => ({
-  id: `phase-${index + 1}`, name: defaultPhaseName(type, "KHOA"), phaseType: type, reviewCouncilLevel: "KHOA",
-  startDate: "", endDate: "", description: "", isDeadline: false, allowLateSubmission: false, lateSubmissionUntil: "",
-}));
+const createInitialPhases = (): PhaseItemState[] =>
+  (["SUBMISSION", "SCORING", "ANNOUNCEMENT"] as const).map((type, index) => ({
+    id: `phase-${index + 1}`,
+    name: defaultPhaseName(type, "KHOA"),
+    phaseType: type,
+    reviewCouncilLevel: "KHOA",
+    startDate: "",
+    endDate: "",
+    description: "",
+    isDeadline: false,
+    allowLateSubmission: false,
+    lateSubmissionUntil: "",
+  }));
 
 export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: RoundCreateWizardProps) {
   const isEditMode = !!editingRoundId;
@@ -150,8 +174,8 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
   const { data: editDetail, isLoading: isLoadingDetail } = useInnovationRoundDetail(editingRoundId);
 
   const [currentStep, setCurrentStep] = useState<number>(() => initialDraft?.currentStep || 1);
-  const [lastSavedTime, setLastSavedTime] = useState<string | null>(
-    () => initialDraft?.timestamp ? format(new Date(initialDraft.timestamp), "HH:mm") : null
+  const [lastSavedTime, setLastSavedTime] = useState<string | null>(() =>
+    initialDraft?.timestamp ? format(new Date(initialDraft.timestamp), "HH:mm") : null,
   );
 
   // Fetch all existing rounds to support smart round selection (Đợt 1 vs Đợt 2)
@@ -166,75 +190,90 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
   const [description, setDescription] = useState<string>(() => initialDraft?.description || "");
 
   // ── Step 2 Form States ──
-  const [selectedRefDecision, setSelectedRefDecision] = useState<string>(
-    () => initialDraft?.selectedRefDecision || ""
-  );
-  const [decisionNumber, setDecisionNumber] = useState<string>(
-    () => initialDraft?.decisionNumber || ""
-  );
-  const [decisionTitle, setDecisionTitle] = useState<string>(
-    () => initialDraft?.decisionTitle || ""
-  );
+  const [selectedRefDecision, setSelectedRefDecision] = useState<string>(() => initialDraft?.selectedRefDecision || "");
+  const [decisionNumber, setDecisionNumber] = useState<string>(() => initialDraft?.decisionNumber || "");
+  const [decisionTitle, setDecisionTitle] = useState<string>(() => initialDraft?.decisionTitle || "");
   const [issuedDate, setIssuedDate] = useState<string>(() => initialDraft?.issuedDate || "");
   const [decisionFile, setDecisionFile] = useState<File | null>(null);
   // File PDF đang gắn với quyết định (từ thư viện hoặc của đợt đang sửa) — chỉ để hiển thị / xem.
   const [currentFile, setCurrentFile] = useState<{ decisionId: string; name: string } | null>(null);
   const [dropFile, setDropFile] = useState(false);
-  const [contentGuide, setContentGuide] = useState<string>(
-    () => initialDraft?.contentGuide || ""
-  );
-  const [criteriaList, setCriteriaList] = useState<CriterionState[]>(
-    () => initialDraft?.criteriaList || []
-  );
+  const [contentGuide, setContentGuide] = useState<string>(() => initialDraft?.contentGuide || "");
+  const [criteriaList, setCriteriaList] = useState<CriterionState[]>(() => initialDraft?.criteriaList || []);
 
   const [passingScore, setPassingScore] = useState<number>(initialDraft?.passingScore ?? 80);
   /** Bước 2: mặc định chỉ xem quyết định lấy từ thư viện; bấm "Tuỳ chỉnh" mới mở form sửa riêng cho đợt. */
   const [customizing, setCustomizing] = useState(false);
-  const criteriaRequests = (): ScoringCriteriaRequest[] => criteriaList.map(c => ({ name: c.name, maxScore: c.maxScore, scoringMode: c.scoringMode ?? "SUM",
-    subCriteriaRequests: c.subCriteria.map(child => ({ name: child.name, maxScore: child.maxScore })) }));
+  const criteriaRequests = (): ScoringCriteriaRequest[] =>
+    criteriaList.map((c) => ({
+      name: c.name,
+      maxScore: c.maxScore,
+      scoringMode: c.scoringMode ?? "SUM",
+      subCriteriaRequests: c.subCriteria.map((child) => ({ name: child.name, maxScore: child.maxScore })),
+    }));
   /** Nhập thang điểm của đợt từ file Excel (cùng mẫu với thư viện quyết định); thay toàn bộ tiêu chí, vẫn sửa được. */
   const importScoringExcel = async (file: File | undefined) => {
     if (!file) return;
     try {
       const { criteria, problems } = await parseScoringExcel(file);
       if (criteria.length) setCriteriaList(criteriaState(criteria));
-      if (problems.length) problems.slice(0, 4).forEach(p => toast.warning(p));
+      if (problems.length) problems.slice(0, 4).forEach((p) => toast.warning(p));
       else toast.success(`Đã nhập ${criteria.length} tiêu chí từ Excel`);
-    } catch (e) { toast.error(getErrorMessage(e, "Không thể đọc file Excel")); }
+    } catch (e) {
+      toast.error(getErrorMessage(e, "Không thể đọc file Excel"));
+    }
   };
-  const library = useQuery({ queryKey: ["scoring-rule-sets", false], queryFn: async () => (await scoringRuleApi.list()).data.result });
+  const library = useQuery({
+    queryKey: ["scoring-rule-sets", false],
+    queryFn: async () => (await scoringRuleApi.list()).data.result,
+  });
   const loadedDefault = useRef(false);
   const applyRule = (rule: ScoringRuleSet) => {
-    setSelectedRefDecision(rule.id); setDecisionNumber(rule.decisionNumber); setDecisionTitle(rule.title);
-    setCurrentFile(rule.decisionFileName ? { decisionId: rule.id, name: rule.decisionFileName } : null); setDropFile(false);
-    setIssuedDate(rule.issuedDate?.slice(0,10) ?? ""); setContentGuide(rule.contentGuide ?? ""); setPassingScore(rule.passingScore);
-    setCriteriaList(rule.scoringCriteria.map((c,i) => ({...c,code:String(i+1),subCriteria:(c.subCriteria ?? []).map((child,j) => ({...child,code:`${i+1}.${j+1}`}))})));
+    setSelectedRefDecision(rule.id);
+    setDecisionNumber(rule.decisionNumber);
+    setDecisionTitle(rule.title);
+    setCurrentFile(rule.decisionFileName ? { decisionId: rule.id, name: rule.decisionFileName } : null);
+    setDropFile(false);
+    setIssuedDate(rule.issuedDate?.slice(0, 10) ?? "");
+    setContentGuide(rule.contentGuide ?? "");
+    setPassingScore(rule.passingScore);
+    setCriteriaList(
+      rule.scoringCriteria.map((c, i) => ({
+        ...c,
+        code: String(i + 1),
+        subCriteria: (c.subCriteria ?? []).map((child, j) => ({ ...child, code: `${i + 1}.${j + 1}` })),
+      })),
+    );
   };
   useEffect(() => {
     if (isEditMode || initialDraft?.selectedRefDecision || loadedDefault.current || !library.data) return;
-    const rule = library.data.find(r => r.defaultRule);
-    if (rule) { loadedDefault.current = true; applyRule(rule); }
+    const rule = library.data.find((r) => r.defaultRule);
+    if (rule) {
+      loadedDefault.current = true;
+      applyRule(rule);
+    }
   }, [library.data, isEditMode, initialDraft]);
   // bản nháp lưu trên máy không giữ file: mở lại nháp thì lấy lại file PDF của quyết định đã chọn trong thư viện
   useEffect(() => {
     if (isEditMode || !library.data || !initialDraft?.selectedRefDecision) return;
-    const rule = library.data.find(r => r.id === initialDraft.selectedRefDecision);
-    if (rule?.decisionFileName) setCurrentFile(c => c ?? { decisionId: rule.id, name: rule.decisionFileName! });
+    const rule = library.data.find((r) => r.id === initialDraft.selectedRefDecision);
+    if (rule?.decisionFileName) setCurrentFile((c) => c ?? { decisionId: rule.id, name: rule.decisionFileName! });
   }, [library.data, isEditMode, initialDraft]);
 
   // Every round starts with all three required phase types.
-  const [phases, setPhases] = useState<PhaseItemState[]>(
-    () =>
-      initialDraft?.phases || createInitialPhases()
-  );
+  const [phases, setPhases] = useState<PhaseItemState[]>(() => initialDraft?.phases || createInitialPhases());
   const [selectedPhaseIndex, setSelectedPhaseIndex] = useState<number>(0);
 
   // ── Step 4: library templates copied (and activated) into the round once it is created ──
-  const [selectedTemplateIds, setSelectedTemplateIds] = useState<string[]>(() => initialDraft?.selectedTemplateIds || []);
+  const [selectedTemplateIds, setSelectedTemplateIds] = useState<string[]>(
+    () => initialDraft?.selectedTemplateIds || [],
+  );
   const libraryTemplates = useLibraryTemplates();
   const roundTemplates = useFormTemplates(isEditMode ? editingRoundId || "" : "");
-  const selectedTemplates = (libraryTemplates.data ?? []).filter(t => selectedTemplateIds.includes(t.id));
-  const missingForms = (["MAU_1", "MAU_2"] as const).filter(type => !selectedTemplates.some(t => t.templateType?.toUpperCase() === type));
+  const selectedTemplates = (libraryTemplates.data ?? []).filter((t) => selectedTemplateIds.includes(t.id));
+  const missingForms = (["MAU_1", "MAU_2"] as const).filter(
+    (type) => !selectedTemplates.some((t) => t.templateType?.toUpperCase() === type),
+  );
 
   // ── Mutations ──
   const { mutate: createRound, isPending: isCreating } = useCreateInnovationRound();
@@ -279,7 +318,11 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       }
       setPassingScore(decision.passingScore ?? 80);
       setSelectedRefDecision(decision.sourceDecisionId ?? "");
-      setCurrentFile(decision.decisionFileName ? { decisionId: decision.innovation_decision_id, name: decision.decisionFileName } : null);
+      setCurrentFile(
+        decision.decisionFileName
+          ? { decisionId: decision.innovation_decision_id, name: decision.decisionFileName }
+          : null,
+      );
       if (decision.contentGuide) setContentGuide(decision.contentGuide);
       if (decision.scoringCriteria && decision.scoringCriteria.length > 0) {
         setCriteriaList(
@@ -297,16 +340,14 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                 name: sc.name,
                 maxScore: sc.maxScore,
               })),
-          }))
+          })),
         );
       }
     }
 
     const phasesFromApi = editDetail.innovationPhases;
     if (phasesFromApi && phasesFromApi.length > 0) {
-      const sorted = [...phasesFromApi].sort(
-        (a, b) => (a.phaseOrder ?? 0) - (b.phaseOrder ?? 0)
-      );
+      const sorted = [...phasesFromApi].sort((a, b) => (a.phaseOrder ?? 0) - (b.phaseOrder ?? 0));
       setPhases(
         sorted.map((p, idx) => ({
           id: p.id || `phase-${idx + 1}`,
@@ -319,7 +360,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
           isDeadline: false, // bỏ "hạn chót ràng buộc cho các Khoa" (2026-12-15): khoa gia hạn trong khung đợt
           allowLateSubmission: !!p.allowLateSubmission,
           lateSubmissionUntil: p.lateSubmissionUntil ? format(new Date(p.lateSubmissionUntil), "yyyy-MM-dd") : "",
-        }))
+        })),
       );
     }
     toast.success(COMMON_UI_MESSAGES.roundLoadedForEdit);
@@ -347,14 +388,10 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
   // ── Smart Round Selection: If "Đợt 1" exists in the chosen academic year, auto-switch to "Đợt 2" ──
   useEffect(() => {
     if (isEditMode || !academicYear || existingRounds.length === 0) return;
-    const sameYearRounds = existingRounds.filter(
-      (r) =>
-        r.academicYear === academicYear &&
-        r.name
-    );
+    const sameYearRounds = existingRounds.filter((r) => r.academicYear === academicYear && r.name);
 
     const hasRound1 = sameYearRounds.some(
-      (r) => r.name.toLowerCase().includes("đợt 1") || r.name.toLowerCase().includes("dot 1")
+      (r) => r.name.toLowerCase().includes("đợt 1") || r.name.toLowerCase().includes("dot 1"),
     );
 
     if (hasRound1 && roundNumber === "Đợt 1") {
@@ -436,7 +473,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       setStartDate("");
       setEndDate("");
       setDescription("");
-      const rule = library.data?.find(r => r.defaultRule);
+      const rule = library.data?.find((r) => r.defaultRule);
       if (rule) applyRule(rule);
       setPhases(createInitialPhases());
       setSelectedPhaseIndex(0);
@@ -451,8 +488,6 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     return criteriaList.reduce((acc, c) => acc + (Number(c.maxScore) || 0), 0);
   }, [criteriaList]);
 
-
-
   // ── Validation Rules for Each Step ──
   const step1Errors = useMemo(() => {
     const errors: string[] = [];
@@ -466,7 +501,9 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     // Không cho trùng đợt: cùng tên trong cùng năm học (BE kiểm tra lại). Đợt khác / năm học khác được chồng thời gian.
     const others = existingRounds.filter((r) => r.id !== editingRoundId && r.innovationRoundStatus !== "DISABLED");
     const name = effectiveName.trim().toLowerCase();
-    const sameName = others.find((r) => r.name?.trim().toLowerCase() === name && (r.academicYear ?? "") === academicYear);
+    const sameName = others.find(
+      (r) => r.name?.trim().toLowerCase() === name && (r.academicYear ?? "") === academicYear,
+    );
     if (sameName) errors.push(`Đã có "${sameName.name}" trong năm học này`);
     return errors;
   }, [customName, roundNumber, academicYear, startDate, endDate, existingRounds, editingRoundId, effectiveName]);
@@ -483,15 +520,33 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     criteriaList.forEach((crit, cIdx) => {
       const critMax = Number(crit.maxScore) || 0;
 
-      if (crit.scoringMode !== "LEVEL" && crit.subCriteria.reduce((sum, sub) => sum + Number(sub.maxScore), 0) > critMax) {
-        errors.push({ critIdx: cIdx, critName: crit.name,
-          message: `Tổng điểm tối đa mục con vượt ${critMax} điểm của tiêu chí ${cIdx + 1}.` });
+      if (
+        crit.scoringMode !== "LEVEL" &&
+        crit.subCriteria.reduce((sum, sub) => sum + Number(sub.maxScore), 0) > critMax
+      ) {
+        errors.push({
+          critIdx: cIdx,
+          critName: crit.name,
+          message: `Tổng điểm tối đa mục con vượt ${critMax} điểm của tiêu chí ${cIdx + 1}.`,
+        });
       }
-      if (crit.scoringMode === "LEVEL" && (!crit.subCriteria.length || Math.max(...crit.subCriteria.map(s => s.maxScore)) !== critMax))
-        errors.push({critIdx:cIdx,critName:crit.name,message:`Tiêu chí ${cIdx+1} phải có mức cao nhất bằng ${critMax} điểm.`});
+      if (
+        crit.scoringMode === "LEVEL" &&
+        (!crit.subCriteria.length || Math.max(...crit.subCriteria.map((s) => s.maxScore)) !== critMax)
+      )
+        errors.push({
+          critIdx: cIdx,
+          critName: crit.name,
+          message: `Tiêu chí ${cIdx + 1} phải có mức cao nhất bằng ${critMax} điểm.`,
+        });
       crit.subCriteria.forEach((sub, sIdx) => {
         const subScore = Number(sub.maxScore) || 0;
-        if (!sub.name.trim() || !Number.isInteger(sub.maxScore) || subScore < (crit.scoringMode === "LEVEL" ? 0 : 1) || subScore > critMax) {
+        if (
+          !sub.name.trim() ||
+          !Number.isInteger(sub.maxScore) ||
+          subScore < (crit.scoringMode === "LEVEL" ? 0 : 1) ||
+          subScore > critMax
+        ) {
           errors.push({
             critIdx: cIdx,
             critName: crit.name || `Tiêu chí ${cIdx + 1}`,
@@ -506,7 +561,8 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
 
   const step2Errors = useMemo(() => {
     const errors: string[] = [];
-    if (!Number.isInteger(passingScore) || passingScore < 1 || passingScore > 100) errors.push("Ngưỡng đạt phải từ 1 đến 100");
+    if (!Number.isInteger(passingScore) || passingScore < 1 || passingScore > 100)
+      errors.push("Ngưỡng đạt phải từ 1 đến 100");
     if (!decisionNumber.trim()) errors.push("Số quyết định pháp lý");
     if (!decisionTitle.trim()) errors.push("Trích yếu quyết định");
     if (!issuedDate) errors.push("Ngày ban hành quyết định");
@@ -516,7 +572,9 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     if (criteriaList.length === 0) {
       errors.push("Cần ít nhất 1 tiêu chí đánh giá");
     }
-    const emptyCrit = criteriaList.find((c) => !c.name.trim() || !Number.isInteger(c.maxScore) || c.maxScore <= 0 || c.maxScore > 100);
+    const emptyCrit = criteriaList.find(
+      (c) => !c.name.trim() || !Number.isInteger(c.maxScore) || c.maxScore <= 0 || c.maxScore > 100,
+    );
     if (emptyCrit) {
       errors.push("Tiêu chí cần có tên và điểm tối đa nguyên từ 1 đến 100");
     }
@@ -538,13 +596,16 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       return errors;
     }
     for (const type of ["SUBMISSION", "SCORING", "ANNOUNCEMENT"] as const) {
-      if (!phases.some(p => p.phaseType === type)) errors.push(`Thiếu giai đoạn bắt buộc: ${PHASE_NAMES[type]}`);
+      if (!phases.some((p) => p.phaseType === type)) errors.push(`Thiếu giai đoạn bắt buộc: ${PHASE_NAMES[type]}`);
     }
-    if (phases.filter(p => p.isDeadline).length > 1) errors.push("Chỉ được đặt một hạn chót ràng buộc");
+    if (phases.filter((p) => p.isDeadline).length > 1) errors.push("Chỉ được đặt một hạn chót ràng buộc");
     const seen = new Set<string>();
     phases.forEach((p, i) => {
       const key = p.phaseType === "SCORING" ? `SCORING_${p.reviewCouncilLevel}` : p.phaseType;
-      if (seen.has(key)) errors.push(`GĐ ${i + 1} ("${p.name || "Chưa đặt tên"}"): Trùng loại với giai đoạn khác, mỗi loại chỉ một giai đoạn`);
+      if (seen.has(key))
+        errors.push(
+          `GĐ ${i + 1} ("${p.name || "Chưa đặt tên"}"): Trùng loại với giai đoạn khác, mỗi loại chỉ một giai đoạn`,
+        );
       seen.add(key);
     });
     const rStart = startDate ? new Date(startDate) : null;
@@ -555,14 +616,30 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       const prefix = `GĐ ${i + 1} ("${p.name || "Chưa đặt tên"}")`;
       if (!p.phaseType) errors.push(`${prefix}: Chưa chọn loại giai đoạn`);
       if (p.phaseType === "SCORING" && !p.reviewCouncilLevel) errors.push(`${prefix}: Chưa chọn cấp hội đồng`);
-      if ((p.isDeadline || p.allowLateSubmission) && p.phaseType !== "SUBMISSION") errors.push(`${prefix}: Hạn chót và nộp trễ chỉ áp dụng cho giai đoạn nộp hồ sơ`);
+      if ((p.isDeadline || p.allowLateSubmission) && p.phaseType !== "SUBMISSION")
+        errors.push(`${prefix}: Hạn chót và nộp trễ chỉ áp dụng cho giai đoạn nộp hồ sơ`);
       if (p.allowLateSubmission && !p.lateSubmissionUntil) errors.push(`${prefix}: Chưa chọn ngày "Nộp trễ đến"`);
-      if (p.allowLateSubmission && p.lateSubmissionUntil && p.endDate && p.lateSubmissionUntil <= p.endDate) errors.push(`${prefix}: Ngày "Nộp trễ đến" phải sau ngày kết thúc giai đoạn`);
-      if (p.allowLateSubmission && p.lateSubmissionUntil && endDate && p.lateSubmissionUntil > endDate) errors.push(`${prefix}: Ngày "Nộp trễ đến" không được sau ngày kết thúc đợt`);
-      if (p.allowLateSubmission && p.lateSubmissionUntil && phases.some(o => (o.phaseType === "ANNOUNCEMENT" || (o.phaseType === "SCORING" && o.reviewCouncilLevel === "TRUONG")) && o.startDate && o.startDate <= p.lateSubmissionUntil))
+      if (p.allowLateSubmission && p.lateSubmissionUntil && p.endDate && p.lateSubmissionUntil <= p.endDate)
+        errors.push(`${prefix}: Ngày "Nộp trễ đến" phải sau ngày kết thúc giai đoạn`);
+      if (p.allowLateSubmission && p.lateSubmissionUntil && endDate && p.lateSubmissionUntil > endDate)
+        errors.push(`${prefix}: Ngày "Nộp trễ đến" không được sau ngày kết thúc đợt`);
+      if (
+        p.allowLateSubmission &&
+        p.lateSubmissionUntil &&
+        phases.some(
+          (o) =>
+            (o.phaseType === "ANNOUNCEMENT" || (o.phaseType === "SCORING" && o.reviewCouncilLevel === "TRUONG")) &&
+            o.startDate &&
+            o.startDate <= p.lateSubmissionUntil,
+        )
+      )
         errors.push(`${prefix}: Ngày "Nộp trễ đến" phải trước khi bắt đầu Chấm cấp Trường và Công bố`);
       if (!p.name.trim()) errors.push(`${prefix}: Chưa nhập tên giai đoạn`);
-      if (i > 0 && phaseOrder(p.phaseType, p.reviewCouncilLevel) < phaseOrder(phases[i - 1].phaseType, phases[i - 1].reviewCouncilLevel)) {
+      if (
+        i > 0 &&
+        phaseOrder(p.phaseType, p.reviewCouncilLevel) <
+          phaseOrder(phases[i - 1].phaseType, phases[i - 1].reviewCouncilLevel)
+      ) {
         errors.push(`${prefix}: Thứ tự phải là nộp hồ sơ, chấm điểm, sau đó công bố`);
       }
       if (!p.startDate) errors.push(`${prefix}: Chưa chọn ngày bắt đầu`);
@@ -596,8 +673,12 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       const before = out[i - 1];
       let start = phase.startDate;
       if (i === 0 && !start && startDate) start = startDate;
-      if (before?.endDate && previous[i - 1]?.id === before.id && previous[i - 1]?.endDate !== before.endDate
-          && (!start || start <= before.endDate)) {
+      if (
+        before?.endDate &&
+        previous[i - 1]?.id === before.id &&
+        previous[i - 1]?.endDate !== before.endDate &&
+        (!start || start <= before.endDate)
+      ) {
         start = addDays(before.endDate, 1);
       }
       out.push(start === phase.startDate ? phase : { ...phase, startDate: start });
@@ -607,24 +688,38 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
 
   const handleAddPhase = () => {
     // mỗi đợt có đúng một Nộp, Chấm Khoa, Chấm Trường, Công bố: thêm loại còn thiếu, đủ rồi thì không thêm
-    const slot = ([["SUBMISSION", "KHOA"], ["SCORING", "KHOA"], ["SCORING", "TRUONG"], ["ANNOUNCEMENT", "KHOA"]] as const)
-      .find(([type, level]) => !phases.some(p => p.phaseType === type && (type !== "SCORING" || p.reviewCouncilLevel === level)));
-    if (!slot) { toast.info("Đợt đã đủ 4 giai đoạn: Nộp hồ sơ, Chấm cấp Khoa, Chấm cấp Trường, Công bố"); return; }
+    const slot = (
+      [
+        ["SUBMISSION", "KHOA"],
+        ["SCORING", "KHOA"],
+        ["SCORING", "TRUONG"],
+        ["ANNOUNCEMENT", "KHOA"],
+      ] as const
+    ).find(
+      ([type, level]) =>
+        !phases.some((p) => p.phaseType === type && (type !== "SCORING" || p.reviewCouncilLevel === level)),
+    );
+    if (!slot) {
+      toast.info("Đợt đã đủ 4 giai đoạn: Nộp hồ sơ, Chấm cấp Khoa, Chấm cấp Trường, Công bố");
+      return;
+    }
     const [defaultType, newLevel] = slot as [PhaseType, ReviewCouncilLevel];
-    const nextIndex = phases.findIndex(p => phaseOrder(p.phaseType, p.reviewCouncilLevel) > phaseOrder(defaultType, newLevel));
+    const nextIndex = phases.findIndex(
+      (p) => phaseOrder(p.phaseType, p.reviewCouncilLevel) > phaseOrder(defaultType, newLevel),
+    );
     const insertAt = nextIndex < 0 ? phases.length : nextIndex;
     // a new phase starts with empty dates: pre-filled dates would have to be corrected one by one
     const newPhase: PhaseItemState = {
-        id: `phase-${Date.now()}`,
-        name: defaultPhaseName(defaultType, newLevel),
-        phaseType: defaultType,
-        reviewCouncilLevel: newLevel,
-        startDate: "",
-        endDate: "",
-        description: "",
-        isDeadline: false,
-        allowLateSubmission: false,
-        lateSubmissionUntil: "",
+      id: `phase-${Date.now()}`,
+      name: defaultPhaseName(defaultType, newLevel),
+      phaseType: defaultType,
+      reviewCouncilLevel: newLevel,
+      startDate: "",
+      endDate: "",
+      description: "",
+      isDeadline: false,
+      allowLateSubmission: false,
+      lateSubmissionUntil: "",
     };
     setPhases([...phases.slice(0, insertAt), newPhase, ...phases.slice(insertAt)]);
     setSelectedPhaseIndex(insertAt);
@@ -648,9 +743,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
 
     if (currentStep === 3) {
       if (!isStep3Valid) {
-        toast.error(
-          `Chưa đủ điều kiện chuyển bước: ${step3Errors[0] || "Vui lòng kiểm tra lại thời gian giai đoạn"}`
-        );
+        toast.error(`Chưa đủ điều kiện chuyển bước: ${step3Errors[0] || "Vui lòng kiểm tra lại thời gian giai đoạn"}`);
         return;
       }
     }
@@ -665,10 +758,16 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
 
   // Scoring only (criteria + passing score) from a library rule set; the decision fields stay as they are.
   const handleApplyScoring = (refId: string) => {
-    const rule = library.data?.find(d => d.id === refId);
+    const rule = library.data?.find((d) => d.id === refId);
     if (!rule) return;
     setPassingScore(rule.passingScore);
-    setCriteriaList(rule.scoringCriteria.map((c,i) => ({...c,code:String(i+1),subCriteria:(c.subCriteria ?? []).map((child,j) => ({...child,code:`${i+1}.${j+1}`}))})));
+    setCriteriaList(
+      rule.scoringCriteria.map((c, i) => ({
+        ...c,
+        code: String(i + 1),
+        subCriteria: (c.subCriteria ?? []).map((child, j) => ({ ...child, code: `${i + 1}.${j + 1}` })),
+      })),
+    );
     toast.success(`Đã áp dụng bộ điểm ${rule.decisionNumber}`);
   };
 
@@ -676,30 +775,64 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
   const handleSelectReference = (refId: string) => {
     setSelectedRefDecision(refId);
     setCustomizing(false);
-    const found = library.data?.find(d => d.id === refId);
+    const found = library.data?.find((d) => d.id === refId);
     if (found) applyRule(found);
   };
 
   const pickDecisionPdf = (file?: File) => {
     if (!file) return;
     const problem = pdfProblem(file);
-    if (problem) { toast.error(problem); return; }
-    setDecisionFile(file); setDropFile(false);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    setDecisionFile(file);
+    setDropFile(false);
   };
   /** File PDF quyết định: hiện file đang dùng (lấy từ thư viện), chưa có thì cho tải lên, có rồi thì cho thay. */
   const shownFile = dropFile ? null : currentFile;
   const decisionFileSlot = (
     <div className="flex flex-wrap items-center gap-2">
-      {decisionFile ? <span className="inline-flex items-center gap-1 text-slate-900"><FileText className="h-3.5 w-3.5 text-[#21409A]" />{decisionFile.name}<span className="text-xs text-slate-500">(lưu khi tạo đợt)</span></span>
-        : shownFile ? <button type="button" className="inline-flex items-center gap-1 text-[#21409A] hover:underline"
-            onClick={() => decisionFileApi.open(shownFile.decisionId).catch((err) => toast.error(getErrorMessage(err, "Không mở được file PDF")))}>
-            <FileText className="h-3.5 w-3.5" />{shownFile.name}</button>
-        : <span className="text-slate-500">Chưa có file</span>}
+      {decisionFile ? (
+        <span className="inline-flex items-center gap-1 text-slate-900">
+          <FileText className="h-3.5 w-3.5 text-[#21409A]" />
+          {decisionFile.name}
+          <span className="text-xs text-slate-500">(lưu khi tạo đợt)</span>
+        </span>
+      ) : shownFile ? (
+        <button
+          type="button"
+          className="inline-flex items-center gap-1 text-[#21409A] hover:underline"
+          onClick={() =>
+            decisionFileApi
+              .open(shownFile.decisionId)
+              .catch((err) => toast.error(getErrorMessage(err, "Không mở được file PDF")))
+          }
+        >
+          <FileText className="h-3.5 w-3.5" />
+          {shownFile.name}
+        </button>
+      ) : (
+        <span className="text-slate-500">Chưa có file</span>
+      )}
       <label className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-dashed border-[#21409A] px-2.5 text-xs font-medium text-[#21409A] hover:bg-blue-50">
-        <Upload className="h-3.5 w-3.5" />{decisionFile || shownFile ? "Thay file" : "Tải lên PDF"}
-        <input type="file" accept=".pdf" className="sr-only" onChange={(e) => { pickDecisionPdf(e.target.files?.[0]); e.target.value = ""; }} />
+        <Upload className="h-3.5 w-3.5" />
+        {decisionFile || shownFile ? "Thay file" : "Tải lên PDF"}
+        <input
+          type="file"
+          accept=".pdf"
+          className="sr-only"
+          onChange={(e) => {
+            pickDecisionPdf(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
       </label>
-      {decisionFile && <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setDecisionFile(null)}>Bỏ file mới</Button>}
+      {decisionFile && (
+        <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setDecisionFile(null)}>
+          Bỏ file mới
+        </Button>
+      )}
     </div>
   );
 
@@ -715,7 +848,8 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       }
     }
     void queryClient.invalidateQueries({ queryKey: templateKeys.all });
-    if (failed.length) toast.error(`Chưa gắn/kích hoạt được: ${failed.join("; ")}. Kiểm tra lại ở tab Biểu mẫu.`, { duration: 15000 });
+    if (failed.length)
+      toast.error(`Chưa gắn/kích hoạt được: ${failed.join("; ")}. Kiểm tra lại ở tab Biểu mẫu.`, { duration: 15000 });
     else toast.success(`Đã gắn và kích hoạt ${selectedTemplates.length} biểu mẫu cho đợt.`);
   };
 
@@ -791,15 +925,17 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
         {
           onSuccess: async (res) => {
             await syncDecisionFile(res.data.result?.innovationDecisionResponse?.innovation_decision_id);
-            toast.success(res.data.result?.innovationRound?.innovationRoundStatus === "ACTIVE"
-              ? COMMON_UI_MESSAGES.roundSavedAndActivated
-              : COMMON_UI_MESSAGES.roundSaved);
+            toast.success(
+              res.data.result?.innovationRound?.innovationRoundStatus === "ACTIVE"
+                ? COMMON_UI_MESSAGES.roundSavedAndActivated
+                : COMMON_UI_MESSAGES.roundSaved,
+            );
             onSuccess(editingRoundId);
           },
           onError: (err: any) => {
             toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.roundUpdateFailed));
           },
-        }
+        },
       );
       return;
     }
@@ -807,9 +943,11 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     createRound(payload, {
       onSuccess: async (res) => {
         localStorage.removeItem(roundDraftKey());
-        toast.success(res.data.result?.innovationRound?.innovationRoundStatus === "ACTIVE"
-          ? COMMON_UI_MESSAGES.roundCreatedAndActivated
-          : COMMON_UI_MESSAGES.roundCreated);
+        toast.success(
+          res.data.result?.innovationRound?.innovationRoundStatus === "ACTIVE"
+            ? COMMON_UI_MESSAGES.roundCreatedAndActivated
+            : COMMON_UI_MESSAGES.roundCreated,
+        );
         const roundId = res.data.result?.innovationRound?.id;
         await syncDecisionFile(res.data.result?.innovationDecisionResponse?.innovation_decision_id);
         if (roundId && selectedTemplates.length) await attachTemplates(roundId);
@@ -831,11 +969,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
   }
 
   // Chặn chỉnh sửa nếu đợt không ở trạng thái DRAFT
-  if (
-    isEditMode &&
-    editDetail?.innovationRound &&
-    editDetail.innovationRound.innovationRoundStatus !== "DRAFT"
-  ) {
+  if (isEditMode && editDetail?.innovationRound && editDetail.innovationRound.innovationRoundStatus !== "DRAFT") {
     return (
       <div className="rounded-xl border border-amber-300 bg-amber-50/90 p-6 text-amber-900 shadow-sm max-w-2xl mx-auto my-12">
         <div className="flex items-start gap-4">
@@ -850,10 +984,10 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                 {editDetail.innovationRound.innovationRoundStatus === "ACTIVE"
                   ? "Đang hoạt động"
                   : editDetail.innovationRound.innovationRoundStatus === "COMPLETE"
-                  ? "Hoàn thành"
-                  : editDetail.innovationRound.innovationRoundStatus === "DISABLED"
-                  ? "Đã huỷ"
-                  : editDetail.innovationRound.innovationRoundStatus}
+                    ? "Hoàn thành"
+                    : editDetail.innovationRound.innovationRoundStatus === "DISABLED"
+                      ? "Đã huỷ"
+                      : editDetail.innovationRound.innovationRoundStatus}
               </Badge>
               .
             </p>
@@ -927,17 +1061,19 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
               </Button>
             )}
 
-            {currentStep < LAST_STEP && <Button
-              type="button"
-              variant="soft"
-              size="sm"
-              onClick={handleSubmitRound}
-              disabled={isSubmitting}
-              className="h-9 px-3 text-sm font-medium gap-1"
-            >
-              <Save className="h-3 w-3" />
-              {isEditMode ? "Lưu bản nháp" : "Lưu nháp"}
-            </Button>}
+            {currentStep < LAST_STEP && (
+              <Button
+                type="button"
+                variant="soft"
+                size="sm"
+                onClick={handleSubmitRound}
+                disabled={isSubmitting}
+                className="h-9 px-3 text-sm font-medium gap-1"
+              >
+                <Save className="h-3 w-3" />
+                {isEditMode ? "Lưu bản nháp" : "Lưu nháp"}
+              </Button>
+            )}
 
             {/* Only the last step has an action up here; each step keeps its own "Tiếp theo" at the bottom */}
             {currentStep === LAST_STEP && (
@@ -965,8 +1101,12 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
           steps={WIZARD_STEPS}
           current={currentStep}
           onStep={setCurrentStep}
-          canGoTo={step => step === 1 || (step === 2 && isStep1Valid) || (step === 3 && isStep1Valid && isStep2Valid)
-            || (step >= 4 && isStep1Valid && isStep2Valid && isStep3Valid)}
+          canGoTo={(step) =>
+            step === 1 ||
+            (step === 2 && isStep1Valid) ||
+            (step === 3 && isStep1Valid && isStep2Valid) ||
+            (step >= 4 && isStep1Valid && isStep2Valid && isStep3Valid)
+          }
         />
       </div>
 
@@ -1128,43 +1268,85 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
         <Card className="border-slate-200/90 shadow-2xs bg-white">
           <CardContent className="space-y-4 p-3.5 sm:p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm text-slate-600">Lấy từ thư viện <span className="font-medium text-slate-900">Quyết định &amp; thang điểm</span>. Sửa riêng cho đợt này thì bấm Tuỳ chỉnh.</p>
+              <p className="text-sm text-slate-600">
+                Lấy từ thư viện <span className="font-medium text-slate-900">Quyết định &amp; thang điểm</span>. Sửa
+                riêng cho đợt này thì bấm Tuỳ chỉnh.
+              </p>
               <div className="flex flex-wrap items-center gap-2">
                 <div className="w-full sm:w-72">
                   <Select value={selectedRefDecision} onValueChange={handleSelectReference}>
-                    <SelectTrigger className="h-9 bg-blue-50/50 text-xs border-blue-200 text-[#21409A] font-medium" aria-label="Chọn quyết định từ thư viện">
+                    <SelectTrigger
+                      className="h-9 bg-blue-50/50 text-xs border-blue-200 text-[#21409A] font-medium"
+                      aria-label="Chọn quyết định từ thư viện"
+                    >
                       <SelectValue placeholder="Chọn quyết định từ thư viện…" />
                     </SelectTrigger>
                     <SelectContent>
                       {(library.data ?? []).map((ref) => (
-                        <SelectItem key={ref.id} value={ref.id}>{ref.decisionNumber} - {ref.title.slice(0, 32)}...</SelectItem>
+                        <SelectItem key={ref.id} value={ref.id}>
+                          {ref.decisionNumber} - {ref.title.slice(0, 32)}...
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
-                <Button type="button" variant="soft" size="sm" className="h-9 gap-1.5 text-xs" onClick={() => setCustomizing(true)}>
-                  <Pencil className="h-3.5 w-3.5" />Tuỳ chỉnh
+                <Button
+                  type="button"
+                  variant="soft"
+                  size="sm"
+                  className="h-9 gap-1.5 text-xs"
+                  onClick={() => setCustomizing(true)}
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  Tuỳ chỉnh
                 </Button>
               </div>
             </div>
-            <DecisionOverview collapseGuide fileSlot={decisionFileSlot} data={{
-              decisionNumber, title: decisionTitle, issuedDate,
-              file: dropFile ? null : currentFile, contentGuide, passingScore,
-              criteria: criteriaList.map(c => ({ name: c.name, maxScore: c.maxScore, scoringMode: c.scoringMode ?? "SUM", subCriteriaRequests: c.subCriteria.map(child => ({ name: child.name, maxScore: child.maxScore })) })),
-            }} />
+            <DecisionOverview
+              collapseGuide
+              fileSlot={decisionFileSlot}
+              data={{
+                decisionNumber,
+                title: decisionTitle,
+                issuedDate,
+                file: dropFile ? null : currentFile,
+                contentGuide,
+                passingScore,
+                criteria: criteriaList.map((c) => ({
+                  name: c.name,
+                  maxScore: c.maxScore,
+                  scoringMode: c.scoringMode ?? "SUM",
+                  subCriteriaRequests: c.subCriteria.map((child) => ({ name: child.name, maxScore: child.maxScore })),
+                })),
+              }}
+            />
             <div className="flex items-center justify-between border-t border-slate-100 pt-3.5">
-              <Button type="button" variant="outline" size="sm" onClick={handlePrevStep} className="h-8 gap-1.5 text-xs font-medium">
-                <ArrowLeft className="h-3.5 w-3.5" />Quay lại bước 1
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handlePrevStep}
+                className="h-8 gap-1.5 text-xs font-medium"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Quay lại bước 1
               </Button>
               <div className="flex items-center gap-3">
                 {!isStep2Valid && (
                   <span className="text-xs text-amber-600 font-medium flex items-center gap-1">
-                    <AlertCircle className="h-3.5 w-3.5 text-amber-500 shrink-0" />{step2Errors[0]}
+                    <AlertCircle className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                    {step2Errors[0]}
                   </span>
                 )}
-                <Button type="button" size="sm" onClick={handleNextStep} disabled={!isStep2Valid}
-                  className="h-8 bg-[#21409A] hover:bg-[#21409A]/90 text-white font-semibold text-xs gap-1.5 shadow-2xs px-4 disabled:opacity-50 disabled:cursor-not-allowed">
-                  Tiếp theo<ArrowRight className="h-3.5 w-3.5" />
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleNextStep}
+                  disabled={!isStep2Valid}
+                  className="h-8 bg-[#21409A] hover:bg-[#21409A]/90 text-white font-semibold text-xs gap-1.5 shadow-2xs px-4 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Tiếp theo
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </Button>
               </div>
             </div>
@@ -1177,25 +1359,26 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
           {/* Section A: Quyết định ban hành */}
           <Card className="border-slate-200/90 shadow-2xs bg-white">
             <CardContent className="space-y-3 p-3.5 sm:p-4">
-              <SectionHeader icon={FileText} title="Thông tin quyết định" actions={
-                <div className="w-full sm:w-80">
-                  <Select
-                    value={selectedRefDecision}
-                    onValueChange={handleSelectReference}
-                  >
-                    <SelectTrigger className="h-9 bg-blue-50/50 text-xs border-blue-200 text-[#21409A] font-medium">
-                      <SelectValue placeholder="Chọn quyết định từ thư viện…" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(library.data ?? []).map((ref) => (
-                        <SelectItem key={ref.id} value={ref.id}>
-                          {ref.decisionNumber} - {ref.title.slice(0, 32)}...
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              } />
+              <SectionHeader
+                icon={FileText}
+                title="Thông tin quyết định"
+                actions={
+                  <div className="w-full sm:w-80">
+                    <Select value={selectedRefDecision} onValueChange={handleSelectReference}>
+                      <SelectTrigger className="h-9 bg-blue-50/50 text-xs border-blue-200 text-[#21409A] font-medium">
+                        <SelectValue placeholder="Chọn quyết định từ thư viện…" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(library.data ?? []).map((ref) => (
+                          <SelectItem key={ref.id} value={ref.id}>
+                            {ref.decisionNumber} - {ref.title.slice(0, 32)}...
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                }
+              />
 
               <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
                 <div className="space-y-1.5">
@@ -1225,9 +1408,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
 
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-slate-800">
-                    Ngày ban hành
-                  </Label>
+                  <Label className="text-xs font-semibold text-slate-800">Ngày ban hành</Label>
                   <Input
                     type="date"
                     value={issuedDate}
@@ -1238,14 +1419,16 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
 
                 {/* File PDF Quyết định */}
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-slate-800">
-                    File PDF Quyết định đính kèm
-                  </Label>
+                  <Label className="text-xs font-semibold text-slate-800">File PDF Quyết định đính kèm</Label>
                   <div className="flex items-center gap-3">
                     <label className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50/60 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors">
                       <Upload className="h-4 w-4 text-[#21409A]" />
                       <span className="truncate">
-                        {decisionFile ? decisionFile.name : currentFile && !dropFile ? "Thay file PDF khác" : "Tải lên file PDF quyết định"}
+                        {decisionFile
+                          ? decisionFile.name
+                          : currentFile && !dropFile
+                            ? "Thay file PDF khác"
+                            : "Tải lên file PDF quyết định"}
                       </span>
                       <input
                         type="file"
@@ -1256,8 +1439,12 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                           e.target.value = "";
                           if (!file) return;
                           const problem = pdfProblem(file);
-                          if (problem) { toast.error(problem); return; }
-                          setDecisionFile(file); setDropFile(false);
+                          if (problem) {
+                            toast.error(problem);
+                            return;
+                          }
+                          setDecisionFile(file);
+                          setDropFile(false);
                         }}
                       />
                     </label>
@@ -1268,22 +1455,34 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                         size="icon"
                         className="h-8 w-8 text-slate-400 hover:text-red-600"
                         aria-label="Gỡ file PDF"
-                        onClick={() => { if (decisionFile) setDecisionFile(null); else setDropFile(true); }}
+                        onClick={() => {
+                          if (decisionFile) setDecisionFile(null);
+                          else setDropFile(true);
+                        }}
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     )}
                   </div>
                   {currentFile && !decisionFile && !dropFile && (
-                    <button type="button" className="inline-flex items-center gap-1 text-xs text-[#21409A] hover:underline"
-                      onClick={() => decisionFileApi.open(currentFile.decisionId).catch((err) => toast.error(getErrorMessage(err, "Không mở được file PDF")))}>
-                      <FileText className="h-3.5 w-3.5" />Đang dùng: {currentFile.name}
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 text-xs text-[#21409A] hover:underline"
+                      onClick={() =>
+                        decisionFileApi
+                          .open(currentFile.decisionId)
+                          .catch((err) => toast.error(getErrorMessage(err, "Không mở được file PDF")))
+                      }
+                    >
+                      <FileText className="h-3.5 w-3.5" />
+                      Đang dùng: {currentFile.name}
                     </button>
                   )}
-                  {dropFile && currentFile && <p className="text-xs text-amber-700">File {currentFile.name} sẽ được gỡ khỏi đợt khi lưu.</p>}
+                  {dropFile && currentFile && (
+                    <p className="text-xs text-amber-700">File {currentFile.name} sẽ được gỡ khỏi đợt khi lưu.</p>
+                  )}
                 </div>
               </div>
-
             </CardContent>
           </Card>
 
@@ -1296,7 +1495,9 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                   onChange={setContentGuide}
                   placeholder="Soạn thảo nội dung quy định, điều 4 tiêu chuẩn công nhận..."
                   onSuggest={() => {
-                    setContentGuide(library.data?.find(r => r.id === selectedRefDecision)?.contentGuide ?? contentGuide);
+                    setContentGuide(
+                      library.data?.find((r) => r.id === selectedRefDecision)?.contentGuide ?? contentGuide,
+                    );
                     toast.success(COMMON_UI_MESSAGES.roundGuideTemplateLoaded);
                   }}
                   suggestLabel="Gợi ý từ quyết định trước"
@@ -1305,35 +1506,77 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
             </CardContent>
           </Card>
 
-          <Card className="border-slate-200/90 shadow-2xs bg-white"><CardContent className="space-y-4 p-3.5 sm:p-4">
-            <SectionHeader icon={Scale} title="Thang điểm của đợt" actions={<>
-              <Button type="button" variant="soft" size="sm" onClick={() => void downloadScoringTemplate(criteriaRequests())}>
-                <FileSpreadsheet className="h-4 w-4" />Tải file mẫu
-              </Button>
-              <label className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-dashed border-[#21409A] px-3 text-xs font-medium text-[#21409A] hover:bg-blue-50">
-                <Upload className="h-4 w-4" />Nhập Excel
-                <input type="file" accept=".xlsx,.xls" className="sr-only" onChange={e => { void importScoringExcel(e.target.files?.[0]); e.target.value = ""; }} />
-              </label>
-              <div className="w-full sm:w-80">
-                <Select value="" onValueChange={handleApplyScoring}>
-                  <SelectTrigger className="h-9 bg-blue-50/50 text-xs border-blue-200 text-[#21409A] font-medium" aria-label="Chỉ lấy thang điểm từ quyết định khác">
-                    <SelectValue placeholder="Chỉ lấy thang điểm từ quyết định…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(library.data ?? []).map((ref) => (
-                      <SelectItem key={ref.id} value={ref.id}>
-                        {ref.decisionNumber} · {ref.scoringCriteria.length} tiêu chí · đạt ≥ {ref.passingScore}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </>} />
-            <p className="text-sm text-slate-600">Mỗi đợt lưu một bản sao riêng. Điều chỉnh ở đây chỉ áp dụng cho đợt này.</p>
-            {library.isError && <p role="alert" className="text-red-700">Không tải được thư viện quyết định. <button type="button" onClick={() => library.refetch()}>Thử lại</button></p>}
-            <ScoringCriteriaEditor passingScore={passingScore} onPassingScore={setPassingScore}
-              criteria={criteriaList.map(c => ({name:c.name,maxScore:c.maxScore,scoringMode:c.scoringMode ?? "SUM",subCriteriaRequests:c.subCriteria.map(child => ({name:child.name,maxScore:child.maxScore}))}))}
-              onChange={criteria => setCriteriaList(criteriaState(criteria))} />
+          <Card className="border-slate-200/90 shadow-2xs bg-white">
+            <CardContent className="space-y-4 p-3.5 sm:p-4">
+              <SectionHeader
+                icon={Scale}
+                title="Thang điểm của đợt"
+                actions={
+                  <>
+                    <Button
+                      type="button"
+                      variant="soft"
+                      size="sm"
+                      onClick={() => void downloadScoringTemplate(criteriaRequests())}
+                    >
+                      <FileSpreadsheet className="h-4 w-4" />
+                      Tải file mẫu
+                    </Button>
+                    <label className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-dashed border-[#21409A] px-3 text-xs font-medium text-[#21409A] hover:bg-blue-50">
+                      <Upload className="h-4 w-4" />
+                      Nhập Excel
+                      <input
+                        type="file"
+                        accept=".xlsx,.xls"
+                        className="sr-only"
+                        onChange={(e) => {
+                          void importScoringExcel(e.target.files?.[0]);
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                    <div className="w-full sm:w-80">
+                      <Select value="" onValueChange={handleApplyScoring}>
+                        <SelectTrigger
+                          className="h-9 bg-blue-50/50 text-xs border-blue-200 text-[#21409A] font-medium"
+                          aria-label="Chỉ lấy thang điểm từ quyết định khác"
+                        >
+                          <SelectValue placeholder="Chỉ lấy thang điểm từ quyết định…" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {(library.data ?? []).map((ref) => (
+                            <SelectItem key={ref.id} value={ref.id}>
+                              {ref.decisionNumber} · {ref.scoringCriteria.length} tiêu chí · đạt ≥ {ref.passingScore}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </>
+                }
+              />
+              <p className="text-sm text-slate-600">
+                Mỗi đợt lưu một bản sao riêng. Điều chỉnh ở đây chỉ áp dụng cho đợt này.
+              </p>
+              {library.isError && (
+                <p role="alert" className="text-red-700">
+                  Không tải được thư viện quyết định.{" "}
+                  <button type="button" onClick={() => library.refetch()}>
+                    Thử lại
+                  </button>
+                </p>
+              )}
+              <ScoringCriteriaEditor
+                passingScore={passingScore}
+                onPassingScore={setPassingScore}
+                criteria={criteriaList.map((c) => ({
+                  name: c.name,
+                  maxScore: c.maxScore,
+                  scoringMode: c.scoringMode ?? "SUM",
+                  subCriteriaRequests: c.subCriteria.map((child) => ({ name: child.name, maxScore: child.maxScore })),
+                }))}
+                onChange={(criteria) => setCriteriaList(criteriaState(criteria))}
+              />
               {/* ── Nút điều hướng gộp trực tiếp vào bên trong Card ── */}
               <div className="flex items-center justify-between border-t border-slate-100 pt-3.5 mt-4">
                 <Button
@@ -1379,11 +1622,11 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
           <CardContent className="space-y-3 p-3.5 sm:p-4">
             <SectionHeader icon={Layers} title="Giai đoạn & thời gian" />
             <div>
-                <p className="text-sm text-slate-700">
-                  Thời gian giai đoạn phải nằm trong khung thời gian của đợt sáng kiến (
-                  {startDate ? format(new Date(startDate), "dd/MM/yyyy") : "?"} đến{" "}
-                  {endDate ? format(new Date(endDate), "dd/MM/yyyy") : "?"}).
-                </p>
+              <p className="text-sm text-slate-700">
+                Thời gian giai đoạn phải nằm trong khung thời gian của đợt sáng kiến (
+                {startDate ? format(new Date(startDate), "dd/MM/yyyy") : "?"} đến{" "}
+                {endDate ? format(new Date(endDate), "dd/MM/yyyy") : "?"}).
+              </p>
             </div>
 
             <RoundPhaseEditor
@@ -1442,35 +1685,61 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       {currentStep === 4 && (
         <Card className="border-slate-200/90 shadow-2xs bg-white">
           <CardContent className="space-y-3 p-3.5 sm:p-4">
-            <SectionHeader icon={FileStack} title="Biểu mẫu áp dụng" actions={!isEditMode && (
-                <>
-                  <Button type="button" variant="outline" size="sm" onClick={() => void libraryTemplates.refetch()} className="gap-1.5">
-                    <RefreshCw className="h-4 w-4" aria-hidden />Làm mới
-                  </Button>
-                  <Button type="button" variant="soft" size="sm" className="gap-1.5 text-[#21409A]"
-                    onClick={() => window.open("/innovation-rounds?tab=templates", "_blank", "noopener")}>
-                    <ExternalLink className="h-4 w-4" aria-hidden />Cấu hình biểu mẫu
-                  </Button>
-                </>
-              )} />
+            <SectionHeader
+              icon={FileStack}
+              title="Biểu mẫu áp dụng"
+              actions={
+                !isEditMode && (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void libraryTemplates.refetch()}
+                      className="gap-1.5"
+                    >
+                      <RefreshCw className="h-4 w-4" aria-hidden />
+                      Làm mới
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="soft"
+                      size="sm"
+                      className="gap-1.5 text-[#21409A]"
+                      onClick={() => window.open("/innovation-rounds?tab=templates", "_blank", "noopener")}
+                    >
+                      <ExternalLink className="h-4 w-4" aria-hidden />
+                      Cấu hình biểu mẫu
+                    </Button>
+                  </>
+                )
+              }
+            />
 
             {isEditMode ? (
               <div className="space-y-2 text-sm text-slate-700">
                 <p>Biểu mẫu của đợt đang chỉnh sửa được quản lý ở tab Biểu mẫu.</p>
                 <ul className="list-disc pl-5">
-                  {(roundTemplates.data ?? []).map(t => <li key={t.id}>{t.name}</li>)}
+                  {(roundTemplates.data ?? []).map((t) => (
+                    <li key={t.id}>{t.name}</li>
+                  ))}
                   {!roundTemplates.data?.length && <li>Chưa gắn biểu mẫu nào.</li>}
                 </ul>
               </div>
             ) : (
               <>
                 <p className="text-sm text-slate-700">
-                  Chọn mẫu trong thư viện. Sau khi tạo đợt, các mẫu được sao chép vào đợt và <strong>kích hoạt</strong>; trạng thái của đợt không đổi.
+                  Chọn mẫu trong thư viện. Sau khi tạo đợt, các mẫu được sao chép vào đợt và <strong>kích hoạt</strong>;
+                  trạng thái của đợt không đổi.
                 </p>
                 {selectedTemplates.length > 0 && missingForms.length > 0 && (
-                  <p role="status" className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                  <p
+                    role="status"
+                    className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+                  >
                     <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
-                    Chưa chọn {missingForms.map(t => t === "MAU_1" ? "Mẫu 1" : "Mẫu 2").join(" và ")} — giảng viên cần cả Mẫu 1 và Mẫu 2 để nộp sáng kiến.
+                    Chưa chọn {missingForms.map((t) => (t === "MAU_1" ? "Mẫu 1" : "Mẫu 2")).join(" và ")} — giảng viên
+                    cần cả Mẫu 1 và Mẫu 2 để nộp sáng kiến.
                   </p>
                 )}
                 <LibraryTemplatePicker
@@ -1478,16 +1747,29 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                   loading={libraryTemplates.isLoading}
                   error={libraryTemplates.isError}
                   selected={selectedTemplateIds}
-                  onToggle={id => setSelectedTemplateIds(ids => ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id])}
-                  onSelectAll={(ids, checked) => setSelectedTemplateIds(cur => checked ? [...new Set([...cur, ...ids])] : cur.filter(x => !ids.includes(x)))}
+                  onToggle={(id) =>
+                    setSelectedTemplateIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
+                  }
+                  onSelectAll={(ids, checked) =>
+                    setSelectedTemplateIds((cur) =>
+                      checked ? [...new Set([...cur, ...ids])] : cur.filter((x) => !ids.includes(x)),
+                    )
+                  }
                   empty={
                     <div className="space-y-3">
                       <p>Thư viện chưa có biểu mẫu nào.</p>
-                      <Button type="button" size="sm" className="gap-1.5 bg-[#21409A] text-white hover:bg-[#1b347d]"
-                        onClick={() => window.open("/innovation-rounds?tab=templates", "_blank", "noopener")}>
-                        <ExternalLink className="h-4 w-4" aria-hidden />Tạo biểu mẫu
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="gap-1.5 bg-[#21409A] text-white hover:bg-[#1b347d]"
+                        onClick={() => window.open("/innovation-rounds?tab=templates", "_blank", "noopener")}
+                      >
+                        <ExternalLink className="h-4 w-4" aria-hidden />
+                        Tạo biểu mẫu
                       </Button>
-                      <p className="text-xs text-slate-500">Trang cấu hình mở ở tab mới; quay lại đây, danh sách tự cập nhật.</p>
+                      <p className="text-xs text-slate-500">
+                        Trang cấu hình mở ở tab mới; quay lại đây, danh sách tự cập nhật.
+                      </p>
                     </div>
                   }
                 />
@@ -1495,14 +1777,24 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3.5 mt-4">
-              <Button type="button" variant="outline" size="sm" onClick={handlePrevStep} className="h-8 gap-1.5 text-xs font-medium">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handlePrevStep}
+                className="h-8 gap-1.5 text-xs font-medium"
+              >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Quay lại bước 3
               </Button>
               <div className="flex items-center gap-3">
                 {!isEditMode && <span className="text-xs text-slate-600">Đã chọn {selectedTemplates.length} mẫu</span>}
-                <Button type="button" size="sm" onClick={handleNextStep}
-                  className="h-8 bg-[#21409A] hover:bg-[#21409A]/90 text-white font-semibold text-xs gap-1.5 shadow-2xs px-4">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleNextStep}
+                  className="h-8 bg-[#21409A] hover:bg-[#21409A]/90 text-white font-semibold text-xs gap-1.5 shadow-2xs px-4"
+                >
                   Tiếp theo
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Button>
@@ -1524,16 +1816,10 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
             <div className="rounded-xl border border-blue-100 bg-blue-50/30 p-5 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <div>
-                  <span className="text-xs font-semibold uppercase tracking-wider text-blue-700">
-                    Thông tin chung
-                  </span>
-                  <h4 className="text-lg font-bold text-primary mt-0.5">
-                    {effectiveName}
-                  </h4>
+                  <span className="text-xs font-semibold uppercase tracking-wider text-blue-700">Thông tin chung</span>
+                  <h4 className="text-lg font-bold text-primary mt-0.5">{effectiveName}</h4>
                 </div>
-                <Badge className="">
-                  Năm học: {academicYear}
-                </Badge>
+                <Badge className="">Năm học: {academicYear}</Badge>
               </div>
 
               <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2 text-slate-700">
@@ -1544,11 +1830,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                     {endDate ? format(new Date(endDate), "dd/MM/yyyy") : "?"}
                   </strong>
                 </div>
-                {description && (
-                  <div className="col-span-full text-slate-600 italic">
-                    "{description}"
-                  </div>
-                )}
+                {description && <div className="col-span-full text-slate-600 italic">"{description}"</div>}
               </div>
             </div>
 
@@ -1570,17 +1852,14 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                 </p>
                 {issuedDate && (
                   <p>
-                    Ngày ban hành:{" "}
-                    <strong>{format(new Date(issuedDate), "dd/MM/yyyy")}</strong>
+                    Ngày ban hành: <strong>{format(new Date(issuedDate), "dd/MM/yyyy")}</strong>
                   </p>
                 )}
               </div>
 
               {/* Criteria Summary List */}
               <div className="space-y-2 pt-1">
-                <p className="text-xs font-semibold text-slate-500 uppercase">
-                  Bảng tiêu chí thẩm định:
-                </p>
+                <p className="text-xs font-semibold text-slate-500 uppercase">Bảng tiêu chí thẩm định:</p>
                 <div className="space-y-1.5">
                   {criteriaList.map((crit, idx) => (
                     <div
@@ -1624,7 +1903,8 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                         {p.endDate ? format(new Date(p.endDate), "dd/MM/yyyy") : "?"}
                       </span>
                       <Badge variant="outline" className="text-xs">
-                        {phaseTypeLabel(p)}{p.phaseType === "SCORING" ? ` · ${p.reviewCouncilLevel === "TRUONG" ? "Trường" : "Khoa"}` : ""}
+                        {phaseTypeLabel(p)}
+                        {p.phaseType === "SCORING" ? ` · ${p.reviewCouncilLevel === "TRUONG" ? "Trường" : "Khoa"}` : ""}
                       </Badge>
                     </div>
                   </div>
@@ -1639,7 +1919,12 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
                 </span>
                 {selectedTemplates.length ? (
                   <ul className="space-y-1.5 text-sm text-slate-800">
-                    {selectedTemplates.map(t => <li key={t.id} className="flex items-center gap-2"><FileText className="h-4 w-4 text-[#21409A]" aria-hidden />{t.name}</li>)}
+                    {selectedTemplates.map((t) => (
+                      <li key={t.id} className="flex items-center gap-2">
+                        <FileText className="h-4 w-4 text-[#21409A]" aria-hidden />
+                        {t.name}
+                      </li>
+                    ))}
                   </ul>
                 ) : (
                   <p className="text-sm text-amber-800">Chưa chọn biểu mẫu — có thể gắn sau ở tab Biểu mẫu.</p>

@@ -8,43 +8,28 @@ import { AccountActions } from "@/features/users/AccountActions";
 import { ImportUsersDialog } from "@/features/users/ImportUsersDialog";
 import { isAdmin } from "@/lib/roleUtils";
 import { Building2, Pencil, Upload, Loader2, Mail, Phone, Plus, Shield, Users } from "lucide-react";
-import { useMemo,useState } from "react";
-import { Navigate,useSearchParams } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { Navigate, useSearchParams } from "react-router-dom";
 
 import {
-DataTable,
-DataTableCard,
-DataTableToolbar,
-TableActions,
-TableEditButton,
-type ColumnDef,
+  DataTable,
+  DataTableCard,
+  DataTableToolbar,
+  TableActions,
+  TableEditButton,
+  type ColumnDef,
 } from "@/components/common";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-Dialog,
-DialogContent,
-DialogHeader,
-DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-Select,
-SelectContent,
-SelectItem,
-SelectTrigger,
-SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAllDepartments } from "@/features/departments/hooks/useDepartments";
-import {
-useCreateUser,
-useUpdateUser,
-useUsers,
-} from "@/features/users/hooks/useUsers";
+import { useCreateUser, useUpdateUser, useUsers } from "@/features/users/hooks/useUsers";
 import { getRoleLabel } from "@/lib/roleUtils";
-import type { UserCreationRequest,UserResponse } from "@/services/user.types";
+import type { UserCreationRequest, UserResponse } from "@/services/user.types";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
@@ -58,15 +43,13 @@ const AVAILABLE_ROLES = [
 
 // ─── Create User Form ─────────────────────────────────────────────────────────
 
-interface UserDraft { fields: Partial<UserCreationRequest>; role: string; departmentId: string }
+interface UserDraft {
+  fields: Partial<UserCreationRequest>;
+  role: string;
+  departmentId: string;
+}
 
-function CreateUserForm({
-  onSuccess,
-  onCancel,
-}: {
-  onSuccess: () => void;
-  onCancel: () => void;
-}) {
+function CreateUserForm({ onSuccess, onCancel }: { onSuccess: () => void; onCancel: () => void }) {
   const { mutate: create, isPending } = useCreateUser();
   const { departments } = useAllDepartments();
   // đang nhập dở lưu ở trình duyệt (không lưu mật khẩu); xoá khi tạo xong
@@ -85,8 +68,13 @@ function CreateUserForm({
   } = useForm<UserCreationRequest>({ defaultValues: restored?.value.fields });
   const { password: _omitPassword, ...fields } = watch();
   void _omitPassword;
-  const discardLocal = useAutoSaveDraft<UserDraft>(localKey, { fields, role, departmentId },
-    { isEmpty: (d) => !Object.values(d.fields ?? {}).some((v) => typeof v === "string" && v.trim()) && !d.departmentId });
+  const discardLocal = useAutoSaveDraft<UserDraft>(
+    localKey,
+    { fields, role, departmentId },
+    {
+      isEmpty: (d) => !Object.values(d.fields ?? {}).some((v) => typeof v === "string" && v.trim()) && !d.departmentId,
+    },
+  );
 
   const onSubmit = (data: UserCreationRequest) => {
     create(
@@ -104,7 +92,18 @@ function CreateUserForm({
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-2">
-      {restored && <DraftRestoredNote at={restored.at} onDiscard={() => { discardLocal(); setRestored(null); reset({}); setRole("GIANG_VIEN"); setDepartmentId(""); }} />}
+      {restored && (
+        <DraftRestoredNote
+          at={restored.at}
+          onDiscard={() => {
+            discardLocal();
+            setRestored(null);
+            reset({});
+            setRole("GIANG_VIEN");
+            setDepartmentId("");
+          }}
+        />
+      )}
       {submitError && (
         <p role="alert" className="text-sm text-red-700">
           {submitError}
@@ -159,34 +158,20 @@ function CreateUserForm({
           <Label htmlFor="fullName" className="text-sm font-medium">
             Họ và tên
           </Label>
-          <Input
-            id="fullName"
-            placeholder="VD: Nguyễn Văn A"
-            {...register("fullName", { required: true })}
-            required
-          />
+          <Input id="fullName" placeholder="VD: Nguyễn Văn A" {...register("fullName", { required: true })} required />
         </div>
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="email" className="text-sm font-medium">
           Email
         </Label>
-        <Input
-          id="email"
-          type="email"
-          placeholder="example@iuh.edu.vn"
-          {...register("email")}
-        />
+        <Input id="email" type="email" placeholder="example@iuh.edu.vn" {...register("email")} />
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="phoneNumber" className="text-sm font-medium">
           Số điện thoại
         </Label>
-        <Input
-          id="phoneNumber"
-          placeholder="VD: 0912345678"
-          {...register("phoneNumber")}
-        />
+        <Input id="phoneNumber" placeholder="VD: 0912345678" {...register("phoneNumber")} />
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="password" className="text-sm font-medium">
@@ -207,11 +192,7 @@ function CreateUserForm({
         <Button type="button" variant="outline" onClick={onCancel}>
           Hủy
         </Button>
-        <Button
-          type="submit"
-          disabled={isPending}
-          className="bg-[#21409A] hover:bg-[#21409A]/90 text-white"
-        >
+        <Button type="submit" disabled={isPending} className="bg-[#21409A] hover:bg-[#21409A]/90 text-white">
           {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Tạo tài khoản
         </Button>
@@ -233,9 +214,7 @@ function EditUserForm({
 }) {
   const { mutate: update, isPending } = useUpdateUser();
   const [submitError, setSubmitError] = useState("");
-  const [selectedRoles, setSelectedRoles] = useState<string[]>(
-    user.roles?.map((r) => r.name) ?? [],
-  );
+  const [selectedRoles, setSelectedRoles] = useState<string[]>(user.roles?.map((r) => r.name) ?? []);
 
   const {
     register,
@@ -254,18 +233,10 @@ function EditUserForm({
   });
 
   const toggleRole = (roleName: string) => {
-    setSelectedRoles((prev) =>
-      prev.includes(roleName)
-        ? prev.filter((r) => r !== roleName)
-        : [...prev, roleName],
-    );
+    setSelectedRoles((prev) => (prev.includes(roleName) ? prev.filter((r) => r !== roleName) : [...prev, roleName]));
   };
 
-  const onSubmit = (data: {
-    fullName: string;
-    email: string;
-    phoneNumber: string;
-  }) => {
+  const onSubmit = (data: { fullName: string; email: string; phoneNumber: string }) => {
     update(
       {
         userId: user.id,
@@ -295,14 +266,10 @@ function EditUserForm({
       )}
       <div className="rounded-lg bg-slate-50 p-3 border border-slate-100 flex items-center justify-between text-sm text-slate-600">
         <span>
-          Mã nhân viên:{" "}
-          <strong className="font-mono text-slate-900">{user.personalId}</strong>
+          Mã nhân viên: <strong className="font-mono text-slate-900">{user.personalId}</strong>
         </span>
         <span>
-          Khoa:{" "}
-          <strong className="text-slate-900">
-            {user.departmentName || "—"}
-          </strong>
+          Khoa: <strong className="text-slate-900">{user.departmentName || "—"}</strong>
         </span>
       </div>
 
@@ -350,9 +317,7 @@ function EditUserForm({
               <label
                 key={role.value}
                 className={`flex items-center gap-2 rounded-md p-1.5 text-xs font-medium cursor-pointer transition-colors ${
-                  isChecked
-                    ? "bg-[#21409A]/10 text-[#21409A]"
-                    : "text-slate-600 hover:bg-slate-100"
+                  isChecked ? "bg-[#21409A]/10 text-[#21409A]" : "text-slate-600 hover:bg-slate-100"
                 }`}
               >
                 <input
@@ -372,11 +337,7 @@ function EditUserForm({
         <Button type="button" variant="outline" onClick={onCancel}>
           Hủy
         </Button>
-        <Button
-          type="submit"
-          disabled={isPending}
-          className="bg-[#21409A] hover:bg-[#21409A]/90 text-white"
-        >
+        <Button type="submit" disabled={isPending} className="bg-[#21409A] hover:bg-[#21409A]/90 text-white">
           {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Lưu thay đổi
         </Button>
@@ -402,20 +363,10 @@ function UsersWorkspace() {
 
   const { departments = [] } = useAllDepartments();
 
-
   const roleParam = selectedRole === "ALL" ? undefined : selectedRole;
   const deptParam = selectedDept === "ALL" ? undefined : selectedDept;
 
-  const {
-    users,
-    totalElements,
-    totalPages,
-    isLoading,
-    isFetching,
-    isPlaceholderData,
-    isError,
-    refetch,
-  } = useUsers({
+  const { users, totalElements, totalPages, isLoading, isFetching, isPlaceholderData, isError, refetch } = useUsers({
     keyword: keyword || undefined,
     roleName: roleParam,
     departmentId: deptParam,
@@ -445,11 +396,7 @@ function UsersWorkspace() {
       {
         header: "Họ và tên",
         className: "min-w-[180px] whitespace-nowrap",
-        cell: (u) => (
-          <span className="font-medium text-slate-900 text-sm">
-            {u.fullName || "—"}
-          </span>
-        ),
+        cell: (u) => <span className="font-medium text-slate-900 text-sm">{u.fullName || "—"}</span>,
       },
       {
         header: "Liên hệ",
@@ -529,16 +476,13 @@ function UsersWorkspace() {
         className: "w-32 text-right pr-4",
         cell: (u) => (
           <TableActions>
-            <TableEditButton
-              title="Chỉnh sửa thông tin người dùng"
-              onClick={() => setEditingUser(u)}
-            />
+            <TableEditButton title="Chỉnh sửa thông tin người dùng" onClick={() => setEditingUser(u)} />
             <AccountActions account={u} />
           </TableActions>
         ),
       },
     ],
-    [selectedDept]
+    [selectedDept],
   );
 
   return (
@@ -548,12 +492,7 @@ function UsersWorkspace() {
         {...pageHeading("users")}
         actions={
           <div className="flex items-center gap-2">
-            <Button
-              variant="soft"
-              size="sm"
-              onClick={() => setShowImport(true)}
-              className="h-8 text-xs gap-1.5"
-            >
+            <Button variant="soft" size="sm" onClick={() => setShowImport(true)} className="h-8 text-xs gap-1.5">
               <Upload className="h-3.5 w-3.5" />
               Nhập Excel
             </Button>
@@ -571,17 +510,13 @@ function UsersWorkspace() {
       />
 
       {/* ── Main Data Card ── */}
-      <DataTableCard
-        headerActions={<RefreshButton onClick={() => refetch()} refreshing={isFetching} />}
-      >
+      <DataTableCard headerActions={<RefreshButton onClick={() => refetch()} refreshing={isFetching} />}>
         <DataTableToolbar
           searchPlaceholder="Tìm mã NV, tên, email..."
           searchValue={keyword}
           onSearch={handleSearch}
           onReset={handleResetFilters}
-          hasActiveFilters={Boolean(
-            keyword || selectedRole !== "ALL" || selectedDept !== "ALL"
-          )}
+          hasActiveFilters={Boolean(keyword || selectedRole !== "ALL" || selectedDept !== "ALL")}
           filters={
             <>
               {/* Department Filter */}
@@ -674,10 +609,7 @@ function UsersWorkspace() {
               Tạo tài khoản người dùng mới
             </DialogTitle>
           </DialogHeader>
-          <CreateUserForm
-            onSuccess={() => setShowCreate(false)}
-            onCancel={() => setShowCreate(false)}
-          />
+          <CreateUserForm onSuccess={() => setShowCreate(false)} onCancel={() => setShowCreate(false)} />
         </DialogContent>
       </Dialog>
 
@@ -685,10 +617,7 @@ function UsersWorkspace() {
 
       {/* ── Dialog Pencil User ── */}
       {editingUser && (
-        <Dialog
-          open={!!editingUser}
-          onOpenChange={(open) => !open && setEditingUser(null)}
-        >
+        <Dialog open={!!editingUser} onOpenChange={(open) => !open && setEditingUser(null)}>
           <DialogContent className="sm:max-w-lg">
             <DialogHeader>
               <DialogTitle className="text-[#21409A] flex items-center gap-2">
@@ -710,9 +639,5 @@ function UsersWorkspace() {
 
 export default function UsersPage() {
   const { user } = useAuth();
-  return isAdmin(user) ? (
-    <UsersWorkspace />
-  ) : (
-    <Navigate to="/dashboard" replace />
-  );
+  return isAdmin(user) ? <UsersWorkspace /> : <Navigate to="/dashboard" replace />;
 }

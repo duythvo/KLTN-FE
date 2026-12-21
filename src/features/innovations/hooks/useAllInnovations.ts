@@ -27,15 +27,27 @@ export function useAllInnovations({
   stage,
 }: UseAllInnovationsOptions = {}) {
   const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
-    queryKey: [...innovationKeys.all, "all", { page, size, departmentId, roundId, status, keyword, schoolPending, stage }],
+    queryKey: [
+      ...innovationKeys.all,
+      "all",
+      { page, size, departmentId, roundId, status, keyword, schoolPending, stage },
+    ],
     queryFn: async () => {
       const res = stage
         ? await innovationApi.getAllInnovations({ page, size, departmentId, roundId, status, keyword, stage })
         : status?.startsWith("STAGE_")
-        ? await innovationApi.getStatisticsRecords({ scope: "GLOBAL", stage: status.slice(6), page, size, departmentId, roundId, keyword })
-        : schoolPending
-        ? await innovationApi.getSchoolPending({ page, size, departmentId, roundId, keyword })
-        : await innovationApi.getAllInnovations({ page, size, departmentId, roundId, status, keyword });
+          ? await innovationApi.getStatisticsRecords({
+              scope: "GLOBAL",
+              stage: status.slice(6),
+              page,
+              size,
+              departmentId,
+              roundId,
+              keyword,
+            })
+          : schoolPending
+            ? await innovationApi.getSchoolPending({ page, size, departmentId, roundId, keyword })
+            : await innovationApi.getAllInnovations({ page, size, departmentId, roundId, status, keyword });
       return res.data.result;
     },
     enabled,

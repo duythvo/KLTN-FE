@@ -18,12 +18,10 @@ export const innovationRoundApi = {
     active?: boolean;
     page?: number;
     size?: number;
-  }) =>
-    apiClient.get<ApiInnovationRoundPageResponse>("/api/innovation-rounds", { params }),
+  }) => apiClient.get<ApiInnovationRoundPageResponse>("/api/innovation-rounds", { params }),
 
   /** GET /api/innovation-rounds/{id} */
-  getById: (id: string) =>
-    apiClient.get<ApiInnovationRoundCreationResponse>(`/api/innovation-rounds/${id}`),
+  getById: (id: string) => apiClient.get<ApiInnovationRoundCreationResponse>(`/api/innovation-rounds/${id}`),
 
   /** POST /api/innovation-rounds */
   create: (body: InnovationRoundCreationRequest) =>
@@ -37,6 +35,5 @@ export const innovationRoundApi = {
     apiClient.patch<ApiInnovationRoundCreationResponse>(`/api/innovation-rounds/${id}/activate`),
 
   /** DELETE /api/innovation-rounds/{id} */
-  delete: (id: string) =>
-    apiClient.delete<ApiResponse<void>>(`/api/innovation-rounds/${id}`),
+  delete: (id: string) => apiClient.delete<ApiResponse<void>>(`/api/innovation-rounds/${id}`),
 };

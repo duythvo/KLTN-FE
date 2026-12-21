@@ -1,12 +1,7 @@
 import { useState, useEffect } from "react";
 import { NAV_GROUP, pageTitle } from "@/constants/navigation";
 import { useSearchParams, useParams, useNavigate } from "react-router-dom";
-import {
-  CalendarRange,
-  BarChart3,
-  ListOrdered,
-  FileSpreadsheet,
-} from "lucide-react";
+import { CalendarRange, BarChart3, ListOrdered, FileSpreadsheet } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { RoundOverviewTab } from "@/features/innovationRounds/components/RoundOverviewTab";
 import { RoundListTab } from "@/features/innovationRounds/components/RoundListTab";
@@ -61,14 +56,10 @@ export default function InnovationRoundsPage() {
     : "overview";
 
   const [activeTab, setActiveTab] = useState<RoundTabId>(validTab);
-  const [selectedRoundId, setSelectedRoundId] = useState<string>(
-    searchParams.get("roundId") || ""
-  );
+  const [selectedRoundId, setSelectedRoundId] = useState<string>(searchParams.get("roundId") || "");
 
   // Editing round state: when editing, navigate to "create" tab with editingRoundId
-  const [editingRoundId, setEditingRoundId] = useState<string | null>(
-    searchParams.get("editRoundId") || null
-  );
+  const [editingRoundId, setEditingRoundId] = useState<string | null>(searchParams.get("editRoundId") || null);
 
   // Sync state when URL params change (e.g. from Sidebar dropdown)
   useEffect(() => {
@@ -145,10 +136,7 @@ export default function InnovationRoundsPage() {
   const baseMeta = TAB_CONFIG[activeTab] || TAB_CONFIG.overview;
   const currentMeta = {
     ...baseMeta,
-    title:
-      activeTab === "create" && editingRoundId
-        ? "Sửa đợt"
-        : baseMeta.title,
+    title: activeTab === "create" && editingRoundId ? "Sửa đợt" : baseMeta.title,
   };
 
   // danh sách đợt cuộn theo trang (khung cố định chiều cao từng cắt mất bảng và phân trang)
@@ -157,17 +145,12 @@ export default function InnovationRoundsPage() {
   return (
     <div
       className={`mx-auto max-w-7xl 2xl:max-w-[1760px] flex flex-col ${
-        isFixedViewportTab
-          ? "h-[calc(100vh-130px)] min-h-[550px] overflow-hidden"
-          : "min-h-full overflow-visible pb-10"
+        isFixedViewportTab ? "h-[calc(100vh-130px)] min-h-[550px] overflow-hidden" : "min-h-full overflow-visible pb-10"
       }`}
     >
       {/* ── Page Header Banner with Breadcrumb ── */}
       <PageHeader
-        breadcrumbs={[
-          { label: NAV_GROUP.rounds },
-          { label: currentMeta.title },
-        ]}
+        breadcrumbs={[{ label: NAV_GROUP.rounds }, { label: currentMeta.title }]}
         title={currentMeta.title}
         className="shrink-0 pb-3 mb-4"
       />
@@ -228,10 +211,14 @@ export default function InnovationRoundsPage() {
         roundId={viewingDetailRoundId}
         isOpen={!!viewingDetailRoundId}
         onClose={() => setViewingDetailRoundId(null)}
-        onEdit={canManage ? (round) => {
-          setViewingDetailRoundId(null);
-          handleStartEditRound(round);
-        } : undefined}
+        onEdit={
+          canManage
+            ? (round) => {
+                setViewingDetailRoundId(null);
+                handleStartEditRound(round);
+              }
+            : undefined
+        }
         onConfigureTemplates={(roundId) => {
           setViewingDetailRoundId(null);
           handleConfigureTemplates(roundId);

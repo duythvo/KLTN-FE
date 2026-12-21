@@ -22,9 +22,13 @@ export interface InnovationDocument {
 }
 
 export const innovationApi = {
-  getSchoolPending: (params: { page?: number; size?: number; departmentId?: string; roundId?: string; keyword?: string }) =>
-    apiClient.get<ApiInnovationPageResponse>("/api/innovations/school-pending", { params }),
-
+  getSchoolPending: (params: {
+    page?: number;
+    size?: number;
+    departmentId?: string;
+    roundId?: string;
+    keyword?: string;
+  }) => apiClient.get<ApiInnovationPageResponse>("/api/innovations/school-pending", { params }),
 
   /** GET /api/innovations — paginated, filtered list (my innovations) */
   getMyInnovations: (params?: {
@@ -35,8 +39,7 @@ export const innovationApi = {
     roundId?: string;
     /** SCORE / NO_SCORE */
     scoreType?: string;
-  }) =>
-    apiClient.get<ApiInnovationPageResponse>("/api/innovations", { params }),
+  }) => apiClient.get<ApiInnovationPageResponse>("/api/innovations", { params }),
 
   /** GET /api/innovations/department — paginated, filtered list for faculty admin */
   getDepartmentInnovations: (params?: {
@@ -46,8 +49,7 @@ export const innovationApi = {
     status?: string;
     keyword?: string;
     stage?: string;
-  }) =>
-    apiClient.get<ApiInnovationPageResponse>("/api/innovations/department", { params }),
+  }) => apiClient.get<ApiInnovationPageResponse>("/api/innovations/department", { params }),
 
   /** GET /api/innovations/department/stage-counts — number of innovations in each faculty list tab */
   getDepartmentStageCounts: (params?: { roundId?: string }) =>
@@ -62,8 +64,7 @@ export const innovationApi = {
     status?: string;
     keyword?: string;
     stage?: string;
-  }) =>
-    apiClient.get<ApiInnovationPageResponse>("/api/innovations/all", { params }),
+  }) => apiClient.get<ApiInnovationPageResponse>("/api/innovations/all", { params }),
 
   /** GET /api/innovations/all/stage-counts — number of innovations in each school list tab */
   getSchoolStageCounts: (params?: { roundId?: string; departmentId?: string }) =>
@@ -75,51 +76,64 @@ export const innovationApi = {
   editableSubmitted: () => apiClient.get<{ result: string[] }>("/api/innovations/editable-submitted"),
 
   /** GET /api/innovations/{innovationId} */
-  getById: (id: string) =>
-    apiClient.get<ApiInnovationResponse>(`/api/innovations/${id}`),
+  getById: (id: string) => apiClient.get<ApiInnovationResponse>(`/api/innovations/${id}`),
 
   /** POST /api/innovations */
-  create: (body: InnovationCreateRequest) =>
-    apiClient.post<ApiInnovationResponse>("/api/innovations", body),
+  create: (body: InnovationCreateRequest) => apiClient.post<ApiInnovationResponse>("/api/innovations", body),
 
   /** PUT /api/innovations/{innovationId} */
   update: (id: string, body: InnovationCreateRequest) =>
     apiClient.put<ApiInnovationResponse>(`/api/innovations/${id}`, body),
 
   /** POST /api/innovations/{innovationId}/submit — change status DRAFT → SUBMITTED */
-  submit: (id: string) =>
-    apiClient.post<ApiInnovationResponse>(`/api/innovations/${id}/submit`),
+  submit: (id: string) => apiClient.post<ApiInnovationResponse>(`/api/innovations/${id}/submit`),
 
   /** GET /api/innovations/statistics — returns Map<status, count> */
   getStatistics: (params?: { scope?: string; roundId?: string; departmentId?: string }) =>
     apiClient.get<ApiInnovationStatisticsResponse>("/api/innovations/statistics", { params }),
 
-  getStatisticsRecords: (params: { scope: string; stage: string; page?: number; size?: number; roundId?: string; departmentId?: string; keyword?: string }) =>
-    apiClient.get<ApiInnovationPageResponse>("/api/innovations/statistics/records", { params }),
+  getStatisticsRecords: (params: {
+    scope: string;
+    stage: string;
+    page?: number;
+    size?: number;
+    roundId?: string;
+    departmentId?: string;
+    keyword?: string;
+  }) => apiClient.get<ApiInnovationPageResponse>("/api/innovations/statistics/records", { params }),
 
   /** GET /api/innovations/check-active-round */
-  checkActiveRound: () =>
-    apiClient.get<ApiResponse<InnovationRoundResponse>>("/api/innovations/check-active-round"),
+  checkActiveRound: () => apiClient.get<ApiResponse<InnovationRoundResponse>>("/api/innovations/check-active-round"),
 
   /** GET /api/innovations/accepting-rounds — every round currently accepting submissions */
-  acceptingRounds: () =>
-    apiClient.get<ApiResponse<InnovationRoundResponse[]>>("/api/innovations/accepting-rounds"),
+  acceptingRounds: () => apiClient.get<ApiResponse<InnovationRoundResponse[]>>("/api/innovations/accepting-rounds"),
 
   /** GET /api/documents/innovation/{id} — the Mẫu 1 / Mẫu 2 files of an innovation */
-  documents: (id: string) =>
-    apiClient.get<ApiResponse<InnovationDocument[]>>(`/api/documents/innovation/${id}`),
+  documents: (id: string) => apiClient.get<ApiResponse<InnovationDocument[]>>(`/api/documents/innovation/${id}`),
 
   documentInput: (documentId: string) =>
-    apiClient.get<ApiResponse<{ templateId: string; version: TemplateVersionInfo; context?: import("@/services/formTemplate.types").SourceContext; values: Record<string, unknown> }>>(`/api/documents/${documentId}/input`),
+    apiClient.get<
+      ApiResponse<{
+        templateId: string;
+        version: TemplateVersionInfo;
+        context?: import("@/services/formTemplate.types").SourceContext;
+        values: Record<string, unknown>;
+      }>
+    >(`/api/documents/${documentId}/input`),
 
   /** POST /api/documents/generate — fills one template for the innovation (replaces its previous file) */
-  generateDocument: (body: { innovationId: string; formTemplateId: string; templateVersionId: string; context?: import("@/services/formTemplate.types").SourceContext; formData: Record<string, unknown>; draft?: boolean }) =>
-    apiClient.post<ApiResponse<string>>("/api/documents/generate", body),
+  generateDocument: (body: {
+    innovationId: string;
+    formTemplateId: string;
+    templateVersionId: string;
+    context?: import("@/services/formTemplate.types").SourceContext;
+    formData: Record<string, unknown>;
+    draft?: boolean;
+  }) => apiClient.post<ApiResponse<string>>("/api/documents/generate", body),
 
   downloadDocument: (documentId: string, format: "docx" | "pdf") =>
     apiClient.get<Blob>(`/api/documents/${documentId}/download`, { params: { format }, responseType: "blob" }),
 
   /** DELETE /api/innovations/{innovationId} */
-  delete: (id: string) =>
-    apiClient.delete<ApiResponse<void>>(`/api/innovations/${id}`),
+  delete: (id: string) => apiClient.delete<ApiResponse<void>>(`/api/innovations/${id}`),
 };

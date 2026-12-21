@@ -76,7 +76,12 @@ export function DataTableToolbar({
   const showSearchInput = onSearchChange !== undefined || onSearch !== undefined;
 
   return (
-    <div className={cn("flex min-w-0 flex-col gap-2.5 lg:flex-row lg:items-center [&_[role=combobox]]:h-9 [&_[role=combobox]]:max-w-full [&_[role=combobox]]:text-sm", className)}>
+    <div
+      className={cn(
+        "flex min-w-0 flex-col gap-2.5 lg:flex-row lg:items-center [&_[role=combobox]]:h-9 [&_[role=combobox]]:max-w-full [&_[role=combobox]]:text-sm",
+        className,
+      )}
+    >
       {/* Search Input Box */}
       {showSearchInput && (
         <div className="relative min-w-0 flex-1">

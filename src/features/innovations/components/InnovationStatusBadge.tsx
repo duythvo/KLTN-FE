@@ -3,7 +3,6 @@ import { cn } from "@/lib/utils";
 import { INNOVATION_STATUS_CONFIG } from "../status";
 import type { InnovationStatus } from "@/services/innovation.types";
 
-
 interface InnovationStatusBadgeProps {
   status: InnovationStatus | string;
   className?: string;
@@ -16,10 +15,7 @@ export function InnovationStatusBadge({ status, className }: InnovationStatusBad
   };
 
   return (
-    <Badge
-      variant="secondary"
-      className={cn("text-xs font-medium border-0", config.className, className)}
-    >
+    <Badge variant="secondary" className={cn("text-xs font-medium border-0", config.className, className)}>
       {config.label}
     </Badge>
   );

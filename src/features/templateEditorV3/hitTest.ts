@@ -40,7 +40,8 @@ export function storyOf(attr: string | null | undefined): TextPoint["story"] | n
 /** The fragment of one paragraph (list markers also carry data-source-node-id: skip them). */
 function paragraphOf(el: Element | null): HTMLElement | null {
   let host = el?.closest<HTMLElement>("[data-source-node-id]") ?? null;
-  while (host && host.closest(".superdoc-list-marker")) host = host.parentElement?.closest<HTMLElement>("[data-source-node-id]") ?? null;
+  while (host && host.closest(".superdoc-list-marker"))
+    host = host.parentElement?.closest<HTMLElement>("[data-source-node-id]") ?? null;
   return host;
 }
 
@@ -64,20 +65,32 @@ function lineAt(x: number, y: number): HTMLElement | null {
   if (hit) return hit;
   const page = document.elementFromPoint(x, y)?.closest(".superdoc-page");
   if (!page) return null;
-  let best: HTMLElement | null = null, bestDx = Infinity;
+  let best: HTMLElement | null = null,
+    bestDx = Infinity;
   for (const line of page.querySelectorAll<HTMLElement>(".superdoc-line")) {
     const b = line.getBoundingClientRect();
     if (y < b.top || y > b.bottom) continue;
     const dx = x < b.left ? b.left - x : x > b.right ? x - b.right : 0;
-    if (dx < bestDx) { best = line; bestDx = dx; }
+    if (dx < bestDx) {
+      best = line;
+      bestDx = dx;
+    }
   }
   return best;
 }
 
 export function textPointAt(x: number, y: number, root: ParentNode = document): TextPoint | null {
   const caret = caretAt(x, y);
-  const caretEl = caret ? (caret.node.nodeType === Node.TEXT_NODE ? caret.node.parentElement : (caret.node as Element)) : null;
-  const onText = !!caret && caret.node.nodeType === Node.TEXT_NODE && !caretEl?.closest(NOT_TEXT) && !!caretEl?.closest(".superdoc-line");
+  const caretEl = caret
+    ? caret.node.nodeType === Node.TEXT_NODE
+      ? caret.node.parentElement
+      : (caret.node as Element)
+    : null;
+  const onText =
+    !!caret &&
+    caret.node.nodeType === Node.TEXT_NODE &&
+    !caretEl?.closest(NOT_TEXT) &&
+    !!caretEl?.closest(".superdoc-line");
   const line = onText ? caretEl!.closest<HTMLElement>(".superdoc-line") : lineAt(x, y);
   const para = paragraphOf(onText ? caretEl : line);
   const blockId = para?.getAttribute("data-source-node-id");

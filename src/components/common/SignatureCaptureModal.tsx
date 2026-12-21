@@ -1,5 +1,12 @@
 import React, { useRef, useState, useEffect } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
@@ -230,205 +237,245 @@ function SignatureCaptureBody({
   const isNewTab = activeTab === "draw" || activeTab === "upload";
 
   return (
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-primary font-bold text-lg">
-            <FileSignature className="w-5 h-5" />
-            {pendingReplace ? "Thay chữ ký Profile?" : title}
-          </DialogTitle>
-          <DialogDescription>
-            {pendingReplace
-              ? "Chữ ký Profile cũ sẽ được thay bằng chữ ký mới. Các biểu mẫu đã ký trước đây giữ nguyên chữ ký cũ."
-              : isFormMode ? description : "Vẽ hoặc tải lên chữ ký tay. Chữ ký được lưu vào Profile để dùng cho các biểu mẫu."}
-          </DialogDescription>
-        </DialogHeader>
+    <DialogContent className="max-w-lg">
+      <DialogHeader>
+        <DialogTitle className="flex items-center gap-2 text-primary font-bold text-lg">
+          <FileSignature className="w-5 h-5" />
+          {pendingReplace ? "Thay chữ ký Profile?" : title}
+        </DialogTitle>
+        <DialogDescription>
+          {pendingReplace
+            ? "Chữ ký Profile cũ sẽ được thay bằng chữ ký mới. Các biểu mẫu đã ký trước đây giữ nguyên chữ ký cũ."
+            : isFormMode
+              ? description
+              : "Vẽ hoặc tải lên chữ ký tay. Chữ ký được lưu vào Profile để dùng cho các biểu mẫu."}
+        </DialogDescription>
+      </DialogHeader>
 
-        {pendingReplace ? (
-          <div className="grid grid-cols-2 gap-3 py-2">
-            <figure className="space-y-1.5">
-              <figcaption className="text-xs font-medium text-slate-500">Chữ ký Profile hiện tại</figcaption>
-              <div className="flex h-28 items-center justify-center rounded-lg border bg-white p-2">
-                {profileSig && <img src={profileSig} alt="Chữ ký Profile hiện tại" className="max-h-24 object-contain" />}
-              </div>
-            </figure>
-            <figure className="space-y-1.5">
-              <figcaption className="text-xs font-medium text-slate-500">Chữ ký mới</figcaption>
-              <div className="flex h-28 items-center justify-center rounded-lg border-2 border-primary/40 bg-white p-2">
-                <img src={pendingReplace} alt="Chữ ký mới" className="max-h-24 object-contain" />
-              </div>
-            </figure>
-          </div>
-        ) : (
-          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as SigTab)} className="w-full">
-            <TabsList className={`grid w-full ${isFormMode ? "grid-cols-3" : "grid-cols-2"}`}>
-              {isFormMode && (
-                <TabsTrigger value="profile" disabled={!profileSig} className="flex items-center gap-1.5 text-xs sm:text-sm">
-                  <UserCheck className="w-4 h-4" />
-                  Chữ ký Profile
-                </TabsTrigger>
-              )}
-              <TabsTrigger value="draw" className="flex items-center gap-1.5 text-xs sm:text-sm">
-                <Pen className="w-4 h-4" />
-                {isFormMode ? "Ký mới" : "Vẽ trực tiếp"}
-              </TabsTrigger>
-              <TabsTrigger value="upload" className="flex items-center gap-1.5 text-xs sm:text-sm">
-                <Upload className="w-4 h-4" />
-                Tải ảnh
-              </TabsTrigger>
-            </TabsList>
-
+      {pendingReplace ? (
+        <div className="grid grid-cols-2 gap-3 py-2">
+          <figure className="space-y-1.5">
+            <figcaption className="text-xs font-medium text-slate-500">Chữ ký Profile hiện tại</figcaption>
+            <div className="flex h-28 items-center justify-center rounded-lg border bg-white p-2">
+              {profileSig && <img src={profileSig} alt="Chữ ký Profile hiện tại" className="max-h-24 object-contain" />}
+            </div>
+          </figure>
+          <figure className="space-y-1.5">
+            <figcaption className="text-xs font-medium text-slate-500">Chữ ký mới</figcaption>
+            <div className="flex h-28 items-center justify-center rounded-lg border-2 border-primary/40 bg-white p-2">
+              <img src={pendingReplace} alt="Chữ ký mới" className="max-h-24 object-contain" />
+            </div>
+          </figure>
+        </div>
+      ) : (
+        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as SigTab)} className="w-full">
+          <TabsList className={`grid w-full ${isFormMode ? "grid-cols-3" : "grid-cols-2"}`}>
             {isFormMode && (
-              <TabsContent value="profile" className="space-y-3 pt-2">
-                <div className="flex h-44 items-center justify-center rounded-lg border-2 border-dashed border-slate-300 bg-white p-3">
-                  {loadingProfile ? (
-                    <span className="text-sm text-slate-500">Đang tải chữ ký Profile...</span>
-                  ) : profileSig ? (
-                    <img src={profileSig} alt="Chữ ký Profile" className="max-h-36 object-contain" />
-                  ) : (
-                    <span className="text-sm text-slate-500">Bạn chưa có chữ ký Profile.</span>
-                  )}
-                </div>
-                <p className="text-xs text-slate-500">Chữ ký này được sao vào biểu mẫu. Đổi chữ ký Profile sau này không làm thay đổi biểu mẫu đã ký.</p>
-              </TabsContent>
-            )}
-
-            <TabsContent value="draw" className="space-y-3 pt-2">
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <div className="flex items-center gap-2">
-                  <span>Màu mực:</span>
-                  <button
-                    type="button"
-                    onClick={() => setPenColor("#003399")}
-                    className={`w-5 h-5 rounded-full bg-blue-700 border-2 ${
-                      penColor === "#003399" ? "border-primary ring-2 ring-blue-300" : "border-white"
-                    }`}
-                    title="Mực xanh truyền thống"
-                    aria-label="Mực xanh"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setPenColor("#111827")}
-                    className={`w-5 h-5 rounded-full bg-gray-900 border-2 ${
-                      penColor === "#111827" ? "border-primary ring-2 ring-slate-400" : "border-white"
-                    }`}
-                    title="Mực đen"
-                    aria-label="Mực đen"
-                  />
-                </div>
-
-                <Button variant="ghost" size="sm" onClick={clearCanvas} className="h-7 text-xs flex items-center gap-1 text-destructive">
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  Xóa vẽ lại
-                </Button>
-              </div>
-
-              <div className="border-2 border-dashed border-slate-300 rounded-lg p-1 bg-white dark:bg-zinc-950 relative">
-                <canvas
-                  ref={canvasRef}
-                  onMouseDown={startDrawing}
-                  onMouseMove={draw}
-                  onMouseUp={stopDrawing}
-                  onMouseLeave={stopDrawing}
-                  onTouchStart={startDrawing}
-                  onTouchMove={draw}
-                  onTouchEnd={stopDrawing}
-                  className="w-full h-44 cursor-crosshair touch-none"
-                />
-                {!hasDrawn && (
-                  <div className="absolute inset-0 pointer-events-none flex items-center justify-center text-muted-foreground/40 text-sm">
-                    Ký vào vùng này bằng chuột hoặc ngón tay
-                  </div>
-                )}
-              </div>
-            </TabsContent>
-
-            <TabsContent value="upload" className="space-y-3 pt-2">
-              <div className="border-2 border-dashed border-slate-300 rounded-lg p-4 text-center bg-slate-50 dark:bg-zinc-900">
-                {uploadedImage ? (
-                  <div className="space-y-3">
-                    <div className="bg-white p-3 rounded border inline-block shadow-xs max-h-40 overflow-hidden">
-                      <img src={uploadedImage} alt="Chữ ký" className="max-h-32 object-contain mx-auto" />
-                    </div>
-                    <div>
-                      <Label htmlFor="sig-reupload" className="cursor-pointer text-xs text-primary underline">
-                        Chọn ảnh khác
-                      </Label>
-                      <input id="sig-reupload" type="file" accept="image/png,image/jpeg" onChange={handleFileUpload} className="hidden" />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-2 py-4">
-                    <Upload className="w-8 h-8 text-muted-foreground mx-auto" />
-                    <div className="text-sm font-medium">Ảnh chữ ký PNG / JPG (nền trong suốt hoặc trắng, tối đa 300 KB)</div>
-                    <Label
-                      htmlFor="sig-upload"
-                      className="inline-flex items-center justify-center px-4 py-2 text-xs font-semibold text-white bg-primary rounded-md cursor-pointer hover:bg-primary/90"
-                    >
-                      Chọn file từ máy
-                    </Label>
-                    <input id="sig-upload" type="file" accept="image/png,image/jpeg" onChange={handleFileUpload} className="hidden" />
-                  </div>
-                )}
-              </div>
-            </TabsContent>
-          </Tabs>
-        )}
-
-        {/* Profile chưa có chữ ký: gợi ý lưu chữ ký mới để dùng lại */}
-        {isFormMode && isNewTab && !pendingReplace && !loadingProfile && !profileSig && (
-          <p role="status" className="flex items-start gap-2 rounded-md border border-blue-200 bg-blue-50 p-2.5 text-xs text-[#21409A]">
-            <Info className="mt-0.5 h-4 w-4 shrink-0" />
-            Bạn chưa có chữ ký Profile. Bấm "Lưu vào Profile" để dùng lại chữ ký này cho các biểu mẫu sau.
-          </p>
-        )}
-
-        <DialogFooter className="gap-2 sm:gap-0">
-          {pendingReplace ? (
-            <>
-              <Button variant="outline" disabled={saving} onClick={() => setPendingReplace(null)} className="gap-1.5">
-                <ArrowLeft className="w-4 h-4" />
-                Quay lại
-              </Button>
-              <Button disabled={saving} onClick={() => void saveToProfileAndUse(pendingReplace)} className="gap-1.5 font-bold">
-                <Save className="w-4 h-4" />
-                {saving ? "Đang lưu..." : "Thay chữ ký Profile"}
-              </Button>
-            </>
-          ) : !isFormMode ? (
-            <>
-              <Button variant="outline" onClick={() => onOpenChange(false)}>Hủy</Button>
-              <Button disabled={saving} onClick={handleSaveToProfile} className="gap-1.5 font-bold">
-                <Check className="w-4 h-4" />
-                {saving ? "Đang lưu..." : "Lưu chữ ký"}
-              </Button>
-            </>
-          ) : activeTab === "profile" ? (
-            <>
-              <Button variant="outline" onClick={() => onOpenChange(false)}>Hủy</Button>
-              <Button disabled={!profileSig} onClick={handleUseProfile} className="gap-1.5 font-bold">
-                <UserCheck className="w-4 h-4" />
-                Dùng chữ ký Profile
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button variant="outline" onClick={() => onOpenChange(false)}>Hủy</Button>
-              <Button
-                variant={profileSig ? "outline" : "default"}
-                disabled={saving}
-                onClick={handleSaveToProfile}
-                className="gap-1.5"
+              <TabsTrigger
+                value="profile"
+                disabled={!profileSig}
+                className="flex items-center gap-1.5 text-xs sm:text-sm"
               >
-                <Save className="w-4 h-4" />
-                {saving ? "Đang lưu..." : profileSig ? "Lưu vào Profile (thay chữ ký cũ)" : "Lưu vào Profile"}
-              </Button>
-              <Button disabled={saving} onClick={handleUseOnlyHere} className="gap-1.5 font-bold">
-                <Check className="w-4 h-4" />
-                Chỉ dùng cho mẫu này
-              </Button>
-            </>
+                <UserCheck className="w-4 h-4" />
+                Chữ ký Profile
+              </TabsTrigger>
+            )}
+            <TabsTrigger value="draw" className="flex items-center gap-1.5 text-xs sm:text-sm">
+              <Pen className="w-4 h-4" />
+              {isFormMode ? "Ký mới" : "Vẽ trực tiếp"}
+            </TabsTrigger>
+            <TabsTrigger value="upload" className="flex items-center gap-1.5 text-xs sm:text-sm">
+              <Upload className="w-4 h-4" />
+              Tải ảnh
+            </TabsTrigger>
+          </TabsList>
+
+          {isFormMode && (
+            <TabsContent value="profile" className="space-y-3 pt-2">
+              <div className="flex h-44 items-center justify-center rounded-lg border-2 border-dashed border-slate-300 bg-white p-3">
+                {loadingProfile ? (
+                  <span className="text-sm text-slate-500">Đang tải chữ ký Profile...</span>
+                ) : profileSig ? (
+                  <img src={profileSig} alt="Chữ ký Profile" className="max-h-36 object-contain" />
+                ) : (
+                  <span className="text-sm text-slate-500">Bạn chưa có chữ ký Profile.</span>
+                )}
+              </div>
+              <p className="text-xs text-slate-500">
+                Chữ ký này được sao vào biểu mẫu. Đổi chữ ký Profile sau này không làm thay đổi biểu mẫu đã ký.
+              </p>
+            </TabsContent>
           )}
-        </DialogFooter>
-      </DialogContent>
+
+          <TabsContent value="draw" className="space-y-3 pt-2">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <div className="flex items-center gap-2">
+                <span>Màu mực:</span>
+                <button
+                  type="button"
+                  onClick={() => setPenColor("#003399")}
+                  className={`w-5 h-5 rounded-full bg-blue-700 border-2 ${
+                    penColor === "#003399" ? "border-primary ring-2 ring-blue-300" : "border-white"
+                  }`}
+                  title="Mực xanh truyền thống"
+                  aria-label="Mực xanh"
+                />
+                <button
+                  type="button"
+                  onClick={() => setPenColor("#111827")}
+                  className={`w-5 h-5 rounded-full bg-gray-900 border-2 ${
+                    penColor === "#111827" ? "border-primary ring-2 ring-slate-400" : "border-white"
+                  }`}
+                  title="Mực đen"
+                  aria-label="Mực đen"
+                />
+              </div>
+
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearCanvas}
+                className="h-7 text-xs flex items-center gap-1 text-destructive"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Xóa vẽ lại
+              </Button>
+            </div>
+
+            <div className="border-2 border-dashed border-slate-300 rounded-lg p-1 bg-white dark:bg-zinc-950 relative">
+              <canvas
+                ref={canvasRef}
+                onMouseDown={startDrawing}
+                onMouseMove={draw}
+                onMouseUp={stopDrawing}
+                onMouseLeave={stopDrawing}
+                onTouchStart={startDrawing}
+                onTouchMove={draw}
+                onTouchEnd={stopDrawing}
+                className="w-full h-44 cursor-crosshair touch-none"
+              />
+              {!hasDrawn && (
+                <div className="absolute inset-0 pointer-events-none flex items-center justify-center text-muted-foreground/40 text-sm">
+                  Ký vào vùng này bằng chuột hoặc ngón tay
+                </div>
+              )}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="upload" className="space-y-3 pt-2">
+            <div className="border-2 border-dashed border-slate-300 rounded-lg p-4 text-center bg-slate-50 dark:bg-zinc-900">
+              {uploadedImage ? (
+                <div className="space-y-3">
+                  <div className="bg-white p-3 rounded border inline-block shadow-xs max-h-40 overflow-hidden">
+                    <img src={uploadedImage} alt="Chữ ký" className="max-h-32 object-contain mx-auto" />
+                  </div>
+                  <div>
+                    <Label htmlFor="sig-reupload" className="cursor-pointer text-xs text-primary underline">
+                      Chọn ảnh khác
+                    </Label>
+                    <input
+                      id="sig-reupload"
+                      type="file"
+                      accept="image/png,image/jpeg"
+                      onChange={handleFileUpload}
+                      className="hidden"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2 py-4">
+                  <Upload className="w-8 h-8 text-muted-foreground mx-auto" />
+                  <div className="text-sm font-medium">
+                    Ảnh chữ ký PNG / JPG (nền trong suốt hoặc trắng, tối đa 300 KB)
+                  </div>
+                  <Label
+                    htmlFor="sig-upload"
+                    className="inline-flex items-center justify-center px-4 py-2 text-xs font-semibold text-white bg-primary rounded-md cursor-pointer hover:bg-primary/90"
+                  >
+                    Chọn file từ máy
+                  </Label>
+                  <input
+                    id="sig-upload"
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    onChange={handleFileUpload}
+                    className="hidden"
+                  />
+                </div>
+              )}
+            </div>
+          </TabsContent>
+        </Tabs>
+      )}
+
+      {/* Profile chưa có chữ ký: gợi ý lưu chữ ký mới để dùng lại */}
+      {isFormMode && isNewTab && !pendingReplace && !loadingProfile && !profileSig && (
+        <p
+          role="status"
+          className="flex items-start gap-2 rounded-md border border-blue-200 bg-blue-50 p-2.5 text-xs text-[#21409A]"
+        >
+          <Info className="mt-0.5 h-4 w-4 shrink-0" />
+          Bạn chưa có chữ ký Profile. Bấm "Lưu vào Profile" để dùng lại chữ ký này cho các biểu mẫu sau.
+        </p>
+      )}
+
+      <DialogFooter className="gap-2 sm:gap-0">
+        {pendingReplace ? (
+          <>
+            <Button variant="outline" disabled={saving} onClick={() => setPendingReplace(null)} className="gap-1.5">
+              <ArrowLeft className="w-4 h-4" />
+              Quay lại
+            </Button>
+            <Button
+              disabled={saving}
+              onClick={() => void saveToProfileAndUse(pendingReplace)}
+              className="gap-1.5 font-bold"
+            >
+              <Save className="w-4 h-4" />
+              {saving ? "Đang lưu..." : "Thay chữ ký Profile"}
+            </Button>
+          </>
+        ) : !isFormMode ? (
+          <>
+            <Button variant="outline" onClick={() => onOpenChange(false)}>
+              Hủy
+            </Button>
+            <Button disabled={saving} onClick={handleSaveToProfile} className="gap-1.5 font-bold">
+              <Check className="w-4 h-4" />
+              {saving ? "Đang lưu..." : "Lưu chữ ký"}
+            </Button>
+          </>
+        ) : activeTab === "profile" ? (
+          <>
+            <Button variant="outline" onClick={() => onOpenChange(false)}>
+              Hủy
+            </Button>
+            <Button disabled={!profileSig} onClick={handleUseProfile} className="gap-1.5 font-bold">
+              <UserCheck className="w-4 h-4" />
+              Dùng chữ ký Profile
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button variant="outline" onClick={() => onOpenChange(false)}>
+              Hủy
+            </Button>
+            <Button
+              variant={profileSig ? "outline" : "default"}
+              disabled={saving}
+              onClick={handleSaveToProfile}
+              className="gap-1.5"
+            >
+              <Save className="w-4 h-4" />
+              {saving ? "Đang lưu..." : profileSig ? "Lưu vào Profile (thay chữ ký cũ)" : "Lưu vào Profile"}
+            </Button>
+            <Button disabled={saving} onClick={handleUseOnlyHere} className="gap-1.5 font-bold">
+              <Check className="w-4 h-4" />
+              Chỉ dùng cho mẫu này
+            </Button>
+          </>
+        )}
+      </DialogFooter>
+    </DialogContent>
   );
 }

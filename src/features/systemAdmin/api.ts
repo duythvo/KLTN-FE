@@ -36,23 +36,17 @@ export const systemAdminApi = {
     }),
   startRestore: (uploadId: string, mode: StorageRestoreMode, dryRun: boolean) =>
     apiClient.post<ApiResponse<StorageRestoreStatus>>("/admin/storage-restore", { uploadId, mode, dryRun }),
-  restoreStatus: () =>
-    apiClient.get<ApiResponse<StorageRestoreStatus | null>>("/admin/storage-restore"),
+  restoreStatus: () => apiClient.get<ApiResponse<StorageRestoreStatus | null>>("/admin/storage-restore"),
   audit: (page: number, filters: { keyword?: string; action?: string } = {}) =>
     apiClient.get<ApiResponse<PageResponse<AdminAuditEvent>>>("/admin/audit", {
       params: { page, size: PAGE_SIZE, ...filters },
     }),
-  status: (id: string, active: boolean) =>
-    apiClient.put(`/admin/users/${id}/status`, { active }),
-  resetPassword: (id: string, password: string) =>
-    apiClient.put(`/admin/users/${id}/password`, { password }),
+  status: (id: string, active: boolean) => apiClient.put(`/admin/users/${id}/status`, { active }),
+  resetPassword: (id: string, password: string) => apiClient.put(`/admin/users/${id}/password`, { password }),
 };
 
 export function adminError(error: unknown): string {
   if (isAxiosError<{ message?: string }>(error))
-    return (
-      error.response?.data?.message ??
-      "Không thể kết nối máy chủ. Vui lòng thử lại."
-    );
+    return error.response?.data?.message ?? "Không thể kết nối máy chủ. Vui lòng thử lại.";
   return "Thao tác thất bại. Vui lòng thử lại.";
 }

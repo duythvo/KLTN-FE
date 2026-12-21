@@ -1,58 +1,38 @@
 import { RefreshButton } from "@/components/common/RefreshButton";
 import {
-DataTable,
-DataTableCard,
-DataTableToolbar,
-TableActions,
-TableDeleteButton,
-TableEditButton,
-TableTemplateButton,
-TableViewButton,
-type ColumnDef,
+  DataTable,
+  DataTableCard,
+  DataTableToolbar,
+  TableActions,
+  TableDeleteButton,
+  TableEditButton,
+  TableTemplateButton,
+  TableViewButton,
+  type ColumnDef,
 } from "@/components/common";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-Select,
-SelectContent,
-SelectItem,
-SelectTrigger,
-SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useOptionalAuth } from "@/context/AuthContext";
 import { canManageRounds } from "@/lib/roleUtils";
 import { getErrorMessage } from "@/lib/utils";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 import { ExtendRoundDialog } from "./ExtendRoundDialog";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
-import type {
-InnovationRoundResponse,
-InnovationRoundStatus,
-} from "@/services/innovationRound.types";
+import type { InnovationRoundResponse, InnovationRoundStatus } from "@/services/innovationRound.types";
 import { format } from "date-fns";
 import { vi } from "date-fns/locale";
-import {
-AlertCircle,
-CalendarRange,
-CheckCircle2,
-Loader2,
-Plus,
-XCircle,
-CalendarPlus,
-} from "lucide-react";
-import { useCallback,useMemo,useState } from "react";
+import { AlertCircle, CalendarRange, CheckCircle2, Loader2, Plus, XCircle, CalendarPlus } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { RoundPhaseJumpButtons } from "@/features/testTools/RoundPhaseJumpPanel";
 import {
-useActivateInnovationRound,
-useDeleteInnovationRound,
-useInnovationRounds,
+  useActivateInnovationRound,
+  useDeleteInnovationRound,
+  useInnovationRounds,
 } from "../hooks/useInnovationRounds";
 
-const STATUS_CONFIG: Record<
-  InnovationRoundStatus,
-  { label: string; className: string; icon: React.ReactNode }
-> = {
+const STATUS_CONFIG: Record<InnovationRoundStatus, { label: string; className: string; icon: React.ReactNode }> = {
   DRAFT: {
     label: "Nháp",
     className: "bg-slate-100 text-slate-700 border-slate-300",
@@ -82,12 +62,7 @@ interface RoundListTabProps {
   onCreateNew: () => void;
 }
 
-export function RoundListTab({
-  onViewDetail,
-  onEditRound,
-  onConfigureTemplates,
-  onCreateNew,
-}: RoundListTabProps) {
+export function RoundListTab({ onViewDetail, onEditRound, onConfigureTemplates, onCreateNew }: RoundListTabProps) {
   const canManage = canManageRounds(useOptionalAuth()?.user);
   const { mutate: activateRound, isPending: isActivating } = useActivateInnovationRound();
   const [page, setPage] = useState(0);
@@ -98,14 +73,7 @@ export function RoundListTab({
   const [confirm, confirmDialog] = useConfirmDialog();
   const [roundToExtend, setRoundToExtend] = useState<string>();
 
-  const {
-    rounds,
-    totalElements,
-    totalPages,
-    isLoading,
-    isFetching,
-    refetch,
-  } = useInnovationRounds({
+  const { rounds, totalElements, totalPages, isLoading, isFetching, refetch } = useInnovationRounds({
     keyword: searchKeyword.trim() || undefined,
     status: statusFilter === "ALL" ? undefined : statusFilter,
     page,
@@ -114,22 +82,30 @@ export function RoundListTab({
 
   const { mutate: deleteRound, isPending: isDeleting } = useDeleteInnovationRound();
 
-  const handleDelete = useCallback(async (round: InnovationRoundResponse) => {
-    const ok = await confirm({
-      title: "Xóa đợt sáng kiến?",
-      description: <><strong className="text-slate-900">{round.name}</strong> cùng quyết định, tiêu chí, giai đoạn và biểu mẫu kèm theo sẽ bị xóa vĩnh viễn.</>,
-      confirmText: "Xóa đợt",
-    });
-    if (!ok) return;
-    deleteRound(round.id, {
-      onSuccess: () => {
-        toast.success(COMMON_UI_MESSAGES.roundDeleted);
-      },
-      onError: (err: unknown) => {
-        toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.roundDeleteFailed));
-      },
-    });
-  }, [confirm, deleteRound]);
+  const handleDelete = useCallback(
+    async (round: InnovationRoundResponse) => {
+      const ok = await confirm({
+        title: "Xóa đợt sáng kiến?",
+        description: (
+          <>
+            <strong className="text-slate-900">{round.name}</strong> cùng quyết định, tiêu chí, giai đoạn và biểu mẫu
+            kèm theo sẽ bị xóa vĩnh viễn.
+          </>
+        ),
+        confirmText: "Xóa đợt",
+      });
+      if (!ok) return;
+      deleteRound(round.id, {
+        onSuccess: () => {
+          toast.success(COMMON_UI_MESSAGES.roundDeleted);
+        },
+        onError: (err: unknown) => {
+          toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.roundDeleteFailed));
+        },
+      });
+    },
+    [confirm, deleteRound],
+  );
 
   const handleSearch = (term: string) => {
     setSearchKeyword(term);
@@ -158,9 +134,7 @@ export function RoundListTab({
               {round.name}
             </span>
             {round.description && (
-              <span className="line-clamp-1 text-xs text-slate-400 mt-0.5">
-                {round.description}
-              </span>
+              <span className="line-clamp-1 text-xs text-slate-400 mt-0.5">{round.description}</span>
             )}
           </div>
         ),
@@ -184,13 +158,9 @@ export function RoundListTab({
           <div className="flex items-center gap-1.5 text-xs text-slate-600">
             <CalendarRange className="h-3.5 w-3.5 text-slate-400 shrink-0" />
             <span>
-              {round.startDate
-                ? format(new Date(round.startDate), "dd/MM/yyyy", { locale: vi })
-                : "?"}
+              {round.startDate ? format(new Date(round.startDate), "dd/MM/yyyy", { locale: vi }) : "?"}
               {" — "}
-              {round.endDate
-                ? format(new Date(round.endDate), "dd/MM/yyyy", { locale: vi })
-                : "?"}
+              {round.endDate ? format(new Date(round.endDate), "dd/MM/yyyy", { locale: vi }) : "?"}
             </span>
           </div>
         ),
@@ -217,8 +187,11 @@ export function RoundListTab({
         header: "Trạng thái",
         className: "w-36 whitespace-nowrap text-left",
         cell: (round) => {
-          const cfg =
-            STATUS_CONFIG[round.innovationRoundStatus] ?? { label: "Không xác định", className: "bg-slate-100 text-slate-700 border-slate-300", icon: <AlertCircle className="size-3.5" /> };
+          const cfg = STATUS_CONFIG[round.innovationRoundStatus] ?? {
+            label: "Không xác định",
+            className: "bg-slate-100 text-slate-700 border-slate-300",
+            icon: <AlertCircle className="size-3.5" />,
+          };
           return (
             <Badge
               variant="outline"
@@ -235,44 +208,62 @@ export function RoundListTab({
         className: "text-right pr-4 whitespace-nowrap",
         cell: (round) => (
           <TableActions>
-            <TableViewButton
-              title="Xem tổng quan đợt sáng kiến"
-              onClick={() => onViewDetail(round.id)}
-            />
-            {canManage && <TableTemplateButton
-              title="Cấu hình biểu mẫu cho đợt này"
-              onClick={() => onConfigureTemplates(round.id)}
-            />}
+            <TableViewButton title="Xem tổng quan đợt sáng kiến" onClick={() => onViewDetail(round.id)} />
+            {canManage && (
+              <TableTemplateButton
+                title="Cấu hình biểu mẫu cho đợt này"
+                onClick={() => onConfigureTemplates(round.id)}
+              />
+            )}
             {canManage && round.innovationRoundStatus === "DRAFT" && (
-              <Button size="sm" variant="success" disabled={isActivating || isDeleting}
-                aria-label={`Kích hoạt đợt ${round.name}`} className="text-emerald-800 hover:bg-emerald-50"
-                onClick={() => activateRound(round.id, {
-                  onSuccess: () => toast.success(COMMON_UI_MESSAGES.roundActivated),
-                  onError: (err: unknown) => toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.roundActivateFailed)),
-                })}>
-                {isActivating ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}Kích hoạt
+              <Button
+                size="sm"
+                variant="success"
+                disabled={isActivating || isDeleting}
+                aria-label={`Kích hoạt đợt ${round.name}`}
+                className="text-emerald-800 hover:bg-emerald-50"
+                onClick={() =>
+                  activateRound(round.id, {
+                    onSuccess: () => toast.success(COMMON_UI_MESSAGES.roundActivated),
+                    onError: (err: unknown) =>
+                      toast.error(getErrorMessage(err, COMMON_UI_MESSAGES.roundActivateFailed)),
+                  })
+                }
+              >
+                {isActivating ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}Kích
+                hoạt
               </Button>
             )}
-            <RoundPhaseJumpButtons roundId={round.id} phaseCount={round.phaseCount ?? 0} status={round.innovationRoundStatus} />
+            <RoundPhaseJumpButtons
+              roundId={round.id}
+              phaseCount={round.phaseCount ?? 0}
+              status={round.innovationRoundStatus}
+            />
             {canManage && onEditRound && round.innovationRoundStatus === "DRAFT" && (
               <TableEditButton title="Sửa đợt" onClick={() => onEditRound(round)} />
             )}
             {canManage && round.innovationRoundStatus === "ACTIVE" && (
-              <Button type="button" variant="ghost" size="sm" title="Gia hạn" aria-label="Gia hạn đợt"
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                title="Gia hạn"
+                aria-label="Gia hạn đợt"
                 className="h-8 w-8 p-0 text-slate-500 hover:bg-blue-50 hover:text-[#21409A]"
-                onClick={(e) => { e.stopPropagation(); setRoundToExtend(round.id); }}>
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setRoundToExtend(round.id);
+                }}
+              >
                 <CalendarPlus className="h-4 w-4" />
               </Button>
             )}
-            {canManage && <TableDeleteButton
-              title="Xóa đợt sáng kiến"
-              onClick={() => void handleDelete(round)}
-            />}
+            {canManage && <TableDeleteButton title="Xóa đợt sáng kiến" onClick={() => void handleDelete(round)} />}
           </TableActions>
         ),
       },
     ],
-    [onViewDetail, onConfigureTemplates, onEditRound, canManage, activateRound, isActivating, isDeleting, handleDelete]
+    [onViewDetail, onConfigureTemplates, onEditRound, canManage, activateRound, isActivating, isDeleting, handleDelete],
   );
 
   return (
@@ -285,14 +276,16 @@ export function RoundListTab({
           <div className="flex items-center gap-2">
             <RefreshButton onClick={() => refetch()} refreshing={isFetching} />
 
-            {canManage && <Button
-              size="sm"
-              onClick={onCreateNew}
-              className="h-8 px-3 text-xs bg-[#21409A] hover:bg-[#1b347d] text-white shadow-2xs font-medium gap-1"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Tạo đợt mới
-            </Button>}
+            {canManage && (
+              <Button
+                size="sm"
+                onClick={onCreateNew}
+                className="h-8 px-3 text-xs bg-[#21409A] hover:bg-[#1b347d] text-white shadow-2xs font-medium gap-1"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Tạo đợt mới
+              </Button>
+            )}
           </div>
         }
       >
@@ -334,7 +327,8 @@ export function RoundListTab({
           }
         />
 
-        <DataTable mobileCards
+        <DataTable
+          mobileCards
           columns={columns}
           data={rounds}
           keyExtractor={(round) => round.id}
@@ -353,7 +347,13 @@ export function RoundListTab({
       </DataTableCard>
 
       {confirmDialog}
-      <ExtendRoundDialog roundId={roundToExtend} open={!!roundToExtend} onOpenChange={open => { if (!open) setRoundToExtend(undefined); }} />
+      <ExtendRoundDialog
+        roundId={roundToExtend}
+        open={!!roundToExtend}
+        onOpenChange={(open) => {
+          if (!open) setRoundToExtend(undefined);
+        }}
+      />
     </div>
   );
 }

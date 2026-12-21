@@ -98,7 +98,7 @@ export const COMMON_UI_MESSAGES = {
   paperBallotsSaveFailed: "Không thể lưu kết quả bỏ phiếu",
   decisionIssued: "Ban hành quyết định khen thưởng thành công",
   decisionIssueFailed: "Không thể ban hành quyết định khen thưởng",
-  cvNoChangeFilled: "Điền \"Không có thay đổi\" cho các mục trống thành công",
+  cvNoChangeFilled: 'Điền "Không có thay đổi" cho các mục trống thành công',
   cvSupplementSaved: "Lưu phiếu bổ sung lý lịch thành công",
   cvSupplementSaveFailed: "Không thể lưu phiếu bổ sung lý lịch",
   wordExported: "Xuất file Word thành công",

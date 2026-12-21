@@ -6,7 +6,9 @@ export function PageLoading({ text = "Đang tải dữ liệu..." }: { text?: st
     <div role="status" aria-live="polite" className="space-y-3 py-4">
       <span className="sr-only">{text}</span>
       <Skeleton className="h-6 w-56" />
-      {Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-10 w-full" />)}
+      {Array.from({ length: 5 }, (_, i) => (
+        <Skeleton key={i} className="h-10 w-full" />
+      ))}
     </div>
   );
 }

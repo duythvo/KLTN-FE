@@ -3,11 +3,7 @@ import type { PageResponse } from "./innovation.types";
 
 // ─── Enums ────────────────────────────────────────────────────────────────────
 
-export type InnovationRoundStatus =
-  | "ACTIVE"
-  | "DRAFT"
-  | "COMPLETE"
-  | "DISABLED";
+export type InnovationRoundStatus = "ACTIVE" | "DRAFT" | "COMPLETE" | "DISABLED";
 
 export type PhaseType = "SCORING" | "ANNOUNCEMENT" | "SUBMISSION";
 export type ReviewCouncilLevel = "KHOA" | "TRUONG";

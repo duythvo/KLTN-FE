@@ -4,7 +4,15 @@ import { animate, useInView, useReducedMotion } from "motion/react";
 const format = new Intl.NumberFormat("vi-VN");
 
 /** Counts up from 0 to `value` the first time it scrolls into view. */
-export function AnimatedNumber({ value, duration = 0.9, className }: { value: number; duration?: number; className?: string }) {
+export function AnimatedNumber({
+  value,
+  duration = 0.9,
+  className,
+}: {
+  value: number;
+  duration?: number;
+  className?: string;
+}) {
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true });
   const reduced = useReducedMotion();

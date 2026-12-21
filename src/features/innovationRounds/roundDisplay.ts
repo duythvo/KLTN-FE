@@ -9,7 +9,10 @@ export const ROUND_STATUS: Record<InnovationRoundStatus, { label: string; classN
   DISABLED: { label: "Đã huỷ", className: "border-red-200 text-red-800 bg-red-50" },
 };
 
-export const UNKNOWN_ROUND_STATUS = { label: "Không xác định", className: "border-slate-200 text-slate-700 bg-slate-50" };
+export const UNKNOWN_ROUND_STATUS = {
+  label: "Không xác định",
+  className: "border-slate-200 text-slate-700 bg-slate-50",
+};
 
 const PHASE_TYPE_LABELS: Record<PhaseType, string> = {
   SUBMISSION: "Nộp hồ sơ",
@@ -52,7 +55,8 @@ export function formatDay(dateStr?: string): string {
 
 export function sortPhases<T extends { phaseOrder?: number; startDate?: string; name?: string }>(list: T[] = []): T[] {
   return [...list].sort((a, b) => {
-    if (a.phaseOrder != null && b.phaseOrder != null && a.phaseOrder !== b.phaseOrder) return a.phaseOrder - b.phaseOrder;
+    if (a.phaseOrder != null && b.phaseOrder != null && a.phaseOrder !== b.phaseOrder)
+      return a.phaseOrder - b.phaseOrder;
     if (a.startDate && b.startDate) return new Date(a.startDate).getTime() - new Date(b.startDate).getTime();
     return (a.name || "").localeCompare(b.name || "");
   });
@@ -63,7 +67,9 @@ export function phaseProgress(phases: { startDate?: string; endDate?: string; ph
   if (phases.length === 0) return 0;
   const score = phases.reduce((sum, p) => {
     const st = phaseStatus(p.startDate, p.endDate);
-    return sum + (st === "COMPLETED" || (st === "ACTIVE" && p.phaseType === "ANNOUNCEMENT") ? 1 : st === "ACTIVE" ? 0.5 : 0);
+    return (
+      sum + (st === "COMPLETED" || (st === "ACTIVE" && p.phaseType === "ANNOUNCEMENT") ? 1 : st === "ACTIVE" ? 0.5 : 0)
+    );
   }, 0);
   return Math.min(100, Math.round((score / phases.length) * 100));
 }

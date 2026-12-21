@@ -25,5 +25,4 @@ export interface DocumentInstanceResponse {
 
 export type ApiDocumentGenerateResponse = ApiResponse<string>;
 export type ApiDocumentInstanceResponse = ApiResponse<DocumentInstanceResponse>;
-export type ApiDocumentInstanceListResponse =
-  ApiResponse<DocumentInstanceResponse[]>;
+export type ApiDocumentInstanceListResponse = ApiResponse<DocumentInstanceResponse[]>;

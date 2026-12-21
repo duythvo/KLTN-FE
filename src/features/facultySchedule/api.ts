@@ -4,5 +4,7 @@ import { apiClient } from "@/lib/axios";
 export const extensionRequestApi = {
   send: (roundId: string, departmentId: string, body: { until: string; reason: string }) =>
     apiClient.post<{ result: { notified: number } }>(
-      `/api/innovation-rounds/${roundId}/department-schedules/${departmentId}/extension-request`, body),
+      `/api/innovation-rounds/${roundId}/department-schedules/${departmentId}/extension-request`,
+      body,
+    ),
 };

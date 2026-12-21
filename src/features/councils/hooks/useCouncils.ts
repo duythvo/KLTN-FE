@@ -1,26 +1,16 @@
 import { useAuth } from "@/context/AuthContext";
 import { useEffect } from "react";
-import {
-  useQuery,
-  useMutation,
-  useQueryClient,
-  keepPreviousData,
-} from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { councilApi } from "../api";
-import type {
-  CouncilScoreRequest,
-  CouncilDecisionRequest,
-} from "@/services/council.types";
+import type { CouncilScoreRequest, CouncilDecisionRequest } from "@/services/council.types";
 
 // ─── Query key factory ────────────────────────────────────────────────────────
 
 export const councilKeys = {
   all: ["councils"] as const,
   lists: () => [...councilKeys.all, "list"] as const,
-  list: (filters: Record<string, unknown>) =>
-    [...councilKeys.lists(), filters] as const,
-  myCouncils: (filters: Record<string, unknown>) =>
-    [...councilKeys.all, "my-councils", filters] as const,
+  list: (filters: Record<string, unknown>) => [...councilKeys.lists(), filters] as const,
+  myCouncils: (filters: Record<string, unknown>) => [...councilKeys.all, "my-councils", filters] as const,
   detail: (id: string) => [...councilKeys.all, "detail", id] as const,
   innovations: (id: string, filters?: Record<string, unknown>) =>
     [...councilKeys.all, "innovations", id, ...(filters ? [filters] : [])] as const,
@@ -72,7 +62,16 @@ export function useCouncils({
       qc.prefetchQuery({
         queryKey: councilKeys.list({ level, departmentId, roundId, status, keyword, active, page: page + 1, size }),
         queryFn: async () => {
-          const res = await councilApi.getAll({ level, departmentId, roundId, status, keyword, active, page: page + 1, size });
+          const res = await councilApi.getAll({
+            level,
+            departmentId,
+            roundId,
+            status,
+            keyword,
+            active,
+            page: page + 1,
+            size,
+          });
           return res.data.result;
         },
         staleTime: 5 * 60 * 1000,
@@ -82,7 +81,16 @@ export function useCouncils({
       qc.prefetchQuery({
         queryKey: councilKeys.list({ level, departmentId, roundId, status, keyword, active, page: page - 1, size }),
         queryFn: async () => {
-          const res = await councilApi.getAll({ level, departmentId, roundId, status, keyword, active, page: page - 1, size });
+          const res = await councilApi.getAll({
+            level,
+            departmentId,
+            roundId,
+            status,
+            keyword,
+            active,
+            page: page - 1,
+            size,
+          });
           return res.data.result;
         },
         staleTime: 5 * 60 * 1000,
@@ -106,13 +114,38 @@ export function useCouncils({
 }
 
 /** 3. My councils — GET /api/councils/my-councils */
-export function useMyCouncils({page=0,size=10,enabled=true,roundId,level,keyword,status}: {page?:number;size?:number;enabled?:boolean;roundId?:string;level?:string;keyword?:string;status?:string} = {}) {
-  const {user}=useAuth();
-  const query=useQuery({queryKey:councilKeys.myCouncils({userId:user?.id,page,size,roundId,level,keyword,status}),
-    queryFn:async () => (await councilApi.getMyCouncils({page,size,roundId,level,keyword,status})).data.result,
-    enabled:enabled && !!user,staleTime:30000});
-  return {councils:query.data?.content ?? [],totalElements:query.data?.totalElements ?? 0,totalPages:query.data?.totalPages ?? 0,
-    hasNext:query.data?.hasNext ?? false,hasPrevious:query.data?.hasPrevious ?? false,...query};
+export function useMyCouncils({
+  page = 0,
+  size = 10,
+  enabled = true,
+  roundId,
+  level,
+  keyword,
+  status,
+}: {
+  page?: number;
+  size?: number;
+  enabled?: boolean;
+  roundId?: string;
+  level?: string;
+  keyword?: string;
+  status?: string;
+} = {}) {
+  const { user } = useAuth();
+  const query = useQuery({
+    queryKey: councilKeys.myCouncils({ userId: user?.id, page, size, roundId, level, keyword, status }),
+    queryFn: async () => (await councilApi.getMyCouncils({ page, size, roundId, level, keyword, status })).data.result,
+    enabled: enabled && !!user,
+    staleTime: 30000,
+  });
+  return {
+    councils: query.data?.content ?? [],
+    totalElements: query.data?.totalElements ?? 0,
+    totalPages: query.data?.totalPages ?? 0,
+    hasNext: query.data?.hasNext ?? false,
+    hasPrevious: query.data?.hasPrevious ?? false,
+    ...query,
+  };
 }
 
 /** Single council detail — GET /api/councils/{id} */
@@ -131,7 +164,7 @@ export function useCouncil(id: string) {
 /** Council innovations — GET /api/councils/{id}/innovations */
 export function useCouncilInnovations(
   councilId: string,
-  params?: { page?: number; size?: number; keyword?: string; status?: string }
+  params?: { page?: number; size?: number; keyword?: string; status?: string },
 ) {
   return useQuery({
     queryKey: councilKeys.innovations(councilId, params),
@@ -163,8 +196,7 @@ export function useCouncilResults(councilId: string) {
 export function useAssignInnovations(councilId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (innovationIds: string[]) =>
-      councilApi.assignInnovations(councilId, { innovationIds }),
+    mutationFn: (innovationIds: string[]) => councilApi.assignInnovations(councilId, { innovationIds }),
     onSuccess: () => {
       qc.invalidateQueries();
     },
@@ -175,8 +207,7 @@ export function useAssignInnovations(councilId: string) {
 export function useScoreInnovation(councilId: string, innovationId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: CouncilScoreRequest) =>
-      councilApi.scoreInnovation(councilId, innovationId, body),
+    mutationFn: (body: CouncilScoreRequest) => councilApi.scoreInnovation(councilId, innovationId, body),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: councilKeys.innovations(councilId) });
       qc.invalidateQueries({ queryKey: councilKeys.results(councilId) });
@@ -199,8 +230,7 @@ export function useCompleteCouncil(councilId: string) {
 export function useMakeCouncilDecision(councilId: string, innovationId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: CouncilDecisionRequest) =>
-      councilApi.makeDecision(councilId, innovationId, body),
+    mutationFn: (body: CouncilDecisionRequest) => councilApi.makeDecision(councilId, innovationId, body),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: councilKeys.innovations(councilId) });
       qc.invalidateQueries({ queryKey: councilKeys.results(councilId) });
@@ -213,8 +243,7 @@ export function useMakeCouncilDecision(councilId: string, innovationId: string) 
 export function useAddCouncilMember(councilId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { userId: string; role: string }) =>
-      councilApi.addMember(councilId, body),
+    mutationFn: (body: { userId: string; role: string }) => councilApi.addMember(councilId, body),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: councilKeys.detail(councilId) });
       qc.invalidateQueries({ queryKey: councilKeys.all });
@@ -245,4 +274,3 @@ export function useCouncilInnovationScores(councilId: string, innovationId: stri
     enabled: !!councilId && !!innovationId,
   });
 }
-

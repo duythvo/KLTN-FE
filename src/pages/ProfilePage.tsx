@@ -1,6 +1,6 @@
 import { PageHeader } from "@/components/common/PageHeader";
 import { pageHeading } from "@/constants/navigation";
-import { Card,CardContent } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from "@/context/AuthContext";
 import { ProfileForm } from "@/features/profile/components/ProfileForm";
 import { UserCircle } from "lucide-react";
@@ -18,10 +18,7 @@ function ProfilePage() {
 
   return (
     <main className="mx-auto max-w-2xl space-y-6">
-      <PageHeader
-        {...pageHeading("profile")}
-        className="mb-6"
-      />
+      <PageHeader {...pageHeading("profile")} className="mb-6" />
 
       <Card className="overflow-hidden border-slate-200 shadow-sm">
         {/* Card header */}

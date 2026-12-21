@@ -5,8 +5,16 @@ import { HelpHint } from "./HelpHint";
  * Header of a section inside a card or form step (UI_RULES §8): brand icon + text-base semibold title,
  * optional actions on the right, divider underneath. Use it instead of ad-hoc uppercase/coloured labels.
  */
-export function SectionHeader({ icon: Icon, title, actions, help }: {
-  icon: ComponentType<{ className?: string }>; title: ReactNode; actions?: ReactNode; help?: ReactNode;
+export function SectionHeader({
+  icon: Icon,
+  title,
+  actions,
+  help,
+}: {
+  icon: ComponentType<{ className?: string }>;
+  title: ReactNode;
+  actions?: ReactNode;
+  help?: ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-2 border-b border-slate-200 pb-3 sm:flex-row sm:items-center sm:justify-between">

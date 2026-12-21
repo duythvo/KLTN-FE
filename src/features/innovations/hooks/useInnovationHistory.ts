@@ -18,7 +18,14 @@ export function useInnovationHistory(id?: string) {
     enabled: !!id,
     queryFn: async (): Promise<TimelineEvent[]> => {
       const res = await apiClient.get<{ result: HistoryEventDto[] }>(`/api/innovations/${id}/history`);
-      return (res.data.result ?? []).map((e) => ({ step: e.step, label: e.label, at: e.at, actor: e.actor ?? undefined, note: e.note, tone: e.tone ?? "default" }));
+      return (res.data.result ?? []).map((e) => ({
+        step: e.step,
+        label: e.label,
+        at: e.at,
+        actor: e.actor ?? undefined,
+        note: e.note,
+        tone: e.tone ?? "default",
+      }));
     },
   });
 }
@@ -27,7 +34,12 @@ export function useInnovationHistory(id?: string) {
  * "Cập nhật sáng kiến" lấy từ updatedAt — trường này đổi cả khi đổi trạng thái / chấm điểm,
  * nên chỉ hiện khi hồ sơ còn ở tay tác giả (nháp / đã nộp chưa vào hội đồng) và không trùng lúc nộp.
  */
-export function showDraftUpdate(status: string | undefined, createdAt?: string, updatedAt?: string, submittedAt?: string) {
+export function showDraftUpdate(
+  status: string | undefined,
+  createdAt?: string,
+  updatedAt?: string,
+  submittedAt?: string,
+) {
   if (!updatedAt || updatedAt === createdAt) return false;
   if (status !== "DRAFT" && status !== "SUBMITTED") return false;
   if (!submittedAt) return true;

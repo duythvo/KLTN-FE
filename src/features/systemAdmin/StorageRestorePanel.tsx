@@ -22,7 +22,8 @@ const newUploadId = () =>
   typeof crypto.randomUUID === "function"
     ? crypto.randomUUID()
     : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) =>
-        (Number(c) ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (Number(c) / 4)))).toString(16));
+        (Number(c) ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (Number(c) / 4)))).toString(16),
+      );
 
 const modes: Record<StorageRestoreMode, { label: string; hint: string }> = {
   MISSING_ONLY: { label: "Thêm tệp thiếu", hint: "Giữ nguyên tệp đang có." },
@@ -65,16 +66,25 @@ export function StorageRestorePanel({ onDone }: { onDone: () => void }) {
 
   const submit = async () => {
     if (!file) return;
-    if (mode === "MIRROR" && !dryRun && !(await confirm({
-      title: "Thay thế toàn bộ kho tệp?",
-      description: <>Tệp không có trong <b>{file.name}</b> sẽ bị xóa vĩnh viễn và tệp khác nội dung sẽ bị ghi đè.</>,
-      confirmText: "Thay thế",
-    }))) return;
+    if (
+      mode === "MIRROR" &&
+      !dryRun &&
+      !(await confirm({
+        title: "Thay thế toàn bộ kho tệp?",
+        description: (
+          <>
+            Tệp không có trong <b>{file.name}</b> sẽ bị xóa vĩnh viễn và tệp khác nội dung sẽ bị ghi đè.
+          </>
+        ),
+        confirmText: "Thay thế",
+      }))
+    )
+      return;
     setError("");
     const uploadId = newUploadId();
     try {
       setUploaded(0);
-      for (let offset = 0; offset < file.size; ) {
+      for (let offset = 0; offset < file.size;) {
         const chunk = file.slice(offset, offset + CHUNK_BYTES);
         for (let attempt = 1; ; attempt++) {
           try {
@@ -105,9 +115,17 @@ export function StorageRestorePanel({ onDone }: { onDone: () => void }) {
         <SectionHeader icon={ArchiveRestore} title="Khôi phục kho tệp" />
         <p className="text-xs text-slate-500">Chỉ khôi phục file Sáng kiến; file Đánh giá viên chức giữ nguyên.</p>
         {error && (
-          <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>
+          <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            {error}
+          </p>
         )}
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
+          }}
+        >
           <div className="space-y-2">
             <Label htmlFor="restore-file">Tệp ZIP sao lưu</Label>
             <input
@@ -134,7 +152,9 @@ export function StorageRestorePanel({ onDone }: { onDone: () => void }) {
             <Tabs value={mode} onValueChange={(v) => !running && setMode(v as StorageRestoreMode)}>
               <TabsList aria-label="Cách nạp" className="w-full sm:w-auto">
                 {(Object.keys(modes) as StorageRestoreMode[]).map((m) => (
-                  <TabsTrigger key={m} value={m} disabled={running} className="flex-1 text-xs sm:flex-none">{modes[m].label}</TabsTrigger>
+                  <TabsTrigger key={m} value={m} disabled={running} className="flex-1 text-xs sm:flex-none">
+                    {modes[m].label}
+                  </TabsTrigger>
                 ))}
               </TabsList>
             </Tabs>
@@ -143,10 +163,18 @@ export function StorageRestorePanel({ onDone }: { onDone: () => void }) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Switch id="restore-dry-run" checked={dryRun} onCheckedChange={setDryRun} disabled={running} />
-              <Label htmlFor="restore-dry-run" className="font-normal">Chạy thử, không ghi thay đổi</Label>
+              <Label htmlFor="restore-dry-run" className="font-normal">
+                Chạy thử, không ghi thay đổi
+              </Label>
             </div>
             <Button type="submit" disabled={!file || running} className="bg-primary text-white">
-              {uploaded !== null ? "Đang tải lên…" : last?.state === "RUNNING" ? "Đang khôi phục…" : dryRun ? "Chạy thử" : "Khôi phục"}
+              {uploaded !== null
+                ? "Đang tải lên…"
+                : last?.state === "RUNNING"
+                  ? "Đang khôi phục…"
+                  : dryRun
+                    ? "Chạy thử"
+                    : "Khôi phục"}
             </Button>
           </div>
         </form>
@@ -158,18 +186,24 @@ export function StorageRestorePanel({ onDone }: { onDone: () => void }) {
         {last && (
           <div className="mt-auto space-y-2 border-t border-slate-200 pt-3 text-sm" role="status">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="outline" className={`text-xs ${states[last.state].tone}`}>{states[last.state].label}</Badge>
+              <Badge variant="outline" className={`text-xs ${states[last.state].tone}`}>
+                {states[last.state].label}
+              </Badge>
               <span className="text-slate-700">
-                {modes[last.mode].label}{last.dryRun && " (chạy thử)"} · {last.processed}/{last.total} tệp
+                {modes[last.mode].label}
+                {last.dryRun && " (chạy thử)"} · {last.processed}/{last.total} tệp
               </span>
               <span className="text-xs text-slate-500">{new Date(last.startedAt).toLocaleString("vi-VN")}</span>
             </div>
-            {last.state === "RUNNING" && <Progress value={last.processed} max={Math.max(last.total, 1)} aria-label="Tiến độ khôi phục" />}
+            {last.state === "RUNNING" && (
+              <Progress value={last.processed} max={Math.max(last.total, 1)} aria-label="Tiến độ khôi phục" />
+            )}
             {shown.length > 0 && (
               <p className="text-xs text-slate-600">
                 {shown.map(([key, label], i) => (
                   <span key={key} className={key === "failed" ? "text-red-600" : undefined}>
-                    {i > 0 && " · "}{label} {last[key] as number}
+                    {i > 0 && " · "}
+                    {label} {last[key] as number}
                   </span>
                 ))}
               </p>
@@ -179,7 +213,9 @@ export function StorageRestorePanel({ onDone }: { onDone: () => void }) {
               <details className="text-xs">
                 <summary className="cursor-pointer text-red-600">Tệp lỗi</summary>
                 <ul className="mt-1 list-disc break-all pl-5 text-slate-600">
-                  {last.failedKeys.map((k) => <li key={k}>{k}</li>)}
+                  {last.failedKeys.map((k) => (
+                    <li key={k}>{k}</li>
+                  ))}
                 </ul>
               </details>
             )}

@@ -1,6 +1,15 @@
 import type { SuperDoc } from "superdoc";
 import type { V3WrapType } from "@/services/formTemplate.types";
-import { parseTag, TAG_PREFIX, type DocxEditorAdapter, type InsertMode, type ParagraphText, type PlacedImage, type PlacedVariable, type VariableGeometry } from "./adapter";
+import {
+  parseTag,
+  TAG_PREFIX,
+  type DocxEditorAdapter,
+  type InsertMode,
+  type ParagraphText,
+  type PlacedImage,
+  type PlacedVariable,
+  type VariableGeometry,
+} from "./adapter";
 import type { DateMatch } from "./datePatterns";
 
 type DocApi = NonNullable<ReturnType<SuperDoc["getDocumentApi"]>>;
@@ -49,7 +58,10 @@ function nodeText(node: unknown): string {
   if (typeof node !== "object") return "";
   const o = node as Record<string, unknown>;
   if (typeof o.text === "string" && !("content" in o) && !("inlines" in o)) return o.text;
-  return Object.entries(o).filter(([k]) => k !== "address" && k !== "properties" && k !== "style").map(([, v]) => nodeText(v)).join("");
+  return Object.entries(o)
+    .filter(([k]) => k !== "address" && k !== "properties" && k !== "style")
+    .map(([, v]) => nodeText(v))
+    .join("");
 }
 
 /**
@@ -85,7 +97,11 @@ export class SuperDocAdapter implements DocxEditorAdapter {
   }
 
   async replaceDocument(file: File) {
-    const editor = (this.superdoc as unknown as { activeEditor?: { replaceFile?: (f: File) => Promise<{ state?: string } | undefined> } }).activeEditor;
+    const editor = (
+      this.superdoc as unknown as {
+        activeEditor?: { replaceFile?: (f: File) => Promise<{ state?: string } | undefined> };
+      }
+    ).activeEditor;
     if (!editor?.replaceFile) return false;
     const result = await editor.replaceFile(file);
     this.captured = null;
@@ -118,13 +134,17 @@ export class SuperDocAdapter implements DocxEditorAdapter {
 
   private async caretTarget(mode: InsertMode, selection?: unknown) {
     // "caret" inserts come from toolbar/inspector buttons → live caret; sweep inserts → the swept selection.
-    const target = (selection as SelectionTarget | undefined) ?? await this.currentTarget(mode === "caret");
+    const target = (selection as SelectionTarget | undefined) ?? (await this.currentTarget(mode === "caret"));
     if (!target) throw new Error("Hãy đặt con trỏ hoặc quét chọn một đoạn văn bản trong tài liệu.");
     if (mode === "replace") return target;
     if (mode === "after" && target.end.kind === "text") {
       const end = target.end;
       try {
-        const result = await this.doc.getNodeById({ nodeId: end.blockId, nodeType: "paragraph", story: end.story } as Parameters<DocApi["getNodeById"]>[0]);
+        const result = await this.doc.getNodeById({
+          nodeId: end.blockId,
+          nodeType: "paragraph",
+          story: end.story,
+        } as Parameters<DocApi["getNodeById"]>[0]);
         const text = nodeText(result.node);
         if (text.length >= end.offset) {
           const [from, to] = placementAfterLabel(text, end.offset);
@@ -141,13 +161,24 @@ export class SuperDocAdapter implements DocxEditorAdapter {
   async insertRepeatGroup({ key, label, selection }: { key: string; label: string; selection?: unknown }) {
     const at = await this.caretTarget("replace", selection);
     if (at.start.kind !== "text" || at.end.kind !== "text") throw new Error("Hãy quét vùng văn bản cần tạo nhóm.");
-    const rangeControls = await this.doc.contentControls.listInRange({ startBlockId: at.start.blockId, endBlockId: at.end.blockId });
+    const rangeControls = await this.doc.contentControls.listInRange({
+      startBlockId: at.start.blockId,
+      endBlockId: at.end.blockId,
+    });
     if (rangeControls.items.some((c) => ["repeat", "table", "column"].includes(parseTag(c.properties.tag)?.kind ?? "")))
       throw new Error("Hãy chọn vùng không chứa nhóm lặp lại hoặc bảng dữ liệu đã quét.");
     // Omitting content wraps the existing paragraphs, including their runs and nested controls.
-    const result = ensure(await this.doc.create.contentControl({
-      kind: "block", controlType: "richText", lockMode: "unlocked", tag: `kltn:repeat:${key}`, alias: label, at,
-    }), "Không tạo được nhóm lặp lại");
+    const result = ensure(
+      await this.doc.create.contentControl({
+        kind: "block",
+        controlType: "richText",
+        lockMode: "unlocked",
+        tag: `kltn:repeat:${key}`,
+        alias: label,
+        at,
+      }),
+      "Không tạo được nhóm lặp lại",
+    );
     const target = (result as { contentControl: ControlTarget }).contentControl;
     if (await this.enclosingGroup(target)) {
       await this.doc.contentControls.unwrap({ target });
@@ -171,96 +202,239 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     return undefined;
   }
 
-  async insertVariable({ key, label, mode, controlType = "text", selection }: { key: string; label: string; mode: InsertMode; controlType?: "text" | "date" | "richText"; selection?: unknown }) {
+  async insertVariable({
+    key,
+    label,
+    mode,
+    controlType = "text",
+    selection,
+  }: {
+    key: string;
+    label: string;
+    mode: InsertMode;
+    controlType?: "text" | "date" | "richText";
+    selection?: unknown;
+  }) {
     const at = await this.caretTarget(mode, selection);
-    const input = { kind: "inline", controlType, tag: TAG_PREFIX + key, alias: label, at, content: `[${key}]` } as CreateControlInput;
+    const input = {
+      kind: "inline",
+      controlType,
+      tag: TAG_PREFIX + key,
+      alias: label,
+      at,
+      content: `[${key}]`,
+    } as CreateControlInput;
     ensure(await this.doc.create.contentControl(input), "Không tạo được biến");
   }
 
   private async paragraphText(blockId: string, story?: unknown): Promise<string> {
-    const result = await this.doc.getNodeById({ nodeId: blockId, nodeType: "paragraph", story } as Parameters<DocApi["getNodeById"]>[0]);
+    const result = await this.doc.getNodeById({ nodeId: blockId, nodeType: "paragraph", story } as Parameters<
+      DocApi["getNodeById"]
+    >[0]);
     return nodeText(result.node);
   }
 
   async paragraphOf(selection?: unknown) {
-    const target = (selection as SelectionTarget | undefined) ?? await this.currentTarget(false);
-    if (!target || target.start.kind !== "text" || target.end.kind !== "text" || target.start.blockId !== target.end.blockId) return null;
+    const target = (selection as SelectionTarget | undefined) ?? (await this.currentTarget(false));
+    if (
+      !target ||
+      target.start.kind !== "text" ||
+      target.end.kind !== "text" ||
+      target.start.blockId !== target.end.blockId
+    )
+      return null;
     try {
       const text = await this.paragraphText(target.start.blockId, target.start.story);
-      return { blockId: target.start.blockId, story: target.start.story, text, from: target.start.offset, to: target.end.offset };
+      return {
+        blockId: target.start.blockId,
+        story: target.start.story,
+        text,
+        from: target.start.offset,
+        to: target.end.offset,
+      };
     } catch {
       return null;
     }
   }
 
   async dateParagraphs(): Promise<ParagraphText[]> {
-    const found = await this.doc.find({ select: { type: "text", pattern: "ngày|tháng|năm|[.…_]/|(19|20)[ \u00a0]*[.…_]|[.…_]{2,}[ \u00a0]*[-–]", mode: "regex", caseSensitive: false }, limit: 1000 } as Parameters<DocApi["find"]>[0]);
-    const ids = [...new Set((found.items ?? []).map((i) => (i.address as { nodeId?: string }).nodeId).filter((id): id is string => !!id))];
+    const found = await this.doc.find({
+      select: {
+        type: "text",
+        pattern: "ngày|tháng|năm|[.…_]/|(19|20)[ \u00a0]*[.…_]|[.…_]{2,}[ \u00a0]*[-–]",
+        mode: "regex",
+        caseSensitive: false,
+      },
+      limit: 1000,
+    } as Parameters<DocApi["find"]>[0]);
+    const ids = [
+      ...new Set(
+        (found.items ?? []).map((i) => (i.address as { nodeId?: string }).nodeId).filter((id): id is string => !!id),
+      ),
+    ];
     const out: ParagraphText[] = [];
     for (const blockId of ids) {
-      try { out.push({ blockId, text: await this.paragraphText(blockId) }); } catch { /* not a paragraph */ }
+      try {
+        out.push({ blockId, text: await this.paragraphText(blockId) });
+      } catch {
+        /* not a paragraph */
+      }
     }
     return out;
   }
 
-  async insertDateVariable({ key, label, paragraph, match }: { key: string; label: string; paragraph: ParagraphText; match: DateMatch }) {
-    const story = (paragraph.story as SelectionTarget["start"] extends { story?: infer S } ? S : never) ?? { kind: "story", storyType: "body" };
+  async insertDateVariable({
+    key,
+    label,
+    paragraph,
+    match,
+  }: {
+    key: string;
+    label: string;
+    paragraph: ParagraphText;
+    match: DateMatch;
+  }) {
+    const story = (paragraph.story as SelectionTarget["start"] extends { story?: infer S } ? S : never) ?? {
+      kind: "story",
+      storyType: "body",
+    };
     const range = (start: number, end: number) => ({
       kind: "selection",
       start: { kind: "text", blockId: paragraph.blockId, offset: start, story },
       end: { kind: "text", blockId: paragraph.blockId, offset: end, story },
     });
     if (match.kind === "academicYear") {
-      ensure(await this.doc.create.contentControl({ kind: "inline", controlType: "text", tag: TAG_PREFIX + key, alias: label, at: range(match.slot.start, match.slot.end), content: `[${key}]` } as CreateControlInput), "Không tạo được biến năm học");
+      ensure(
+        await this.doc.create.contentControl({
+          kind: "inline",
+          controlType: "text",
+          tag: TAG_PREFIX + key,
+          alias: label,
+          at: range(match.slot.start, match.slot.end),
+          content: `[${key}]`,
+        } as CreateControlInput),
+        "Không tạo được biến năm học",
+      );
       return;
     }
     const shown: Record<string, string> = { dd: "ngày", MM: "tháng", yyyy: "năm" };
-    const space = (at: number) => this.doc.insert({ target: range(at, at), value: " " } as Parameters<DocApi["insert"]>[0]);
+    const space = (at: number) =>
+      this.doc.insert({ target: range(at, at), value: " " } as Parameters<DocApi["insert"]>[0]);
     for (const slot of [...match.slots].sort((a, b) => b.start - a.start)) {
       // "ngày ....tháng" → "ngày 05 tháng": the blank touched the words, the value must not
       let { start, end } = slot;
       // ("…/…/…" stays "05/03/2026": a space only next to a letter / digit)
-      if (end < paragraph.text.length && /[\p{L}\p{N}]/u.test(paragraph.text[end])) ensure(await space(end), "Không chèn được khoảng trắng");
-      if (start > 0 && /[\p{L}\p{N}]/u.test(paragraph.text[start - 1])) { ensure(await space(start), "Không chèn được khoảng trắng"); start += 1; end += 1; }
+      if (end < paragraph.text.length && /[\p{L}\p{N}]/u.test(paragraph.text[end]))
+        ensure(await space(end), "Không chèn được khoảng trắng");
+      if (start > 0 && /[\p{L}\p{N}]/u.test(paragraph.text[start - 1])) {
+        ensure(await space(start), "Không chèn được khoảng trắng");
+        start += 1;
+        end += 1;
+      }
       // "… năm" at the line end: nothing to wrap, so a "…" is written first and becomes the year ("năm 2026" when filled)
-      if (start === end) { ensure(await this.doc.insert({ target: range(start, start), value: "…" } as Parameters<DocApi["insert"]>[0]), "Không chèn được chỗ điền năm"); end += 1; }
-      const created = ensure(await this.doc.create.contentControl({
-        kind: "inline", controlType: "date", tag: TAG_PREFIX + key, alias: `${label} (${shown[slot.part]})`, at: range(start, end), content: `[${shown[slot.part]}]`,
-      } as CreateControlInput), `Không tạo được phần ${shown[slot.part]} của biến ngày`);
+      if (start === end) {
+        ensure(
+          await this.doc.insert({ target: range(start, start), value: "…" } as Parameters<DocApi["insert"]>[0]),
+          "Không chèn được chỗ điền năm",
+        );
+        end += 1;
+      }
+      const created = ensure(
+        await this.doc.create.contentControl({
+          kind: "inline",
+          controlType: "date",
+          tag: TAG_PREFIX + key,
+          alias: `${label} (${shown[slot.part]})`,
+          at: range(start, end),
+          content: `[${shown[slot.part]}]`,
+        } as CreateControlInput),
+        `Không tạo được phần ${shown[slot.part]} của biến ngày`,
+      );
       const target = (created as { contentControl: ControlTarget }).contentControl;
-      ensure(await this.doc.contentControls.date.setDisplayFormat({ target, format: slot.part }), "Không đặt được định dạng ngày");
+      ensure(
+        await this.doc.contentControls.date.setDisplayFormat({ target, format: slot.part }),
+        "Không đặt được định dạng ngày",
+      );
     }
   }
 
-  async insertOption({ key, label, optionKey, optionLabel, selection }: { key: string; label: string; optionKey: string; optionLabel: string; selection?: unknown }) {
+  async insertOption({
+    key,
+    label,
+    optionKey,
+    optionLabel,
+    selection,
+  }: {
+    key: string;
+    label: string;
+    optionKey: string;
+    optionLabel: string;
+    selection?: unknown;
+  }) {
     // The option text already exists in the form ("☐ Nam"): put the checkbox right before the swept label.
-    const swept = (selection as SelectionTarget | undefined) ?? await this.currentTarget(false);
+    const swept = (selection as SelectionTarget | undefined) ?? (await this.currentTarget(false));
     if (!swept) throw new Error("Hãy quét chọn chữ của lựa chọn.");
     const at = { ...swept, end: swept.start };
-    const input = { kind: "inline", controlType: "checkbox", tag: `${TAG_PREFIX}${key}:${optionKey}`, alias: `${label}: ${optionLabel}`, at, content: "☐" } as CreateControlInput;
+    const input = {
+      kind: "inline",
+      controlType: "checkbox",
+      tag: `${TAG_PREFIX}${key}:${optionKey}`,
+      alias: `${label}: ${optionLabel}`,
+      at,
+      content: "☐",
+    } as CreateControlInput;
     ensure(await this.doc.create.contentControl(input), `Không tạo được ô chọn ${optionLabel}`);
   }
 
-  async insertPictureVariable({ key, label, widthPt, heightPt, floating, wrap }: { key: string; label: string; widthPt: number; heightPt: number; floating: boolean; wrap: V3WrapType }) {
+  async insertPictureVariable({
+    key,
+    label,
+    widthPt,
+    heightPt,
+    floating,
+    wrap,
+  }: {
+    key: string;
+    label: string;
+    widthPt: number;
+    heightPt: number;
+    floating: boolean;
+    wrap: V3WrapType;
+  }) {
     const at = await this.caretTarget("caret");
-    const created = ensure(await this.doc.create.contentControl({
-      kind: "inline", controlType: "richText", tag: TAG_PREFIX + key, alias: label, at, content: " ",
-    } as CreateControlInput), "Không tạo được ô ảnh");
+    const created = ensure(
+      await this.doc.create.contentControl({
+        kind: "inline",
+        controlType: "richText",
+        tag: TAG_PREFIX + key,
+        alias: label,
+        at,
+        content: " ",
+      } as CreateControlInput),
+      "Không tạo được ô ảnh",
+    );
     const target = (created as { contentControl: ControlTarget }).contentControl;
-    const widthPx = Math.round(widthPt * PT_TO_PX), heightPx = Math.round(heightPt * PT_TO_PX);
-    const image = ensure(await this.doc.create.image({
-      src: placeholderImage(label, widthPx, heightPx),
-      alt: label,
-      size: { width: widthPx, height: heightPx, unit: "px" },
-      at: { kind: "inContentControl", target, replaceContent: true },
-    } as Parameters<DocApi["create"]["image"]>[0]), "Không chèn được khung ảnh");
+    const widthPx = Math.round(widthPt * PT_TO_PX),
+      heightPx = Math.round(heightPt * PT_TO_PX);
+    const image = ensure(
+      await this.doc.create.image({
+        src: placeholderImage(label, widthPx, heightPx),
+        alt: label,
+        size: { width: widthPx, height: heightPx, unit: "px" },
+        at: { kind: "inContentControl", target, replaceContent: true },
+      } as Parameters<DocApi["create"]["image"]>[0]),
+      "Không chèn được khung ảnh",
+    );
     const imageId = (image as { image: { nodeId: string } }).image.nodeId;
     await this.doc.images.setName({ imageId, name: key });
     if (floating) {
       ensure(await this.doc.images.convertToFloating({ imageId }), "Không chuyển được sang ảnh nổi");
       // Keep the frame next to its paragraph instead of jumping to the page corner. Offset only: an alignment
       // together with an offset is exported as <wp:align> + <wp:posOffset>, which Word refuses to open.
-      await this.doc.images.setPosition({ imageId, position: { hRelativeFrom: "column", vRelativeFrom: "paragraph", marginOffset: { horizontal: 0, top: 0 } } });
+      await this.doc.images.setPosition({
+        imageId,
+        position: { hRelativeFrom: "column", vRelativeFrom: "paragraph", marginOffset: { horizontal: 0, top: 0 } },
+      });
       if (wrap !== "Inline") await this.setImageWrap(imageId, wrap);
     }
   }
@@ -273,8 +447,12 @@ export class SuperDocAdapter implements DocxEditorAdapter {
       const parsed = parseTag(c.properties?.tag);
       if (!parsed) continue;
       out.push({
-        id: c.id, tag: c.properties.tag as string, ...parsed,
-        alias: c.properties?.alias, controlType: c.controlType, text: c.text,
+        id: c.id,
+        tag: c.properties.tag as string,
+        ...parsed,
+        alias: c.properties?.alias,
+        controlType: c.controlType,
+        text: c.text,
         floating: (c.target as { story?: { storyType?: string } }).story?.storyType === "textbox",
         groupKey: hasGroups ? await this.enclosingGroup(c.target) : undefined,
       });
@@ -319,7 +497,8 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     // Remove only the child variables, then unwrap the group: ordinary paragraphs and runs survive.
     // One atomic plan also makes a single Ctrl+Z restore the group, its children and their configuration.
     const entries = [
-      ...controls.items.filter((control) => deleted.has(control.id))
+      ...controls.items
+        .filter((control) => deleted.has(control.id))
         .map((control) => ({ operationId: "contentControls.delete", input: { target: control.target } })),
       ...groups.map((control) => ({ operationId: "contentControls.unwrap", input: { target: control.target } })),
     ];
@@ -330,13 +509,15 @@ export class SuperDocAdapter implements DocxEditorAdapter {
 
   async undo() {
     const result = await this.doc.history.undo();
-    if (result.status === "rejected" || result.status === "partial") throw new Error("Không hoàn tác được toàn bộ thay đổi.");
+    if (result.status === "rejected" || result.status === "partial")
+      throw new Error("Không hoàn tác được toàn bộ thay đổi.");
     this.captured = null;
   }
 
   async redo() {
     const result = await this.doc.history.redo();
-    if (result.status === "rejected" || result.status === "partial") throw new Error("Không làm lại được toàn bộ thay đổi.");
+    if (result.status === "rejected" || result.status === "partial")
+      throw new Error("Không làm lại được toàn bộ thay đổi.");
     this.captured = null;
   }
 
@@ -344,7 +525,11 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     const target = await this.targetOf(id);
     ensure(await this.doc.contentControls.copy({ target, destination: target }), "Không nhân bản được biến");
     // a space between the original and its copy, so the two badges read as two variables (best effort)
-    try { await this.doc.contentControls.insertAfter({ target, content: " " }); } catch { /* badges stay side by side */ }
+    try {
+      await this.doc.contentControls.insertAfter({ target, content: " " });
+    } catch {
+      /* badges stay side by side */
+    }
   }
 
   async renameVariable(id: string, tag: string, alias: string) {
@@ -354,32 +539,54 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     ensure(await this.doc.contentControls.patch({ target: control.target, tag, alias }), "Không đổi tên được biến");
     // The tag is metadata; Word paints the control's content, which patch() leaves untouched.
     if (previous?.kind === "scalar" && next?.kind === "scalar" && control.text === `[${previous.key}]`) {
-      ensure(await this.doc.contentControls.replaceContent({
-        target: await this.targetOf(id), content: `[${next.key}]`, format: "text",
-      }), "Không cập nhật được tên biến trong văn bản");
+      ensure(
+        await this.doc.contentControls.replaceContent({
+          target: await this.targetOf(id),
+          content: `[${next.key}]`,
+          format: "text",
+        }),
+        "Không cập nhật được tên biến trong văn bản",
+      );
     }
   }
 
   private async caretParagraph() {
     const point = (await this.currentTarget(true))?.start;
     if (!point || point.kind !== "text") throw new Error("Hãy bấm vào vị trí mới trong văn bản trước.");
-    return { target: { kind: "block", nodeType: "paragraph", nodeId: point.blockId, story: point.story }, offset: point.offset };
+    return {
+      target: { kind: "block", nodeType: "paragraph", nodeId: point.blockId, story: point.story },
+      offset: point.offset,
+    };
   }
 
   async moveVariableToCaret(id: string) {
     const target = await this.targetOf(id);
     const dest = await this.caretParagraph();
-    ensure(await this.doc.contentControls.move({ target, destination: { kind: "inParagraph", ...dest } } as MoveControlInput), "Không di chuyển được biến");
+    ensure(
+      await this.doc.contentControls.move({
+        target,
+        destination: { kind: "inParagraph", ...dest },
+      } as MoveControlInput),
+      "Không di chuyển được biến",
+    );
   }
 
   revealVariable(id: string) {
     const el = document.querySelector<HTMLElement>(`[data-sdt-id="${CSS.escape(id)}"]`);
     el?.scrollIntoView({ behavior: "smooth", block: "center" });
-    el?.animate?.([{ outlineColor: "#f59e0b", outlineWidth: "3px" }, { outlineColor: "transparent", outlineWidth: "0px" }], { duration: 1200 });
+    el?.animate?.(
+      [
+        { outlineColor: "#f59e0b", outlineWidth: "3px" },
+        { outlineColor: "transparent", outlineWidth: "0px" },
+      ],
+      { duration: 1200 },
+    );
   }
 
   measureVariable(id: string): VariableGeometry | null {
-    const el = document.querySelector<HTMLElement>(`.superdoc-structured-content-inline[data-sdt-id="${CSS.escape(id)}"]`);
+    const el = document.querySelector<HTMLElement>(
+      `.superdoc-structured-content-inline[data-sdt-id="${CSS.escape(id)}"]`,
+    );
     const fragment = el?.closest<HTMLElement>(".superdoc-fragment");
     const page = el?.closest<HTMLElement>(".superdoc-page");
     if (!el || !fragment || !page) return null;
@@ -413,7 +620,8 @@ export class SuperDocAdapter implements DocxEditorAdapter {
       return;
     }
     const current = (await this.listImages()).find((i) => i.imageId === imageId);
-    if (current?.placement !== "floating") ensure(await this.doc.images.convertToFloating({ imageId }), "Không chuyển được sang ảnh nổi");
+    if (current?.placement !== "floating")
+      ensure(await this.doc.images.convertToFloating({ imageId }), "Không chuyển được sang ảnh nổi");
     ensure(await this.doc.images.setWrapType({ imageId, type: wrap }), "Không đổi được chế độ bao quanh chữ");
   }
 
@@ -422,7 +630,10 @@ export class SuperDocAdapter implements DocxEditorAdapter {
   }
 
   async setImageSize(imageId: string, widthPx: number, heightPx: number) {
-    ensure(await this.doc.images.setSize({ imageId, size: { width: widthPx, height: heightPx, unit: "px" } }), "Không đổi được kích thước");
+    ensure(
+      await this.doc.images.setSize({ imageId, size: { width: widthPx, height: heightPx, unit: "px" } }),
+      "Không đổi được kích thước",
+    );
   }
 
   async selectVariable(id: string) {
@@ -432,7 +643,15 @@ export class SuperDocAdapter implements DocxEditorAdapter {
   }
 
   private async setSelection(target: SelectionTarget) {
-    const authoring = (this.superdoc as unknown as { activeEditor?: { authoring?: { setSelectionTarget(i: { target: unknown; focus?: boolean }): Promise<{ ok: boolean; reason?: string }> } } }).activeEditor?.authoring;
+    const authoring = (
+      this.superdoc as unknown as {
+        activeEditor?: {
+          authoring?: {
+            setSelectionTarget(i: { target: unknown; focus?: boolean }): Promise<{ ok: boolean; reason?: string }>;
+          };
+        };
+      }
+    ).activeEditor?.authoring;
     if (!authoring) throw new Error("Trình soạn thảo chưa sẵn sàng.");
     // "host-not-ready" is transient (the page is briefly busy, e.g. while the draft is exported): try again shortly
     let res = await authoring.setSelectionTarget({ target, focus: true });
@@ -444,33 +663,62 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     this.captured = target;
   }
 
-  async setCaret({ blockId, offset, story }: { blockId: string; offset: number; story?: { kind: "story"; storyType: string; textboxId?: string } }) {
-    const point = { kind: "text" as const, blockId, offset, story: story ?? { kind: "story" as const, storyType: "body" } };
+  async setCaret({
+    blockId,
+    offset,
+    story,
+  }: {
+    blockId: string;
+    offset: number;
+    story?: { kind: "story"; storyType: string; textboxId?: string };
+  }) {
+    const point = {
+      kind: "text" as const,
+      blockId,
+      offset,
+      story: story ?? { kind: "story" as const, storyType: "body" },
+    };
     await this.setSelection({ kind: "selection", start: point, end: point } as SelectionTarget);
     this.captured = null;
   }
 
   async imageOffset(imageId: string) {
     const image = (await this.doc.images.list({})).items.find((i) => i.sdImageId === imageId);
-    return { horizontal: image?.properties.marginOffset?.horizontal ?? 0, top: image?.properties.marginOffset?.top ?? 0 };
+    return {
+      horizontal: image?.properties.marginOffset?.horizontal ?? 0,
+      top: image?.properties.marginOffset?.top ?? 0,
+    };
   }
 
   async setImageOffset(imageId: string, horizontal: number, top: number) {
     const image = (await this.doc.images.list({})).items.find((i) => i.sdImageId === imageId);
     const anchor = image?.properties.anchorData;
-    ensure(await this.doc.images.setPosition({ imageId, position: {
-      hRelativeFrom: anchor?.hRelativeFrom ?? "column", vRelativeFrom: anchor?.vRelativeFrom ?? "paragraph",
-      marginOffset: { horizontal: Math.round(horizontal), top: Math.round(top) },
-    } }), "Không di chuyển được khung ảnh");
+    ensure(
+      await this.doc.images.setPosition({
+        imageId,
+        position: {
+          hRelativeFrom: anchor?.hRelativeFrom ?? "column",
+          vRelativeFrom: anchor?.vRelativeFrom ?? "paragraph",
+          marginOffset: { horizontal: Math.round(horizontal), top: Math.round(top) },
+        },
+      }),
+      "Không di chuyển được khung ảnh",
+    );
   }
 
   async floatImage(imageId: string) {
     ensure(await this.doc.images.convertToFloating({ imageId }), "Không chuyển được sang ảnh nổi");
-    await this.doc.images.setPosition({ imageId, position: { hRelativeFrom: "column", vRelativeFrom: "paragraph", marginOffset: { horizontal: 0, top: 0 } } });
+    await this.doc.images.setPosition({
+      imageId,
+      position: { hRelativeFrom: "column", vRelativeFrom: "paragraph", marginOffset: { horizontal: 0, top: 0 } },
+    });
   }
 
   async moveImageToCaret(imageId: string) {
     const dest = await this.caretParagraph();
-    ensure(await this.doc.images.move({ imageId, to: { kind: "inParagraph", ...dest } } as MoveImageInput), "Không di chuyển được ảnh");
+    ensure(
+      await this.doc.images.move({ imageId, to: { kind: "inParagraph", ...dest } } as MoveImageInput),
+      "Không di chuyển được ảnh",
+    );
   }
 }

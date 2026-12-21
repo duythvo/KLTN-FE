@@ -30,7 +30,14 @@ const TONE_DOT = {
  * Lịch sử theo bước (kiểu theo dõi đơn hàng): mỗi bước là một nút, các việc đã xảy ra trong bước mọc thành nhánh bên dưới.
  * Việc mới nhất được làm nổi. current = steps.length: tất cả đã xong.
  */
-export function StepTimeline({ steps, current, error, events, title = "Lịch sử hồ sơ", className }: {
+export function StepTimeline({
+  steps,
+  current,
+  error,
+  events,
+  title = "Lịch sử hồ sơ",
+  className,
+}: {
   steps: ProgressStep[];
   current: number;
   error?: boolean;
@@ -55,7 +62,10 @@ export function StepTimeline({ steps, current, error, events, title = "Lịch s�
           return (
             <li key={s.key} className="relative pb-5 pl-10 last:pb-0">
               {i < steps.length - 1 && (
-                <span aria-hidden className={cn("absolute left-[13px] top-7 bottom-0 w-0.5", done ? "bg-emerald-500" : "bg-slate-200")} />
+                <span
+                  aria-hidden
+                  className={cn("absolute left-[13px] top-7 bottom-0 w-0.5", done ? "bg-emerald-500" : "bg-slate-200")}
+                />
               )}
               <span
                 className={cn(
@@ -68,7 +78,9 @@ export function StepTimeline({ steps, current, error, events, title = "Lịch s�
               >
                 {done ? <Check className="h-4 w-4" aria-label="Đã xong" /> : i + 1}
               </span>
-              <p className={cn("pt-0.5 text-sm", done || now ? "font-semibold text-slate-900" : "text-slate-400")}>{s.label}</p>
+              <p className={cn("pt-0.5 text-sm", done || now ? "font-semibold text-slate-900" : "text-slate-400")}>
+                {s.label}
+              </p>
               {now && !error && <p className="text-sm text-[#21409A]">{s.waiting ?? "Đang thực hiện"}</p>}
 
               {mine.length > 0 && (
@@ -77,14 +89,33 @@ export function StepTimeline({ steps, current, error, events, title = "Lịch s�
                     const isLatest = e === latest;
                     return (
                       <li key={k} className={cn("flex gap-2.5 px-3 py-2", isLatest && "bg-blue-50/60")}>
-                        <span aria-hidden className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", isLatest ? DOT[e.tone ?? "default"] : TONE_DOT[e.tone ?? "default"])} />
+                        <span
+                          aria-hidden
+                          className={cn(
+                            "mt-1.5 h-2 w-2 shrink-0 rounded-full",
+                            isLatest ? DOT[e.tone ?? "default"] : TONE_DOT[e.tone ?? "default"],
+                          )}
+                        />
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                            <p className={cn("text-sm", isLatest ? "font-semibold text-slate-900" : "font-medium text-slate-800")}>{e.label}</p>
-                            <time dateTime={e.at} className="shrink-0 text-xs tabular-nums text-slate-500">{format(new Date(e.at), "HH:mm dd/MM/yyyy")}</time>
+                            <p
+                              className={cn(
+                                "text-sm",
+                                isLatest ? "font-semibold text-slate-900" : "font-medium text-slate-800",
+                              )}
+                            >
+                              {e.label}
+                            </p>
+                            <time dateTime={e.at} className="shrink-0 text-xs tabular-nums text-slate-500">
+                              {format(new Date(e.at), "HH:mm dd/MM/yyyy")}
+                            </time>
                           </div>
                           {e.actor && <p className="text-sm text-slate-600">{e.actor}</p>}
-                          {e.note && <p className="mt-1 break-words rounded-md bg-slate-50 px-2.5 py-1.5 text-sm text-slate-700">{e.note}</p>}
+                          {e.note && (
+                            <p className="mt-1 break-words rounded-md bg-slate-50 px-2.5 py-1.5 text-sm text-slate-700">
+                              {e.note}
+                            </p>
+                          )}
                         </div>
                       </li>
                     );

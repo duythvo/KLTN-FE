@@ -6,8 +6,14 @@ import { statusFilterOptions } from "../status";
  * Status filter: one option per status name — statuses sharing a name ("Chờ Trường duyệt") are sent together
  * as `status=A,B`. Renders nothing when the statuses collapse to a single name (the filter would add nothing).
  */
-export function StatusFilterSelect({ statuses, value, onChange }: {
-  statuses: InnovationStatus[]; value: string; onChange: (value: string) => void;
+export function StatusFilterSelect({
+  statuses,
+  value,
+  onChange,
+}: {
+  statuses: InnovationStatus[];
+  value: string;
+  onChange: (value: string) => void;
 }) {
   const options = statusFilterOptions(statuses);
   if (options.length < 2) return null;
@@ -17,8 +23,14 @@ export function StatusFilterSelect({ statuses, value, onChange }: {
         <SelectValue placeholder="Trạng thái" />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="ALL" className="text-xs">Tất cả trạng thái</SelectItem>
-        {options.map(o => <SelectItem key={o.value} value={o.value} className="text-xs">{o.label}</SelectItem>)}
+        <SelectItem value="ALL" className="text-xs">
+          Tất cả trạng thái
+        </SelectItem>
+        {options.map((o) => (
+          <SelectItem key={o.value} value={o.value} className="text-xs">
+            {o.label}
+          </SelectItem>
+        ))}
       </SelectContent>
     </Select>
   );

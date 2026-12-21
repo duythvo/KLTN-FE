@@ -3,7 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useChangePassword } from "@/features/changePassword/hooks/useChangePassword";
 import { cn, getErrorMessage } from "@/lib/utils";
-import { AlertCircle,Check,CheckCircle2,Eye,EyeOff,KeyRound,Loader2,X } from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, Eye, EyeOff, KeyRound, Loader2, X } from "lucide-react";
 import { useState } from "react";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 
@@ -112,7 +112,7 @@ export function ChangePasswordForm() {
           setNewPassword("");
           setConfirmPassword("");
         },
-      }
+      },
     );
   }
 
@@ -202,12 +202,7 @@ export function ChangePasswordForm() {
       />
 
       {confirmPassword && (
-        <p
-          className={cn(
-            "text-xs font-medium",
-            newPassword === confirmPassword ? "text-emerald-600" : "text-red-500"
-          )}
-        >
+        <p className={cn("text-xs font-medium", newPassword === confirmPassword ? "text-emerald-600" : "text-red-500")}>
           {newPassword === confirmPassword ? "✓ Mật khẩu xác nhận khớp" : "✗ Mật khẩu xác nhận không khớp"}
         </p>
       )}

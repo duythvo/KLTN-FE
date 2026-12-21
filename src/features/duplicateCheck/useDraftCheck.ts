@@ -15,4 +15,3 @@ export function useDraftCheck(prepare: () => Promise<string | undefined>) {
     onError: (e) => toast.error(errorMessage(e)),
   });
 }
-

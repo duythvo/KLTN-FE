@@ -5,9 +5,12 @@ import { useInnovationRounds } from "./useInnovationRounds";
 /** Đợt đang mở và còn trong thời gian; không có thì undefined. */
 export function currentRoundOf(rounds: InnovationRoundResponse[]): InnovationRoundResponse | undefined {
   const today = new Date().toISOString().slice(0, 10);
-  return rounds.find((r) => r.innovationRoundStatus === "ACTIVE"
-    && (!r.startDate || r.startDate.slice(0, 10) <= today)
-    && (!r.endDate || r.endDate.slice(0, 10) >= today));
+  return rounds.find(
+    (r) =>
+      r.innovationRoundStatus === "ACTIVE" &&
+      (!r.startDate || r.startDate.slice(0, 10) <= today) &&
+      (!r.endDate || r.endDate.slice(0, 10) >= today),
+  );
 }
 
 /**

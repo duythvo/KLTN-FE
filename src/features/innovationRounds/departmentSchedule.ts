@@ -34,12 +34,16 @@ export const departmentScheduleApi = {
   list: (roundId: string) => apiClient.get<ApiResponse<DepartmentSchedule[]>>(base(roundId)),
   save: (roundId: string, deptId: string, body: DepartmentScheduleRequest) =>
     apiClient.put<ApiResponse<DepartmentSchedule>>(`${base(roundId)}/${deptId}`, body),
-  advance: (roundId: string, deptId: string) => apiClient.post<ApiResponse<DepartmentSchedule>>(`${base(roundId)}/${deptId}/advance`),
+  advance: (roundId: string, deptId: string) =>
+    apiClient.post<ApiResponse<DepartmentSchedule>>(`${base(roundId)}/${deptId}/advance`),
   extend: (roundId: string, deptId: string, body: { submissionEnd?: string; scoringEnd?: string }) =>
     apiClient.post<ApiResponse<DepartmentSchedule>>(`${base(roundId)}/${deptId}/extend`, body),
   finish: (roundId: string, deptId: string) =>
-    apiClient.post<ApiResponse<{ schedule: DepartmentSchedule; settled: number }>>(`${base(roundId)}/${deptId}/finish-scoring`),
-  reset: (roundId: string, deptId: string) => apiClient.delete<ApiResponse<DepartmentSchedule>>(`${base(roundId)}/${deptId}`),
+    apiClient.post<ApiResponse<{ schedule: DepartmentSchedule; settled: number }>>(
+      `${base(roundId)}/${deptId}/finish-scoring`,
+    ),
+  reset: (roundId: string, deptId: string) =>
+    apiClient.delete<ApiResponse<DepartmentSchedule>>(`${base(roundId)}/${deptId}`),
   /** QLKH: chuyển đợt sang giai đoạn kế tiếp ngay hôm nay. */
   advanceRound: (roundId: string) => apiClient.post(`/api/innovation-rounds/${roundId}/advance-phase`),
 };
@@ -63,7 +67,10 @@ export function useDepartmentScheduleAction<T>(fn: (v: T) => Promise<unknown>) {
 export const FACULTY_STAGE_LABEL: Record<FacultyStage, { label: string; className: string }> = {
   NOT_STARTED: { label: "Chưa mở", className: "border-slate-200 bg-slate-50 text-slate-600" },
   SUBMISSION: { label: "Đang nộp", className: "border-blue-200 bg-blue-50 text-[#21409A]" },
-  SUBMISSION_AND_SCORING: { label: "Đang chấm · nhận nộp trễ", className: "border-amber-200 bg-amber-50 text-amber-700" },
+  SUBMISSION_AND_SCORING: {
+    label: "Đang chấm · nhận nộp trễ",
+    className: "border-amber-200 bg-amber-50 text-amber-700",
+  },
   SCORING: { label: "Đang chấm", className: "border-amber-200 bg-amber-50 text-amber-700" },
   FINISHED: { label: "Đã kết thúc", className: "border-emerald-200 bg-emerald-50 text-emerald-700" },
 };

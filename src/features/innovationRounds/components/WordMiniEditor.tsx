@@ -1,19 +1,19 @@
 import { Button } from "@/components/ui/button";
 import {
-AlignCenter,
-AlignLeft,
-AlignRight,
-Bold,
-FileText,
-Heading1,
-Heading2,
-Italic,
-List,
-ListOrdered,
-RemoveFormatting,
-Underline,
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
+  Bold,
+  FileText,
+  Heading1,
+  Heading2,
+  Italic,
+  List,
+  ListOrdered,
+  RemoveFormatting,
+  Underline,
 } from "lucide-react";
-import { useEffect,useRef } from "react";
+import { useEffect, useRef } from "react";
 import DOMPurify from "dompurify";
 
 interface WordMiniEditorProps {

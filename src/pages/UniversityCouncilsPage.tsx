@@ -44,15 +44,17 @@ export default function UniversityCouncilsPage() {
       {/* ── Page Header ── */}
       <PageHeader
         {...pageHeading("universityCouncils")}
-        actions={canCreate ? (
-          <Button
-            onClick={() => navigate("/councils/plan?level=TRUONG")}
-            className="bg-[#21409A] hover:bg-[#1b347d] text-white shadow-xs text-xs gap-1.5 shrink-0 cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            Thành lập hội đồng
-          </Button>
-        ) : undefined}
+        actions={
+          canCreate ? (
+            <Button
+              onClick={() => navigate("/councils/plan?level=TRUONG")}
+              className="bg-[#21409A] hover:bg-[#1b347d] text-white shadow-xs text-xs gap-1.5 shrink-0 cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              Thành lập hội đồng
+            </Button>
+          ) : undefined
+        }
       />
 
       {/* ── Tabs Navigation ── */}
@@ -69,10 +71,7 @@ export default function UniversityCouncilsPage() {
         </TabsList>
 
         <TabsContent value="list" className="mt-0">
-          <CouncilList
-            level="TRUONG"
-            onCouncilClick={(id) => navigate(`/councils/${id}`)}
-          />
+          <CouncilList level="TRUONG" onCouncilClick={(id) => navigate(`/councils/${id}`)} />
         </TabsContent>
 
         <TabsContent value="results" className="mt-0">

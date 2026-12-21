@@ -7,9 +7,11 @@ import type { ListScope } from "../listStages";
 export function useStageCounts(scope: ListScope, filters: { roundId?: string; departmentId?: string } = {}) {
   return useQuery({
     queryKey: [...innovationKeys.all, "stage-counts", scope, filters],
-    queryFn: async () => (scope === "FACULTY"
-      ? await innovationApi.getDepartmentStageCounts({ roundId: filters.roundId })
-      : await innovationApi.getSchoolStageCounts(filters)).data.result,
+    queryFn: async () =>
+      (scope === "FACULTY"
+        ? await innovationApi.getDepartmentStageCounts({ roundId: filters.roundId })
+        : await innovationApi.getSchoolStageCounts(filters)
+      ).data.result,
     staleTime: 60 * 1000,
   });
 }

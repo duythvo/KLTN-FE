@@ -32,15 +32,34 @@ export function TemplateEngineDialog({ templateId, isOpen, onClose, kind }: Prop
     enabled: isOpen && kind === "preview" && v3 && !!version,
   });
   if (!isOpen) return null;
-  return <Dialog open={isOpen} onOpenChange={open => { if (!open) onClose(); }}>
-    <DialogContent className="max-h-[95vh] overflow-y-auto sm:max-w-6xl" aria-describedby={undefined}>
-      <DialogHeader><DialogTitle>{kind === "preview" ? "Xem trước" : "Điền biểu mẫu"}: {template?.name}</DialogTitle></DialogHeader>
-      {(detail.isPending || kind === "preview" && v3 && file.isPending) && <p role="status">Đang tải template…</p>}
-      {(detail.error || file.error) && <p role="alert">Không tải được template. Vui lòng đóng và mở lại.</p>}
-      {template && !v3 && <LegacyTemplateNotice template={template} />}
-      {v3 && version && (kind === "form"
-        ? <MarkerTemplateFormPage key={version.id} template={template} />
-        : file.data && <Suspense fallback={<p role="status">Đang mở trình xem Word…</p>}><DocxViewer file={file.data} className="h-[75vh]" /></Suspense>)}
-    </DialogContent>
-  </Dialog>;
+  return (
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent className="max-h-[95vh] overflow-y-auto sm:max-w-6xl" aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>
+            {kind === "preview" ? "Xem trước" : "Điền biểu mẫu"}: {template?.name}
+          </DialogTitle>
+        </DialogHeader>
+        {(detail.isPending || (kind === "preview" && v3 && file.isPending)) && <p role="status">Đang tải template…</p>}
+        {(detail.error || file.error) && <p role="alert">Không tải được template. Vui lòng đóng và mở lại.</p>}
+        {template && !v3 && <LegacyTemplateNotice template={template} />}
+        {v3 &&
+          version &&
+          (kind === "form" ? (
+            <MarkerTemplateFormPage key={version.id} template={template} />
+          ) : (
+            file.data && (
+              <Suspense fallback={<p role="status">Đang mở trình xem Word…</p>}>
+                <DocxViewer file={file.data} className="h-[75vh]" />
+              </Suspense>
+            )
+          ))}
+      </DialogContent>
+    </Dialog>
+  );
 }

@@ -20,7 +20,9 @@ export function PageSkeleton({ text = "Đang tải trang…" }: { text?: string 
       </div>
       <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
         <Skeleton className="h-5 w-48" />
-        {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-10 w-full" />)}
+        {Array.from({ length: 6 }, (_, i) => (
+          <Skeleton key={i} className="h-10 w-full" />
+        ))}
       </div>
     </div>
   );

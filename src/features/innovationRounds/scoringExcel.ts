@@ -9,10 +9,25 @@ export const SCORING_SHEET = "Tieu chi";
 const HEADER = ["Tiêu chí", "Mục con / Mức", "Điểm tối đa", "Chế độ (SUM/LEVEL)"];
 
 const EXAMPLE: ScoringCriteriaRequest[] = [
-  { name: "Tính mới, tính sáng tạo", maxScore: 30, scoringMode: "LEVEL", subCriteriaRequests: [
-    { name: "Hoàn toàn mới", maxScore: 30 }, { name: "Cải tiến đáng kể", maxScore: 20 }, { name: "Cải tiến nhỏ", maxScore: 10 }] },
-  { name: "Khả năng áp dụng", maxScore: 40, scoringMode: "SUM", subCriteriaRequests: [
-    { name: "Phạm vi áp dụng", maxScore: 20 }, { name: "Mức độ áp dụng thực tế", maxScore: 20 }] },
+  {
+    name: "Tính mới, tính sáng tạo",
+    maxScore: 30,
+    scoringMode: "LEVEL",
+    subCriteriaRequests: [
+      { name: "Hoàn toàn mới", maxScore: 30 },
+      { name: "Cải tiến đáng kể", maxScore: 20 },
+      { name: "Cải tiến nhỏ", maxScore: 10 },
+    ],
+  },
+  {
+    name: "Khả năng áp dụng",
+    maxScore: 40,
+    scoringMode: "SUM",
+    subCriteriaRequests: [
+      { name: "Phạm vi áp dụng", maxScore: 20 },
+      { name: "Mức độ áp dụng thực tế", maxScore: 20 },
+    ],
+  },
   { name: "Hiệu quả mang lại", maxScore: 30, scoringMode: "SUM", subCriteriaRequests: [] },
 ];
 
@@ -41,27 +56,43 @@ export async function downloadScoringTemplate(current?: ScoringCriteriaRequest[]
   XLSX.writeFile(book, "bo_tieu_chi_cham_diem.xlsx");
 }
 
-export interface ParsedCriteria { criteria: ScoringCriteriaRequest[]; problems: string[] }
+export interface ParsedCriteria {
+  criteria: ScoringCriteriaRequest[];
+  problems: string[];
+}
 
 export async function parseScoringExcel(file: File): Promise<ParsedCriteria> {
   const XLSX = await import("xlsx");
   const book = XLSX.read(await file.arrayBuffer());
   const sheet = book.Sheets[SCORING_SHEET] ?? book.Sheets[book.SheetNames[0]];
-  const rows = XLSX.utils.sheet_to_json<(string | number | null)[]>(sheet, { header: 1, blankrows: false, defval: null });
+  const rows = XLSX.utils.sheet_to_json<(string | number | null)[]>(sheet, {
+    header: 1,
+    blankrows: false,
+    defval: null,
+  });
   const criteria: ScoringCriteriaRequest[] = [];
   const problems: string[] = [];
   const text = (v: unknown) => (v == null ? "" : String(v).trim());
   rows.slice(1).forEach((row, index) => {
     const line = index + 2;
-    const parent = text(row[0]), child = text(row[1]);
+    const parent = text(row[0]),
+      child = text(row[1]);
     const raw = text(row[2]);
     if (!parent && !child && !raw) return;
     const score = Number(raw);
-    if (!Number.isInteger(score) || score < 0 || score > 100) { problems.push(`Dòng ${line}: điểm tối đa phải là số nguyên 0–100.`); return; }
+    if (!Number.isInteger(score) || score < 0 || score > 100) {
+      problems.push(`Dòng ${line}: điểm tối đa phải là số nguyên 0–100.`);
+      return;
+    }
     if (parent) {
       const mode = text(row[3]).toUpperCase();
       if (mode && mode !== "SUM" && mode !== "LEVEL") problems.push(`Dòng ${line}: chế độ phải là SUM hoặc LEVEL.`);
-      criteria.push({ name: parent, maxScore: score, scoringMode: mode === "LEVEL" ? "LEVEL" : "SUM", subCriteriaRequests: [] });
+      criteria.push({
+        name: parent,
+        maxScore: score,
+        scoringMode: mode === "LEVEL" ? "LEVEL" : "SUM",
+        subCriteriaRequests: [],
+      });
     } else if (!criteria.length) {
       problems.push(`Dòng ${line}: mục con “${child}” chưa có tiêu chí cha phía trên.`);
     } else {

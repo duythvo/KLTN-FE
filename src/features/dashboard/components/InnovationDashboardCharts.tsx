@@ -45,7 +45,15 @@ const tooltipStyle = {
   itemStyle: { color: "#334155" },
 };
 
-export function Reveal({ index, className, children }: { index: number; className?: string; children: React.ReactNode }) {
+export function Reveal({
+  index,
+  className,
+  children,
+}: {
+  index: number;
+  className?: string;
+  children: React.ReactNode;
+}) {
   const reduced = useReducedMotion();
   return (
     <motion.div
@@ -79,21 +87,38 @@ function monthLabel(month: string) {
  * Hồ sơ nộp theo tháng + hồ sơ chấm điểm theo bước; toàn trường thêm kết quả theo khoa
  * ({@code showFaculties} — QTV khoa chỉ có một khoa nên không vẽ).
  */
-export function InnovationDashboardCharts({ data, onFaculty, onStage, showFaculties = true }: {
-  data: InnovationStatisticsResult; onFaculty: (row: Faculty) => void; onStage: (row: Stage) => void; showFaculties?: boolean;
+export function InnovationDashboardCharts({
+  data,
+  onFaculty,
+  onStage,
+  showFaculties = true,
+}: {
+  data: InnovationStatisticsResult;
+  onFaculty: (row: Faculty) => void;
+  onStage: (row: Stage) => void;
+  showFaculties?: boolean;
 }) {
   const faculties = useMemo(
-    () => [...(data.faculties ?? [])].sort((a, b) => b.passed + b.pending + b.rejected - (a.passed + a.pending + a.rejected)),
-    [data.faculties]
+    () =>
+      [...(data.faculties ?? [])].sort(
+        (a, b) => b.passed + b.pending + b.rejected - (a.passed + a.pending + a.rejected),
+      ),
+    [data.faculties],
   );
   const stages = data.stages ?? [];
   const narrow = useNarrow();
-  const months = useMemo(() => (data.newPerMonth ?? []).map((row) => ({ ...row, label: monthLabel(row.month) })), [data.newPerMonth]);
+  const months = useMemo(
+    () => (data.newPerMonth ?? []).map((row) => ({ ...row, label: monthLabel(row.month) })),
+    [data.newPerMonth],
+  );
   const hasMonths = months.some((row) => row.count > 0);
   // Cards are one-third width on xl, so always shorten; the tooltip and table keep the full name.
   const shortName = (name: string) => name.replace(/^Khoa\s+/, "").replace(/^Công nghệ\s+/, "CN ");
   // Single-line tick labels: size the axis to the longest name (~7px per char at 12px).
-  const yWidth = Math.min(narrow ? 140 : 320, Math.max(80, ...faculties.map((row) => shortName(row.name).length * 7 + 12)));
+  const yWidth = Math.min(
+    narrow ? 140 : 320,
+    Math.max(80, ...faculties.map((row) => shortName(row.name).length * 7 + 12)),
+  );
 
   return (
     <div className={showFaculties ? "grid gap-5 xl:grid-cols-3" : "grid gap-5 lg:grid-cols-2"}>
@@ -110,7 +135,11 @@ export function InnovationDashboardCharts({ data, onFaculty, onStage, showFacult
                     <CartesianGrid vertical={false} stroke={GRID} />
                     <XAxis dataKey="label" tick={AXIS_TICK} tickLine={false} axisLine={{ stroke: GRID }} />
                     <YAxis allowDecimals={false} tick={AXIS_TICK} tickLine={false} axisLine={false} />
-                    <Tooltip {...tooltipStyle} cursor={{ stroke: "#94a3b8", strokeWidth: 1 }} formatter={(value) => [value, "Hồ sơ nộp"]} />
+                    <Tooltip
+                      {...tooltipStyle}
+                      cursor={{ stroke: "#94a3b8", strokeWidth: 1 }}
+                      formatter={(value) => [value, "Hồ sơ nộp"]}
+                    />
                     <Area
                       type="monotone"
                       dataKey="count"
@@ -130,7 +159,9 @@ export function InnovationDashboardCharts({ data, onFaculty, onStage, showFacult
                 </ResponsiveContainer>
               </div>
             ) : (
-              <p role="status" className="py-20 text-center text-sm text-slate-500">Chưa có hồ sơ nộp trong 12 tháng gần đây.</p>
+              <p role="status" className="py-20 text-center text-sm text-slate-500">
+                Chưa có hồ sơ nộp trong 12 tháng gần đây.
+              </p>
             )}
           </CardContent>
         </Card>
@@ -141,78 +172,119 @@ export function InnovationDashboardCharts({ data, onFaculty, onStage, showFacult
       </Reveal>
 
       {showFaculties && (
-      <Reveal index={2}>
-        <Card className="h-full border-slate-200 shadow-2xs">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-semibold">Kết quả đánh giá theo khoa</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {faculties.length ? (
-              <>
-                <div style={{ height: Math.max(220, faculties.length * 34 + 60) }}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={faculties} layout="vertical" margin={{ top: 4, right: 16, left: 0, bottom: 0 }} barCategoryGap={10}>
-                      <CartesianGrid horizontal={false} stroke={GRID} />
-                      <XAxis type="number" allowDecimals={false} tick={AXIS_TICK} tickLine={false} axisLine={{ stroke: GRID }} />
-                      <YAxis type="category" dataKey="name" width={yWidth} tickLine={false} axisLine={false}
-                        tick={({ x, y, payload }: { x: number | string; y: number | string; payload: { value: string } }) => (
-                          <text x={x} y={y} dy={4} textAnchor="end" fontSize={12} fill="#334155">{shortName(payload.value)}</text>
-                        )} />
-                      <Tooltip {...tooltipStyle} cursor={{ fill: "#21409A", fillOpacity: 0.05 }} />
-                      <Legend itemSorter={null} iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 13, color: "#334155", paddingTop: 8 }} />
-                      {RESULT_SERIES.map((series, index) => (
-                        <Bar
-                          key={series.key}
-                          dataKey={series.key}
-                          name={series.name}
-                          stackId="result"
-                          fill={series.color}
-                          stroke="#fff"
-                          strokeWidth={2}
-                          maxBarSize={24}
-                          cursor="pointer"
-                          onClick={(entry) => onFaculty(entry.payload as Faculty)}
-                          radius={index === RESULT_SERIES.length - 1 ? [0, 4, 4, 0] : 0}
-                          isAnimationActive
-                          animationBegin={450 + index * 180}
-                          animationDuration={800}
-                          animationEasing="ease-out"
+        <Reveal index={2}>
+          <Card className="h-full border-slate-200 shadow-2xs">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base font-semibold">Kết quả đánh giá theo khoa</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {faculties.length ? (
+                <>
+                  <div style={{ height: Math.max(220, faculties.length * 34 + 60) }}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={faculties}
+                        layout="vertical"
+                        margin={{ top: 4, right: 16, left: 0, bottom: 0 }}
+                        barCategoryGap={10}
+                      >
+                        <CartesianGrid horizontal={false} stroke={GRID} />
+                        <XAxis
+                          type="number"
+                          allowDecimals={false}
+                          tick={AXIS_TICK}
+                          tickLine={false}
+                          axisLine={{ stroke: GRID }}
                         />
-                      ))}
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-                {faculties.some((row) => row.provisional) && (
-                  <p className="text-xs text-slate-500">Khoa có hội đồng chưa đóng hiển thị kết quả tạm tính.</p>
-                )}
-                <details className="text-sm">
-                  <summary className="cursor-pointer font-medium text-[#21409A]">Xem bảng số liệu</summary>
-                  <Table className="mt-3">
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Khoa</TableHead>
-                        {RESULT_SERIES.map((series) => <TableHead key={series.key} className="text-right">{series.name}</TableHead>)}
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {faculties.map((row) => (
-                        <TableRow key={row.id} className="cursor-pointer" onClick={() => onFaculty(row)}>
-                          <TableCell className="font-medium text-[#21409A]">{row.name}{row.provisional ? " (tạm tính)" : ""}</TableCell>
-                          <TableCell className="text-right tabular-nums">{row.passed}</TableCell>
-                          <TableCell className="text-right tabular-nums">{row.pending}</TableCell>
-                          <TableCell className="text-right tabular-nums">{row.rejected}</TableCell>
+                        <YAxis
+                          type="category"
+                          dataKey="name"
+                          width={yWidth}
+                          tickLine={false}
+                          axisLine={false}
+                          tick={({
+                            x,
+                            y,
+                            payload,
+                          }: {
+                            x: number | string;
+                            y: number | string;
+                            payload: { value: string };
+                          }) => (
+                            <text x={x} y={y} dy={4} textAnchor="end" fontSize={12} fill="#334155">
+                              {shortName(payload.value)}
+                            </text>
+                          )}
+                        />
+                        <Tooltip {...tooltipStyle} cursor={{ fill: "#21409A", fillOpacity: 0.05 }} />
+                        <Legend
+                          itemSorter={null}
+                          iconType="circle"
+                          iconSize={8}
+                          wrapperStyle={{ fontSize: 13, color: "#334155", paddingTop: 8 }}
+                        />
+                        {RESULT_SERIES.map((series, index) => (
+                          <Bar
+                            key={series.key}
+                            dataKey={series.key}
+                            name={series.name}
+                            stackId="result"
+                            fill={series.color}
+                            stroke="#fff"
+                            strokeWidth={2}
+                            maxBarSize={24}
+                            cursor="pointer"
+                            onClick={(entry) => onFaculty(entry.payload as Faculty)}
+                            radius={index === RESULT_SERIES.length - 1 ? [0, 4, 4, 0] : 0}
+                            isAnimationActive
+                            animationBegin={450 + index * 180}
+                            animationDuration={800}
+                            animationEasing="ease-out"
+                          />
+                        ))}
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                  {faculties.some((row) => row.provisional) && (
+                    <p className="text-xs text-slate-500">Khoa có hội đồng chưa đóng hiển thị kết quả tạm tính.</p>
+                  )}
+                  <details className="text-sm">
+                    <summary className="cursor-pointer font-medium text-[#21409A]">Xem bảng số liệu</summary>
+                    <Table className="mt-3">
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Khoa</TableHead>
+                          {RESULT_SERIES.map((series) => (
+                            <TableHead key={series.key} className="text-right">
+                              {series.name}
+                            </TableHead>
+                          ))}
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </details>
-              </>
-            ) : (
-              <p role="status" className="py-16 text-center text-sm text-slate-500">Chưa có dữ liệu đánh giá theo khoa.</p>
-            )}
-          </CardContent>
-        </Card>
-      </Reveal>
+                      </TableHeader>
+                      <TableBody>
+                        {faculties.map((row) => (
+                          <TableRow key={row.id} className="cursor-pointer" onClick={() => onFaculty(row)}>
+                            <TableCell className="font-medium text-[#21409A]">
+                              {row.name}
+                              {row.provisional ? " (tạm tính)" : ""}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">{row.passed}</TableCell>
+                            <TableCell className="text-right tabular-nums">{row.pending}</TableCell>
+                            <TableCell className="text-right tabular-nums">{row.rejected}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </details>
+                </>
+              ) : (
+                <p role="status" className="py-16 text-center text-sm text-slate-500">
+                  Chưa có dữ liệu đánh giá theo khoa.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        </Reveal>
       )}
     </div>
   );
@@ -226,9 +298,20 @@ function StagePipeline({ stages, onStage }: { stages: Stage[]; onStage: (row: St
         <CardTitle className="text-base font-semibold">Hồ sơ chấm điểm theo bước</CardTitle>
       </CardHeader>
       <CardContent>
-        <DonutChart items={stages.map((row) => ({ key: row.key, label: row.label, count: row.count, color: STAGE_COLORS[row.key] ?? "#21409A" }))}
-          centerLabel="hồ sơ chấm điểm" emptyText="Chưa có hồ sơ chấm điểm đã nộp."
-          onSelect={(key) => { const row = stages.find((r) => r.key === key); if (row) onStage(row); }} />
+        <DonutChart
+          items={stages.map((row) => ({
+            key: row.key,
+            label: row.label,
+            count: row.count,
+            color: STAGE_COLORS[row.key] ?? "#21409A",
+          }))}
+          centerLabel="hồ sơ chấm điểm"
+          emptyText="Chưa có hồ sơ chấm điểm đã nộp."
+          onSelect={(key) => {
+            const row = stages.find((r) => r.key === key);
+            if (row) onStage(row);
+          }}
+        />
       </CardContent>
     </Card>
   );

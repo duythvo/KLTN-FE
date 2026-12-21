@@ -4,11 +4,7 @@ import { useAuth } from "@/context/AuthContext";
 import { pageHeading } from "@/constants/navigation";
 import { useState, useMemo } from "react";
 import { useForm } from "react-hook-form";
-import {
-  Building2,
-  Plus,
-  Loader2,
-} from "lucide-react";
+import { Building2, Plus, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/common/PageHeader";
 import {
@@ -23,13 +19,7 @@ import {
 } from "@/components/common";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { useConfirmDialog } from "@/components/common/ConfirmDialog";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
@@ -55,14 +45,11 @@ export default function DepartmentManagementPage() {
   const [viewingUsersDept, setViewingUsersDept] = useState<DepartmentResponse | null>(null);
 
   // Queries & Mutations
-  const {
-    departments,
-    totalElements,
-    totalPages,
-    isLoading,
-    isFetching,
-    refetch,
-  } = useDepartments({ keyword, page, size: pageSize });
+  const { departments, totalElements, totalPages, isLoading, isFetching, refetch } = useDepartments({
+    keyword,
+    page,
+    size: pageSize,
+  });
 
   const { mutate: createDept, isPending: isCreating } = useCreateDepartment();
   const { mutate: updateDept, isPending: isUpdating } = useUpdateDepartment(editingDept?.id || "");
@@ -82,8 +69,10 @@ export default function DepartmentManagementPage() {
   // tạo đơn vị dở dang lưu ở trình duyệt (chỉ khi tạo mới, không khi sửa); xoá khi tạo xong
   const localKey = draftKey(useAuth().user?.id, "create-department");
   const creatingValues = watch();
-  const discardLocal = useAutoSaveDraft<DepartmentRequest>(localKey, creatingValues,
-    { enabled: isDialogOpen && !editingDept, isEmpty: (d) => !d.departmentCode?.trim() && !d.departmentName?.trim() });
+  const discardLocal = useAutoSaveDraft<DepartmentRequest>(localKey, creatingValues, {
+    enabled: isDialogOpen && !editingDept,
+    isEmpty: (d) => !d.departmentCode?.trim() && !d.departmentName?.trim(),
+  });
 
   const handleSearch = (term: string) => {
     setKeyword(term);
@@ -159,28 +148,18 @@ export default function DepartmentManagementPage() {
         header: "STT",
         className: "w-16 text-center",
         cell: (_dept, index) => (
-          <span className="text-center text-xs font-medium text-slate-500">
-            {page * pageSize + index + 1}
-          </span>
+          <span className="text-center text-xs font-medium text-slate-500">{page * pageSize + index + 1}</span>
         ),
       },
       {
         header: "Mã đơn vị",
         className: "w-36",
-        cell: (dept) => (
-          <span className="text-xs font-bold text-[#21409A]">
-            {dept.departmentCode}
-          </span>
-        ),
+        cell: (dept) => <span className="text-xs font-bold text-[#21409A]">{dept.departmentCode}</span>,
       },
       {
         header: "Tên đơn vị",
         className: "whitespace-nowrap",
-        cell: (dept) => (
-          <span className="text-xs font-semibold text-slate-800">
-            {dept.departmentName}
-          </span>
-        ),
+        cell: (dept) => <span className="text-xs font-semibold text-slate-800">{dept.departmentName}</span>,
       },
       {
         header: "Trưởng đơn vị",
@@ -207,24 +186,14 @@ export default function DepartmentManagementPage() {
         className: "w-28 text-right pr-6",
         cell: (dept) => (
           <TableActions>
-            <TableUsersButton
-              title="Xem danh sách nhân sự của khoa"
-              onClick={() => setViewingUsersDept(dept)}
-            />
-            <TableEditButton
-              title="Chỉnh sửa đơn vị"
-              onClick={() => handleOpenEdit(dept)}
-            />
-            <TableDeleteButton
-              title="Xóa đơn vị"
-              disabled={isDeleting}
-              onClick={() => handleDelete(dept)}
-            />
+            <TableUsersButton title="Xem danh sách nhân sự của khoa" onClick={() => setViewingUsersDept(dept)} />
+            <TableEditButton title="Chỉnh sửa đơn vị" onClick={() => handleOpenEdit(dept)} />
+            <TableDeleteButton title="Xóa đơn vị" disabled={isDeleting} onClick={() => handleDelete(dept)} />
           </TableActions>
         ),
       },
     ],
-    [page, pageSize, isDeleting]
+    [page, pageSize, isDeleting],
   );
 
   return (
@@ -247,9 +216,7 @@ export default function DepartmentManagementPage() {
       <DataTableCard
         title="Danh sách đơn vị"
         icon={Building2}
-        headerActions={
-          <RefreshButton onClick={() => refetch()} refreshing={isFetching} />
-        }
+        headerActions={<RefreshButton onClick={() => refetch()} refreshing={isFetching} />}
       >
         <DataTableToolbar
           searchPlaceholder="Tìm theo tên hoặc mã khoa..."
@@ -276,7 +243,8 @@ export default function DepartmentManagementPage() {
       </DataTableCard>
 
       {/* ── Department Users Dialog ── */}
-      <DepartmentUsersDialog key={viewingUsersDept?.id ?? "none"}
+      <DepartmentUsersDialog
+        key={viewingUsersDept?.id ?? "none"}
         department={viewingUsersDept}
         isOpen={!!viewingUsersDept}
         onClose={() => setViewingUsersDept(null)}
@@ -306,9 +274,7 @@ export default function DepartmentManagementPage() {
                   minLength: { value: 2, message: "Mã đơn vị tối thiểu 2 ký tự" },
                 })}
               />
-              {errors.departmentCode && (
-                <p className="text-xs text-red-500">{errors.departmentCode.message}</p>
-              )}
+              {errors.departmentCode && <p className="text-xs text-red-500">{errors.departmentCode.message}</p>}
             </div>
 
             <div className="space-y-1.5">
@@ -324,9 +290,7 @@ export default function DepartmentManagementPage() {
                   minLength: { value: 3, message: "Tên đơn vị tối thiểu 3 ký tự" },
                 })}
               />
-              {errors.departmentName && (
-                <p className="text-xs text-red-500">{errors.departmentName.message}</p>
-              )}
+              {errors.departmentName && <p className="text-xs text-red-500">{errors.departmentName.message}</p>}
             </div>
 
             <DialogFooter className="pt-3 border-t">

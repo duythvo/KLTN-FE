@@ -1,4 +1,10 @@
-import type { ContextMenuOpenContext, ContextMenuResolvedSection, ToolbarItemId, ToolbarStringId, UIConfig } from "superdoc";
+import type {
+  ContextMenuOpenContext,
+  ContextMenuResolvedSection,
+  ToolbarItemId,
+  ToolbarStringId,
+  UIConfig,
+} from "superdoc";
 
 /**
  * Vietnamese UI for SuperDoc (toolbar, its dropdowns, the right-click menu).
@@ -67,61 +73,185 @@ export const TOOLBAR_STRINGS_VI: Record<ToolbarStringId, string> = {
 
 /** Controls a form editor does not need (tracked changes, AI, modes, RTL…): fewer buttons, nothing left in English. */
 const EXCLUDED_ITEMS: ToolbarItemId[] = [
-  "track-changes-accept-selection", "track-changes-reject-selection", "document-mode", "ai", "watermark", "table-of-contents",
+  "track-changes-accept-selection",
+  "track-changes-reject-selection",
+  "document-mode",
+  "ai",
+  "watermark",
+  "table-of-contents",
 ];
 
 /** Exact English phrases → Vietnamese (labels, aria-labels, tooltips, dropdown options, context menu, link popover). */
 const PHRASES: Record<string, string> = {
   // toolbar
-  Toolbar: "Thanh công cụ", "Toolbar separator": "Dấu ngăn cách", "Overflow items": "Công cụ khác", Undo: "Hoàn tác", Redo: "Làm lại", Zoom: "Thu phóng",
-  "Font family": "Phông chữ", "Font family options": "Chọn phông chữ", "Font size": "Cỡ chữ", "Font size options": "Chọn cỡ chữ",
-  Bold: "In đậm", Italic: "In nghiêng", Underline: "Gạch chân", Strikethrough: "Gạch ngang", Color: "Màu chữ", "Text color": "Màu chữ",
-  Highlight: "Tô sáng", "Highlight color": "Màu tô sáng", "Link dropdown": "Liên kết", Link: "Liên kết", Image: "Chèn ảnh",
-  Table: "Chèn bảng", "Insert table": "Chèn bảng", "Table actions": "Thao tác với bảng", "Table options": "Thao tác với bảng",
-  "Text align": "Căn lề", Alignment: "Căn lề", "Align left": "Căn trái", "Align center": "Căn giữa", "Align right": "Căn phải", Justify: "Căn đều hai bên",
-  "Bullet list": "Danh sách dấu đầu dòng", "Bullet list options": "Kiểu dấu đầu dòng", "Numbered list": "Danh sách số", "Numbered list options": "Kiểu đánh số",
-  "Opaque circle": "Chấm tròn đặc", "Outline circle": "Chấm tròn rỗng", "Opaque square": "Ô vuông đặc",
-  "Left indent": "Giảm thụt lề", "Right indent": "Tăng thụt lề", "Line height": "Giãn dòng", "Linked styles": "Kiểu đoạn văn", "Linked style": "Kiểu đoạn văn",
-  "Format text": "Kiểu đoạn văn", "Update to match selection": "Cập nhật theo vùng chọn", Ruler: "Thước", "Show or hide ruler": "Hiện/ẩn thước",
-  "Copy formatting": "Sao chép định dạng", "Format painter": "Sao chép định dạng", "Clear formatting": "Xoá định dạng", Search: "Tìm kiếm",
-  "Measurement unit": "Đơn vị đo", Inches: "Inch", Centimeters: "Xentimét", "Document mode": "Chế độ tài liệu", Editing: "Chỉnh sửa",
-  "Clear color selection": "Bỏ chọn màu", None: "Không màu", "Add link": "Thêm liên kết", Text: "Chữ hiển thị",
-  "Type or paste a link": "Nhập hoặc dán đường liên kết", Apply: "Áp dụng", Remove: "Gỡ", "Remove link": "Gỡ liên kết", Edit: "Sửa",
-  "Insert row above": "Thêm hàng phía trên", "Insert row below": "Thêm hàng phía dưới", "Insert column left": "Thêm cột bên trái",
-  "Insert column right": "Thêm cột bên phải", "Delete row": "Xoá hàng", "Delete column": "Xoá cột", "Delete table": "Xoá bảng",
-  "Remove borders": "Bỏ viền", "Merge cells": "Gộp ô", "Split cell": "Tách ô", "Fix tables": "Sửa lỗi bảng", "Insert page break": "Chèn ngắt trang",
-  "Page number": "Số trang", "Page number options": "Tuỳ chọn số trang", "Top of page": "Đầu trang", "Bottom of page": "Cuối trang",
+  Toolbar: "Thanh công cụ",
+  "Toolbar separator": "Dấu ngăn cách",
+  "Overflow items": "Công cụ khác",
+  Undo: "Hoàn tác",
+  Redo: "Làm lại",
+  Zoom: "Thu phóng",
+  "Font family": "Phông chữ",
+  "Font family options": "Chọn phông chữ",
+  "Font size": "Cỡ chữ",
+  "Font size options": "Chọn cỡ chữ",
+  Bold: "In đậm",
+  Italic: "In nghiêng",
+  Underline: "Gạch chân",
+  Strikethrough: "Gạch ngang",
+  Color: "Màu chữ",
+  "Text color": "Màu chữ",
+  Highlight: "Tô sáng",
+  "Highlight color": "Màu tô sáng",
+  "Link dropdown": "Liên kết",
+  Link: "Liên kết",
+  Image: "Chèn ảnh",
+  Table: "Chèn bảng",
+  "Insert table": "Chèn bảng",
+  "Table actions": "Thao tác với bảng",
+  "Table options": "Thao tác với bảng",
+  "Text align": "Căn lề",
+  Alignment: "Căn lề",
+  "Align left": "Căn trái",
+  "Align center": "Căn giữa",
+  "Align right": "Căn phải",
+  Justify: "Căn đều hai bên",
+  "Bullet list": "Danh sách dấu đầu dòng",
+  "Bullet list options": "Kiểu dấu đầu dòng",
+  "Numbered list": "Danh sách số",
+  "Numbered list options": "Kiểu đánh số",
+  "Opaque circle": "Chấm tròn đặc",
+  "Outline circle": "Chấm tròn rỗng",
+  "Opaque square": "Ô vuông đặc",
+  "Left indent": "Giảm thụt lề",
+  "Right indent": "Tăng thụt lề",
+  "Line height": "Giãn dòng",
+  "Linked styles": "Kiểu đoạn văn",
+  "Linked style": "Kiểu đoạn văn",
+  "Format text": "Kiểu đoạn văn",
+  "Update to match selection": "Cập nhật theo vùng chọn",
+  Ruler: "Thước",
+  "Show or hide ruler": "Hiện/ẩn thước",
+  "Copy formatting": "Sao chép định dạng",
+  "Format painter": "Sao chép định dạng",
+  "Clear formatting": "Xoá định dạng",
+  Search: "Tìm kiếm",
+  "Measurement unit": "Đơn vị đo",
+  Inches: "Inch",
+  Centimeters: "Xentimét",
+  "Document mode": "Chế độ tài liệu",
+  Editing: "Chỉnh sửa",
+  "Clear color selection": "Bỏ chọn màu",
+  None: "Không màu",
+  "Add link": "Thêm liên kết",
+  Text: "Chữ hiển thị",
+  "Type or paste a link": "Nhập hoặc dán đường liên kết",
+  Apply: "Áp dụng",
+  Remove: "Gỡ",
+  "Remove link": "Gỡ liên kết",
+  Edit: "Sửa",
+  "Insert row above": "Thêm hàng phía trên",
+  "Insert row below": "Thêm hàng phía dưới",
+  "Insert column left": "Thêm cột bên trái",
+  "Insert column right": "Thêm cột bên phải",
+  "Delete row": "Xoá hàng",
+  "Delete column": "Xoá cột",
+  "Delete table": "Xoá bảng",
+  "Remove borders": "Bỏ viền",
+  "Merge cells": "Gộp ô",
+  "Split cell": "Tách ô",
+  "Fix tables": "Sửa lỗi bảng",
+  "Insert page break": "Chèn ngắt trang",
+  "Page number": "Số trang",
+  "Page number options": "Tuỳ chọn số trang",
+  "Top of page": "Đầu trang",
+  "Bottom of page": "Cuối trang",
   // right-click menu
-  Cut: "Cắt", Copy: "Sao chép", Paste: "Dán", "Keep Source Formatting": "Dán giữ định dạng gốc",
-  "Match Destination Formatting": "Dán theo định dạng nơi dán", "Keep Text Only": "Dán chỉ lấy chữ", "Create bookmark": "Tạo dấu trang",
-  "Insert cross-reference": "Chèn tham chiếu chéo", "Insert link": "Chèn liên kết", "Insert footnote": "Chèn chú thích cuối trang",
-  "Insert text": "Chèn chữ", "Edit table": "Sửa bảng", "Table Properties…": "Thuộc tính bảng…", "Table Properties...": "Thuộc tính bảng…",
-  "Cell background": "Màu nền ô", "Select all": "Chọn tất cả", Delete: "Xoá",
+  Cut: "Cắt",
+  Copy: "Sao chép",
+  Paste: "Dán",
+  "Keep Source Formatting": "Dán giữ định dạng gốc",
+  "Match Destination Formatting": "Dán theo định dạng nơi dán",
+  "Keep Text Only": "Dán chỉ lấy chữ",
+  "Create bookmark": "Tạo dấu trang",
+  "Insert cross-reference": "Chèn tham chiếu chéo",
+  "Insert link": "Chèn liên kết",
+  "Insert footnote": "Chèn chú thích cuối trang",
+  "Insert text": "Chèn chữ",
+  "Edit table": "Sửa bảng",
+  "Table Properties…": "Thuộc tính bảng…",
+  "Table Properties...": "Thuộc tính bảng…",
+  "Cell background": "Màu nền ô",
+  "Select all": "Chọn tất cả",
+  Delete: "Xoá",
   // Word's built-in paragraph style names (as Word shows them in Vietnamese)
-  Normal: "Bình thường", "No Spacing": "Không giãn cách", Title: "Tiêu đề văn bản", Subtitle: "Tiêu đề phụ", "List Paragraph": "Đoạn danh sách",
-  "TOC Heading": "Tiêu đề mục lục", caption: "Chú thích", Caption: "Chú thích",
+  Normal: "Bình thường",
+  "No Spacing": "Không giãn cách",
+  Title: "Tiêu đề văn bản",
+  Subtitle: "Tiêu đề phụ",
+  "List Paragraph": "Đoạn danh sách",
+  "TOC Heading": "Tiêu đề mục lục",
+  caption: "Chú thích",
+  Caption: "Chú thích",
   // search
-  Find: "Tìm", "Find…": "Tìm…", Replace: "Thay thế", "Replace all": "Thay thế tất cả", "No results": "Không tìm thấy",
+  Find: "Tìm",
+  "Find…": "Tìm…",
+  Replace: "Thay thế",
+  "Replace all": "Thay thế tất cả",
+  "No results": "Không tìm thấy",
 };
 
 /** Colour names of the colour pickers ("dark red" → "đỏ đậm"). */
 const COLOR_BASE: Record<string, string> = {
-  black: "đen", white: "trắng", gray: "xám", red: "đỏ", pink: "hồng", purple: "tím", orchid: "tím lan", lavender: "tím oải hương",
-  maroon: "nâu đỏ", "red-orange": "đỏ cam", orange: "cam", peach: "hồng đào", olive: "ô liu", yellow: "vàng", "mustard yellow": "vàng mù tạt",
-  green: "xanh lá", "forest green": "xanh rừng", mint: "xanh bạc hà", teal: "xanh mòng két", blue: "xanh dương", "navy blue": "xanh hải quân",
-  "sky blue": "xanh da trời", "cornflower blue": "xanh hoa ngô", cyan: "xanh lơ", indigo: "chàm", violet: "tím violet", lilac: "tím hoa cà",
-  "coral red": "đỏ san hô", "burnt orange": "cam cháy", "lavender pink": "hồng oải hương",
+  black: "đen",
+  white: "trắng",
+  gray: "xám",
+  red: "đỏ",
+  pink: "hồng",
+  purple: "tím",
+  orchid: "tím lan",
+  lavender: "tím oải hương",
+  maroon: "nâu đỏ",
+  "red-orange": "đỏ cam",
+  orange: "cam",
+  peach: "hồng đào",
+  olive: "ô liu",
+  yellow: "vàng",
+  "mustard yellow": "vàng mù tạt",
+  green: "xanh lá",
+  "forest green": "xanh rừng",
+  mint: "xanh bạc hà",
+  teal: "xanh mòng két",
+  blue: "xanh dương",
+  "navy blue": "xanh hải quân",
+  "sky blue": "xanh da trời",
+  "cornflower blue": "xanh hoa ngô",
+  cyan: "xanh lơ",
+  indigo: "chàm",
+  violet: "tím violet",
+  lilac: "tím hoa cà",
+  "coral red": "đỏ san hô",
+  "burnt orange": "cam cháy",
+  "lavender pink": "hồng oải hương",
 };
 const COLOR_MOD: Record<string, string> = {
-  dark: "đậm", "very light": "rất nhạt", light: "nhạt", medium: "vừa", transparent: "trong", "very pale": "rất nhạt", pale: "nhạt",
-  bright: "tươi", neon: "neon", deep: "sẫm",
+  dark: "đậm",
+  "very light": "rất nhạt",
+  light: "nhạt",
+  medium: "vừa",
+  transparent: "trong",
+  "very pale": "rất nhạt",
+  pale: "nhạt",
+  bright: "tươi",
+  neon: "neon",
+  deep: "sẫm",
 };
 
 function colorVi(name: string): string | null {
   const n = name.toLowerCase();
   if (COLOR_BASE[n]) return COLOR_BASE[n];
   for (const mod of Object.keys(COLOR_MOD).sort((a, b) => b.length - a.length)) {
-    if (n.startsWith(mod + " ") && COLOR_BASE[n.slice(mod.length + 1)]) return `${COLOR_BASE[n.slice(mod.length + 1)]} ${COLOR_MOD[mod]}`;
+    if (n.startsWith(mod + " ") && COLOR_BASE[n.slice(mod.length + 1)])
+      return `${COLOR_BASE[n.slice(mod.length + 1)]} ${COLOR_MOD[mod]}`;
   }
   return null;
 }
@@ -134,7 +264,7 @@ export function translatePhrase(raw: string): string | null {
   // "Zoom - 100%", "Font size - 12", "Linked style - Normal"
   const dash = /^(.+?) - (.+)$/.exec(s);
   if (dash && PHRASES[dash[1]]) {
-    const rest = dash[2] === "undefined" ? "" : PHRASES[dash[2]] ?? colorVi(dash[2]) ?? dash[2];
+    const rest = dash[2] === "undefined" ? "" : (PHRASES[dash[2]] ?? colorVi(dash[2]) ?? dash[2]);
     return rest ? `${PHRASES[dash[1]]} - ${rest}` : PHRASES[dash[1]];
   }
   const update = /^Update to match selection: (.+)$/.exec(s);
@@ -154,7 +284,8 @@ const DOCUMENT = ".superdoc-page, [contenteditable='true'], .ProseMirror";
 function translateTree(root: Element) {
   if (root.closest(DOCUMENT)) return;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
-    acceptNode: (n) => (n.nodeType === 1 && (n as Element).matches(DOCUMENT) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    acceptNode: (n) =>
+      n.nodeType === 1 && (n as Element).matches(DOCUMENT) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
   });
   for (let n: Node | null = root; n; n = walker.nextNode()) {
     if (n.nodeType === 3) {
@@ -172,7 +303,8 @@ function translateTree(root: Element) {
 }
 
 /** Roots SuperDoc paints its UI into: the toolbar host and the dropdowns/menus/popovers it portals to <body>. */
-const UI_ROOTS = ".superdoc-toolbar-container, .sd-toolbar-dropdown-menu, .sd-font-combobox__listbox, .v2-context-menu, [class*='sd-link'], [class*='link-popover'], [class*='search-surface'], [class*='sd-tooltip']";
+const UI_ROOTS =
+  ".superdoc-toolbar-container, .sd-toolbar-dropdown-menu, .sd-font-combobox__listbox, .v2-context-menu, [class*='sd-link'], [class*='link-popover'], [class*='search-surface'], [class*='sd-tooltip']";
 
 /**
  * Keeps SuperDoc's UI in Vietnamese: translates now and whenever SuperDoc re-renders a control or opens a menu.
@@ -196,23 +328,44 @@ export function translateSuperdocUi(scope: HTMLElement): () => void {
     for (const r of records) {
       const target = r.target.nodeType === 1 ? (r.target as Element) : r.target.parentElement;
       if (!target || target.closest(".superdoc-page")) continue;
-      if (r.type === "childList") r.addedNodes.forEach((n) => queue(n.nodeType === 1 ? (n as Element).querySelector(UI_ROOTS) ?? (n as Element) : n.parentElement));
+      if (r.type === "childList")
+        r.addedNodes.forEach((n) =>
+          queue(n.nodeType === 1 ? ((n as Element).querySelector(UI_ROOTS) ?? (n as Element)) : n.parentElement),
+        );
       queue(target);
     }
   });
-  const watch = (el: Node) => observer.observe(el, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: [...ATTRIBUTES] });
+  const watch = (el: Node) =>
+    observer.observe(el, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: [...ATTRIBUTES],
+    });
   watch(scope);
   watch(document.body); // portaled dropdowns and the context menu
   scope.querySelectorAll(UI_ROOTS).forEach((el) => translateTree(el));
-  return () => { observer.disconnect(); cancelAnimationFrame(frame); };
+  return () => {
+    observer.disconnect();
+    cancelAnimationFrame(frame);
+  };
 }
 
 /** Right-click menu: Vietnamese labels, items a form editor does not need removed. */
 const MENU_HIDDEN = new Set(["Create bookmark", "Insert cross-reference", "Insert footnote"]);
 
-function menuProvider(_context: ContextMenuOpenContext, sections: readonly ContextMenuResolvedSection[]): readonly ContextMenuResolvedSection[] {
+function menuProvider(
+  _context: ContextMenuOpenContext,
+  sections: readonly ContextMenuResolvedSection[],
+): readonly ContextMenuResolvedSection[] {
   return sections
-    .map((s) => ({ ...s, items: s.items.filter((i) => !MENU_HIDDEN.has(i.label)).map((i) => ({ ...i, label: translatePhrase(i.label) ?? i.label })) }))
+    .map((s) => ({
+      ...s,
+      items: s.items
+        .filter((i) => !MENU_HIDDEN.has(i.label))
+        .map((i) => ({ ...i, label: translatePhrase(i.label) ?? i.label })),
+    }))
     .filter((s) => s.items.length > 0);
 }
 

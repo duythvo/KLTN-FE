@@ -9,7 +9,10 @@ const number = (v: unknown): number | null => {
 // tổng số thập phân như "25.5 + 18" không bị lệch dấu phẩy động
 const plain = (n: number) => String(Math.round(n * 1e6) / 1e6);
 
-export function computeValues(fields: FieldSchema[], values: Record<string, unknown>): { values: Record<string, unknown>; issues: { field: FieldSchema; message: string }[] } {
+export function computeValues(
+  fields: FieldSchema[],
+  values: Record<string, unknown>,
+): { values: Record<string, unknown>; issues: { field: FieldSchema; message: string }[] } {
   const out = { ...values };
   const issues: { field: FieldSchema; message: string }[] = [];
   if (!fields.some((f) => f.compute)) return { values: out, issues };
@@ -22,7 +25,8 @@ export function computeValues(fields: FieldSchema[], values: Record<string, unkn
     const filled = f.compute.of.map((n) => number(out[n])).filter((n): n is number => n !== null);
     if (f.compute.op === "pick" && filled.length > 1) issues.push({ field: f, message: "chỉ chọn một mức" });
     const result = filled.length === 0 ? null : f.compute.op === "pick" ? filled[0] : filled.reduce((a, b) => a + b, 0);
-    if (result === null) delete out[f.name]; else out[f.name] = plain(result);
+    if (result === null) delete out[f.name];
+    else out[f.name] = plain(result);
   };
   fields.forEach(visit);
   return { values: out, issues };

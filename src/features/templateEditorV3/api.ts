@@ -10,8 +10,18 @@ export interface V3TableColumn {
   key: string;
 }
 export interface V3TableCell {
-  row: number; gridStart: number; gridSpan: number; rowSpan: number; continuation: boolean;
-  originRow: number | null; text: string; label: string; key: string; variableKey: string | null; suggested: boolean; nested: boolean;
+  row: number;
+  gridStart: number;
+  gridSpan: number;
+  rowSpan: number;
+  continuation: boolean;
+  originRow: number | null;
+  text: string;
+  label: string;
+  key: string;
+  variableKey: string | null;
+  suggested: boolean;
+  nested: boolean;
 }
 export interface V3TableAnalysis {
   cells?: V3TableCell[];
@@ -74,19 +84,37 @@ export const v3TemplateApi = {
     return (await apiClient.post<ApiResponse<V3Analysis>>("/api/form-templates/v3/analyze", body)).data.result;
   },
   /** Turns the prototype row of table `index` into a repeating row with one variable per column. */
-  applyTable: async (docx: Blob, index: number, tableKey: string, columns: V3ColumnSpec[], templateRowCount = 1, templateRow?: number) => {
+  applyTable: async (
+    docx: Blob,
+    index: number,
+    tableKey: string,
+    columns: V3ColumnSpec[],
+    templateRowCount = 1,
+    templateRow?: number,
+  ) => {
     const body = new FormData();
     body.append("file", asFile(docx));
-    body.append("spec", new Blob([JSON.stringify({ tableKey, columns, templateRowCount, templateRow })], { type: "application/json" }));
-    const res = await apiClient.post<Blob>(`/api/form-templates/v3/tables/${index}/apply`, body, { responseType: "blob" });
+    body.append(
+      "spec",
+      new Blob([JSON.stringify({ tableKey, columns, templateRowCount, templateRow })], { type: "application/json" }),
+    );
+    const res = await apiClient.post<Blob>(`/api/form-templates/v3/tables/${index}/apply`, body, {
+      responseType: "blob",
+    });
     return res.data;
   },
   /** Bảng chấm điểm: each chosen fixed cell becomes its own variable; returns the updated document. */
-  applyCells: async (docx: Blob, index: number, cells: { row: number; gridStart: number; key: string; label: string }[]) => {
+  applyCells: async (
+    docx: Blob,
+    index: number,
+    cells: { row: number; gridStart: number; key: string; label: string }[],
+  ) => {
     const body = new FormData();
     body.append("file", asFile(docx));
     body.append("spec", new Blob([JSON.stringify({ cells })], { type: "application/json" }));
-    const res = await apiClient.post<Blob>(`/api/form-templates/v3/tables/${index}/cells`, body, { responseType: "blob" });
+    const res = await apiClient.post<Blob>(`/api/form-templates/v3/tables/${index}/cells`, body, {
+      responseType: "blob",
+    });
     return res.data;
   },
   /** Moves a text variable into a floating text box (or back inline); returns the updated document. */

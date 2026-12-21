@@ -5,8 +5,15 @@ import type { PageResponse } from "./innovation.types";
 
 export type ReviewCouncilLevel = "KHOA" | "TRUONG";
 export interface SchoolVoteSummary {
-  eligibleCount: number; yes: number; no: number; pending: number; requiredYes: number;
-  ownVote: boolean | null; canVote: boolean; status: string; blockedReason: string | null;
+  eligibleCount: number;
+  yes: number;
+  no: number;
+  pending: number;
+  requiredYes: number;
+  ownVote: boolean | null;
+  canVote: boolean;
+  status: string;
+  blockedReason: string | null;
 }
 export type CouncilMemberRole = "CHU_TICH" | "THU_KY" | "UY_VIEN";
 export type CouncilDecisionType = "APPROVED" | "REJECTED";
@@ -116,50 +123,123 @@ export interface DeviationDetail {
   criteria: { criterionId: string; name: string; score: number; median: number; gap: number; maxScore: number }[];
 }
 export interface CouncilDeviationSheet {
-  scoreId: string; innovationId: string; innovationName: string; memberUserId: string; memberName: string;
-  actualScore: number; deviation: number | null; detail: DeviationDetail | null; status: DeviationStatus;
-  reason: string | null; resolvedBy: string | null; resolvedAt: string | null; rescoreCount: number;
+  scoreId: string;
+  innovationId: string;
+  innovationName: string;
+  memberUserId: string;
+  memberName: string;
+  actualScore: number;
+  deviation: number | null;
+  detail: DeviationDetail | null;
+  status: DeviationStatus;
+  reason: string | null;
+  resolvedBy: string | null;
+  resolvedAt: string | null;
+  rescoreCount: number;
 }
 export interface CouncilDeviationResponse {
-  threshold: number; criterionPct: number; sheets: CouncilDeviationSheet[];
+  threshold: number;
+  criterionPct: number;
+  sheets: CouncilDeviationSheet[];
   members: { memberUserId: string; memberName: string; sheets: number; averageDeviation: number; flagged: number }[];
 }
 
 // ─── Chia hội đồng ────────────────────────────────────────────────────────────
 export interface CouncilPlanRequest {
-  level: ReviewCouncilLevel; roundId: string; departmentId?: string;
-  userIds?: string[]; councilCount?: number;
+  level: ReviewCouncilLevel;
+  roundId: string;
+  departmentId?: string;
+  userIds?: string[];
+  councilCount?: number;
 }
-export interface PlannedMember { userId: string; fullName: string; personalId?: string; departmentName?: string | null; role: CouncilMemberRole; sheets: number }
-export interface PlannedInnovation { innovationId: string; innovationName: string; departmentName?: string | null; authorConflicts: number; sameDepartmentMembers: number; eligibleReviewers: number; authorIds: string[] }
-export interface PlannedCouncil { key: string; name: string; members: PlannedMember[]; innovations: PlannedInnovation[] }
+export interface PlannedMember {
+  userId: string;
+  fullName: string;
+  personalId?: string;
+  departmentName?: string | null;
+  role: CouncilMemberRole;
+  sheets: number;
+}
+export interface PlannedInnovation {
+  innovationId: string;
+  innovationName: string;
+  departmentName?: string | null;
+  authorConflicts: number;
+  sameDepartmentMembers: number;
+  eligibleReviewers: number;
+  authorIds: string[];
+}
+export interface PlannedCouncil {
+  key: string;
+  name: string;
+  members: PlannedMember[];
+  innovations: PlannedInnovation[];
+}
 export interface CouncilPlanResponse {
-  suggestedCouncilCount: number; councilCount: number; innovationCount: number;
-  candidates: { userId: string; fullName: string; personalId?: string; departmentName?: string | null; authored: number }[];
+  suggestedCouncilCount: number;
+  councilCount: number;
+  innovationCount: number;
+  candidates: {
+    userId: string;
+    fullName: string;
+    personalId?: string;
+    departmentName?: string | null;
+    authored: number;
+  }[];
   /** Giảng viên hệ thống chọn sẵn (ưu tiên người không có sáng kiến); chỉ có khi gọi với userIds trống. */
   suggestedUserIds?: string[];
   councils: PlannedCouncil[];
-  fairness: { minInnovations: number; maxInnovations: number; minSheets: number; maxSheets: number; authorConflicts: number; sameDepartmentConflicts: number; underReviewed: number };
+  fairness: {
+    minInnovations: number;
+    maxInnovations: number;
+    minSheets: number;
+    maxSheets: number;
+    authorConflicts: number;
+    sameDepartmentConflicts: number;
+    underReviewed: number;
+  };
   warnings: string[];
   /** Người đã ngồi hội đồng khác cùng cấp trong đợt — hiện mờ, không chọn được. */
   seated?: { userId: string; fullName: string; departmentName?: string | null; councilName: string }[];
   /** Số hội đồng mới tối đa (mỗi hội đồng phải có bài); số người mỗi hội đồng tối thiểu / tối đa. */
-  maxCouncils?: number; minPerCouncil?: number; maxPerCouncil?: number;
+  maxCouncils?: number;
+  minPerCouncil?: number;
+  maxPerCouncil?: number;
 }
 /** passed: true đạt, false không đạt, null chỉ theo dõi / chưa có kết quả. */
 export interface CouncilResultItem {
-  innovationId: string; innovationName: string; authorName?: string | null; departmentName?: string | null; councilId: string; councilName: string;
-  averageScore: number | null; scoreCount: number; status: string | null; passed: boolean | null;
+  innovationId: string;
+  innovationName: string;
+  authorName?: string | null;
+  departmentName?: string | null;
+  councilId: string;
+  councilName: string;
+  averageScore: number | null;
+  scoreCount: number;
+  status: string | null;
+  passed: boolean | null;
 }
 export interface CouncilResultsSummary {
-  councils: { id: string; name: string; departmentName?: string | null; innovations: number; passed: number; failed: number; averageScore: number | null }[];
+  councils: {
+    id: string;
+    name: string;
+    departmentName?: string | null;
+    innovations: number;
+    passed: number;
+    failed: number;
+    averageScore: number | null;
+  }[];
   /** Bài điểm cao nhất (toàn bộ, không chỉ trang hiện tại). */
   best: CouncilResultItem | null;
   /** Một trang của bảng xếp hạng (đã sắp điểm cao trước). */
   items: import("./innovation.types").PageResponse<CouncilResultItem>;
 }
 export interface CouncilBatchRequest {
-  level: ReviewCouncilLevel; roundId: string; departmentId?: string; startDate?: string; endDate?: string;
+  level: ReviewCouncilLevel;
+  roundId: string;
+  departmentId?: string;
+  startDate?: string;
+  endDate?: string;
   councils: { name: string; members: { userId: string; role: CouncilMemberRole }[]; innovationIds: string[] }[];
   /** Bài gỡ khỏi phương án: không tự chia khi tạo. */
   heldInnovationIds?: string[];

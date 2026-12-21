@@ -5,8 +5,7 @@ import { innovationApi } from "../api";
 export const innovationKeys = {
   all: ["innovations"] as const,
   lists: () => [...innovationKeys.all, "list"] as const,
-  list: (filters: Record<string, unknown>) =>
-    [...innovationKeys.lists(), filters] as const,
+  list: (filters: Record<string, unknown>) => [...innovationKeys.lists(), filters] as const,
   detail: (id: string) => [...innovationKeys.all, "detail", id] as const,
   statistics: () => [...innovationKeys.all, "statistics"] as const,
 };
@@ -55,7 +54,14 @@ export function useMyInnovations({
       qc.prefetchQuery({
         queryKey: innovationKeys.list({ page: page + 1, size, status, keyword, roundId, scoreType }),
         queryFn: async () => {
-          const res = await innovationApi.getMyInnovations({ page: page + 1, size, status, keyword, roundId, scoreType });
+          const res = await innovationApi.getMyInnovations({
+            page: page + 1,
+            size,
+            status,
+            keyword,
+            roundId,
+            scoreType,
+          });
           return res.data.result;
         },
         staleTime: 5 * 60 * 1000,
@@ -65,7 +71,14 @@ export function useMyInnovations({
       qc.prefetchQuery({
         queryKey: innovationKeys.list({ page: page - 1, size, status, keyword, roundId, scoreType }),
         queryFn: async () => {
-          const res = await innovationApi.getMyInnovations({ page: page - 1, size, status, keyword, roundId, scoreType });
+          const res = await innovationApi.getMyInnovations({
+            page: page - 1,
+            size,
+            status,
+            keyword,
+            roundId,
+            scoreType,
+          });
           return res.data.result;
         },
         staleTime: 5 * 60 * 1000,

@@ -12,20 +12,31 @@ export const REGEX_PRESETS = [
   { label: "Mã số / Ký hiệu", value: "^[a-zA-Z0-9_-]+$" },
 ] as const;
 
-interface Props { field: FieldSchema; onChange: (patch: Partial<FieldSchema>) => void; column?: boolean }
-const inputClass = "mt-1 block w-full rounded border border-slate-300 bg-white p-2 text-sm focus:outline-2 focus:outline-[#21409A]";
+interface Props {
+  field: FieldSchema;
+  onChange: (patch: Partial<FieldSchema>) => void;
+  column?: boolean;
+}
+const inputClass =
+  "mt-1 block w-full rounded border border-slate-300 bg-white p-2 text-sm focus:outline-2 focus:outline-[#21409A]";
 
 export function FieldPlaceholderInput({ field, onChange }: Pick<Props, "field" | "onChange">) {
-  return <label className="block text-sm font-medium text-slate-700">
-    Chú thích
-    <input className={inputClass} maxLength={2000} value={field.placeholder ?? ""}
-      placeholder="Ví dụ: Nhập họ và tên đầy đủ"
-      onChange={e => onChange({ placeholder: e.target.value || undefined })} />
-  </label>;
+  return (
+    <label className="block text-sm font-medium text-slate-700">
+      Chú thích
+      <input
+        className={inputClass}
+        maxLength={2000}
+        value={field.placeholder ?? ""}
+        placeholder="Ví dụ: Nhập họ và tên đầy đủ"
+        onChange={(e) => onChange({ placeholder: e.target.value || undefined })}
+      />
+    </label>
+  );
 }
 
 export function MarkerFieldConfiguration({ field, onChange, column }: Props) {
-  const matchedPreset = REGEX_PRESETS.find(p => p.value && p.value === field.pattern);
+  const matchedPreset = REGEX_PRESETS.find((p) => p.value && p.value === field.pattern);
 
   return (
     <div className="space-y-3">
@@ -36,7 +47,7 @@ export function MarkerFieldConfiguration({ field, onChange, column }: Props) {
               type="checkbox"
               className="size-4 rounded border-slate-300 text-[#21409A] focus:ring-[#21409A]"
               checked={!!field.required}
-              onChange={e => onChange({ required: e.target.checked })}
+              onChange={(e) => onChange({ required: e.target.checked })}
             />
             Bắt buộc nhập cột này
           </label>
@@ -47,7 +58,7 @@ export function MarkerFieldConfiguration({ field, onChange, column }: Props) {
                 className={inputClass}
                 rows={3}
                 value={field.options?.join("\n") ?? ""}
-                onChange={e => onChange({ options: e.target.value.split("\n").filter(Boolean) })}
+                onChange={(e) => onChange({ options: e.target.value.split("\n").filter(Boolean) })}
               />
             </label>
           )}
@@ -56,20 +67,18 @@ export function MarkerFieldConfiguration({ field, onChange, column }: Props) {
 
       {["text", "textarea", "tel", "email", "idNumber", "number", "currency"].includes(field.type) && (
         <div className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50/50 p-2.5">
-          <label className="block text-xs font-semibold text-slate-800">
-            Mẫu kiểm tra dữ liệu
-          </label>
+          <label className="block text-xs font-semibold text-slate-800">Mẫu kiểm tra dữ liệu</label>
           <select
             aria-label="Mẫu kiểm tra dữ liệu"
             className={`text-xs ${inputClass}`}
-            value={matchedPreset ? matchedPreset.value : (field.pattern ? "custom" : "")}
-            onChange={e => {
+            value={matchedPreset ? matchedPreset.value : field.pattern ? "custom" : ""}
+            onChange={(e) => {
               if (e.target.value !== "custom") {
                 onChange({ pattern: e.target.value || undefined });
               }
             }}
           >
-            {REGEX_PRESETS.map(p => (
+            {REGEX_PRESETS.map((p) => (
               <option key={p.label} value={p.value}>
                 {p.label}
               </option>
@@ -82,12 +91,16 @@ export function MarkerFieldConfiguration({ field, onChange, column }: Props) {
       {field.type === "date" && (
         <label className="block text-xs font-medium text-slate-700">
           Định dạng ngày khi xuất Word
-          <select className={inputClass} value={field.format === "dd/MM/yyyy" ? "" : field.format ?? ""}
-            onChange={(event) => onChange({ format: event.target.value || undefined })}>
+          <select
+            className={inputClass}
+            value={field.format === "dd/MM/yyyy" ? "" : (field.format ?? "")}
+            onChange={(event) => onChange({ format: event.target.value || undefined })}
+          >
             <option value="">Ngày/tháng/năm (10/11/2026)</option>
             <option value={ADMINISTRATIVE_DATE_FORMAT}>Ngày hành chính (ngày 10 tháng 11 năm 2026)</option>
-            {field.format && !["dd/MM/yyyy", ADMINISTRATIVE_DATE_FORMAT].includes(field.format)
-              && <option value={field.format}>Định dạng đã lưu</option>}
+            {field.format && !["dd/MM/yyyy", ADMINISTRATIVE_DATE_FORMAT].includes(field.format) && (
+              <option value={field.format}>Định dạng đã lưu</option>
+            )}
           </select>
         </label>
       )}
@@ -98,7 +111,7 @@ export function MarkerFieldConfiguration({ field, onChange, column }: Props) {
             className={inputClass}
             placeholder="#,##0.##"
             value={field.format ?? ""}
-            onChange={e => onChange({ format: e.target.value || undefined })}
+            onChange={(e) => onChange({ format: e.target.value || undefined })}
           />
         </label>
       )}
@@ -109,7 +122,7 @@ export function MarkerFieldConfiguration({ field, onChange, column }: Props) {
           <select
             className={inputClass}
             value={field.signature?.align ?? ""}
-            onChange={e =>
+            onChange={(e) =>
               onChange({
                 signature: {
                   ...field.signature,

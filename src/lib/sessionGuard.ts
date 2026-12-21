@@ -10,7 +10,9 @@ const hooks = new Set<BeforeSignOut>();
 /** Runs `hook` before an expired session redirects to the login page; returns the unregister function. */
 export function onBeforeSignOut(hook: BeforeSignOut): () => void {
   hooks.add(hook);
-  return () => { hooks.delete(hook); };
+  return () => {
+    hooks.delete(hook);
+  };
 }
 
 /** Lets every registered hook finish (bounded: the redirect must still happen if one hangs). */
@@ -24,7 +26,11 @@ const RETURN_TTL_MS = 24 * 60 * 60_000;
 
 export function rememberReturnPath(path: string): void {
   if (!path.startsWith("/") || path.startsWith("//") || path.startsWith("/login")) return;
-  try { localStorage.setItem(RETURN_KEY, JSON.stringify({ path, at: Date.now() })); } catch { /* storage full / disabled */ }
+  try {
+    localStorage.setItem(RETURN_KEY, JSON.stringify({ path, at: Date.now() }));
+  } catch {
+    /* storage full / disabled */
+  }
 }
 
 /** The page the expired session was on (read only: it is cleared once that page is shown again). */
@@ -39,7 +45,8 @@ export function returnPath(): string | null {
 }
 
 /** Đường dẫn trong nội bộ trang (chặn chuyển hướng ra ngoài). */
-const isSafePath = (p: string | null): p is string => !!p && p.startsWith("/") && !p.startsWith("//") && !p.startsWith("/login");
+const isSafePath = (p: string | null): p is string =>
+  !!p && p.startsWith("/") && !p.startsWith("//") && !p.startsWith("/login");
 
 /**
  * Trang mở sau khi đăng nhập: ?next= trên địa chỉ (link QR bỏ phiếu — không phụ thuộc localStorage, vốn mất khi mở link
@@ -48,9 +55,13 @@ const isSafePath = (p: string | null): p is string => !!p && p.startsWith("/") &
 // search: địa chỉ CỦA TRANG ĐĂNG NHẬP (useLocation) — window.location có thể đã đổi khi form điều hướng trước
 export function loginTarget(search: string): string {
   const next = new URLSearchParams(search).get("next");
-  return isSafePath(next) ? next : returnPath() ?? "/"; // "/" chọn trang đầu theo đợt đánh giá đang mở (HomeRedirect)
+  return isSafePath(next) ? next : (returnPath() ?? "/"); // "/" chọn trang đầu theo đợt đánh giá đang mở (HomeRedirect)
 }
 
 export function clearReturnPath(): void {
-  try { localStorage.removeItem(RETURN_KEY); } catch { /* ignore */ }
+  try {
+    localStorage.removeItem(RETURN_KEY);
+  } catch {
+    /* ignore */
+  }
 }

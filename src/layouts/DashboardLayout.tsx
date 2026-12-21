@@ -4,9 +4,9 @@ import { Sidebar } from "@/layouts/Sidebar";
 import { cn } from "@/lib/utils";
 import { rememberReturnPath } from "@/lib/sessionGuard";
 import { Loader2 } from "lucide-react";
-import { Suspense,useEffect,useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { PageSkeleton } from "@/components/common/PageSkeleton";
-import { Navigate,Outlet,useLocation } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { canAccessPath, isInnovationPath, moduleHome } from "@/lib/routeAccess";
 import { canUseInnovation } from "@/lib/roleUtils";
 
@@ -57,13 +57,11 @@ export function DashboardLayout() {
   }
 
   // tài khoản không có vai trò của phân hệ Sáng kiến: chỉ còn trang tài khoản
-  const noModule = !canUseInnovation(user)
-    && !["/profile", "/change-password"].includes(location.pathname);
+  const noModule = !canUseInnovation(user) && !["/profile", "/change-password"].includes(location.pathname);
 
   return (
     // Outer wrapper fills the full viewport — flex row
     <div className="flex h-screen overflow-hidden bg-slate-50">
-
       {/* ── Fixed-height sidebar (white) with desktop collapse support ──── */}
       <Sidebar
         isOpen={sidebarOpen}
@@ -74,7 +72,6 @@ export function DashboardLayout() {
 
       {/* ── Right column: header + scrollable content ─────────────────── */}
       <div className="flex flex-1 flex-col min-w-0 overflow-hidden">
-
         {/* Sticky iuh-blue header */}
         <Header
           onMenuToggle={() => setSidebarOpen((o) => !o)}
@@ -84,17 +81,26 @@ export function DashboardLayout() {
         />
 
         {/* Scrollable page content - smooth scroll without native scrollbar jitter */}
-        <main className={cn(
-          "flex-1 min-h-0",
-          !isVisualEditor && "app-module",
-          isVisualEditor ? "p-0 overflow-hidden flex flex-col" : "p-4 md:p-6 lg:p-8 overflow-y-auto no-scrollbar scroll-smooth"
-        )}>
+        <main
+          className={cn(
+            "flex-1 min-h-0",
+            !isVisualEditor && "app-module",
+            isVisualEditor
+              ? "p-0 overflow-hidden flex flex-col"
+              : "p-4 md:p-6 lg:p-8 overflow-y-auto no-scrollbar scroll-smooth",
+          )}
+        >
           {/* lazy pages load here: sidebar and header stay, only the content area shows a skeleton */}
           <Suspense fallback={<PageSkeleton />}>
             {noModule ? (
-              <div role="status" className="mx-auto mt-10 max-w-lg rounded-xl border border-amber-200 bg-amber-50 p-6 text-center">
+              <div
+                role="status"
+                className="mx-auto mt-10 max-w-lg rounded-xl border border-amber-200 bg-amber-50 p-6 text-center"
+              >
                 <h2 className="text-lg font-semibold text-amber-900">Tài khoản chưa được cấp vai trò</h2>
-                <p className="mt-2 text-sm text-amber-800">Liên hệ quản trị viên để được cấp vai trò. Bạn vẫn có thể xem hồ sơ cá nhân và đổi mật khẩu.</p>
+                <p className="mt-2 text-sm text-amber-800">
+                  Liên hệ quản trị viên để được cấp vai trò. Bạn vẫn có thể xem hồ sơ cá nhân và đổi mật khẩu.
+                </p>
               </div>
             ) : (
               <Outlet context={{ isDesktopCollapsed, setIsDesktopCollapsed }} />

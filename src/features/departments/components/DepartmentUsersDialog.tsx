@@ -27,7 +27,12 @@ export function DepartmentUsersDialog({ department, isOpen, onClose }: Departmen
   // Trưởng đơn vị = người giữ vai trò Quản trị viên khoa (mỗi khoa 1 người, admin gán ở Quản lý người dùng)
   const headUserId = department?.headUserId ?? null;
 
-  const { users = [], totalElements = 0, totalPages = 0, isLoading } = useUsers({
+  const {
+    users = [],
+    totalElements = 0,
+    totalPages = 0,
+    isLoading,
+  } = useUsers({
     departmentId: department?.id,
     keyword: keyword || undefined,
     page,
@@ -36,14 +41,27 @@ export function DepartmentUsersDialog({ department, isOpen, onClose }: Departmen
   });
 
   const columns: ColumnDef<UserRow>[] = [
-    { header: "STT", width: "w-12", align: "center", cell: (_u, idx) => <span className="text-slate-500">{page * PAGE_SIZE + idx + 1}</span> },
-    { header: "Mã nhân sự", width: "w-32", cell: (u) => <span className="font-mono text-sm text-slate-700">{u.personalId}</span> },
+    {
+      header: "STT",
+      width: "w-12",
+      align: "center",
+      cell: (_u, idx) => <span className="text-slate-500">{page * PAGE_SIZE + idx + 1}</span>,
+    },
+    {
+      header: "Mã nhân sự",
+      width: "w-32",
+      cell: (u) => <span className="font-mono text-sm text-slate-700">{u.personalId}</span>,
+    },
     {
       header: "Họ và tên",
       cell: (u) => (
         <span className="flex flex-wrap items-center gap-1.5 font-medium text-slate-900">
           {u.fullName}
-          {u.id === headUserId && <Badge variant="outline" className="border-blue-200 bg-blue-50 text-xs font-medium text-[#21409A]">Trưởng đơn vị</Badge>}
+          {u.id === headUserId && (
+            <Badge variant="outline" className="border-blue-200 bg-blue-50 text-xs font-medium text-[#21409A]">
+              Trưởng đơn vị
+            </Badge>
+          )}
         </span>
       ),
     },
@@ -52,7 +70,11 @@ export function DepartmentUsersDialog({ department, isOpen, onClose }: Departmen
       header: "Vai trò",
       cell: (u) => (
         <div className="flex flex-wrap gap-1">
-          {u.roles?.map((r) => <Badge key={r.name} variant="secondary" className="bg-slate-100 text-xs font-normal text-slate-700">{getRoleLabel(r.name)}</Badge>)}
+          {u.roles?.map((r) => (
+            <Badge key={r.name} variant="secondary" className="bg-slate-100 text-xs font-normal text-slate-700">
+              {getRoleLabel(r.name)}
+            </Badge>
+          ))}
         </div>
       ),
     },
@@ -67,22 +89,45 @@ export function DepartmentUsersDialog({ department, isOpen, onClose }: Departmen
           </DialogTitle>
         </DialogHeader>
 
-        <DataTableToolbar searchValue={keyword} onSearch={(term: string) => { setKeyword(term); setPage(0); }}
-          searchPlaceholder="Tìm theo tên, mã, email..." className="py-3"
+        <DataTableToolbar
+          searchValue={keyword}
+          onSearch={(term: string) => {
+            setKeyword(term);
+            setPage(0);
+          }}
+          searchPlaceholder="Tìm theo tên, mã, email..."
+          className="py-3"
           actions={
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => { onClose(); navigate(`/users?departmentId=${department?.id}`); }}>
-              <ExternalLink className="h-4 w-4" />Quản lý người dùng
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => {
+                onClose();
+                navigate(`/users?departmentId=${department?.id}`);
+              }}
+            >
+              <ExternalLink className="h-4 w-4" />
+              Quản lý người dùng
             </Button>
-          } />
+          }
+        />
 
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <DataTable columns={columns} data={users} isLoading={isLoading} emptyIcon={Users}
+          <DataTable
+            columns={columns}
+            data={users}
+            isLoading={isLoading}
+            emptyIcon={Users}
             emptyMessage={keyword ? "Không có nhân sự phù hợp" : "Khoa chưa có nhân sự"}
-            pagination={{ page, pageSize: PAGE_SIZE, totalElements, totalPages, onPageChange: setPage }} />
+            pagination={{ page, pageSize: PAGE_SIZE, totalElements, totalPages, onPageChange: setPage }}
+          />
         </div>
 
         <DialogFooter className="border-t border-slate-100 pt-3">
-          <Button variant="outline" size="sm" onClick={onClose}>Đóng</Button>
+          <Button variant="outline" size="sm" onClick={onClose}>
+            Đóng
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
