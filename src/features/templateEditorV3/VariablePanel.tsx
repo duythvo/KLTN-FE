@@ -3,11 +3,11 @@ import { resizeTableEdit, tableEditError, type TableEdits } from "./tableScan";
 import { SourceConfiguration } from "./SourceConfiguration";
 import { DataTableToolbar } from "@/components/common/DataTableToolbar";
 /**
- * Right-hand column of the v3 template editor (same workflow as the v1 "Danh sách thuộc tính" panel):
- *   1. "Chỉnh sửa biến" — the selected variable: a swept text becomes a variable at once and opens here;
- *      it is also opened by clicking its badge in the page or the list
- *   2. "Quét ô lựa chọn" — while the sweep mode adds ☐ options
- *   3. the list of variables, searchable and filterable by group
+ * Cột bên phải của trình soạn biểu mẫu v3 (cùng quy trình với panel "Danh sách thuộc tính" của v1):
+ *   1. "Chỉnh sửa biến" — biến đang chọn: chữ vừa quét thành biến ngay và mở ở đây;
+ *      bấm vào badge trên trang hoặc trong danh sách cũng mở
+ *   2. "Quét ô lựa chọn" — trong lúc chế độ quét thêm các lựa chọn ☐
+ *   3. danh sách biến, tìm kiếm và lọc theo nhóm được
  */
 import { Button } from "@/components/ui/button";
 import {
@@ -96,11 +96,11 @@ function Card({
   );
 }
 
-// ==================================================================== type + data source
+// ==================================================================== kiểu + nguồn dữ liệu
 
 /**
- * "Loại field" grouped like v1 (Trường cơ bản / Trường thông minh) plus the attribute picker of a smart source.
- * Choosing a source fixes the type it needs (current date → date, user e-mail → email…).
+ * "Loại field" chia nhóm như v1 (Trường cơ bản / Trường thông minh) kèm ô chọn thuộc tính của nguồn thông minh.
+ * Chọn nguồn thì cố định kiểu nó cần (ngày hiện tại → ngày, e-mail người dùng → email…).
  */
 export function TypeSourceFields({
   field,
@@ -114,8 +114,8 @@ export function TypeSourceFields({
   onChange: (patch: Partial<FieldSchema>) => void;
   types?: MarkerFieldType[];
   ariaLabel?: string;
-  /** column of a table: true = rows are the innovation's authors ("Thông tin tác giả của dòng" usable),
-   *  false = shown greyed out with a hint (pick the table source first), undefined = not a table column */
+  /** cột của bảng: true = dòng là tác giả của sáng kiến (dùng được "Thông tin tác giả của dòng"),
+   *  false = hiện mờ kèm gợi ý (chọn nguồn bảng trước), undefined = không phải cột bảng */
   authorTable?: boolean;
   /** offer "Chữ ký" / "Hình ảnh": the variable is replaced by a frame at the same place */
   pictures?: boolean;
@@ -308,7 +308,7 @@ export function TypeSourceFields({
 
 // ==================================================================== sweep mode "Ô lựa chọn ☐"
 
-/** While sweeping adds ☐ options: which group the next option goes into. */
+/** Trong lúc quét thêm lựa chọn ☐: lựa chọn kế tiếp vào nhóm nào. */
 export function ChoiceSweepCard({
   groups,
   value,
@@ -346,7 +346,7 @@ export function ChoiceSweepCard({
   );
 }
 
-/** One date / school-year blank found in the document, offered for creation. */
+/** Một chỗ trống ngày / năm học tìm thấy trong văn bản, đề xuất để tạo. */
 export interface DateCandidate {
   id: string;
   /** the line as written ("TP.HCM, ngày ..... tháng ... năm 2025") */
@@ -425,7 +425,7 @@ export function DateScanCard({
   );
 }
 
-// ==================================================================== 2. edit the selected variable
+// ==================================================================== 2. sửa biến đang chọn
 
 /** "Mục" of the document the variable belongs to; suggests the sections already typed so "II." and "II. " do not split. */
 function SectionInput({
@@ -487,7 +487,7 @@ export function FieldEditor({
   textWrap: V3TextWrap;
   busy: boolean;
   inRepeat?: boolean;
-  /** sections already used in the template, offered as suggestions */
+  /** các mục đã dùng trong biểu mẫu, đưa ra làm gợi ý */
   sections?: string[];
   onChange: (patch: Partial<FieldSchema>) => void;
   onRename: (name: string) => void;

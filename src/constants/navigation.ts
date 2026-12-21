@@ -1,7 +1,6 @@
 /**
- * Page names (UI_RULES §12): the sidebar label, the breadcrumb and the page title are the same text, so a user
- * who clicks "Sáng kiến khoa" lands on a page called "Sáng kiến khoa". Sentence case; "Khoa"/"Trường" stay
- * capitalised when they name a level.
+ * Tên trang (UI_RULES §12): nhãn ở sidebar, breadcrumb và tiêu đề trang là cùng một chữ, nên người dùng bấm
+ * "Sáng kiến khoa" sẽ tới trang tên "Sáng kiến khoa". Viết hoa chữ đầu câu; "Khoa"/"Trường" viết hoa khi chỉ cấp.
  */
 export const NAV_GROUP = {
   personal: "Cá nhân",
@@ -59,5 +58,5 @@ export function pageCrumbs(key: PageKey, ...extra: { label: string; href?: strin
   ];
 }
 
-/** Props for <PageHeader>: title + breadcrumbs of a top-level page. */
+/** Props cho <PageHeader>: tiêu đề + breadcrumb của một trang cấp cao nhất. */
 export const pageHeading = (key: PageKey) => ({ title: pageTitle(key), breadcrumbs: pageCrumbs(key) });

@@ -21,7 +21,7 @@ import { DonutChart } from "./DonutChart";
 type Faculty = InnovationStatisticsResult["faculties"][number];
 type Stage = InnovationStatisticsResult["stages"][number];
 
-/** Status colours — validated (CVD ΔE ≥ 8); amber always ships with a visible label. */
+/** Màu trạng thái — đã kiểm tra cho người mù màu (CVD ΔE ≥ 8); màu hổ phách luôn đi kèm nhãn chữ. */
 export const STAGE_COLORS: Record<string, string> = {
   khoa: "#E0A100",
   truong: "#0284C7",
@@ -112,9 +112,9 @@ export function InnovationDashboardCharts({
     [data.newPerMonth],
   );
   const hasMonths = months.some((row) => row.count > 0);
-  // Cards are one-third width on xl, so always shorten; the tooltip and table keep the full name.
+  // Ở màn xl thẻ chỉ rộng một phần ba, nên luôn rút gọn tên; tooltip và bảng vẫn hiện tên đầy đủ.
   const shortName = (name: string) => name.replace(/^Khoa\s+/, "").replace(/^Công nghệ\s+/, "CN ");
-  // Single-line tick labels: size the axis to the longest name (~7px per char at 12px).
+  // Nhãn trục một dòng: độ rộng trục theo tên dài nhất (~7px mỗi ký tự ở cỡ 12px).
   const yWidth = Math.min(
     narrow ? 140 : 320,
     Math.max(80, ...faculties.map((row) => shortName(row.name).length * 7 + 12)),
@@ -290,7 +290,7 @@ export function InnovationDashboardCharts({
   );
 }
 
-/** Donut: part-to-whole of scored submissions across processing steps. */
+/** Vành khuyên: tỉ lệ các bài có chấm điểm theo từng bước xử lý. */
 function StagePipeline({ stages, onStage }: { stages: Stage[]; onStage: (row: Stage) => void }) {
   return (
     <Card className="h-full border-slate-200 shadow-2xs">

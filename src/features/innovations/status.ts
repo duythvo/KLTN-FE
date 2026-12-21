@@ -1,8 +1,8 @@
 import type { InnovationStatus } from "@/services/innovation.types";
 
 /**
- * The single source of innovation status names (UI_RULES §12). Names say where the innovation is waiting:
- * KHOA_APPROVED (chờ xếp HĐ Trường) and PENDING_TRUONG_REVIEW (đang ở HĐ Trường) are both "Chờ Trường duyệt".
+ * Nguồn duy nhất của tên trạng thái sáng kiến (UI_RULES §12). Tên nói sáng kiến đang chờ ở đâu:
+ * KHOA_APPROVED (chờ xếp HĐ Trường) và PENDING_TRUONG_REVIEW (đang ở HĐ Trường) đều là "Chờ Trường duyệt".
  */
 export const INNOVATION_STATUS_CONFIG = {
   DRAFT: { label: "Bản nháp", className: "bg-slate-100 text-slate-700" },
@@ -20,8 +20,8 @@ export const statusLabel = (status?: string | null) =>
   (status && INNOVATION_STATUS_CONFIG[status as InnovationStatus]?.label) || "—";
 
 /**
- * Status filter options for a set of statuses, one option per label: statuses that share a label are joined
- * with commas (the server accepts `status=A,B`). Drafts never appear in shared lists.
+ * Các lựa chọn lọc trạng thái cho một tập trạng thái, mỗi nhãn một lựa chọn: các trạng thái cùng nhãn được nối bằng
+ * dấu phẩy (server nhận `status=A,B`). Bản nháp không bao giờ xuất hiện trong danh sách dùng chung.
  */
 export function statusFilterOptions(statuses: InnovationStatus[]): { value: string; label: string }[] {
   const groups = new Map<string, InnovationStatus[]>();
@@ -32,7 +32,7 @@ export function statusFilterOptions(statuses: InnovationStatus[]): { value: stri
   return [...groups].map(([label, list]) => ({ value: list.join(","), label }));
 }
 
-/** The option value that holds `status` (a single status coming from a link may belong to a joined option). */
+/** Giá trị lựa chọn chứa `status` (một trạng thái đến từ link có thể thuộc một lựa chọn gộp). */
 export function statusFilterValue(statuses: InnovationStatus[], status: string): string {
   if (status === "ALL" || status.includes(",")) return status;
   return statusFilterOptions(statuses).find((o) => o.value.split(",").includes(status))?.value ?? "ALL";

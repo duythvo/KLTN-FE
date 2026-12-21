@@ -12,7 +12,7 @@ function filename(disposition: string): string {
     try {
       return decodeURIComponent(utf8);
     } catch {
-      /* use the plain filename */
+      /* dùng tên file thường */
     }
   }
   return /filename="([^"]+)"/i.exec(disposition)?.[1] || "Tệp đính kèm";

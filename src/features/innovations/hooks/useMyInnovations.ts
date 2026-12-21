@@ -22,8 +22,8 @@ interface UseMyInnovationsOptions {
 }
 
 /**
- * Fetches the current user's innovations with pagination and filters.
- * Connected to GET /api/innovations
+ * Lấy sáng kiến của người đang đăng nhập, có phân trang và lọc.
+ * Gọi GET /api/innovations
  */
 export function useMyInnovations({
   page = 0,
@@ -48,7 +48,7 @@ export function useMyInnovations({
     placeholderData: keepPreviousData,
   });
 
-  // Prefetch next and previous pages for instantaneous loading
+  // Tải trước trang kế và trang trước để chuyển trang tức thì
   useEffect(() => {
     if (data && data.hasNext) {
       qc.prefetchQuery({

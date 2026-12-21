@@ -12,8 +12,8 @@ import { getErrorMessage } from "@/lib/utils";
 const pdfName = (doc: InnovationDocument) => doc.fileName.replace(/\.docx$/i, "") + ".pdf";
 
 /**
- * View opens the generated PDF in a separate browser tab; downloads retain the original format.
- * "Chỉnh sửa hồ sơ" reopens the forms while the round accepts submissions (the server refuses once scoring starts).
+ * Xem: mở PDF đã tạo ở tab riêng; tải về giữ nguyên định dạng gốc.
+ * "Chỉnh sửa hồ sơ" mở lại các biểu mẫu khi đợt còn nhận hồ sơ (server từ chối khi đã bắt đầu chấm).
  */
 export function InnovationDocuments({ innovationId, editable }: { innovationId: string; editable: boolean }) {
   const navigate = useNavigate();
@@ -23,7 +23,7 @@ export function InnovationDocuments({ innovationId, editable }: { innovationId: 
   });
 
   const view = async (doc: InnovationDocument) => {
-    const tab = window.open("", "_blank"); // opened before the download, else the browser blocks the popup
+    const tab = window.open("", "_blank"); // mở trước khi tải, nếu không trình duyệt chặn popup
     if (!tab) {
       toast.error(M.pdfPopupBlocked);
       return;

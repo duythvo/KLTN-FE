@@ -38,7 +38,7 @@ export function SourceConfiguration({
   const boundRound = useContext(SourceRoundContext);
   const [referenceRound, setReferenceRound] = useState(boundRound ?? "");
   const source = field.source;
-  /** reference / score sources pick from a round's templates or criteria: only they need a round to configure */
+  /** nguồn tham chiếu / điểm chọn từ biểu mẫu hoặc tiêu chí của đợt: chỉ các nguồn này cần đợt để cấu hình */
   const catalogSource = source?.kind === "reference" || source?.kind === "score";
   const roundId = boundRound || source?.roundId || referenceRound;
   const catalog = useQuery({

@@ -1,6 +1,6 @@
 import type { MarkerFieldType } from "@/services/formTemplate.types";
 
-/** Variable names of templates (Word content controls "kltn:<name>"): naming rules and type guessing from a label. */
+/** Tên biến của biểu mẫu (content control Word "kltn:<name>"): quy tắc đặt tên và đoán kiểu từ nhãn. */
 
 export const FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -16,8 +16,8 @@ export function slug(label: string): string {
   return safe.slice(0, 64).replace(/_+$/, "");
 }
 /**
- * Engine v3 variable key: accent-free, snake_case, at most `maxWords` words.
- * "Biến này dài quá trời đấy" → "bien_nay_dai_qua". Mirrors KLTN-BE VariableKeys.slug.
+ * Khóa biến engine v3: không dấu, snake_case, tối đa `maxWords` từ.
+ * "Biến này dài quá trời đấy" → "bien_nay_dai_qua". Giống KLTN-BE VariableKeys.slug.
  */
 export function variableKey(label: string, maxWords = 4): string {
   const words = label

@@ -8,7 +8,7 @@ import type { InnovationCoInnovationRequest } from "@/services/innovation.types"
 
 type Option = { id: string; fullName: string; personalId: string; departmentName?: string };
 
-/** Co-authors: pick lecturers from a list (opens on click, narrows as you type) or add people outside the system. */
+/** Đồng tác giả: chọn giảng viên từ danh sách (mở khi bấm, lọc dần khi gõ) hoặc thêm người ngoài hệ thống. */
 export function CoauthorEditor({
   value,
   onChange,
@@ -21,7 +21,7 @@ export function CoauthorEditor({
   const [keyword, setKeyword] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  // ticked lecturers, added together with one button
+  // các giảng viên đã tick, thêm cùng lúc bằng một nút
   const [picked, setPicked] = useState<Option[]>([]);
   const options = useQuery({
     queryKey: ["coauthor-options", keyword.trim()],

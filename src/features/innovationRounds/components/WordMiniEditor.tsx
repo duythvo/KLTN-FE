@@ -33,11 +33,11 @@ export function WordMiniEditor({
 }: WordMiniEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
 
-  // Sync value into contentEditable when value changes externally
+  // Đồng bộ giá trị vào contentEditable khi value đổi từ bên ngoài
   useEffect(() => {
     if (editorRef.current && editorRef.current.innerHTML !== value) {
       if (document.activeElement !== editorRef.current) {
-        editorRef.current.innerHTML = DOMPurify.sanitize(value || ""); // value may come from the server (previous decisions)
+        editorRef.current.innerHTML = DOMPurify.sanitize(value || ""); // value có thể đến từ server (quyết định cũ)
       }
     }
   }, [value]);

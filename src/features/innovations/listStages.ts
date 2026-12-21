@@ -2,15 +2,15 @@ import type { InnovationStatus } from "@/services/innovation.types";
 import { statusFilterValue } from "./status";
 
 /**
- * Tabs of the faculty and school innovation lists — mirrors InnovationListStage on the server.
- * Within one page the tabs are disjoint: an innovation appears in exactly one of them. Drafts are never listed.
+ * Các tab của danh sách sáng kiến cấp Khoa và cấp Trường — giống InnovationListStage ở server.
+ * Trong một trang các tab không giao nhau: mỗi sáng kiến nằm đúng một tab. Không bao giờ liệt kê bản nháp.
  */
 export type ListScope = "FACULTY" | "SCHOOL";
 
 export interface ListStage {
   key: string;
   label: string;
-  /** Statuses the tab can contain (offered as the tab's status filter). Empty = no status filter (the stage says it all). */
+  /** Các trạng thái tab có thể chứa (dùng làm bộ lọc trạng thái của tab). Rỗng = không lọc trạng thái (giai đoạn đã đủ rõ). */
   statuses: InnovationStatus[];
 }
 
@@ -36,16 +36,16 @@ export const SCHOOL_STAGES: ListStage[] = [
 
 export const stagesOf = (scope: ListScope) => (scope === "FACULTY" ? FACULTY_STAGES : SCHOOL_STAGES);
 
-/** "All" is the default filter: no stage is sent, so the server lists every non-draft innovation. */
+/** "Tất cả" là bộ lọc mặc định: không gửi giai đoạn, server liệt kê mọi sáng kiến khác nháp. */
 export const ALL_STAGE = "ALL";
 export const stageOf = (scope: ListScope, key: string): ListStage =>
   key === ALL_STAGE
     ? { key: ALL_STAGE, label: "Tất cả sáng kiến", statuses: [] }
     : (stagesOf(scope).find((s) => s.key === key) ?? stagesOf(scope)[0]);
-/** The stage to send to the API (undefined = all). */
+/** Giai đoạn gửi lên API (undefined = tất cả). */
 export const stageParam = (key: string) => (key === ALL_STAGE ? undefined : key);
 
-/** Dashboard links (`?status=STAGE_<key>`) and plain status links land on the tab that holds those innovations. */
+/** Link từ trang thống kê (`?status=STAGE_<key>`) và link theo trạng thái đều mở đúng tab chứa các sáng kiến đó. */
 const DASHBOARD_TARGETS: Record<ListScope, Record<string, { stage: string; status?: InnovationStatus }>> = {
   FACULTY: {
     faculty: { stage: "khoa-pending" },

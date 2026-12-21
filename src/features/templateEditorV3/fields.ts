@@ -22,7 +22,7 @@ export const TYPE_LABELS: Record<MarkerFieldType, string> = {
   repeat: "Nhóm lặp lại",
 };
 
-/** Types a swept text variable may take (pictures, tables and choices have dedicated tools). */
+/** Các kiểu biến văn bản được quét có thể nhận (ảnh, bảng và lựa chọn có công cụ riêng). */
 export const TEXT_TYPES: MarkerFieldType[] = [
   "text",
   "textarea",
@@ -84,7 +84,7 @@ export function tableField(
     confidence: 1,
     // quét lại bảng giữ nguồn dữ liệu đã chọn (danh sách hệ thống…)
     ...(previous?.source ? { source: previous.source } : {}),
-    // a column already configured keeps its type / required / format; only its label follows the scan panel
+    // cột đã cấu hình giữ kiểu / bắt buộc / định dạng; chỉ nhãn đi theo panel quét bảng
     columns: columns.map((c) => {
       const before = old.get(c.key);
       return before
@@ -96,13 +96,13 @@ export function tableField(
 
 export interface Reconciled {
   fields: FieldSchema[];
-  /** configured fields that are not (or no longer) in the document */
+  /** các trường đã cấu hình nhưng không (hoặc không còn) có trong văn bản */
   unplaced: string[];
 }
 
 /**
- * The DOCX is the source of truth for WHERE variables are; `fields` holds HOW they behave.
- * Adds configuration for controls that appeared (undo, paste, table scan) and reports fields that vanished.
+ * DOCX là nguồn chuẩn cho việc biến nằm Ở ĐÂU; `fields` giữ biến hoạt động THẾ NÀO.
+ * Thêm cấu hình cho các control mới xuất hiện (hoàn tác, dán, quét bảng) và báo các trường đã biến mất.
  */
 export const placedPath = (p: PlacedVariable) => (p.groupKey ? `${p.groupKey}.${p.key}` : p.key);
 
@@ -243,11 +243,11 @@ function colorOf(f: FieldSchema) {
   return COLORS.text;
 }
 
-/** Badge styling for variables painted by SuperDoc (inline SDT spans carry data-sdt-tag). */
+/** Kiểu badge cho các biến do SuperDoc vẽ (span SDT inline mang data-sdt-tag). */
 export function badgeCss(fields: FieldSchema[], selected?: string | null): string {
-  // Last base rule: in a line made taller by an inline picture SuperDoc puts the text in an inline-block pushed to
-  // the bottom of the line while the wrapper stays on the baseline strut, so painting the wrapper showed an empty
-  // box above the variable. There only the text run inside carries the badge.
+  // Quy tắc cơ bản cuối: ở dòng bị ảnh inline làm cao lên, SuperDoc đặt chữ trong một inline-block bị đẩy xuống
+  // đáy dòng trong khi lớp bọc vẫn ở baseline strut, nên tô lớp bọc sẽ hiện một khung rỗng phía trên biến. Ở đó chỉ
+  // text run bên trong mang badge.
   const base = `.kltn-v3-editor [data-sdt-tag^="kltn:"]:not([data-sdt-tag^="kltn:repeat:"]){border-radius:3px;box-shadow:inset 0 0 0 1px ${COLORS.text.border};background:${COLORS.text.bg};color:${COLORS.text.fg};}
 .kltn-v3-editor [data-sdt-tag^="kltn:repeat:"]{background:transparent;color:inherit;box-shadow:none;outline:none!important;border:0!important;border-radius:0;}
 .kltn-v3-editor .superdoc-structured-content-block[data-sdt-tag^="kltn:repeat:"] > .superdoc-structured-content-block__label{display:none;}
@@ -269,8 +269,8 @@ export function badgeCss(fields: FieldSchema[], selected?: string | null): strin
     const ring = isSelected ? `,0 0 0 2px #f59e0b` : "";
     const rule = `${sel}{background:${c.bg};color:${c.fg};box-shadow:inset 0 0 0 1px ${c.border}${ring};}`;
     if (!isPictureType(f.type)) return rule;
-    // A floating frame is painted apart from its content control: the control left in the line is only the anchor
-    // (zero width) and must stay invisible, else its ring shows as a stray bar. The frame itself carries the ring.
+    // Khung nổi được vẽ tách khỏi content control của nó: control còn lại trong dòng chỉ là điểm neo (rộng 0) và phải
+    // ẩn, nếu không vòng viền của nó hiện thành một vạch lạ. Chính khung mang vòng viền.
     const anchor = `.kltn-v3-editor [data-sdt-tag="kltn:${f.name}"]:not(:has(img)){background:transparent;box-shadow:none;}`;
     const frame = isSelected
       ? `.kltn-v3-editor .superdoc-page img[alt$="[${f.name}]"]{outline:2px solid #f59e0b;outline-offset:1px;}`

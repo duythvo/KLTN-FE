@@ -1,22 +1,22 @@
 import type { FieldSchema } from "@/services/formTemplate.types";
 
 /**
- * Unsaved work of the v3 template editor, kept in the browser (IndexedDB: the Word files can be several MB) so it
- * survives an expired session, a closed tab or a crash. One draft per user and template ("new" for a template not
- * saved yet); it is removed once the template is saved or the user discards it.
+ * Phần chưa lưu của trình soạn biểu mẫu v3, giữ trong trình duyệt (IndexedDB: file Word có thể vài MB) để không mất
+ * khi phiên hết hạn, đóng tab hoặc trình duyệt lỗi. Mỗi người dùng và biểu mẫu một bản nháp ("new" cho biểu mẫu
+ * chưa lưu); bị xóa khi biểu mẫu được lưu hoặc người dùng bỏ đi.
  */
 export interface TemplateDraft {
   key: string;
   savedAt: number;
   templateId: string | null;
-  /** version the draft started from (an opened template), to warn when someone saved another one since */
+  /** phiên bản bản nháp bắt đầu từ đó (biểu mẫu đã mở), để cảnh báo khi đã có người lưu phiên bản khác */
   baseVersionId: string | null;
   name: string;
   innovationRoundId: string | null;
   templateType: string;
   targetAudience: string;
   fields: FieldSchema[];
-  /** the edited document (content controls included) */
+  /** văn bản đang sửa (kể cả content control) */
   compiled: Blob;
   original: Blob;
   originalName: string;
@@ -25,7 +25,7 @@ export interface TemplateDraft {
 
 const DB = "kltn-drafts";
 const STORE = "template-v3";
-/** drafts older than this are dropped */
+/** bản nháp cũ hơn mức này bị bỏ */
 export const DRAFT_TTL_MS = 14 * 24 * 60 * 60_000;
 
 export const draftKey = (userId: string | null | undefined, templateId: string | null | undefined) =>

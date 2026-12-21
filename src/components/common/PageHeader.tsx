@@ -13,7 +13,7 @@ export interface PageHeaderProps {
   breadcrumbs?: BreadcrumbItem[];
   title: string;
   badge?: React.ReactNode;
-  /** Guidance shown in a "?" popover beside the title instead of a paragraph under it */
+  /** Hướng dẫn trong ô "?" cạnh tiêu đề, thay cho một đoạn văn dưới tiêu đề */
   help?: React.ReactNode;
   actions?: React.ReactNode;
   className?: string;
@@ -21,18 +21,18 @@ export interface PageHeaderProps {
 }
 
 /**
- * Standardized PageHeader component matching IUH UI Guidelines.
- * - Breadcrumb menu on top ("thanh menu nhỏ trên đầu")
- * - Title h1 with standardized font & size (text-2xl font-bold tracking-tight text-slate-900)
- * - Clean title layout without decorative icons in front
- * - Optional badge beside title and actions on the right
+ * Tiêu đề trang chuẩn theo hướng dẫn UI của IUH.
+ * - Breadcrumb ở trên cùng ("thanh menu nhỏ trên đầu")
+ * - Tiêu đề h1 font & cỡ chuẩn (text-2xl font-bold tracking-tight text-slate-900)
+ * - Tiêu đề gọn, không icon trang trí phía trước
+ * - Badge cạnh tiêu đề và các nút hành động bên phải (tùy chọn)
  */
 export function PageHeader({ breadcrumbs, title, badge, help, actions, className, children }: PageHeaderProps) {
   return (
     <div
       className={cn(
-        // wrap instead of squeezing: the title block keeps its natural width (basis auto), so actions drop to the
-        // next line when both do not fit; the title only wraps when it alone is wider than the page
+        // xuống dòng thay vì ép: khối tiêu đề giữ độ rộng tự nhiên (basis auto), nên các nút rơi xuống dòng dưới khi
+        // không đủ chỗ; tiêu đề chỉ xuống dòng khi riêng nó đã rộng hơn trang
         "flex min-w-0 flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-slate-200 pb-4",
         className,
       )}

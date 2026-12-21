@@ -30,7 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   // dữ liệu đã tải là của tài khoản cũ (vd. "đã bỏ phiếu"): xoá khi đổi tài khoản, kẻo người sau thấy dữ liệu người trước
   const queryClient = useQueryClient();
-  // BrowserRouter gives a new navigate on every route change; a ref keeps logout and the context value stable.
+  // BrowserRouter tạo hàm navigate mới mỗi lần đổi route; ref giữ cho logout và giá trị context ổn định.
   const navigateRef = useRef(navigate);
   useEffect(() => {
     navigateRef.current = navigate;
@@ -40,7 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserResponse | null>(null);
   const [isLoadingUser, setIsLoadingUser] = useState<boolean>(!!getStoredToken());
 
-  // Fetch current user info
+  // Lấy thông tin người dùng hiện tại
   const refreshUser = useCallback(async () => {
     try {
       setIsLoadingUser(true);
@@ -55,7 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // On mount: if a token is stored, validate it by fetching user info
+  // Khi mount: nếu đã lưu token thì kiểm tra bằng cách lấy thông tin người dùng
   useEffect(() => {
     if (getStoredToken()) {
       refreshUser();
@@ -64,8 +64,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [refreshUser]);
 
-  // Listen for 401 events fired by the Axios interceptor (the token expired and could not be refreshed):
-  // open pages save their unsaved work first, and the login page will come back to this page
+  // Nghe sự kiện 401 do interceptor Axios phát (token hết hạn và không làm mới được):
+  // các trang đang mở lưu phần chưa lưu trước, và trang đăng nhập sẽ quay lại đúng trang này
   useEffect(() => {
     let signingOut = false;
     const handle = async () => {
@@ -83,7 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("auth:unauthorized", listener);
   }, []);
 
-  // back on the page the expired session was on: done
+  // đã quay lại trang của phiên vừa hết hạn: xong
   useEffect(() => {
     if (token && user && returnPath() === location.pathname + location.search) clearReturnPath();
   }, [location.pathname, location.search, token, user]);
@@ -96,7 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setStoredToken(newToken);
       setToken(newToken);
 
-      // Fast-path: If user info was returned directly by /auth/token, avoid redundant round-trip
+      // Đi tắt: nếu /auth/token trả kèm thông tin người dùng thì không gọi thêm một lượt
       if (userInfo) {
         setUser(withImpliedRoles(userInfo));
       } else {
@@ -113,7 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         await apiClient.post("/auth/logout", { token: currentToken });
       } catch {
-        // Swallow errors — we always clear local state regardless
+        // Nuốt lỗi — luôn xóa trạng thái local dù thế nào
       }
     }
     clearStoredToken();
@@ -142,7 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
-/** The signed-in context when there is one (standalone previews and tests render without a provider). */
+/** Context đăng nhập nếu có (bản xem trước độc lập và test render không có provider). */
 export function useOptionalAuth(): AuthContextValue | null {
   return useContext(AuthContext);
 }

@@ -2,9 +2,9 @@ import type { UserResponse } from "@/services/user.types";
 import { canUseInnovation } from "@/lib/roleUtils";
 
 /**
- * Single source of truth for which roles may open a guarded page. App.tsx guards routes with it and the
- * Sidebar hides links with it, so the two can't drift. Each list mirrors the backend @PreAuthorize of the
- * APIs that page loads; ADMIN always passes (see RoleRoute).
+ * Nguồn duy nhất quy định vai trò nào mở được trang có bảo vệ. App.tsx dùng nó để chặn route và Sidebar dùng nó
+ * để ẩn link, nên hai nơi không lệch nhau. Mỗi danh sách giống @PreAuthorize ở backend của các API trang đó gọi;
+ * ADMIN luôn qua (xem RoleRoute).
  */
 const ROUND_ADMINS = ["ADMIN", "QUAN_TRI_VIEN_QLKH_HTQT"];
 const FACULTY_ADMINS = ["ADMIN", "QUAN_TRI_VIEN_KHOA"];
@@ -69,13 +69,13 @@ export const isInnovationPath = (p: string): boolean =>
 /** Trang chủ sau đăng nhập. */
 export const moduleHome = (): string => "/dashboard";
 
-/** Whether the user may open `path` (query string ignored). Unguarded pages are open to every signed-in user of that module. */
+/** Người dùng có mở được `path` không (bỏ qua query string). Trang không bảo vệ thì mọi người đã đăng nhập của phân hệ đều mở được. */
 export function canAccessPath(user: UserResponse | null | undefined, path: string): boolean {
   const roles = user?.roles?.map((r) => r.name) ?? [];
   const clean = path.split("?")[0];
   if (roles.includes("ADMIN")) return true;
   if (isInnovationPath(clean) && !canUseInnovation(user)) return false;
-  // an exact pattern wins over a ":param" one (e.g. /innovation-rounds/scoring-rules vs /innovation-rounds/:subpage)
+  // mẫu khớp chính xác thắng mẫu ":param" (vd. /innovation-rounds/scoring-rules so với /innovation-rounds/:subpage)
   const key = clean in ROUTE_ROLES ? clean : Object.keys(ROUTE_ROLES).find((p) => matches(p, clean));
   return !key || ROUTE_ROLES[key].some((r) => roles.includes(r));
 }

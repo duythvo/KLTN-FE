@@ -6,7 +6,7 @@ const audienceKey = (value: string) =>
     .trim()
     .toLocaleLowerCase("vi");
 
-/** Keyword (name, type, file) and audience filter shared by the template lists and pickers. */
+/** Lọc theo từ khóa (tên, loại, file) và đối tượng, dùng chung cho các danh sách / ô chọn biểu mẫu. */
 export function filterTemplates(templates: FormTemplateListResponse[], keyword: string, audience: string) {
   const query = keyword.trim().toLocaleLowerCase("vi");
   return templates.filter(

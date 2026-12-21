@@ -50,8 +50,8 @@ export function sampleValue(field: FieldSchema, image?: string, today = new Date
 }
 
 /**
- * Sample values for every field. Values the user already typed are kept, and a sample that would not pass the
- * field's own validation (custom regex…) is left empty rather than producing a misleading error.
+ * Giá trị mẫu cho mọi trường. Giữ các giá trị người dùng đã nhập; giá trị mẫu không qua được kiểm tra riêng của
+ * trường (regex tự đặt…) thì để trống thay vì gây lỗi gây hiểu nhầm.
  */
 export function sampleValues(
   fields: FieldSchema[],
@@ -87,7 +87,7 @@ export function sampleValues(
   return out;
 }
 
-/** A hand-written looking signature drawn on a canvas (browser only). */
+/** Chữ ký trông như viết tay, vẽ trên canvas (chỉ chạy trên trình duyệt). */
 export function sampleSignature(): string | undefined {
   if (typeof document === "undefined") return undefined;
   const canvas = document.createElement("canvas");

@@ -11,7 +11,7 @@ interface UseAllInnovationsOptions {
   keyword?: string;
   enabled?: boolean;
   schoolPending?: boolean;
-  /** School list tab (see listStages.ts); takes precedence over schoolPending / STAGE_ statuses. */
+  /** Tab danh sách cấp Trường (xem listStages.ts); được ưu tiên hơn schoolPending / trạng thái STAGE_. */
   stage?: string;
 }
 

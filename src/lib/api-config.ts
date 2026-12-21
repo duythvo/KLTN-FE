@@ -1,10 +1,10 @@
 /**
- * Centralized API configuration with multi-environment support.
+ * Cấu hình API tập trung, hỗ trợ nhiều môi trường.
  *
- * Priority (in order):
- * 1. VITE_API_BASE_URL (Cloudflare build: https://api.rushcord.click)
- * 2. window.__APP_CONFIG__.apiBaseUrl (Docker runtime: injected by nginx)
- * 3. '/api' (default: same domain via reverse proxy or dev proxy)
+ * Thứ tự ưu tiên:
+ * 1. VITE_API_BASE_URL (build Cloudflare: https://api.rushcord.click)
+ * 2. window.__APP_CONFIG__.apiBaseUrl (chạy Docker: nginx chèn vào)
+ * 3. '/api' (mặc định: cùng domain qua reverse proxy hoặc proxy lúc dev)
  */
 
 export const API_BASE_URL: string =
@@ -13,11 +13,11 @@ export const API_BASE_URL: string =
   "/api";
 
 /**
- * WebSocket/SSE base URL (auto-convert https↔wss, http↔ws)
+ * URL gốc cho WebSocket/SSE (tự đổi https↔wss, http↔ws)
  */
 export const API_WS_URL: string = (() => {
   if (import.meta.env.VITE_API_BASE_URL) {
-    // Cloudflare: convert https:// → wss://, http:// → ws://
+    // Cloudflare: đổi https:// → wss://, http:// → ws://
     const base = import.meta.env.VITE_API_BASE_URL;
     return base.replace(/^https:/, "wss:").replace(/^http:/, "ws:");
   }
@@ -27,7 +27,7 @@ export const API_WS_URL: string = (() => {
     return base.replace(/^https:/, "wss:").replace(/^http:/, "ws:");
   }
 
-  // Default: derive from current page protocol + domain
+  // Mặc định: suy ra từ giao thức + domain của trang hiện tại
   if (typeof window !== "undefined") {
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     return `${protocol}//${window.location.host}`;

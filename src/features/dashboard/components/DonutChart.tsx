@@ -8,11 +8,11 @@ export interface DonutItem {
   color: string;
 }
 
-// hole radius = radius - stroke/2 = 57px; the centre text is sized to stay inside it
+// bán kính lỗ = bán kính - nét/2 = 57px; chữ ở giữa được chỉnh cỡ để nằm gọn trong lỗ
 const DONUT = { size: 200, radius: 72, stroke: 30, gap: 1.5 };
 const EASE = [0.22, 1, 0.36, 1] as const;
 
-/** Part-to-whole donut shared by the innovation and evaluation dashboards: draws in on load, hovered slice grows, others dim. */
+/** Biểu đồ vành khuyên tỉ lệ phần/tổng dùng chung cho các trang thống kê: vẽ dần khi tải, lát đang trỏ phóng to, lát khác mờ đi. */
 export function DonutChart({
   items,
   centerLabel,

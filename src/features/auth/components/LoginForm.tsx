@@ -24,7 +24,7 @@ export function LoginForm() {
     e.preventDefault();
     login(
       { personalId, password },
-      // back to the page an expired session was on, if any
+      // quay lại trang của phiên vừa hết hạn, nếu có
       { onSuccess: () => navigate(loginTarget(search), { replace: true }) },
     );
   }

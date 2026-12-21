@@ -3,7 +3,7 @@ import { useEffect, type RefObject } from "react";
 const OUTLINE = "[data-repeat-group-outline]";
 const FRAGMENT = '.superdoc-structured-content-block[data-sdt-tag^="kltn:repeat:"]';
 
-/** Block SDTs are painted as separate paragraph fragments. Draw their union once per page. */
+/** SDT dạng khối được vẽ thành các mảnh đoạn riêng. Vẽ phần hợp của chúng một lần mỗi trang. */
 export function useRepeatGroupOutlines(container: RefObject<HTMLElement | null>, enabled: boolean) {
   useEffect(() => {
     const host = container.current;
@@ -70,7 +70,7 @@ export function useRepeatGroupOutlines(container: RefObject<HTMLElement | null>,
       }
     };
     const observer = new MutationObserver((records) => {
-      // Our decorative elements must not cause another layout/observer loop.
+      // Phần tử trang trí của mình không được gây thêm một vòng layout/observer.
       if (
         records.some((record) => {
           if (record.target instanceof Element && record.target.closest(OUTLINE)) return false;

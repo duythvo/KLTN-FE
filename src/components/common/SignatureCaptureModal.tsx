@@ -98,7 +98,7 @@ function SignatureCaptureBody({
         const ctx = canvas.getContext("2d");
         if (!ctx) return;
 
-        // Set dimensions based on client bounding rect
+        // Đặt kích thước theo bounding rect của phần tử
         const rect = canvas.getBoundingClientRect();
         canvas.width = rect.width * 2;
         canvas.height = rect.height * 2;

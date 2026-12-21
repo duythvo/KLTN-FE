@@ -12,7 +12,7 @@ interface RoundPhaseListProps {
   actions?: ReactNode;
 }
 
-/** Phases of a round, drawn with the shared PhaseTimeline. */
+/** Các giai đoạn của đợt, vẽ bằng PhaseTimeline dùng chung. */
 export function RoundPhaseList({ phases, loading, emptyAction, actions }: RoundPhaseListProps) {
   return (
     <PhaseTimeline

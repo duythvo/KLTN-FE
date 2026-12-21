@@ -1,7 +1,7 @@
 import { apiClient } from "@/lib/axios";
 import type { ApiResponse } from "@/services/auth.types";
 
-/** Mirrors KLTN-BE TableClassifier.TableAnalysis. */
+/** Giống KLTN-BE TableClassifier.TableAnalysis. */
 export interface V3TableColumn {
   rowOffset?: number;
   gridStart: number;
@@ -65,7 +65,7 @@ export interface V3ColumnSpec {
 const asFile = (docx: Blob) =>
   docx instanceof File ? docx : new File([docx], "template.docx", { type: docx.type || "application/octet-stream" });
 
-/** Mirrors KLTN-BE FloatingFieldTransformer.FloatSpec. */
+/** Giống KLTN-BE FloatingFieldTransformer.FloatSpec. */
 export interface V3FloatSpec {
   key: string;
   controlId?: string;
@@ -83,7 +83,7 @@ export const v3TemplateApi = {
     body.append("file", asFile(docx));
     return (await apiClient.post<ApiResponse<V3Analysis>>("/api/form-templates/v3/analyze", body)).data.result;
   },
-  /** Turns the prototype row of table `index` into a repeating row with one variable per column. */
+  /** Biến dòng mẫu của bảng thứ `index` thành dòng lặp, mỗi cột một biến. */
   applyTable: async (
     docx: Blob,
     index: number,
@@ -117,7 +117,7 @@ export const v3TemplateApi = {
     });
     return res.data;
   },
-  /** Moves a text variable into a floating text box (or back inline); returns the updated document. */
+  /** Chuyển biến văn bản vào hộp văn bản nổi (hoặc về inline); trả về văn bản đã cập nhật. */
   floatVariable: async (docx: Blob, spec: V3FloatSpec) => {
     const body = new FormData();
     body.append("file", asFile(docx));

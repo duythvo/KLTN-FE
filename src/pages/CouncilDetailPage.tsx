@@ -98,7 +98,7 @@ const SCHOOL_STATUSES: InnovationStatus[] = [
   "FINAL_APPROVED",
 ];
 
-/** School council votes as "yes / no / not yet". */
+/** Phiếu biểu quyết hội đồng Trường dạng "đồng ý / không đồng ý / chưa bỏ phiếu". */
 function VoteTally({ vote }: { vote?: SchoolVoteSummary | null }) {
   if (!vote) return <span className="text-slate-400">—</span>;
   return (

@@ -3,8 +3,8 @@ import type { InnovationStatus } from "@/services/innovation.types";
 import { statusFilterOptions } from "../status";
 
 /**
- * Status filter: one option per status name — statuses sharing a name ("Chờ Trường duyệt") are sent together
- * as `status=A,B`. Renders nothing when the statuses collapse to a single name (the filter would add nothing).
+ * Bộ lọc trạng thái: mỗi tên trạng thái một lựa chọn — các trạng thái cùng tên ("Chờ Trường duyệt") được gửi chung
+ * dạng `status=A,B`. Không hiện gì khi các trạng thái gộp lại chỉ còn một tên (bộ lọc không có tác dụng).
  */
 export function StatusFilterSelect({
   statuses,

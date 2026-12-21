@@ -8,9 +8,9 @@ import { FlaskConical } from "lucide-react";
 import { toast } from "sonner";
 
 /**
- * TEMPORARY TEST TOOL — jump an innovation round to a phase without waiting for its date (a draft round is activated early).
- * Shown only to system admins while the backend has `app.test-tools.enabled=true` (GET /api/test-tools/status answers).
- * Remove: delete this folder, the <RoundPhaseJumpPanel/> line in RoundOverviewTab.tsx and <RoundPhaseJumpButtons/> in
+ * CÔNG CỤ TEST TẠM THỜI — đưa đợt sáng kiến tới một giai đoạn mà không phải chờ tới ngày (đợt nháp được kích hoạt sớm).
+ * Chỉ hiện cho quản trị hệ thống khi backend bật `app.test-tools.enabled=true` (GET /api/test-tools/status có trả lời).
+ * Muốn gỡ: xóa thư mục này, dòng <RoundPhaseJumpPanel/> trong RoundOverviewTab.tsx và <RoundPhaseJumpButtons/> trong
  * RoundListTab.tsx (backend: package fit.iuh.testtools).
  */
 function useRoundJump(roundId?: string) {
@@ -30,7 +30,7 @@ function useRoundJump(roundId?: string) {
         .data,
     onSuccess: (res) => {
       toast.success(res.message ?? "Đã chuyển giai đoạn");
-      void cache.invalidateQueries(); // dates, statuses and windows change everywhere
+      void cache.invalidateQueries(); // ngày, trạng thái và cửa sổ thao tác đổi ở khắp nơi
     },
     onError: (err) => toast.error(getErrorMessage(err, "Không chuyển được giai đoạn")),
   });
@@ -104,7 +104,7 @@ export function RoundPhaseJumpPanel({
   );
 }
 
-/** Compact variant for the rounds table: one button per phase (draft rounds are activated before their date). */
+/** Bản gọn cho bảng đợt: mỗi giai đoạn một nút (đợt nháp được kích hoạt trước ngày). */
 export function RoundPhaseJumpButtons({
   roundId,
   phaseCount,

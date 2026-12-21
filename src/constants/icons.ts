@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 
 /**
- * One icon per action (UI_RULES §3). ESLint (no-restricted-imports) blocks the look-alikes: Edit/Edit2/FilePenLine,
+ * Mỗi hành động một icon (UI_RULES §3). ESLint (no-restricted-imports) chặn các icon na ná: Edit/Edit2/FilePenLine,
  * TriangleAlert, RotateCw, Users2, FileUp, Library.
  */
 export const ACTION_ICONS = {

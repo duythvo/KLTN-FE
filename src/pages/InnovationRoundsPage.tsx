@@ -49,7 +49,7 @@ export default function InnovationRoundsPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  // Read initial tab and roundId from URL (support :subpage and ?tab=)
+  // Đọc tab và roundId ban đầu từ URL (hỗ trợ :subpage và ?tab=)
   const tabCandidate = (subpage || searchParams.get("tab") || "overview") as RoundTabId;
   const validTab: RoundTabId = ["overview", "list", "create", "templates"].includes(tabCandidate)
     ? tabCandidate
@@ -58,10 +58,10 @@ export default function InnovationRoundsPage() {
   const [activeTab, setActiveTab] = useState<RoundTabId>(validTab);
   const [selectedRoundId, setSelectedRoundId] = useState<string>(searchParams.get("roundId") || "");
 
-  // Editing round state: when editing, navigate to "create" tab with editingRoundId
+  // Trạng thái đợt đang sửa: khi sửa, chuyển sang tab "create" kèm editingRoundId
   const [editingRoundId, setEditingRoundId] = useState<string | null>(searchParams.get("editRoundId") || null);
 
-  // Sync state when URL params change (e.g. from Sidebar dropdown)
+  // Đồng bộ state khi tham số URL đổi (vd. từ dropdown của Sidebar)
   useEffect(() => {
     setActiveTab(validTab);
   }, [validTab]);
@@ -79,7 +79,7 @@ export default function InnovationRoundsPage() {
     }
   }, [searchParams, validTab]);
 
-  // Helper navigation between tabs
+  // Hàm hỗ trợ chuyển giữa các tab
   const handleTabChange = (newTab: RoundTabId, roundId?: string) => {
     setActiveTab(newTab);
     if (newTab !== "create") {
@@ -122,7 +122,7 @@ export default function InnovationRoundsPage() {
     navigate(`/innovation-rounds?${q.toString()}`);
   };
 
-  // Viewing detail modal state (opens modal instead of routing away from list)
+  // Trạng thái hộp chi tiết đang xem (mở hộp thay vì rời khỏi danh sách)
   const [viewingDetailRoundId, setViewingDetailRoundId] = useState<string | null>(null);
 
   const handleViewDetail = (roundId: string) => {

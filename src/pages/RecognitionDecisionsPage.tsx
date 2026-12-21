@@ -32,7 +32,7 @@ import { apiClient } from "@/lib/axios";
 
 const ALL = "ALL";
 const PAGE_SIZE = 10;
-/** Pagination props from a server page. */
+/** Props phân trang từ một trang dữ liệu của server. */
 const pageOf = (data: PageResponse<unknown> | undefined, page: number, onPageChange: (p: number) => void) => ({
   page,
   pageSize: PAGE_SIZE,

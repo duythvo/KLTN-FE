@@ -3,23 +3,23 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 
 export interface PaginationProps {
-  /** 0-indexed current page */
+  /** Trang hiện tại (tính từ 0) */
   page: number;
-  /** Number of items per page */
+  /** Số mục mỗi trang */
   pageSize: number;
-  /** Total items count across all pages */
+  /** Tổng số mục của mọi trang */
   totalElements: number;
-  /** Total number of pages */
+  /** Tổng số trang */
   totalPages: number;
-  /** Callback when page is changed (0-indexed) */
+  /** Callback khi đổi trang (tính từ 0) */
   onPageChange: (newPage: number) => void;
-  /** Callback when page size is changed */
+  /** Callback khi đổi kích thước trang */
   onPageSizeChange?: (newPageSize: number) => void;
-  /** Page size options in dropdown */
+  /** Các lựa chọn kích thước trang trong dropdown */
   pageSizeOptions?: number[];
-  /** Disable navigation controls (e.g. while fetching) */
+  /** Khóa điều hướng (vd. đang tải) */
   disabled?: boolean;
-  /** Additional custom class names */
+  /** Class thêm (tùy chọn) */
   className?: string;
 }
 
@@ -41,7 +41,7 @@ export function Pagination({
   const from = page * pageSize + 1;
   const to = Math.min((page + 1) * pageSize, totalElements);
 
-  // Generate page numbers with ellipsis
+  // Sinh dãy số trang có dấu "…"
   const getPageNumbers = () => {
     const pages: (number | "ellipsis")[] = [];
     const maxVisiblePages = 5;

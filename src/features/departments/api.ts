@@ -4,7 +4,7 @@ import type { PageResponse } from "@/services/innovation.types";
 import type { DepartmentResponse, DepartmentRequest } from "@/services/department.types";
 
 export const departmentApi = {
-  /** GET /api/departments — paginated with keyword search */
+  /** GET /api/departments — có phân trang và tìm theo từ khóa */
   getAll: (params?: { keyword?: string; page?: number; size?: number }) =>
     apiClient.get<ApiResponse<PageResponse<DepartmentResponse>>>("/api/departments", { params }),
 

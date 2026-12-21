@@ -59,7 +59,7 @@ import { phaseTypeLabel } from "../roundDisplay";
 import { templateKeys, useFormTemplates, useLibraryTemplates } from "@/features/formTemplates/hooks/useFormTemplates";
 import { formTemplateApi } from "@/features/formTemplates/api";
 
-// ── Default Criteria Template (Exact 100 Points) ──────────────────────────────
+// ── Bộ tiêu chí mặc định (tổng đúng 100 điểm) ──────────────────────────────────────
 
 interface SubCriterionState {
   id: string;
@@ -170,7 +170,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
   const [confirmAction, confirmDialog] = useConfirmDialog();
   const initialDraft = useMemo(() => (!isEditMode ? loadDraftFromStorage() : null), [isEditMode]);
 
-  // Query detail if in edit mode
+  // Lấy chi tiết đợt khi đang ở chế độ sửa
   const { data: editDetail, isLoading: isLoadingDetail } = useInnovationRoundDetail(editingRoundId);
 
   const [currentStep, setCurrentStep] = useState<number>(() => initialDraft?.currentStep || 1);
@@ -181,7 +181,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
   // Fetch all existing rounds to support smart round selection (Đợt 1 vs Đợt 2)
   const { rounds: existingRounds } = useInnovationRounds({ size: 100 });
 
-  // ── Step 1 Form States ──
+  // ── Trạng thái form bước 1 ──
   const [roundNumber, setRoundNumber] = useState<string>(() => initialDraft?.roundNumber || "Đợt 1");
   const [academicYear, setAcademicYear] = useState<string>(() => initialDraft?.academicYear || "");
   const [customName, setCustomName] = useState<string>(() => initialDraft?.customName || "");
@@ -189,7 +189,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
   const [endDate, setEndDate] = useState<string>(() => initialDraft?.endDate || "");
   const [description, setDescription] = useState<string>(() => initialDraft?.description || "");
 
-  // ── Step 2 Form States ──
+  // ── Trạng thái form bước 2 ──
   const [selectedRefDecision, setSelectedRefDecision] = useState<string>(() => initialDraft?.selectedRefDecision || "");
   const [decisionNumber, setDecisionNumber] = useState<string>(() => initialDraft?.decisionNumber || "");
   const [decisionTitle, setDecisionTitle] = useState<string>(() => initialDraft?.decisionTitle || "");
@@ -260,11 +260,11 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     if (rule?.decisionFileName) setCurrentFile((c) => c ?? { decisionId: rule.id, name: rule.decisionFileName! });
   }, [library.data, isEditMode, initialDraft]);
 
-  // Every round starts with all three required phase types.
+  // Mọi đợt bắt đầu với đủ ba loại giai đoạn bắt buộc.
   const [phases, setPhases] = useState<PhaseItemState[]>(() => initialDraft?.phases || createInitialPhases());
   const [selectedPhaseIndex, setSelectedPhaseIndex] = useState<number>(0);
 
-  // ── Step 4: library templates copied (and activated) into the round once it is created ──
+  // ── Bước 4: biểu mẫu thư viện được chép (và kích hoạt) vào đợt sau khi tạo đợt ──
   const [selectedTemplateIds, setSelectedTemplateIds] = useState<string[]>(
     () => initialDraft?.selectedTemplateIds || [],
   );
@@ -280,7 +280,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
   const { mutate: updateRound, isPending: isUpdating } = useUpdateInnovationRound();
   const isSubmitting = isCreating || isUpdating;
 
-  // ── Prefill from existing round in Edit Mode ──
+  // ── Điền sẵn từ đợt có sẵn ở chế độ sửa ──
   const populatedRoundIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -366,7 +366,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     toast.success(COMMON_UI_MESSAGES.roundLoadedForEdit);
   }, [isEditMode, editDetail, editingRoundId]);
 
-  // ── Generate 4 Academic Years: current + 3 future years ──
+  // ── Sinh 4 năm học: năm hiện tại + 3 năm sau ──
   const academicYearOptions = useMemo(() => {
     const currentYear = new Date().getFullYear();
     const options: string[] = [];
@@ -378,7 +378,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     return options;
   }, []);
 
-  // Set default academic year on mount if not set
+  // Đặt năm học mặc định khi mount nếu chưa có
   useEffect(() => {
     if (!academicYear && academicYearOptions.length > 0) {
       setAcademicYear(academicYearOptions[0]);
@@ -400,10 +400,10 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     }
   }, [isEditMode, academicYear, existingRounds]);
 
-  // Sync auto round name
+  // Đồng bộ tên đợt tự sinh
   const effectiveName = customName || `${roundNumber} - Năm học ${academicYear}`;
 
-  // ── Auto-save to LocalStorage without clobbering on mount (Disabled in Edit Mode) ──
+  // ── Tự lưu vào LocalStorage mà không ghi đè lúc mount (tắt ở chế độ sửa) ──
   const isMounted = useRef(false);
 
   useEffect(() => {
@@ -488,7 +488,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     return criteriaList.reduce((acc, c) => acc + (Number(c.maxScore) || 0), 0);
   }, [criteriaList]);
 
-  // ── Validation Rules for Each Step ──
+  // ── Quy tắc kiểm tra cho từng bước ──
   const step1Errors = useMemo(() => {
     const errors: string[] = [];
     if (!customName.trim() && !roundNumber) errors.push("Tên đợt sáng kiến");
@@ -579,7 +579,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       errors.push("Tiêu chí cần có tên và điểm tối đa nguyên từ 1 đến 100");
     }
 
-    // Add sub-criteria errors
+    // Thêm lỗi của mục con
     subCriteriaValidationErrors.forEach((err) => {
       errors.push(err.message);
     });
@@ -666,8 +666,8 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
 
   const isStep3Valid = step3Errors.length === 0;
 
-  // Phase 1 starts with the round. When a phase's end date changes, the next phase starts the day after it
-  // (only if that start is empty or would overlap); phases added later keep empty dates until set.
+  // Giai đoạn 1 bắt đầu cùng đợt. Khi ngày kết thúc của một giai đoạn đổi, giai đoạn sau bắt đầu ngày kế tiếp
+  // (chỉ khi ngày bắt đầu đó đang trống hoặc bị chồng); giai đoạn thêm sau để trống ngày cho tới khi được nhập.
   const chainPhases = (next: PhaseItemState[], previous: PhaseItemState[] = phases) =>
     next.reduce<PhaseItemState[]>((out, phase, i) => {
       const before = out[i - 1];
@@ -708,7 +708,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       (p) => phaseOrder(p.phaseType, p.reviewCouncilLevel) > phaseOrder(defaultType, newLevel),
     );
     const insertAt = nextIndex < 0 ? phases.length : nextIndex;
-    // a new phase starts with empty dates: pre-filled dates would have to be corrected one by one
+    // giai đoạn mới bắt đầu với ngày trống: ngày điền sẵn sẽ phải sửa lại từng cái một
     const newPhase: PhaseItemState = {
       id: `phase-${Date.now()}`,
       name: defaultPhaseName(defaultType, newLevel),
@@ -725,7 +725,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     setSelectedPhaseIndex(insertAt);
   };
 
-  // ── Step Navigation Handlers ──
+  // ── Xử lý chuyển bước ──
   const handleNextStep = () => {
     if (currentStep === 1) {
       if (!isStep1Valid) {
@@ -748,7 +748,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       }
     }
 
-    if (currentStep === 2) setPhases(chainPhases(phases)); // the first phase starts with the round
+    if (currentStep === 2) setPhases(chainPhases(phases)); // giai đoạn đầu bắt đầu cùng đợt
     setCurrentStep((prev) => Math.min(prev + 1, LAST_STEP));
   };
 
@@ -756,7 +756,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     setCurrentStep((prev) => Math.max(prev - 1, 1));
   };
 
-  // Scoring only (criteria + passing score) from a library rule set; the decision fields stay as they are.
+  // Chỉ lấy phần chấm (tiêu chí + điểm đạt) từ bộ quy tắc thư viện; các trường quyết định giữ nguyên.
   const handleApplyScoring = (refId: string) => {
     const rule = library.data?.find((d) => d.id === refId);
     if (!rule) return;
@@ -771,7 +771,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     toast.success(`Đã áp dụng bộ điểm ${rule.decisionNumber}`);
   };
 
-  // ── Handle Reference Decision Selection ──
+  // ── Xử lý chọn quyết định tham chiếu ──
   const handleSelectReference = (refId: string) => {
     setSelectedRefDecision(refId);
     setCustomizing(false);
@@ -853,7 +853,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
     else toast.success(`Đã gắn và kích hoạt ${selectedTemplates.length} biểu mẫu cho đợt.`);
   };
 
-  // Activation is a separate action in the rounds table.
+  // Kích hoạt là thao tác riêng trong bảng đợt.
   const handleSubmitRound = () => {
     const errors = [...step1Errors, ...step2Errors, ...step3Errors];
     if (errors.length > 0) {
@@ -901,7 +901,7 @@ export function RoundCreateWizard({ editingRoundId, onSuccess, onCancel }: Round
       })),
     };
 
-    // Round decision id only exists after the round is saved, so the PDF goes up afterwards.
+    // Id quyết định của đợt chỉ có sau khi lưu đợt, nên file PDF được tải lên sau đó.
     const syncDecisionFile = async (decisionId?: string) => {
       if (!decisionId || (!decisionFile && !dropFile)) return;
       try {

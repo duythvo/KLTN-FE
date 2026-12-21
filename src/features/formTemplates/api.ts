@@ -3,15 +3,15 @@ import type { ApiFormTemplateDetailResponse, ApiFormTemplateListResponse } from 
 import type { ApiResponse } from "@/services/auth.types";
 
 /**
- * Template lifecycle (list, library, clone, activate, delete). Templates are made and edited in the v3 Word editor
- * and saved through markerApi (Word files + field schema).
+ * Vòng đời biểu mẫu (liệt kê, thư viện, sao chép, kích hoạt, xóa). Biểu mẫu được tạo và sửa trong trình soạn
+ * Word v3 và lưu qua markerApi (file Word + schema trường).
  */
 export const formTemplateApi = {
   toggleLibrary: (templateId: string, isLibrary: boolean = true) =>
     apiClient.put<ApiFormTemplateDetailResponse>(`/api/form-templates/${templateId}/toggle-library`, null, {
       params: { isLibrary },
     }),
-  /** GET /api/form-templates/all — every template (library and rounds) with its engine version */
+  /** GET /api/form-templates/all — mọi biểu mẫu (thư viện và các đợt) kèm phiên bản engine */
   getAll: () => apiClient.get<ApiFormTemplateListResponse>("/api/form-templates/all"),
   getLibraryTemplates: () => apiClient.get<ApiFormTemplateListResponse>("/api/form-templates/library"),
   cloneToRound: (templateId: string, targetRoundId: string) =>

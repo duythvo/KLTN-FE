@@ -7,15 +7,15 @@ import type {
 } from "superdoc";
 
 /**
- * Vietnamese UI for SuperDoc (toolbar, its dropdowns, the right-click menu).
+ * Giao diện tiếng Việt cho SuperDoc (thanh công cụ, các dropdown, menu chuột phải).
  *
- * 1. Official hooks: `ui.toolbar.strings` (tooltips/labels) and `ui.contextMenu.menuProvider` (menu labels).
- * 2. Whatever SuperDoc still paints in English (aria-labels, dropdown options, colour names, the link popover…)
- *    is translated by `translateSuperdocUi`: exact phrases from the dictionary only, never inside a page,
- *    so document text is never touched.
+ * 1. Hook chính thức: `ui.toolbar.strings` (tooltip/nhãn) và `ui.contextMenu.menuProvider` (nhãn menu).
+ * 2. Những gì SuperDoc vẫn vẽ bằng tiếng Anh (aria-label, lựa chọn dropdown, tên màu, popover link…)
+ *    được `translateSuperdocUi` dịch: chỉ cụm từ có đúng trong từ điển, không bao giờ trong trang,
+ *    nên chữ của văn bản không bị đụng tới.
  */
 
-/** Every toolbar string id (a missing key is a compile error). */
+/** Mọi id chuỗi của thanh công cụ (thiếu khóa là lỗi biên dịch). */
 export const TOOLBAR_STRINGS_VI: Record<ToolbarStringId, string> = {
   bold: "In đậm",
   "font-family": "Phông chữ",
@@ -71,7 +71,7 @@ export const TOOLBAR_STRINGS_VI: Record<ToolbarStringId, string> = {
   "document-mode-viewing-description": "Chỉ xem văn bản",
 };
 
-/** Controls a form editor does not need (tracked changes, AI, modes, RTL…): fewer buttons, nothing left in English. */
+/** Các nút trình soạn biểu mẫu không cần (theo dõi thay đổi, AI, chế độ, RTL…): ít nút hơn, không còn chữ tiếng Anh. */
 const EXCLUDED_ITEMS: ToolbarItemId[] = [
   "track-changes-accept-selection",
   "track-changes-reject-selection",
@@ -81,7 +81,7 @@ const EXCLUDED_ITEMS: ToolbarItemId[] = [
   "table-of-contents",
 ];
 
-/** Exact English phrases → Vietnamese (labels, aria-labels, tooltips, dropdown options, context menu, link popover). */
+/** Cụm từ tiếng Anh chính xác → tiếng Việt (nhãn, aria-label, tooltip, lựa chọn dropdown, menu chuột phải, popover link). */
 const PHRASES: Record<string, string> = {
   // toolbar
   Toolbar: "Thanh công cụ",
@@ -165,7 +165,7 @@ const PHRASES: Record<string, string> = {
   "Page number options": "Tuỳ chọn số trang",
   "Top of page": "Đầu trang",
   "Bottom of page": "Cuối trang",
-  // right-click menu
+  // menu chuột phải
   Cut: "Cắt",
   Copy: "Sao chép",
   Paste: "Dán",
@@ -183,7 +183,7 @@ const PHRASES: Record<string, string> = {
   "Cell background": "Màu nền ô",
   "Select all": "Chọn tất cả",
   Delete: "Xoá",
-  // Word's built-in paragraph style names (as Word shows them in Vietnamese)
+  // Tên style đoạn văn có sẵn của Word (như Word hiển thị bằng tiếng Việt)
   Normal: "Bình thường",
   "No Spacing": "Không giãn cách",
   Title: "Tiêu đề văn bản",
@@ -256,7 +256,7 @@ function colorVi(name: string): string | null {
   return null;
 }
 
-/** Vietnamese for one UI string, or null when it is not a known SuperDoc phrase (left as is). */
+/** Bản tiếng Việt của một chuỗi giao diện, hoặc null nếu không phải cụm từ SuperDoc đã biết (giữ nguyên). */
 export function translatePhrase(raw: string): string | null {
   const s = raw.trim();
   if (!s) return null;
@@ -271,14 +271,14 @@ export function translatePhrase(raw: string): string | null {
   if (update) return `Cập nhật theo vùng chọn: ${update[1]}`;
   const heading = /^heading (\d)$/i.exec(s);
   if (heading) return `Đề mục ${heading[1]}`;
-  // hidden state text of a toolbar button: "Undo unset", "Bold selected"
+  // chữ trạng thái ẩn của nút thanh công cụ: "Undo unset", "Bold selected"
   const state = /^(.+) (unset|selected)$/.exec(s);
   if (state && PHRASES[state[1]]) return PHRASES[state[1]];
   return colorVi(s);
 }
 
 const ATTRIBUTES = ["title", "aria-label", "placeholder", "data-tooltip"] as const;
-/** Never translate inside the document itself. */
+/** Không bao giờ dịch bên trong chính văn bản. */
 const DOCUMENT = ".superdoc-page, [contenteditable='true'], .ProseMirror";
 
 function translateTree(root: Element) {
@@ -302,13 +302,13 @@ function translateTree(root: Element) {
   }
 }
 
-/** Roots SuperDoc paints its UI into: the toolbar host and the dropdowns/menus/popovers it portals to <body>. */
+/** Các gốc SuperDoc vẽ giao diện vào: host thanh công cụ và các dropdown/menu/popover nó portal ra <body>. */
 const UI_ROOTS =
   ".superdoc-toolbar-container, .sd-toolbar-dropdown-menu, .sd-font-combobox__listbox, .v2-context-menu, [class*='sd-link'], [class*='link-popover'], [class*='search-surface'], [class*='sd-tooltip']";
 
 /**
- * Keeps SuperDoc's UI in Vietnamese: translates now and whenever SuperDoc re-renders a control or opens a menu.
- * Mutations inside the pages (typing) are ignored cheaply. Returns a disposer.
+ * Giữ giao diện SuperDoc bằng tiếng Việt: dịch ngay và mỗi khi SuperDoc vẽ lại một control hoặc mở menu.
+ * Thay đổi bên trong trang (đang gõ) được bỏ qua với chi phí thấp. Trả về hàm hủy.
  */
 export function translateSuperdocUi(scope: HTMLElement): () => void {
   let frame = 0;
@@ -344,7 +344,7 @@ export function translateSuperdocUi(scope: HTMLElement): () => void {
       attributeFilter: [...ATTRIBUTES],
     });
   watch(scope);
-  watch(document.body); // portaled dropdowns and the context menu
+  watch(document.body); // các dropdown được portal ra ngoài và menu chuột phải
   scope.querySelectorAll(UI_ROOTS).forEach((el) => translateTree(el));
   return () => {
     observer.disconnect();
@@ -352,7 +352,7 @@ export function translateSuperdocUi(scope: HTMLElement): () => void {
   };
 }
 
-/** Right-click menu: Vietnamese labels, items a form editor does not need removed. */
+/** Menu chuột phải: nhãn tiếng Việt, bỏ các mục trình soạn biểu mẫu không cần. */
 const MENU_HIDDEN = new Set(["Create bookmark", "Insert cross-reference", "Insert footnote"]);
 
 function menuProvider(
@@ -369,9 +369,9 @@ function menuProvider(
     .filter((s) => s.items.length > 0);
 }
 
-/** `ui` prop of the editor (a module constant: SuperDoc reads it once at start-up). */
+/** Prop `ui` của trình soạn (hằng số của module: SuperDoc chỉ đọc một lần lúc khởi động). */
 export const SUPERDOC_UI_VI: UIConfig = {
   toolbar: { strings: TOOLBAR_STRINGS_VI, excludeItems: EXCLUDED_ITEMS },
-  // "/" is typed in dates (05/03/2026): it must not open a menu
+  // "/" được gõ trong ngày (05/03/2026): không được mở menu
   contextMenu: { openOnSlash: false, menuProvider },
 };

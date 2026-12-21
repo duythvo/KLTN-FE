@@ -69,7 +69,7 @@ export function useCloneTemplateToRound() {
   });
 }
 
-/** POST /api/form-templates/{id}/clone (either to round or duplicate in library) */
+/** POST /api/form-templates/{id}/clone (sang đợt hoặc nhân bản trong thư viện) */
 export function useCloneTemplate() {
   const qc = useQueryClient();
   return useMutation({

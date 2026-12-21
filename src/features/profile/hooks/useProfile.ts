@@ -14,9 +14,9 @@ async function fetchMyInfo(): Promise<UserResponse> {
 }
 
 /**
- * Fetches the authenticated user's own profile.
+ * Lấy hồ sơ của chính người đang đăng nhập.
  *
- * Usage:
+ * Cách dùng:
  *   const { data: profile, isLoading } = useProfile();
  */
 export function useProfile() {

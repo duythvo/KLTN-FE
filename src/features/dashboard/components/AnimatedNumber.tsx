@@ -3,7 +3,7 @@ import { animate, useInView, useReducedMotion } from "motion/react";
 
 const format = new Intl.NumberFormat("vi-VN");
 
-/** Counts up from 0 to `value` the first time it scrolls into view. */
+/** Đếm tăng từ 0 tới `value` lần đầu phần tử cuộn vào màn hình. */
 export function AnimatedNumber({
   value,
   duration = 0.9,

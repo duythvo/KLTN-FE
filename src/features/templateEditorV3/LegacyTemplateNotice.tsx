@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/button";
 import { recreateState, type OldTemplate } from "./templateMeta";
 
 /**
- * A template of a removed engine (v1 positional fields, v2 {{markers}}) can no longer be edited, filled or previewed:
- * it is made again on v3 from its Word file.
+ * Biểu mẫu của engine đã gỡ (v1 trường theo vị trí, v2 {{markers}}) không sửa, điền hay xem trước được nữa:
+ * phải làm lại trên v3 từ file Word của nó.
  */
 export function LegacyTemplateNotice({ template }: { template: OldTemplate }) {
   const navigate = useNavigate();

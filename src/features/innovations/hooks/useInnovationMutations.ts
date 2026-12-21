@@ -4,9 +4,9 @@ import { innovationKeys } from "./useMyInnovations";
 import type { InnovationCreateRequest } from "@/services/innovation.types";
 
 /**
- * Mutation hook for creating a new innovation.
- * On success: invalidates the innovations list cache.
- * Connected to POST /api/innovations
+ * Hook mutation tạo sáng kiến mới.
+ * Thành công: làm mới cache danh sách sáng kiến.
+ * Gọi POST /api/innovations
  */
 export function useCreateInnovation() {
   const qc = useQueryClient();
@@ -21,8 +21,8 @@ export function useCreateInnovation() {
 }
 
 /**
- * Mutation hook for updating an existing innovation.
- * Connected to PUT /api/innovations/{id}
+ * Hook mutation cập nhật sáng kiến.
+ * Gọi PUT /api/innovations/{id}
  */
 export function useUpdateInnovation(id: string) {
   const qc = useQueryClient();
@@ -42,8 +42,8 @@ export function useUpdateInnovation(id: string) {
 }
 
 /**
- * Mutation hook for submitting an innovation (DRAFT → SUBMITTED).
- * Connected to POST /api/innovations/{id}/submit
+ * Hook mutation nộp sáng kiến (DRAFT → SUBMITTED).
+ * Gọi POST /api/innovations/{id}/submit
  */
 export function useSubmitInnovation() {
   const qc = useQueryClient();
@@ -59,8 +59,8 @@ export function useSubmitInnovation() {
 }
 
 /**
- * Mutation hook for deleting an innovation.
- * Connected to DELETE /api/innovations/{id}
+ * Hook mutation xóa sáng kiến.
+ * Gọi DELETE /api/innovations/{id}
  */
 export function useDeleteInnovation() {
   const qc = useQueryClient();

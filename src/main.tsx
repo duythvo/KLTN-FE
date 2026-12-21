@@ -4,12 +4,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "./index.css";
 import App from "./App.tsx";
 
-// ─── React Query client ───────────────────────────────────────────────────────
+// ─── React Query client ────────────────────────────────────────────────────────────
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      // Don't retry on 4xx errors (auth / not-found) — only on network failures
+      // Không thử lại với lỗi 4xx (xác thực / không tìm thấy) — chỉ thử lại khi lỗi mạng
       retry: (failureCount, error) => {
         if (
           error instanceof Error &&
@@ -20,7 +20,7 @@ const queryClient = new QueryClient({
         }
         return failureCount < 2;
       },
-      // Show stale data while re-fetching — avoids loading flashes
+      // Hiện dữ liệu cũ trong lúc tải lại — tránh nháy màn hình tải
       staleTime: 30_000,
     },
   },

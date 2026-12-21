@@ -8,10 +8,10 @@ async function changePasswordApi(payload: ChangePasswordRequest): Promise<void> 
 }
 
 /**
- * Mutation hook for PUT /users/change-password.
- * Allows an authenticated user to change their password by verifying their old password first.
+ * Hook mutation cho PUT /users/change-password.
+ * Người đã đăng nhập đổi mật khẩu sau khi xác minh mật khẩu cũ.
  *
- * Usage:
+ * Cách dùng:
  *   const { mutate: changePassword, isPending, isSuccess } = useChangePassword();
  *   changePassword({ oldPassword: "old", newPassword: "new" });
  */

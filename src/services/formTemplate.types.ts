@@ -1,6 +1,6 @@
 import type { ApiResponse } from "./auth.types";
 
-/** Field schema of a template (shared with KLTN-BE MarkerFieldSchema). */
+/** Schema trường của biểu mẫu (dùng chung với KLTN-BE MarkerFieldSchema). */
 export const MARKER_FIELD_TYPES = [
   "text",
   "textarea",
@@ -24,7 +24,7 @@ export interface FieldTextStyle {
   fontSizePt?: 12 | 13;
   lineSpacing?: number;
 }
-/** Frontend source operation, materialized as w:pPr in the compiled DOCX. */
+/** Thao tác nguồn ở frontend, ghi thành w:pPr trong DOCX đã biên dịch. */
 export interface SignatureSlotSpacing {
   heightPt: number;
   beforePt: number;
@@ -83,9 +83,9 @@ export interface FieldSchema {
   type: MarkerFieldType;
   required?: boolean;
   options?: string[];
-  /** Stable marker keys, parallel to options; labels may change without moving a slot. */
+  /** Khóa marker cố định, song song với options; nhãn đổi được mà không làm dời vị trí. */
   optionKeys?: string[];
-  /** Table columns or repeat-group child fields; fixed text stays in the DOCX. */
+  /** Cột bảng hoặc trường con của nhóm lặp; chữ cố định nằm trong DOCX. */
   columns?: FieldSchema[];
   repeatable?: boolean;
   pattern?: string;
@@ -95,10 +95,10 @@ export interface FieldSchema {
   confidence: number;
   smartType?: string;
   userFieldKey?: string;
-  /** Number / currency bounds (inclusive). */
+  /** Giới hạn số / tiền (tính cả hai đầu). */
   min?: number;
   max?: number;
-  /** Validation preset picked in the editor (label only; the rule is type + pattern + options + min/max). */
+  /** Mẫu kiểm tra chọn trong trình soạn (chỉ là nhãn; quy tắc thật là type + pattern + options + min/max). */
   preset?: string;
   signer?: FieldSigner;
   /** Read-only, computed from other fields: "sum" = tổng; "pick" = chọn 1 mức (only one source filled, its value). */
@@ -109,17 +109,17 @@ export interface FieldSchema {
   section?: string;
 }
 
-/** Engine v3: how a variable sits on the page (stored client-side only; the DOCX is the source of truth). */
+/** Engine v3: cách biến nằm trên trang (chỉ lưu phía client; DOCX là nguồn chuẩn). */
 export type V3Placement = "inline" | "floating";
 export type V3WrapType = "Inline" | "Square" | "Tight" | "Through" | "TopAndBottom" | "None";
-/** Layout of a text variable: inline in the line, or a floating text box (Behind = behind the text). */
+/** Bố cục của biến văn bản: inline trong dòng, hoặc hộp văn bản nổi (Behind = sau chữ). */
 export type V3TextWrap = "Inline" | "Square" | "TopAndBottom" | "None" | "Behind";
 
 export type TemplateEngineVersion = "v1" | "v2" | "v3";
 
 /**
- * Only v3 (Word content controls) is supported. "v1"/"v2" may still be reported for templates stored before those
- * engines were removed: they are shown as such and made again on v3.
+ * Chỉ hỗ trợ v3 (content control trong Word). "v1"/"v2" vẫn có thể xuất hiện với biểu mẫu lưu trước khi các engine
+ * đó bị gỡ: chúng được hiển thị như vậy và phải làm lại trên v3.
  */
 export function isV3Engine(engine?: TemplateEngineVersion | null): engine is "v3" {
   return engine === "v3";
@@ -147,7 +147,7 @@ export interface MarkerTemplateSaveRequest {
   engineVersion: "v3";
   schemaVersion: 2;
   fields: FieldSchema[];
-  /** SHA-256 (hex) of the original; with no "original" part the server reuses the previous version's original */
+  /** SHA-256 (hex) của file gốc; không gửi phần "original" thì server dùng lại file gốc của phiên bản trước */
   originalSha256?: string;
 }
 
@@ -197,14 +197,14 @@ export interface FormTemplateListResponse {
   innovationRoundName?: string | null;
 }
 
-/** Result of generating a document from a template. */
+/** Kết quả tạo văn bản từ biểu mẫu. */
 export interface DocumentGenerateResponse {
   generatedDocumentId: string;
   docxPresignedUrl: string;
   pdfPresignedUrl?: string;
 }
 
-// ─── Typed API response aliases ──────────────────────────────────────────────
+// ─── Kiểu response API đặt sẵn ─────────────────────────────────────────────────────
 
 export type ApiFormTemplateDetailResponse = ApiResponse<FormTemplateDetailResponse>;
 export type ApiFormTemplateListResponse = ApiResponse<FormTemplateListResponse[]>;

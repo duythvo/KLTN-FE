@@ -2,7 +2,7 @@ import type { CouncilCriterionScore, CouncilScoreResponse } from "@/services/cou
 
 interface ScoreContent extends Record<string, unknown> {
   criteriaScores?: CouncilCriterionScore[];
-  /** Legacy free-text comment (score sheets saved before the structured evaluation). */
+  /** Nhận xét dạng chữ tự do kiểu cũ (phiếu chấm lưu trước khi có phần đánh giá theo mục). */
   comment?: string;
   strengths?: string;
   weaknesses?: string;
@@ -58,7 +58,7 @@ export function readScoreContent(content: CouncilScoreResponse["content"]): Scor
   };
 }
 
-/** Written evaluation required on every Khoa score sheet (mirrors CouncilScoringRules.EVALUATION_FIELDS). */
+/** Phần đánh giá bắt buộc trên mọi phiếu chấm cấp Khoa (cùng danh sách với CouncilScoringRules.EVALUATION_FIELDS). */
 export const EVALUATION_FIELDS = [
   { key: "strengths", label: "Ưu điểm", placeholder: "Điểm mới, tính sáng tạo, hiệu quả mang lại…" },
   { key: "weaknesses", label: "Hạn chế", placeholder: "Những điểm còn thiếu hoặc cần làm rõ…" },
@@ -87,7 +87,7 @@ export function scoreRating(total: number, passingScore: number): ScoreRating {
 export const MEMBER_ROLE_LABELS: Record<string, string> = { CHU_TICH: "Chủ tịch", THU_KY: "Thư ký" };
 export const memberRoleLabel = (role?: string) => (role && MEMBER_ROLE_LABELS[role]) || "Ủy viên";
 
-/** One row per council member with that member's score sheet (null when not scored yet). */
+/** Mỗi thành viên hội đồng một dòng kèm phiếu chấm của người đó (null khi chưa chấm). */
 export function memberScoreSheets<M extends { id?: string; fullName?: string }>(
   members: M[],
   scores: CouncilScoreResponse[],

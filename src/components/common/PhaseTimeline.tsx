@@ -6,10 +6,10 @@ import { cn } from "@/lib/utils";
 export type PhaseState = "COMPLETED" | "ACTIVE" | "UPCOMING";
 export interface PhaseItem {
   key: string;
-  /** Short line above the title (phase type). */
+  /** Dòng ngắn trên tiêu đề (loại giai đoạn). */
   eyebrow?: string;
   title: string;
-  /** Date range or deadline text shown on the right. */
+  /** Khoảng ngày hoặc hạn chót hiển thị bên phải. */
   dateText?: string;
   status: PhaseState;
 }
@@ -21,8 +21,8 @@ const STATUS_LABEL: Record<PhaseState, string> = {
 };
 
 /**
- * Phases of a process: full-width progress bar, then one card per phase stacked vertically
- * (innovation rounds and evaluation periods). Pass onSelect to make the cards selectable.
+ * Các giai đoạn của một quy trình: thanh tiến độ hết chiều ngang, rồi mỗi giai đoạn một thẻ xếp dọc
+ * (đợt sáng kiến và kỳ đánh giá). Truyền onSelect để chọn được thẻ.
  */
 export function PhaseTimeline({
   items,

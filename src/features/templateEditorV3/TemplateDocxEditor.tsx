@@ -73,33 +73,33 @@ import type { CellSpec } from "./scoreSheet";
 export interface TemplateDocxEditorProps {
   roundId?: string;
   /**
-   * null: SuperDoc starts on an empty document (the "Tạo biểu mẫu" dialog is shown over it); the Word file given
-   * later is swapped into the running editor (~1 s) instead of starting a new one (~5 s).
+   * null: SuperDoc khởi động với văn bản rỗng (hộp thoại "Tạo biểu mẫu" hiện đè lên); file Word đưa vào sau được thay
+   * vào trình soạn đang chạy (~1 giây) thay vì khởi động trình soạn mới (~5 giây).
    */
   file: File | null;
   initialFields?: FieldSchema[];
   saving?: boolean;
   onSave: (fields: FieldSchema[], compiled: Blob) => Promise<void>;
   onDirty?: () => void;
-  /** set by the editor: reads the current document and variables (for the draft kept in the browser) */
+  /** do trình soạn đặt: đọc văn bản và các biến hiện tại (cho bản nháp lưu trong trình duyệt) */
   snapshotRef?: React.RefObject<EditorSnapshot | null>;
 }
 
-/** The document being edited and its variables; null while no Word file is shown yet. */
+/** Văn bản đang sửa và các biến của nó; null khi chưa hiện file Word nào. */
 export type EditorSnapshot = () => Promise<{ fields: FieldSchema[]; docx: Blob } | null>;
 
 /**
- * What Shift + sweeping (selecting text with the mouse while holding Shift) does: create a variable or add a ☐ option.
- * A plain selection is left to text editing (bold, retype, delete…).
+ * Việc Shift + quét (chọn chữ bằng chuột khi giữ Shift) làm: tạo biến hoặc thêm một lựa chọn ☐.
+ * Chọn chữ thường thì để cho việc sửa chữ (in đậm, gõ lại, xóa…).
  */
 type SweepMode = "variable" | "choice" | "repeat";
-/** SuperDoc options: a fixed reference (a new object would rebuild the editor) — the toolbar fits the editor width. */
+/** Tùy chọn SuperDoc: tham chiếu cố định (object mới sẽ dựng lại trình soạn) — thanh công cụ vừa với chiều rộng trình soạn. */
 const SUPERDOC_MODULES = { toolbar: { responsiveToContainer: true } };
-/** Formatting toolbar pinned above the pages instead of scrolling away with them. */
+/** Thanh định dạng ghim phía trên các trang thay vì cuộn đi cùng trang. */
 /**
- * Page and formatting toolbar as one sheet in the middle of the grey area (like Word / superdoc.dev): the pages are
- * centred, the toolbar is exactly as wide as the page (--kltn-page-w, measured), sits on its top edge and stays
- * there while scrolling. Collapsing the right-hand column widens the area: everything re-centres by itself.
+ * Trang và thanh định dạng thành một tờ ở giữa vùng xám (như Word / superdoc.dev): các trang căn giữa, thanh công cụ
+ * rộng đúng bằng trang (--kltn-page-w, đo được), nằm sát mép trên và đứng yên khi cuộn. Thu gọn cột bên phải thì vùng
+ * rộng ra: mọi thứ tự căn giữa lại.
  */
 const EDITOR_CSS = `
 .kltn-v3-editor .superdoc{justify-content:center}
@@ -109,8 +109,8 @@ const EDITOR_CSS = `
 `;
 
 /**
- * Box of an element once the layout has repainted it: first it must leave `from` (the box before the change — the
- * layout runs in a worker, a few frames later), then stay put for three frames. Null when the element is gone.
+ * Khung của phần tử sau khi bố cục vẽ lại: trước hết nó phải rời khỏi `from` (khung trước khi đổi — bố cục chạy trong
+ * worker, vài frame sau), rồi đứng yên ba frame. Null khi phần tử không còn.
  */
 async function settledBox(
   find: () => HTMLElement | null,
@@ -137,7 +137,7 @@ async function settledBox(
   }
   return last;
 }
-/** Swept text made only of a leader ("........") is replaced by the variable; a label keeps its text. */
+/** Chữ quét chỉ gồm dấu dẫn ("........") được thay bằng biến; nhãn thì giữ chữ. */
 const LEADER_ONLY = /^[\s.…_]+$/;
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
@@ -147,7 +147,7 @@ const isNetworkError = (e: unknown) => {
 };
 const serverDown = () => COMMON_UI_MESSAGES.serverUnreachable;
 
-/** Message shown for a failed action: the server's own message, or a plain explanation when it cannot be reached. */
+/** Thông báo cho thao tác lỗi: thông điệp của chính server, hoặc giải thích đơn giản khi không kết nối được. */
 function describeError(e: unknown): string {
   if (isNetworkError(e)) return serverDown();
   return getErrorMessage(e, COMMON_UI_MESSAGES.actionFailed);
@@ -165,9 +165,9 @@ export function TemplateDocxEditor({
 }: TemplateDocxEditorProps) {
   const [docFile, setDocFile] = useState<File | null>(file);
   const [docKey, setDocKey] = useState(0);
-  /** the Word file shown in the editor (null: still the empty start-up document) */
+  /** file Word hiển thị trong trình soạn (null: vẫn là văn bản rỗng lúc khởi động) */
   const shown = useRef<File | null>(file);
-  /** a file is being swapped into the running editor */
+  /** đang thay một file vào trình soạn đang chạy */
   const [opening, setOpening] = useState(false);
   const adapter = useRef<DocxEditorAdapter | null>(null);
   const [ready, setReady] = useState(false);
@@ -177,7 +177,7 @@ export function TemplateDocxEditor({
   const sections = [...new Set(fields.map((f) => f.section?.trim()).filter((s): s is string => !!s))];
   const [selected, setSelected] = useState<string | null>(null);
   const [sweepMode, setSweepMode] = useState<SweepMode>("variable");
-  /** option group the next swept ☐ goes into ("" = start a new group) */
+  /** nhóm lựa chọn mà ☐ quét tiếp theo được thêm vào ("" = bắt đầu nhóm mới) */
   const [choiceGroup, setChoiceGroup] = useState("");
   /** "Ngày tháng" scan: blanks found in the document, waiting for the user to pick */
   const [dates, setDates] = useState<{
@@ -187,7 +187,7 @@ export function TemplateDocxEditor({
   const [tables, setTables] = useState<V3TableAnalysis[] | null>(null);
   /** "Bảng chấm điểm": tables of the document while the score-sheet panel is open */
   const [scoreTables, setScoreTables] = useState<V3TableAnalysis[] | null>(null);
-  // the variable panel is resizable (table scans need room); remembered per browser
+  // panel biến đổi được độ rộng (quét bảng cần chỗ); ghi nhớ theo trình duyệt
   const [panelWidth, setPanelWidth] = useState(() => {
     try {
       return Number(localStorage.getItem("kltn.v3.panel-w")) || 400;
@@ -201,18 +201,18 @@ export function TemplateDocxEditor({
     try {
       localStorage.setItem("kltn.v3.panel-w", String(next));
     } catch {
-      /* width just isn't remembered */
+      /* chỉ là không ghi nhớ được độ rộng */
     }
   };
   const [tableEdits, setTableEdits] = useState<TableEdits>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [report, setReport] = useState<string[] | null>(null);
-  /** last layout chosen per floating text variable (the text box itself lives in the DOCX) */
+  /** bố cục chọn gần nhất cho từng biến văn bản nổi (bản thân hộp văn bản nằm trong DOCX) */
   const [textWraps, setTextWraps] = useState<Record<string, V3TextWrap>>({});
   const [collapsed, setCollapsed] = useState(false);
   const refreshTimer = useRef<number | undefined>(undefined);
   const lastSnapshot = useRef("");
-  /** Bumped by every refresh and every editor change: a refresh overtaken by a newer one (or by a change) is dropped. */
+  /** Tăng sau mỗi lần làm mới và mỗi thay đổi của trình soạn: lần làm mới bị lần mới hơn (hoặc một thay đổi) vượt qua thì bỏ. */
   const refreshSeq = useRef(0);
   const docArea = useRef<HTMLDivElement>(null);
   useRepeatGroupOutlines(docArea, ready);
@@ -242,12 +242,12 @@ export function TemplateDocxEditor({
     }
     const seq = ++refreshSeq.current;
     try {
-      // History replay also schedules an editor update. Read after that update, and keep its background
-      // refresh from overtaking this one and silently dropping the restored field configuration.
+      // Phát lại lịch sử cũng lên lịch cập nhật trình soạn. Đọc sau lần cập nhật đó, và không để lần làm mới chạy nền
+      // vượt lên lần này rồi âm thầm làm mất cấu hình trường vừa khôi phục.
       if (immediate) await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       const [vars, imgs] = await Promise.all([a.listVariables(), a.listImages()]);
       if ((!immediate && seq !== refreshSeq.current) || activeMutations.current) return;
-      // typing refreshes after every pause: re-render the panel and badge styles only when the variables changed
+      // gõ chữ thì làm mới sau mỗi lần ngừng: chỉ vẽ lại panel và kiểu badge khi các biến thay đổi
       const snapshot = JSON.stringify([vars, imgs]);
       if (!immediate && snapshot === lastSnapshot.current) return;
       lastSnapshot.current = snapshot;
@@ -260,13 +260,13 @@ export function TemplateDocxEditor({
         setPlaced(vars);
         setImages(imgs);
         setFields((prev) => {
-          // Keep intentionally unplaced fields, but remove fields whose last document occurrence was deleted.
+          // Giữ các trường cố ý chưa đặt vào văn bản, nhưng bỏ trường có lần xuất hiện cuối cùng trong văn bản vừa bị xóa.
           const next = prev.filter((field) => present.has(field.name) || !previouslySeen.has(field.name));
           const names = new Set(next.map((field) => field.name));
           const restored = [...present]
             .filter((name) => !name.includes(".") && !names.has(name))
             .flatMap((name) => {
-              // A deleted name may have been reused for another type; restore the original control's configuration.
+              // Tên đã xóa có thể được dùng lại cho kiểu khác; khôi phục cấu hình của control gốc.
               const original = vars.find(
                 (variable) =>
                   variable.kind !== "column" && placedPath(variable) === name && archivedControls.has(variable.id),
@@ -302,7 +302,7 @@ export function TemplateDocxEditor({
   }, [refresh]);
 
   useEffect(() => () => window.clearTimeout(refreshTimer.current), []);
-  // the formatting toolbar takes the width of the page (zoom included)
+  // thanh định dạng lấy chiều rộng của trang (tính cả zoom)
   useEffect(() => {
     const area = docArea.current;
     if (!ready || !area) return;
@@ -319,14 +319,14 @@ export function TemplateDocxEditor({
     observer.observe(area);
     const layout = area.querySelector(".superdoc-layout");
     if (layout) observer.observe(layout);
-    const timer = window.setInterval(measure, 1000); // zoom changes repaint the pages (new elements)
+    const timer = window.setInterval(measure, 1000); // đổi zoom làm trang được vẽ lại (phần tử mới)
     return () => {
       observer.disconnect();
       window.clearInterval(timer);
     };
   }, [ready, docKey]);
 
-  // SuperDoc's toolbar, dropdowns and right-click menu in Vietnamese
+  // Thanh công cụ, dropdown và menu chuột phải của SuperDoc bằng tiếng Việt
   useEffect(() => (ready && docArea.current ? translateSuperdocUi(docArea.current) : undefined), [ready]);
 
   const unplaced = useMemo(() => reconcile(fields, placed).unplaced, [fields, placed]);
@@ -337,7 +337,7 @@ export function TemplateDocxEditor({
     : undefined;
   const css = useMemo(() => badgeCss(fields, selected), [fields, selected]);
 
-  /** Runs an editor change with a status label. `refresh: false` = the variable list updates in the background. */
+  /** Chạy một thay đổi của trình soạn kèm nhãn trạng thái. `refresh: false` = danh sách biến cập nhật chạy nền. */
   const run = async (
     label: string,
     action: () => Promise<void>,
@@ -346,7 +346,7 @@ export function TemplateDocxEditor({
   ) => {
     if (!adapter.current) return;
     setBusy(label);
-    // a background refresh must not land in the middle of this change (it would bring back what the change removes)
+    // lần làm mới chạy nền không được chen vào giữa thay đổi này (nó sẽ mang lại thứ thay đổi vừa xóa)
     window.clearTimeout(refreshTimer.current);
     refreshSeq.current++;
     try {
@@ -368,7 +368,7 @@ export function TemplateDocxEditor({
     }
   };
 
-  /** Insert or replace by name: the auto-refresh may already have registered the control as a plain text field. */
+  /** Chèn hoặc thay theo tên: lần tự làm mới có thể đã ghi control là một trường văn bản thường. */
   const upsertField = async (f: FieldSchema) => {
     const variables = await adapter.current!.listVariables();
     const owner = variables.find((p) => p.key === f.name && p.groupKey)?.groupKey;
@@ -391,7 +391,7 @@ export function TemplateDocxEditor({
 
   // ---------------------------------------------------------------- sweep → variable
 
-  /** Variable key of a painted content control: kltn:key, kltn:key:option, kltn:table.col, kltn:table:tableKey. */
+  /** Khóa biến của một content control đã vẽ: kltn:key, kltn:key:option, kltn:table.col, kltn:table:tableKey. */
   const keyOfTag = (tag: string) => {
     const parsed = parseTag(tag);
     return parsed?.tableKey ?? parsed?.key ?? "";
@@ -414,7 +414,7 @@ export function TemplateDocxEditor({
     createRepeatGroup: (selection?: unknown) => Promise<void>;
     changeHistory: (redo: boolean) => Promise<void>;
   }>(null!);
-  /** Names given to variables whose creation has not reached `fields` yet (sweeps queued back to back). */
+  /** Tên đã đặt cho các biến đang được tạo mà chưa có trong `fields` (các lượt quét xếp hàng liên tiếp). */
   const reserved = useRef(new Set<string>());
   useEffect(() => {
     for (const n of reserved.current) if (names.has(n)) reserved.current.delete(n);
@@ -422,8 +422,8 @@ export function TemplateDocxEditor({
   const takenNames = () => new Set([...names, ...reserved.current]);
 
   /**
-   * A date line ("ngày … tháng … năm …") or school-year blank becomes one variable placed on each blank:
-   * date parts share the tag (dd / MM / yyyy), the form asks for one date, prefilled with today.
+   * Dòng ngày ("ngày … tháng … năm …") hoặc chỗ trống năm học thành một biến đặt trên từng chỗ trống:
+   * các phần ngày dùng chung tag (dd / MM / yyyy), form chỉ hỏi một ngày, điền sẵn hôm nay.
    */
   const createDateVariable = async (paragraph: ParagraphText, match: DateMatch) => {
     const { base, label } = suggestedDateName(match);
@@ -461,7 +461,7 @@ export function TemplateDocxEditor({
         const chosen = ids
           .map((id) => dates?.found.get(id))
           .filter((x): x is { paragraph: ParagraphText; match: DateMatch } => !!x);
-        // several blanks in one paragraph: from the last one, so the offsets of the others stay valid
+        // nhiều chỗ trống trong một đoạn: làm từ chỗ cuối, để offset của các chỗ khác không lệch
         chosen.sort((a, b) => (a.paragraph.blockId === b.paragraph.blockId ? b.match.start - a.match.start : 0));
         const names: string[] = [];
         for (const { paragraph, match } of chosen) names.push(await createDateVariable(paragraph, match));
@@ -472,9 +472,9 @@ export function TemplateDocxEditor({
       { refresh: false },
     );
 
-  /** Sweep = variable created at once (text by default, data source guessed from the label), configured on the right. */
+  /** Quét = tạo biến ngay (mặc định văn bản, nguồn dữ liệu đoán từ nhãn), cấu hình ở cột bên phải. */
   const createFromSelection = async (text: string, selection?: unknown) => {
-    // a sweep anywhere on a date / school-year line takes the whole line
+    // quét ở bất kỳ đâu trên dòng ngày / năm học thì lấy cả dòng
     const paragraph = await adapter.current?.paragraphOf(selection).catch(() => null);
     const match = paragraph ? patternAt(paragraph.text, paragraph.from, paragraph.to) : null;
     if (paragraph && match) {
@@ -543,7 +543,7 @@ export function TemplateDocxEditor({
         ...prev.filter((f) => !members.has(f.name) || variables.some((p) => !p.groupKey && p.key === f.name)),
         { name, label: "Nhóm lặp lại", type: "repeat", repeatable: true, columns: children, confidence: 1 },
       ]);
-      // The controls keep their IDs; the archive can restore their schema when wrapping is undone.
+      // Các control giữ ID; kho lưu trữ khôi phục được schema của chúng khi hoàn tác việc bọc.
       for (const p of before) {
         const f = fieldAt(fields, placedPath(p));
         if (f) controlArchive.current.set(p.id, { field: structuredClone(f), index: fields.indexOf(f) });
@@ -600,8 +600,8 @@ export function TemplateDocxEditor({
     );
 
   /**
-   * Sweeps run one after another: a sweep made while the previous variable is still being created is queued with
-   * its own selection, never dropped. Each job reads the latest component state through `actions`.
+   * Các lượt quét chạy lần lượt: quét trong lúc biến trước còn đang tạo thì được xếp hàng kèm vùng chọn riêng,
+   * không bao giờ bị bỏ. Mỗi việc đọc trạng thái mới nhất của component qua `actions`.
    */
   const sweepQueue = useRef<Promise<void>>(Promise.resolve());
   const enqueueSweep = (job: () => Promise<void>) => {
@@ -618,10 +618,10 @@ export function TemplateDocxEditor({
     if (!a || dragGesture.current || e.button !== 0) return;
     const badge = (e.target as HTMLElement).closest<HTMLElement>('[data-sdt-tag^="kltn:"]');
     const create = e.shiftKey;
-    // The selection is read a moment after the release (SuperDoc finishes it first; when it is late — busy editor,
-    // slower browser — a sweep is read again for up to ~0.5 s) or at once when the next press comes sooner, before
-    // that press replaces the selection.
-    const press = pressAt.current; // replaced by the next press: retries stop there (the selection is no longer ours)
+    // Vùng chọn được đọc một chút sau khi nhả chuột (SuperDoc hoàn tất nó trước; khi trễ — trình soạn bận, trình
+    // duyệt chậm — lượt quét được đọc lại trong tối đa ~0,5 giây) hoặc ngay lập tức nếu lần nhấn kế đến sớm hơn, trước
+    // khi lần nhấn đó thay vùng chọn.
+    const press = pressAt.current; // bị lần nhấn kế thay thế: dừng thử lại ở đó (vùng chọn không còn là của mình)
     const swept = Math.hypot(e.clientX - press.x, e.clientY - press.y) > 3;
     let tries = 0;
     let timer = 0;
@@ -669,7 +669,7 @@ export function TemplateDocxEditor({
     pendingSweep.current = () => void read(true);
   };
 
-  /** Same variable once more, right after the original: the user drags the copy where the value repeats. */
+  /** Thêm cùng biến một lần nữa, ngay sau bản gốc: người dùng kéo bản sao tới chỗ giá trị lặp lại. */
   const duplicateField = (name: string) =>
     run(
       "Đang nhân bản…",
@@ -711,7 +711,7 @@ export function TemplateDocxEditor({
 
   const imageOf = (name: string) => images.find((i) => i.name === name);
 
-  // ---------------------------------------------------------------- delete / rename / move
+  // ---------------------------------------------------------------- xóa / đổi tên / di chuyển
 
   const deleteField = (name: string) =>
     run(
@@ -720,7 +720,7 @@ export function TemplateDocxEditor({
         const f = fieldAt(fields, name);
         const index = fieldEntries(fields).find((entry) => entry.path === name)?.index ?? 0;
         if (f) fieldArchive.current.set(name, { field: structuredClone(f), index });
-        // read the document itself: `placed` may not list a variable created a moment ago yet (background refresh)
+        // đọc chính văn bản: `placed` có thể chưa có biến vừa tạo (làm mới chạy nền)
         const current = await adapter.current!.listVariables();
         const own = current.filter((p) =>
           f?.type === "table" ? p.tableKey === name : placedPath(p) === name && p.kind !== "column",
@@ -773,14 +773,14 @@ export function TemplateDocxEditor({
           : imageKey;
       if (!key || !fieldAt(fields, key) || fieldAt(fields, key)?.type === "table") return;
       keyboardVariable.current = key;
-      // Text controls keep the editor's native selection; their click selects the content below.
+      // Control văn bản giữ vùng chọn gốc của trình soạn; bấm vào thì chọn nội dung bên dưới.
       if (image) area.focus({ preventScroll: true });
     };
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target;
       const area = docArea.current;
       const inEditor = target instanceof Element && area?.closest(".kltn-v3-editor")?.contains(target);
-      // SuperDoc's hidden IME textarea is the document keyboard target, not a configuration input.
+      // textarea IME ẩn của SuperDoc là đích bàn phím của văn bản, không phải ô nhập cấu hình.
       const typingInInput =
         target instanceof Element &&
         !!target.closest("input, textarea, select") &&
@@ -834,7 +834,7 @@ export function TemplateDocxEditor({
       keyboardVariable.current = null;
       void actions.current.deleteField(name);
     };
-    // Capture before SuperDoc handles Delete as a normal text edit.
+    // Bắt trước khi SuperDoc xử lý Delete như sửa chữ thông thường.
     window.addEventListener("pointerdown", onPointerDown, true);
     window.addEventListener("keydown", onKeyDown, true);
     return () => {
@@ -867,11 +867,11 @@ export function TemplateDocxEditor({
       setSelected(oldName.includes(".") ? `${oldName.split(".")[0]}.${newName}` : newName);
     });
 
-  /** Reloads the editor with a document transformed by the backend (table scan, floating text box). */
+  /** Nạp lại trình soạn với văn bản đã được backend biến đổi (quét bảng, hộp văn bản nổi). */
   const reloadWith = async (blob: Blob) => {
-    // Always a .docx MIME type: SuperDoc does not open a File whose type is empty (a response without Content-Type)
+    // Luôn dùng MIME .docx: SuperDoc không mở File có type rỗng (response không có Content-Type)
     const next = new File([blob], shown.current?.name ?? docFile?.name ?? "template.docx", { type: DOCX_MIME });
-    // Swap the document in the running editor (< 1 s); remount only when that is not possible (~4 s + layout).
+    // Thay văn bản trong trình soạn đang chạy (< 1 giây); chỉ dựng lại khi không làm được (~4 giây + bố cục).
     if (
       await adapter.current?.replaceDocument(next).catch((e) => {
         console.warn("replaceFile", e);
@@ -925,7 +925,7 @@ export function TemplateDocxEditor({
 
   const isFloating = (name: string) => placed.some((p) => placedPath(p) === name && p.kind === "scalar" && p.floating);
 
-  /** Text variable → floating text box (dragged freely, wraps like a picture) or back into the line. */
+  /** Biến văn bản → hộp văn bản nổi (kéo tự do, bao chữ như ảnh) hoặc trở lại trong dòng. */
   const setTextLayout = (
     name: string,
     wrap: V3TextWrap,
@@ -945,7 +945,7 @@ export function TemplateDocxEditor({
           controlId: target.id,
           mode: wrap === "Inline" ? "inline" : "floating",
           wrap: wrap === "Inline" ? undefined : wrap,
-          // A placeholder like [ho_va_ten] is far narrower than a real name: open the box at a usable width.
+          // Chỗ giữ như [ho_va_ten] hẹp hơn nhiều so với tên thật: mở hộp với độ rộng dùng được.
           widthPt: widthPt ?? (geometry ? Math.max(geometry.widthPt, 150) : undefined),
           heightPt: geometry?.heightPt,
           offsetXPt: at?.offsetXPt ?? geometry?.offsetXPt,
@@ -959,7 +959,7 @@ export function TemplateDocxEditor({
         : "Biến đã thành ô nổi: kéo khung trên trang để đặt vị trí tự do",
     );
 
-  /** Painted element → draggable variable (table cells and rows stay in their table; text boxes drag natively). */
+  /** Phần tử đã vẽ → biến kéo được (ô và dòng bảng giữ trong bảng; hộp văn bản kéo được sẵn). */
   const sourceOf = (target: HTMLElement): DragSource | null => {
     if (sweepMode === "repeat") return null;
     const img = target.closest<HTMLImageElement>(".superdoc-page img");
@@ -993,7 +993,7 @@ export function TemplateDocxEditor({
         document.querySelector<HTMLElement>(`.superdoc-page img[alt$="[${CSS.escape(source.key)}]"]`);
       const scroller = docArea.current!;
       const before = source.element.getBoundingClientRect();
-      // where the frame must end up, in document coordinates (immune to scrolling while the change is applied)
+      // vị trí khung cần tới, theo tọa độ văn bản (không bị ảnh hưởng khi cuộn trong lúc áp thay đổi)
       const goal = { x: before.left + scroller.scrollLeft + ev.dx, y: before.top + scroller.scrollTop + ev.dy };
       void run("Đang di chuyển khung…", async () => {
         const a = adapter.current!;
@@ -1002,15 +1002,15 @@ export function TemplateDocxEditor({
         if (!floating) await a.floatImage(img.imageId); // a frame "Cùng dòng với chữ" is made free first
         let offset = floating ? await a.imageOffset(img.imageId) : { horizontal: 0, top: 0 };
         let error: { x: number; y: number } | null = floating ? { x: ev.dx / scale, y: ev.dy / scale } : null;
-        // Set the offset, look where the frame got painted and correct what the layout changed (text reflowing
-        // around the frame can move its anchor paragraph): a few rounds until it sits where it was dropped.
+        // Đặt offset, xem khung được vẽ ở đâu và chỉnh lại phần bố cục đã đổi (chữ chảy lại quanh khung có thể
+        // làm dời đoạn neo): vài vòng cho tới khi khung nằm đúng chỗ đã thả.
         for (let round = 0; round < 4; round++) {
           if (error) {
             offset = { horizontal: offset.horizontal + error.x, top: offset.top + error.y };
             await a.setImageOffset(img.imageId, offset.horizontal, offset.top);
           }
-          // every change is waited for until painted (a frame made floating at offset 0 rarely lands where it was;
-          // if it does, the wait just times out)
+          // mỗi thay đổi đều chờ tới khi vẽ xong (khung chuyển sang nổi ở offset 0 hiếm khi nằm đúng chỗ cũ;
+          // nếu có thì việc chờ chỉ hết thời gian)
           const box = await settledBox(frameOf, shown, 1200);
           if (!box) return;
           shown = box;
@@ -1024,7 +1024,7 @@ export function TemplateDocxEditor({
       return;
     }
     if (ev.alt) {
-      // Alt on release: the variable becomes a floating box placed where it was dropped
+      // Giữ Alt khi nhả: biến thành hộp nổi đặt tại chỗ thả
       const geometry = adapter.current!.measureVariable(source.id);
       const page = source.element.closest(".superdoc-page");
       if (!geometry || !page) return;
@@ -1037,14 +1037,14 @@ export function TemplateDocxEditor({
       });
       return;
     }
-    if (source.element.contains(document.elementFromPoint(ev.x, ev.y))) return; // dropped onto itself
+    if (source.element.contains(document.elementFromPoint(ev.x, ev.y))) return; // thả lên chính nó
     const point = textPointAt(ev.x, ev.y);
     if (!point) {
       toast.info("Thả biến vào trong dòng chữ hoặc ô bảng (giữ Alt khi thả để đặt tự do).");
       return;
     }
     if (point.story.storyType !== "body") {
-      // SuperDoc only moves content controls inside the document body
+      // SuperDoc chỉ di chuyển content control trong thân văn bản
       toast.info(
         "Chưa đưa được biến vào text box có sẵn trong file. Giữ Alt khi thả để đặt biến thành ô nổi riêng tại chỗ đó.",
       );
@@ -1068,7 +1068,7 @@ export function TemplateDocxEditor({
     onDrop: handleDrop,
   });
 
-  /** Painted box of a variable (a variable just inserted is painted a moment later). */
+  /** Khung đã vẽ của một biến (biến vừa chèn được vẽ sau một chút). */
   const paintedBox = async (id: string) => {
     for (let i = 0; i < 20; i++) {
       const badge = document.querySelector(`.superdoc-structured-content-inline[data-sdt-id="${CSS.escape(id)}"]`);
@@ -1078,7 +1078,7 @@ export function TemplateDocxEditor({
     return null;
   };
 
-  /** Signature/image frame where the text variable `atId` is painted; the text variables `removeIds` are deleted. */
+  /** Khung chữ ký/ảnh tại chỗ biến văn bản `atId` đang được vẽ; các biến văn bản `removeIds` bị xóa. */
   const pictureAtVariable = async (
     atId: string,
     removeIds: string[],
@@ -1111,7 +1111,7 @@ export function TemplateDocxEditor({
     return widthPt;
   };
 
-  /** Text variable → signature/image frame at the same place (floating, dragged on the page). */
+  /** Biến văn bản → khung chữ ký/ảnh tại cùng chỗ (nổi, kéo trên trang). */
   const convertToPicture = (f: FieldSchema, type: "signature" | "image") =>
     run(
       "Đang tạo khung…",
@@ -1222,7 +1222,7 @@ export function TemplateDocxEditor({
       "Đang tạo biến cho bảng…",
       async () => {
         let blob = await adapter.current!.exportDocx();
-        // Dragging a border in the editor can rewrite the table grid; old cell positions would then bind variables to other cells.
+        // Kéo đường viền trong trình soạn có thể viết lại lưới bảng; vị trí ô cũ khi đó sẽ gắn biến vào ô khác.
         const shape = (t?: V3TableAnalysis) =>
           t &&
           JSON.stringify([

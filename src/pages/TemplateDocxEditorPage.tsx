@@ -28,9 +28,9 @@ import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 import { getErrorMessage } from "@/lib/utils";
 
 /**
- * Engine v3 template editor: the uploaded Word file is edited as Word (SuperDoc), variables are content controls.
- * Routes: /templates-v3/new and /templates-v3/:id (menu "Biểu mẫu Word v3"); the older /templates/new and
- * /templates/:id/visual-editor entry points still open it for v3 templates.
+ * Trình soạn biểu mẫu engine v3: file Word tải lên được sửa như Word (SuperDoc), biến là content control.
+ * Route: /templates-v3/new và /templates-v3/:id (menu "Biểu mẫu Word v3"); các lối vào cũ /templates/new và
+ * /templates/:id/visual-editor vẫn mở trình soạn này cho biểu mẫu v3.
  */
 export default function TemplateDocxEditorPage() {
   const { id } = useParams();
@@ -44,7 +44,7 @@ export default function TemplateDocxEditorPage() {
 
   const [original, setOriginal] = useState<File | null>(state.file ?? null);
   const [working, setWorking] = useState<File | null>(state.file ?? null);
-  /** SHA-256 of the original of the opened version: saving again does not upload it (cleared when another file is picked) */
+  /** SHA-256 file gốc của phiên bản đang mở: lưu lại thì không tải lên nữa (bị xóa khi chọn file khác) */
   const [storedOriginalSha, setStoredOriginalSha] = useState<string | null>(null);
   const [fields, setFields] = useState<FieldSchema[] | undefined>();
   const [name, setName] = useState(state.name ?? state.file?.name.replace(/\.docx$/i, "") ?? "");
@@ -62,19 +62,19 @@ export default function TemplateDocxEditorPage() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
-  /** version the editor was opened on (an existing template) */
+  /** phiên bản lúc mở trình soạn (biểu mẫu có sẵn) */
   const [versionId, setVersionId] = useState<string | null>(null);
 
-  // ---- draft kept in the browser: unsaved work survives an expired session, a closed tab or a crash
+  // ---- bản nháp giữ trong trình duyệt: phần chưa lưu không mất khi phiên hết hạn, đóng tab hoặc trình duyệt lỗi
   const userId = useOptionalAuth()?.user?.id ?? null;
   const key = draftKey(userId, id);
   const snapshot = useRef<EditorSnapshot | null>(null);
-  /** a draft found when the page opened, offered for restoring */
+  /** bản nháp tìm thấy lúc mở trang, đề nghị khôi phục */
   const [offer, setOffer] = useState<TemplateDraft | null>(null);
   /** the draft lookup finished (the "Tạo biểu mẫu" dialog waits for it, the offer would be hidden under it) */
   const [draftChecked, setDraftChecked] = useState(false);
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
-  /** bumped by a restore: the editor is remounted on the draft */
+  /** tăng khi khôi phục: trình soạn được dựng lại trên bản nháp */
   const [restoreSeq, setRestoreSeq] = useState(0);
   const latest = useRef({
     key,
@@ -116,8 +116,8 @@ export default function TemplateDocxEditorPage() {
     setDraftSavedAt(savedAt);
   }, []);
 
-  // Exporting the document blocks the page for ~0.5–1.5 s: done during a pause (10 s without a change), at the
-  // latest every minute while editing goes on, in an idle moment of the browser.
+  // Xuất văn bản làm trang đứng ~0,5–1,5 giây: làm khi người dùng ngừng (10 giây không đổi gì), chậm nhất mỗi
+  // phút khi vẫn đang sửa, vào lúc trình duyệt rảnh.
   const draftTimer = useRef<number | undefined>(undefined);
   const pendingSince = useRef(0);
   const scheduleDraft = useCallback(() => {
@@ -138,7 +138,7 @@ export default function TemplateDocxEditorPage() {
     if (dirty) scheduleDraft();
   }, [dirty, name, round, templateType, audience, scheduleDraft]);
 
-  // the session expired: write the draft now, before the redirect to the login page
+  // phiên đã hết hạn: ghi bản nháp ngay, trước khi chuyển sang trang đăng nhập
   useEffect(
     () =>
       onBeforeSignOut(async () => {
@@ -148,7 +148,7 @@ export default function TemplateDocxEditorPage() {
     [writeDraft],
   );
 
-  // a draft left by an earlier visit (expired session, closed tab…)
+  // bản nháp còn từ lần trước (phiên hết hạn, đóng tab…)
   useEffect(() => {
     if (loading) return;
     let canceled = false;
@@ -243,7 +243,7 @@ export default function TemplateDocxEditorPage() {
     if (!original) throw new Error("Chưa có file Word.");
     if (!name.trim()) throw new Error("Vui lòng nhập tên template.");
     if (!templateType.trim()) throw new Error(TEMPLATE_MESSAGES.typeRequired);
-    // a new version of an opened template: the original is unchanged, only its hash is sent
+    // phiên bản mới của biểu mẫu đang mở: file gốc không đổi, chỉ gửi mã băm
     const reuse = !!id && !!storedOriginalSha;
     if ((reuse ? 0 : original.size) + compiled.size > 9.5 * 1024 * 1024)
       throw new Error("Tổng hai file vượt giới hạn upload 10 MB của hệ thống.");
@@ -263,14 +263,14 @@ export default function TemplateDocxEditorPage() {
         try {
           return await markerTemplateApi.addVersion(id!, metadata, reuse ? null : original, compiled);
         } catch (e) {
-          // someone saved another original meanwhile: send ours after all
+          // trong lúc đó có người lưu file gốc khác: vẫn gửi file của mình
           const message = (e as { response?: { data?: { message?: string } } }).response?.data?.message ?? "";
           if (!reuse || !message.includes("gửi lại file gốc")) throw e;
           return markerTemplateApi.addVersion(id!, { ...metadata, originalSha256: undefined }, original, compiled);
         }
       };
       const response = id ? await addVersion() : await markerTemplateApi.create(metadata, original, compiled);
-      // every cached list/detail is stale, but nothing is refetched now (pages refetch when shown)
+      // mọi danh sách/chi tiết đã cache đều cũ, nhưng không tải lại ngay (trang tự tải lại khi hiện)
       await cache.invalidateQueries({ refetchType: "none" });
       window.clearTimeout(draftTimer.current);
       latest.current.dirty = false;
@@ -420,7 +420,7 @@ export default function TemplateDocxEditorPage() {
       {(working || creating) && !loading && !error && (
         <TemplateDocxEditor
           roundId={round ?? undefined}
-          // a new template keeps the editor it started behind the dialog; an opened one is mounted with its file
+          // biểu mẫu mới giữ trình soạn đã khởi động phía sau hộp thoại; biểu mẫu đã có thì dựng kèm file của nó
           key={`${id && working ? `${working.name}.${working.size}.${working.lastModified}` : "editor"}#${restoreSeq}`}
           file={working}
           initialFields={fields}

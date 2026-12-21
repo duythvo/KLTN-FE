@@ -37,16 +37,16 @@ export interface V3UploadState {
 
 const SAVED_KEY = "kltn.templates-v3.saved";
 
-/** The editor remembers the template it just saved so the page it returns to can highlight it. */
+/** Trình soạn nhớ biểu mẫu vừa lưu để trang quay về tô sáng nó. */
 export function rememberSavedTemplate(id: string) {
   try {
     sessionStorage.setItem(SAVED_KEY, id);
   } catch {
-    /* storage unavailable: no highlight */
+    /* không có storage: không tô sáng */
   }
 }
 
-/** The template saved last (null when none). Pure read: safe in a useState initializer under StrictMode. */
+/** Biểu mẫu lưu gần nhất (null nếu không có). Chỉ đọc: dùng an toàn trong useState initializer dưới StrictMode. */
 export function peekSavedTemplate(): string | null {
   try {
     return sessionStorage.getItem(SAVED_KEY);
@@ -63,7 +63,7 @@ export function forgetSavedTemplate() {
   }
 }
 
-/** User-facing error text (via getErrorMessage, which hides technical details) plus the server's validation details list. */
+/** Thông báo lỗi cho người dùng (qua getErrorMessage, ẩn chi tiết kỹ thuật) cùng danh sách lỗi kiểm tra của server. */
 export const errorMessage = (e: unknown, fallback: string) => {
   const r = e as { response?: { data?: { message?: string; result?: unknown } } };
   const result = r.response?.data?.result;

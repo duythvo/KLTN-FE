@@ -14,7 +14,7 @@ import { departmentScheduleApi, useDepartmentScheduleAction } from "../departmen
 import { useInnovationRoundDetail, useInnovationRounds } from "../hooks/useInnovationRounds";
 import { ROUND_STATUS, UNKNOWN_ROUND_STATUS, formatDay, sortPhases } from "../roundDisplay";
 import { RoundPhaseList } from "./RoundPhaseList";
-import { RoundPhaseJumpPanel } from "@/features/testTools/RoundPhaseJumpPanel"; // TEMPORARY test tool
+import { RoundPhaseJumpPanel } from "@/features/testTools/RoundPhaseJumpPanel"; // công cụ test TẠM THỜI
 import { ScoringCriteriaEvaluationList } from "./ScoringCriteriaEvaluationList";
 import { INNOVATION_STATUS_CONFIG } from "@/features/innovations/status";
 
@@ -47,7 +47,7 @@ export function RoundOverviewTab({
 }: RoundOverviewTabProps) {
   const { rounds, isLoading: loadingRounds } = useInnovationRounds({ size: 100 });
 
-  // Resolve current active/selected round
+  // Xác định đợt đang hoạt động / đang chọn
   const currentRoundId = useMemo(() => {
     if (selectedRoundId) return selectedRoundId;
     if (rounds.length > 0) {
@@ -59,7 +59,7 @@ export function RoundOverviewTab({
 
   const { data: roundDetail, isLoading: loadingDetail } = useInnovationRoundDetail(currentRoundId);
 
-  // Statistics of the selected round only
+  // Chỉ thống kê của đợt đang chọn
   const { data: statsData } = useQuery({
     queryKey: ["innovations", "statistics", currentRoundId],
     enabled: !!currentRoundId,
@@ -108,7 +108,7 @@ export function RoundOverviewTab({
     });
   };
 
-  // Real numbers for this round only (never placeholder values)
+  // Số liệu thật của riêng đợt này (không bao giờ dùng số giả)
   // "Đã nộp" không tính bản nháp (totalInnovations gồm cả DRAFT)
   const totalSubmissions = statsData?.submitted ?? 0;
   const waitingKhoa = statsData?.waitingKhoa ?? 0;

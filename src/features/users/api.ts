@@ -25,7 +25,7 @@ export const userApi = {
   /** GET /admin/users/import/template — file Excel mẫu */
   importTemplate: () => apiClient.get<Blob>("/admin/users/import/template", { responseType: "blob" }),
 
-  /** GET /users — paginated with keyword/departmentId/roleName filters */
+  /** GET /users — có phân trang, lọc theo keyword/departmentId/roleName */
   getAll: (params?: { keyword?: string; departmentId?: string; roleName?: string; page?: number; size?: number }) =>
     apiClient.get<ApiResponse<PageResponse<UserResponse>>>("/users", { params }),
 
@@ -36,10 +36,10 @@ export const userApi = {
   getByPersonalId: (personalId: string) =>
     apiClient.get<ApiResponse<UserResponse>>(`/users/by-personal-id/${encodeURIComponent(personalId)}`),
 
-  /** POST /users — create user */
+  /** POST /users — tạo người dùng */
   create: (body: UserCreationRequest) => apiClient.post<ApiResponse<UserResponse>>("/users", body),
 
-  /** PUT /users/{userId} — update user */
+  /** PUT /users/{userId} — cập nhật người dùng */
   update: (userId: string, body: UserUpdateRequest) =>
     apiClient.put<ApiResponse<UserResponse>>(`/users/${userId}`, body),
 

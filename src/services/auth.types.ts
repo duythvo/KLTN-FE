@@ -1,8 +1,8 @@
 import type { UserResponse } from "./user.types";
 
 /**
- * Generic API response wrapper matching the backend's ApiResponse<T> shape.
- * Every endpoint returns { code, message, result }.
+ * Khung response chung của API, giống ApiResponse<T> ở backend.
+ * Mọi endpoint trả về { code, message, result }.
  */
 export interface ApiResponse<T> {
   code: number;
@@ -11,10 +11,9 @@ export interface ApiResponse<T> {
 }
 
 /**
- * Pagination query parameters.
- * Attach to any list request as URL search params.
- * The backend /users endpoint does not yet expose page/limit params,
- * but this interface is the standard contract for all future paginated calls.
+ * Tham số phân trang.
+ * Gắn vào request danh sách dưới dạng URL search params.
+ * Hợp đồng chuẩn cho các request danh sách có phân trang.
  */
 export interface PaginationParams {
   page: number;
@@ -22,9 +21,9 @@ export interface PaginationParams {
 }
 
 /**
- * Wraps paginated list results alongside pagination metadata.
- * Use with ApiResponse<PaginatedResult<UserResponse>> etc. when
- * the backend returns page-level metadata alongside the data array.
+ * Gói kết quả danh sách kèm metadata phân trang.
+ * Dùng với ApiResponse<PaginatedResult<UserResponse>> v.v. khi
+ * backend trả metadata trang cùng mảng dữ liệu.
  */
 export interface PaginatedResult<T> {
   items: T[];
@@ -38,17 +37,17 @@ export interface PaginatedResult<T> {
 
 /**
  * POST /auth/token
- * Authenticates the user and returns an access token.
+ * Xác thực người dùng và trả về access token.
  */
 export interface AuthenticationRequest {
-  /** Employee/student personal ID */
+  /** Mã nhân sự / mã sinh viên */
   personalId: string;
   password: string;
 }
 
 /**
  * POST /auth/refresh
- * Provides a valid JWT to obtain a fresh token.
+ * Gửi một JWT hợp lệ để lấy token mới.
  */
 export interface RefreshRequest {
   token: string;
@@ -56,7 +55,7 @@ export interface RefreshRequest {
 
 /**
  * POST /auth/logout
- * Invalidates the provided JWT on the server side.
+ * Thu hồi JWT ở phía server.
  */
 export interface LogoutRequest {
   token: string;
@@ -64,7 +63,7 @@ export interface LogoutRequest {
 
 /**
  * POST /auth/introspect
- * Checks whether a given JWT is still valid.
+ * Kiểm tra JWT còn hiệu lực không.
  */
 export interface IntrospectRequest {
   token: string;
@@ -73,7 +72,7 @@ export interface IntrospectRequest {
 // ─── Authentication Responses ────────────────────────────────────────────────
 
 /**
- * The `result` payload returned by POST /auth/token and POST /auth/refresh.
+ * Phần `result` của POST /auth/token và POST /auth/refresh.
  */
 export interface AuthenticationResponse {
   token: string;
@@ -82,19 +81,19 @@ export interface AuthenticationResponse {
 }
 
 /**
- * The `result` payload returned by POST /auth/introspect.
+ * Phần `result` của POST /auth/introspect.
  */
 export interface IntrospectResponse {
   valid: boolean;
 }
 
-// ─── Typed API Response aliases ──────────────────────────────────────────────
+// ─── Kiểu response API đặt sẵn ─────────────────────────────────────────────────────
 
-/** Full response shape for POST /auth/token and POST /auth/refresh */
+/** Response đầy đủ của POST /auth/token và POST /auth/refresh */
 export type ApiAuthenticationResponse = ApiResponse<AuthenticationResponse>;
 
-/** Full response shape for POST /auth/introspect */
+/** Response đầy đủ của POST /auth/introspect */
 export type ApiIntrospectResponse = ApiResponse<IntrospectResponse>;
 
-/** Full response shape for POST /auth/logout (result is void/null) */
+/** Response đầy đủ của POST /auth/logout (result là void/null) */
 export type ApiVoidResponse = ApiResponse<null | undefined>;

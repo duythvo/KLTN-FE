@@ -1,7 +1,7 @@
 /**
- * "Trường thông minh": where the fill form takes a variable's default value from.
- * Stored on FieldSchema as smartType + userFieldKey (validated by KLTN-BE MarkerTemplateValidator.SOURCE_KEYS).
- * The person filling the form can still change the prefilled value.
+ * "Trường thông minh": nơi form điền lấy giá trị mặc định của biến.
+ * Lưu trên FieldSchema dạng smartType + userFieldKey (KLTN-BE MarkerTemplateValidator.SOURCE_KEYS kiểm tra).
+ * Người điền vẫn sửa được giá trị điền sẵn.
  */
 import type { FieldSchema, MarkerFieldType } from "@/services/formTemplate.types";
 import { variableKey } from "@/lib/variableNames";
@@ -23,7 +23,7 @@ export const USER_KEYS = [
   { key: "personalId", label: "Mã số cán bộ", type: "text" },
 ] as const satisfies readonly { key: string; label: string; type: MarkerFieldType }[];
 
-/** Columns of a table whose rows are the innovation's authors (source kind "authors"); mirrors KLTN-BE AUTHOR_KEYS. */
+/** Các cột của bảng có dòng là tác giả của sáng kiến (nguồn kind "authors"); giống KLTN-BE AUTHOR_KEYS. */
 export const AUTHOR_KEYS = [
   { key: "sequence", label: "Số thứ tự", type: "number" },
   { key: "fullName", label: "Họ và tên", type: "text" },
@@ -39,7 +39,7 @@ export const INNOVATION_KEYS = [
   { key: "innovationName", label: "Tên sáng kiến", type: "textarea" },
 ] as const satisfies readonly { key: string; label: string; type: MarkerFieldType }[];
 
-/** Types whose value can be prefilled from a source. */
+/** Các kiểu trường có thể điền sẵn từ nguồn. */
 export const SOURCE_TYPES: MarkerFieldType[] = [
   "text",
   "textarea",
@@ -67,7 +67,7 @@ export interface PrefillContext {
   today?: Date;
 }
 
-/** School year in Vietnam starts in August/September: Nov 2026 → "2026-2027", Mar 2027 → "2026-2027". */
+/** Năm học ở Việt Nam bắt đầu tháng 8/9: tháng 11/2026 → "2026-2027", tháng 3/2027 → "2026-2027". */
 export function academicYear(today = new Date()): string {
   const y = today.getFullYear();
   return today.getMonth() >= 7 ? `${y}-${y + 1}` : `${y - 1}-${y}`;
@@ -92,7 +92,7 @@ export function prefillValue(field: FieldSchema, ctx: PrefillContext): string | 
   }
 }
 
-/** Fills empty values from the configured sources; what the user (or a saved document) already has wins. */
+/** Điền các giá trị trống từ nguồn đã cấu hình; giá trị người dùng (hoặc văn bản đã lưu) đã có thì được giữ. */
 export function prefillValues(
   fields: FieldSchema[],
   ctx: PrefillContext,
@@ -119,7 +119,7 @@ export function prefillValues(
   return out;
 }
 
-/** The field type a source implies (a date source needs a date field, an e-mail source an e-mail field…). */
+/** Kiểu trường mà nguồn đòi hỏi (nguồn ngày cần trường ngày, nguồn e-mail cần trường e-mail…). */
 export function typeForSource(
   smartType: SmartType,
   userFieldKey: string | undefined,

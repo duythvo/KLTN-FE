@@ -2,8 +2,8 @@ import { useRef, type KeyboardEvent, type ReactElement } from "react";
 import type { WrapLayout } from "./panelOptions";
 
 /**
- * "Bố cục với chữ" as pictures (like Word's Layout Options): grey bars are lines of text, the green box is the
- * frame. One look shows where the text goes around the frame. A radio group: arrow keys move, Enter/Space picks.
+ * "Bố cục với chữ" dạng hình (như Layout Options của Word): thanh xám là các dòng chữ, khung xanh là khung. Nhìn một
+ * lần là biết chữ chạy quanh khung thế nào. Là nhóm radio: phím mũi tên để di chuyển, Enter/Space để chọn.
  */
 export interface WrapChoice<T extends string> {
   value: T;

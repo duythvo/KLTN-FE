@@ -1,13 +1,13 @@
 /**
- * Engine-neutral contract between the v3 template editor UI and the DOCX editor engine.
- * The current implementation wraps SuperDoc's Document API; another engine only needs a new adapter.
+ * Hợp đồng độc lập engine giữa giao diện trình soạn biểu mẫu v3 và engine soạn DOCX.
+ * Bản hiện tại bọc Document API của SuperDoc; engine khác chỉ cần viết adapter mới.
  *
- * Variable model in the DOCX (shared with KLTN-BE service/form/sdt):
- *   kltn:<key>               scalar variable (text, date, select, signature, image…)
- *   kltn:<key>:<option>      one checkbox of a checkbox/radio group
- *   kltn:table:<tableKey>    prototype row of a data table
- *   kltn:<tableKey>.<column> cell variable inside the prototype row
- *   kltn:repeat:<key>       paragraph group; its nested controls keep their own tags
+ * Mô hình biến trong DOCX (dùng chung với KLTN-BE service/form/sdt):
+ *   kltn:<key>               biến đơn (văn bản, ngày, lựa chọn, chữ ký, ảnh…)
+ *   kltn:<key>:<option>      một checkbox của nhóm checkbox/radio
+ *   kltn:table:<tableKey>    dòng mẫu của bảng dữ liệu
+ *   kltn:<tableKey>.<column> biến ô trong dòng mẫu
+ *   kltn:repeat:<key>       nhóm đoạn văn; các control lồng bên trong giữ tag riêng
  */
 import type { V3WrapType } from "@/services/formTemplate.types";
 import type { DateMatch } from "./datePatterns";
@@ -21,20 +21,20 @@ export interface PlacedVariable {
   id: string;
   tag: string;
   kind: PlacedKind;
-  /** scalar/option key, or column key for "column" */
+  /** khóa biến đơn / lựa chọn, hoặc khóa cột với "column" */
   key: string;
   option?: string;
   tableKey?: string;
   alias?: string;
   controlType: string;
   text?: string;
-  /** the control lives in a floating text box (dragged freely on the page) */
+  /** control nằm trong hộp văn bản nổi (kéo tự do trên trang) */
   floating?: boolean;
-  /** The enclosing repeat group, as reported by the document structure. */
+  /** Nhóm lặp bao quanh, theo cấu trúc văn bản. */
   groupKey?: string;
 }
 
-/** Where a variable is drawn, in points relative to its page (x) and paragraph (y). */
+/** Vị trí vẽ biến, tính bằng point so với trang (x) và đoạn văn (y). */
 export interface VariableGeometry {
   widthPt: number;
   heightPt: number;
@@ -45,7 +45,7 @@ export interface VariableGeometry {
 export interface EditorSelection {
   text: string;
   empty: boolean;
-  /** Engine-specific snapshot of the selection: a queued sweep inserts where the user swept, not at the live caret. */
+  /** Ảnh chụp vùng chọn theo engine: lượt quét đang xếp hàng chèn vào chỗ người dùng đã quét, không phải con trỏ hiện tại. */
   target?: unknown;
 }
 
@@ -60,11 +60,11 @@ export interface PlacedImage {
 
 export type InsertMode = "after" | "replace" | "caret";
 
-/** A paragraph of the body with its plain text (offsets are the editor's text offsets). */
+/** Một đoạn văn của thân văn bản kèm chữ thuần (offset là offset chữ của trình soạn). */
 export interface ParagraphText {
   blockId: string;
   text: string;
-  /** engine-specific story of the paragraph */
+  /** story của đoạn văn theo engine */
   story?: unknown;
 }
 
@@ -72,8 +72,8 @@ export interface DocxEditorAdapter {
   exportDocx(): Promise<Blob>;
   insertTabSpaces(): Promise<void>;
   /**
-   * Swaps the document inside the running editor (after a backend transform). Much faster than mounting a new
-   * editor (workers and layout stay alive). Resolves false when the editor cannot do it; the caller remounts.
+   * Thay văn bản bên trong trình soạn đang chạy (sau một biến đổi phía backend). Nhanh hơn nhiều so với dựng trình
+   * soạn mới (worker và bố cục vẫn sống). Trả false khi trình soạn không làm được; nơi gọi sẽ dựng lại.
    */
   replaceDocument(file: File): Promise<boolean>;
   getSelection(): Promise<EditorSelection | null>;
@@ -85,7 +85,7 @@ export interface DocxEditorAdapter {
     controlType?: "text" | "date" | "richText";
     selection?: unknown;
   }): Promise<void>;
-  /** Checkbox control placed right before the swept option label (radio/checkbox groups). */
+  /** Control checkbox đặt ngay trước nhãn lựa chọn được quét (nhóm radio/checkbox). */
   insertOption(input: {
     key: string;
     label: string;
@@ -93,18 +93,18 @@ export interface DocxEditorAdapter {
     optionLabel: string;
     selection?: unknown;
   }): Promise<void>;
-  /** The paragraph a selection lies in, and the selection's offsets in it (null across paragraphs). */
+  /** Đoạn văn chứa vùng chọn, và offset của vùng chọn trong đoạn (null nếu vùng chọn trải nhiều đoạn). */
   paragraphOf(selection?: unknown): Promise<(ParagraphText & { from: number; to: number }) | null>;
   /** Paragraphs that may hold a date / school-year blank ("ngày", "tháng", "năm", "20…"). */
   dateParagraphs(): Promise<ParagraphText[]>;
   /**
-   * Date blanks → one date control per part with the same tag (w:dateFormat dd / MM / yyyy);
-   * school year → one text control over the whole blank. Placed from the end so offsets stay valid.
+   * Chỗ trống ngày → mỗi phần một control ngày cùng tag (w:dateFormat dd / MM / yyyy);
+   * năm học → một control văn bản phủ cả chỗ trống. Đặt từ cuối lên để offset không lệch.
    */
   insertDateVariable(input: { key: string; label: string; paragraph: ParagraphText; match: DateMatch }): Promise<void>;
-  /** Copy of a placed variable (same tag) right after it, to be dragged where the value repeats. */
+  /** Bản sao của biến đã đặt (cùng tag) ngay sau nó, để kéo tới chỗ giá trị lặp lại. */
   duplicateVariable(id: string): Promise<void>;
-  /** Signature / image frame: rich-text control holding a placeholder picture. */
+  /** Khung chữ ký / ảnh: control rich-text chứa ảnh giữ chỗ. */
   insertPictureVariable(input: {
     key: string;
     label: string;
@@ -115,39 +115,39 @@ export interface DocxEditorAdapter {
   }): Promise<void>;
   listVariables(): Promise<PlacedVariable[]>;
   deleteVariable(id: string): Promise<void>;
-  /** Delete every occurrence of one field as a single undoable document change. */
+  /** Xóa mọi chỗ xuất hiện của một trường trong một thay đổi văn bản (hoàn tác được một lần). */
   deleteVariables(ids: string[]): Promise<void>;
   undo(): Promise<void>;
   redo(): Promise<void>;
   renameVariable(id: string, tag: string, alias: string): Promise<void>;
-  /** Moves the variable to the current caret (same line or another line). */
+  /** Chuyển biến tới vị trí con trỏ hiện tại (cùng dòng hoặc dòng khác). */
   moveVariableToCaret(id: string): Promise<void>;
-  /** Selects the variable's document content so toolbar formatting edits the saved runs. */
+  /** Chọn nội dung của biến trong văn bản để định dạng trên thanh công cụ áp vào các run được lưu. */
   selectVariable(id: string): Promise<void>;
   revealVariable(id: string): void;
-  /** On-page geometry of a variable, used to open its floating text box where the text was. */
+  /** Hình học trên trang của biến, dùng để mở hộp văn bản nổi đúng chỗ chữ đang nằm. */
   measureVariable(id: string): VariableGeometry | null;
   listImages(): Promise<PlacedImage[]>;
   setImageWrap(imageId: string, wrap: V3WrapType): Promise<void>;
-  /** The picture's wp:docPr name links the frame to its variable key. */
+  /** Tên wp:docPr của ảnh nối khung với khóa biến. */
   setImageName(imageId: string, name: string): Promise<void>;
   setImageSize(imageId: string, widthPx: number, heightPx: number): Promise<void>;
   moveImageToCaret(imageId: string): Promise<void>;
-  /** Puts the caret at a paragraph text offset (point found by hit-testing the painted page, see hitTest.ts). */
+  /** Đặt con trỏ tại một offset chữ của đoạn (điểm tìm bằng hit-test trên trang đã vẽ, xem hitTest.ts). */
   setCaret(point: {
     blockId: string;
     offset: number;
     story?: { kind: "story"; storyType: string; textboxId?: string };
   }): Promise<void>;
-  /** Offset of a floating picture from its anchor (column / paragraph), in CSS px at zoom 1. */
+  /** Khoảng lệch của ảnh nổi so với điểm neo (cột / đoạn), tính bằng px CSS ở zoom 1. */
   imageOffset(imageId: string): Promise<{ horizontal: number; top: number }>;
-  /** Moves a floating picture: offset only (an alignment plus an offset is a file Word cannot open). */
+  /** Di chuyển ảnh nổi: chỉ đổi offset (vừa căn lề vừa offset sẽ thành file Word không mở được). */
   setImageOffset(imageId: string, horizontal: number, top: number): Promise<void>;
-  /** Inline picture → floating at its anchor paragraph (offset 0), so it can be dragged anywhere. */
+  /** Ảnh inline → ảnh nổi tại đoạn neo (offset 0), để kéo đi đâu cũng được. */
   floatImage(imageId: string): Promise<void>;
 }
 
-/** Parses a kltn tag. Returns null for foreign content controls (they are left untouched). */
+/** Phân tích một tag kltn. Trả null với content control lạ (giữ nguyên không đụng). */
 export function parseTag(
   tag: string | undefined | null,
 ): Pick<PlacedVariable, "kind" | "key" | "option" | "tableKey"> | null {

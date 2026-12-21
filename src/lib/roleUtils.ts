@@ -1,6 +1,6 @@
 import type { UserResponse } from "@/services/user.types";
 
-// ─── Role name constants ───────────────────────────────────────────────────────
+// ─── Hằng tên vai trò ──────────────────────────────────────────────────────────────
 // Khớp tên vai trò backend trả về (thống nhất 2026-11-27: mô hình 11 vai trò, xem docs/NGHIEP-VU.md)
 
 export const ROLES = {
@@ -47,19 +47,19 @@ export function withImpliedRoles(user: UserResponse): UserResponse {
   };
 }
 
-/** Extract the list of role name strings from a UserResponse */
+/** Lấy danh sách tên vai trò từ UserResponse */
 export function getUserRoleNames(user: UserResponse | null | undefined): string[] {
   if (!user?.roles) return [];
   return user.roles.map((r) => r.name);
 }
 
-/** Check if a user has at least one of the provided roles */
+/** Người dùng có ít nhất một trong các vai trò */
 export function hasRole(user: UserResponse | null | undefined, ...roles: string[]): boolean {
   const userRoles = getUserRoleNames(user);
   return roles.some((r) => userRoles.includes(r));
 }
 
-/** Check if the user has ALL of the provided roles */
+/** Người dùng có TẤT CẢ các vai trò */
 export function hasAllRoles(user: UserResponse | null | undefined, ...roles: string[]): boolean {
   const userRoles = getUserRoleNames(user);
   return roles.every((r) => userRoles.includes(r));
@@ -86,38 +86,38 @@ export const isCouncilMember = (user: UserResponse | null | undefined) =>
 export const isUniversityAdmin = (user: UserResponse | null | undefined) =>
   hasRole(user, ROLES.QUAN_TRI_VIEN_QLKH_HTQT) || isAdmin(user);
 
-/** Can manage innovation rounds (create, edit) */
+/** Được quản lý đợt sáng kiến (tạo, sửa) */
 export const canManageRounds = (user: UserResponse | null | undefined) =>
   hasRole(user, ROLES.QUAN_TRI_VIEN_QLKH_HTQT) || isAdmin(user);
 
-/** Can manage document templates */
+/** Được quản lý biểu mẫu */
 export const canManageTemplates = (user: UserResponse | null | undefined) =>
   hasRole(user, ROLES.QUAN_TRI_VIEN_QLKH_HTQT) || isAdmin(user);
 
-/** Can manage councils */
+/** Được quản lý hội đồng */
 export const canManageCouncils = (user: UserResponse | null | undefined) =>
   hasRole(user, ROLES.QUAN_TRI_VIEN_KHOA, ROLES.QUAN_TRI_VIEN_QLKH_HTQT) || isAdmin(user);
 
-/** Global council managers on the backend (manage any council). */
+/** Người quản lý hội đồng toàn cục ở backend (quản lý mọi hội đồng). */
 const isGlobalCouncilManager = (user: UserResponse | null | undefined) =>
   hasRole(user, ROLES.QUAN_TRI_VIEN_QLKH_HTQT) || isAdmin(user);
 
 /**
- * Who may create a council of the given level (mirrors POST /api/councils/department|university).
- * Khoa: admin, or QTV khoa (own department only). Trường: admin, QLKH, school council chair.
+ * Ai được lập hội đồng ở cấp cho trước (giống POST /api/councils/department|university).
+ * Khoa: admin, hoặc QTV khoa (chỉ khoa mình). Trường: admin, QLKH, chủ tịch hội đồng Trường.
  */
 export const canCreateCouncil = (user: UserResponse | null | undefined, level: "KHOA" | "TRUONG") =>
   level === "KHOA"
     ? hasRole(user, ROLES.ADMIN, ROLES.QUAN_TRI_VIEN_KHOA)
     : hasRole(user, ROLES.ADMIN, ROLES.QUAN_TRI_VIEN_QLKH_HTQT);
 
-/** Can create a council of at least one level. */
+/** Lập được hội đồng ở ít nhất một cấp. */
 export const canCreateAnyCouncil = (user: UserResponse | null | undefined) =>
   canCreateCouncil(user, "KHOA") || canCreateCouncil(user, "TRUONG");
 
 /**
- * Who may manage (members, assignments, completion) a specific council — mirrors the backend's assertCanManage.
- * Khoa: global managers, or QTV khoa of the same department. Trường: global managers or the school council chair.
+ * Ai được quản lý (thành viên, phân công, đóng) một hội đồng cụ thể — giống assertCanManage của backend.
+ * Khoa: người quản lý toàn cục, hoặc QTV khoa cùng khoa. Trường: người quản lý toàn cục hoặc chủ tịch hội đồng Trường.
  */
 export const canManageCouncil = (
   user: UserResponse | null | undefined,
@@ -146,11 +146,11 @@ export const canManageCouncil = (
   );
 };
 
-/** Can create/submit innovations */
+/** Được tạo / nộp sáng kiến */
 export const canCreateInnovation = (user: UserResponse | null | undefined) =>
   hasRole(user, ROLES.GIANG_VIEN, ROLES.QUAN_TRI_VIEN_KHOA) || isAdmin(user);
 
-/** Can score innovations in council */
+/** Được chấm sáng kiến trong hội đồng */
 export const canScore = (user: UserResponse | null | undefined) => hasRole(user, ROLES.TV_HOI_DONG) || isAdmin(user);
 
 /** Can manage users / departments — chỉ ADMIN */
@@ -171,7 +171,7 @@ export function getRoleLabel(roleName: string): string {
   return ROLE_LABELS[roleName] ?? roleName;
 }
 
-// Highest role first — roles come from a Set on the backend, so their order is random.
+// Vai trò cao nhất trước — backend trả vai trò từ một Set nên thứ tự ngẫu nhiên.
 const ROLE_PRIORITY: string[] = [
   ROLES.ADMIN,
   ROLES.QUAN_TRI_VIEN_QLKH_HTQT,

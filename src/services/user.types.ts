@@ -2,13 +2,13 @@ import type { ApiResponse } from "./auth.types";
 
 // ─── Permission ───────────────────────────────────────────────────────────────
 
-/** Permission entity as returned by the API */
+/** Quyền như API trả về */
 export interface PermissionResponse {
   name: string;
   description: string;
 }
 
-/** Request body for POST /permissions */
+/** Body cho POST /permissions */
 export interface PermissionRequest {
   name: string;
   description: string;
@@ -16,49 +16,49 @@ export interface PermissionRequest {
 
 // ─── Role ─────────────────────────────────────────────────────────────────────
 
-/** Role entity as returned by the API (includes its permissions) */
+/** Vai trò như API trả về (kèm các quyền) */
 export interface RoleResponse {
   name: string;
   description: string;
-  /** Set semantics — unique permission entries */
+  /** Ngữ nghĩa Set — các quyền không trùng */
   permissions: PermissionResponse[];
 }
 
-/** Request body for POST /roles */
+/** Body cho POST /roles */
 export interface RoleRequest {
   name: string;
   description: string;
-  /** Set semantics — list of permission name strings */
+  /** Ngữ nghĩa Set — danh sách tên quyền */
   permissions: string[];
 }
 
 // ─── User ─────────────────────────────────────────────────────────────────────
 
-/** Full user entity as returned by the API */
+/** Người dùng đầy đủ như API trả về */
 export interface UserResponse {
   id: string;
   personalId: string;
   email: string;
   fullName: string;
   phoneNumber: string;
-  /** true when the user has not yet set a password */
+  /** true khi người dùng chưa đặt mật khẩu */
   noPassword: boolean;
-  /** Department the user belongs to */
+  /** Khoa của người dùng */
   departmentName?: string;
   signatureUrl?: string;
   isActive: boolean;
-  /** Set semantics — unique role entries */
+  /** Ngữ nghĩa Set — các vai trò không trùng */
   roles: RoleResponse[];
 }
 
 /**
- * Request body for POST /users
- * Creates a new user account.
+ * Body cho POST /users
+ * Tạo tài khoản mới.
  */
 export interface UserCreationRequest {
   personalId: string;
   password: string;
-  /** Must be a valid email address */
+  /** Phải là địa chỉ email hợp lệ */
   email: string;
   fullName: string;
   phoneNumber: string;
@@ -67,21 +67,21 @@ export interface UserCreationRequest {
 }
 
 /**
- * Request body for PUT /users/{userId}
- * Partial update — only send the fields that should change.
+ * Body cho PUT /users/{userId}
+ * Cập nhật một phần — chỉ gửi các trường cần đổi.
  */
 export interface UserUpdateRequest {
   fullName?: string;
   email?: string;
   phoneNumber?: string;
-  /** Array of role name strings to assign to the user */
+  /** Danh sách tên vai trò gán cho người dùng */
   roles?: string[];
 }
 
 /**
- * Request body for POST /users/create-password
- * Allows a user who has no password (noPassword === true) to set one.
- * Password must be at least 6 characters.
+ * Body cho POST /users/create-password
+ * Cho người dùng chưa có mật khẩu (noPassword === true) đặt mật khẩu.
+ * Mật khẩu tối thiểu 6 ký tự.
  */
 export interface PasswordCreationRequest {
   /** min: 6 characters */
@@ -89,33 +89,33 @@ export interface PasswordCreationRequest {
 }
 
 /**
- * Request body for PUT /users/change-password
- * Allows an authenticated user to change their current password.
+ * Body cho PUT /users/change-password
+ * Cho người đã đăng nhập đổi mật khẩu hiện tại.
  */
 export interface ChangePasswordRequest {
   oldPassword: string;
   newPassword: string;
 }
 
-// ─── Typed API Response aliases ───────────────────────────────────────────────
+// ─── Kiểu response API đặt sẵn ─────────────────────────────────────────────────────
 
-/** Full response shape for GET /users/{userId}, PUT /users/{userId}, POST /users */
+/** Response đầy đủ của GET /users/{userId}, PUT /users/{userId}, POST /users */
 export type ApiUserResponse = ApiResponse<UserResponse>;
 
-/** Full response shape for GET /users (non-paginated list) */
+/** Response đầy đủ của GET /users (danh sách không phân trang) */
 export type ApiUserListResponse = ApiResponse<UserResponse[]>;
 
-/** Full response shape for DELETE /users/{userId} */
+/** Response đầy đủ của DELETE /users/{userId} */
 export type ApiStringResponse = ApiResponse<string>;
 
-/** Full response shape for GET /roles */
+/** Response đầy đủ của GET /roles */
 export type ApiRoleListResponse = ApiResponse<RoleResponse[]>;
 
-/** Full response shape for POST /roles */
+/** Response đầy đủ của POST /roles */
 export type ApiRoleResponse = ApiResponse<RoleResponse>;
 
-/** Full response shape for GET /permissions */
+/** Response đầy đủ của GET /permissions */
 export type ApiPermissionListResponse = ApiResponse<PermissionResponse[]>;
 
-/** Full response shape for POST /permissions */
+/** Response đầy đủ của POST /permissions */
 export type ApiPermissionResponse = ApiResponse<PermissionResponse>;

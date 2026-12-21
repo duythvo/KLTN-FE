@@ -33,7 +33,7 @@ function criterionResult(criterion: ScoringCriteriaResponse, scored?: CouncilCri
   return { score: scored.score, detail: undefined };
 }
 
-/** Every council member's full score sheet for one innovation: criterion scores and written evaluation. */
+/** Phiếu chấm đầy đủ của mọi thành viên hội đồng cho một sáng kiến: điểm từng tiêu chí và phần đánh giá. */
 export default function CouncilScoreSheetsPage() {
   const { id = "", innovationId = "" } = useParams<{ id: string; innovationId: string }>();
   const navigate = useNavigate();

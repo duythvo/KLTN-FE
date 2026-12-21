@@ -1,13 +1,13 @@
 /**
- * What happens to open work when the session ends (token expired and could not be refreshed):
- * - pages register a hook that saves their unsaved work (e.g. the template editor's draft) before the redirect;
- * - the page is remembered, and the login page returns to it.
+ * Điều gì xảy ra với phần việc đang mở khi phiên kết thúc (token hết hạn và không làm mới được):
+ * - các trang đăng ký hook lưu phần chưa lưu (vd. bản nháp của trình soạn biểu mẫu) trước khi chuyển trang;
+ * - trang hiện tại được ghi nhớ, và trang đăng nhập sẽ quay lại đó.
  */
 
 type BeforeSignOut = () => Promise<void> | void;
 const hooks = new Set<BeforeSignOut>();
 
-/** Runs `hook` before an expired session redirects to the login page; returns the unregister function. */
+/** Chạy `hook` trước khi phiên hết hạn chuyển sang trang đăng nhập; trả về hàm hủy đăng ký. */
 export function onBeforeSignOut(hook: BeforeSignOut): () => void {
   hooks.add(hook);
   return () => {
@@ -15,7 +15,7 @@ export function onBeforeSignOut(hook: BeforeSignOut): () => void {
   };
 }
 
-/** Lets every registered hook finish (bounded: the redirect must still happen if one hangs). */
+/** Chờ mọi hook đã đăng ký chạy xong (có giới hạn: vẫn phải chuyển trang nếu một hook bị treo). */
 export async function runBeforeSignOut(timeoutMs = 5000): Promise<void> {
   const all = Promise.allSettled([...hooks].map(async (h) => h()));
   await Promise.race([all, new Promise((r) => setTimeout(r, timeoutMs))]);
@@ -29,11 +29,11 @@ export function rememberReturnPath(path: string): void {
   try {
     localStorage.setItem(RETURN_KEY, JSON.stringify({ path, at: Date.now() }));
   } catch {
-    /* storage full / disabled */
+    /* storage đầy / bị tắt */
   }
 }
 
-/** The page the expired session was on (read only: it is cleared once that page is shown again). */
+/** Trang của phiên vừa hết hạn (chỉ đọc: được xóa khi trang đó hiện lại). */
 export function returnPath(): string | null {
   try {
     const saved = JSON.parse(localStorage.getItem(RETURN_KEY) ?? "null") as { path?: string; at?: number } | null;

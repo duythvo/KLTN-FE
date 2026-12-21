@@ -17,7 +17,7 @@ export interface InnovationDocument {
   templateId: string | null;
   templateType: string | null;
   createdAt: string;
-  /** Files the author attached in this form; opened at /form-attachments/{fileToken}. */
+  /** Các file tác giả đính kèm trong biểu mẫu này; mở tại /form-attachments/{fileToken}. */
   attachments?: { fileName: string; fileToken: string }[];
 }
 
@@ -30,7 +30,7 @@ export const innovationApi = {
     keyword?: string;
   }) => apiClient.get<ApiInnovationPageResponse>("/api/innovations/school-pending", { params }),
 
-  /** GET /api/innovations — paginated, filtered list (my innovations) */
+  /** GET /api/innovations — danh sách có phân trang, có lọc (sáng kiến của tôi) */
   getMyInnovations: (params?: {
     page?: number;
     size?: number;
@@ -41,7 +41,7 @@ export const innovationApi = {
     scoreType?: string;
   }) => apiClient.get<ApiInnovationPageResponse>("/api/innovations", { params }),
 
-  /** GET /api/innovations/department — paginated, filtered list for faculty admin */
+  /** GET /api/innovations/department — danh sách có phân trang, có lọc cho quản trị khoa */
   getDepartmentInnovations: (params?: {
     page?: number;
     size?: number;
@@ -51,11 +51,11 @@ export const innovationApi = {
     stage?: string;
   }) => apiClient.get<ApiInnovationPageResponse>("/api/innovations/department", { params }),
 
-  /** GET /api/innovations/department/stage-counts — number of innovations in each faculty list tab */
+  /** GET /api/innovations/department/stage-counts — số sáng kiến của từng tab danh sách cấp Khoa */
   getDepartmentStageCounts: (params?: { roundId?: string }) =>
     apiClient.get<{ result: Record<string, number> }>("/api/innovations/department/stage-counts", { params }),
 
-  /** GET /api/innovations/all — paginated, filtered list for university admin */
+  /** GET /api/innovations/all — danh sách có phân trang, có lọc cho quản trị cấp Trường */
   getAllInnovations: (params?: {
     page?: number;
     size?: number;
@@ -66,7 +66,7 @@ export const innovationApi = {
     stage?: string;
   }) => apiClient.get<ApiInnovationPageResponse>("/api/innovations/all", { params }),
 
-  /** GET /api/innovations/all/stage-counts — number of innovations in each school list tab */
+  /** GET /api/innovations/all/stage-counts — số sáng kiến của từng tab danh sách cấp Trường */
   getSchoolStageCounts: (params?: { roundId?: string; departmentId?: string }) =>
     apiClient.get<{ result: Record<string, number> }>("/api/innovations/all/stage-counts", { params }),
 
@@ -85,10 +85,10 @@ export const innovationApi = {
   update: (id: string, body: InnovationCreateRequest) =>
     apiClient.put<ApiInnovationResponse>(`/api/innovations/${id}`, body),
 
-  /** POST /api/innovations/{innovationId}/submit — change status DRAFT → SUBMITTED */
+  /** POST /api/innovations/{innovationId}/submit — đổi trạng thái DRAFT → SUBMITTED */
   submit: (id: string) => apiClient.post<ApiInnovationResponse>(`/api/innovations/${id}/submit`),
 
-  /** GET /api/innovations/statistics — returns Map<status, count> */
+  /** GET /api/innovations/statistics — trả về Map<trạng thái, số lượng> */
   getStatistics: (params?: { scope?: string; roundId?: string; departmentId?: string }) =>
     apiClient.get<ApiInnovationStatisticsResponse>("/api/innovations/statistics", { params }),
 
@@ -105,7 +105,7 @@ export const innovationApi = {
   /** GET /api/innovations/check-active-round */
   checkActiveRound: () => apiClient.get<ApiResponse<InnovationRoundResponse>>("/api/innovations/check-active-round"),
 
-  /** GET /api/innovations/accepting-rounds — every round currently accepting submissions */
+  /** GET /api/innovations/accepting-rounds — các đợt đang nhận hồ sơ */
   acceptingRounds: () => apiClient.get<ApiResponse<InnovationRoundResponse[]>>("/api/innovations/accepting-rounds"),
 
   /** GET /api/documents/innovation/{id} — the Mẫu 1 / Mẫu 2 files of an innovation */
@@ -121,7 +121,7 @@ export const innovationApi = {
       }>
     >(`/api/documents/${documentId}/input`),
 
-  /** POST /api/documents/generate — fills one template for the innovation (replaces its previous file) */
+  /** POST /api/documents/generate — điền một biểu mẫu cho sáng kiến (thay file trước đó) */
   generateDocument: (body: {
     innovationId: string;
     formTemplateId: string;

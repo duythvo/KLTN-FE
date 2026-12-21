@@ -12,17 +12,17 @@ import { Button } from "@/components/ui/button";
 export interface ConfirmOptions {
   /** ≤ 6 words, e.g. "Xác nhận xóa sáng kiến?" */
   title: string;
-  /** Exactly one sentence (may bold the object, e.g. a name). */
+  /** Đúng một câu (có thể in đậm đối tượng, vd. một cái tên). */
   description?: ReactNode;
   /** Default "Xóa" when destructive, otherwise "Xác nhận". */
   confirmText?: string;
   cancelText?: string;
-  /** Red confirm button (delete / irreversible). Default true. */
+  /** Nút xác nhận màu đỏ (xóa / không hoàn tác được). Mặc định true. */
   destructive?: boolean;
 }
 
 /**
- * Promise-based replacement for window.confirm() (UI_RULES §4).
+ * Thay window.confirm() bằng Promise (UI_RULES §4).
  *
  *   const [confirm, confirmDialog] = useConfirmDialog();
  *   if (!(await confirm({ title: "Xóa hội đồng?", description: "..." }))) return;
@@ -48,7 +48,7 @@ export function useConfirmDialog(): [(options: ConfirmOptions) => Promise<boolea
   };
 
   const destructive = options?.destructive ?? true;
-  // Layout (UI_RULES §4): title top-left + close X, divider, one-sentence body, actions bottom-right
+  // Bố cục (UI_RULES §4): tiêu đề trên-trái + nút X, đường kẻ, nội dung một câu, nút hành động dưới-phải
   const dialog = (
     <Dialog open={options !== null} onOpenChange={(open) => !open && close(false)}>
       <DialogContent className="gap-0 p-0 sm:max-w-md [&>button:last-child]:top-3.5 [&>button:last-child]:rounded-full [&>button:last-child]:bg-slate-100 [&>button:last-child]:p-1.5">

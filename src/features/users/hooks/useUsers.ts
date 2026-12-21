@@ -41,8 +41,8 @@ export function useUsers({
     placeholderData: keepPreviousData, // Keep existing data smoothly when changing pages
   });
 
-  // ── Ultra-fast Client-side Prefetching ──
-  // Automatically prefetch next page and previous page so user sees 0ms page switch
+  // ── Tải trước phía client ──
+  // Tự tải trước trang kế và trang trước để chuyển trang gần như tức thì
   useEffect(() => {
     if (data && data.hasNext) {
       qc.prefetchQuery({
@@ -94,11 +94,11 @@ export function useUpdateUser() {
   return useMutation({
     mutationFn: ({ userId, body }: { userId: string; body: UserUpdateRequest }) => userApi.update(userId, body),
     onSuccess: (_res, variables) => {
-      // Invalidate user lists so paginated queries refresh
+      // Làm mới danh sách người dùng để các query phân trang tải lại
       qc.invalidateQueries({ queryKey: userKeys.lists() });
-      // Invalidate specific user cache
+      // Làm mới cache của người dùng cụ thể
       qc.invalidateQueries({ queryKey: userKeys.detail(variables.userId) });
-      // Invalidate current user profile if modified
+      // Làm mới hồ sơ người dùng hiện tại nếu bị sửa
       qc.invalidateQueries({ queryKey: ["auth", "me"] });
     },
   });

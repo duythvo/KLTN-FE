@@ -1,4 +1,4 @@
-/** Options and badge styling shared by the v3 variable panel (kept out of VariablePanel.tsx for fast refresh). */
+/** Lựa chọn và kiểu badge dùng chung cho panel biến v3 (tách khỏi VariablePanel.tsx để fast refresh chạy được). */
 import {
   AlignLeft,
   Calendar,
@@ -89,7 +89,7 @@ const TYPE_ICONS: Record<MarkerFieldType, typeof FileText> = {
   repeat: Layers,
 };
 
-/** Type labels and category colours shared by list items and configuration headers. */
+/** Nhãn kiểu và màu nhóm dùng chung cho mục danh sách và tiêu đề cấu hình. */
 export function fieldBadge(f: FieldSchema): { tag: string; cls: string; Icon: typeof FileText } {
   if (f.smartType === "user_data")
     return { tag: "NGƯỜI DÙNG", cls: "border-rose-300 bg-rose-100 text-rose-800", Icon: User };

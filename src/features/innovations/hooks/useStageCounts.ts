@@ -3,7 +3,7 @@ import { innovationApi } from "../api";
 import { innovationKeys } from "./useMyInnovations";
 import type { ListScope } from "../listStages";
 
-/** Number of innovations in each tab of the faculty or school list. */
+/** Số sáng kiến của từng tab trong danh sách cấp Khoa hoặc cấp Trường. */
 export function useStageCounts(scope: ListScope, filters: { roundId?: string; departmentId?: string } = {}) {
   return useQuery({
     queryKey: [...innovationKeys.all, "stage-counts", scope, filters],

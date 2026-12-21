@@ -1,21 +1,20 @@
 /**
- * "Ngày … tháng … năm …" and "năm học 20…. - 20….." lines of Vietnamese forms.
+ * Dòng "Ngày … tháng … năm …" và "năm học 20…. - 20….." của biểu mẫu tiếng Việt.
  *
- * A date line has one blank per part (the words "ngày", "tháng", "năm" stay as written), so a date variable is
- * placed as several content controls with the same tag, each showing one part (w:dateFormat dd / MM / yyyy).
- * KLTN-BE SdtFillService already fills such controls part by part. A written year ("năm 2025") is a blank too:
- * left as is the form would be wrong next year.
- * Blanks may be leaders (…, ..., ___) or plain white space / tabs, and "…/…/…" dates are found too.
- * A school year blank ("20…. - 20…..", "năm học 2024-2025") becomes one text variable filled "2025-2026".
+ * Dòng ngày có một chỗ trống cho mỗi phần (chữ "ngày", "tháng", "năm" giữ nguyên), nên biến ngày được đặt thành
+ * nhiều content control cùng tag, mỗi control hiện một phần (w:dateFormat dd / MM / yyyy). KLTN-BE SdtFillService
+ * đã điền từng phần như vậy. Năm viết sẵn ("năm 2025") cũng là chỗ trống: để nguyên thì năm sau biểu mẫu sẽ sai.
+ * Chỗ trống có thể là dấu dẫn (…, ..., ___) hoặc khoảng trắng / tab, và cũng nhận dạng ngày "…/…/…".
+ * Chỗ trống năm học ("20…. - 20…..", "năm học 2024-2025") thành một biến văn bản điền "2025-2026".
  */
 export type DatePart = "dd" | "MM" | "yyyy";
 
 export interface DateSlot {
   part: DatePart;
-  /** offsets in the paragraph text (end exclusive) */
+  /** offset trong chữ của đoạn (không gồm end) */
   start: number;
   end: number;
-  /** the year is printed ("2025") instead of a blank */
+  /** năm được in sẵn ("2025") thay vì chỗ trống */
   written?: boolean;
 }
 
@@ -30,12 +29,12 @@ export type DateMatch =
       written: boolean;
     };
 
-/** A blank: dots, ellipsis or underscores (a single "…" counts), possibly with spaces inside ("… . ."). */
+/** Chỗ trống: dấu chấm, dấu "…" hoặc gạch dưới (một dấu "…" cũng tính), có thể có khoảng trắng ở giữa ("… . ."). */
 const BLANK = String.raw`(?:…|[._]{2,})(?:[ \u00a0]*(?:…|[._]))*`;
 const SP = String.raw`[ \u00a0]*`;
 /** A part: a leader blank, or nothing but white space between the words ("ngày     tháng     năm"). */
 const PART = String.raw`(?:${SP}(${BLANK})${SP}|([ \u00a0\t]+))`;
-/** The year: leader blank, "20…" (century printed), written year, or white space (2+, a tab, or up to the line end). */
+/** Năm: chỗ trống dấu dẫn, "20…" (in sẵn thế kỷ), năm viết sẵn, hoặc khoảng trắng (2+, một tab, hoặc tới cuối dòng). */
 const YEAR = String.raw`(?:${SP}((?:(?:19|20)${SP})?${BLANK}|\d{4})|([ \u00a0\t]*$|[ \u00a0]*\t[ \u00a0\t]*|[ \u00a0]{2,}))`;
 /** "năm sinh", "năm học", "tháng năm nay": the words are a label, not blanks */
 const NO_WORD = String.raw`(?![ \u00a0]?\p{L})`;
@@ -48,7 +47,7 @@ const SLASH = new RegExp(
   String.raw`(?:ngày${SP}:?${SP})?${SLASH_PART}/${SLASH_PART}/((?:(?:19|20)${SP})?${BLANK}|[ \u00a0\t]{2,}|[ \u00a0\t]*$)`,
   "giu",
 );
-/** "20…. - 20….." / "…… - ……" (a "20" printed before a blank belongs to the blank) */
+/** "20…. - 20….." / "…… - ……" ("20" in trước chỗ trống thuộc về chỗ trống) */
 const SCHOOL_BLANK = new RegExp(
   String.raw`((?:(?:19|20)${SP})?${BLANK})${SP}[-–]${SP}((?:(?:19|20)${SP})?${BLANK})`,
   "gu",
@@ -56,9 +55,9 @@ const SCHOOL_BLANK = new RegExp(
 /** "năm học 2024-2025" printed in a title */
 const SCHOOL_WRITTEN = new RegExp(String.raw`năm học${SP}((?:19|20)\d{2}${SP}[-–]${SP}(?:19|20)\d{2})`, "giu");
 
-/** Start/end of capture group `i` of a match made with the "d" flag. */
+/** Vị trí đầu/cuối của nhóm bắt `i` trong kết quả khớp tạo bằng cờ "d". */
 const group = (m: RegExpExecArray, i: number) => m.indices![i] as [number, number];
-/** Of the groups `ids` (alternatives of one part), the one that matched. */
+/** Trong các nhóm `ids` (các phương án của một phần), nhóm đã khớp. */
 const either = (m: RegExpExecArray, ...ids: number[]) => {
   const i = ids.find((n) => m[n] !== undefined)!;
   return { at: group(m, i), text: m[i], gap: /^[ \u00a0\t]*$/.test(m[i]) };
@@ -67,7 +66,7 @@ const either = (m: RegExpExecArray, ...ids: number[]) => {
 const narrow = (parts: { text: string; gap: boolean }[]) =>
   parts.every((p) => p.gap && p.text.length <= 1 && !p.text.includes("\t"));
 
-/** Every date / school-year blank of a paragraph, in text order, without overlaps. */
+/** Mọi chỗ trống ngày / năm học của một đoạn, theo thứ tự chữ, không chồng nhau. */
 export function findDatePatterns(text: string): DateMatch[] {
   const found: DateMatch[] = [];
   const taken: [number, number][] = [];
@@ -154,7 +153,7 @@ export function patternAt(text: string, from: number, to: number): DateMatch | n
   return findDatePatterns(text).find((m) => from < m.end && to > m.start) ?? null;
 }
 
-/** Variable name suggested for a date line: the signer named under it is not known here, so "ngay_ky" / "nam_hoc". */
+/** Tên biến gợi ý cho dòng ngày: ở đây không biết người ký bên dưới, nên dùng "ngay_ky" / "nam_hoc". */
 export function suggestedDateName(match: DateMatch): { base: string; label: string } {
   if (match.kind === "academicYear") return { base: "nam_hoc", label: "Năm học" };
   return match.slots.length === 2 ? { base: "thang_nam", label: "Tháng năm" } : { base: "ngay_ky", label: "Ngày ký" };

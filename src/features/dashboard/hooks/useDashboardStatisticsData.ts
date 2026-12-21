@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { innovationApi } from "@/features/innovations/api";
 import type { InnovationStatisticsResult } from "@/services/innovation.types";
 
-// ─── Query key factory ────────────────────────────────────────────────────────
+// ─── Bộ tạo query key ────────────────────────────────────────────────────────────
 
 export const dashboardKeys = {
   all: ["dashboard"] as const,
@@ -12,8 +12,8 @@ export const dashboardKeys = {
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
 /**
- * Fetches and caches dashboard statistics via React Query.
- * Connected to GET /api/innovations/statistics
+ * Lấy và cache số liệu thống kê qua React Query.
+ * Gọi GET /api/innovations/statistics
  */
 export function useDashboardStatisticsData(filters: { scope?: string; roundId?: string; departmentId?: string } = {}) {
   const { data, isLoading, isFetching, isError, error, refetch } = useQuery<InnovationStatisticsResult>({
@@ -37,9 +37,9 @@ export function useDashboardStatisticsData(filters: { scope?: string; roundId?: 
         }
       );
     },
-    // Refresh every 5 minutes — dashboard data doesn't need real-time updates
+    // Làm mới mỗi 5 phút — số liệu thống kê không cần thời gian thực
     staleTime: 5 * 60 * 1000,
-    // Keep previous data visible while re-fetching
+    // Giữ dữ liệu cũ trên màn hình trong lúc tải lại
     placeholderData: (prev) => prev,
   });
 

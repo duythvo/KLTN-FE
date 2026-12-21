@@ -8,8 +8,8 @@ import { Loader2 } from "lucide-react";
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 
-// ─── Lazy-loaded pages ────────────────────────────────────────────────────────
-// Each page is code-split automatically — the bundle only loads what the user visits.
+// ─── Trang tải lười (lazy) ───────────────────────────────────────────────────────
+// Mỗi trang được tách bundle tự động — trình duyệt chỉ tải trang người dùng mở.
 
 /** Link cũ "Thành lập hội đồng" → trang chia nhiều hội đồng (giữ level/roundId/departmentId). */
 function RedirectToPlan() {
@@ -23,7 +23,7 @@ const DashboardStatisticsPage = lazy(() => import("@/pages/DashboardStatisticsPa
 const ProfilePage = lazy(() => import("@/pages/ProfilePage"));
 const ChangePasswordPage = lazy(() => import("@/pages/ChangePasswordPage"));
 
-// ─── New feature pages ────────────────────────────────────────────────────────
+// ─── Trang tính năng mới ─────────────────────────────────────────────────────────
 
 const MyInnovationsPage = lazy(() => import("@/pages/MyInnovationsPage"));
 const CreateInnovationPage = lazy(() => import("@/pages/CreateInnovationPage"));
@@ -44,7 +44,7 @@ const UsersPage = lazy(() => import("@/pages/UsersPage"));
 const DepartmentManagementPage = lazy(() => import("@/pages/DepartmentManagementPage"));
 const SystemBackupPage = lazy(() => import("@/pages/SystemBackupPage"));
 
-// Role-specific feature pages
+// Trang tính năng theo vai trò
 const FacultyInnovationsPage = lazy(() => import("@/pages/FacultyInnovationsPage"));
 const AllInnovationsPage = lazy(() => import("@/pages/AllInnovationsPage"));
 const UnitMinutesPage = lazy(() => import("@/pages/UnitMinutesPage"));
@@ -55,7 +55,7 @@ const UniversityCouncilsPage = lazy(() => import("@/pages/UniversityCouncilsPage
 const CouncilScoringPage = lazy(() => import("@/pages/CouncilScoringPage"));
 const CouncilEvaluationsPage = lazy(() => import("@/pages/CouncilEvaluationsPage"));
 
-// ─── Fallback spinner shown while a lazy chunk loads ─────────────────────────
+// ─── Spinner hiển thị trong lúc tải một chunk lười ───────────────────────────────
 
 function PageSpinner() {
   return (

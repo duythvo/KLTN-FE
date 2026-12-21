@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tansta
 import { councilApi } from "../api";
 import type { CouncilScoreRequest, CouncilDecisionRequest } from "@/services/council.types";
 
-// ─── Query key factory ────────────────────────────────────────────────────────
+// ─── Bộ tạo query key ────────────────────────────────────────────────────────────
 
 export const councilKeys = {
   all: ["councils"] as const,
@@ -31,7 +31,7 @@ interface UseCouncilsOptions {
   enabled?: boolean;
 }
 
-/** 2. Paginated council list — GET /api/councils */
+/** 2. Danh sách hội đồng có phân trang — GET /api/councils */
 export function useCouncils({
   level,
   departmentId,
@@ -113,7 +113,7 @@ export function useCouncils({
   };
 }
 
-/** 3. My councils — GET /api/councils/my-councils */
+/** 3. Hội đồng của tôi — GET /api/councils/my-councils */
 export function useMyCouncils({
   page = 0,
   size = 10,
@@ -148,7 +148,7 @@ export function useMyCouncils({
   };
 }
 
-/** Single council detail — GET /api/councils/{id} */
+/** Chi tiết một hội đồng — GET /api/councils/{id} */
 export function useCouncil(id: string) {
   return useQuery({
     queryKey: councilKeys.detail(id),
@@ -161,7 +161,7 @@ export function useCouncil(id: string) {
   });
 }
 
-/** Council innovations — GET /api/councils/{id}/innovations */
+/** Sáng kiến của hội đồng — GET /api/councils/{id}/innovations */
 export function useCouncilInnovations(
   councilId: string,
   params?: { page?: number; size?: number; keyword?: string; status?: string },
@@ -177,7 +177,7 @@ export function useCouncilInnovations(
   });
 }
 
-/** Council results — GET /api/councils/{id}/results */
+/** Kết quả của hội đồng — GET /api/councils/{id}/results */
 export function useCouncilResults(councilId: string) {
   return useQuery({
     queryKey: councilKeys.results(councilId),
@@ -192,7 +192,7 @@ export function useCouncilResults(councilId: string) {
 
 // ─── Mutations ────────────────────────────────────────────────────────────────
 
-/** 4. Assign innovations to council — POST /api/councils/{councilId}/innovations/assign */
+/** 4. Gán sáng kiến vào hội đồng — POST /api/councils/{councilId}/innovations/assign */
 export function useAssignInnovations(councilId: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -203,7 +203,7 @@ export function useAssignInnovations(councilId: string) {
   });
 }
 
-/** 5. Score an innovation in a council — POST /api/councils/{councilId}/innovations/{innovationId}/scores */
+/** 5. Chấm một sáng kiến trong hội đồng — POST /api/councils/{councilId}/innovations/{innovationId}/scores */
 export function useScoreInnovation(councilId: string, innovationId: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -215,7 +215,7 @@ export function useScoreInnovation(councilId: string, innovationId: string) {
   });
 }
 
-/** 6. Complete / Close council — POST /api/councils/{councilId}/complete */
+/** 6. Đóng hội đồng — POST /api/councils/{councilId}/complete */
 export function useCompleteCouncil(councilId: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -226,7 +226,7 @@ export function useCompleteCouncil(councilId: string) {
   });
 }
 
-/** 7. Make decision (APPROVED/REJECTED) — POST /api/councils/{councilId}/innovations/{innovationId}/decision */
+/** 7. Chốt kết quả (APPROVED/REJECTED) — POST /api/councils/{councilId}/innovations/{innovationId}/decision */
 export function useMakeCouncilDecision(councilId: string, innovationId: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -239,7 +239,7 @@ export function useMakeCouncilDecision(councilId: string, innovationId: string) 
   });
 }
 
-/** 8. Add member to council */
+/** 8. Thêm thành viên vào hội đồng */
 export function useAddCouncilMember(councilId: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -251,7 +251,7 @@ export function useAddCouncilMember(councilId: string) {
   });
 }
 
-/** 9. Remove member from council */
+/** 9. Gỡ thành viên khỏi hội đồng */
 export function useRemoveCouncilMember(councilId: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -263,7 +263,7 @@ export function useRemoveCouncilMember(councilId: string) {
   });
 }
 
-/** 10. Get detailed scores for one innovation in a council */
+/** 10. Lấy chi tiết các phiếu chấm của một sáng kiến trong hội đồng */
 export function useCouncilInnovationScores(councilId: string, innovationId: string) {
   return useQuery({
     queryKey: ["council-innovation-scores", councilId, innovationId],

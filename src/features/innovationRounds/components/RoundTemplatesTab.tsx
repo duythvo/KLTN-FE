@@ -55,7 +55,7 @@ export function RoundTemplatesTab({ selectedRoundId, onSelectRoundId }: RoundTem
     if (selectedRoundId) setView("round");
   }, [selectedRoundId]);
   const { rounds, isLoading: loadingRounds } = useInnovationRounds({ size: 100 });
-  // Open on the current round's templates instead of waiting for a round to be picked
+  // Mở sẵn biểu mẫu của đợt hiện tại thay vì chờ chọn đợt
   useEffect(() => {
     if (selectedRoundId || !rounds.length) return;
     const current =
@@ -127,7 +127,7 @@ export function RoundTemplatesTab({ selectedRoundId, onSelectRoundId }: RoundTem
       return false;
     }
   };
-  // adds every picked library template to the round, one after another
+  // thêm lần lượt từng biểu mẫu thư viện đã chọn vào đợt
   const addPicked = async () => {
     const chosen = libraryTemplates.filter((t) => picked.includes(t.id));
     let added = 0;

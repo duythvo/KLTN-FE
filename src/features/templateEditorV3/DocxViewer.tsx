@@ -11,8 +11,8 @@ import "@superdoc-dev/react/style.css";
 import { SUPERDOC_UI_VI } from "./superdocVi";
 
 /**
- * Read-only Word rendering with the same engine as the v3 editor, so a filled document looks exactly like
- * what Word will show (no HTML conversion). Re-mounts whenever a new file is given.
+ * Hiển thị Word chỉ đọc bằng cùng engine với trình soạn v3, nên văn bản đã điền trông đúng như Word sẽ hiện
+ * (không chuyển sang HTML). Dựng lại mỗi khi có file mới.
  */
 export default function DocxViewer({ file, className }: { file: Blob; className?: string }) {
   const document = useMemo(

@@ -17,7 +17,7 @@ export const clearStoredToken = (): void => {
   window.clearTimeout(refreshTimer);
 };
 
-/** Expiry (ms since epoch) of a JWT, read from its payload; null when it is not a JWT. */
+/** Thời điểm hết hạn (ms từ epoch) của JWT, đọc từ payload; null nếu không phải JWT. */
 export function tokenExpiry(token: string | null): number | null {
   try {
     const payload = token?.split(".")[1];
@@ -44,7 +44,7 @@ export const apiClient = axios.create({
   timeout: 15_000,
 });
 
-// ─── Request interceptor — attach JWT ────────────────────────────────────────
+// ─── Interceptor request — gắn JWT ─────────────────────────────────────────────────
 
 apiClient.interceptors.request.use(
   (config) => {
@@ -52,7 +52,7 @@ apiClient.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
-    // If request payload is FormData, remove Content-Type header so the browser sets multipart/form-data with boundary
+    // Payload là FormData thì bỏ header Content-Type để trình duyệt tự đặt multipart/form-data kèm boundary
     if (config.data instanceof FormData) {
       delete config.headers["Content-Type"];
     }
@@ -61,11 +61,11 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error),
 );
 
-// ─── Token refresh ────────────────────────────────────────────────────────────
-// The access token lives 1 h (jwt.valid-duration) but can be exchanged for a new one for 10 h after it was issued
-// (jwt.refreshable-duration). A 401 first tries that exchange and replays the request once, so a long session (e.g.
-// an hour spent in the template editor) is not thrown out to the login page, losing the unsaved work, on its next
-// request. Concurrent 401s share one exchange: the server blacklists the old token as soon as it is refreshed.
+// ─── Làm mới token ─────────────────────────────────────────────────────────────────
+// Access token sống 1 giờ (jwt.valid-duration) nhưng đổi được lấy token mới trong 10 giờ kể từ lúc cấp
+// (jwt.refreshable-duration). Gặp 401 thì thử đổi trước rồi gửi lại request một lần, để phiên dài (vd. một giờ
+// trong trình soạn biểu mẫu) không bị đẩy ra trang đăng nhập và mất phần chưa lưu ở request kế tiếp. Các 401
+// đồng thời dùng chung một lần đổi: server thu hồi token cũ ngay khi làm mới.
 
 let refreshing: Promise<string | null> | null = null;
 
@@ -73,7 +73,7 @@ export const refreshToken = (): Promise<string | null> => {
   const current = getStoredToken();
   if (!current) return Promise.resolve(null);
   refreshing ??= axios
-    // plain axios: no expired Authorization header (the resource server would reject it) and no interceptor loop
+    // axios thuần: không gửi header Authorization đã hết hạn (resource server sẽ từ chối) và không lặp interceptor
     .post<{ result?: { token?: string } }>(
       `${apiClient.defaults.baseURL}/auth/refresh`,
       { token: current },
@@ -91,9 +91,9 @@ export const refreshToken = (): Promise<string | null> => {
   return refreshing;
 };
 
-// ─── Proactive refresh ───────────────────────────────────────────────────────
-// While a page is open the token is exchanged ~5 min before it expires, so the session never lapses in the middle
-// of the work (the 401 → refresh path above stays as the fallback, e.g. after the computer slept).
+// ─── Làm mới chủ động ──────────────────────────────────────────────────────────────
+// Khi trang đang mở, token được đổi ~5 phút trước khi hết hạn, nên phiên không bao giờ hết giữa chừng lúc đang
+// làm (đường 401 → làm mới ở trên vẫn là dự phòng, vd. sau khi máy ngủ).
 
 const REFRESH_AHEAD_MS = 5 * 60_000;
 let refreshTimer: number | undefined;
@@ -103,13 +103,13 @@ export function scheduleTokenRefresh(): void {
   window.clearTimeout(refreshTimer);
   const expiry = tokenExpiry(getStoredToken());
   if (!expiry) return;
-  // a little jitter: several open tabs share one token, the first one to refresh wins, the others pick it up
+  // lệch thời gian một chút: nhiều tab mở dùng chung một token, tab làm mới trước thắng, các tab khác lấy lại
   const wait = Math.max(expiry - REFRESH_AHEAD_MS - Date.now(), 0) + Math.random() * 15_000;
   refreshTimer = window.setTimeout(
     async () => {
-      if (tokenExpiry(getStoredToken()) !== expiry) return scheduleTokenRefresh(); // another tab already refreshed
-      if (await refreshToken()) return; // setStoredToken schedules the next one
-      // refused or offline: try again in a minute while the token is still valid, else leave it to the 401 path
+      if (tokenExpiry(getStoredToken()) !== expiry) return scheduleTokenRefresh(); // tab khác đã làm mới
+      if (await refreshToken()) return; // setStoredToken tự lên lịch lần kế
+      // bị từ chối hoặc mất mạng: thử lại sau một phút khi token còn hiệu lực, không thì để đường 401 xử lý
       if (expiry > Date.now()) refreshTimer = window.setTimeout(scheduleTokenRefresh, 60_000);
     },
     Math.min(wait, 2 ** 31 - 1),
@@ -118,7 +118,7 @@ export function scheduleTokenRefresh(): void {
 
 if (typeof window !== "undefined") {
   scheduleTokenRefresh();
-  // another tab stored a new token / timers of a background tab were throttled
+  // tab khác đã lưu token mới / bộ hẹn giờ của tab nền bị trình duyệt làm chậm
   window.addEventListener("storage", (e) => {
     if (e.key === TOKEN_KEY) scheduleTokenRefresh();
   });
@@ -129,7 +129,7 @@ if (typeof window !== "undefined") {
 
 type RetriableConfig = InternalAxiosRequestConfig & { _authRetried?: boolean };
 
-// ─── Response interceptor — handle 401 & propagate friendly error messages ────
+// ─── Interceptor response — xử lý 401 & chuyển thông báo lỗi dễ hiểu ──────────────
 
 apiClient.interceptors.response.use(
   (response) => response,
@@ -142,7 +142,7 @@ apiClient.interceptors.response.use(
       !String(config.url ?? "").startsWith("/auth/")
     ) {
       config._authRetried = true;
-      // another request may already have refreshed the token while this one was in flight
+      // request khác có thể đã làm mới token trong lúc request này đang chạy
       const sent = String(config.headers?.Authorization ?? "").replace(/^Bearer /, "");
       const stored = getStoredToken();
       const token = stored && stored !== sent ? stored : await refreshToken();
@@ -153,7 +153,7 @@ apiClient.interceptors.response.use(
     }
     if (error.response?.status === 401) {
       clearStoredToken();
-      // Let the AuthContext / ProtectedRoute handle the redirect (after the open pages saved their drafts)
+      // Để AuthContext / ProtectedRoute chuyển trang (sau khi các trang đang mở đã lưu bản nháp)
       window.dispatchEvent(new CustomEvent("auth:unauthorized"));
     }
     const backendMessage = error.response?.data?.message;

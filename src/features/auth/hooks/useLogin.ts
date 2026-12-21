@@ -3,10 +3,10 @@ import { useAuth } from "@/context/AuthContext";
 import type { AuthenticationRequest } from "@/services/auth.types";
 
 /**
- * Wraps the AuthContext login() in a React Query mutation so components
- * get isPending / isError / error states for free.
+ * Bọc login() của AuthContext trong mutation React Query để component có sẵn
+ * trạng thái isPending / isError / error.
  *
- * Usage:
+ * Cách dùng:
  *   const { mutate: login, isPending, error } = useLogin();
  *   login({ personalId, password });
  */

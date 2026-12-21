@@ -1,7 +1,7 @@
 import type { InnovationRoundStatus, PhaseType } from "@/services/innovationRound.types";
 import { format, isAfter, isWithinInterval } from "date-fns";
 
-/** Shared look of innovation rounds and their phases (overview tab, detail modal). */
+/** Giao diện dùng chung của đợt sáng kiến và các giai đoạn (tab tổng quan, hộp chi tiết). */
 export const ROUND_STATUS: Record<InnovationRoundStatus, { label: string; className: string }> = {
   DRAFT: { label: "Nháp", className: "border-amber-200 text-amber-800 bg-amber-50" },
   ACTIVE: { label: "Đang hoạt động", className: "border-emerald-200 text-emerald-800 bg-emerald-50" },
@@ -62,7 +62,7 @@ export function sortPhases<T extends { phaseOrder?: number; startDate?: string; 
   });
 }
 
-/** Completed phases count fully, the running one half; the announcement phase counts fully once it starts (results are published then). */
+/** Giai đoạn đã xong tính đủ, giai đoạn đang chạy tính một nửa; giai đoạn Công bố tính đủ ngay khi bắt đầu (lúc đó kết quả đã công bố). */
 export function phaseProgress(phases: { startDate?: string; endDate?: string; phaseType?: PhaseType }[]): number {
   if (phases.length === 0) return 0;
   const score = phases.reduce((sum, p) => {

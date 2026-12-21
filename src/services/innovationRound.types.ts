@@ -128,7 +128,7 @@ export interface InnovationRoundCreationRequest {
   innovationPhaseRequests?: InnovationPhaseRequest[];
 }
 
-// ─── Typed API response aliases ───────────────────────────────────────────────
+// ─── Kiểu response API đặt sẵn ─────────────────────────────────────────────────────
 
 export type ApiInnovationRoundResponse = ApiResponse<InnovationRoundResponse>;
 export type ApiInnovationRoundPageResponse = ApiResponse<PageResponse<InnovationRoundResponse>>;

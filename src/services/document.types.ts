@@ -21,7 +21,7 @@ export interface DocumentInstanceResponse {
   generatedBy?: string;
 }
 
-// ─── Typed API response aliases ──────────────────────────────────────────────
+// ─── Kiểu response API đặt sẵn ─────────────────────────────────────────────────────
 
 export type ApiDocumentGenerateResponse = ApiResponse<string>;
 export type ApiDocumentInstanceResponse = ApiResponse<DocumentInstanceResponse>;

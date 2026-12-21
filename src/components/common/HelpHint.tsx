@@ -3,8 +3,8 @@ import { CircleHelp } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 /**
- * "?" next to a title / column header (UI_RULES §11): guidance that is not needed on every visit lives here instead
- * of a paragraph on the page. Opens on click, so it also works on touch screens.
+ * Ô "?" cạnh tiêu đề / tiêu đề cột (UI_RULES §11): hướng dẫn không cần đọc mỗi lần thì đặt ở đây thay vì một
+ * đoạn văn trên trang. Mở khi bấm, nên dùng được cả trên màn hình cảm ứng.
  */
 export function HelpHint({ children, label = "Hướng dẫn" }: { children: ReactNode; label?: string }) {
   return (

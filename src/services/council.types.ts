@@ -265,7 +265,7 @@ export interface CouncilCriterionScore {
   id: string;
   score?: number;
   subCriteriaScores?: { id: string; score: number }[];
-  /** Optional short evaluation of this criterion. */
+  /** Nhận xét ngắn cho tiêu chí này (tùy chọn). */
   note?: string;
 }
 
@@ -337,7 +337,7 @@ export interface CouncilDecisionRequest {
   note?: string;
 }
 
-// ─── Typed API response aliases ───────────────────────────────────────────────
+// ─── Kiểu response API đặt sẵn ─────────────────────────────────────────────────────
 
 export type ApiCouncilResponse = ApiResponse<CouncilResponse>;
 export type ApiCouncilPageResponse = ApiResponse<PageResponse<CouncilResponse>>;

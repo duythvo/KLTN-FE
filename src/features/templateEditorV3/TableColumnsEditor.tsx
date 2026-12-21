@@ -4,7 +4,7 @@ import type { FieldSchema } from "@/services/formTemplate.types";
 import { presetOf } from "@/features/formTemplates/validationPresets";
 import { TYPE_LABELS } from "./fields";
 
-/** One colour per column (repeats after 6): the same number + colour marks the column in every list of the panel. */
+/** Mỗi cột một màu (lặp lại sau 6): cùng số + màu đánh dấu cột đó trong mọi danh sách của panel. */
 const BORDER = [
   "border-l-sky-500",
   "border-l-violet-500",
@@ -16,7 +16,7 @@ const BORDER = [
 const CHIP = ["bg-sky-500", "bg-violet-500", "bg-amber-500", "bg-emerald-500", "bg-rose-500", "bg-cyan-600"];
 const columnBorder = (index: number) => BORDER[index % BORDER.length];
 
-/** "1", "2"… in the colour of the column. */
+/** "1", "2"… theo màu của cột. */
 export function ColumnChip({ index }: { index: number }) {
   return (
     <span
@@ -31,8 +31,8 @@ const summary = (c: FieldSchema) =>
   [TYPE_LABELS[c.type], presetOf(c)?.label, c.required ? "bắt buộc" : null].filter(Boolean).join(" · ");
 
 /**
- * Columns of a table the person filling the form types into: one folded row per column (number, name, type summary);
- * opening a row shows its name, code, required, type / check and hint.
+ * Các cột của bảng mà người điền form tự nhập: mỗi cột một dòng gập lại (số, tên, tóm tắt kiểu);
+ * mở dòng ra để thấy tên, mã, bắt buộc, kiểu / kiểm tra và gợi ý.
  */
 export function TableColumnsEditor({
   field,
@@ -42,7 +42,7 @@ export function TableColumnsEditor({
 }: {
   field: FieldSchema;
   onChange: (patch: Partial<FieldSchema>) => void;
-  /** type / check controls of a column */
+  /** các control kiểu / kiểm tra của một cột */
   rules: (column: FieldSchema, set: (patch: Partial<FieldSchema>) => void) => ReactNode;
   placeholder: (column: FieldSchema, set: (patch: Partial<FieldSchema>) => void) => ReactNode;
 }) {

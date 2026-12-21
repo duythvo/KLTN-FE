@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import type { ScoringCriteriaRequest } from "@/services/innovationRound.types";
 import { Plus, Trash2 } from "lucide-react";
 
-// Colour code: indigo = a criterion's maximum, blue = a level's points, emerald = passing threshold.
+// Mã màu: chàm = điểm tối đa của tiêu chí, xanh dương = điểm của mức, xanh ngọc = ngưỡng đạt.
 const MAX_INPUT = "border-indigo-300 bg-indigo-50 font-semibold text-indigo-900 focus-visible:ring-indigo-300";
 const LEVEL_INPUT = "border-blue-200 bg-blue-50 font-semibold text-[#21409A] focus-visible:ring-blue-300";
 const DELETE = "text-red-600 hover:bg-red-50 hover:text-red-700";

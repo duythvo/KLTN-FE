@@ -2,7 +2,7 @@ import type { FieldSchema } from "@/services/formTemplate.types";
 import { slug } from "@/lib/variableNames";
 import { isRecord } from "./markerFormValidation";
 
-// xlsx (~480 KB) loads only when the user exports/imports, not with every form.
+// xlsx (~480 KB) chỉ tải khi người dùng xuất / nhập, không tải cùng mọi biểu mẫu.
 export async function exportTableFile(field: FieldSchema, rows: unknown[]) {
   const XLSX = await import("xlsx");
   const columns = field.columns ?? [];

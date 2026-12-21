@@ -86,7 +86,7 @@ export function TemplateGrid({
   );
 }
 
-/** Library templates with search, audience filter and a checkbox per template (several can be picked at once). */
+/** Biểu mẫu thư viện có tìm kiếm, lọc theo đối tượng và ô chọn cho từng mẫu (chọn được nhiều mẫu một lúc). */
 export function LibraryTemplatePicker({
   templates,
   loading,

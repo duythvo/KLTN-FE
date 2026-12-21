@@ -141,7 +141,7 @@ interface SidebarProps {
   onToggleDesktop?: () => void;
 }
 
-// ─── Nav Item Link ────────────────────────────────────────────────────────────
+// ─── Mục điều hướng (link) ─────────────────────────────────────────────────────────
 
 function NavItemLink({
   label,
@@ -250,7 +250,7 @@ function NavItemLink({
   );
 }
 
-// ─── Nav Dropdown Item ────────────────────────────────────────────────────────
+// ─── Mục điều hướng dạng dropdown ──────────────────────────────────────────────────
 
 function NavDropdownItem({
   label,
@@ -267,14 +267,14 @@ function NavDropdownItem({
 }) {
   const location = useNavLocation();
 
-  // Check if any child item is active
+  // Kiểm tra có mục con nào đang active không
   const isAnyChildActive = children.some((c) =>
     c.isMatch ? c.isMatch(location.pathname, location.search) : location.pathname + location.search === c.to,
   );
 
   const [isOpen, setIsOpen] = useState(isAnyChildActive);
 
-  // Auto-expand when child route is accessed in expanded mode
+  // Tự mở rộng khi vào route con ở chế độ mở rộng
   useEffect(() => {
     if (isAnyChildActive) {
       setIsOpen(true);
@@ -284,7 +284,7 @@ function NavDropdownItem({
   const firstChild = children[0];
   const flyout = useFlyout();
 
-  // Collapsed Mode with Floating Popover & Direct Navigation to First Child
+  // Chế độ thu gọn: popover nổi & điều hướng thẳng tới mục con đầu tiên
   if (isCollapsed) {
     return (
       <div
@@ -391,7 +391,7 @@ function NavDropdownItem({
     );
   }
 
-  // Expanded Accordion Mode: instant, smooth max-height animation without CPU thrashing
+  // Chế độ accordion mở rộng: hiệu ứng max-height mượt, không làm CPU quá tải
   return (
     <div className="space-y-1 select-none">
       {/* Dropdown Parent Button */}
@@ -478,7 +478,7 @@ function NavDropdownItem({
   );
 }
 
-// ─── Main Sidebar Component ───────────────────────────────────────────────────
+// ─── Component Sidebar chính ───────────────────────────────────────────────────────
 
 export function Sidebar({
   isOpen = true,
@@ -488,10 +488,10 @@ export function Sidebar({
   onToggleDesktop,
 }: SidebarProps) {
   const { user } = useAuth();
-  // Role-aware display name
+  // Tên hiển thị theo vai trò
   const roleNames = getPrimaryRoleLabel(user);
 
-  // Check if current user is Super Admin / Full Role / System Admin
+  // Kiểm tra người dùng hiện tại có phải Super Admin / đủ vai trò / quản trị hệ thống
   const isSuperUser = isAdmin(user) || user?.roles?.some((r) => r.name === "ADMIN");
   const isFacultyAdminUser = isDeptAdmin(user) || isSuperUser;
   const isUniversityAdminUser = isUniversityAdmin(user) || isSuperUser;
@@ -770,7 +770,7 @@ export function Sidebar({
     },
   ];
 
-  // hide links the user's roles can't open (same table as the route guards), then drop emptied items/groups
+  // ẩn các link vai trò của người dùng không mở được (cùng bảng với route guard), rồi bỏ mục/nhóm đã rỗng
   const navGroups: NavGroup[] = innovationGroups
     .map((g) => ({
       ...g,

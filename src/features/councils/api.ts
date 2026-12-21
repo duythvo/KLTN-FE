@@ -25,15 +25,15 @@ export const councilApi = {
       `/api/councils/${councilId}/innovations/${innovationId}/vote`,
       body,
     ),
-  /** 1. Create department-level council — POST /api/councils/department */
+  /** 1. Tạo hội đồng cấp Khoa — POST /api/councils/department */
   createDepartment: (body: CouncilCreateRequest) =>
     apiClient.post<ApiCouncilResponse>("/api/councils/department", body),
 
-  /** 1. Create university-level council — POST /api/councils/university */
+  /** 1. Tạo hội đồng cấp Trường — POST /api/councils/university */
   createUniversity: (body: CouncilCreateRequest) =>
     apiClient.post<ApiCouncilResponse>("/api/councils/university", body),
 
-  /** 2. GET /api/councils — paginated, filtered */
+  /** 2. GET /api/councils — có phân trang, có lọc */
   getAll: (params?: {
     level?: string;
     departmentId?: string;
@@ -45,7 +45,7 @@ export const councilApi = {
     size?: number;
   }) => apiClient.get<ApiCouncilPageResponse>("/api/councils", { params }),
 
-  /** 3. GET /api/councils/my-councils — paginated list for current logged-in user */
+  /** 3. GET /api/councils/my-councils — các hội đồng của người đang đăng nhập, có phân trang */
   getMyCouncils: (params?: {
     page?: number;
     size?: number;
@@ -61,7 +61,7 @@ export const councilApi = {
   /** PUT /api/councils/{councilId} */
   update: (id: string, body: CouncilUpdateRequest) => apiClient.put<ApiCouncilResponse>(`/api/councils/${id}`, body),
 
-  /** 4. POST /api/councils/{councilId}/innovations/assign — Assign innovations to council */
+  /** 4. POST /api/councils/{councilId}/innovations/assign — gán sáng kiến vào hội đồng */
   assignInnovations: (councilId: string, body: { innovationIds: string[] }) =>
     apiClient.post<ApiCouncilAssignResponse>(`/api/councils/${councilId}/innovations/assign`, body),
 
@@ -73,7 +73,7 @@ export const councilApi = {
   scoreInnovation: (councilId: string, innovationId: string, body: CouncilScoreRequest) =>
     apiClient.post<ApiCouncilScoreResponse>(`/api/councils/${councilId}/innovations/${innovationId}/scores`, body),
 
-  /** 6. POST /api/councils/{councilId}/complete — Complete / Close council */
+  /** 6. POST /api/councils/{councilId}/complete — đóng hội đồng */
   getScoringContext: (councilId: string, innovationId: string) =>
     apiClient.get<ApiResponse<CouncilScoringContext>>(
       `/api/councils/${councilId}/innovations/${innovationId}/scoring-context`,
@@ -87,7 +87,7 @@ export const councilApi = {
 
   completeCouncil: (councilId: string) => apiClient.post<ApiCouncilResponse>(`/api/councils/${councilId}/complete`),
 
-  /** 7. POST /api/councils/{councilId}/innovations/{innovationId}/decision — Make approval/rejection decision */
+  /** 7. POST /api/councils/{councilId}/innovations/{innovationId}/decision — chốt duyệt / không duyệt */
   makeDecision: (councilId: string, innovationId: string, body: CouncilDecisionRequest) =>
     apiClient.post<ApiCouncilDecisionResponse>(`/api/councils/${councilId}/innovations/${innovationId}/decision`, body),
 

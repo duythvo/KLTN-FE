@@ -37,13 +37,13 @@ const input =
   "w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm focus:outline-2 focus:outline-[#21409A]";
 
 /**
- * "Biểu mẫu Word v3": one place to create, edit, try out and activate templates edited as real Word files.
- * The v1/v2 screens stay available until the v3 workflow is accepted.
+ * "Biểu mẫu Word v3": một nơi để tạo, sửa, thử và kích hoạt biểu mẫu soạn như file Word thật.
+ * Các màn hình v1/v2 vẫn còn cho tới khi quy trình v3 được chấp nhận.
  */
 export default function TemplateV3WorkspacePage() {
   const navigate = useNavigate();
   const cache = useQueryClient();
-  /** template the editor just saved (highlighted once when coming back) */
+  /** biểu mẫu trình soạn vừa lưu (tô sáng một lần khi quay lại) */
   const [justSaved] = useState(peekSavedTemplate);
   useEffect(() => forgetSavedTemplate(), []);
   const [query, setQuery] = useState("");
@@ -58,7 +58,7 @@ export default function TemplateV3WorkspacePage() {
     queryKey: ["templates-v3", "all"],
     queryFn: async () => (await formTemplateApi.getAll()).data.result,
   });
-  // Open the editor faster: fetch its code (SuperDoc) while the list is being read.
+  // Mở trình soạn nhanh hơn: tải code của nó (SuperDoc) trong lúc đọc danh sách.
   useEffect(() => {
     const warm = () => {
       void import("./TemplateDocxEditorPage");
@@ -67,7 +67,7 @@ export default function TemplateV3WorkspacePage() {
     if (idle) idle(warm);
     else window.setTimeout(warm, 1500);
   }, []);
-  // Coming back from the editor: always load the list again (the template was just saved).
+  // Quay lại từ trình soạn: luôn tải lại danh sách (biểu mẫu vừa được lưu).
   const { refetch } = templates;
   useEffect(() => {
     void refetch();
@@ -102,7 +102,7 @@ export default function TemplateV3WorkspacePage() {
     .filter((t) => scope === "all" || (scope === "library" ? !t.innovationRoundId : t.innovationRoundId === scope))
     .filter((t) => !q || t.name.toLowerCase().includes(q) || (t.originalFileName ?? "").toLowerCase().includes(q));
   const totalPages = Math.ceil(shown.length / pageSize);
-  // first visit after saving: open the page that holds the just-saved row
+  // lần đầu sau khi lưu: mở trang chứa dòng vừa lưu
   const saved = shown.findIndex((t) => t.id === justSaved);
   const current = Math.min(page ?? (saved > 0 ? Math.floor(saved / pageSize) : 0), Math.max(totalPages - 1, 0));
   const visible = shown.slice(current * pageSize, (current + 1) * pageSize);

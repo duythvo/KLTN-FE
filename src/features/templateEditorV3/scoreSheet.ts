@@ -3,9 +3,9 @@ import { uniqueName, variableKey } from "@/lib/variableNames";
 import type { V3TableAnalysis, V3TableCell } from "./api";
 
 /**
- * "Bảng chấm điểm": a fixed table, one row per criterion. Columns get a role; score / note columns get one variable per row.
- * Rows form a tree from their number (I → 1 → 1.1): a group row adds its children up, or — when the children's points add up
- * to more than the group's maximum (mức 60 / 50 / 30 / 0) — takes the one level that was picked. "Tổng" rows add groups up.
+ * "Bảng chấm điểm": bảng cố định, mỗi tiêu chí một dòng. Mỗi cột có vai trò; cột điểm / ghi chú có một biến mỗi dòng.
+ * Các dòng tạo thành cây theo số thứ tự (I → 1 → 1.1): dòng nhóm cộng các con lại, hoặc — khi điểm các con cộng lại vượt
+ * điểm tối đa của nhóm (mức 60 / 50 / 30 / 0) — lấy đúng một mức được chọn. Dòng "Tổng" cộng các nhóm.
  */
 export type ColumnRole = "keep" | "number" | "criterion" | "max" | "score" | "note";
 export interface SheetColumn {
@@ -51,7 +51,7 @@ export const KIND_LABEL: Record<RowKind, string> = {
 const clean = (s?: string | null) => (s ?? "").replace(/\s+/g, " ").trim();
 const cellAt = (t: V3TableAnalysis, row: number, gridStart: number): V3TableCell | undefined =>
   (t.cells ?? []).find((c) => c.row === row && c.gridStart <= gridStart && gridStart < c.gridStart + c.gridSpan);
-/** Text of a cell; a vertically merged continuation shows its origin's text. */
+/** Chữ của một ô; ô tiếp nối gộp dọc hiện chữ của ô bắt đầu gộp. */
 const textAt = (t: V3TableAnalysis, row: number, gridStart: number) =>
   clean(cellAt(t, row, gridStart)?.label || cellAt(t, row, gridStart)?.text);
 /** "Tiêu chí II" / "II." → "ii"; the last word of a total's label ("Tổng … Tiêu chí II") names the group it adds up. */
@@ -130,7 +130,7 @@ export function sheetRows(t: V3TableAnalysis, columns: SheetColumn[]): SheetRow[
       code: "",
     });
   }
-  // kinds: a row with deeper rows right below it is a group; children's points above the group's → pick one level
+  // loại dòng: dòng có dòng sâu hơn ngay dưới là nhóm; điểm các con vượt điểm nhóm → chọn một mức
   rows.forEach((row, i) => {
     if (row.level === -2) {
       row.kind = "total";
@@ -142,7 +142,7 @@ export function sheetRows(t: V3TableAnalysis, columns: SheetColumn[]): SheetRow[
       row.kind = row.max != null && sum > row.max + 1e-6 ? "pick" : "sum";
     } else row.kind = row.max != null ? "score" : "skip";
   });
-  // codes from the numbers: I → i, I.1 → i_1, II.1.2 → ii_1_2; totals: tong, tong_i…
+  // mã lấy từ số thứ tự: I → i, I.1 → i_1, II.1.2 → ii_1_2; dòng tổng: tong, tong_i…
   const taken = new Set<string>();
   const path: string[] = [];
   rows.forEach((row) => {
@@ -166,7 +166,7 @@ export function sheetRows(t: V3TableAnalysis, columns: SheetColumn[]): SheetRow[
   return rows;
 }
 
-/** Rows directly under row i (one level deeper, until a row of the same or a higher level). */
+/** Các dòng ngay dưới dòng i (sâu hơn một cấp, tới dòng cùng cấp hoặc cấp cao hơn). */
 export function childrenOf(rows: SheetRow[], i: number): SheetRow[] {
   const level = rows[i].level;
   if (level < 0) return [];
@@ -175,7 +175,7 @@ export function childrenOf(rows: SheetRow[], i: number): SheetRow[] {
   return out;
 }
 
-/** The cells to turn into variables and their fields, for every score / note column. */
+/** Các ô cần biến thành biến và trường của chúng, cho mọi cột điểm / ghi chú. */
 export function sheetPlan(columns: SheetColumn[], rows: SheetRow[], opts: { required: boolean; used: Set<string> }) {
   const cells: CellSpec[] = [];
   const fields: FieldSchema[] = [];
@@ -187,7 +187,7 @@ export function sheetPlan(columns: SheetColumn[], rows: SheetRow[], opts: { requ
   };
   const short = (row: SheetRow) => clean(`${row.number} ${row.label}`).slice(0, 80);
   for (const col of columns.filter((c) => c.role === "score" || c.role === "note")) {
-    const names = new Map<number, string>(); // row index → field name in this column
+    const names = new Map<number, string>(); // chỉ số dòng → tên trường trong cột này
     rows.forEach((row) => {
       if (row.kind !== "skip" && !(col.role === "note" && row.kind === "total"))
         names.set(row.row, name(`${col.code}_${row.code}`));
@@ -248,7 +248,7 @@ export function sheetPlan(columns: SheetColumn[], rows: SheetRow[], opts: { requ
       }
     });
   }
-  // a computed field without any source would be rejected: drop it and its cell
+  // trường tự tính không có nguồn nào sẽ bị từ chối: bỏ nó và ô của nó
   const empty = new Set(fields.filter((f) => f.compute && !f.compute.of.length).map((f) => f.name));
   return { cells: cells.filter((c) => !empty.has(c.key)), fields: fields.filter((f) => !empty.has(f.name)) };
 }

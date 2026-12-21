@@ -20,7 +20,7 @@ interface UseInnovationRoundsOptions {
   enabled?: boolean;
 }
 
-/** Paginated innovation rounds — GET /api/innovation-rounds */
+/** Đợt sáng kiến có phân trang — GET /api/innovation-rounds */
 export function useInnovationRounds({
   keyword,
   status,
@@ -44,7 +44,7 @@ export function useInnovationRounds({
     placeholderData: keepPreviousData,
   });
 
-  // Client-side prefetching for instant page switching (prefetch next page only when idle)
+  // Tải trước phía client để chuyển trang tức thì (chỉ tải trước trang kế khi rảnh)
   useEffect(() => {
     if (!isFetching && data && data.hasNext) {
       qc.prefetchQuery({
@@ -73,7 +73,7 @@ export function useInnovationRounds({
   };
 }
 
-/** Create innovation round */
+/** Tạo đợt sáng kiến */
 export function useCreateInnovationRound() {
   const qc = useQueryClient();
   return useMutation({
@@ -92,7 +92,7 @@ export function useCreateInnovationRound() {
   });
 }
 
-/** Update innovation round */
+/** Cập nhật đợt sáng kiến */
 export function useUpdateInnovationRound() {
   const qc = useQueryClient();
   return useMutation({
@@ -109,7 +109,7 @@ export function useUpdateInnovationRound() {
   });
 }
 
-/** Activate a saved draft. */
+/** Kích hoạt một đợt Nháp đã lưu. */
 export function useActivateInnovationRound() {
   const qc = useQueryClient();
   return useMutation({
@@ -121,7 +121,7 @@ export function useActivateInnovationRound() {
   });
 }
 
-/** Delete innovation round */
+/** Xóa đợt sáng kiến */
 export function useDeleteInnovationRound() {
   const qc = useQueryClient();
   return useMutation({
@@ -134,7 +134,7 @@ export function useDeleteInnovationRound() {
   });
 }
 
-/** Fetch detail of a single innovation round */
+/** Lấy chi tiết một đợt sáng kiến */
 export function useInnovationRoundDetail(id?: string) {
   return useQuery({
     queryKey: roundKeys.detail(id ?? ""),

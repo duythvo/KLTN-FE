@@ -1,6 +1,6 @@
 import type { V3ColumnSpec, V3TableAnalysis, V3TableCell } from "./api";
 import { FIELD_NAME, uniqueName } from "@/lib/variableNames";
-/** parked: picks outside the current range, rowOffset = absolute table row, restored when the range covers them again. */
+/** parked: các ô chọn nằm ngoài khoảng hiện tại, rowOffset = dòng tuyệt đối trong bảng, khôi phục khi khoảng lại bao gồm chúng. */
 export interface TableEdit {
   key: string;
   templateRow?: number;
@@ -81,7 +81,7 @@ export function cellColumn(cell: V3TableCell, start: number, columns: V3ColumnSp
 
 export function resizeTableEdit(table: V3TableAnalysis, edit: TableEdit, start: number, count: number): TableEdit {
   const previousStart = edit.templateRow ?? table.templateRow ?? table.headerRows;
-  // every pick in absolute rows, so typing an intermediate range ("1" before "12") never drops or shifts a variable
+  // mọi ô chọn tính theo dòng tuyệt đối, nên gõ một khoảng trung gian ("1" trước "12") không làm mất hay lệch biến nào
   const all = [
     ...edit.columns.map((c) => ({ ...c, rowOffset: previousStart + (c.rowOffset ?? 0) })),
     ...(edit.parked ?? []),

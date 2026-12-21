@@ -84,7 +84,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
 
   const isNew = isCreateMode || !id;
 
-  // ── 6 Khung Information States ──
+  // ── Trạng thái 6 khung thông tin ──
   const [innovationName, setInnovationName] = useState("");
   const [isScore, setIsScore] = useState(true);
   const [department, setDepartment] = useState(user?.departmentName || "Khoa Công nghệ thông tin");
@@ -92,7 +92,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
   const [selectedRoundId, setSelectedRoundId] = useState("");
   const { data: operationWindow, refetch: refreshOperationWindow } = useInnovationOperationWindow(selectedRoundId);
 
-  // ── Bottom 4 Tabs States ──
+  // ── Trạng thái 4 tab phía dưới ──
   const [activeTab, setActiveTab] = useState("overview");
 
   // Tab 1: Co-innovators
@@ -117,7 +117,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
     }
   }, [rounds, selectedRoundId]);
 
-  // If in edit mode, fetch existing innovation
+  // Ở chế độ sửa thì lấy sáng kiến có sẵn
   const {
     data: existingInnovationRes,
     isPending: loadingInnovation,
@@ -188,7 +188,7 @@ export function InnovationWorkspace({ innovationId: propId, isCreateMode = false
     setCoInnovators((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // Save / Create handler
+  // Xử lý Lưu / Tạo
   const handleSaveDraft = async (andSubmit = false) => {
     if (!editable) return;
     if (!innovationName.trim()) {

@@ -35,7 +35,7 @@ export default function MarkerTemplateFormPage({
   try {
     actor = String(JSON.parse(atob((getStoredToken() ?? "").split(".")[1])).sub ?? actor);
   } catch {
-    /* Standalone previews have no authenticated identity. */
+    /* Bản xem trước độc lập không có danh tính đăng nhập. */
   }
   const key = `kltn.marker-form.${actor}.${version.id}`;
   const [initial] = useState<MarkerFormValues>(() => {
@@ -55,7 +55,7 @@ export default function MarkerTemplateFormPage({
   const savedId = documentId || generated;
   const [preview, setPreview] = useState<Blob | null>(null);
   const [previewing, setPreviewing] = useState(false);
-  // modal, not a new tab: the form keeps its unsaved values and nothing is stored on the server
+  // hộp thoại, không phải tab mới: form giữ giá trị chưa lưu và không lưu gì lên server
   const showPreview = async (values: MarkerFormValues) => {
     setError("");
     setPreviewing(true);
@@ -113,7 +113,7 @@ export default function MarkerTemplateFormPage({
                   try {
                     localStorage.removeItem(key);
                   } catch {
-                    /* Already saved on the server. */
+                    /* Đã lưu trên server. */
                   }
                   onSaved?.(id);
                   try {
@@ -159,7 +159,7 @@ export default function MarkerTemplateFormPage({
                   try {
                     localStorage.removeItem(key);
                   } catch {
-                    /* The saved document is already on the server. */
+                    /* Văn bản đã lưu đã có trên server. */
                   }
                   onSaved?.(id);
                   try {

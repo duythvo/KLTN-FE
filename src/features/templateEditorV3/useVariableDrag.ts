@@ -1,14 +1,14 @@
 import { useEffect, useRef, type RefObject } from "react";
 
 /**
- * Drag & drop of variables directly on the pages painted by SuperDoc:
- *  - inline variable badge  → dropped between words / into another line or table cell (Alt on release: free floating box)
- *  - picture frame (chữ ký / ảnh) → moved freely (SuperDoc does not drag pictures held by a content control)
- * A press without movement is a click: it selects the variable in the right-hand column.
- * The pointer is captured before SuperDoc sees it, so dragging a badge never starts a text selection.
+ * Kéo thả biến trực tiếp trên các trang SuperDoc vẽ:
+ *  - badge biến inline → thả giữa các từ / sang dòng khác hoặc ô bảng (giữ Alt khi nhả: hộp nổi tự do)
+ *  - khung ảnh (chữ ký / ảnh) → di chuyển tự do (SuperDoc không kéo ảnh nằm trong content control)
+ * Nhấn mà không di chuyển là bấm: chọn biến ở cột bên phải.
+ * Con trỏ được bắt trước khi SuperDoc thấy, nên kéo badge không bao giờ bắt đầu chọn chữ.
  *
- * While dragging: a magnifier (loupe) above the pointer shows the page under it, enlarged, with the drop caret, since
- * the pointer and the dragged badge hide the exact spot; near the top/bottom edge the document scrolls by itself.
+ * Trong lúc kéo: kính lúp phía trên con trỏ hiện phóng to phần trang bên dưới kèm vị trí thả, vì con trỏ và badge
+ * đang kéo che mất đúng chỗ đó; gần mép trên/dưới văn bản tự cuộn.
  */
 export type DragSource =
   | { kind: "inline"; id: string; key: string; element: HTMLElement }
@@ -16,13 +16,13 @@ export type DragSource =
 
 export interface DropEvent {
   source: DragSource;
-  /** release point (viewport px) */
+  /** điểm nhả (px viewport) */
   x: number;
   y: number;
-  /** movement of the dragged element on the document since the press (viewport px, includes auto-scroll) */
+  /** độ dịch của phần tử đang kéo trên văn bản tính từ lúc nhấn (px viewport, gồm cả tự cuộn) */
   dx: number;
   dy: number;
-  /** pointer offset inside the dragged element at the press */
+  /** độ lệch con trỏ bên trong phần tử đang kéo lúc nhấn */
   grabX: number;
   grabY: number;
   alt: boolean;
@@ -30,7 +30,7 @@ export interface DropEvent {
 
 interface Options {
   enabled: boolean;
-  /** whether a painted variable can be dragged (picture fields need a frame, table cells stay in their column) */
+  /** biến đã vẽ có kéo được không (trường ảnh cần khung, ô bảng giữ trong cột) */
   sourceOf: (target: HTMLElement) => DragSource | null;
   onClick: (source: DragSource) => void;
   onDrop: (event: DropEvent) => void;
@@ -38,9 +38,9 @@ interface Options {
 
 const THRESHOLD = 4;
 const LOUPE = { width: 190, height: 96, zoom: 2, gap: 28 };
-const EDGE = 48; // px from the top/bottom of the scroll area where auto-scroll starts
+const EDGE = 48; // khoảng px từ mép trên/dưới vùng cuộn bắt đầu tự cuộn
 
-/** The element that scrolls the document (the editor host, or SuperDoc's own scroller in contained mode). */
+/** Phần tử cuộn văn bản (host trình soạn, hoặc thanh cuộn riêng của SuperDoc ở chế độ contained). */
 function scrollerOf(el: HTMLElement, host: HTMLElement): HTMLElement {
   for (let e: HTMLElement | null = el.parentElement; e && host.contains(e); e = e.parentElement) {
     const o = getComputedStyle(e).overflowY;
@@ -49,7 +49,7 @@ function scrollerOf(el: HTMLElement, host: HTMLElement): HTMLElement {
   return host;
 }
 
-/** Magnified view of the page under the pointer (a clone of the page, re-made when the pointer changes page). */
+/** Ảnh phóng to của trang dưới con trỏ (bản sao của trang, làm lại khi con trỏ sang trang khác). */
 function createLoupe() {
   const box = document.createElement("div");
   box.setAttribute("data-variable-drag-loupe", "");
@@ -68,7 +68,7 @@ function createLoupe() {
   });
   const stage = document.createElement("div");
   Object.assign(stage.style, { position: "absolute", left: "0", top: "0", transformOrigin: "0 0" });
-  const mark = document.createElement("div"); // drop caret (inline) or pointer cross (picture), drawn above the clone
+  const mark = document.createElement("div"); // vạch thả (inline) hoặc dấu chữ thập (ảnh), vẽ trên bản sao
   Object.assign(mark.style, { position: "absolute", pointerEvents: "none", background: "#f59e0b", display: "none" });
   box.append(stage, mark);
   document.body.appendChild(box);
@@ -100,7 +100,7 @@ function createLoupe() {
       }
       const r = target.getBoundingClientRect();
       const scale = r.width / (target.offsetWidth || r.width) || 1;
-      // the clone is unscaled (page px); viewport px / scale = page px; page px × zoom = loupe px
+      // bản sao không co giãn (px của trang); px viewport / scale = px trang; px trang × zoom = px kính lúp
       const k = LOUPE.zoom / scale;
       const px = (x - r.left) / scale,
         py = (y - r.top) / scale;
@@ -123,7 +123,7 @@ function createLoupe() {
           top: `${LOUPE.height / 2 - 4}px`,
         });
       }
-      // above the pointer; below it when there is no room at the top of the window
+      // phía trên con trỏ; phía dưới khi không đủ chỗ ở đầu cửa sổ
       const above = y - LOUPE.gap - LOUPE.height;
       Object.assign(box.style, {
         display: "block",
@@ -142,7 +142,7 @@ export function useVariableDrag(container: RefObject<HTMLElement | null>, option
   useEffect(() => {
     latest.current = options;
   });
-  /** true while a press that started on a variable is being handled (the document mouse-up must ignore it) */
+  /** true trong lúc xử lý một lần nhấn bắt đầu trên biến (mouse-up của văn bản phải bỏ qua nó) */
   const gesture = useRef(false);
 
   useEffect(() => {
@@ -158,7 +158,7 @@ export function useVariableDrag(container: RefObject<HTMLElement | null>, option
       const source = latest.current.sourceOf(e.target as HTMLElement);
       if (!source) return;
       swallow(e);
-      // while the editor applies a change a press on a variable is ignored (never handed to SuperDoc mid-update)
+      // trong lúc trình soạn áp thay đổi, nhấn lên biến bị bỏ qua (không bao giờ chuyển cho SuperDoc giữa lúc cập nhật)
       if (!latest.current.enabled) return;
       gesture.current = true;
       const box = source.element.getBoundingClientRect();
@@ -214,7 +214,7 @@ export function useVariableDrag(container: RefObject<HTMLElement | null>, option
         scrollTimer = window.setInterval(autoScroll, 16);
       };
 
-      /** Drop caret for an inline badge (null when the point is not in text or Alt makes it a floating box). */
+      /** Vạch thả cho badge inline (null khi điểm không nằm trong chữ hoặc giữ Alt để thành hộp nổi). */
       const caretRect = (x: number, y: number, alt: boolean): DOMRect | null => {
         if (source.kind !== "inline" || alt) return null;
         const doc = document as Document & { caretRangeFromPoint?: (x: number, y: number) => Range | null };
@@ -228,7 +228,7 @@ export function useVariableDrag(container: RefObject<HTMLElement | null>, option
         ghost!.style.left = `${x - start.grabX}px`;
         ghost!.style.top = `${y - start.grabY}px`;
         ghost!.style.outlineStyle = alt ? "solid" : "dashed";
-        const rect = caretRect(x, y, alt); // the ghost has pointer-events: none, hit-testing sees the page
+        const rect = caretRect(x, y, alt); // bóng kéo có pointer-events: none, hit-test nhìn thấy trang
         if (caret) {
           if (rect)
             Object.assign(caret.style, {
@@ -276,7 +276,7 @@ export function useVariableDrag(container: RefObject<HTMLElement | null>, option
         loupe?.remove();
         source.element.style.opacity = "";
         document.body.style.cursor = "";
-        // let the document mouse-up handler (fired right after) see that this press is ours
+        // để handler mouse-up của văn bản (chạy ngay sau) biết lần nhấn này là của mình
         window.setTimeout(() => {
           gesture.current = false;
         }, 80);
@@ -300,7 +300,7 @@ export function useVariableDrag(container: RefObject<HTMLElement | null>, option
       window.addEventListener("pointercancel", finish, true);
     };
 
-    // mousedown too: SuperDoc listens to both, neither may start a selection on a badge
+    // cả mousedown: SuperDoc nghe cả hai, không cái nào được bắt đầu chọn chữ trên badge
     const onMouseDown = (e: MouseEvent) => {
       if (e.button === 0 && latest.current.sourceOf(e.target as HTMLElement)) swallow(e);
     };

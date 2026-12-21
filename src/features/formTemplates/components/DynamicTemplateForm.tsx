@@ -33,7 +33,7 @@ export function DynamicTemplateForm({
   roundId?: string;
   readOnly?: boolean;
   onChange?: (values: MarkerFormValues) => void;
-  /** latest source context (which author / innovation each auto-filled row belongs to); the page saves it with a draft */
+  /** ngữ cảnh nguồn mới nhất (mỗi dòng tự điền thuộc tác giả / sáng kiến nào); trang lưu nó cùng bản nháp */
   onContextChange?: (context: SourceContext) => void;
   /** round and innovation are given by the page (đăng ký / sửa sáng kiến): no pickers, only "Cập nhật dữ liệu" */
   fixedContext?: boolean;

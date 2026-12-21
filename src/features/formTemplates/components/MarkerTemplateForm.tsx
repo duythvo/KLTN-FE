@@ -7,12 +7,12 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { prefillValues, sourceLabel, type PrefillContext } from "@/features/templateEditorV3/sources";
 import { computeValues } from "../computed";
-/** Rows come from a list (innovations of the round, a system list such as people with a title): no row is added or removed by hand. */
+/** Dòng lấy từ một danh sách (sáng kiến của đợt, danh sách hệ thống như người có chức danh): không thêm / bớt dòng bằng tay. */
 const listSource = (field: FieldSchema) =>
   field.source?.kind === "innovations" ||
   field.source?.kind === "authors" ||
   (field.source?.kind === "system" && !!field.columns);
-/** Author column without data in the system (birth date, title, share…): the person filling the form types it. */
+/** Cột tác giả không có dữ liệu trong hệ thống (ngày sinh, chức danh, tỉ lệ đóng góp…): người điền tự nhập. */
 const emptyAuthorCell = (field: FieldSchema, value: unknown) =>
   field.source?.kind === "author" && (value == null || value === "");
 import type { FieldSchema } from "@/services/formTemplate.types";
@@ -499,7 +499,7 @@ export function MarkerTemplateForm({
   );
   const user = prefill?.user,
     innovation = prefill?.innovation;
-  // the profile / innovation usually arrive after the first render: fill what is still empty when they do
+  // hồ sơ / sáng kiến thường tới sau lần render đầu: khi tới thì điền vào những ô còn trống
   const [prefilledFrom, setPrefilledFrom] = useState({ user, innovation });
   if (!readOnly && (prefilledFrom.user !== user || prefilledFrom.innovation !== innovation)) {
     setPrefilledFrom({ user, innovation });

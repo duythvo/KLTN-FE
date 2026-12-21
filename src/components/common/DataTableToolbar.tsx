@@ -5,30 +5,30 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export interface DataTableToolbarProps {
-  /** Keyword value for search input */
+  /** Từ khóa trong ô tìm kiếm */
   searchValue?: string;
-  /** Callback on search input change */
+  /** Callback khi ô tìm kiếm thay đổi */
   onSearchChange?: (value: string) => void;
-  /** Callback when search button clicked or Enter pressed */
+  /** Callback khi bấm nút tìm hoặc nhấn Enter */
   onSearch?: ((term: string) => void) | (() => void);
-  /** Placeholder text for search input */
+  /** Chữ gợi ý trong ô tìm kiếm */
   searchPlaceholder?: string;
   searchId?: string;
-  /** Callback to reset all filters */
+  /** Callback xóa mọi bộ lọc */
   onReset?: () => void;
-  /** Whether any filter is currently applied to show reset button */
+  /** Đang có bộ lọc nào không (để hiện nút xóa lọc) */
   hasActiveFilters?: boolean;
-  /** Additional filter dropdowns (Selects, Date pickers, etc.) */
+  /** Các bộ lọc thêm (Select, chọn ngày, v.v.) */
   filters?: React.ReactNode;
-  /** Optional action elements on the right of the toolbar */
+  /** Các phần tử hành động bên phải thanh công cụ (tùy chọn) */
   actions?: React.ReactNode;
-  /** Children can also be passed for custom filter layout */
+  /** Có thể truyền children để tự bố trí bộ lọc */
   children?: React.ReactNode;
   className?: string;
 }
 
 /**
- * Standardized Search & Filter toolbar matching the project's UI standard.
+ * Thanh tìm kiếm & lọc chuẩn theo UI của dự án.
  */
 export function DataTableToolbar({
   searchValue = "",

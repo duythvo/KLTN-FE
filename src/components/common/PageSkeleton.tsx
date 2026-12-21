@@ -1,6 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** Generic page placeholder (title, KPI row, table) shown while a page's code or data loads. */
+/** Khung chờ chung của trang (tiêu đề, hàng KPI, bảng) trong lúc tải code hoặc dữ liệu. */
 export function PageSkeleton({ text = "Đang tải trang…" }: { text?: string }) {
   return (
     <div role="status" aria-live="polite" className="w-full space-y-6">

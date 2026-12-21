@@ -63,7 +63,7 @@ export interface InnovationFormDataRequest {
 
 export interface InnovationCreateRequest {
   innovationRoundId?: string;
-  /** Required — min 1 char */
+  /** Bắt buộc — tối thiểu 1 ký tự */
   innovationName: string;
   basicText?: string;
   action?: string;

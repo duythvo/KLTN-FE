@@ -6,23 +6,23 @@ import { cn } from "@/lib/utils";
 import { HelpHint } from "@/components/common/HelpHint";
 
 export interface ColumnDef<T> {
-  /** Column header label or custom render node */
+  /** Nhãn tiêu đề cột hoặc node tự vẽ */
   header: React.ReactNode;
-  /** Property key of the row object */
+  /** Khóa thuộc tính của đối tượng dòng */
   accessorKey?: keyof T;
-  /** Custom cell renderer */
+  /** Hàm tự vẽ ô */
   cell?: (item: T, index: number) => React.ReactNode;
-  /** Additional class names for each cell in this column */
+  /** Class thêm cho mỗi ô của cột */
   className?: string;
-  /** Additional class names for the header cell */
+  /** Class thêm cho ô tiêu đề */
   headerClassName?: string;
   /** Text alignment */
   align?: "left" | "center" | "right";
-  /** Optional width constraint (e.g. "w-14", "min-w-[200px]") */
+  /** Ràng buộc độ rộng (tùy chọn, vd. "w-14", "min-w-[200px]") */
   width?: string;
-  /** Hide the column — e.g. when a filter pins its value, so every row would repeat it (UI_RULES §10) */
+  /** Ẩn cột — vd. khi bộ lọc đã cố định giá trị, mọi dòng sẽ lặp lại giá trị đó (UI_RULES §10) */
   hidden?: boolean;
-  /** Short explanation shown in a "?" popover next to the header (UI_RULES §11) */
+  /** Giải thích ngắn trong ô "?" cạnh tiêu đề cột (UI_RULES §11) */
   help?: React.ReactNode;
 }
 
@@ -35,32 +35,32 @@ export interface DataTableProps<T> {
   isLoading?: boolean;
   /** Error indicator */
   isError?: boolean;
-  /** Custom error message */
+  /** Thông báo lỗi tùy chỉnh */
   errorMessage?: string;
-  /** Main message when data is empty */
+  /** Thông báo chính khi không có dữ liệu */
   emptyMessage?: string;
-  /** Optional secondary description when data is empty */
+  /** Mô tả phụ khi không có dữ liệu (tùy chọn) */
   emptyDescription?: string;
-  /** Optional icon for empty state */
+  /** Icon cho trạng thái rỗng (tùy chọn) */
   emptyIcon?: React.ComponentType<{ className?: string }>;
-  /** Optional CTA node for empty state (e.g. Create button) */
+  /** Nút hành động cho trạng thái rỗng (tùy chọn, vd. nút Tạo) */
   emptyAction?: React.ReactNode;
-  /** Row click callback */
+  /** Callback khi bấm vào dòng */
   onRowClick?: (item: T, index: number) => void;
-  /** Function to extract unique key for each row */
+  /** Hàm lấy khóa duy nhất của mỗi dòng */
   rowKey?: (item: T, index: number) => string | number;
-  /** Alias for rowKey */
+  /** Tên khác của rowKey */
   keyExtractor?: (item: T, index: number) => string | number;
-  /** Pagination configuration matching PaginationProps */
+  /** Cấu hình phân trang (giống PaginationProps) */
   pagination?: PaginationProps;
-  /** Custom table body or extra content if not using columns mapping */
+  /** Thân bảng tự vẽ hoặc nội dung thêm khi không dùng columns */
   children?: React.ReactNode;
   className?: string;
   mobileCards?: boolean;
 }
 
 /**
- * Standardized DataTable component with integrated shadcn/ui Table and bottom Pagination.
+ * Bảng dữ liệu chuẩn: Table của shadcn/ui kèm phân trang ở dưới.
  */
 export function DataTable<T>({
   columns: allColumns = [],

@@ -2,8 +2,8 @@ import type { ComponentType, ReactNode } from "react";
 import { HelpHint } from "./HelpHint";
 
 /**
- * Header of a section inside a card or form step (UI_RULES §8): brand icon + text-base semibold title,
- * optional actions on the right, divider underneath. Use it instead of ad-hoc uppercase/coloured labels.
+ * Tiêu đề một mục trong thẻ hoặc bước của form (UI_RULES §8): icon thương hiệu + tiêu đề text-base semibold,
+ * nút hành động bên phải (tùy chọn), đường kẻ bên dưới. Dùng thay cho các nhãn viết hoa / tô màu tự chế.
  */
 export function SectionHeader({
   icon: Icon,

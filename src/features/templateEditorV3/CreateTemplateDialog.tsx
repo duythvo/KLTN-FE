@@ -9,8 +9,8 @@ import { AUDIENCES, TEMPLATE_TYPES, type V3UploadState } from "./templateMeta";
 import { TemplateTypeSelect } from "./TemplateTypeSelect";
 
 /**
- * "Tạo biểu mẫu Word v3": the Word file, name, scope, audience, type. Shown on the editor page itself, so the
- * editor (SuperDoc, ~5 s to start) is already starting behind it while the user picks the file and fills it in.
+ * "Tạo biểu mẫu Word v3": file Word, tên, phạm vi, đối tượng, loại. Hiện ngay trên trang trình soạn, nên trình soạn
+ * (SuperDoc, ~5 giây để khởi động) đã khởi động phía sau trong lúc người dùng chọn file và điền thông tin.
  */
 export function CreateTemplateDialog({
   initial,

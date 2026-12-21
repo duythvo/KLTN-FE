@@ -6,21 +6,21 @@ import { HelpHint } from "./HelpHint";
 export interface DataTableCardProps {
   /** Title text */
   title?: React.ReactNode;
-  /** Semantic icon component for the title (20px) */
+  /** Icon ngữ nghĩa cho tiêu đề (20px) */
   titleIcon?: React.ComponentType<{ className?: string }>;
-  /** Alias for titleIcon */
+  /** Tên khác của titleIcon */
   icon?: React.ComponentType<{ className?: string }>;
-  /** Total items count shown in the badge — only for lists WITHOUT Pagination (it already prints the total) */
+  /** Tổng số mục hiện trong badge — chỉ cho danh sách KHÔNG có phân trang (phân trang đã in tổng) */
   badgeCount?: number;
-  /** Alias for badgeCount */
+  /** Tên khác của badgeCount */
   totalCount?: number;
-  /** Action buttons on the right side of the card header (Refresh, Create, etc.) */
+  /** Các nút hành động bên phải tiêu đề thẻ (Làm mới, Tạo, v.v.) */
   headerActions?: React.ReactNode;
-  /** Guidance in a "?" popover beside the title */
+  /** Hướng dẫn trong ô "?" cạnh tiêu đề */
   help?: React.ReactNode;
-  /** Search and filter toolbar element (DataTableToolbar) */
+  /** Thanh tìm kiếm và bộ lọc (DataTableToolbar) */
   toolbar?: React.ReactNode;
-  /** Main content (usually the DataTable component) */
+  /** Nội dung chính (thường là DataTable) */
   children: React.ReactNode;
   className?: string;
   contentClassName?: string;

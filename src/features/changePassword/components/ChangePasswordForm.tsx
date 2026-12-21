@@ -68,7 +68,7 @@ export function ChangePasswordForm() {
 
   const [validationError, setValidationError] = useState<string | null>(null);
 
-  // Criteria validation checks for new password
+  // Kiểm tra các tiêu chí của mật khẩu mới
   const hasMinLength = newPassword.length >= 8;
   const hasUpperLower = /[a-z]/.test(newPassword) && /[A-Z]/.test(newPassword);
   const hasNumber = /\d/.test(newPassword);

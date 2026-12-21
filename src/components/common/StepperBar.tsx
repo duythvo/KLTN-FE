@@ -2,8 +2,8 @@ import { CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
- * Horizontal wizard steps: done steps green with a tick, the current one blue, connector lines only between circles.
- * `canGoTo` decides which steps are clickable (default: steps already reached).
+ * Các bước của wizard theo chiều ngang: bước đã xong màu xanh lá có dấu tick, bước hiện tại màu xanh dương, chỉ có
+ * đường nối giữa các vòng tròn. `canGoTo` quyết định bước nào bấm được (mặc định: các bước đã tới).
  */
 export function StepperBar({
   steps,

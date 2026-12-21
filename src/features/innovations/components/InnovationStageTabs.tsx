@@ -2,8 +2,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ALL_STAGE, stagesOf, type ListScope } from "../listStages";
 
 /**
- * Stage filter of the faculty/school innovation lists ("Tất cả" by default), with each stage's count.
- * The chosen stage is sent to the API; nothing is filtered in the browser.
+ * Bộ lọc giai đoạn của danh sách sáng kiến cấp Khoa / Trường (mặc định "Tất cả"), kèm số lượng từng giai đoạn.
+ * Giai đoạn được gửi lên API; trình duyệt không tự lọc gì.
  */
 export function InnovationStageSelect({
   scope,

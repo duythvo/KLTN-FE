@@ -12,9 +12,9 @@ import { canUseInnovation } from "@/lib/roleUtils";
 
 /**
  * DashboardLayout
- * - Protected route: redirects to /login if not authenticated
- * - Shows a full-screen spinner while the initial user-info fetch is in-flight
- * - Sidebar (white, full-height) + Header (iuh-blue) + Outlet (gray content area)
+ * - Route được bảo vệ: chuyển về /login nếu chưa đăng nhập
+ * - Hiện spinner toàn màn hình trong lúc lấy thông tin người dùng lần đầu
+ * - Sidebar (trắng, cao hết màn hình) + Header (xanh IUH) + Outlet (vùng nội dung xám)
  */
 export function DashboardLayout() {
   const { user, isAuthenticated, isLoadingUser } = useAuth();
@@ -24,7 +24,7 @@ export function DashboardLayout() {
 
   const isVisualEditor = location.pathname.includes("/visual-editor");
 
-  // Automatically collapse left desktop sidebar when navigating into visual editor
+  // Tự thu gọn sidebar trái trên desktop khi vào trình soạn trực quan
   useEffect(() => {
     if (isVisualEditor) {
       setIsDesktopCollapsed(true);
@@ -43,7 +43,7 @@ export function DashboardLayout() {
   }
 
   if (!isAuthenticated) {
-    // deep links (e.g. the voting QR) return here right after login
+    // link sâu (vd. mã QR biểu quyết) quay lại đây ngay sau khi đăng nhập
     const target = location.pathname + location.search;
     if (location.pathname === "/") return <Navigate to="/login" replace />;
     rememberReturnPath(target);
@@ -60,7 +60,7 @@ export function DashboardLayout() {
   const noModule = !canUseInnovation(user) && !["/profile", "/change-password"].includes(location.pathname);
 
   return (
-    // Outer wrapper fills the full viewport — flex row
+    // Lớp bọc ngoài phủ toàn bộ viewport — flex row
     <div className="flex h-screen overflow-hidden bg-slate-50">
       {/* ── Fixed-height sidebar (white) with desktop collapse support ──── */}
       <Sidebar

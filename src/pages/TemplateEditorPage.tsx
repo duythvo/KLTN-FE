@@ -6,7 +6,7 @@ import { LegacyTemplateNotice } from "@/features/templateEditorV3/LegacyTemplate
 import { isV3Engine } from "@/services/formTemplate.types";
 const TemplateDocxEditorPage = lazy(() => import("./TemplateDocxEditorPage"));
 
-/** /templates/:id/visual-editor: the v3 Word editor; a template of a removed engine is made again on v3. */
+/** /templates/:id/visual-editor: trình soạn Word v3; biểu mẫu của engine đã gỡ thì làm lại trên v3. */
 export default function TemplateEditorPage() {
   const { id = "" } = useParams();
   const query = useQuery({

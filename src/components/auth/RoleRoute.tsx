@@ -12,9 +12,8 @@ interface RoleRouteProps {
 }
 
 /**
- * Route Guard for role-based access control (RBAC).
- * Blocks unauthorized users, redirects to safe page (default /dashboard),
- * and triggers an explicit 403 / Access Denied warning toast.
+ * Chặn route theo vai trò (RBAC).
+ * Người không có quyền bị chuyển về trang an toàn (mặc định /dashboard) kèm thông báo 403 / Không có quyền.
  */
 export function RoleRoute({ children, allowedRoles, check, redirectTo = "/dashboard" }: RoleRouteProps) {
   const { user, isAuthenticated, isLoadingUser } = useAuth();
@@ -43,7 +42,7 @@ export function RoleRoute({ children, allowedRoles, check, redirectTo = "/dashbo
   }
 
   if (!hasPermission) {
-    // fixed toast id: sonner keeps a single toast even if this renders twice
+    // id toast cố định: sonner chỉ giữ một toast dù component render hai lần
     toast.warning("Truy cập bị từ chối: Bạn không có quyền truy cập trang này", {
       id: "rbac-access-denied",
       description: "Yêu cầu quyền quản trị hoặc vai trò phù hợp.",

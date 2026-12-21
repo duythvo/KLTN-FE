@@ -17,24 +17,24 @@ export interface StatKpiCardProps {
   };
   icon: React.ComponentType<{ className?: string }>;
   colorTheme?: "blue" | "purple" | "emerald" | "amber" | "rose" | "cyan" | "slate";
-  /** 0–1: draws a small bar showing this value's share of a total. */
+  /** 0–1: vẽ thanh nhỏ thể hiện tỉ lệ của giá trị này trên tổng. */
   share?: number;
   /** Caption next to the share bar, e.g. "của hồ sơ đã nộp". */
   shareLabel?: string;
-  /** Position in a row of cards, used to stagger the entrance animation. */
+  /** Vị trí trong hàng thẻ, dùng để so le hiệu ứng xuất hiện. */
   index?: number;
   className?: string;
   compact?: boolean;
-  /** Makes the card a toggle button (e.g. a list filter); `selected` marks the active one. */
+  /** Biến thẻ thành nút bật/tắt (vd. bộ lọc danh sách); `selected` đánh dấu thẻ đang chọn. */
   onClick?: () => void;
   selected?: boolean;
-  /** Warning state (e.g. a quota is exceeded): red border and background. */
+  /** Trạng thái cảnh báo (vd. vượt hạn mức): viền và nền đỏ. */
   alert?: boolean;
-  /** Extra content under the value (a progress bar, a status line). */
+  /** Nội dung thêm dưới giá trị (thanh tiến độ, dòng trạng thái). */
   children?: React.ReactNode;
 }
 
-/** Flat IUH colours (validated for colour-blind separation); text always stays slate. */
+/** Màu phẳng IUH (đã kiểm tra phân biệt cho người mù màu); chữ luôn màu slate. */
 export const KPI_COLORS = {
   blue: { accent: "#21409A", chip: "bg-blue-50 text-[#21409A] ring-blue-100" },
   purple: { accent: "#21409A", chip: "bg-blue-50 text-[#21409A] ring-blue-100" },

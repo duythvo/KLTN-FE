@@ -2,15 +2,15 @@ import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 
 /**
- * Merges Tailwind CSS class names using clsx + tailwind-merge.
- * This is the standard shadcn/ui utility used across all components.
+ * Gộp class Tailwind CSS bằng clsx + tailwind-merge.
+ * Tiện ích chuẩn của shadcn/ui dùng trong mọi component.
  */
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
 /**
- * Extracts a friendly error message from Axios / backend response or Error instance.
+ * Lấy thông báo lỗi dễ hiểu từ response của Axios / backend hoặc từ Error.
  */
 export function getErrorMessage(err: unknown, fallback = "Có lỗi xảy ra"): string {
   if (!err) return fallback;
@@ -19,7 +19,7 @@ export function getErrorMessage(err: unknown, fallback = "Có lỗi xảy ra"): 
   return candidate && isUserFacingMessage(candidate) ? shorten(candidate.trim()) : fallback;
 }
 
-/** A long business message (e.g. the list of missing fields) is cut after the last whole item that fits. */
+/** Thông điệp nghiệp vụ dài (vd. danh sách trường còn thiếu) được cắt sau mục trọn vẹn cuối cùng vừa đủ chỗ. */
 function shorten(text: string, max = 300): string {
   if (text.length <= max) return text;
   const cut = text.lastIndexOf("; ", max);
@@ -27,8 +27,8 @@ function shorten(text: string, max = 300): string {
 }
 
 /**
- * UI_RULES §4: never show stack traces, raw JSON or technical errors.
- * Business messages from the backend (short, human sentences) pass through.
+ * UI_RULES §4: không bao giờ hiện stack trace, JSON thô hay lỗi kỹ thuật.
+ * Thông điệp nghiệp vụ từ backend (câu ngắn, dễ hiểu) thì hiện nguyên.
  */
 function isUserFacingMessage(message: string): boolean {
   const text = message.trim();
@@ -38,7 +38,7 @@ function isUserFacingMessage(message: string): boolean {
   );
 }
 
-/** Pages scroll inside DashboardLayout's <main>, not window — scroll both to be safe. */
+/** Trang cuộn bên trong <main> của DashboardLayout, không phải window — cuộn cả hai cho chắc. */
 export function scrollPageToTop() {
   document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
   window.scrollTo({ top: 0, behavior: "smooth" });

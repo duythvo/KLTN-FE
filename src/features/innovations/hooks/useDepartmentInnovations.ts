@@ -8,7 +8,7 @@ interface UseDepartmentInnovationsOptions {
   roundId?: string;
   status?: string;
   keyword?: string;
-  /** Faculty list tab (see listStages.ts); without it the legacy status filter is used. */
+  /** Tab danh sách cấp Khoa (xem listStages.ts); không có thì dùng bộ lọc trạng thái kiểu cũ. */
   stage?: string;
   enabled?: boolean;
 }

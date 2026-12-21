@@ -1,6 +1,6 @@
 /**
- * Shared UI copy (toasts, confirm dialogs, error fallbacks) — UI_RULES §4.
- * Success: "<Động từ> <đối tượng> thành công"; failure: "Không thể <động từ> <đối tượng>"; ≤ 60 chars.
+ * Chữ dùng chung trên giao diện (toast, hộp xác nhận, thông báo lỗi dự phòng) — UI_RULES §4.
+ * Thành công: "<Động từ> <đối tượng> thành công"; thất bại: "Không thể <động từ> <đối tượng>"; ≤ 60 ký tự.
  */
 export const COMMON_UI_MESSAGES = {
   // Innovation rounds
@@ -77,7 +77,7 @@ export const COMMON_UI_MESSAGES = {
   // Generic
   serverUnreachable: "Không thể kết nối máy chủ, vui lòng thử lại sau",
   actionFailed: "Không thể thực hiện thao tác",
-  // Form templates (Word v3)
+  // Biểu mẫu (Word v3)
   templateDraftRestored: "Khôi phục bản nháp thành công",
   formTemplateSaved: "Lưu biểu mẫu thành công",
   formTemplateSaveFailed: "Không thể lưu biểu mẫu",

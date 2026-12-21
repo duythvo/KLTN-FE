@@ -7,7 +7,7 @@ import type {
   TemplateVersionInfo,
 } from "@/services/formTemplate.types";
 
-/** `original` null: a new v3 version whose original is unchanged (metadata.originalSha256 names it, not uploaded again). */
+/** `original` null: phiên bản v3 mới giữ nguyên file gốc (metadata.originalSha256 chỉ định, không tải lại). */
 export function markerTemplateMultipart(
   metadata: MarkerTemplateSaveRequest,
   original: File | null,
@@ -43,7 +43,7 @@ export const markerTemplateApi = {
       missingPolicy,
       context,
     }),
-  /** Filled document for an on-screen preview; nothing is stored. */
+  /** Văn bản đã điền để xem trước trên màn hình; không lưu gì. */
   preview: (
     id: string,
     versionId: string,

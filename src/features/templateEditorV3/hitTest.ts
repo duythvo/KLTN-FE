@@ -1,10 +1,10 @@
 /**
- * Maps a point on the pages painted by SuperDoc to a Document API text point (paragraph id + character offset +
- * story), used to drop a dragged variable where the mouse is released.
+ * Đổi một điểm trên các trang do SuperDoc vẽ thành điểm văn bản của Document API (id đoạn + offset ký tự + story),
+ * dùng để thả biến đang kéo vào đúng chỗ nhả chuột.
  *
- * SuperDoc paints every paragraph line inside an element carrying `data-source-node-id` (= Document API blockId) and
- * `data-layout-story` ("body", "textbox:tb0"…). Offsets count the paragraph's own text, so painted decorations are
- * skipped: list markers ("-", "1."), the tab after a marker, the placeholder of an empty paragraph, control labels.
+ * SuperDoc vẽ mỗi dòng của đoạn trong một phần tử mang `data-source-node-id` (= blockId của Document API) và
+ * `data-layout-story` ("body", "textbox:tb0"…). Offset chỉ đếm chữ của chính đoạn, nên bỏ qua phần trang trí được vẽ:
+ * dấu đầu dòng ("-", "1."), tab sau dấu đầu dòng, chữ giữ chỗ của đoạn rỗng, nhãn control.
  */
 export interface TextPoint {
   blockId: string;
@@ -30,14 +30,14 @@ function caretAt(x: number, y: number): { node: Node; offset: number } | null {
   return range ? { node: range.startContainer, offset: range.startOffset } : null;
 }
 
-/** "body" → body story; "textbox:tb0" → that text box. Other stories (header, footer, notes) are not drop targets. */
+/** "body" → story thân văn bản; "textbox:tb0" → hộp văn bản đó. Story khác (header, footer, ghi chú) không thả vào được. */
 export function storyOf(attr: string | null | undefined): TextPoint["story"] | null {
   if (!attr || attr === "body") return { kind: "story", storyType: "body" };
   const textbox = /^textbox:(.+)$/.exec(attr);
   return textbox ? { kind: "story", storyType: "textbox", textboxId: textbox[1] } : null;
 }
 
-/** The fragment of one paragraph (list markers also carry data-source-node-id: skip them). */
+/** Mảnh của một đoạn (dấu đầu dòng cũng mang data-source-node-id: bỏ qua). */
 function paragraphOf(el: Element | null): HTMLElement | null {
   let host = el?.closest<HTMLElement>("[data-source-node-id]") ?? null;
   while (host && host.closest(".superdoc-list-marker"))
@@ -45,12 +45,12 @@ function paragraphOf(el: Element | null): HTMLElement | null {
   return host;
 }
 
-/** Text nodes of the paragraph's own text, across every fragment it was split into (page breaks), in order. */
+/** Các text node của chữ thuộc đoạn, qua mọi mảnh đoạn bị tách (ngắt trang), theo thứ tự. */
 function textNodes(blockId: string, root: ParentNode): Text[] {
   const out: Text[] = [];
   const selector = `[data-source-node-id="${CSS.escape(blockId)}"]`;
   for (const host of root.querySelectorAll<HTMLElement>(selector)) {
-    if (host.closest(NOT_TEXT) || host.parentElement?.closest(selector)) continue; // marker / nested duplicate
+    if (host.closest(NOT_TEXT) || host.parentElement?.closest(selector)) continue; // dấu đầu dòng / bản lồng trùng
     const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT, {
       acceptNode: (n) => (n.parentElement?.closest(NOT_TEXT) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
     });
@@ -59,7 +59,7 @@ function textNodes(blockId: string, root: ParentNode): Text[] {
   return out;
 }
 
-/** The painted line under (or vertically level with) the point, when the point is not on a character. */
+/** Dòng đã vẽ ngay dưới (hoặc ngang hàng) điểm, khi điểm không nằm trên ký tự nào. */
 function lineAt(x: number, y: number): HTMLElement | null {
   const hit = document.elementFromPoint(x, y)?.closest<HTMLElement>(".superdoc-line");
   if (hit) return hit;
@@ -104,8 +104,8 @@ export function textPointAt(x: number, y: number, root: ParentNode = document): 
       offset += n.data.length;
     }
   }
-  // Point beside the text of a line (indent, centred line, after the last word, empty paragraph):
-  // start of the line when left of its first character, end of the line otherwise.
+  // Điểm nằm cạnh chữ của dòng (thụt lề, dòng căn giữa, sau từ cuối, đoạn rỗng):
+  // đầu dòng nếu ở bên trái ký tự đầu, còn lại là cuối dòng.
   const inLine = line ? nodes.filter((n) => line.contains(n)) : [];
   if (!inLine.length) return { blockId, offset: 0, story };
   const first = inLine[0];

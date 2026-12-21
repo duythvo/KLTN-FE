@@ -7,9 +7,9 @@ import type { FieldSchema, MarkerFieldType } from "@/services/formTemplate.types
 export interface ValidationPreset {
   id: string;
   label: string;
-  /** shown under the input and as the error message */
+  /** hiện dưới ô nhập và làm thông báo lỗi */
   hint?: string;
-  /** types the preset applies to (the type select switches to the first one) */
+  /** các kiểu trường mẫu kiểm tra áp dụng được (ô chọn kiểu chuyển sang kiểu đầu tiên) */
   types: MarkerFieldType[];
   patch: Partial<FieldSchema>;
   /** asks for the maximum (điểm 0..N) */
@@ -70,7 +70,7 @@ export const VALIDATION_PRESETS: ValidationPreset[] = [
 
 export const presetOf = (field: Pick<FieldSchema, "preset">) => VALIDATION_PRESETS.find((p) => p.id === field.preset);
 
-/** Patch that applies a preset (undefined: clear it); the previous preset's rules are dropped first. */
+/** Bản vá để áp một mẫu kiểm tra (undefined: bỏ mẫu); quy tắc của mẫu trước bị bỏ trước. */
 export function applyPreset(field: FieldSchema, id: string | undefined, max?: number): Partial<FieldSchema> {
   const clear: Partial<FieldSchema> = { preset: undefined, pattern: undefined, min: undefined, max: undefined };
   if (presetOf(field)?.patch.options) Object.assign(clear, { options: undefined, optionKeys: undefined });
@@ -87,7 +87,7 @@ export function applyPreset(field: FieldSchema, id: string | undefined, max?: nu
   };
 }
 
-/** Extra check a pattern cannot express. */
+/** Kiểm tra thêm mà pattern không diễn tả được. */
 export function presetIssue(field: Pick<FieldSchema, "preset">, text: string): string | null {
   if (field.preset === "academic_year") {
     const m = /^(\d{4})-(\d{4})$/.exec(text);

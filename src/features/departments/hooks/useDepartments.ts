@@ -43,7 +43,7 @@ export function useDepartments({ keyword, page = 0, size = 10, enabled = true }:
   };
 }
 
-/** Hook to fetch all departments for dropdown selection (large page size) */
+/** Hook lấy toàn bộ khoa cho ô chọn (kích thước trang lớn) */
 export function useAllDepartments() {
   const { data, isLoading } = useQuery({
     queryKey: [...departmentKeys.all, "all-select"],

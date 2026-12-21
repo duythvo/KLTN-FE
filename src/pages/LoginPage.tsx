@@ -3,14 +3,14 @@ import { LoginForm } from "@/features/auth/components/LoginForm";
 import { loginTarget } from "@/lib/sessionGuard";
 import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-// Real IUH official logos
+// Logo chính thức thật của IUH
 import iuhLogoFull from "@/assets/1. Logo chính thức/Logo chính thức.webp";
 import iuhLogoMark from "@/assets/2. Logo rút gọn/Logo rút gọn.webp";
 
 /**
  * LoginPage
- * Full-screen IUH-branded login page using real university logos.
- * Default export enables React.lazy() code-splitting.
+ * Trang đăng nhập toàn màn hình theo nhận diện IUH, dùng logo thật của trường.
+ * Export mặc định để React.lazy() tách bundle.
  */
 function LoginPage() {
   const { isAuthenticated, isLoadingUser } = useAuth();
@@ -18,7 +18,7 @@ function LoginPage() {
   const { search } = useLocation();
 
   useEffect(() => {
-    // Preload dashboard page chunk in background so navigation after login is instant
+    // Tải trước chunk trang dashboard ở nền để sau khi đăng nhập chuyển trang tức thì
     import("@/pages/DashboardStatisticsPage");
   }, []);
 

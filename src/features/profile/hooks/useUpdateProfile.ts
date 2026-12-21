@@ -11,10 +11,10 @@ async function updateUser(userId: string, payload: UserUpdateRequest): Promise<U
 }
 
 /**
- * Mutation hook for PUT /users/{userId}.
- * On success: invalidates the profile cache and refreshes AuthContext user.
+ * Hook mutation cho PUT /users/{userId}.
+ * Thành công: làm mới cache hồ sơ và cập nhật user trong AuthContext.
  *
- * Usage:
+ * Cách dùng:
  *   const { mutate: updateProfile, isPending } = useUpdateProfile();
  *   updateProfile({ fullName, email, phoneNumber });
  */
@@ -28,9 +28,9 @@ export function useUpdateProfile() {
       return updateUser(user.id, payload);
     },
     onSuccess: async () => {
-      // Invalidate profile cache so the query re-fetches fresh data
+      // Làm mới cache hồ sơ để query lấy lại dữ liệu mới
       await queryClient.invalidateQueries({ queryKey: profileKeys.me() });
-      // Also refresh the global AuthContext user object
+      // Đồng thời cập nhật user trong AuthContext
       await refreshUser();
     },
   });

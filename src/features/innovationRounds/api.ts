@@ -10,7 +10,7 @@ import type { ApiResponse } from "@/services/auth.types";
 export const innovationRoundApi = {
   getOperationWindow: (id: string) =>
     apiClient.get<ApiResponse<InnovationOperationWindow>>(`/api/innovation-rounds/${id}/operation-window`),
-  /** GET /api/innovation-rounds — paginated, filtered */
+  /** GET /api/innovation-rounds — có phân trang, có lọc */
   getAll: (params?: {
     keyword?: string;
     status?: string;

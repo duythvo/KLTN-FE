@@ -41,7 +41,7 @@ const AVAILABLE_ROLES = [
 ];
 // Vai trò ADMIN (Quản trị viên hệ thống) không cấp / gỡ được trên giao diện: BE từ chối.
 
-// ─── Create User Form ─────────────────────────────────────────────────────────
+// ─── Form tạo người dùng ───────────────────────────────────────────────────────────
 
 interface UserDraft {
   fields: Partial<UserCreationRequest>;
@@ -201,7 +201,7 @@ function CreateUserForm({ onSuccess, onCancel }: { onSuccess: () => void; onCanc
   );
 }
 
-// ─── Pencil User Form ───────────────────────────────────────────────────────────
+// ─── Form sửa người dùng ───────────────────────────────────────────────────────────
 
 function EditUserForm({
   user,
@@ -346,7 +346,7 @@ function EditUserForm({
   );
 }
 
-// ─── Main Users Page ──────────────────────────────────────────────────────────
+// ─── Trang quản lý người dùng ──────────────────────────────────────────────────────
 
 function UsersWorkspace() {
   const [searchParams, setSearchParams] = useSearchParams();

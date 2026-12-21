@@ -64,7 +64,7 @@ async function loadSetup(innovationId?: string, roundId?: string): Promise<Setup
     const candidates = list.filter(
       (t) => t.engineVersion === "v3" && (t.templateType ?? "").toUpperCase() === f.type && t.fieldCount > 0,
     );
-    // only activated templates can generate documents (the server refuses drafts)
+    // chỉ biểu mẫu đã kích hoạt mới tạo được văn bản (server từ chối bản nháp)
     const pick = candidates.find((t) => t.status === "ACTIVE");
     if (pick) templates[f.type] = (await formTemplateApi.getById(pick.id)).data.result;
     else if (candidates.length) inactive.push(f.label);
@@ -109,9 +109,9 @@ async function loadSetup(innovationId?: string, roundId?: string): Promise<Setup
 }
 
 /**
- * "Đăng ký sáng kiến": general information, then Mẫu 1 and Mẫu 2 filled with the round's templates (no Word preview).
- * "Nộp hồ sơ" creates the innovation, generates both files and submits it. With `innovationId` the same steps edit a
- * draft, or a submitted one while the submission deadline has not passed (it stays submitted); after that it is locked.
+ * "Đăng ký sáng kiến": thông tin chung, rồi Mẫu 1 và Mẫu 2 điền theo biểu mẫu của đợt (không xem trước Word).
+ * "Nộp hồ sơ" tạo sáng kiến, tạo cả hai file và nộp. Có `innovationId` thì cùng các bước đó để sửa bản nháp,
+ * hoặc bài đã nộp khi chưa qua hạn nộp (vẫn ở trạng thái đã nộp); qua hạn thì bị khóa.
  */
 const NO_ROUND = "Hiện không có đợt sáng kiến nào đang nhận hồ sơ.";
 const blocked = (message: string) => (
@@ -124,7 +124,7 @@ const blocked = (message: string) => (
   </p>
 );
 
-/** No round accepts submissions today: say which published rounds open later, and when. */
+/** Hôm nay không đợt nào nhận hồ sơ: báo các đợt đã công bố sẽ mở sau, và khi nào. */
 function NoOpenRound() {
   const upcoming = useQuery({
     queryKey: ["upcoming-rounds"],
@@ -157,7 +157,7 @@ function NoOpenRound() {
 }
 
 export function InnovationFormWizard({ innovationId }: { innovationId?: string }) {
-  // a new innovation goes to a round accepting submissions; with several open the author picks one
+  // sáng kiến mới vào một đợt đang nhận hồ sơ; nhiều đợt cùng mở thì tác giả chọn một
   const rounds = useQuery({
     queryKey: ["accepting-rounds"],
     queryFn: async () => (await innovationApi.acceptingRounds()).data.result ?? [],
@@ -283,7 +283,7 @@ function Wizard({ setup, innovationId }: { setup: Setup; innovationId?: string }
       if (id) await innovationApi.update(id, body);
       else {
         id = (await innovationApi.create(body)).data.result.id;
-        setCreatedId(id); // a retry after a failure goes on with this innovation, not a new one
+        setCreatedId(id); // thử lại sau khi lỗi thì tiếp tục với sáng kiến này, không tạo mới
       }
       for (const f of FORMS) {
         const t = setup.templates[f.type];

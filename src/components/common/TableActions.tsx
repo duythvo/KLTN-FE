@@ -24,7 +24,7 @@ export interface TableActionButtonProps extends React.ButtonHTMLAttributes<HTMLB
 }
 
 /**
- * Standard container for table row actions, stops row-click propagation by default.
+ * Khung chuẩn cho các nút hành động của dòng bảng; mặc định chặn sự kiện bấm dòng lan lên.
  */
 export function TableActions({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
@@ -35,7 +35,7 @@ export function TableActions({ children, className }: { children: React.ReactNod
 }
 
 /**
- * Standard View action button (Eye icon) — distinct blue color.
+ * Nút Xem chuẩn (icon Eye) — màu xanh dương riêng.
  */
 export function TableViewButton({
   title = "Xem chi tiết",
@@ -63,7 +63,7 @@ export function TableViewButton({
 }
 
 /**
- * Standard Edit action button (Pencil icon) — distinct amber/orange color.
+ * Nút Sửa chuẩn (icon Pencil) — màu hổ phách / cam riêng.
  */
 export function TableEditButton({
   title = "Chỉnh sửa",
@@ -91,7 +91,7 @@ export function TableEditButton({
 }
 
 /**
- * Standard Delete action button (Trash2 icon) — distinct red color.
+ * Nút Xóa chuẩn (icon Trash2) — màu đỏ riêng.
  */
 export function TableDeleteButton({
   title = "Xóa",
@@ -119,7 +119,7 @@ export function TableDeleteButton({
 }
 
 /**
- * Standard Send / Submit action button (Send icon) — sky blue color.
+ * Nút Gửi / Nộp chuẩn (icon Send) — màu xanh da trời.
  */
 export function TableSendButton({
   title = "Nộp sáng kiến",
@@ -147,7 +147,7 @@ export function TableSendButton({
 }
 
 /**
- * Standard Templates action button (FileSpreadsheet icon) — indigo color.
+ * Nút Biểu mẫu chuẩn (icon FileSpreadsheet) — màu chàm.
  */
 export function TableTemplateButton({
   title = "Cấu hình biểu mẫu",
@@ -175,7 +175,7 @@ export function TableTemplateButton({
 }
 
 /**
- * Standard Users action button (Users icon) — teal color.
+ * Nút Người dùng chuẩn (icon Users) — màu xanh mòng két.
  */
 export function TableUsersButton({
   title = "Danh sách nhân sự",
@@ -203,7 +203,7 @@ export function TableUsersButton({
 }
 
 /**
- * Standard Toggle Lock / Unlock round action button.
+ * Nút khóa / mở khóa đợt chuẩn.
  */
 export function TableToggleButton({
   isOpen,
@@ -237,9 +237,9 @@ export function TableToggleButton({
 }
 
 /**
- * Standard User Account Lock / Unlock action button.
- * - If currently active (not locked): shows Lock icon in rose/red color to lock.
- * - If currently locked: shows Unlock icon in emerald green color to unlock.
+ * Nút khóa / mở khóa tài khoản chuẩn.
+ * - Đang hoạt động (chưa khóa): icon Lock màu hồng/đỏ để khóa.
+ * - Đang khóa: icon Unlock màu xanh ngọc để mở khóa.
  */
 export function TableLockButton({
   isLocked,
@@ -273,7 +273,7 @@ export function TableLockButton({
 }
 
 /**
- * Standard Key / Password Reset action button (KeyRound icon) — purple/indigo color.
+ * Nút đặt lại mật khẩu chuẩn (icon KeyRound) — màu tím / chàm.
  */
 export function TableKeyButton({
   title = "Cấp lại mật khẩu",

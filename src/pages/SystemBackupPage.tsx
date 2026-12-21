@@ -104,7 +104,7 @@ function BackupWorkspace() {
           status: backupFilter.status === ALL ? undefined : (backupFilter.status as SystemBackup["status"]),
         })
       ).data.result,
-    // poll only while a backup is still running; create/delete call refresh() themselves
+    // chỉ hỏi lại khi còn bản sao lưu đang chạy; tạo/xóa tự gọi refresh()
     refetchInterval: (q) => (q.state.data?.content.some((b) => b.status === "IN_PROGRESS") ? 3000 : false),
   });
   // bản gần nhất (không theo bộ lọc của bảng) — hiển thị dưới khung "Tạo bản sao lưu"

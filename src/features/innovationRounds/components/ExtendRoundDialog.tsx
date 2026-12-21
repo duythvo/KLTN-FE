@@ -35,8 +35,8 @@ interface PhaseDates {
 }
 
 /**
- * "Gia hạn" for an ACTIVE round: only end dates move later; a phase's start may move later only before it starts.
- * Structure, criteria and status stay as they are (the server enforces the same rules).
+ * "Gia hạn" cho đợt ĐANG HOẠT ĐỘNG: chỉ lùi ngày kết thúc; ngày bắt đầu của giai đoạn chỉ được lùi khi giai đoạn chưa
+ * bắt đầu. Cấu trúc, tiêu chí và trạng thái giữ nguyên (server áp cùng quy tắc).
  */
 export function ExtendRoundDialog({
   roundId,

@@ -20,14 +20,14 @@ type ControlTarget = MoveControlInput["target"];
 type SelectionInfo = Awaited<ReturnType<DocApi["selection"]["current"]>>;
 type SelectionTarget = NonNullable<SelectionInfo["selectionTarget"]>;
 
-/** A mutation receipt: SuperDoc reports refusals as `{ success: false, failure }` instead of throwing. */
+/** Biên nhận của một thay đổi: SuperDoc báo từ chối bằng `{ success: false, failure }` thay vì ném lỗi. */
 function ensure<T>(result: T, action: string): T {
   const r = result as { success?: boolean; failure?: { message?: string; code?: string } };
   if (r && r.success === false) throw new Error(`${action}: ${r.failure?.message ?? r.failure?.code ?? "bị từ chối"}`);
   return result;
 }
 
-/** Dashed placeholder frame drawn on a canvas, so the signature box is visible while designing. */
+/** Khung giữ chỗ nét đứt vẽ trên canvas, để thấy ô chữ ký khi thiết kế. */
 function placeholderImage(label: string, widthPx: number, heightPx: number): string {
   const canvas = document.createElement("canvas");
   canvas.width = widthPx * 2;
@@ -51,7 +51,7 @@ function placeholderImage(label: string, widthPx: number, heightPx: number): str
 
 const PT_TO_PX = 96 / 72;
 
-/** Plain text of a document-API node (all `text` leaves in order). */
+/** Chữ thuần của một node Document API (mọi lá `text` theo thứ tự). */
 function nodeText(node: unknown): string {
   if (node == null) return "";
   if (Array.isArray(node)) return node.map(nodeText).join("");
@@ -78,8 +78,8 @@ export function placementAfterLabel(paragraphText: string, labelEnd: number): [n
 export class SuperDocAdapter implements DocxEditorAdapter {
   private readonly superdoc: SuperDoc;
   /**
-   * Selection captured on the last mouse-up in the document. Typing a variable name in a popover moves the
-   * browser focus away from the editor, so inserts use this snapshot instead of the live selection.
+   * Vùng chọn chụp lúc nhả chuột cuối cùng trong văn bản. Gõ tên biến trong popover làm focus của trình duyệt rời trình
+   * soạn, nên thao tác chèn dùng ảnh chụp này thay vì vùng chọn hiện tại.
    */
   private captured: SelectionTarget | null = null;
   constructor(superdoc: SuperDoc) {
@@ -121,8 +121,8 @@ export class SuperDocAdapter implements DocxEditorAdapter {
   }
 
   /**
-   * Live selection when the editor still holds the caret (toolbar buttons keep focus via preventDefault),
-   * otherwise the snapshot taken on mouse-up (popover inputs steal focus).
+   * Vùng chọn hiện tại khi trình soạn còn giữ con trỏ (nút trên thanh công cụ giữ focus nhờ preventDefault),
+   * không thì dùng ảnh chụp lúc nhả chuột (ô nhập trong popover lấy mất focus).
    */
   private async currentTarget(preferLive: boolean): Promise<SelectionTarget | null> {
     if (preferLive) {
@@ -133,7 +133,7 @@ export class SuperDocAdapter implements DocxEditorAdapter {
   }
 
   private async caretTarget(mode: InsertMode, selection?: unknown) {
-    // "caret" inserts come from toolbar/inspector buttons → live caret; sweep inserts → the swept selection.
+    // chèn kiểu "caret" đến từ nút trên thanh công cụ / inspector → con trỏ hiện tại; chèn khi quét → vùng đã quét.
     const target = (selection as SelectionTarget | undefined) ?? (await this.currentTarget(mode === "caret"));
     if (!target) throw new Error("Hãy đặt con trỏ hoặc quét chọn một đoạn văn bản trong tài liệu.");
     if (mode === "replace") return target;
@@ -151,7 +151,7 @@ export class SuperDocAdapter implements DocxEditorAdapter {
           return { ...target, start: { ...end, offset: from }, end: { ...end, offset: to } };
         }
       } catch {
-        /* fall back to right after the selection */
+        /* dự phòng: đặt ngay sau vùng chọn */
       }
     }
     const point = mode === "after" ? target.end : target.start;
@@ -167,7 +167,7 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     });
     if (rangeControls.items.some((c) => ["repeat", "table", "column"].includes(parseTag(c.properties.tag)?.kind ?? "")))
       throw new Error("Hãy chọn vùng không chứa nhóm lặp lại hoặc bảng dữ liệu đã quét.");
-    // Omitting content wraps the existing paragraphs, including their runs and nested controls.
+    // Không truyền content thì bọc các đoạn có sẵn, kể cả run và control lồng bên trong.
     const result = ensure(
       await this.doc.create.contentControl({
         kind: "block",
@@ -184,10 +184,10 @@ export class SuperDocAdapter implements DocxEditorAdapter {
       await this.doc.contentControls.unwrap({ target });
       throw new Error("Hãy chọn vùng nằm ngoài nhóm hiện có để tạo nhóm mới.");
     }
-    // The group is a boundary around editable text. Do not leave its whole range selected for the next sweep.
+    // Nhóm là đường biên quanh chữ sửa được. Không để nguyên cả vùng của nó được chọn cho lần quét sau.
     this.captured = null;
     await this.setSelection({ kind: "selection", start: at.start, end: at.start }).catch(() => {
-      // Wrapping already succeeded; a temporarily unavailable keyboard host must not discard the group schema.
+      // Bọc đã thành công; host bàn phím tạm thời chưa sẵn sàng không được làm mất schema của nhóm.
       this.captured = null;
     });
   }
@@ -323,7 +323,7 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     for (const slot of [...match.slots].sort((a, b) => b.start - a.start)) {
       // "ngày ....tháng" → "ngày 05 tháng": the blank touched the words, the value must not
       let { start, end } = slot;
-      // ("…/…/…" stays "05/03/2026": a space only next to a letter / digit)
+      // ("…/…/…" vẫn là "05/03/2026": chỉ thêm khoảng trắng cạnh chữ cái / chữ số)
       if (end < paragraph.text.length && /[\p{L}\p{N}]/u.test(paragraph.text[end]))
         ensure(await space(end), "Không chèn được khoảng trắng");
       if (start > 0 && /[\p{L}\p{N}]/u.test(paragraph.text[start - 1])) {
@@ -371,7 +371,7 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     optionLabel: string;
     selection?: unknown;
   }) {
-    // The option text already exists in the form ("☐ Nam"): put the checkbox right before the swept label.
+    // Chữ của lựa chọn đã có sẵn trong biểu mẫu ("☐ Nam"): đặt checkbox ngay trước nhãn đã quét.
     const swept = (selection as SelectionTarget | undefined) ?? (await this.currentTarget(false));
     if (!swept) throw new Error("Hãy quét chọn chữ của lựa chọn.");
     const at = { ...swept, end: swept.start };
@@ -429,8 +429,8 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     await this.doc.images.setName({ imageId, name: key });
     if (floating) {
       ensure(await this.doc.images.convertToFloating({ imageId }), "Không chuyển được sang ảnh nổi");
-      // Keep the frame next to its paragraph instead of jumping to the page corner. Offset only: an alignment
-      // together with an offset is exported as <wp:align> + <wp:posOffset>, which Word refuses to open.
+      // Giữ khung cạnh đoạn văn của nó thay vì nhảy về góc trang. Chỉ dùng offset: căn lề cùng với offset
+      // sẽ xuất ra <wp:align> + <wp:posOffset>, Word không mở được.
       await this.doc.images.setPosition({
         imageId,
         position: { hRelativeFrom: "column", vRelativeFrom: "paragraph", marginOffset: { horizontal: 0, top: 0 } },
@@ -494,8 +494,8 @@ export class SuperDocAdapter implements DocxEditorAdapter {
         if (owner && groupKeys.has(owner)) deleted.add(control.id);
       }
     }
-    // Remove only the child variables, then unwrap the group: ordinary paragraphs and runs survive.
-    // One atomic plan also makes a single Ctrl+Z restore the group, its children and their configuration.
+    // Chỉ xóa các biến con rồi gỡ lớp nhóm: đoạn văn và run thường vẫn còn.
+    // Một kế hoạch nguyên tử cũng giúp một lần Ctrl+Z khôi phục nhóm, các con và cấu hình của chúng.
     const entries = [
       ...controls.items
         .filter((control) => deleted.has(control.id))
@@ -524,11 +524,11 @@ export class SuperDocAdapter implements DocxEditorAdapter {
   async duplicateVariable(id: string) {
     const target = await this.targetOf(id);
     ensure(await this.doc.contentControls.copy({ target, destination: target }), "Không nhân bản được biến");
-    // a space between the original and its copy, so the two badges read as two variables (best effort)
+    // một khoảng trắng giữa bản gốc và bản sao, để hai badge đọc thành hai biến (cố gắng hết mức)
     try {
       await this.doc.contentControls.insertAfter({ target, content: " " });
     } catch {
-      /* badges stay side by side */
+      /* hai badge vẫn nằm cạnh nhau */
     }
   }
 
@@ -537,7 +537,7 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     const previous = parseTag(control.properties.tag);
     const next = parseTag(tag);
     ensure(await this.doc.contentControls.patch({ target: control.target, tag, alias }), "Không đổi tên được biến");
-    // The tag is metadata; Word paints the control's content, which patch() leaves untouched.
+    // Tag là metadata; Word vẽ nội dung của control, phần mà patch() giữ nguyên.
     if (previous?.kind === "scalar" && next?.kind === "scalar" && control.text === `[${previous.key}]`) {
       ensure(
         await this.doc.contentControls.replaceContent({
@@ -653,7 +653,7 @@ export class SuperDocAdapter implements DocxEditorAdapter {
       }
     ).activeEditor?.authoring;
     if (!authoring) throw new Error("Trình soạn thảo chưa sẵn sàng.");
-    // "host-not-ready" is transient (the page is briefly busy, e.g. while the draft is exported): try again shortly
+    // "host-not-ready" chỉ tạm thời (trang bận trong chốc lát, vd. lúc xuất bản nháp): thử lại ngay sau đó
     let res = await authoring.setSelectionTarget({ target, focus: true });
     for (let attempt = 0; !res.ok && res.reason === "host-not-ready" && attempt < 30; attempt++) {
       await new Promise((r) => setTimeout(r, 50));

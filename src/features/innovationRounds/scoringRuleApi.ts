@@ -39,7 +39,7 @@ export const decisionFileApi = {
     });
   },
   remove: (decisionId: string) => apiClient.delete(`/api/innovation-decisions/${decisionId}/file`),
-  /** Opens the PDF in a new tab (the request needs the auth header, so it goes through apiClient). */
+  /** Mở PDF ở tab mới (request cần header xác thực nên đi qua apiClient). */
   open: async (decisionId: string) => {
     const tab = window.open("", "_blank");
     try {
