@@ -19,6 +19,8 @@ createRoot(document.getElementById("root")!).render(
             <Routes>
               <Route path="/tests/fixtures/v3-editor-layout.html" element={<TemplateDocxEditorPage />} />
             </Routes>
+            {/* như banner bản nháp + "Lịch sử phiên bản" của trang thật: <main> cuộn được cả khi tài liệu vừa khung */}
+            <div className="mt-3 h-80 rounded-xl border border-dashed border-slate-300" data-filler />
           </main>
         </div>
       </div>

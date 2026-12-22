@@ -32,11 +32,14 @@ export function scrollWithin(el: Element | null | undefined, smooth = false): ()
   };
 }
 
-/** Tổ tiên gần nhất cuộn dọc được (overflow auto/scroll và nội dung cao hơn khung). */
+/**
+ * Khung cuộn gần nhất (overflow auto/scroll), kể cả khi nội dung đang vừa khung: tài liệu ngắn vừa vùng văn bản thì
+ * vùng đó không cuộn được, nhưng KHÔNG được vì thế mà lấy khung ngoài (<main> của trang) để cuộn.
+ */
 function scrollerOf(el: Element): HTMLElement | null {
   for (let p = el.parentElement; p; p = p.parentElement) {
     const { overflowY } = getComputedStyle(p);
-    if ((overflowY === "auto" || overflowY === "scroll") && p.scrollHeight > p.clientHeight) return p;
+    if (overflowY === "auto" || overflowY === "scroll") return p;
   }
   return null;
 }
