@@ -42,6 +42,8 @@ try {
   page.setDefaultTimeout(30000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  // độ rộng cột cấu hình đã ghi nhớ từ màn hình lớn (vd. 892px) không được ép vùng văn bản khi mở ở màn hình nhỏ
+  if (process.env.PANEL_W) await page.addInitScript((w) => localStorage.setItem("kltn.v3.panel-w", w), process.env.PANEL_W);
   await page.goto(base + "/tests/fixtures/v3-editor-layout.html");
   const dialog = page.locator("[data-create-dialog]");
   await dialog.getByLabel("File Word").setInputFiles({ name: "mau04.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: source });
@@ -113,6 +115,12 @@ try {
     return { x: Math.round(r.left), y: Math.round(r.top), page: pages.filter((t) => t <= r.top).length, overlap };
   });
 
+  const widths = await page.evaluate(() => ({
+    doc: Math.round(document.querySelector(".kltn-v3-editor > section").getBoundingClientRect().width),
+    panel: Math.round(document.querySelector(".kltn-v3-editor aside").getBoundingClientRect().width),
+  }));
+  log("độ rộng vùng văn bản / cột cấu hình", JSON.stringify(widths));
+  assert.ok(widths.doc >= widths.panel - 16, `cột cấu hình không chiếm quá nửa: ${JSON.stringify(widths)}`);
   const scrolls = [await scrollCheck("lúc mở")];
   // đổi một biến chữ thành chữ ký (đường đi có scrollIntoView), rồi lăn chuột lên xuống
   if (process.env.CONVERT) {
