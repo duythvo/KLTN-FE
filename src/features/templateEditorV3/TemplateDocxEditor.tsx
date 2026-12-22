@@ -1429,7 +1429,7 @@ export function TemplateDocxEditor({
     <SourceRoundContext.Provider value={roundId}>
       <div
         style={{ "--panel-w": `${panelWidth}px` } as React.CSSProperties}
-        className={`kltn-v3-editor grid h-[calc(100vh-170px)] min-h-[640px] grid-cols-1 gap-3 ${collapsed ? "lg:grid-cols-[1fr_48px]" : "lg:grid-cols-[1fr_var(--panel-w)]"}`}
+        className={`kltn-v3-editor grid h-[calc(100vh-170px)] min-h-[640px] grid-cols-1 gap-3 ${collapsed ? "lg:grid-cols-[1fr_48px]" : "lg:grid-cols-[minmax(0,1fr)_min(var(--panel-w),50%)]"}`}
       >
         <style>{EDITOR_CSS + css}</style>
         <section className="relative flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
