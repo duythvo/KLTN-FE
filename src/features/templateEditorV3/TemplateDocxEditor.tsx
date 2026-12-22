@@ -111,7 +111,7 @@ const SUPERDOC_MODULES = { toolbar: { responsiveToContainer: true } };
  * rộng ra: mọi thứ tự căn giữa lại.
  */
 const EDITOR_CSS = `
-.kltn-v3-editor .superdoc{justify-content:center}
+.kltn-v3-editor .superdoc{justify-content:safe center}
 .kltn-v3-editor .superdoc-toolbar-container{position:sticky;top:0;z-index:30;box-sizing:border-box;width:var(--kltn-page-w,816px);max-width:calc(100% - 24px);margin:16px auto 0;background:#fff;border:1px solid #e2e8f0;border-bottom-color:#edf1f6;border-radius:12px 12px 0 0;box-shadow:0 -1px 0 #fff,0 4px 10px -6px rgba(15,23,42,.18)}
 .kltn-v3-editor .superdoc-toolbar-container .button-group{justify-content:center}
 .kltn-v3-editor .superdoc-page{box-shadow:0 1px 3px rgba(15,23,42,.12)}

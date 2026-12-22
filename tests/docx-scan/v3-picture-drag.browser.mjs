@@ -1,6 +1,6 @@
 // Kéo khung chữ ký trên mẫu thật (mau04): khung phải tới đúng chỗ thả, chữ phải dạt ra quanh khung,
 // và trang vẫn cuộn lên/xuống được sau khi kéo. API giả như v3-editor.browser.mjs.
-// Run: BROWSER_CHANNEL=msedge node tests/docx-scan/v3-picture-drag.browser.mjs
+// Run: BROWSER_CHANNEL=msedge node tests/docx-scan/v3-picture-drag.browser.mjs   (VW=1366 VH=768: màn hình hẹp, trang khổ ngang tràn khung)
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { createServer } from "vite";
@@ -177,8 +177,10 @@ try {
   for (let i = 0; i < 100 && !compiled; i++) await page.waitForTimeout(200);
   assert.ok(compiled, "đã lưu mẫu");
   await writeFile(`${OUT}/picture-drag.docx`, compiled);
-  if (!process.env.SKIP_WORD) assertOpensInWord(`${OUT}/picture-drag.docx`);
-  log("Lưu mẫu sau khi kéo: file mở được bằng MS Word");
+  if (!process.env.SKIP_WORD) {
+    assertOpensInWord(`${OUT}/picture-drag.docx`);
+    log("Lưu mẫu sau khi kéo: file mở được bằng MS Word");
+  } else log("Lưu mẫu sau khi kéo (bỏ qua kiểm tra MS Word)");
   assert.deepEqual(errors, [], "không có lỗi JS");
   assert.ok(scrolls.every((r) => r.ok), `cuộn lên không được: ${JSON.stringify(scrolls)}`);
   const bad = results.filter((r) => !r.ok);
