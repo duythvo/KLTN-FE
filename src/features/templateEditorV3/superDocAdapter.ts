@@ -573,6 +573,13 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     );
   }
 
+  async controlBlock(id: string) {
+    const start = (
+      (await this.controlOf(id)).selectionTarget as { start?: { kind?: string; blockId?: string } } | undefined
+    )?.start;
+    return start?.kind === "text" ? start.blockId : undefined;
+  }
+
   revealVariable(id: string) {
     const el = document.querySelector<HTMLElement>(`[data-sdt-id="${CSS.escape(id)}"]`);
     scrollWithin(el, true);

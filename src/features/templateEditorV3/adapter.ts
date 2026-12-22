@@ -130,6 +130,8 @@ export interface DocxEditorAdapter {
   renameVariable(id: string, tag: string, alias: string): Promise<void>;
   /** Chuyển biến tới vị trí con trỏ hiện tại (cùng dòng hoặc dòng khác). */
   moveVariableToCaret(id: string): Promise<void>;
+  /** Id đoạn văn đang chứa control (undefined khi engine không cho biết). */
+  controlBlock(id: string): Promise<string | undefined>;
   /** Chọn nội dung của biến trong văn bản để định dạng trên thanh công cụ áp vào các run được lưu. */
   selectVariable(id: string): Promise<void>;
   revealVariable(id: string): void;
