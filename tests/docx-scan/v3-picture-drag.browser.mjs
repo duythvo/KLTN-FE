@@ -122,6 +122,21 @@ try {
   }));
   log("độ rộng vùng văn bản / cột cấu hình", JSON.stringify(widths));
   assert.ok(widths.doc >= widths.panel - 16, `cột cấu hình không chiếm quá nửa: ${JSON.stringify(widths)}`);
+  // scrollWithin chỉ cuộn vùng văn bản, kể cả khi tài liệu vừa khung (vùng đó không cuộn được) mà <main> thì cuộn được
+  const within = await page.evaluate(async () => {
+    const { scrollWithin } = await import("/src/features/templateEditorV3/scrollWithin.ts");
+    const main = document.querySelector("[data-app-main]");
+    main.style.scrollBehavior = "auto";
+    main.scrollTop = 0;
+    const el = [...document.querySelectorAll(".superdoc-text-run")].find((e) => e.textContent.includes("ghi rõ họ tên"));
+    const r = el.getBoundingClientRect();
+    const visible = r.top >= 0 && r.bottom <= window.innerHeight;
+    scrollWithin(el);
+    await new Promise((x) => setTimeout(x, 100));
+    return { visible, main: main.scrollTop, mainMax: main.scrollHeight - main.clientHeight };
+  });
+  log("scrollWithin trên dòng đang hiện", JSON.stringify(within));
+  if (within.visible) assert.equal(within.main, 0, `scrollWithin không được cuộn <main>: ${JSON.stringify(within)}`);
   const scrolls = [await scrollCheck("lúc mở")];
   // đổi một biến chữ thành chữ ký (đường đi có scrollIntoView), rồi lăn chuột lên xuống
   if (process.env.CONVERT) {
