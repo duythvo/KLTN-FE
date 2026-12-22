@@ -152,7 +152,7 @@ export interface DocxEditorAdapter {
   /** Khoảng lệch của ảnh nổi so với điểm neo (cột / đoạn), tính bằng px CSS ở zoom 1. */
   imageOffset(imageId: string): Promise<{ horizontal: number; top: number }>;
   /** Di chuyển ảnh nổi: chỉ đổi offset (vừa căn lề vừa offset sẽ thành file Word không mở được). */
-  setImageOffset(imageId: string, horizontal: number, top: number): Promise<void>;
+  setImageOffset(imageId: string, horizontal: number, top: number, relativeTo?: "page"): Promise<void>;
   /** Ảnh inline → ảnh nổi tại đoạn neo (offset 0), để kéo đi đâu cũng được. */
   floatImage(imageId: string): Promise<void>;
 }
