@@ -4,7 +4,7 @@ import { Sidebar } from "@/layouts/Sidebar";
 import { cn } from "@/lib/utils";
 import { rememberReturnPath } from "@/lib/sessionGuard";
 import { Loader2 } from "lucide-react";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { PageSkeleton } from "@/components/common/PageSkeleton";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { canAccessPath, isInnovationPath, moduleHome } from "@/lib/routeAccess";
@@ -23,6 +23,13 @@ export function DashboardLayout() {
   const location = useLocation();
 
   const isVisualEditor = location.pathname.includes("/visual-editor");
+
+  // <main> là khung cuộn chung của mọi trang: sang trang khác thì về đầu trang, không giữ vị trí cuộn của trang trước
+  // (vd. mở mẫu từ cuối danh sách thì trình soạn hiện sẵn ở đáy, mà khung này lại ẩn thanh cuộn).
+  const mainRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [location.pathname]);
 
   // Tự thu gọn sidebar trái trên desktop khi vào trình soạn trực quan
   useEffect(() => {
@@ -82,6 +89,7 @@ export function DashboardLayout() {
 
         {/* Scrollable page content - smooth scroll without native scrollbar jitter */}
         <main
+          ref={mainRef}
           className={cn(
             "flex-1 min-h-0",
             !isVisualEditor && "app-module",

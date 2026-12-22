@@ -1,4 +1,5 @@
 import type { SuperDoc } from "superdoc";
+import { scrollWithin } from "./scrollWithin";
 import type { V3WrapType } from "@/services/formTemplate.types";
 import {
   parseTag,
@@ -574,7 +575,7 @@ export class SuperDocAdapter implements DocxEditorAdapter {
 
   revealVariable(id: string) {
     const el = document.querySelector<HTMLElement>(`[data-sdt-id="${CSS.escape(id)}"]`);
-    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    scrollWithin(el, true);
     el?.animate?.(
       [
         { outlineColor: "#f59e0b", outlineWidth: "3px" },
@@ -713,6 +714,8 @@ export class SuperDocAdapter implements DocxEditorAdapter {
       imageId,
       position: { hRelativeFrom: "column", vRelativeFrom: "paragraph", marginOffset: { horizontal: 0, top: 0 } },
     });
+    // khung vừa thả ra khỏi dòng phải đẩy chữ ra như khung chèn mới ("Chữ bao quanh"), không đè lên chữ
+    ensure(await this.doc.images.setWrapType({ imageId, type: "Square" }), "Không đổi được chế độ bao quanh chữ");
   }
 
   async moveImageToCaret(imageId: string) {

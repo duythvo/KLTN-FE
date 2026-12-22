@@ -33,7 +33,14 @@ import { getErrorMessage } from "@/lib/utils";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 import type { FieldSchema, V3TextWrap } from "@/services/formTemplate.types";
 import { FIELD_NAME, uniqueName, variableKey } from "@/lib/variableNames";
-import { parseTag, type DocxEditorAdapter, type InsertMode, type PlacedImage, type PlacedVariable } from "./adapter";
+import {
+  parseTag,
+  TAG_PREFIX,
+  type DocxEditorAdapter,
+  type InsertMode,
+  type PlacedImage,
+  type PlacedVariable,
+} from "./adapter";
 import { SuperDocAdapter } from "./superDocAdapter";
 import { v3TemplateApi, type V3TableAnalysis } from "./api";
 import {
@@ -63,6 +70,7 @@ import {
 import { findDatePatterns, patternAt, suggestedDateName, type DateMatch } from "./datePatterns";
 import type { ParagraphText } from "./adapter";
 import { textPointAt } from "./hitTest";
+import { scrollWithin } from "./scrollWithin";
 import { SUPERDOC_UI_VI, translateSuperdocUi } from "./superdocVi";
 import { useVariableDrag, type DragSource, type DropEvent } from "./useVariableDrag";
 import { suggestSource, typeForSource, type SmartType } from "./sources";
@@ -108,6 +116,37 @@ const EDITOR_CSS = `
 .kltn-v3-editor .superdoc-toolbar-container .button-group{justify-content:center}
 .kltn-v3-editor .superdoc-page{box-shadow:0 1px 3px rgba(15,23,42,.12)}
 `;
+
+/** Trang đã vẽ tại điểm màn hình (null khi điểm nằm ngoài mọi trang). */
+function pageAt(x: number, y: number): HTMLElement | null {
+  for (const page of document.querySelectorAll<HTMLElement>(".superdoc-page")) {
+    const b = page.getBoundingClientRect();
+    if (x >= b.left && x <= b.right && y >= b.top && y <= b.bottom) return page;
+  }
+  return null;
+}
+
+/**
+ * Đoạn thân văn bản để neo khung có mép trên ở `top`: đoạn của dòng đầu tiên chưa kết thúc trước mép trên khung
+ * (bỏ dòng trong bảng / hộp chữ và chính chỗ neo cũ); khung nằm dưới mọi dòng thì neo vào dòng cuối trang.
+ */
+function bodyParagraphAt(page: Element, top: number, ownAnchor: Element | null | undefined): string | null {
+  let last: string | null = null;
+  for (const line of page.querySelectorAll<HTMLElement>(".superdoc-line")) {
+    const fragment = line.closest<HTMLElement>("[data-source-node-id]");
+    if (
+      !fragment ||
+      line.closest(".superdoc-table-fragment, .superdoc-textbox-shape") ||
+      fragment.closest("[data-layout-story]")?.getAttribute("data-layout-story") !== "body" ||
+      (ownAnchor && line.contains(ownAnchor) && !line.textContent?.trim())
+    )
+      continue;
+    const id = fragment.dataset.sourceNodeId!;
+    if (line.getBoundingClientRect().bottom > top + 1) return id;
+    last = id;
+  }
+  return last;
+}
 
 /**
  * Khung của phần tử sau khi bố cục vẽ lại: trước hết nó phải rời khỏi `from` (khung trước khi đổi — bố cục chạy trong
@@ -995,15 +1034,49 @@ export function TemplateDocxEditor({
         document.querySelector<HTMLElement>(`.superdoc-page img[alt$="[${CSS.escape(source.key)}]"]`);
       const scroller = docArea.current!;
       const before = source.element.getBoundingClientRect();
+      // khung không ra ngoài trang: ra ngoài thì không nắm lại được (và Word đặt nó lệch hẳn khỏi giấy)
+      const page =
+        pageAt(before.left + ev.dx + before.width / 2, before.top + ev.dy + before.height / 2) ??
+        source.element.closest<HTMLElement>(".superdoc-page");
+      const pb = page?.getBoundingClientRect();
+      const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+      const left = pb ? clamp(before.left + ev.dx, pb.left, pb.right - before.width) : before.left + ev.dx;
+      const top = pb ? clamp(before.top + ev.dy, pb.top, pb.bottom - before.height) : before.top + ev.dy;
       // vị trí khung cần tới, theo tọa độ văn bản (không bị ảnh hưởng khi cuộn trong lúc áp thay đổi)
-      const goal = { x: before.left + scroller.scrollLeft + ev.dx, y: before.top + scroller.scrollTop + ev.dy };
+      const goal = { x: left + scroller.scrollLeft, y: top + scroller.scrollTop };
+      // Như Word: khung neo vào đoạn ở ngay mép trên của nó. SuperDoc chỉ cho chữ dạt quanh khung ở các dòng từ đoạn
+      // neo trở xuống, nên khung kéo lên trên đoạn neo cũ sẽ đè lên chữ, và offset lớn so với đoạn neo xa làm khung
+      // nhảy trang khi chữ chảy lại.
+      const anchorEl = document.querySelector<HTMLElement>(
+        `.superdoc-structured-content-inline[data-sdt-tag="${CSS.escape(TAG_PREFIX + source.key)}"]`,
+      );
+      const anchorBlock = anchorEl?.closest<HTMLElement>("[data-source-node-id]")?.dataset.sourceNodeId;
+      const target = page ? bodyParagraphAt(page, top, anchorEl) : null;
+      // khung trong ô bảng, hộp chữ hay nhóm lặp lại giữ nguyên chỗ neo: đổi chỗ neo sẽ kéo nó ra khỏi đó
+      const movable =
+        !source.key.includes(".") &&
+        !anchorEl?.closest('.superdoc-table-fragment, .superdoc-textbox-shape, [data-sdt-tag^="kltn:repeat:"]');
+      const reanchor = !!(movable && anchorEl?.dataset.sdtId && target && target !== anchorBlock);
       void run("Đang di chuyển khung…", async () => {
         const a = adapter.current!;
         const floating = img.placement === "floating";
         let shown = frameOf()?.getBoundingClientRect() ?? null;
         if (!floating) await a.floatImage(img.imageId); // a frame "Cùng dòng với chữ" is made free first
-        let offset = floating ? await a.imageOffset(img.imageId) : { horizontal: 0, top: 0 };
-        let error: { x: number; y: number } | null = floating ? { x: ev.dx / scale, y: ev.dy / scale } : null;
+        if (reanchor) {
+          await a.setCaret({ blockId: target!, offset: 0, story: { kind: "story", storyType: "body" } });
+          await a.moveVariableToCaret(anchorEl!.dataset.sdtId!);
+          shown = (await settledBox(frameOf, shown, 1200)) ?? shown;
+        }
+        let offset = floating || reanchor ? await a.imageOffset(img.imageId) : { horizontal: 0, top: 0 };
+        let error: { x: number; y: number } | null =
+          floating && !reanchor
+            ? { x: (left - before.left) / scale, y: (top - before.top) / scale }
+            : reanchor && shown
+              ? {
+                  x: (goal.x - scroller.scrollLeft - shown.left) / scale,
+                  y: (goal.y - scroller.scrollTop - shown.top) / scale,
+                }
+              : null;
         // Đặt offset, xem khung được vẽ ở đâu và chỉnh lại phần bố cục đã đổi (chữ chảy lại quanh khung có thể
         // làm dời đoạn neo): vài vòng cho tới khi khung nằm đúng chỗ đã thả.
         for (let round = 0; round < 4; round++) {
@@ -1090,9 +1163,7 @@ export function TemplateDocxEditor({
   ) => {
     // tìm vị trí chữ theo toạ độ chỉ được trong vùng đang hiện: ô chữ ký thường ở cuối trang, ngoài màn hình lúc mở mẫu
     if (await paintedBox(atId))
-      document
-        .querySelector(`.superdoc-structured-content-inline[data-sdt-id="${CSS.escape(atId)}"]`)
-        ?.scrollIntoView({ block: "center" });
+      scrollWithin(document.querySelector(`.superdoc-structured-content-inline[data-sdt-id="${CSS.escape(atId)}"]`));
     await new Promise((r) => requestAnimationFrame(() => r(null)));
     const box = await paintedBox(atId);
     const point = box ? textPointAt(box.left + 1, box.top + box.height / 2) : null;
