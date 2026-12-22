@@ -25,6 +25,9 @@ import { FileAttachmentInput } from "./FileAttachmentInput";
 import { COMMON_UI_MESSAGES } from "@/constants/messages-common-ui";
 import { getErrorMessage } from "@/lib/utils";
 
+/** Nút "Điền dữ liệu mẫu" là công cụ thử: tắt trên bản product (không đặt VITE_DEMO_MODE). */
+const SAMPLE_ENABLED = import.meta.env.DEV || import.meta.env.VITE_DEMO_MODE === "true";
+
 const inputClass =
   "w-full rounded border border-slate-300 bg-white p-2 text-slate-900 disabled:opacity-100 disabled:cursor-default focus:outline-2 focus:outline-[#21409A]";
 /** Giao diện mới (form EES, `sectioned`): ô nhập của components/ui. Form Sáng kiến giữ giao diện cũ. */
@@ -492,8 +495,9 @@ export function MarkerTemplateForm({
   sectioned = false,
   sampleButton = false,
 }: Props) {
-  /** "Điền dữ liệu mẫu" (chỉ điền ô trống): luôn có khi được bật (thử với giáo viên), không thì chỉ với mẫu không có nguồn dữ liệu */
-  const canSample = sampleButton || !fields.some((f) => f.source || f.columns?.some((c) => c.source));
+  /** "Điền dữ liệu mẫu" (chỉ điền ô trống): chỉ khi dev hoặc build có VITE_DEMO_MODE=true; khi đó luôn có nếu được bật, không thì chỉ với mẫu không có nguồn dữ liệu */
+  const canSample =
+    SAMPLE_ENABLED && (sampleButton || !fields.some((f) => f.source || f.columns?.some((c) => c.source)));
   // "Trường thông minh": empty fields start from the user's profile, the innovation, today's date or school year.
   const [values, setValues] = useState<MarkerFormValues>(() =>
     readOnly ? initialValues : computeValues(fields, prefillValues(fields, prefill ?? {}, initialValues)).values,
