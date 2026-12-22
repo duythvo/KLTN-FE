@@ -7,7 +7,7 @@ import { createServer } from "vite";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { assertOpensInWord } from "../acceptance/wordCheck.mjs";
 
-const SRC = process.env.DOCX || "../Final/DongBo_2026-12-15/nguon-tham-khao/mau04.docx";
+const SRC = process.env.DOCX || "tests/v3-fixtures/mau04.docx";
 const OUT = "tests/v3-fixtures/out";
 await mkdir(OUT, { recursive: true });
 const source = await readFile(SRC);
