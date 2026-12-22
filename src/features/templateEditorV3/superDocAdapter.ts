@@ -699,15 +699,15 @@ export class SuperDocAdapter implements DocxEditorAdapter {
     };
   }
 
-  async setImageOffset(imageId: string, horizontal: number, top: number) {
+  async setImageOffset(imageId: string, horizontal: number, top: number, relativeTo?: "page") {
     const image = (await this.doc.images.list({})).items.find((i) => i.sdImageId === imageId);
     const anchor = image?.properties.anchorData;
     ensure(
       await this.doc.images.setPosition({
         imageId,
         position: {
-          hRelativeFrom: anchor?.hRelativeFrom ?? "column",
-          vRelativeFrom: anchor?.vRelativeFrom ?? "paragraph",
+          hRelativeFrom: relativeTo ?? anchor?.hRelativeFrom ?? "column",
+          vRelativeFrom: relativeTo ?? anchor?.vRelativeFrom ?? "paragraph",
           marginOffset: { horizontal: Math.round(horizontal), top: Math.round(top) },
         },
       }),

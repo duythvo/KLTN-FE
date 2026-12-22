@@ -1068,33 +1068,28 @@ export function TemplateDocxEditor({
           await a.moveVariableToCaret(control!.id);
           shown = (await settledBox(frameOf, shown, 1200)) ?? shown;
         }
-        let offset = floating || reanchor ? await a.imageOffset(img.imageId) : { horizontal: 0, top: 0 };
-        let error: { x: number; y: number } | null =
-          floating && !reanchor
-            ? { x: (left - before.left) / scale, y: (top - before.top) / scale }
-            : reanchor && shown
-              ? {
-                  x: (goal.x - scroller.scrollLeft - shown.left) / scale,
-                  y: (goal.y - scroller.scrollTop - shown.top) / scale,
-                }
-              : null;
-        // Đặt offset, xem khung được vẽ ở đâu và chỉnh lại phần bố cục đã đổi (chữ chảy lại quanh khung có thể
-        // làm dời đoạn neo): vài vòng cho tới khi khung nằm đúng chỗ đã thả.
-        for (let round = 0; round < 4; round++) {
-          if (error) {
-            offset = { horizontal: offset.horizontal + error.x, top: offset.top + error.y };
-            await a.setImageOffset(img.imageId, offset.horizontal, offset.top);
-          }
-          // mỗi thay đổi đều chờ tới khi vẽ xong (khung chuyển sang nổi ở offset 0 hiếm khi nằm đúng chỗ cũ;
-          // nếu có thì việc chờ chỉ hết thời gian)
+        // Đặt theo tọa độ TRANG (không theo cột/đoạn): một phép tính, không phụ thuộc căn lề của đoạn neo hay chữ chảy
+        // lại — trước đây offset theo cột của đoạn căn giữa / khung "Cùng dòng" bị chỉnh vượt, khung bay khỏi trang.
+        const pageOf = () => frameOf()?.closest<HTMLElement>(".superdoc-page") ?? page;
+        const want = () => {
+          const pr = pageOf()?.getBoundingClientRect();
+          return pr
+            ? { x: (goal.x - scroller.scrollLeft - pr.left) / scale, y: (goal.y - scroller.scrollTop - pr.top) / scale }
+            : null;
+        };
+        let offset = want();
+        if (!offset) return;
+        for (let round = 0; round < 3; round++) {
+          await a.setImageOffset(img.imageId, offset.x, offset.y, "page");
           const box = await settledBox(frameOf, shown, 1200);
           if (!box) return;
           shown = box;
-          error = {
+          const error = {
             x: (goal.x - scroller.scrollLeft - box.left) / scale,
             y: (goal.y - scroller.scrollTop - box.top) / scale,
           };
           if (Math.abs(error.x) < 1.5 && Math.abs(error.y) < 1.5) return;
+          offset = { x: offset.x + error.x, y: offset.y + error.y };
         }
       });
       return;
