@@ -106,7 +106,8 @@ try {
     const overlap = [];
     const walker = document.createTreeWalker(document.querySelector(".superdoc-page").parentElement, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      if (!n.data.trim() || n.parentElement.closest(".superdoc-structured-content-inline__label, .superdoc-toolbar-container")) continue;
+      // chữ trong ô bảng không dạt quanh khung nổi (Word cũng vậy): chỉ xét chữ thường
+      if (!n.data.trim() || n.parentElement.closest(".superdoc-structured-content-inline__label, .superdoc-toolbar-container, .superdoc-table-fragment")) continue;
       const range = document.createRange(); range.selectNodeContents(n);
       for (const q of range.getClientRects())
         if (q.width > 1 && q.right > r.left + 2 && q.left < r.right - 2 && q.bottom > r.top + 2 && q.top < r.bottom - 2) { overlap.push(n.data.trim().slice(0, 30)); break; }
@@ -160,6 +161,7 @@ try {
     await idle();
     await page.waitForTimeout(800);
     const s1 = await state();
+    if (process.env.DEBUG) log("  toast:", JSON.stringify(await page.evaluate(() => [...document.querySelectorAll("[data-sonner-toast]")].map((t) => t.textContent.slice(0, 120)))));
     const err = { x: s1.x - s0.x - dx, y: s1.y - s0.y - dy };
     const inside = await page.evaluate(() => {
       const img = document.querySelector('.superdoc-page img[alt$="[chu_ky]"]').getBoundingClientRect();
@@ -171,6 +173,12 @@ try {
     log(label, ok ? "OK" : "SAI", JSON.stringify({ s0, s1, err }));
     await page.screenshot({ path: `${OUT}/drag-${label}.png` });
   };
+  // khung "Cùng dòng với chữ" (như ô chữ ký mẫu tự đổi khi mở): kéo lên đè dòng chữ phía trên
+  await page.locator("[data-field-editor]").getByRole("radio", { name: "Cùng dòng với chữ" }).click();
+  await idle();
+  await page.waitForFunction(() => document.querySelector('[data-wrap-picker="picture"]')?.getAttribute("data-value") === "Inline");
+  await page.waitForTimeout(600);
+  await drag(0, -50, "cung-dong-len-50");
   await drag(720, 0, "phai-720");
   await drag(0, -45, "len-45");
   await drag(0, -120, "len-qua-dong-120");
